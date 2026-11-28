@@ -59,16 +59,7 @@ flutter run -d linux      # 或 windows / macos
 > 「不提供闭源商业授权」是**作者的意向声明**，不构成对 AGPL 的附加限制：任何人仍可依 AGPL 将本项目用于闭源产品，但须完整履行 AGPL 义务（开放源码、保留声明、标注修改）。
 > 贡献者授权与第三方代码约束见 [docs/licensing.md](docs/licensing.md)，用户可读声明见 [docs/software-declaration.md](docs/software-declaration.md)。
 
-## 支持项目
-
-本项目由个人维护，欢迎通过**自愿打赏**（爱发电等渠道）支持持续开发：
-
-- 打赏为**无偿赠与**，不附带任何额外许可权利，不改变 AGPL-3.0-or-later 的条款，也不影响任何功能；
-- 打赏**不构成**购买闭源授权、版权转让或商业合作——作者不提供此类授权（见 [docs/licensing.md](docs/licensing.md)）；
-- 打赏**不构成**技术支持合同，issue / PR 仍按公开流程处理；
-- 项目不接受广告、推广位与赞助内容注入（见 [CONTRIBUTING.md](CONTRIBUTING.md)）。
-
-打赏渠道以本页更新或项目主页公告为准；**请思考后量力而行**——不打赏**并不影响项目使用的完整性**。**不接受任何以「换取功能 / 授权 / 优先级」为条件的付款**。
+项目不接受广告、推广位与赞助内容注入（见 [CONTRIBUTING.md](CONTRIBUTING.md)）。
 
 ## 第三方与致谢
 
