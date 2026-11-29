@@ -52,9 +52,11 @@ class _LikedPageState extends ConsumerState<LikedPage> {
     // 优先恢复上次显式选择（壳内容因播放页展开被卸载后重建）；平台已被关闭
     // 时不保留该选择。无显式选择时按登录态给默认值。
     final restored = ref.read(likedPlatformProvider);
-    _platform = (restored != null && collectionPlatform(restored).enabled(ref))
-        ? restored
-        : defaultLikedPlatform(ref);
+    final restoredUsable =
+        restored != null &&
+        collectionPlatform(restored).enabled(ref) &&
+        collectionPlatform(restored).supportsLiked;
+    _platform = restoredUsable ? restored : defaultLikedPlatform(ref);
     if (_available) collectionPlatform(_platform).ensureLikedLoaded(ref);
   }
 

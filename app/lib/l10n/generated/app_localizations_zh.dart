@@ -1218,6 +1218,31 @@ class AppLocalizationsZh extends AppLocalizations {
   String get pageFavArtistLoginHint => '登录后可查看收藏的歌手';
 
   @override
+  String pageFavBiliFolderCount({required Object count}) {
+    return '共 $count 个收藏夹';
+  }
+
+  @override
+  String get pageFavBiliLoginHint => '登录后可查看 BL 收藏夹';
+
+  @override
+  String get pageFavBiliLoginDesc => '扫码登录 BL，同步收藏夹';
+
+  @override
+  String get pageFavBiliEmptyHint => '在 BL 中收藏后自动同步';
+
+  @override
+  String bilibiliVideoCount({required Object count}) {
+    return '共 $count 个视频';
+  }
+
+  @override
+  String get pageFavBiliCreated => '我创建的';
+
+  @override
+  String get pageFavBiliCollected => '我收藏的';
+
+  @override
   String get pageFavLoadFailed => '加载收藏失败';
 
   @override
@@ -7490,6 +7515,31 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String get pageFavArtistLoginHint => '登录后可查看收藏的歌手';
 
   @override
+  String pageFavBiliFolderCount({required Object count}) {
+    return '共 $count 个收藏夹';
+  }
+
+  @override
+  String get pageFavBiliLoginHint => '登录后可查看 BL 收藏夹';
+
+  @override
+  String get pageFavBiliLoginDesc => '扫码登录 BL，同步收藏夹';
+
+  @override
+  String get pageFavBiliEmptyHint => '在 BL 中收藏后自动同步';
+
+  @override
+  String bilibiliVideoCount({required Object count}) {
+    return '共 $count 个视频';
+  }
+
+  @override
+  String get pageFavBiliCreated => '我创建的';
+
+  @override
+  String get pageFavBiliCollected => '我收藏的';
+
+  @override
   String get pageFavLoadFailed => '加载收藏失败';
 
   @override
@@ -13760,6 +13810,31 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get pageFavArtistLoginHint => '登入後可檢視收藏的歌手';
+
+  @override
+  String pageFavBiliFolderCount({required Object count}) {
+    return '共 $count 個收藏夾';
+  }
+
+  @override
+  String get pageFavBiliLoginHint => '登入後可查看 BL 收藏夾';
+
+  @override
+  String get pageFavBiliLoginDesc => '掃碼登入 BL，同步收藏夾';
+
+  @override
+  String get pageFavBiliEmptyHint => '在 BL 中收藏後自動同步';
+
+  @override
+  String bilibiliVideoCount({required Object count}) {
+    return '共 $count 個影片';
+  }
+
+  @override
+  String get pageFavBiliCreated => '我建立的';
+
+  @override
+  String get pageFavBiliCollected => '我收藏的';
 
   @override
   String get pageFavLoadFailed => '載入收藏失敗';

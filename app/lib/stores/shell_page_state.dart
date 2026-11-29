@@ -76,6 +76,12 @@ final favoritesQqTabProvider =
       ShellPageSelection<String>.new,
     );
 
+/// 「收藏」页 BL 分类 Tab（目前只有收藏夹）。
+final favoritesBilibiliTabProvider =
+    NotifierProvider<ShellPageSelection<String>, String?>(
+      ShellPageSelection<String>.new,
+    );
+
 /// 流媒体页当前 Tab（0 歌曲 / 1 专辑 / 2 歌手 / 3 歌单）。
 final streamingTabIndexProvider =
     NotifierProvider<ShellPageSelection<int>, int?>(

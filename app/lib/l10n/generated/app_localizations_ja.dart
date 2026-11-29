@@ -1225,6 +1225,31 @@ class AppLocalizationsJa extends AppLocalizations {
   String get pageFavArtistLoginHint => 'ログインするとお気に入りアーティストを表示できます';
 
   @override
+  String pageFavBiliFolderCount({required Object count}) {
+    return 'お気に入り $count 件';
+  }
+
+  @override
+  String get pageFavBiliLoginHint => 'BL にログインするとお気に入りを表示できます';
+
+  @override
+  String get pageFavBiliLoginDesc => 'BL にスキャンログインしてお気に入りを同期';
+
+  @override
+  String get pageFavBiliEmptyHint => 'BL でお気に入りに追加すると自動同期されます';
+
+  @override
+  String bilibiliVideoCount({required Object count}) {
+    return '動画 $count 件';
+  }
+
+  @override
+  String get pageFavBiliCreated => '作成した';
+
+  @override
+  String get pageFavBiliCollected => '保存した';
+
+  @override
   String get pageFavLoadFailed => 'お気に入りの読み込みに失敗しました';
 
   @override

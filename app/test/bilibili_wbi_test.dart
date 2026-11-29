@@ -34,6 +34,14 @@ void main() {
         isNull,
       );
     });
+
+    test('web ticket hexsign matches published vector', () {
+      expect(
+        bilibiliWebTicketHexsign(timestamp: '1700000000'),
+        'bb79f0d980ffbb51597aa1a3e8b55603025cc1322ac766f4c1a98852e6182514',
+      );
+      expect(bilibiliWebTicketHexsign(timestamp: '1').length, 64);
+    });
   });
 
   group('Bilibili model helpers', () {

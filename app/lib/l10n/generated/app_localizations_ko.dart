@@ -1227,6 +1227,31 @@ class AppLocalizationsKo extends AppLocalizations {
   String get pageFavArtistLoginHint => '로그인하면 즐겨찾기 아티스트를 볼 수 있습니다';
 
   @override
+  String pageFavBiliFolderCount({required Object count}) {
+    return '즐겨찾기 $count개';
+  }
+
+  @override
+  String get pageFavBiliLoginHint => 'BL에 로그인하면 즐겨찾기를 볼 수 있습니다';
+
+  @override
+  String get pageFavBiliLoginDesc => 'BL 스캔 로그인으로 즐겨찾기 동기화';
+
+  @override
+  String get pageFavBiliEmptyHint => 'BL에서 즐겨찾기하면 자동으로 동기화됩니다';
+
+  @override
+  String bilibiliVideoCount({required Object count}) {
+    return '동영상 $count개';
+  }
+
+  @override
+  String get pageFavBiliCreated => '내가 만든';
+
+  @override
+  String get pageFavBiliCollected => '내가 저장한';
+
+  @override
   String get pageFavLoadFailed => '즐겨찾기 불러오기 실패';
 
   @override

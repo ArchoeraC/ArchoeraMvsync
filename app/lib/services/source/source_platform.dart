@@ -405,8 +405,11 @@ List<String> aggregateSourceKeys() => [
 ];
 
 /// 该源是否有「收藏 / 我喜欢」能力（供 canLike 等判定，避免硬编码平台列表）。
-bool sourceSupportsLike(String source) =>
-    hasCollectionAdapter(source) && sourcePlatform(source).collections != null;
+bool sourceSupportsLike(String source) {
+  if (!hasCollectionAdapter(source)) return false;
+  final adapter = sourcePlatform(source).collections;
+  return adapter != null && adapter.supportsLiked;
+}
 
 /// 收藏操作失败提示文案（由该源的收藏适配器提供；无适配器回退 NT 文案）。
 String likeFailedTextFor(String source, AppLocalizations l10n) =>
@@ -1174,6 +1177,11 @@ class _BilibiliSource extends SourcePlatform {
   @override
   CommentPlatform? get comments => commentPlatformFor(source);
 
+  /// BL 资料库只提供「收藏」页（只读），不提供「我喜欢」；红心入口由
+  /// `supportsLiked == false` 关闭。
+  @override
+  CollectionPlatform? get collections => collectionPlatform(source);
+
   /// UP 主详情页尚未接入：只显示「媒体详情 / 下载」。
   @override
   bool get trackMenuArtist => false;
@@ -1190,6 +1198,11 @@ class _BilibiliSource extends SourcePlatform {
 
   @override
   bool get autoFallback => false;
+
+  /// BL 直链带 `deadline`（签名有效期）：长视频 / 长时间暂停后再 seek 可能
+  /// 过期。允许运行期按原曲重新解析并从当前进度续播（与 NT 直链同策略）。
+  @override
+  bool get urlExpiryRecoverable => true;
 
   @override
   List<String> get supportedQualities => const [

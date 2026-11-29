@@ -1260,6 +1260,34 @@ class AppLocalizationsFr extends AppLocalizations {
   String get pageFavArtistLoginHint => 'Connectez-vous pour voir vos artistes';
 
   @override
+  String pageFavBiliFolderCount({required Object count}) {
+    return '$count favoris';
+  }
+
+  @override
+  String get pageFavBiliLoginHint =>
+      'Connectez-vous à BL pour voir les favoris';
+
+  @override
+  String get pageFavBiliLoginDesc =>
+      'Connectez-vous à BL par QR code pour synchroniser les favoris';
+
+  @override
+  String get pageFavBiliEmptyHint =>
+      'Les favoris ajoutés dans BL sont synchronisés automatiquement';
+
+  @override
+  String bilibiliVideoCount({required Object count}) {
+    return '$count vidéos';
+  }
+
+  @override
+  String get pageFavBiliCreated => 'Créés';
+
+  @override
+  String get pageFavBiliCollected => 'Enregistrés';
+
+  @override
   String get pageFavLoadFailed => 'Échec du chargement des favoris';
 
   @override

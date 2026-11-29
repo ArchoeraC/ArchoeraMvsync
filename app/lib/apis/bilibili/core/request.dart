@@ -93,9 +93,26 @@ class BilibiliRequest {
     final base = passport ? kBilibiliPassportBase : kBilibiliApiBase;
     final query = signed ? await _signedQuery(params) : _encodeQuery(params);
     final uri = Uri.parse('$base$path${query.isEmpty ? '' : '?$query'}');
+    return _sendJson(uri, post: false);
+  }
 
+  /// POST 官方接口：参数放 query、body 为空（Web Ticket 等端点只接受 POST）。
+  Future<Map<String, dynamic>> _postJson(
+    String path, {
+    Map<String, String> params = const {},
+  }) {
+    final query = _encodeQuery(params);
+    final uri = Uri.parse(
+      '$kBilibiliApiBase$path${query.isEmpty ? '' : '?$query'}',
+    );
+    return _sendJson(uri, post: true);
+  }
+
+  Future<Map<String, dynamic>> _sendJson(Uri uri, {required bool post}) async {
     try {
-      final request = await _client.getUrl(uri);
+      final request = post
+          ? await _client.postUrl(uri)
+          : await _client.getUrl(uri);
       request.followRedirects = false;
       request.headers.set(HttpHeaders.userAgentHeader, kBilibiliUserAgent);
       request.headers.set(HttpHeaders.refererHeader, kBilibiliReferer);
@@ -222,21 +239,63 @@ class BilibiliRequest {
       return (cachedImg, cachedSub);
     }
 
+    final keys = await _refreshWbiKeys();
+    _imgKey = keys.$1;
+    _subKey = keys.$2;
+    _keysAt = now;
+    return keys;
+  }
+
+  /// 先从 nav 取 key；nav 因风控 / 空响应失败时用官方 Web Ticket 兜底。
+  ///
+  /// 网络错误与限流不兜底：再打一次只会更慢，也更容易加深风控。
+  Future<(String, String)> _refreshWbiKeys() async {
+    try {
+      final keys = await _navWbiKeys();
+      if (keys != null) return keys;
+    } on BilibiliApiException catch (e) {
+      if (e.kind == BilibiliErrorKind.network ||
+          e.kind == BilibiliErrorKind.rateLimited) {
+        rethrow;
+      }
+    }
+    return _ticketWbiKeys();
+  }
+
+  Future<(String, String)?> _navWbiKeys() async {
     // nav 匿名访问会返回 code=-101，但仍会给出 wbi_img；这里刻意不解包 code。
     final root = await getJson('/x/web-interface/nav');
     final data = root['data'];
     final wbi = data is Map ? data['wbi_img'] : null;
     final imageKey = _keyFromUrl(wbi is Map ? wbi['img_url'] : null);
     final subKey = _keyFromUrl(wbi is Map ? wbi['sub_url'] : null);
+    if (imageKey == null || subKey == null) return null;
+    return (imageKey, subKey);
+  }
+
+  /// `GenWebTicket` 兜底：key 在 `data.nav.img/sub`（与 nav 的字段名不同）。
+  Future<(String, String)> _ticketWbiKeys() async {
+    final timestamp = '${DateTime.now().millisecondsSinceEpoch ~/ 1000}';
+    final csrf = _cookieMap()['bili_jct'];
+    final root = await _postJson(
+      '/bapis/bilibili.api.ticket.v1.Ticket/GenWebTicket',
+      params: {
+        'key_id': 'ec02',
+        'context[ts]': timestamp,
+        'hexsign': bilibiliWebTicketHexsign(timestamp: timestamp),
+        if (csrf != null && csrf.isNotEmpty) 'csrf': csrf,
+      },
+    );
+    final data = bilibiliData(root);
+    final nav = data['nav'];
+    final imageKey = _keyFromUrl(nav is Map ? nav['img'] : null);
+    final subKey = _keyFromUrl(nav is Map ? nav['sub'] : null);
     if (imageKey == null || subKey == null) {
       throw const BilibiliApiException(
         'Bilibili did not provide signing keys.',
         kind: BilibiliErrorKind.invalidResponse,
       );
     }
-    _imgKey = imageKey;
-    _subKey = subKey;
-    _keysAt = now;
     return (imageKey, subKey);
   }
 

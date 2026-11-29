@@ -1252,6 +1252,31 @@ class AppLocalizationsEn extends AppLocalizations {
   String get pageFavArtistLoginHint => 'Sign in to see favorite artists';
 
   @override
+  String pageFavBiliFolderCount({required Object count}) {
+    return '$count favorite folders';
+  }
+
+  @override
+  String get pageFavBiliLoginHint => 'Sign in to view BL favorites';
+
+  @override
+  String get pageFavBiliLoginDesc => 'Scan to sign in to BL and sync favorites';
+
+  @override
+  String get pageFavBiliEmptyHint => 'Favorites added in BL sync automatically';
+
+  @override
+  String bilibiliVideoCount({required Object count}) {
+    return '$count videos';
+  }
+
+  @override
+  String get pageFavBiliCreated => 'Created';
+
+  @override
+  String get pageFavBiliCollected => 'Collected';
+
+  @override
   String get pageFavLoadFailed => 'Failed to load favorites';
 
   @override

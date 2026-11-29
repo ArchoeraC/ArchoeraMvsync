@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Archoera && BetaStudio2
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-/// Bilibili 音源门面：搜索 / 详情 / 分P / 取流 / 扫码登录。
+/// Bilibili 音源门面：搜索 / 详情 / 分P / 取流 / 扫码登录 / 收藏夹（只读）。
 ///
 /// - 协议层在 `apis/bilibili/`（纯 Dart 直连官方接口）；
 /// - 登录 Cookie 经宿主 vault（平台键 `bilibili`）持久化；
@@ -17,6 +17,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../apis/bilibili/core/request.dart';
 import '../../apis/bilibili/core/types.dart';
+import '../../apis/bilibili/modules/favorite.dart';
 import '../../apis/bilibili/modules/login_qr.dart';
 import '../../apis/bilibili/modules/playurl.dart';
 import '../../apis/bilibili/modules/reply.dart';
@@ -155,6 +156,39 @@ class BilibiliApi extends ChangeNotifier {
     int next = 0,
   }) => bilibiliVideoComments(_request, aid: aid, hot: hot, next: next);
 
+  // ── 收藏夹（只读，作 BL 资料库的「收藏」页） ───────────────────────
+
+  /// 当前账号的收藏夹；[collected] 读「我收藏的」，否则读「我创建的」。
+  /// 未登录抛 authRequired。
+  Future<BilibiliTrackPage<BilibiliFavFolder>> favoriteFolders({
+    int page = 1,
+    bool collected = false,
+  }) async {
+    final account = await _requireAccount();
+    return bilibiliFavoriteFolders(
+      _request,
+      mid: account.mid,
+      page: page,
+      collected: collected,
+    );
+  }
+
+  /// 收藏夹内容（视频）；游标由 [BilibiliTrackPage.nextCursor] 给出。
+  Future<BilibiliTrackPage<Track>> favoriteVideos(
+    String mediaId, {
+    int page = 1,
+  }) async {
+    final result = await bilibiliFavoriteVideos(
+      _request,
+      mediaId: mediaId,
+      page: page,
+    );
+    return BilibiliTrackPage(
+      items: [for (final item in result.items) _trackFromItem(item)],
+      nextCursor: result.nextCursor,
+    );
+  }
+
   /// 搜索条目 → Track（P1 身份，cid 在播放/下载前补齐）。
   /// 搜索结果 → Track。
   Track _trackFromItem(BilibiliSearchItem item) {
@@ -279,6 +313,29 @@ class BilibiliApi extends ChangeNotifier {
     if (bvid == null) return null;
     final page = int.tryParse(uri.queryParameters['p'] ?? '');
     return (bvid: bvid, page: page == null || page < 1 ? null : page);
+  }
+
+  /// 收藏夹接口需要账号 mid；资料为空时用 nav 补一次。
+  Future<BilibiliAccount> _requireAccount() async {
+    final cached = _profile;
+    if (cached != null) return cached;
+    if (!_request.hasSession) {
+      throw const BilibiliApiException(
+        'Bilibili sign-in is required.',
+        kind: BilibiliErrorKind.authRequired,
+        code: -101,
+      );
+    }
+    await refreshProfile();
+    final profile = _profile;
+    if (profile == null) {
+      throw const BilibiliApiException(
+        'Bilibili sign-in is required.',
+        kind: BilibiliErrorKind.authRequired,
+        code: -101,
+      );
+    }
+    return profile;
   }
 
   @override

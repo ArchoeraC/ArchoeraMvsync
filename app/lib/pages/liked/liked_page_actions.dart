@@ -22,7 +22,9 @@ extension _LikedPageActions on _LikedPageState {
   void _applyPlatform(String platform) {
     setState(() => _platform = platform);
     final adapter = collectionPlatform(platform);
-    if (adapter.likedAvailable(ref)) adapter.ensureLikedLoaded(ref);
+    if (adapter.supportsLiked && adapter.likedAvailable(ref)) {
+      adapter.ensureLikedLoaded(ref);
+    }
   }
 
   /// 登录态变化：重置该平台并（可用时）重新加载。QM 本机库无需重置。
@@ -33,7 +35,9 @@ extension _LikedPageActions on _LikedPageState {
       return;
     }
     adapter.resetLiked(ref);
-    if (adapter.likedAvailable(ref)) adapter.ensureLikedLoaded(ref);
+    if (adapter.supportsLiked && adapter.likedAvailable(ref)) {
+      adapter.ensureLikedLoaded(ref);
+    }
   }
 
   void _toast(String msg) => toast(msg);
@@ -58,9 +62,8 @@ extension _LikedPageActions on _LikedPageState {
     if (_resolving) return;
     setState(() => _resolving = true);
     try {
-      final String? url = await sourcePlatform(
-        track.source,
-      ).resolvePlayUrl(ref, track, quality: 'hq');
+      final String? url = await sourcePlatform(track.source)
+          .resolvePlayUrl(ref, track, quality: 'hq');
       if (!mounted) return;
       if (url == null || url.isEmpty) {
         _toast(context.l10n.trackListNoPlayableSource);

@@ -15,7 +15,7 @@ extension _LikedPageView on _LikedPageState {
     final isPlaying = ref.watch(playbackProvider.select((s) => s.playing));
 
     // 各平台登录态变化 → 重置/重载（信号由注册表适配器提供）。
-    for (final p in collectionPlatforms(ref)) {
+    for (final p in likedCollectionPlatforms(ref)) {
       final signal = p.authSignal;
       if (signal != null) {
         ref.listen(signal, (_, _) => _onAuthChanged(p.source));
@@ -54,7 +54,7 @@ extension _LikedPageView on _LikedPageState {
           _LikedHeader(
             subtitle: adapter.likedSubtitle(ref, l10n, view),
             platform: _platform,
-            platforms: collectionPlatforms(ref),
+            platforms: likedCollectionPlatforms(ref),
             loggedIn: available,
             showPlayAll: available && view.loaded && view.tracks.isNotEmpty,
             showRefresh: available && adapter.likedShowRefresh(ref, view),

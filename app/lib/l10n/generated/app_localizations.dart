@@ -2352,6 +2352,48 @@ abstract class AppLocalizations {
   /// **'登录后可查看收藏的歌手'**
   String get pageFavArtistLoginHint;
 
+  /// No description provided for @pageFavBiliFolderCount.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'共 {count} 个收藏夹'**
+  String pageFavBiliFolderCount({required Object count});
+
+  /// No description provided for @pageFavBiliLoginHint.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'登录后可查看 BL 收藏夹'**
+  String get pageFavBiliLoginHint;
+
+  /// No description provided for @pageFavBiliLoginDesc.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'扫码登录 BL，同步收藏夹'**
+  String get pageFavBiliLoginDesc;
+
+  /// No description provided for @pageFavBiliEmptyHint.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'在 BL 中收藏后自动同步'**
+  String get pageFavBiliEmptyHint;
+
+  /// No description provided for @bilibiliVideoCount.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'共 {count} 个视频'**
+  String bilibiliVideoCount({required Object count});
+
+  /// No description provided for @pageFavBiliCreated.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'我创建的'**
+  String get pageFavBiliCreated;
+
+  /// No description provided for @pageFavBiliCollected.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'我收藏的'**
+  String get pageFavBiliCollected;
+
   /// No description provided for @pageFavLoadFailed.
   ///
   /// In zh_CN, this message translates to:
