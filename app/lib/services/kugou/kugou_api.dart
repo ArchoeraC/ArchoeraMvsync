@@ -1232,7 +1232,9 @@ class KugouApi extends ChangeNotifier {
         'listid': listid,
         'userid': session!.userid,
         'area_code': 1,
-        'show_relate_goods': 0,
+        // 1 = 返回各品质档（relate_goods：128k/320k/flac/hash_high）。
+        // 0 时响应只有默认 128k hash，歌单/「我喜欢」会被裁剪成「只有 SQ」。
+        'show_relate_goods': 1,
         'pagesize': pagesize,
         'allplatform': 1,
         'show_cover': 1,
@@ -1774,36 +1776,7 @@ class KugouApi extends ChangeNotifier {
       if (songs is! List || songs.isEmpty) break;
       final parsed = songs
           .whereType<Map<String, dynamic>>()
-          .map((s) {
-            final audioInfo = s['audio_info'];
-            final base = s['base'];
-            final albumInfo = s['album_info'];
-            final hash = audioInfo is Map
-                ? audioInfo['hash']?.toString() ?? ''
-                : '';
-            final item = <String, dynamic>{
-              'hash': hash,
-              'audio_id': s['audio_id'],
-              'album_audio_id': s['album_audio_id'],
-              'album_id':
-                  (albumInfo is Map ? albumInfo['album_id'] : null) ??
-                  s['album_id'],
-              'audio_name': base is Map
-                  ? base['audio_name']?.toString() ?? ''
-                  : '',
-              'author_name': base is Map
-                  ? base['author_name']?.toString() ?? ''
-                  : '',
-              'album_name': albumInfo is Map
-                  ? albumInfo['album_name']?.toString() ?? ''
-                  : '',
-              'duration': audioInfo is Map ? audioInfo['duration'] : null,
-              'hash_320': audioInfo is Map ? audioInfo['hash_320'] : null,
-              'hash_flac': audioInfo is Map ? audioInfo['hash_flac'] : null,
-              if (s['trans_param'] is Map) 'trans_param': s['trans_param'],
-            };
-            return kgTrackFromKgPlain(item);
-          })
+          .map(kgTrackFromKgPlain)
           .where((t) => t.kugou != null)
           .toList();
       if (parsed.isEmpty) break;

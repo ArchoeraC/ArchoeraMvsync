@@ -144,7 +144,8 @@ const _kgAudioExts = <String>{
 /// 保证每首歌 id 唯一（历史去重/红心匹配依赖；与 Track.fromKugouSong 一致）。
 String kgTrackId(Map<String, dynamic> item, String hash) {
   if (hash.isNotEmpty) return hash;
-  final audioId = item['audio_id'];
+  final base = item['base'];
+  final audioId = item['audio_id'] ?? (base is Map ? base['audio_id'] : null);
   if (audioId is num && audioId > 0) return audioId.toString();
   return '';
 }
@@ -276,11 +277,17 @@ List<String> kgSuggestSongKeywords(dynamic data) => [
 /// 从「歌单/榜单/推荐/搜索」通用条目结构构建 [Track]（source == 'kugou'）。
 ///
 /// 兼容字段别名（对齐接口实际字段）：
-/// - 名称：`songname` / `ori_audio_name` / `audio_name` / `name`（"歌手 - 歌名"合并名拆分）
-/// - 歌手：`singerinfo` / `author_name` / `singername`，或合并名前半
-/// - 封面：`trans_param.union_cover` / `sizable_cover` / `cover`（含 {size} 占位）
-/// - 品质：`hash` + `320hash`/`sqhash`/`hires_hash`，或 `hash_320`/`hash_flac`/`hash_flac_24bit`，
-///   以及公开歌单接口的 `relate_goods` 档位列表（level 0 不可用跳过）
+/// - 名称：`songname` / `ori_audio_name` / `audio_name` / `base.audio_name` / `name`
+///   （"歌手 - 歌名"合并名拆分）
+/// - 歌手：`singerinfo` / `authors`（`name` 或 `author_name`）/ `author_name` /
+///   `singername` / `base.author_name`，或合并名前半
+/// - 专辑：`album_info`（网关）/ `albuminfo`（歌单）/ `album_name`
+/// - 封面：`trans_param.union_cover` / `album_info.sizable_cover` / `sizable_cover` /
+///   `cover`（含 {size} 占位）
+/// - 品质：平铺的 `hash` + `320hash`/`sqhash`/`hires_hash` 或
+///   `hash_320`/`hash_flac`/`hash_high`，网关 songlist 嵌套的 `audio_info`
+///   （`hash_128`/`hash_320`/`hash_flac`/`hash_high`），以及公开歌单接口的
+///   `relate_goods` 档位列表（按 `level` 判定，level 0 不可用跳过）
 ///
 /// [preferMergedName]：公开歌单接口（get_other_list_file_nofilt）的 `name`
 /// 恒为 "歌手 - 歌名" 合并名且无独立歌手字段，传 true 时强制以合并名拆分
@@ -289,27 +296,74 @@ Track kgTrackFromKgPlain(
   Map<String, dynamic> item, {
   bool preferMergedName = false,
 }) {
-  final hash = item['hash']?.toString() ?? '';
-  var name =
-      item['songname']?.toString() ??
-      item['ori_audio_name']?.toString() ??
-      item['audio_name']?.toString() ??
+  // 网关 songlist（榜单 / 专辑 / 每日推荐）把品质与时长放在 `audio_info`，
+  // 名称 / 歌手在 `base`，专辑在 `album_info`；公开歌单则把同一批字段平铺
+  // 在条目上。两种结构都要兼容，否则嵌套结构只能读到 128k hash。
+  final audioInfo = item['audio_info'] is Map
+      ? Map<String, dynamic>.from(item['audio_info'] as Map)
+      : const <String, dynamic>{};
+  final base = item['base'] is Map
+      ? Map<String, dynamic>.from(item['base'] as Map)
+      : const <String, dynamic>{};
+  final albumInfo = item['album_info'] is Map
+      ? Map<String, dynamic>.from(item['album_info'] as Map)
+      : item['albuminfo'] is Map
+      ? Map<String, dynamic>.from(item['albuminfo'] as Map)
+      : const <String, dynamic>{};
+
+  /// 首个非空值（`null` / `''` 跳过）。
+  Object? firstValue(List<Object?> values) {
+    for (final v in values) {
+      if (v == null) continue;
+      if (v is String && v.trim().isEmpty) continue;
+      return v;
+    }
+    return null;
+  }
+
+  final hash =
+      firstValue([
+        item['hash'],
+        audioInfo['hash'],
+        audioInfo['hash_128'],
+        base['hash'],
+      ])?.toString() ??
       '';
-  // 歌手：优先 singerinfo 列表（歌单/榜单条目格式，如「我喜欢」歌单）
+  var name =
+      firstValue([
+        item['songname'],
+        item['ori_audio_name'],
+        item['audio_name'],
+        base['audio_name'],
+      ])?.toString() ??
+      '';
+  // 歌手：优先 singerinfo（歌单）/ authors（网关 songlist）列表
   var author = '';
-  final singerInfo = item['singerinfo'];
-  if (singerInfo is List && singerInfo.isNotEmpty) {
-    author = singerInfo
-        .whereType<Map<String, dynamic>>()
-        .map((s) => s['name']?.toString() ?? '')
+  final rawSingers = item['singerinfo'] is List
+      ? item['singerinfo'] as List
+      : item['authors'] is List
+      ? item['authors'] as List
+      : const <Object?>[];
+  if (rawSingers.isNotEmpty) {
+    author = rawSingers
+        .whereType<Map>()
+        .map((s) {
+          final v = s['name'] ?? s['author_name'];
+          return v == null ? '' : v.toString();
+        })
         .where((s) => s.isNotEmpty)
         .join(' / ');
   }
   if (author.isEmpty) {
     author =
-        item['author_name']?.toString() ?? item['singername']?.toString() ?? '';
+        firstValue([
+          base['author_name'],
+          item['author_name'],
+          item['singername'],
+        ])?.toString() ??
+        '';
   }
-  final merged = item['name']?.toString() ?? '';
+  final merged = (item['name'] ?? item['filename'])?.toString() ?? '';
   if (merged.isNotEmpty && (preferMergedName || name.isEmpty)) {
     // 合并名形如 "歌手 - 歌名.mp3"：剥离音频扩展名后按 " - " 拆分
     var m = merged;
@@ -329,13 +383,16 @@ Track kgTrackFromKgPlain(
   String? coverTpl;
   final tp = item['trans_param'];
   if (tp is Map) coverTpl = tp['union_cover']?.toString();
-  coverTpl ??= item['sizable_cover']?.toString() ?? item['cover']?.toString();
+  coverTpl ??=
+      albumInfo['sizable_cover']?.toString() ??
+      albumInfo['cover']?.toString() ??
+      item['sizable_cover']?.toString() ??
+      item['cover']?.toString();
 
   final hashes = <String, String>{};
   final sizes = <String, int>{};
-  if (hash.isNotEmpty) hashes['128k'] = hash;
   void add(String key, Object? h, Object? s) {
-    final hs = h?.toString() ?? '';
+    final hs = h?.toString().trim() ?? '';
     if (hs.isEmpty) return;
     hashes[key] = hs;
     final sz = s is num
@@ -344,44 +401,96 @@ Track kgTrackFromKgPlain(
     if (sz != null && sz > 0) sizes[key] = sz;
   }
 
-  add('320k', item['320hash'] ?? item['hash_320'], item['320filesize']);
-  add('flac', item['sqhash'] ?? item['hash_flac'], item['sqfilesize']);
+  add(
+    '128k',
+    hash,
+    firstValue([
+      item['filesize'],
+      item['FileSize'],
+      item['size'],
+      audioInfo['filesize'],
+      audioInfo['filesize_128'],
+    ]),
+  );
+  // 平铺字段：mobilecdn / songsearch / 歌手单曲 / 旧版 web 接口；
+  // `audio_info.*`：网关 songlist（榜单 / 专辑 / 每日推荐）。
+  add(
+    '320k',
+    item['320hash'] ??
+        item['hash_320'] ??
+        item['HQFileHash'] ??
+        audioInfo['hash_320'],
+    item['320filesize'] ??
+        item['filesize_320'] ??
+        item['HQFileSize'] ??
+        audioInfo['filesize_320'],
+  );
+  add(
+    'flac',
+    item['sqhash'] ??
+        item['hash_flac'] ??
+        item['SQFileHash'] ??
+        audioInfo['hash_flac'],
+    item['sqfilesize'] ??
+        item['filesize_flac'] ??
+        item['SQFileSize'] ??
+        audioInfo['filesize_flac'],
+  );
   add(
     'flac24bit',
-    item['hires_hash'] ?? item['hash_flac_24bit'] ?? item['hash_hires'],
-    item['hires_filesize'],
+    item['hires_hash'] ??
+        item['hash_flac_24bit'] ??
+        item['hash_hires'] ??
+        item['hash_high'] ??
+        item['reshash'] ??
+        item['ResFileHash'] ??
+        audioInfo['hash_high'],
+    item['hires_filesize'] ??
+        item['filesize_high'] ??
+        item['resfilesize'] ??
+        item['ResFileSize'] ??
+        audioInfo['filesize_high'],
   );
 
-  // 公开歌单接口（get_other_list_file_nofilt）的音质档位列表：relate_goods
-  // 与主条目同结构（quality/hash/size/level），level 0 不可用跳过，
-  // 与公开接口 relate_goods 的档位语义一致。
+  // 公开歌单接口（get_other_list_file_nofilt）的音质档位列表：条目实际字段
+  // 为 `hash` / `size` / `bitrate` / `privilege` / `level`，**没有** `quality`
+  // 字符串。level 语义：2=128k、4=320k、5=无损(flac)、6=Hi-Res(hash_high)，
+  // level 0 不可用。（旧实现按 `quality` 匹配，导致 320k/无损全部被丢弃，
+  // 歌单里的歌只剩 128k hash → 一律显示 SQ。）
   final relateGoods = item['relate_goods'];
   if (relateGoods is List && relateGoods.isNotEmpty) {
-    for (final g in relateGoods.whereType<Map<String, dynamic>>()) {
-      if ((g['level'] as num?)?.toInt() == 0) continue;
+    for (final g in relateGoods.whereType<Map>()) {
+      final level = g['level'] is num
+          ? (g['level'] as num).toInt()
+          : int.tryParse('${g['level'] ?? ''}');
+      if (level == 0) continue;
       final h = g['hash']?.toString() ?? '';
       if (h.isEmpty) continue;
-      final key = switch (g['quality']?.toString()) {
-        '320' => '320k',
-        'flac' => 'flac',
-        'high' => 'flac24bit',
-        _ => null,
-      };
-      if (key != null) add(key, h, g['size']);
+      final key = _kgRelateGoodsQuality(g, level);
+      if (key != null) add(key, h, g['size'] ?? g['filesize']);
     }
   }
 
   String? albumName;
-  final ai = item['albuminfo'];
-  if (ai is Map) albumName = ai['name']?.toString();
-  albumName ??= item['album_name']?.toString();
+  albumName =
+      albumInfo['album_name']?.toString() ??
+      albumInfo['name']?.toString() ??
+      item['album_name']?.toString();
 
   // 私有歌单条目附加信息（「我喜欢」移除需要 fileid；添加需要 album_id/mixsongid；
   // sort 为收藏序号（部分条目缺失/不稳定）——列表顺序由接口页序保证，
   // 此处仅保留元数据供移除/去重等场景使用）。
   final fileid = item['fileid'];
-  final albumId = item['album_id'];
-  final mixSongId = item['mixsongid'] ?? item['album_audio_id'];
+  final albumId =
+      item['album_id'] ??
+      base['album_id'] ??
+      albumInfo['album_id'] ??
+      albumInfo['id'];
+  final mixSongId =
+      item['mixsongid'] ??
+      item['album_audio_id'] ??
+      base['album_audio_id'] ??
+      item['AlbumAudioID'];
   final sort = item['sort'];
 
   return Track(
@@ -395,17 +504,30 @@ Track kgTrackFromKgPlain(
             cover: kgFillCover(coverTpl, 300),
           ),
     duration: kgDurationMs(
-      item['time_length'] ??
-          item['timelen'] ??
-          item['timelength'] ??
-          item['duration'],
+      firstValue([
+        item['time_length'],
+        item['timelen'],
+        item['timelength'],
+        item['duration'],
+        audioInfo['duration_128'],
+        audioInfo['duration'],
+        audioInfo['timelength_128'],
+        audioInfo['timelength'],
+      ]),
     ),
     cover: kgFillCover(coverTpl, 300),
     source: 'kugou',
     // 原唱标识（`IsOriginal == 1`）+ 版权
-    // privilege == 10 → VIP（接口约定）
-    isOriginal: _kgIsOriginal(item['IsOriginal'] ?? item['isOriginal']),
-    fee: _kgFee(item['privilege']),
+    // privilege == 10 → VIP（接口约定；网关 songlist 放在 copyright 内）
+    isOriginal: _kgIsOriginal(
+      item['IsOriginal'] ?? item['isOriginal'] ?? item['is_original'],
+    ),
+    fee: _kgFee(
+      item['privilege'] ??
+          (item['copyright'] is Map
+              ? (item['copyright'] as Map)['privilege']
+              : null),
+    ),
     kugou: hashes.isEmpty
         ? null
         : KugouTrackInfo(
@@ -433,6 +555,38 @@ bool _kgIsOriginal(Object? raw) {
   if (raw == null) return false;
   if (raw is num) return raw.toInt() == 1;
   return raw.toString() == '1' || raw.toString().toLowerCase() == 'true';
+}
+
+/// `relate_goods` 单条 → 品质 key（低 → 高）。
+///
+/// 实测条目只有 `level`（2=128k / 4=320k / 5=flac / 6=hash_high），没有
+/// `quality` 字符串；部分旧数据仍带 `quality`，故保留别名兼容。`level`
+/// 缺失时按 bitrate 粗分（>320k 归无损，>1000k 归 Hi-Res），仅作兜底。
+String? _kgRelateGoodsQuality(Map g, int? level) {
+  final byLevel = switch (level) {
+    2 => '128k',
+    4 => '320k',
+    5 => 'flac',
+    6 => 'flac24bit',
+    _ => null,
+  };
+  if (byLevel != null) return byLevel;
+  final byQuality = switch (g['quality']?.toString()) {
+    '128' => '128k',
+    '320' => '320k',
+    'flac' => 'flac',
+    'high' => 'flac24bit',
+    _ => null,
+  };
+  if (byQuality != null) return byQuality;
+  final bitrate = g['bitrate'] is num
+      ? (g['bitrate'] as num).toInt()
+      : int.tryParse('${g['bitrate'] ?? ''}') ?? 0;
+  if (bitrate <= 0) return null;
+  if (bitrate <= 128) return '128k';
+  if (bitrate <= 320) return '320k';
+  if (bitrate <= 1000) return 'flac';
+  return 'flac24bit';
 }
 
 /// KG 版权 `privilege` → TrackFee（10=VIP 需会员；其余视作免费）。

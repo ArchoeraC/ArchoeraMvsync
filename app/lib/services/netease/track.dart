@@ -623,8 +623,14 @@ class Track {
     );
     add(
       'flac24bit',
-      song['hires_hash'] ?? song['reshash'] ?? song['ResFileHash'],
-      song['hires_filesize'] ?? song['resfilesize'] ?? song['ResFileSize'],
+      song['hires_hash'] ??
+          song['reshash'] ??
+          song['ResFileHash'] ??
+          song['hash_high'],
+      song['hires_filesize'] ??
+          song['resfilesize'] ??
+          song['ResFileSize'] ??
+          song['filesize_high'],
     );
 
     final durationSec = song['duration'] ?? song['Duration'] ?? 0;
