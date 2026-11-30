@@ -20,8 +20,8 @@ use zeroize::Zeroizing;
 
 use crate::crypto::kugou as kg;
 use crate::events::{
-    phase_str, push_error, push_event, DownloadEvent, StderrLogger, LOGGER_ONCE,
-    LOG_MIN_LEVEL, LOG_SINK,
+    phase_str, push_error, push_event, DownloadEvent, StderrLogger, LOGGER_ONCE, LOG_MIN_LEVEL,
+    LOG_SINK,
 };
 use crate::history::{cleanup_orphan_tmps, persist_history, prune_finished, HistoryFile};
 use crate::memsec::MlockSecret;
@@ -34,7 +34,11 @@ use crate::tasks::{redirect_target_allowed, spawn_task, MAX_DOWNLOAD_REDIRECTS};
 /// fn_ptr=NULL 注销并回退 eprintln!。幂等；可在 init 前后调用。
 #[no_mangle]
 pub extern "C" fn archoera_downloader_set_log_sink(fn_ptr: *const c_void, min_level: c_int) {
-    let lvl = if min_level < 0 { 0usize } else { min_level as usize };
+    let lvl = if min_level < 0 {
+        0usize
+    } else {
+        min_level as usize
+    };
     LOG_MIN_LEVEL.store(lvl.min(4), Ordering::Release);
     LOG_SINK.store(fn_ptr as usize, Ordering::Release);
 }
@@ -176,7 +180,10 @@ fn internal_enqueue(request: EnqueueRequest) -> std::result::Result<String, c_in
 
     // ② 已完成去重：destPath 存在且 fsize == expected_size → already 事件
     if let Some(sz) = expected_size {
-        if std::fs::metadata(&dest).map(|m| m.len() == sz).unwrap_or(false) {
+        if std::fs::metadata(&dest)
+            .map(|m| m.len() == sz)
+            .unwrap_or(false)
+        {
             let task_id = uuid::Uuid::new_v4().to_string();
             push_event(&DownloadEvent::Already {
                 task_id: task_id.clone(),
@@ -246,7 +253,9 @@ pub extern "C" fn archoera_downloader_cancel(task_id: *const c_char) -> c_int {
     };
     let was_idle = {
         let mut g = GLOBAL.lock().unwrap();
-        let Some(t) = g.tasks.get_mut(&tid) else { return -20 };
+        let Some(t) = g.tasks.get_mut(&tid) else {
+            return -20;
+        };
         let was_idle = t.phase == TaskPhase::Queued || t.phase == TaskPhase::Paused;
         t.cancel.store(true, Ordering::Relaxed);
         was_idle
@@ -431,7 +440,9 @@ pub extern "C" fn archoera_downloader_pause_all() -> c_int {
         let mut g = GLOBAL.lock().unwrap();
         let ids: Vec<String> = g.tasks.iter().map(|(id, _)| id.clone()).collect();
         for id in ids {
-            let Some(t) = g.tasks.get_mut(&id) else { continue };
+            let Some(t) = g.tasks.get_mut(&id) else {
+                continue;
+            };
             match t.phase {
                 TaskPhase::Queued => {
                     t.phase = TaskPhase::Paused;
@@ -534,7 +545,11 @@ pub extern "C" fn archoera_downloader_set_history_path(path: *const c_char) -> c
 /// 设置全局限速（bytes/sec；0 = 不限速）。可多次调，立即生效。
 #[no_mangle]
 pub extern "C" fn archoera_downloader_set_max_speed(bytes_per_sec: i64) -> c_int {
-    GLOBAL.lock().unwrap().max_speed = if bytes_per_sec > 0 { bytes_per_sec as u64 } else { 0 };
+    GLOBAL.lock().unwrap().max_speed = if bytes_per_sec > 0 {
+        bytes_per_sec as u64
+    } else {
+        0
+    };
     0
 }
 
@@ -764,7 +779,12 @@ pub extern "C" fn archoera_downloader_free(ptr: *mut c_void) {
 pub extern "C" fn archoera_downloader_destroy() {
     let mut g = GLOBAL.lock().unwrap();
     g.event_cb = None;
-    g.kugou = KugouState { mid: None, dfid: None, userid: MlockSecret::new(), token: MlockSecret::new() };
+    g.kugou = KugouState {
+        mid: None,
+        dfid: None,
+        userid: MlockSecret::new(),
+        token: MlockSecret::new(),
+    };
     g.netease_cookie = None;
     g.bilibili_cookie = None;
     g.tasks.clear();
@@ -801,9 +821,18 @@ mod identity_tests {
         );
         assert_eq!(kugou_mid(), "1234567890");
         let cookie = resolvers::build_netease_cookie(None);
-        assert!(cookie.contains("deviceId=ABCDEF0123456789ABCDEF0123"), "{cookie}");
-        assert!(cookie.contains("_ntes_nuid=aabbccddeeff00112233445566778899"), "{cookie}");
-        assert!(cookie.contains("osver=Microsoft-Windows-10-Professional-build-22631-64bit"), "{cookie}");
+        assert!(
+            cookie.contains("deviceId=ABCDEF0123456789ABCDEF0123"),
+            "{cookie}"
+        );
+        assert!(
+            cookie.contains("_ntes_nuid=aabbccddeeff00112233445566778899"),
+            "{cookie}"
+        );
+        assert!(
+            cookie.contains("osver=Microsoft-Windows-10-Professional-build-22631-64bit"),
+            "{cookie}"
+        );
     }
 
     /// kgMid 缺省时由 kgGuid 推导（kg_calc_mid）
@@ -841,8 +870,14 @@ mod identity_tests {
         // 会话内稳定：连续两次取 mid 相同（惰性生成只写回一次）
         assert_eq!(kugou_mid(), mid1);
         let cookie = resolvers::build_netease_cookie(None);
-        assert!(!cookie.contains("deviceId=ABCDEF0123456789ABCDEF0123"), "{cookie}");
-        assert!(!cookie.contains("_ntes_nuid=aabbccddeeff00112233445566778899"), "{cookie}");
+        assert!(
+            !cookie.contains("deviceId=ABCDEF0123456789ABCDEF0123"),
+            "{cookie}"
+        );
+        assert!(
+            !cookie.contains("_ntes_nuid=aabbccddeeff00112233445566778899"),
+            "{cookie}"
+        );
 
         // 再次注入 → 立即恢复持久化指纹（开关关闭路径）
         set_identity_json(r#"{"kgMid":"1234567890"}"#);

@@ -12,7 +12,10 @@ use super::lyrics::merge_lrc_translation;
 use super::util::nm_weapi_post;
 use super::TrackMetadata;
 
-pub(super) async fn netease_info(client: &reqwest::Client, request: &EnqueueRequest) -> TrackMetadata {
+pub(super) async fn netease_info(
+    client: &reqwest::Client,
+    request: &EnqueueRequest,
+) -> TrackMetadata {
     let id = request.platform_id.trim();
     if id.is_empty() || !id.chars().all(|c| c.is_ascii_digit()) {
         return TrackMetadata::default();

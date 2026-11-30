@@ -43,7 +43,11 @@ fn aes_cbc_encrypt_base64(plain: &[u8], key: &[u8], iv: &[u8]) -> String {
 }
 
 /// AES-128-CBC + PKCS7 padding 解密
-fn aes_cbc_decrypt_string(cipher_b64: &str, key: &[u8], iv: &[u8]) -> Result<String, anyhow::Error> {
+fn aes_cbc_decrypt_string(
+    cipher_b64: &str,
+    key: &[u8],
+    iv: &[u8],
+) -> Result<String, anyhow::Error> {
     let cipher = Aes128CbcDec::new_from_slices(key, iv).expect("key/iv 长度必须为 16");
     let bytes = b64_decode(cipher_b64)?;
     let dec = cipher
@@ -124,7 +128,10 @@ pub mod kugou {
     }
 
     /// AES-128-CBC 解密 → utf8 文本。对齐 Dart kgAesDecryptString。
-    pub fn kg_aes_decrypt_string(cipher_b64: &str, secret_key: &str) -> Result<String, anyhow::Error> {
+    pub fn kg_aes_decrypt_string(
+        cipher_b64: &str,
+        secret_key: &str,
+    ) -> Result<String, anyhow::Error> {
         let (key, iv) = kg_aes_key_iv(secret_key);
         aes_cbc_decrypt_string(cipher_b64, key.as_bytes(), iv.as_bytes())
     }
@@ -140,8 +147,7 @@ pub mod kugou {
     pub fn kg_rsa_pkcs1_encrypt_hex(json_str: &str, public_key_pem: &str) -> String {
         // rsa 0.9 基于 rand_core 0.6：用其自带的 OS 熵源（见 Cargo.toml getrandom）。
         use rsa::rand_core::OsRng;
-        let key = RsaPublicKey::from_public_key_pem(public_key_pem)
-            .expect("SPKI PEM 解析失败");
+        let key = RsaPublicKey::from_public_key_pem(public_key_pem).expect("SPKI PEM 解析失败");
         let enc = key
             .encrypt(&mut OsRng, Pkcs1v15Encrypt, json_str.as_bytes())
             .expect("RSA PKCS1v1.5 加密失败");
@@ -195,12 +201,7 @@ pub mod kugou {
 
     /// 参数密钥签名（signParamsKey）：md5(appid + 盐 + clientver + data)。
     /// 对齐 Dart kgSignParamsKey（top_playlist / artist_audios 等模块）。
-    pub fn kg_sign_params_key(
-        data: &str,
-        appid: i64,
-        clientver: i64,
-        salt: &str,
-    ) -> String {
+    pub fn kg_sign_params_key(data: &str, appid: i64, clientver: i64, salt: &str) -> String {
         kg_md5(&format!("{appid}{salt}{clientver}{data}"))
     }
 }

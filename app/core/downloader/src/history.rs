@@ -61,7 +61,9 @@ pub(crate) fn persist_history() {
     prune_finished();
     let (path, data) = {
         let g = GLOBAL.lock().unwrap();
-        let Some(path) = g.history_path.clone() else { return };
+        let Some(path) = g.history_path.clone() else {
+            return;
+        };
         let tasks: Vec<HistoryEntry> = g
             .tasks
             .iter()
@@ -83,7 +85,9 @@ pub(crate) fn persist_history() {
             .collect();
         (path, HistoryFile { version: 1, tasks })
     };
-    let Ok(json) = serde_json::to_string(&data) else { return };
+    let Ok(json) = serde_json::to_string(&data) else {
+        return;
+    };
     // 锁外写盘（IO 不进锁）
     if let Some(parent) = path.parent() {
         let _ = std::fs::create_dir_all(parent);
@@ -97,7 +101,9 @@ pub(crate) fn persist_history() {
 /// 递归删除 rootDir 下不属于恢复集合的孤儿 .tmp（崩溃遗留、取消/改名残留）
 pub(crate) fn cleanup_orphan_tmps(root: &PathBuf, kept: &HashSet<PathBuf>) {
     fn walk(dir: &PathBuf, kept: &HashSet<PathBuf>) {
-        let Ok(rd) = std::fs::read_dir(dir) else { return };
+        let Ok(rd) = std::fs::read_dir(dir) else {
+            return;
+        };
         for entry in rd.flatten() {
             let p = entry.path();
             if p.is_dir() {

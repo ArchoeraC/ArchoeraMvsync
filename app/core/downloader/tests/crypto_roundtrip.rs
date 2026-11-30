@@ -16,95 +16,202 @@ mod kugou_roundtrip {
     /// kg_md5：与 Dart kgMd5 逐字符一致
     #[test]
     fn test_kg_md5() {
-        assert_eq!(kugou::kg_md5("hello world"), "5eb63bbbe01eeed093cb22bb8f5acdc3");
+        assert_eq!(
+            kugou::kg_md5("hello world"),
+            "5eb63bbbe01eeed093cb22bb8f5acdc3"
+        );
         assert_eq!(kugou::kg_md5(""), "d41d8cd98f00b204e9800998ecf8427e");
-        assert_eq!(kugou::kg_md5("8744B6EACB2AE3BF1A987886609AAE5B7557C3D0"), "a3f551537847ac6c3ecc5cb917ca6e23");
+        assert_eq!(
+            kugou::kg_md5("8744B6EACB2AE3BF1A987886609AAE5B7557C3D0"),
+            "a3f551537847ac6c3ecc5cb917ca6e23"
+        );
         assert_eq!(kugou::kg_md5("晴天"), "cbbe546304037478ce0c36437d036711");
-        assert_eq!(kugou::kg_md5("LnT6xpN3khm36zse0QzvmgTZ3waWdRSAa=1b=2c=3"), "689310fa8d1c5aae68ac43235743a112");
+        assert_eq!(
+            kugou::kg_md5("LnT6xpN3khm36zse0QzvmgTZ3waWdRSAa=1b=2c=3"),
+            "689310fa8d1c5aae68ac43235743a112"
+        );
     }
 
     /// kg_calc_mid：md5(guid) hex → BigInt 十进制字符串
     #[test]
     fn test_kg_calc_mid() {
-        assert_eq!(kugou::kg_calc_mid("8744B6EACB2AE3BF1A987886609AAE5B7557C3D0"), "217937925531622553677117436551481683491");
-        assert_eq!(kugou::kg_calc_mid("abc123"), "310510239053275183010661291244328726019");
-        assert_eq!(kugou::kg_calc_mid("晴天测试"), "33288407262625112535681369506697612001");
-        assert_eq!(kugou::kg_calc_mid("5EB63BBBE01EEED093CB22BB8F5ACDC3"), "3372171152723205480540366785626181099");
-        assert_eq!(kugou::kg_calc_mid("KG_LITE_REGISTER_GUID_20260809"), "67335327532616628214903915326283364120");
+        assert_eq!(
+            kugou::kg_calc_mid("8744B6EACB2AE3BF1A987886609AAE5B7557C3D0"),
+            "217937925531622553677117436551481683491"
+        );
+        assert_eq!(
+            kugou::kg_calc_mid("abc123"),
+            "310510239053275183010661291244328726019"
+        );
+        assert_eq!(
+            kugou::kg_calc_mid("晴天测试"),
+            "33288407262625112535681369506697612001"
+        );
+        assert_eq!(
+            kugou::kg_calc_mid("5EB63BBBE01EEED093CB22BB8F5ACDC3"),
+            "3372171152723205480540366785626181099"
+        );
+        assert_eq!(
+            kugou::kg_calc_mid("KG_LITE_REGISTER_GUID_20260809"),
+            "67335327532616628214903915326283364120"
+        );
     }
 
     /// kg_aes_encrypt_base64：AES-128-CBC + PKCS7，key/iv 派生自 md5(secretKey)
     #[test]
     fn test_kg_aes_encrypt_base64() {
-        assert_eq!(kugou::kg_aes_encrypt_base64("{\"appid\":3116,\"dfid\":\"-\",\"mid\":\"1000\",\"part\":1}", "a1b2c3"), "o5+1S0JS4VdaYRf9mqD+fsQB8aA7W4bnmbw8ZMNu98U5H6IiP8EKv4M2cDM/hZbV");
-        assert_eq!(kugou::kg_aes_encrypt_base64("{\"availableRamSize\":4983533568,\"brand\":\"Redmi\"}", "123456"), "r/hh0FFSidBPrivUNKHpFvAO0bm8x4UAFRRpvkos9N0HPgUdCJ5ZiwMpkJJ+znPt");
-        assert_eq!(kugou::kg_aes_encrypt_base64("{\"uid\":0,\"token\":\"\",\"aes\":\"a1b2c3\"}", "AbCdEf"), "FHFMoe/5rK3HXRseFE+gAGQMKZzGLVNmeCQgHevi9/H0obt6bcmnVu9I+UZWeAf2");
+        assert_eq!(
+            kugou::kg_aes_encrypt_base64(
+                "{\"appid\":3116,\"dfid\":\"-\",\"mid\":\"1000\",\"part\":1}",
+                "a1b2c3"
+            ),
+            "o5+1S0JS4VdaYRf9mqD+fsQB8aA7W4bnmbw8ZMNu98U5H6IiP8EKv4M2cDM/hZbV"
+        );
+        assert_eq!(
+            kugou::kg_aes_encrypt_base64(
+                "{\"availableRamSize\":4983533568,\"brand\":\"Redmi\"}",
+                "123456"
+            ),
+            "r/hh0FFSidBPrivUNKHpFvAO0bm8x4UAFRRpvkos9N0HPgUdCJ5ZiwMpkJJ+znPt"
+        );
+        assert_eq!(
+            kugou::kg_aes_encrypt_base64("{\"uid\":0,\"token\":\"\",\"aes\":\"a1b2c3\"}", "AbCdEf"),
+            "FHFMoe/5rK3HXRseFE+gAGQMKZzGLVNmeCQgHevi9/H0obt6bcmnVu9I+UZWeAf2"
+        );
     }
 
     /// kg_aes 解密回环：Rust 侧 encrypt → decrypt == 原文（自洽性）
     #[test]
     fn test_kg_aes_roundtrip() {
-        let cipher = kugou::kg_aes_encrypt_base64("{\"appid\":3116,\"dfid\":\"-\",\"mid\":\"1000\",\"part\":1}", "a1b2c3");
-        assert_eq!(cipher, "o5+1S0JS4VdaYRf9mqD+fsQB8aA7W4bnmbw8ZMNu98U5H6IiP8EKv4M2cDM/hZbV");
-        assert_eq!(kugou::kg_aes_decrypt_string(&cipher, "a1b2c3").unwrap(), "{\"appid\":3116,\"dfid\":\"-\",\"mid\":\"1000\",\"part\":1}");
-        let cipher = kugou::kg_aes_encrypt_base64("{\"availableRamSize\":4983533568,\"brand\":\"Redmi\"}", "123456");
-        assert_eq!(cipher, "r/hh0FFSidBPrivUNKHpFvAO0bm8x4UAFRRpvkos9N0HPgUdCJ5ZiwMpkJJ+znPt");
-        assert_eq!(kugou::kg_aes_decrypt_string(&cipher, "123456").unwrap(), "{\"availableRamSize\":4983533568,\"brand\":\"Redmi\"}");
-        let cipher = kugou::kg_aes_encrypt_base64("{\"uid\":0,\"token\":\"\",\"aes\":\"a1b2c3\"}", "AbCdEf");
-        assert_eq!(cipher, "FHFMoe/5rK3HXRseFE+gAGQMKZzGLVNmeCQgHevi9/H0obt6bcmnVu9I+UZWeAf2");
-        assert_eq!(kugou::kg_aes_decrypt_string(&cipher, "AbCdEf").unwrap(), "{\"uid\":0,\"token\":\"\",\"aes\":\"a1b2c3\"}");
+        let cipher = kugou::kg_aes_encrypt_base64(
+            "{\"appid\":3116,\"dfid\":\"-\",\"mid\":\"1000\",\"part\":1}",
+            "a1b2c3",
+        );
+        assert_eq!(
+            cipher,
+            "o5+1S0JS4VdaYRf9mqD+fsQB8aA7W4bnmbw8ZMNu98U5H6IiP8EKv4M2cDM/hZbV"
+        );
+        assert_eq!(
+            kugou::kg_aes_decrypt_string(&cipher, "a1b2c3").unwrap(),
+            "{\"appid\":3116,\"dfid\":\"-\",\"mid\":\"1000\",\"part\":1}"
+        );
+        let cipher = kugou::kg_aes_encrypt_base64(
+            "{\"availableRamSize\":4983533568,\"brand\":\"Redmi\"}",
+            "123456",
+        );
+        assert_eq!(
+            cipher,
+            "r/hh0FFSidBPrivUNKHpFvAO0bm8x4UAFRRpvkos9N0HPgUdCJ5ZiwMpkJJ+znPt"
+        );
+        assert_eq!(
+            kugou::kg_aes_decrypt_string(&cipher, "123456").unwrap(),
+            "{\"availableRamSize\":4983533568,\"brand\":\"Redmi\"}"
+        );
+        let cipher =
+            kugou::kg_aes_encrypt_base64("{\"uid\":0,\"token\":\"\",\"aes\":\"a1b2c3\"}", "AbCdEf");
+        assert_eq!(
+            cipher,
+            "FHFMoe/5rK3HXRseFE+gAGQMKZzGLVNmeCQgHevi9/H0obt6bcmnVu9I+UZWeAf2"
+        );
+        assert_eq!(
+            kugou::kg_aes_decrypt_string(&cipher, "AbCdEf").unwrap(),
+            "{\"uid\":0,\"token\":\"\",\"aes\":\"a1b2c3\"}"
+        );
     }
 
     /// kg_signature：md5(salt + 排序 k=v 串 + data + salt)
     #[test]
     fn test_kg_signature() {
-    {
-        let mut params = std::collections::BTreeMap::new();
-        params.insert("appid".into(), "3116".into());
-        params.insert("clienttime".into(), "1723200000".into());
-        params.insert("clientver".into(), "11440".into());
-        params.insert("dfid".into(), "-".into());
-        params.insert("mid".into(), "1234567890".into());
-        params.insert("part".into(), "1".into());
-        params.insert("p".into(), "abc".into());
-        params.insert("platid".into(), "1".into());
-        params.insert("uuid".into(), "-".into());
-        let expected = "55a170bb6cac6443c7f2bf81a1d7fb6c";
-        assert_eq!(kugou::kg_signature(&params, "AES_CIPHER_BODY", "LnT6xpN3khm36zse0QzvmgTZ3waWdRSA"), expected);
-    }
-    {
-        let mut params = std::collections::BTreeMap::new();
-        params.insert("appid".into(), "3116".into());
-        params.insert("clienttime".into(), "1723200001".into());
-        params.insert("clientver".into(), "11440".into());
-        params.insert("cmd".into(), "26".into());
-        params.insert("dfid".into(), "DFID_REAL".into());
-        params.insert("hash".into(), "8744b6eacb2ae3bf1a987886609aae5b7557c3d0".into());
-        params.insert("key".into(), "KEY_MD5".into());
-        params.insert("mid".into(), "1234567890".into());
-        params.insert("quality".into(), "320".into());
-        params.insert("signature".into(), "SIG_PLACEHOLDER".into());
-        params.insert("uuid".into(), "-".into());
-        let expected = "72e933be06de7bd7a359ced59c4e8feb";
-        assert_eq!(kugou::kg_signature(&params, "", "LnT6xpN3khm36zse0QzvmgTZ3waWdRSA"), expected);
-    }
-    {
-        let mut params = std::collections::BTreeMap::new();
-        params.insert("album_audio_id".into(), "0".into());
-        params.insert("album_id".into(), "0".into());
-        params.insert("behavior".into(), "play".into());
-        params.insert("pid".into(), "411".into());
-        let expected = "439c0233c4bc11c95d772f3f4859fccf";
-        assert_eq!(kugou::kg_signature(&params, "BODY_STD", "OIlwieks28dk2k092lksi2UIkp"), expected);
-    }
+        {
+            let mut params = std::collections::BTreeMap::new();
+            params.insert("appid".into(), "3116".into());
+            params.insert("clienttime".into(), "1723200000".into());
+            params.insert("clientver".into(), "11440".into());
+            params.insert("dfid".into(), "-".into());
+            params.insert("mid".into(), "1234567890".into());
+            params.insert("part".into(), "1".into());
+            params.insert("p".into(), "abc".into());
+            params.insert("platid".into(), "1".into());
+            params.insert("uuid".into(), "-".into());
+            let expected = "55a170bb6cac6443c7f2bf81a1d7fb6c";
+            assert_eq!(
+                kugou::kg_signature(
+                    &params,
+                    "AES_CIPHER_BODY",
+                    "LnT6xpN3khm36zse0QzvmgTZ3waWdRSA"
+                ),
+                expected
+            );
+        }
+        {
+            let mut params = std::collections::BTreeMap::new();
+            params.insert("appid".into(), "3116".into());
+            params.insert("clienttime".into(), "1723200001".into());
+            params.insert("clientver".into(), "11440".into());
+            params.insert("cmd".into(), "26".into());
+            params.insert("dfid".into(), "DFID_REAL".into());
+            params.insert(
+                "hash".into(),
+                "8744b6eacb2ae3bf1a987886609aae5b7557c3d0".into(),
+            );
+            params.insert("key".into(), "KEY_MD5".into());
+            params.insert("mid".into(), "1234567890".into());
+            params.insert("quality".into(), "320".into());
+            params.insert("signature".into(), "SIG_PLACEHOLDER".into());
+            params.insert("uuid".into(), "-".into());
+            let expected = "72e933be06de7bd7a359ced59c4e8feb";
+            assert_eq!(
+                kugou::kg_signature(&params, "", "LnT6xpN3khm36zse0QzvmgTZ3waWdRSA"),
+                expected
+            );
+        }
+        {
+            let mut params = std::collections::BTreeMap::new();
+            params.insert("album_audio_id".into(), "0".into());
+            params.insert("album_id".into(), "0".into());
+            params.insert("behavior".into(), "play".into());
+            params.insert("pid".into(), "411".into());
+            let expected = "439c0233c4bc11c95d772f3f4859fccf";
+            assert_eq!(
+                kugou::kg_signature(&params, "BODY_STD", "OIlwieks28dk2k092lksi2UIkp"),
+                expected
+            );
+        }
     }
 
     /// kg_sign_key：md5(hash + salt + appid + mid + userid)
     #[test]
     fn test_kg_sign_key() {
-        assert_eq!(kugou::kg_sign_key("8744b6eacb2ae3bf1a987886609aae5b7557c3d0", "1234567890", 0, 3116, "185672dd44712f60bb1736df5a377e82"), "8e3f750f42966125994aba2ac71f5beb");
-        assert_eq!(kugou::kg_sign_key("e5c2a1b7f6d3e4f5a6b7c8d9e0f1a2b3", "999888777", 2919, 3116, "57ae12eb6890223e355ccfcb74edf70d"), "fb26fa88aa2efed69eb5210bfe930f36");
-        assert_eq!(kugou::kg_sign_key("abc", "mid-001", 100, 3116, "185672dd44712f60bb1736df5a377e82"), "ca954110f38fabd9f18093fe21f8d781");
+        assert_eq!(
+            kugou::kg_sign_key(
+                "8744b6eacb2ae3bf1a987886609aae5b7557c3d0",
+                "1234567890",
+                0,
+                3116,
+                "185672dd44712f60bb1736df5a377e82"
+            ),
+            "8e3f750f42966125994aba2ac71f5beb"
+        );
+        assert_eq!(
+            kugou::kg_sign_key(
+                "e5c2a1b7f6d3e4f5a6b7c8d9e0f1a2b3",
+                "999888777",
+                2919,
+                3116,
+                "57ae12eb6890223e355ccfcb74edf70d"
+            ),
+            "fb26fa88aa2efed69eb5210bfe930f36"
+        );
+        assert_eq!(
+            kugou::kg_sign_key(
+                "abc",
+                "mid-001",
+                100,
+                3116,
+                "185672dd44712f60bb1736df5a377e82"
+            ),
+            "ca954110f38fabd9f18093fe21f8d781"
+        );
     }
 
     /// kg_rsa_raw_encrypt_hex：零填充 raw RSA → 大写 hex（确定性）
@@ -134,9 +241,24 @@ mod netease_roundtrip {
     /// nm_aes_cbc_base64：AES-128-CBC + PKCS7，固定 IV
     #[test]
     fn test_nm_aes_cbc_base64() {
-        assert_eq!(netease::nm_aes_cbc_base64("{\"id\":\"28948791\",\"level\":\"standard\"}", "0CoJUm6Qyw8W8jud"), "w6DACJ5qUV/LT7vAsb//1BnTHOEVYW/ADqDzdD7WNUTVZzLpLj+CX6/E3Jp9BHex");
-        assert_eq!(netease::nm_aes_cbc_base64("{\"csrf_token\":\"\",\"e_r\":false}", "0CoJUm6Qyw8W8jud"), "eHhjXckqrtZkqcwCalCMx/y+g/OeeFJ5wtpy5UUCzxE=");
-        assert_eq!(netease::nm_aes_cbc_base64("{\"ids\":\"[12345]\",\"level\":\"exhigh\"}", "secretKey16bytes"), "9Y1WevgvLg1n2mrrJBdJXmISVOOHVNQZJUp7jC3Md7H4zrKONnd4rqFL6mX22pIB");
+        assert_eq!(
+            netease::nm_aes_cbc_base64(
+                "{\"id\":\"28948791\",\"level\":\"standard\"}",
+                "0CoJUm6Qyw8W8jud"
+            ),
+            "w6DACJ5qUV/LT7vAsb//1BnTHOEVYW/ADqDzdD7WNUTVZzLpLj+CX6/E3Jp9BHex"
+        );
+        assert_eq!(
+            netease::nm_aes_cbc_base64("{\"csrf_token\":\"\",\"e_r\":false}", "0CoJUm6Qyw8W8jud"),
+            "eHhjXckqrtZkqcwCalCMx/y+g/OeeFJ5wtpy5UUCzxE="
+        );
+        assert_eq!(
+            netease::nm_aes_cbc_base64(
+                "{\"ids\":\"[12345]\",\"level\":\"exhigh\"}",
+                "secretKey16bytes"
+            ),
+            "9Y1WevgvLg1n2mrrJBdJXmISVOOHVNQZJUp7jC3Md7H4zrKONnd4rqFL6mX22pIB"
+        );
     }
 
     /// nm_rsa_encrypt：RSA_NO_PADDING（右对齐补 0）→ 256 位小写 hex（确定性）
@@ -160,4 +282,3 @@ mod netease_roundtrip {
         assert_eq!(enc_sec_key, "35701388baf89fed412e11269b9c76625d095ecaf17f03fa018abe19ea2d38b949debf242ee39a71ca1f6cda71b1b86a45aa909ee27f7e78e267d34e732f0de948206c3340a788d0003372183e2f753c1f78b66ac23d134ac1fc9b993156520ea826b8aa89a962d4491b4b8d7e08738e1da9b07aa39bf4a7ef0b1c210728cd52");
     }
 }
-

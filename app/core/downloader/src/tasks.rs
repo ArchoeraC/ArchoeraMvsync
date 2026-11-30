@@ -33,10 +33,14 @@ use crate::tag;
 // ============================================================
 
 pub(crate) fn spawn_task(task_id: String) {
-    let Some(handle) = runtime_handle() else { return };
+    let Some(handle) = runtime_handle() else {
+        return;
+    };
     let (request, cancel, paused, dest, tmp) = {
         let g = GLOBAL.lock().unwrap();
-        let Some(t) = g.tasks.get(&task_id) else { return };
+        let Some(t) = g.tasks.get(&task_id) else {
+            return;
+        };
         (
             t.request.clone(),
             t.cancel.clone(),
@@ -301,7 +305,9 @@ pub(crate) fn redirect_target_allowed(url: &reqwest::Url) -> bool {
     let Some(raw_host) = url.host_str() else {
         return false;
     };
-    let host = raw_host.trim_matches(|c| c == '[' || c == ']').to_ascii_lowercase();
+    let host = raw_host
+        .trim_matches(|c| c == '[' || c == ']')
+        .to_ascii_lowercase();
     if host.is_empty() {
         return false;
     }
@@ -379,11 +385,21 @@ async fn download_to_file(
     }
     let resp = match req.send().await {
         Ok(r) => r,
-        Err(e) => return Err(DownloadError { msg: format!("下载请求失败: {e}"), cancel: false, paused: false }),
+        Err(e) => {
+            return Err(DownloadError {
+                msg: format!("下载请求失败: {e}"),
+                cancel: false,
+                paused: false,
+            })
+        }
     };
     let status = resp.status();
     if !status.is_success() {
-        return Err(DownloadError { msg: format!("下载 HTTP {status}"), cancel: false, paused: false });
+        return Err(DownloadError {
+            msg: format!("下载 HTTP {status}"),
+            cancel: false,
+            paused: false,
+        });
     }
     // resume 判定：206 Partial Content（服务器接受 Range）
     let resume = existing > 0 && status == reqwest::StatusCode::PARTIAL_CONTENT;
@@ -403,13 +419,25 @@ async fn download_to_file(
     let mut file = if resume {
         match open_tmp_file(tmp, true).await {
             Ok(f) => f,
-            Err(e) => return Err(DownloadError { msg: format!("打开临时文件失败: {e}"), cancel: false, paused: false }),
+            Err(e) => {
+                return Err(DownloadError {
+                    msg: format!("打开临时文件失败: {e}"),
+                    cancel: false,
+                    paused: false,
+                })
+            }
         }
     } else {
         // 非续传：清掉可能残留的 .tmp 后以 create_new 重建（清残留链接/文件，避免 EEXIST）
         match open_tmp_file_fresh(tmp).await {
             Ok(f) => f,
-            Err(e) => return Err(DownloadError { msg: format!("创建临时文件失败: {e}"), cancel: false, paused: false }),
+            Err(e) => {
+                return Err(DownloadError {
+                    msg: format!("创建临时文件失败: {e}"),
+                    cancel: false,
+                    paused: false,
+                })
+            }
         }
     };
 
@@ -426,28 +454,48 @@ async fn download_to_file(
         if paused.load(Ordering::Relaxed) {
             drop(file);
             // 保留 .tmp，返回 paused 退出（run_task 置 Paused 相位，不推 error）
-            return Err(DownloadError { msg: "已暂停".to_string(), cancel: false, paused: true });
+            return Err(DownloadError {
+                msg: "已暂停".to_string(),
+                cancel: false,
+                paused: true,
+            });
         }
         if cancel.load(Ordering::Relaxed) {
             drop(file);
             let _ = tokio::fs::remove_file(tmp).await;
-            return Err(DownloadError { msg: "已取消".to_string(), cancel: true, paused: false });
+            return Err(DownloadError {
+                msg: "已取消".to_string(),
+                cancel: true,
+                paused: false,
+            });
         }
         let chunk = match tokio::time::timeout(Duration::from_secs(30), stream.next()).await {
             Err(_) => {
                 drop(file);
-                return Err(DownloadError { msg: "读取超时".to_string(), cancel: false, paused: false });
+                return Err(DownloadError {
+                    msg: "读取超时".to_string(),
+                    cancel: false,
+                    paused: false,
+                });
             }
             Ok(None) => break,
             Ok(Some(Err(e))) => {
                 drop(file);
-                return Err(DownloadError { msg: format!("流读取错误: {e}"), cancel: false, paused: false });
+                return Err(DownloadError {
+                    msg: format!("流读取错误: {e}"),
+                    cancel: false,
+                    paused: false,
+                });
             }
             Ok(Some(Ok(c))) => c,
         };
         if let Err(e) = file.write_all(&chunk).await {
             drop(file);
-            return Err(DownloadError { msg: format!("写文件失败: {e}"), cancel: false, paused: false });
+            return Err(DownloadError {
+                msg: format!("写文件失败: {e}"),
+                cancel: false,
+                paused: false,
+            });
         }
         received += chunk.len() as u64;
         // 限速（bytes/sec；0 = 不限速）：目标耗时 = 窗口累计字节 / 限速值
@@ -486,20 +534,32 @@ async fn download_to_file(
     if let Err(msg) = check_completed(received, expected) {
         drop(file);
         let _ = tokio::fs::remove_file(tmp).await;
-        return Err(DownloadError { msg, cancel: false, paused: false });
+        return Err(DownloadError {
+            msg,
+            cancel: false,
+            paused: false,
+        });
     }
 
     // fsync + 原子落盘（戒律 13.3：不留下半写文件）
     if let Err(e) = file.sync_all().await {
         drop(file);
         let _ = tokio::fs::remove_file(tmp).await;
-        return Err(DownloadError { msg: format!("fsync 失败: {e}"), cancel: false, paused: false });
+        return Err(DownloadError {
+            msg: format!("fsync 失败: {e}"),
+            cancel: false,
+            paused: false,
+        });
     }
     drop(file);
     // 优先 rename（同盘原子）；跨盘（EXDEV）失败时 copy + fsync + remove 兜底
     if let Err(e) = finalize_file(tmp, dest).await {
         let _ = tokio::fs::remove_file(tmp).await;
-        return Err(DownloadError { msg: format!("落盘失败（rename/copy 兜底）: {e}"), cancel: false, paused: false });
+        return Err(DownloadError {
+            msg: format!("落盘失败（rename/copy 兜底）: {e}"),
+            cancel: false,
+            paused: false,
+        });
     }
     Ok(received)
 }
@@ -588,14 +648,13 @@ async fn finalize_file(tmp: &PathBuf, dest: &PathBuf) -> std::io::Result<()> {
     }
 }
 
-
 fn decrypt_container_file(
     path: &std::path::Path,
     ext_hint: Option<&str>,
 ) -> anyhow::Result<Option<PathBuf>> {
     let data = std::fs::read(path)?;
-    let looks_encrypted = decrypt::is_ncm(&data)
-        || ext_hint.map(decrypt::is_qmc_ext).unwrap_or(false);
+    let looks_encrypted =
+        decrypt::is_ncm(&data) || ext_hint.map(decrypt::is_qmc_ext).unwrap_or(false);
     if !looks_encrypted {
         return Ok(None);
     }
@@ -727,7 +786,10 @@ mod download_integrity_tests {
         drop(f);
         // 路径仍存在，但已被清空（以 create_new 重建的普通文件）
         assert_eq!(std::fs::metadata(&tmp).unwrap().len(), 0);
-        assert!(std::fs::symlink_metadata(&tmp).unwrap().file_type().is_file());
+        assert!(std::fs::symlink_metadata(&tmp)
+            .unwrap()
+            .file_type()
+            .is_file());
         let _ = std::fs::remove_dir_all(&d);
     }
 

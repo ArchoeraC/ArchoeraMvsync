@@ -175,7 +175,10 @@ pub async fn enrich_file(
         title: crate::sanitize::sanitize_field(&meta.title).unwrap_or_default(),
         artist: crate::sanitize::sanitize_field(&meta.artist).unwrap_or_default(),
         album: crate::sanitize::sanitize_field(&meta.album).unwrap_or_default(),
-        lyrics: meta.lyrics.as_deref().and_then(crate::sanitize::sanitize_lyrics),
+        lyrics: meta
+            .lyrics
+            .as_deref()
+            .and_then(crate::sanitize::sanitize_lyrics),
         cover,
     }
 }

@@ -59,10 +59,7 @@ pub(super) async fn fetch_musicbrainz(
         "recording:\"{}\" AND artist:\"{}\"",
         request.title, request.artist
     );
-    let uri = format!(
-        "{MB_SEARCH}?query={}&fmt=json&limit=1",
-        urlencode(&query)
-    );
+    let uri = format!("{MB_SEARCH}?query={}&fmt=json&limit=1", urlencode(&query));
     let json = get_json(client, &uri, &[("User-Agent", MB_UA)]).await?;
     let rec = json.get("recordings")?.as_array()?.first()?;
     let score = rec.get("score").and_then(|v| v.as_i64()).unwrap_or(0);
@@ -84,7 +81,11 @@ pub(super) async fn fetch_musicbrainz(
         .to_string();
     let mut album = String::new();
     let mut release_mbid = None;
-    if let Some(rel) = rec.get("releases").and_then(|r| r.as_array()).and_then(|a| a.first()) {
+    if let Some(rel) = rec
+        .get("releases")
+        .and_then(|r| r.as_array())
+        .and_then(|a| a.first())
+    {
         release_mbid = rel
             .get("id")
             .and_then(|v| v.as_str())

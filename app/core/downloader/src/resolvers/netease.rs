@@ -90,13 +90,17 @@ pub(crate) fn build_netease_cookie(user_cookie: Option<&str>) -> String {
         .get("WNMCID")
         .cloned()
         .unwrap_or_else(|| format!("{}.{now}.01.0", rand_letters(6)));
-    let device_id = c.get("deviceId").cloned().or(ident.nm_device_id).unwrap_or_else(|| {
-        use rand::RngExt;
-        let mut rng = rand::rng();
-        (0..26)
-            .map(|_| format!("{:X}", rng.random_range(0..16)))
-            .collect::<String>()
-    });
+    let device_id = c
+        .get("deviceId")
+        .cloned()
+        .or(ident.nm_device_id)
+        .unwrap_or_else(|| {
+            use rand::RngExt;
+            let mut rng = rand::rng();
+            (0..26)
+                .map(|_| format!("{:X}", rng.random_range(0..16)))
+                .collect::<String>()
+        });
 
     let mut out: Vec<(String, String)> = vec![
         ("__remember_me".into(), "true".into()),
@@ -108,9 +112,9 @@ pub(crate) fn build_netease_cookie(user_cookie: Option<&str>) -> String {
         // osver 优先用注入的真实系统版本（消除全用户共享「Win10 19045」群体指纹）
         (
             "osver".into(),
-            ident
-                .osver
-                .unwrap_or_else(|| "Microsoft-Windows-10-Professional-build-19045-64bit".to_string()),
+            ident.osver.unwrap_or_else(|| {
+                "Microsoft-Windows-10-Professional-build-19045-64bit".to_string()
+            }),
         ),
         ("deviceId".into(), device_id),
         ("os".into(), "pc".into()),
@@ -144,7 +148,10 @@ async fn nm_download_url(
         "csrf_token": "",
         "e_r": false,
     });
-    log::debug!("Netease download/url 请求: id={platform_id} level={level} 带cookie={}字符", cookie_header.len());
+    log::debug!(
+        "Netease download/url 请求: id={platform_id} level={level} 带cookie={}字符",
+        cookie_header.len()
+    );
     let (params, enc_sec_key) = nm::weapi_encrypt(&data);
 
     crate::request_pacing().await;
@@ -181,7 +188,11 @@ async fn nm_download_url(
     }
     let data = body.get("data");
     let Some(data) = data else { return Ok(None) };
-    let url = data.get("url").and_then(|v| v.as_str()).map(str::to_string).unwrap_or_default();
+    let url = data
+        .get("url")
+        .and_then(|v| v.as_str())
+        .map(str::to_string)
+        .unwrap_or_default();
     if url.is_empty() {
         return Ok(None);
     }
@@ -240,7 +251,10 @@ async fn nm_player_url(
         "encodeType": "flac",
         "e_r": true,
     });
-    log::debug!("Netease player/url 请求: id={platform_id} level={level} 带cookie={}字符", cookie_header.len());
+    log::debug!(
+        "Netease player/url 请求: id={platform_id} level={level} 带cookie={}字符",
+        cookie_header.len()
+    );
     let (params, enc_sec_key) = nm::weapi_encrypt(&data);
 
     crate::request_pacing().await;
@@ -267,7 +281,9 @@ async fn nm_player_url(
         Ok(v) => v,
         Err(e) => {
             crate::failure_backoff().await;
-            return Err(anyhow!("netease weapi 播放 URL 响应解析失败 (HTTP {status}): {e}"));
+            return Err(anyhow!(
+                "netease weapi 播放 URL 响应解析失败 (HTTP {status}): {e}"
+            ));
         }
     };
 

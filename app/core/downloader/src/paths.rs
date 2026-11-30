@@ -83,7 +83,11 @@ fn compute_base_path(
     let stem = sanitize_filename(&stem);
     // 艺术家为空时去除模板首尾的分隔符（如 "{artist} - {title}" → "Title"）
     let stem = stem.trim().trim_matches('-').trim().to_string();
-    let stem = if stem.is_empty() { "untitled".to_string() } else { stem };
+    let stem = if stem.is_empty() {
+        "untitled".to_string()
+    } else {
+        stem
+    };
     let ext = request.quality.guess_ext();
     dir.join(format!("{stem}.{ext}"))
 }
@@ -103,8 +107,16 @@ pub(crate) fn compute_paths(
         let candidate = if n == 0 {
             base.clone()
         } else {
-            let stem = base.file_stem().unwrap_or_default().to_string_lossy().into_owned();
-            let ext = base.extension().unwrap_or_default().to_string_lossy().into_owned();
+            let stem = base
+                .file_stem()
+                .unwrap_or_default()
+                .to_string_lossy()
+                .into_owned();
+            let ext = base
+                .extension()
+                .unwrap_or_default()
+                .to_string_lossy()
+                .into_owned();
             base.with_file_name(format!("{stem} ({n}).{ext}"))
         };
         if !candidate.exists() {
@@ -171,7 +183,10 @@ mod template_tests {
 
     #[test]
     fn sanitize_illegal_chars() {
-        assert_eq!(sanitize_filename("a/b\\c:d*e?f\"g<h>i|j"), "a_b_c_d_e_f_g_h_i_j");
+        assert_eq!(
+            sanitize_filename("a/b\\c:d*e?f\"g<h>i|j"),
+            "a_b_c_d_e_f_g_h_i_j"
+        );
     }
 
     #[test]
@@ -205,7 +220,11 @@ mod template_tests {
         use std::path::PathBuf;
         let root = PathBuf::from("/downloads");
         let strategies = [0, 1, 2];
-        let templates = ["{artist} - {title}", "{artist}/{title}", "{album}/{artist}/{title}"];
+        let templates = [
+            "{artist} - {title}",
+            "{artist}/{title}",
+            "{album}/{artist}/{title}",
+        ];
         let evil = ["..", "../..", "/etc", "..\\..", "a/b", "...."];
 
         for strategy in strategies {

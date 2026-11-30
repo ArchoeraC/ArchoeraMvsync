@@ -2,10 +2,9 @@
 // Copyright (C) 2026 Archoera && BetaStudio2
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-
-use aes::cipher::{BlockCipherDecrypt, KeyInit};
 #[cfg(test)]
 use aes::cipher::BlockCipherEncrypt;
+use aes::cipher::{BlockCipherDecrypt, KeyInit};
 use aes::Aes128;
 use anyhow::{anyhow, bail, Result};
 use base64::Engine as _;
@@ -57,7 +56,6 @@ pub fn detect_audio_ext(data: &[u8]) -> &'static str {
     }
     "mp3"
 }
-
 
 const NCM_CORE_KEY: &[u8] = b"hzHRAmso5kInbaxW";
 const NCM_META_KEY: &[u8] = b"#14ljk_!\\]&0U<'(";
@@ -168,17 +166,36 @@ pub fn ncm_metadata(data: &[u8]) -> Option<NcmMeta> {
         .and_then(|a| a.as_array())
         .map(|arr| {
             arr.iter()
-                .filter_map(|e| e.as_array().and_then(|p| p.first()).and_then(|n| n.as_str()))
+                .filter_map(|e| {
+                    e.as_array()
+                        .and_then(|p| p.first())
+                        .and_then(|n| n.as_str())
+                })
                 .collect::<Vec<_>>()
                 .join(" / ")
         })
         .unwrap_or_default();
     Some(NcmMeta {
-        format: v.get("format").and_then(|x| x.as_str()).unwrap_or_default().to_string(),
-        title: v.get("musicName").and_then(|x| x.as_str()).unwrap_or_default().to_string(),
+        format: v
+            .get("format")
+            .and_then(|x| x.as_str())
+            .unwrap_or_default()
+            .to_string(),
+        title: v
+            .get("musicName")
+            .and_then(|x| x.as_str())
+            .unwrap_or_default()
+            .to_string(),
         artist,
-        album: v.get("album").and_then(|x| x.as_str()).unwrap_or_default().to_string(),
-        cover: v.get("albumPic").and_then(|x| x.as_str()).and_then(parse_data_url),
+        album: v
+            .get("album")
+            .and_then(|x| x.as_str())
+            .unwrap_or_default()
+            .to_string(),
+        cover: v
+            .get("albumPic")
+            .and_then(|x| x.as_str())
+            .and_then(parse_data_url),
     })
 }
 
@@ -201,10 +218,7 @@ pub fn is_qmc_ext(ext: &str) -> bool {
     )
 }
 
-pub fn decrypt_container(
-    data: &[u8],
-    ext_hint: Option<&str>,
-) -> Result<(Vec<u8>, String)> {
+pub fn decrypt_container(data: &[u8], ext_hint: Option<&str>) -> Result<(Vec<u8>, String)> {
     if is_ncm(data) {
         return decrypt_ncm(data);
     }
@@ -287,11 +301,10 @@ pub fn decrypt_ncm(data: &[u8]) -> Result<(Vec<u8>, String)> {
     Ok((audio, out_ext))
 }
 
-
 const QQ_MASK58: [u8; 56] = [
     74, 214, 202, 144, 103, 247, 82, 94, 149, 35, 159, 19, 17, 126, 71, 116, 61, 144, 170, 63, 81,
-    198, 9, 213, 159, 250, 102, 249, 243, 214, 161, 144, 160, 247, 240, 29, 149, 222, 159, 132,
-    17, 244, 14, 116, 187, 144, 188, 63, 146, 0, 9, 91, 159, 98, 102, 161,
+    198, 9, 213, 159, 250, 102, 249, 243, 214, 161, 144, 160, 247, 240, 29, 149, 222, 159, 132, 17,
+    244, 14, 116, 187, 144, 188, 63, 146, 0, 9, 91, 159, 98, 102, 161,
 ];
 
 const QQ_SUPER_A: u8 = 195;
@@ -379,8 +392,8 @@ pub fn decrypt_qmc(data: &[u8], ext_hint: Option<&str>) -> Result<(Vec<u8>, Stri
     if data.is_empty() {
         bail!("empty qmc input");
     }
-    let mask = detect_qq_mask(data)
-        .unwrap_or_else(|| QqMask::from_58(&QQ_MASK58, QQ_SUPER_A, QQ_SUPER_B));
+    let mask =
+        detect_qq_mask(data).unwrap_or_else(|| QqMask::from_58(&QQ_MASK58, QQ_SUPER_A, QQ_SUPER_B));
     let plain = mask.decrypt(data);
     let ext = match ext_hint.map(|e| e.to_ascii_lowercase()) {
         Some(e) if matches!(e.as_str(), "mflac" | "qmcflac" | "bkcflac") => "flac".to_string(),
@@ -390,8 +403,6 @@ pub fn decrypt_qmc(data: &[u8], ext_hint: Option<&str>) -> Result<(Vec<u8>, Stri
     };
     Ok((plain, ext))
 }
-
-
 
 #[cfg(test)]
 mod tests {
@@ -408,7 +419,9 @@ mod tests {
     }
 
     fn build_ncm_raw(audio: &[u8], meta_json: &str) -> Vec<u8> {
-        let audio_key: Vec<u8> = (0u8..16).map(|i| i.wrapping_mul(7).wrapping_add(3)).collect();
+        let audio_key: Vec<u8> = (0u8..16)
+            .map(|i| i.wrapping_mul(7).wrapping_add(3))
+            .collect();
         let keybox = build_ncm_keybox(&audio_key);
         let mut enc = audio.to_vec();
         for i in 0..enc.len() {
@@ -466,7 +479,8 @@ mod tests {
     }
 
     #[test]
-    fn ncm_metadata_extract() {        let meta = r#"{"format":"flac","musicName":"晴天","album":"叶惠美","artist":[["周杰伦",4558]],"albumPic":"data:image/png;base64,AQID"}"#;
+    fn ncm_metadata_extract() {
+        let meta = r#"{"format":"flac","musicName":"晴天","album":"叶惠美","artist":[["周杰伦",4558]],"albumPic":"data:image/png;base64,AQID"}"#;
         let audio: Vec<u8> = (0u32..64).map(|i| i as u8).collect();
         let ncm = build_ncm_raw(&audio, meta);
         let m = ncm_metadata(&ncm).unwrap();

@@ -129,7 +129,8 @@ fn parse_language_line(line: &str) -> Option<&str> {
 fn parse_language_b64(b64: &str) -> Option<(Vec<String>, Vec<String>)> {
     use base64::Engine;
     let json: serde_json::Value =
-        serde_json::from_slice(&base64::engine::general_purpose::STANDARD.decode(b64).ok()?).ok()?;
+        serde_json::from_slice(&base64::engine::general_purpose::STANDARD.decode(b64).ok()?)
+            .ok()?;
     let content = json.get("content")?.as_array()?;
     let mut trans = Vec::new();
     let mut roma = Vec::new();

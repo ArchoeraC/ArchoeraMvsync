@@ -40,7 +40,10 @@ pub(super) async fn nm_weapi_post(
         .header("Referer", crate::resolvers::NM_DOMAIN)
         .header("User-Agent", crate::resolvers::NM_WEAPI_UA)
         .header("Cookie", cookie_header)
-        .form(&[("params", params.as_str()), ("encSecKey", enc_sec_key.as_str())])
+        .form(&[
+            ("params", params.as_str()),
+            ("encSecKey", enc_sec_key.as_str()),
+        ])
         .timeout(Duration::from_secs(8))
         .send()
         .await

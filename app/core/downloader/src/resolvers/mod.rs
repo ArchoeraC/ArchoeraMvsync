@@ -85,9 +85,7 @@ pub fn resolver_for_platform(source: SourcePlatform) -> Option<&'static dyn Sour
         SourcePlatform::Netease => Some(&NETEASE_RESOLVER),
         SourcePlatform::Bilibili => Some(&BILIBILI_RESOLVER),
         // QM / Streaming / 未知：Rust 无自研解析 → Dart 预解析直链。
-        SourcePlatform::Qqmusic
-        | SourcePlatform::Streaming
-        | SourcePlatform::Unknown => None,
+        SourcePlatform::Qqmusic | SourcePlatform::Streaming | SourcePlatform::Unknown => None,
     }
 }
 

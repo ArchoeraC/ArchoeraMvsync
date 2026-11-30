@@ -39,7 +39,10 @@ fn kg_auth_query() -> String {
     q
 }
 
-pub(super) async fn kugou_info(client: &reqwest::Client, request: &EnqueueRequest) -> TrackMetadata {
+pub(super) async fn kugou_info(
+    client: &reqwest::Client,
+    request: &EnqueueRequest,
+) -> TrackMetadata {
     let keyword = request.title.trim();
     if keyword.is_empty() {
         return TrackMetadata::default();
@@ -111,9 +114,17 @@ pub(super) async fn kugou_info(client: &reqwest::Client, request: &EnqueueReques
     }
 }
 
-pub(super) async fn kugou_lyrics(client: &reqwest::Client, request: &EnqueueRequest) -> Option<String> {
+pub(super) async fn kugou_lyrics(
+    client: &reqwest::Client,
+    request: &EnqueueRequest,
+) -> Option<String> {
     let name = request.title.trim();
-    let hash = request.extra.hashes.get("128k").map(String::as_str).unwrap_or_default();
+    let hash = request
+        .extra
+        .hashes
+        .get("128k")
+        .map(String::as_str)
+        .unwrap_or_default();
     if name.is_empty() || hash.is_empty() {
         return None;
     }
@@ -136,7 +147,10 @@ pub(super) async fn kugou_lyrics(client: &reqwest::Client, request: &EnqueueRequ
     // fmt 选择：krc 为逐字歌词（非完全加密，可解：base64 去头 4 字节 →
     // 16 字节定 key 循环 XOR → zlib inflate）；lrc 为行级纯文本。
     let krctype = cand.get("krctype").and_then(|v| v.as_i64()).unwrap_or(0);
-    let contenttype = cand.get("contenttype").and_then(|v| v.as_i64()).unwrap_or(0);
+    let contenttype = cand
+        .get("contenttype")
+        .and_then(|v| v.as_i64())
+        .unwrap_or(0);
     let fmt = if krctype == 1 && contenttype != 1 {
         "krc"
     } else {
@@ -156,10 +170,16 @@ pub(super) async fn kugou_lyrics(client: &reqwest::Client, request: &EnqueueRequ
         let parsed = parse_krc(&text);
         // 主歌词 + 翻译交错合并（罗马音暂不写入标签）
         let merged = merge_lrc_translation(&parsed.lrc, &parsed.trans);
-        return if merged.is_empty() { None } else { Some(merged) };
+        return if merged.is_empty() {
+            None
+        } else {
+            Some(merged)
+        };
     }
     use base64::Engine;
-    let bytes = base64::engine::general_purpose::STANDARD.decode(content).ok()?;
+    let bytes = base64::engine::general_purpose::STANDARD
+        .decode(content)
+        .ok()?;
     Some(String::from_utf8_lossy(&bytes).into_owned())
 }
 

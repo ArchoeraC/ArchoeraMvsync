@@ -15,11 +15,13 @@ use futures::StreamExt;
 const MAX_COVER_BYTES: u64 = 50 * 1024 * 1024;
 
 /// ③ 封面下载：GET 封面 URL（限 50 MiB），返回 (字节, mime)
-pub async fn download_cover(
-    client: &reqwest::Client,
-    url: &str,
-) -> Option<(Vec<u8>, String)> {
-    let resp = client.get(url).timeout(Duration::from_secs(8)).send().await.ok()?;
+pub async fn download_cover(client: &reqwest::Client, url: &str) -> Option<(Vec<u8>, String)> {
+    let resp = client
+        .get(url)
+        .timeout(Duration::from_secs(8))
+        .send()
+        .await
+        .ok()?;
     if !resp.status().is_success() {
         return None;
     }

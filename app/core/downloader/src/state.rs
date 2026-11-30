@@ -99,7 +99,12 @@ impl Default for GlobalState {
             root_dir: None,
             subdir_strategy: 0,
             max_concurrent: 3,
-            kugou: KugouState { mid: None, dfid: None, userid: MlockSecret::new(), token: MlockSecret::new() },
+            kugou: KugouState {
+                mid: None,
+                dfid: None,
+                userid: MlockSecret::new(),
+                token: MlockSecret::new(),
+            },
             netease_cookie: None,
             bilibili_cookie: None,
             identity: DownloaderIdentity::default(),
@@ -139,14 +144,16 @@ pub(crate) enum TaskPhase {
     Canceled,
 }
 
-pub(crate) static GLOBAL: Lazy<Mutex<GlobalState>> = Lazy::new(|| Mutex::new(GlobalState::default()));
+pub(crate) static GLOBAL: Lazy<Mutex<GlobalState>> =
+    Lazy::new(|| Mutex::new(GlobalState::default()));
 
 // ============================================================
 // resolvers 使用的全局状态访问器
 // ============================================================
 
 pub(crate) fn http_client() -> reqwest::Client {
-    GLOBAL.lock()
+    GLOBAL
+        .lock()
         .unwrap()
         .client
         .clone()
@@ -184,7 +191,12 @@ pub(crate) fn kugou_session() -> (String, String) {
 }
 
 pub(crate) fn netease_cookie() -> Option<String> {
-    GLOBAL.lock().unwrap().netease_cookie.as_ref().map(|s| s.as_str().to_string())
+    GLOBAL
+        .lock()
+        .unwrap()
+        .netease_cookie
+        .as_ref()
+        .map(|s| s.as_str().to_string())
 }
 
 /// B 站会话 Cookie（无登录态返回 None）。
@@ -274,5 +286,10 @@ pub(crate) async fn request_pacing() {
 }
 
 pub(crate) fn runtime_handle() -> Option<Handle> {
-    GLOBAL.lock().unwrap().runtime.as_ref().map(|rt| rt.handle().clone())
+    GLOBAL
+        .lock()
+        .unwrap()
+        .runtime
+        .as_ref()
+        .map(|rt| rt.handle().clone())
 }

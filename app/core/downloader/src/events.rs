@@ -22,9 +22,18 @@ use crate::state::{TaskPhase, GLOBAL};
 // ============================================================
 
 #[derive(Serialize)]
-#[serde(tag = "type", rename_all = "camelCase", rename_all_fields = "camelCase")]
+#[serde(
+    tag = "type",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
 pub(crate) enum DownloadEvent {
-    Progress { task_id: String, received: u64, total: Option<u64>, speed: u64 },
+    Progress {
+        task_id: String,
+        received: u64,
+        total: Option<u64>,
+        speed: u64,
+    },
     /// [title]/[artist]/[album] 为 v2.1 元数据增强后的结果（引擎自主寻找）
     Done {
         task_id: String,
@@ -35,9 +44,21 @@ pub(crate) enum DownloadEvent {
         artist: String,
         album: String,
     },
-    Error { task_id: String, error: String, retryable: bool, stage: String },
-    Already { task_id: String, file_path: String },
-    State { task_id: String, from: String, to: String },
+    Error {
+        task_id: String,
+        error: String,
+        retryable: bool,
+        stage: String,
+    },
+    Already {
+        task_id: String,
+        file_path: String,
+    },
+    State {
+        task_id: String,
+        from: String,
+        to: String,
+    },
 }
 
 // ============================================================
@@ -47,7 +68,9 @@ pub(crate) enum DownloadEvent {
 pub(crate) fn push_event(event: &DownloadEvent) {
     let cb = GLOBAL.lock().unwrap().event_cb;
     let Some(cb) = cb else { return };
-    let Ok(json) = serde_json::to_string(event) else { return };
+    let Ok(json) = serde_json::to_string(event) else {
+        return;
+    };
     let Ok(cstr) = CString::new(json) else { return };
     let ptr = cstr.into_raw();
     unsafe { cb(ptr) };
@@ -65,7 +88,9 @@ pub(crate) fn push_error(task_id: &str, msg: &str, retryable: bool, stage: &str)
 pub(crate) fn set_phase(task_id: &str, to: TaskPhase) {
     let from = {
         let mut g = GLOBAL.lock().unwrap();
-        let Some(t) = g.tasks.get_mut(task_id) else { return };
+        let Some(t) = g.tasks.get_mut(task_id) else {
+            return;
+        };
         let from = t.phase;
         t.phase = to;
         from

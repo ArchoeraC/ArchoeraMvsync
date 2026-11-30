@@ -179,8 +179,8 @@ async fn kg_register_device(client: &reqwest::Client, mid: &str) -> Result<Strin
     let b64 = base64::engine::general_purpose::STANDARD.encode(&bytes);
     let text = kg::kg_aes_decrypt_string(&b64, &secret_key)
         .map_err(|e| anyhow!("register_dev 响应解密失败: {e}"))?;
-    let body: serde_json::Value = serde_json::from_str(&text)
-        .map_err(|e| anyhow!("register_dev 响应非 JSON: {e}"))?;
+    let body: serde_json::Value =
+        serde_json::from_str(&text).map_err(|e| anyhow!("register_dev 响应非 JSON: {e}"))?;
 
     let dfid = body
         .get("data")
@@ -311,7 +311,11 @@ async fn kg_song_url(
                 .map(str::to_string)
                 .unwrap_or_default();
             if first.is_empty() {
-                return Err(KgUrlError { needs_dfid_refresh: false, is_paywall: false, msg: "v5/url status=1 但无 url".into() });
+                return Err(KgUrlError {
+                    needs_dfid_refresh: false,
+                    is_paywall: false,
+                    msg: "v5/url status=1 但无 url".into(),
+                });
             }
             log::debug!(
                 "Kugou v5/url status=1 命中: quality={quality_param} url={}...",
@@ -321,7 +325,12 @@ async fn kg_song_url(
             Ok(ResolvedUrl {
                 url: first,
                 quality_key: quality_param_to_key(quality_param),
-                file_ext: if quality_param == "flac" || quality_param == "high" { "flac" } else { "mp3" }.to_string(),
+                file_ext: if quality_param == "flac" || quality_param == "high" {
+                    "flac"
+                } else {
+                    "mp3"
+                }
+                .to_string(),
                 file_size: None,
                 extra_headers: vec![],
             })
@@ -339,7 +348,11 @@ async fn kg_song_url(
                 .unwrap_or(false);
             log::debug!(
                 "Kugou v5/url status=2: quality={quality_param} 原因={}",
-                if is_paywall { "付费墙→降级" } else { "需刷新 dfid" }
+                if is_paywall {
+                    "付费墙→降级"
+                } else {
+                    "需刷新 dfid"
+                }
             );
             Err(KgUrlError {
                 needs_dfid_refresh: !is_paywall,
@@ -351,8 +364,16 @@ async fn kg_song_url(
                 },
             })
         }
-        3 => Err(KgUrlError { needs_dfid_refresh: false, is_paywall: false, msg: format!("v5/url status=3 VIP 限制: {}", text) }),
-        other => Err(KgUrlError { needs_dfid_refresh: false, is_paywall: false, msg: format!("v5/url status={other}: {text}") }),
+        3 => Err(KgUrlError {
+            needs_dfid_refresh: false,
+            is_paywall: false,
+            msg: format!("v5/url status=3 VIP 限制: {}", text),
+        }),
+        other => Err(KgUrlError {
+            needs_dfid_refresh: false,
+            is_paywall: false,
+            msg: format!("v5/url status={other}: {text}"),
+        }),
     }
 }
 

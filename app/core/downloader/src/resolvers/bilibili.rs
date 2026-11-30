@@ -29,8 +29,8 @@ const BILI_UA: &str = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 \
 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36";
 const BILI_REFERER: &str = "https://www.bilibili.com/";
 const BILI_MIXIN: [usize; 32] = [
-    46, 47, 18, 2, 53, 8, 23, 32, 15, 50, 10, 31, 58, 3, 45, 35, 27, 43, 5, 49, 33, 9, 42, 19,
-    29, 28, 14, 39, 12, 38, 41, 13,
+    46, 47, 18, 2, 53, 8, 23, 32, 15, 50, 10, 31, 58, 3, 45, 35, 27, 43, 5, 49, 33, 9, 42, 19, 29,
+    28, 14, 39, 12, 38, 41, 13,
 ];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -52,7 +52,11 @@ struct BiliAudio {
 ///
 /// `flac.audio` 在接口里可能是对象（单条），其它为数组；两种都接受。
 /// 只按编码过滤，权限由服务端下发结果决定。
-fn bili_collect_audio(value: Option<&serde_json::Value>, kind: BiliAudioKind, out: &mut Vec<BiliAudio>) {
+fn bili_collect_audio(
+    value: Option<&serde_json::Value>,
+    kind: BiliAudioKind,
+    out: &mut Vec<BiliAudio>,
+) {
     let Some(value) = value else { return };
     let rows: Vec<&serde_json::Value> = match value {
         serde_json::Value::Array(items) => items.iter().collect(),
@@ -183,7 +187,11 @@ impl SourceResolver for BilibiliResolver {
                 bail!("B 站仅提供预览");
             }
             let mut candidates = Vec::new();
-            bili_collect_audio(data.pointer("/dash/audio"), BiliAudioKind::Aac, &mut candidates);
+            bili_collect_audio(
+                data.pointer("/dash/audio"),
+                BiliAudioKind::Aac,
+                &mut candidates,
+            );
             bili_collect_audio(
                 data.pointer("/dash/flac/audio"),
                 BiliAudioKind::Flac,
@@ -380,8 +388,7 @@ fn bili_key_from_url(raw: &str) -> Option<String> {
 /// `GenWebTicket` 的 `hexsign`：公开前端常量做 HMAC-SHA256，不是账号凭据。
 fn bili_ticket_hexsign(timestamp: &str) -> String {
     use hmac::{Hmac, KeyInit, Mac};
-    let mut mac =
-        Hmac::<sha2::Sha256>::new_from_slice(b"XgwSnGZ1p").expect("valid HMAC key");
+    let mut mac = Hmac::<sha2::Sha256>::new_from_slice(b"XgwSnGZ1p").expect("valid HMAC key");
     mac.update(format!("ts{timestamp}").as_bytes());
     hex::encode(mac.finalize().into_bytes())
 }
@@ -411,17 +418,8 @@ fn bili_keys_from_ticket(value: &serde_json::Value) -> Option<(String, String)> 
     Some((image_key, sub_key))
 }
 
-async fn bili_wbi_keys(
-    client: &reqwest::Client,
-    headers: &HeaderMap,
-) -> Result<(String, String)> {
-    match bili_get_json(
-        client,
-        &format!("{BILI_API}/x/web-interface/nav"),
-        headers,
-    )
-    .await
-    {
+async fn bili_wbi_keys(client: &reqwest::Client, headers: &HeaderMap) -> Result<(String, String)> {
+    match bili_get_json(client, &format!("{BILI_API}/x/web-interface/nav"), headers).await {
         Ok(value) => {
             if let Some(keys) = bili_keys_from_nav(&value) {
                 return Ok(keys);
