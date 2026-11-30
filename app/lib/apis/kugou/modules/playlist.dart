@@ -178,7 +178,8 @@ Future<Map<String, dynamic>> _personalPlaylist(
         'listid': listid,
         'userid': kgUserId(),
         'area_code': 1,
-        'show_relate_goods': 0,
+        // 1 = 返回各品质档（relate_goods），否则只有默认 128k hash。
+        'show_relate_goods': 1,
         'pagesize': _pageSize,
         'allplatform': 1,
         'show_cover': 1,
