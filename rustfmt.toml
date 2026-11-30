@@ -1,0 +1,11 @@
+# Rust 格式化基准：`cargo fmt` / `rustfmt` 会从各 crate 向上查找到本文件。
+#
+# 迁移策略：
+#   - 只格式化本仓库自有 crate（app/core/{downloader,shell,vault-rs,...}）；
+#   - `app/core/downloader/vendor/lofty` 是第三方补丁副本，不参与格式化
+#     （rustfmt 的 `ignore` 需 nightly；执行迁移时显式排除该目录）；
+#   - 新增 Rust 代码应保持 `rustfmt` 干净；CI 目前不跑 fmt（测试/格式门禁
+#     仍在本地执行，见 AGENTS.md）。
+edition = "2021"
+max_width = 100
+newline_style = "Unix"
