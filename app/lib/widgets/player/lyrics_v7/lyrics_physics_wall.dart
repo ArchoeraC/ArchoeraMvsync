@@ -45,7 +45,14 @@ import 'spring_policy.dart';
 import '../../../l10n/l10n.dart';
 
 part 'lyrics_physics_wall/lyrics_physics_wall_state.dart';
+part 'lyrics_physics_wall/state/_state_spring.dart';
+part 'lyrics_physics_wall/state/_state_window.dart';
+part 'lyrics_physics_wall/state/_state_blur.dart';
+part 'lyrics_physics_wall/state/_state_gestures.dart';
+part 'lyrics_physics_wall/state/_state_tick.dart';
 part 'lyrics_physics_wall/lyrics_physics_wall_painter.dart';
+part 'lyrics_physics_wall/lyrics_physics_wall_painter_parts.dart';
+part 'lyrics_physics_wall/lyrics_physics_wall_painter_text.dart';
 part 'lyrics_physics_wall/lyrics_physics_wall_bake.dart';
 
 /// 级联延迟步长（毫秒/距离）。

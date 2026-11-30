@@ -60,9 +60,9 @@ mixin _LibraryStoreScan on Notifier<LibraryState>, _LibraryStoreCore {
       Log.i(
         'library',
         '扫描完成（${incremental ? '增量' : '全量'}）: '
-        'total=${result.total} upsert=${result.upserted} delete=${result.deleted} '
-        'errors=${result.errors} canceled=${result.canceled}'
-        ' → 曲库 ${state.totalCount} 首',
+            'total=${result.total} upsert=${result.upserted} delete=${result.deleted} '
+            'errors=${result.errors} canceled=${result.canceled}'
+            ' → 曲库 ${state.totalCount} 首',
       );
       // 扫描 → 索引收敛（与 scanner 曲库的键联动）：曲库变了而 `search.db` 还是旧的，
       // 新曲目就搜不到——索引就绪时查询**不再回退 `LIKE`**，旧的父键（`tracks.id` =

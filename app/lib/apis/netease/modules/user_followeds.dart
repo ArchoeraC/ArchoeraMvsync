@@ -16,5 +16,9 @@ NeteaseModule nmUserFolloweds = (query, request) {
     'offset': query['offset'] ?? 0,
     'getcounts': 'true',
   };
-  return request('/api/user/getfolloweds/${query['uid']}', data, nmCreateOption(query));
+  return request(
+    '/api/user/getfolloweds/${query['uid']}',
+    data,
+    nmCreateOption(query),
+  );
 };

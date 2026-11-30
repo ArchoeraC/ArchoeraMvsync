@@ -24,6 +24,7 @@ import '../../l10n/l10n.dart';
 import '../common/glass_blur.dart';
 import '../common/toast.dart';
 import 'login_risk_notice.dart';
+
 import 'package:archoera_mvsync/eta/icon/eta_icons.dart';
 
 part 'qqmusic_login_dialog/qqmusic_login_dialog_view.dart';
@@ -95,7 +96,10 @@ class _QqMusicLoginDialogState extends ConsumerState<_QqMusicLoginDialog> {
         _qrBytes = bytes;
         _loading = false;
       });
-      _poll = Timer.periodic(const Duration(milliseconds: 1800), (_) => _check());
+      _poll = Timer.periodic(
+        const Duration(milliseconds: 1800),
+        (_) => _check(),
+      );
       unawaited(_check());
     } catch (e) {
       if (!mounted) return;

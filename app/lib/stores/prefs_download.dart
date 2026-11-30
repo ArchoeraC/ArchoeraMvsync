@@ -19,9 +19,9 @@ const downloadFilenameTemplateKey = 'download.filenameTemplate';
 const downloadHistoryLimitKey = 'download.historyLimit';
 const downloaderIdentityKey = 'download.downloaderIdentity';
 const downloadDynamicFingerprintKey = 'download.dynamicFingerprint';
+
 /// 流媒体下载提示「不再提示」。
-const downloadStreamingNoticeDismissedKey =
-    'download.streamingNoticeDismissed';
+const downloadStreamingNoticeDismissedKey = 'download.streamingNoticeDismissed';
 
 /// 生成下载器设备指纹（对齐 downloader-identity-plan §3.1，格式与 Rust
 /// `DownloaderIdentity` / resolvers.rs 消费侧一致）：
@@ -64,7 +64,6 @@ String generateOsver() {
   final name = build >= 22000 ? '11' : '10';
   return 'Microsoft-Windows-$name-Professional-build-$build-64bit';
 }
-
 
 /// 下载音质档位（高→低，Rust 内部按此顺序自动降级）。
 /// 与 [qualityLabels]（netease/track.dart）键一致；集中定义避免散落字面量。
@@ -122,17 +121,15 @@ extension DownloadPrefs on AppPrefs {
       (data[downloadDynamicFingerprintKey] as bool?) ?? false;
 
   AppPrefs copyWithDownloaderIdentity(String identityJson) {
-    return AppPrefs(initialData: {
-      ...data,
-      downloaderIdentityKey: identityJson,
-    });
+    return AppPrefs(
+      initialData: {...data, downloaderIdentityKey: identityJson},
+    );
   }
 
   AppPrefs copyWithDownloadDynamicFingerprint(bool value) {
-    return AppPrefs(initialData: {
-      ...data,
-      downloadDynamicFingerprintKey: value,
-    });
+    return AppPrefs(
+      initialData: {...data, downloadDynamicFingerprintKey: value},
+    );
   }
 
   /// 流媒体下载提示「不再提示」（默认 false = 每次提示）。
@@ -140,10 +137,9 @@ extension DownloadPrefs on AppPrefs {
       (data[downloadStreamingNoticeDismissedKey] as bool?) ?? false;
 
   AppPrefs copyWithDownloadStreamingNoticeDismissed(bool value) {
-    return AppPrefs(initialData: {
-      ...data,
-      downloadStreamingNoticeDismissedKey: value,
-    });
+    return AppPrefs(
+      initialData: {...data, downloadStreamingNoticeDismissedKey: value},
+    );
   }
 
   AppPrefs copyWithDownload({

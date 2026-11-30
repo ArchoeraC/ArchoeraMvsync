@@ -136,7 +136,9 @@ class _SpectrumPainter extends CustomPainter {
     final path = Path();
     for (var i = 0; i < total; i++) {
       final isLeft = i < channelLength;
-      final src = isLeft ? (reverse ? (channelLength - 1 - i) : i) : i - channelLength;
+      final src = isLeft
+          ? (reverse ? (channelLength - 1 - i) : i)
+          : i - channelLength;
       final v = isLeft ? _peakL[fftSize - 1 - src] : _peakR[src];
       final x = size.width * i / (total - 1);
       final y = size.height - v.clamp(0.0, 1.0) * size.height;

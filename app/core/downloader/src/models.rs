@@ -239,7 +239,10 @@ mod tests {
         assert_eq!(parsed, SourcePlatform::Unknown);
         assert_eq!(parsed.as_str(), "unknown");
         // 含空白的未知值同样归一
-        assert_eq!(SourcePlatform::from_wire("  FUTURE  "), SourcePlatform::Unknown);
+        assert_eq!(
+            SourcePlatform::from_wire("  FUTURE  "),
+            SourcePlatform::Unknown
+        );
     }
 
     #[test]
@@ -269,8 +272,7 @@ mod tests {
             "unknown",
             "wat",
         ] {
-            let via_serde: SourcePlatform =
-                serde_json::from_str(&format!("\"{s}\"")).unwrap();
+            let via_serde: SourcePlatform = serde_json::from_str(&format!("\"{s}\"")).unwrap();
             assert_eq!(via_serde, SourcePlatform::from_wire(s), "wire={s}");
         }
     }

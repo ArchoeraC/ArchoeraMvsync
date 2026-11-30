@@ -88,7 +88,13 @@ pub fn harden_process() -> Result<()> {
     #[cfg(target_os = "linux")]
     {
         unsafe {
-            libc::prctl(libc::PR_SET_PDEATHSIG, libc::SIGTERM as libc::c_ulong, 0, 0, 0);
+            libc::prctl(
+                libc::PR_SET_PDEATHSIG,
+                libc::SIGTERM as libc::c_ulong,
+                0,
+                0,
+                0,
+            );
         }
         set_core_rlimit(0);
         unsafe {
@@ -302,11 +308,10 @@ mod win {
     use windows::core::PWSTR;
     use windows::Win32::Foundation::{CloseHandle, HANDLE, STILL_ACTIVE};
     use windows::Win32::System::Threading::{
-        GetExitCodeProcess, OpenProcess, QueryFullProcessImageNameW, SetProcessMitigationPolicy,
-        ProcessControlFlowGuardPolicy, ProcessDynamicCodePolicy,
+        GetExitCodeProcess, OpenProcess, ProcessControlFlowGuardPolicy, ProcessDynamicCodePolicy,
         ProcessExtensionPointDisablePolicy, ProcessImageLoadPolicy, ProcessSignaturePolicy,
-        ProcessStrictHandleCheckPolicy, PROCESS_MITIGATION_POLICY, PROCESS_NAME_FORMAT,
-        PROCESS_QUERY_LIMITED_INFORMATION,
+        ProcessStrictHandleCheckPolicy, QueryFullProcessImageNameW, SetProcessMitigationPolicy,
+        PROCESS_MITIGATION_POLICY, PROCESS_NAME_FORMAT, PROCESS_QUERY_LIMITED_INFORMATION,
     };
 
     // PROCESS_BASIC_INFORMATION：布局与 C# `ProcessBasicInformation` 一致（ntdll 语义）。
@@ -336,11 +341,11 @@ mod win {
     /// 当前进程父 pid（失败返回 -1，调用方按「父进程缺失」处理）。
     pub fn parent_pid() -> i32 {
         unsafe {
-            let cur = match OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, std::process::id())
-            {
-                Ok(h) => h,
-                Err(_) => return -1,
-            };
+            let cur =
+                match OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, std::process::id()) {
+                    Ok(h) => h,
+                    Err(_) => return -1,
+                };
             let mut info = ProcessBasicInformation {
                 reserved1: core::ptr::null_mut(),
                 peb_base_address: core::ptr::null_mut(),
@@ -474,7 +479,13 @@ mod macos {
         };
         let mut buf = vec![0 as c_char; 4096];
         // SAFETY: buf 为 4096 字节可写缓冲；proc_pidpath 最多写 buffersize 字节。
-        let n = unsafe { f(ppid as c_int, buf.as_mut_ptr() as *mut c_void, buf.len() as u32) };
+        let n = unsafe {
+            f(
+                ppid as c_int,
+                buf.as_mut_ptr() as *mut c_void,
+                buf.len() as u32,
+            )
+        };
         if n <= 0 {
             return None;
         }
@@ -658,7 +669,15 @@ pub fn probe_denylist() -> (usize, usize, Vec<&'static str>) {
         if pid == 0 {
             // 子进程：直接发起该系统调用（参数全 0；过滤器生效时根本不会执行到返回）。
             unsafe {
-                libc::syscall(*nr as libc::c_long, 0usize, 0usize, 0usize, 0usize, 0usize, 0usize);
+                libc::syscall(
+                    *nr as libc::c_long,
+                    0usize,
+                    0usize,
+                    0usize,
+                    0usize,
+                    0usize,
+                    0usize,
+                );
                 libc::_exit(0); // 未被拒 → 自检将报告「未生效」
             }
         } else if pid > 0 {

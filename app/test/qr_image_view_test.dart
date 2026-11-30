@@ -56,7 +56,9 @@ void main() {
 
   testWidgets('空数据渲染空白且不抛异常', (tester) async {
     await tester.pumpWidget(
-      const MaterialApp(home: Scaffold(body: QrImageView(data: '', size: 100))),
+      const MaterialApp(
+        home: Scaffold(body: QrImageView(data: '', size: 100)),
+      ),
     );
     await tester.pump();
     expect(tester.takeException(), isNull);

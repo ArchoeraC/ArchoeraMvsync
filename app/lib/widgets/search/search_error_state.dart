@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/l10n.dart';
 import '../player/s_controls.dart';
+
 import 'package:archoera_mvsync/eta/icon/eta_icons.dart';
 
 /// 搜索页错误态（带重试）。
@@ -29,7 +30,11 @@ class SearchErrorState extends StatelessWidget {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(EtaIcons.alertOutline, size: 56, color: theme.colorScheme.error),
+            Icon(
+              EtaIcons.alertOutline,
+              size: 56,
+              color: theme.colorScheme.error,
+            ),
             const SizedBox(height: 12),
             Text(l10n.pageSearchFailed, style: theme.textTheme.titleMedium),
             const SizedBox(height: 4),

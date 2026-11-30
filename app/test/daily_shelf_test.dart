@@ -47,10 +47,23 @@ void main() {
 
     test('写入 / 读取 / 同日覆盖前插', () {
       const store = DailyShelfStore();
-      store.put('u1', DailyShelfDay(key: '2026-09-29', savedAtMs: 1, tracks: [_t('a')]));
-      store.put('u1', DailyShelfDay(key: '2026-09-30', savedAtMs: 2, tracks: [_t('b'), _t('c')]));
+      store.put(
+        'u1',
+        DailyShelfDay(key: '2026-09-29', savedAtMs: 1, tracks: [_t('a')]),
+      );
+      store.put(
+        'u1',
+        DailyShelfDay(
+          key: '2026-09-30',
+          savedAtMs: 2,
+          tracks: [_t('b'), _t('c')],
+        ),
+      );
       // 同日覆盖：应替换而非新增。
-      store.put('u1', DailyShelfDay(key: '2026-09-30', savedAtMs: 3, tracks: [_t('d')]));
+      store.put(
+        'u1',
+        DailyShelfDay(key: '2026-09-30', savedAtMs: 3, tracks: [_t('d')]),
+      );
 
       final days = store.days('u1');
       expect(days.length, 2);
@@ -61,8 +74,14 @@ void main() {
 
     test('按账号隔离', () {
       const store = DailyShelfStore();
-      store.put('u1', DailyShelfDay(key: '2026-09-30', savedAtMs: 1, tracks: [_t('a')]));
-      store.put('u2', DailyShelfDay(key: '2026-09-30', savedAtMs: 1, tracks: [_t('b')]));
+      store.put(
+        'u1',
+        DailyShelfDay(key: '2026-09-30', savedAtMs: 1, tracks: [_t('a')]),
+      );
+      store.put(
+        'u2',
+        DailyShelfDay(key: '2026-09-30', savedAtMs: 1, tracks: [_t('b')]),
+      );
       expect(store.days('u1').single.tracks.single.id, 'a');
       expect(store.days('u2').single.tracks.single.id, 'b');
       store.clearUser('u1');
@@ -90,7 +109,10 @@ void main() {
 
     test('空曲目不写入；损坏文件安全返回空', () {
       const store = DailyShelfStore();
-      store.put('u1', DailyShelfDay(key: '2026-09-30', savedAtMs: 1, tracks: const []));
+      store.put(
+        'u1',
+        DailyShelfDay(key: '2026-09-30', savedAtMs: 1, tracks: const []),
+      );
       expect(store.days('u1'), isEmpty);
 
       File(DailyShelfStore.filePath).writeAsStringSync('{ not json');

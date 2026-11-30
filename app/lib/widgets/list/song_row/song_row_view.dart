@@ -18,9 +18,7 @@ extension _SongRowView on _SongRowState {
     final maxAsync = sourcePlatform(item.source).maxQualityProvider(item);
     final maxQuality = maxAsync == null
         ? null
-        : ref
-              .watch(maxAsync)
-              .maybeWhen(data: (v) => v, orElse: () => null);
+        : ref.watch(maxAsync).maybeWhen(data: (v) => v, orElse: () => null);
     final bestQuality = _bestQuality(item, l10n, maxQuality: maxQuality);
     // 搜索结果高亮（关闭态 / 非搜索态 highlight == null → 零调用、零成本）。
     // 区间来自 C# `era_search_decorate`，按字段取用（artist 展示文本与 Dart 的
@@ -51,7 +49,7 @@ extension _SongRowView on _SongRowState {
             final p = _ctxHoldPos;
             _cancelCtxHold();
             if (p != null) {
-              _suppressTap = true;  // 吞掉松手时紧随的 tap
+              _suppressTap = true; // 吞掉松手时紧随的 tap
               widget.onContextMenu!(item, p);
             }
           });
@@ -179,9 +177,8 @@ extension _SongRowView on _SongRowState {
                                       child: _Badge(
                                         label: item.fee == 1 ? 'VIP' : 'EP',
                                         textColor: const Color(0xFFE55B5B),
-                                        borderColor: const Color(
-                                          0xFFE55B5B,
-                                        ).withValues(alpha: 0.4),
+                                        borderColor: const Color(0xFFE55B5B)
+                                            .withValues(alpha: 0.4),
                                       ),
                                     ),
                                   // 原唱角标（KG IsOriginal；跟随音质标签开关）
@@ -208,15 +205,13 @@ extension _SongRowView on _SongRowState {
                                                   .colorScheme
                                                   .onSurfaceVariant,
                                         background: bestQuality.lossless
-                                            ? const Color(
-                                                0xFFFFB300,
-                                              ).withValues(alpha: 0.12)
+                                            ? const Color(0xFFFFB300)
+                                                  .withValues(alpha: 0.12)
                                             : theme.colorScheme.onSurface
                                                   .withValues(alpha: 0.08),
                                         borderColor: bestQuality.lossless
-                                            ? const Color(
-                                                0xFFFFB300,
-                                              ).withValues(alpha: 0.45)
+                                            ? const Color(0xFFFFB300)
+                                                  .withValues(alpha: 0.45)
                                             : null,
                                       ),
                                     ),

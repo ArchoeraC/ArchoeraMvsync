@@ -53,14 +53,16 @@ void main() {
     expect(File(PlaybackSessionStore.filePath).existsSync(), isTrue);
 
     // 空现场（清空队列后）读取应为 null
-    store.save(const PlaybackSnapshot(
-      queue: [],
-      queueIndex: -1,
-      positionMs: 0,
-      repeatMode: 'list',
-      shuffle: false,
-      quality: 'hq',
-    ));
+    store.save(
+      const PlaybackSnapshot(
+        queue: [],
+        queueIndex: -1,
+        positionMs: 0,
+        repeatMode: 'list',
+        shuffle: false,
+        quality: 'hq',
+      ),
+    );
     expect(store.load(), isNull);
   });
 }

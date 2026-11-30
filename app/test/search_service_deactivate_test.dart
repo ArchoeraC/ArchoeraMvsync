@@ -69,7 +69,9 @@ void main() {
     await ex.started.future;
 
     // 模拟设置页：先写偏好关闭，再 deactivate。
-    appPrefsSnapshot = AppPrefs(initialData: {enableLocalSearchIndexKey: false});
+    appPrefsSnapshot = AppPrefs(
+      initialData: {enableLocalSearchIndexKey: false},
+    );
     service.deactivate();
 
     expect(cancelCalls, 1, reason: 'deactivate 应请求取消在途构建');
@@ -96,7 +98,9 @@ void main() {
     // 门被占用时排入第二个关键段（reindex）——它必须等待而非并发。
     final second = service.reindex();
 
-    appPrefsSnapshot = AppPrefs(initialData: {enableLocalSearchIndexKey: false});
+    appPrefsSnapshot = AppPrefs(
+      initialData: {enableLocalSearchIndexKey: false},
+    );
     service.deactivate();
     expect(cancelCalls, 1);
 
@@ -104,11 +108,7 @@ void main() {
     await Future.wait<void>([first, second]);
 
     expect(ex.peak, 1, reason: '取消不得造成并发（门语义不变）');
-    expect(
-      ex.count,
-      1,
-      reason: '总开关已关：排队的 reindex 关键段早退，不触达构建',
-    );
+    expect(ex.count, 1, reason: '总开关已关：排队的 reindex 关键段早退，不触达构建');
     expect(service.status.isDisabled, isTrue);
   });
 

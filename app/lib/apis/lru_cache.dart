@@ -80,7 +80,9 @@ String _jsonEncode(Object? value) {
   if (value is Map) {
     final entries = value.entries.toList();
     entries.sort((a, b) => '${a.key}'.compareTo('${b.key}'));
-    final inner = entries.map((e) => '"${e.key}":${_jsonEncode(e.value)}').join(',');
+    final inner = entries
+        .map((e) => '"${e.key}":${_jsonEncode(e.value)}')
+        .join(',');
     return '{$inner}';
   }
   if (value is List) {

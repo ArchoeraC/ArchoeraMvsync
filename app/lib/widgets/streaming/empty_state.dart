@@ -5,6 +5,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../player/s_controls.dart';
+
 import 'package:archoera_mvsync/eta/icon/eta_icons.dart';
 
 /// 空态 / 错误态通用组件。
@@ -39,7 +40,11 @@ class StreamingEmptyState extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 48, color: scheme.onSurfaceVariant.withValues(alpha: 0.3)),
+            Icon(
+              icon,
+              size: 48,
+              color: scheme.onSurfaceVariant.withValues(alpha: 0.3),
+            ),
             const SizedBox(height: 12),
             Text(
               title,

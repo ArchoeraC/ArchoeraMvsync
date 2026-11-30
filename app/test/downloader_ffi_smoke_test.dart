@@ -28,8 +28,9 @@ void main() {
     final lib = DownloaderLibrary.load(soPath: soPath);
 
     // init 要求 event_cb 非空：注册一个忽略事件的 listener 回调。
-    final eventCallable =
-        NativeCallable<Void Function(Pointer<Utf8>)>.listener((Pointer<Utf8> _) {});
+    final eventCallable = NativeCallable<Void Function(Pointer<Utf8>)>.listener(
+      (Pointer<Utf8> _) {},
+    );
     addTearDown(eventCallable.close);
 
     final code = lib.init(

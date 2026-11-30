@@ -50,7 +50,10 @@ void main() {
     await tester.runAsync(() async {
       path = await _writeTempCover();
       // 预热进 imageCache，使组件解析同步命中。
-      final stream = _coverProvider(tester, path).resolve(ImageConfiguration.empty);
+      final stream = _coverProvider(
+        tester,
+        path,
+      ).resolve(ImageConfiguration.empty);
       final c = Completer<void>();
       stream.addListener(ImageStreamListener((_, _) => c.complete()));
       await c.future;
@@ -93,7 +96,10 @@ void main() {
     late final String path;
     await tester.runAsync(() async {
       path = await _writeTempCover();
-      final stream = _coverProvider(tester, path).resolve(ImageConfiguration.empty);
+      final stream = _coverProvider(
+        tester,
+        path,
+      ).resolve(ImageConfiguration.empty);
       final c = Completer<void>();
       stream.addListener(ImageStreamListener((_, _) => c.complete()));
       await c.future;
@@ -143,7 +149,10 @@ void main() {
     await tester.runAsync(() async {
       path = await _writeTempCover();
       // 预热进 imageCache，使组件解析同步命中。
-      final stream = _coverProvider(tester, path).resolve(ImageConfiguration.empty);
+      final stream = _coverProvider(
+        tester,
+        path,
+      ).resolve(ImageConfiguration.empty);
       final c = Completer<void>();
       stream.addListener(ImageStreamListener((_, _) => c.complete()));
       await c.future;
@@ -171,7 +180,10 @@ void main() {
     await tester.runAsync(() async {
       path = await _writeTempCover();
       // 预热进 imageCache，使组件解析同步命中。
-      final stream = _coverProvider(tester, path).resolve(ImageConfiguration.empty);
+      final stream = _coverProvider(
+        tester,
+        path,
+      ).resolve(ImageConfiguration.empty);
       final c = Completer<void>();
       stream.addListener(ImageStreamListener((_, _) => c.complete()));
       await c.future;

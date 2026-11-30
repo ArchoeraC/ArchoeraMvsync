@@ -15,7 +15,11 @@ const int _durationBucketMs = 5000;
 
 String buildFingerprint(Track track) {
   final title = normalize(track.title);
-  final artist = normalize(track.artists.isEmpty ? null : track.artists.first.name);
-  final bucket = track.duration > 0 ? (track.duration / _durationBucketMs).round() : 0;
+  final artist = normalize(
+    track.artists.isEmpty ? null : track.artists.first.name,
+  );
+  final bucket = track.duration > 0
+      ? (track.duration / _durationBucketMs).round()
+      : 0;
   return '$title|$artist|$bucket';
 }

@@ -11,5 +11,9 @@ import '../core/types.dart';
 NeteaseModule nmSearchSuggest = (query, request) {
   final data = <String, dynamic>{'s': query['keywords'] ?? ''};
   final type = query['type'] == 'mobile' ? 'keyword' : 'web';
-  return request('/api/search/suggest/$type', data, nmCreateOption(query, 'weapi'));
+  return request(
+    '/api/search/suggest/$type',
+    data,
+    nmCreateOption(query, 'weapi'),
+  );
 };

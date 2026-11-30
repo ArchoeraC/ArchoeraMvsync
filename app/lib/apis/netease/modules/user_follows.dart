@@ -14,5 +14,9 @@ NeteaseModule nmUserFollows = (query, request) {
     'limit': query['limit'] ?? 30,
     'order': true,
   };
-  return request('/api/user/getfollows/${query['uid']}', data, nmCreateOption(query, 'weapi'));
+  return request(
+    '/api/user/getfollows/${query['uid']}',
+    data,
+    nmCreateOption(query, 'weapi'),
+  );
 };

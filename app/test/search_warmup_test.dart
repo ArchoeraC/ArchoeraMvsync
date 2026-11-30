@@ -40,7 +40,9 @@ void main() {
       calls++;
       return null;
     };
-    appPrefsSnapshot = AppPrefs(initialData: {enableLocalSearchIndexKey: false});
+    appPrefsSnapshot = AppPrefs(
+      initialData: {enableLocalSearchIndexKey: false},
+    );
 
     await service.warmUpOnStartup();
     await service.warmUpOnStartup();

@@ -144,8 +144,13 @@ class StreamingStore {
   /// m2a 须 device.key 可用，否则 vault 返回 `NEED_RECOVERY`（经 [VaultException] 上抛）。
   static Future<void> setKdfPreset(String preset, {String? password}) async {
     final p = vaultKdfPresetById(preset);
-    await VaultProcess.setKdf(_dir(),
-        m: p.mKiB, t: p.t, p: p.p, password: password ?? _sessionPassword);
+    await VaultProcess.setKdf(
+      _dir(),
+      m: p.mKiB,
+      t: p.t,
+      p: p.p,
+      password: password ?? _sessionPassword,
+    );
   }
 
   /// 重置静态状态（测试隔离用；生产不调用）。
@@ -231,8 +236,12 @@ class StreamingStore {
       // m2a/m2b：固定探针 uid 单次握手探测设备因子缺失/恢复态
       // （device.key 丢失 → NEED_RECOVERY）。其余模式无需探测。
       if (mode == 'm2a' || mode == 'm2b') {
-        await VaultProcess.get(_dir(), _probeUid,
-            password: _sessionPassword, recoveryCode: _sessionRecoveryCode);
+        await VaultProcess.get(
+          _dir(),
+          _probeUid,
+          password: _sessionPassword,
+          recoveryCode: _sessionRecoveryCode,
+        );
       }
     } on VaultNeedRecoveryException catch (e) {
       // m2a device.key 缺失：可恢复状态，UI 应弹恢复流而非静默降级
@@ -267,7 +276,8 @@ class StreamingStore {
   /// 凭据**仅来自已加载的内存缓存**（[loadSecret] 按需解密）——未加载时为
   /// 空 password / null accessToken（元数据完整）。发现旧明文自动迁移：
   /// 先入 vault，成功才覆写文件去密。保持同步以兼容 provider 首帧读取。
-  static ({List<StreamingServerConfig> servers, String? activeServerId}) load() {
+  static ({List<StreamingServerConfig> servers, String? activeServerId})
+  load() {
     final cache = _secretCache.putIfAbsent(filePath, () => {});
     var pendingMigration = false;
     try {
@@ -284,7 +294,8 @@ class StreamingStore {
             final cfg = StreamingServerConfig.fromJson(m);
             final legacyPassword = m['password']?.toString();
             final legacyToken = m['accessToken']?.toString();
-            final hasLegacy = (legacyPassword?.isNotEmpty ?? false) ||
+            final hasLegacy =
+                (legacyPassword?.isNotEmpty ?? false) ||
                 (legacyToken?.isNotEmpty ?? false);
             if (hasLegacy) {
               // 旧明文（vault 未接管前）：内存采用并标记迁移
@@ -294,18 +305,22 @@ class StreamingStore {
                 if (legacyToken != null && legacyToken.isNotEmpty)
                   'accessToken': legacyToken,
               };
-              servers.add(cfg.copyWith(
-                password: legacyPassword ?? '',
-                accessToken: legacyToken,
-              ));
+              servers.add(
+                cfg.copyWith(
+                  password: legacyPassword ?? '',
+                  accessToken: legacyToken,
+                ),
+              );
               pendingMigration = true;
             } else {
               // 已迁移：凭据仅在 [loadSecret] 解密后才在缓存中（否则为空）
               final sec = cache[cfg.id];
-              servers.add(cfg.copyWith(
-                password: sec?['password'] ?? '',
-                accessToken: sec?['accessToken'],
-              ));
+              servers.add(
+                cfg.copyWith(
+                  password: sec?['password'] ?? '',
+                  accessToken: sec?['accessToken'],
+                ),
+              );
             }
           }
           if (pendingMigration) {
@@ -329,8 +344,12 @@ class StreamingStore {
     if (cache.containsKey(id)) return; // 已加载 / 已显式清空
     if (!VaultProcess.available) return;
     try {
-      final raw = await VaultProcess.get(_dir(), _uidFor(id),
-          password: _sessionPassword, recoveryCode: _sessionRecoveryCode);
+      final raw = await VaultProcess.get(
+        _dir(),
+        _uidFor(id),
+        password: _sessionPassword,
+        recoveryCode: _sessionRecoveryCode,
+      );
       if (raw == null || raw == 'null') return;
       final sec = _decodeSecret(raw);
       if (sec != null) cache[id] = sec;
@@ -434,7 +453,10 @@ class StreamingStore {
   /// 删除经磁盘既有 id 判定（未加载的服务器也能正确删条目）。
   /// vault 完全不可用（二进制缺失）时回写含凭据旧形态并告警——
   /// 不静默丢弃凭据（用户重填成本 > 迁移前明文暴露，且该状态等同迁移前）。
-  static void save(List<StreamingServerConfig> servers, String? activeServerId) {
+  static void save(
+    List<StreamingServerConfig> servers,
+    String? activeServerId,
+  ) {
     final cache = _secretCache.putIfAbsent(filePath, () => {});
     final ids = servers.map((s) => s.id).toSet();
     final persistedIds = _persistedIds();
@@ -476,13 +498,16 @@ class StreamingStore {
     required bool includeSecrets,
   }) {
     try {
-      SafeFile.writeAtomicString(filePath, const JsonEncoder.withIndent('  ').convert({
-        'servers': [
-          for (final s in servers)
-            if (includeSecrets) s.toJson() else _withoutSecrets(s),
-        ],
-        'activeServerId': activeServerId,
-      }));
+      SafeFile.writeAtomicString(
+        filePath,
+        const JsonEncoder.withIndent('  ').convert({
+          'servers': [
+            for (final s in servers)
+              if (includeSecrets) s.toJson() else _withoutSecrets(s),
+          ],
+          'activeServerId': activeServerId,
+        }),
+      );
     } catch (_) {
       // 持久化失败不阻塞（自用项目，配置丢失可接受）
     }
@@ -519,18 +544,31 @@ class StreamingStore {
       final cache = _secretCache[filePath] ?? const {};
       for (final id in {...ids, ...removedIds}) {
         if (removedIds.contains(id)) {
-          await VaultProcess.delete(_dir(), _uidFor(id),
-              password: _sessionPassword, recoveryCode: _sessionRecoveryCode);
+          await VaultProcess.delete(
+            _dir(),
+            _uidFor(id),
+            password: _sessionPassword,
+            recoveryCode: _sessionRecoveryCode,
+          );
           continue;
         }
         if (!cache.containsKey(id)) continue; // 未知（未加载）：跳过，不覆盖
         final sec = cache[id];
         if (sec == null || sec.isEmpty) {
-          await VaultProcess.delete(_dir(), _uidFor(id),
-              password: _sessionPassword, recoveryCode: _sessionRecoveryCode);
+          await VaultProcess.delete(
+            _dir(),
+            _uidFor(id),
+            password: _sessionPassword,
+            recoveryCode: _sessionRecoveryCode,
+          );
         } else {
-          await VaultProcess.set(_dir(), _uidFor(id), jsonEncode(sec),
-              password: _sessionPassword, recoveryCode: _sessionRecoveryCode);
+          await VaultProcess.set(
+            _dir(),
+            _uidFor(id),
+            jsonEncode(sec),
+            password: _sessionPassword,
+            recoveryCode: _sessionRecoveryCode,
+          );
         }
       }
       return true;

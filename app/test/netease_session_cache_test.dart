@@ -49,8 +49,11 @@ void main() {
     fake.data['netease'] = {'MUSIC_U': 'logged-in-cookie'};
     fake.locked = false;
 
-    expect(debugLoadNeteaseSession(), containsPair('MUSIC_U', 'logged-in-cookie'),
-        reason: '锁定期间的空结果被固化 → 解锁后读不回来（本次实录的 bug）');
+    expect(
+      debugLoadNeteaseSession(),
+      containsPair('MUSIC_U', 'logged-in-cookie'),
+      reason: '锁定期间的空结果被固化 → 解锁后读不回来（本次实录的 bug）',
+    );
   });
 
   test('解锁入口显式失效缓存（双保险）', () {
@@ -61,11 +64,17 @@ void main() {
     expect(debugLoadNeteaseSession(), containsPair('MUSIC_U', 'a'));
 
     fake.data['netease'] = {'MUSIC_U': 'b'}; // 重新登录 / 会话轮换
-    expect(debugLoadNeteaseSession(), containsPair('MUSIC_U', 'a'),
-        reason: '正常缓存语义：未失效前仍读旧值');
+    expect(
+      debugLoadNeteaseSession(),
+      containsPair('MUSIC_U', 'a'),
+      reason: '正常缓存语义：未失效前仍读旧值',
+    );
 
     invalidateNeteaseSessionCache();
-    expect(debugLoadNeteaseSession(), containsPair('MUSIC_U', 'b'),
-        reason: '失效后必须重读（解锁流程依赖此语义）');
+    expect(
+      debugLoadNeteaseSession(),
+      containsPair('MUSIC_U', 'b'),
+      reason: '失效后必须重读（解锁流程依赖此语义）',
+    );
   });
 }

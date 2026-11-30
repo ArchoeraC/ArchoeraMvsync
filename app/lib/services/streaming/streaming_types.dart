@@ -134,19 +134,19 @@ class StreamingServerConfig {
   /// （SEC-03：明文不得长驻 UI 状态；需要时经 [StreamingStore.loadSecret]
   /// 惰性解密后临时构造带凭据配置传客户端）。
   StreamingServerConfig withoutSecrets() => StreamingServerConfig(
-        id: id,
-        name: name,
-        type: type,
-        host: host,
-        port: port,
-        isArchoeraServer: isArchoeraServer,
-        useHttps: useHttps,
-        username: username,
-        password: '',
-        accessToken: null,
-        userId: userId,
-        lastConnected: lastConnected,
-      );
+    id: id,
+    name: name,
+    type: type,
+    host: host,
+    port: port,
+    isArchoeraServer: isArchoeraServer,
+    useHttps: useHttps,
+    username: username,
+    password: '',
+    accessToken: null,
+    userId: userId,
+    lastConnected: lastConnected,
+  );
 
   /// 本机 ArchoeraMvsync 内置 Subsonic 服务端配置：仅需填写主机
   /// （localhost / 局域网 IP / IPv6 / 域名均可），端口由运行时自动协商。
@@ -169,19 +169,19 @@ class StreamingServerConfig {
   }
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'name': name,
-        'type': type.name,
-        'host': host,
-        if (port != null) 'port': port,
-        if (isArchoeraServer) 'isArchoeraServer': true,
-        if (useHttps) 'useHttps': true,
-        'username': username,
-        'password': password,
-        if (accessToken != null) 'accessToken': accessToken,
-        if (userId != null) 'userId': userId,
-        if (lastConnected != null) 'lastConnected': lastConnected,
-      };
+    'id': id,
+    'name': name,
+    'type': type.name,
+    'host': host,
+    if (port != null) 'port': port,
+    if (isArchoeraServer) 'isArchoeraServer': true,
+    if (useHttps) 'useHttps': true,
+    'username': username,
+    'password': password,
+    if (accessToken != null) 'accessToken': accessToken,
+    if (userId != null) 'userId': userId,
+    if (lastConnected != null) 'lastConnected': lastConnected,
+  };
 
   factory StreamingServerConfig.fromJson(Map<String, dynamic> json) {
     final host = json['host']?.toString();
@@ -200,7 +200,8 @@ class StreamingServerConfig {
     return StreamingServerConfig(
       id: json['id']?.toString() ?? newUuid(),
       name: json['name']?.toString() ?? '',
-      type: StreamingServerType.tryParse(json['type']?.toString()) ??
+      type:
+          StreamingServerType.tryParse(json['type']?.toString()) ??
           StreamingServerType.subsonic,
       host: resolvedHost,
       port: port,
@@ -261,10 +262,7 @@ class StreamingPingResult {
 
 /// Jellyfin/Emby 登录返回。
 class StreamingAuthResult {
-  const StreamingAuthResult({
-    required this.accessToken,
-    required this.userId,
-  });
+  const StreamingAuthResult({required this.accessToken, required this.userId});
 
   final String accessToken;
   final String userId;
@@ -312,8 +310,7 @@ class StreamingLyrics {
 
   bool get hasLrc => lrc != null && lrc!.trim().isNotEmpty;
 
-  bool get hasWordByWord =>
-      wordByWord != null && wordByWord!.trim().isNotEmpty;
+  bool get hasWordByWord => wordByWord != null && wordByWord!.trim().isNotEmpty;
 
   /// 是否有任何可展示的主歌词（标准或逐字）。
   bool get hasAny => hasLrc || hasWordByWord;

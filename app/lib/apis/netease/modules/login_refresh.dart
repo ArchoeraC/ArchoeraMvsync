@@ -10,7 +10,11 @@ import '../core/request.dart';
 import '../core/types.dart';
 
 NeteaseModule nmLoginRefresh = (query, request) async {
-  final result = await request('/api/login/token/refresh', {}, nmCreateOption(query));
+  final result = await request(
+    '/api/login/token/refresh',
+    {},
+    nmCreateOption(query),
+  );
   final body = result.body;
   if (body['code'] == 200) {
     return NeteaseResponse(

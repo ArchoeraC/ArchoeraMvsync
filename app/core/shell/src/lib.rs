@@ -48,10 +48,7 @@ unsafe fn collect_args(argc: c_int, argv: *const *const c_char) -> Vec<String> {
 /// # Safety
 /// `argv` 须为合法的以 NUL 结尾的 C 字符串数组，长度 `argc`。
 #[no_mangle]
-pub unsafe extern "C" fn archoera_shell_main(
-    argc: c_int,
-    argv: *const *const c_char,
-) -> c_int {
+pub unsafe extern "C" fn archoera_shell_main(argc: c_int, argv: *const *const c_char) -> c_int {
     let args = collect_args(argc, argv);
     let sub: Vec<String> = match args.iter().position(|a| a == "archoerashell") {
         Some(i) => args[i + 1..].to_vec(),

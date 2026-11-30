@@ -36,24 +36,34 @@ class NeteaseRequestOptions {
 
   /// 加密方式；省略时默认 eapi
   String crypto;
+
   /// 预注入 cookie，可为字符串或对象
   Object? cookie;
+
   /// 自定义 User-Agent
   String ua;
+
   /// 真实 IP（X-Real-IP / X-Forwarded-For）
   String? realIP;
   String? ip;
+
   /// 是否让服务端加密响应体（仅 weapi/eapi 有效）
   bool? eR;
+
   /// 自定义 Referer/域名覆盖
   String domain;
+
   /// 强制附加 anti-cheat token（暂未启用）
   bool checkToken;
 }
 
 /// 响应统一结构（status/body/cookie 在请求流程中会被逐步填充，故非 final）
 class NeteaseResponse {
-  NeteaseResponse({required this.status, required this.body, required this.cookie});
+  NeteaseResponse({
+    required this.status,
+    required this.body,
+    required this.cookie,
+  });
 
   int status;
   Map<String, dynamic> body;
@@ -76,7 +86,8 @@ class NeteaseRequestError implements Exception {
 }
 
 /// macOS 客户端日志接口需要桌面浏览器 UA
-const _osxUserAgent = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) '
+const _osxUserAgent =
+    'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) '
     'AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36';
 
 /// 生成 WNMCID（进程级常量）：6 位小写字母.时间戳.01.0
@@ -108,9 +119,10 @@ Map<String, String> _processCookieObject(
   String crypto,
 ) {
   final rng = Random.secure();
-  String hexBytes(int n) => List.generate(n, (_) => rng.nextInt(256))
-      .map((b) => b.toRadixString(16).padLeft(2, '0'))
-      .join();
+  String hexBytes(int n) => List.generate(
+    n,
+    (_) => rng.nextInt(256),
+  ).map((b) => b.toRadixString(16).padLeft(2, '0')).join();
   final ntesNuid = cookie['_ntes_nuid'] ?? hexBytes(16);
   // 未显式指定 os 时跟随宿主平台（对齐 config.ts HOST_OS_KEY）；显式 os 才用
   // nmOsMap 里的固定版本号。宿主版本号只在「未显式指定」时使用，避免把
@@ -130,7 +142,9 @@ Map<String, String> _processCookieObject(
     '_ntes_nnid': cookie['_ntes_nnid'] ?? '$ntesNuid,$now',
     'WNMCID': cookie['WNMCID'] ?? _wnmcid,
     'WEVNSM': cookie['WEVNSM'] ?? '1.0.0',
-    'osver': cookie['osver'] ?? (explicitOs == null ? nmHostOsVersion : os['osver']!),
+    'osver':
+        cookie['osver'] ??
+        (explicitOs == null ? nmHostOsVersion : os['osver']!),
     'deviceId': cookie['deviceId'] ?? nmGetDeviceId(),
     'os': cookie['os'] ?? os['os']!,
     'channel': cookie['channel'] ?? os['channel']!,
@@ -169,7 +183,8 @@ bool _toBoolean(Object? val) {
   return val == 'true' || val == '1' || val == 1;
 }
 
-final HttpClient _client = HttpClient()..connectionTimeout = const Duration(seconds: 12);
+final HttpClient _client = HttpClient()
+  ..connectionTimeout = const Duration(seconds: 12);
 
 /// 关闭底层连接池
 void nmCloseHttpClient() => _client.close(force: true);
@@ -195,14 +210,13 @@ Future<NeteaseResponse> createRequest(
   final cookieObj = options.cookie is String
       ? nmCookieToJson(options.cookie as String)
       : (options.cookie is Map
-          ? Map<String, String>.from(options.cookie as Map)
-          : <String, String>{});
+            ? Map<String, String>.from(options.cookie as Map)
+            : <String, String>{});
   final cookie = _processCookieObject(cookieObj, cryptoMode);
   headers['Cookie'] = nmCookieObjToString(cookie);
 
   final csrfToken = cookie['__csrf'] ?? '';
-  final useER = _toBoolean(
-      options.eR ?? data['e_r'] ?? nmEncryptResponse);
+  final useER = _toBoolean(options.eR ?? data['e_r'] ?? nmEncryptResponse);
   data['e_r'] = useER;
 
   String url;
@@ -214,14 +228,19 @@ Future<NeteaseResponse> createRequest(
   switch (cryptoMode) {
     case 'weapi':
       headers['Referer'] = options.domain.isEmpty ? nmDomain : options.domain;
-      headers['User-Agent'] = options.ua.isEmpty ? _chooseUserAgent('weapi', 'pc') : options.ua;
+      headers['User-Agent'] = options.ua.isEmpty
+          ? _chooseUserAgent('weapi', 'pc')
+          : options.ua;
       data['csrf_token'] = csrfToken;
       final enc = nm.nmWeapi(data);
       encryptData = {'params': enc.params, 'encSecKey': enc.encSecKey};
-      url = '${options.domain.isEmpty ? nmDomain : options.domain}/weapi/${uri.substring(5)}';
+      url =
+          '${options.domain.isEmpty ? nmDomain : options.domain}/weapi/${uri.substring(5)}';
       break;
     case 'linuxapi':
-      headers['User-Agent'] = options.ua.isEmpty ? _chooseUserAgent('linuxapi', 'linux') : options.ua;
+      headers['User-Agent'] = options.ua.isEmpty
+          ? _chooseUserAgent('linuxapi', 'linux')
+          : options.ua;
       final domain = options.domain.isEmpty ? nmDomain : options.domain;
       encryptData = {
         'eparams': nm.nmLinuxapi({
@@ -238,15 +257,22 @@ Future<NeteaseResponse> createRequest(
       // 先取当前代际号：公钥拉取期间若发生登出/reset，迟到的会话密钥必须丢弃。
       final session = xeapi.nmGetXeapiSession();
       xeapiGeneration = session.generation;
-      final publicKeyState = await xeapi.nmEnsureXeapiKey(cookie['deviceId'] ?? '');
+      final publicKeyState = await xeapi.nmEnsureXeapiKey(
+        cookie['deviceId'] ?? '',
+      );
       final xeapiOs = cookie['os'] == 'android' ? cookie['os']! : 'android';
-      final xeapiAppver =
-          cookie['os'] == 'android' && cookie['appver'] != null ? cookie['appver']! : '9.1.65';
-      final xeapiOsver =
-          cookie['os'] == 'android' && cookie['osver'] != null ? cookie['osver']! : '16';
+      final xeapiAppver = cookie['os'] == 'android' && cookie['appver'] != null
+          ? cookie['appver']!
+          : '9.1.65';
+      final xeapiOsver = cookie['os'] == 'android' && cookie['osver'] != null
+          ? cookie['osver']!
+          : '16';
       final xeapiBuildver =
-          cookie['buildver'] ?? '${DateTime.now().millisecondsSinceEpoch}'.substring(0, 10);
-      headers['User-Agent'] = options.ua.isEmpty ? _chooseUserAgent('api', 'android') : options.ua;
+          cookie['buildver'] ??
+          '${DateTime.now().millisecondsSinceEpoch}'.substring(0, 10);
+      headers['User-Agent'] = options.ua.isEmpty
+          ? _chooseUserAgent('api', 'android')
+          : options.ua;
       headers['X-Client-Enc-State'] = 'ENCRYPTED';
       headers['x-aeapi'] = 'true';
       headers['x-deviceid'] = cookie['deviceId'] ?? '';
@@ -287,7 +313,9 @@ Future<NeteaseResponse> createRequest(
         'appver': cookie['appver'],
         'versioncode': cookie['versioncode'] ?? '140',
         'mobilename': cookie['mobilename'] ?? '',
-        'buildver': cookie['buildver'] ?? '${DateTime.now().millisecondsSinceEpoch}'.substring(0, 10),
+        'buildver':
+            cookie['buildver'] ??
+            '${DateTime.now().millisecondsSinceEpoch}'.substring(0, 10),
         'resolution': cookie['resolution'] ?? '1920x1080',
         '__csrf': csrfToken,
         'channel': cookie['channel'],
@@ -302,7 +330,9 @@ Future<NeteaseResponse> createRequest(
       headers['Cookie'] = nmCookieObjToString(header);
       headers['User-Agent'] = options.ua.isNotEmpty
           ? options.ua
-          : (cookie['os'] == 'osx' ? _osxUserAgent : _chooseUserAgent('api', 'iphone'));
+          : (cookie['os'] == 'osx'
+                ? _osxUserAgent
+                : _chooseUserAgent('api', 'iphone'));
       final domain = options.domain.isEmpty
           ? (cryptoMode == 'eapi' ? nmEapiDomain : nmApiDomain)
           : options.domain;
@@ -320,8 +350,8 @@ Future<NeteaseResponse> createRequest(
   }
 
   // 需要解密响应：xeapi 始终；eapi/weapi 仅在请求 e_r=true 时（对齐 request.ts）
-  needDecrypt = isXeapi ||
-      ((cryptoMode == 'eapi' || cryptoMode == 'weapi') && useER);
+  needDecrypt =
+      isXeapi || ((cryptoMode == 'eapi' || cryptoMode == 'weapi') && useER);
 
   final body = nm.nmFormUrlEncode(encryptData);
   headers['Content-Type'] = 'application/x-www-form-urlencoded';
@@ -387,9 +417,15 @@ Future<NeteaseResponse> createRequest(
   Map<String, dynamic> parsed;
   try {
     if (needDecrypt) {
-      final raw = await response.fold<List<int>>(<int>[], (a, b) => a..addAll(b));
+      final raw = await response.fold<List<int>>(
+        <int>[],
+        (a, b) => a..addAll(b),
+      );
       final bytes = Uint8List.fromList(raw);
-      final hex = bytes.map((b) => b.toRadixString(16).padLeft(2, '0')).join().toUpperCase();
+      final hex = bytes
+          .map((b) => b.toRadixString(16).padLeft(2, '0'))
+          .join()
+          .toUpperCase();
       final decrypted = isXeapi
           ? nm.nmXeapiResDecrypt(bytes)
           : nm.nmEapiResDecrypt(hex, aeapi: headers['x-aeapi'] == 'true');

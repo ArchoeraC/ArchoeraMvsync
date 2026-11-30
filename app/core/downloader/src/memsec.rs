@@ -36,7 +36,12 @@ unsafe impl Sync for MlockSecret {}
 impl MlockSecret {
     /// 空缓冲（不分配、不锁定；首次 [set] 惰性分配）。
     pub fn new() -> Self {
-        Self { ptr: ptr::null_mut(), len: 0, cap: 0, locked: false }
+        Self {
+            ptr: ptr::null_mut(),
+            len: 0,
+            cap: 0,
+            locked: false,
+        }
     }
 
     /// 分配 [size] 字节并（尽力）锁定。返回 (指针, 容量, 是否锁定)。
@@ -69,7 +74,12 @@ impl MlockSecret {
             let (p, cap, locked) = Self::alloc_locked(s.len());
             if !p.is_null() {
                 // 旧缓冲在此赋值前 drop → zeroize + munlock + dealloc
-                *self = Self { ptr: p, len: 0, cap, locked };
+                *self = Self {
+                    ptr: p,
+                    len: 0,
+                    cap,
+                    locked,
+                };
             }
         }
         if self.ptr.is_null() {
@@ -195,7 +205,10 @@ mod tests {
         let mut s = MlockSecret::new();
         s.set("short");
         s.set("a much longer secret value that exceeds the first allocation");
-        assert_eq!(s.as_str(), "a much longer secret value that exceeds the first allocation");
+        assert_eq!(
+            s.as_str(),
+            "a much longer secret value that exceeds the first allocation"
+        );
         // 再次缩短：容量保留，内容正确覆盖
         s.set("tiny");
         assert_eq!(s.as_str(), "tiny");

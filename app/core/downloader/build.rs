@@ -25,7 +25,10 @@ fn main() {
     res.set("CompanyName", "io.awa.archoera.betastudio2")
         .set("FileDescription", "ArchoeraMvsync download engine")
         .set("InternalName", "archoera_downloader")
-        .set("LegalCopyright", "Copyright (C) 2026 io.awa.archoera.betastudio2")
+        .set(
+            "LegalCopyright",
+            "Copyright (C) 2026 io.awa.archoera.betastudio2",
+        )
         .set("OriginalFilename", "archoera_downloader.dll")
         .set("ProductName", "ArchoeraMvsync")
         .set("Comments", "https://github.com/ArchoeraC/ArchoeraMvsync")
@@ -41,7 +44,8 @@ fn main() {
         res.set_icon(&icon.to_string_lossy());
     }
 
-    res.compile().expect("compile archoera_downloader Windows resources");
+    res.compile()
+        .expect("compile archoera_downloader Windows resources");
     println!("cargo:rerun-if-changed=../../pubspec.yaml");
 }
 

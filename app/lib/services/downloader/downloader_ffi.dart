@@ -347,19 +347,25 @@ class DownloaderLibrary {
 // §8.1 C ABI typedef（Native <-> Dart）
 // ============================================================
 
-typedef _InitNative =
-    Int32 Function(
-      Pointer<Utf8> rootDir,
-      Int32 subdirStrategy,
-      Int32 maxConcurrent,
-      Pointer<Void> eventCb,
-      Pointer<Void> freeFn,
-    );
-typedef _InitDart =
-    int Function(Pointer<Utf8>, int, int, Pointer<Void>, Pointer<Void>);
+typedef _InitNative = Int32 Function(
+  Pointer<Utf8> rootDir,
+  Int32 subdirStrategy,
+  Int32 maxConcurrent,
+  Pointer<Void> eventCb,
+  Pointer<Void> freeFn,
+);
+typedef _InitDart = int Function(
+  Pointer<Utf8>,
+  int,
+  int,
+  Pointer<Void>,
+  Pointer<Void>,
+);
 
-typedef _EnqueueNative =
-    Int32 Function(Pointer<Utf8> requestJson, Pointer<Pointer<Utf8>> outTaskId);
+typedef _EnqueueNative = Int32 Function(
+  Pointer<Utf8> requestJson,
+  Pointer<Pointer<Utf8>> outTaskId,
+);
 typedef _EnqueueDart = int Function(Pointer<Utf8>, Pointer<Pointer<Utf8>>);
 
 typedef _CancelNative = Int32 Function(Pointer<Utf8> taskId);
@@ -368,8 +374,10 @@ typedef _CancelDart = int Function(Pointer<Utf8>);
 typedef _RetryNative = Int32 Function(Pointer<Utf8> taskId);
 typedef _RetryDart = int Function(Pointer<Utf8>);
 
-typedef _RetryWithUrlNative =
-    Int32 Function(Pointer<Utf8> taskId, Pointer<Utf8> resolvedJson);
+typedef _RetryWithUrlNative = Int32 Function(
+  Pointer<Utf8> taskId,
+  Pointer<Utf8> resolvedJson,
+);
 typedef _RetryWithUrlDart = int Function(Pointer<Utf8>, Pointer<Utf8>);
 
 typedef _PauseNative = Int32 Function(Pointer<Utf8> taskId);
@@ -420,10 +428,14 @@ typedef _ClearIdentityDart = int Function();
 typedef _FreeNative = Void Function(Pointer<Void>);
 typedef _FreeDart = void Function(Pointer<Void>);
 
-typedef _SetLogSinkNative =
-    Void Function(Pointer<NativeFunction<LogWriteNative>> fn, Int32 minLevel);
+typedef _SetLogSinkNative = Void Function(
+  Pointer<NativeFunction<LogWriteNative>> fn,
+  Int32 minLevel,
+);
 typedef _SetLogSinkDart = void Function(
-    Pointer<NativeFunction<LogWriteNative>> fn, int minLevel);
+  Pointer<NativeFunction<LogWriteNative>> fn,
+  int minLevel,
+);
 
 typedef _DestroyNative = Void Function();
 typedef _DestroyDart = void Function();

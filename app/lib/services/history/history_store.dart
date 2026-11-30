@@ -167,9 +167,10 @@ class HistoryStore {
           // 仅在超限时才裁剪：绝大多数写入远低于上限，先数后删避免
           // 每次记录都做全表 ORDER BY + DELETE（大库下正是播放开播瞬间
           // 卡顿的来源之一）。
-          final count = db.select(
-            'SELECT COUNT(*) AS c FROM play_history',
-          ).first['c'] as int? ?? 0;
+          final count =
+              db.select('SELECT COUNT(*) AS c FROM play_history').first['c']
+                  as int? ??
+              0;
           if (count > limit) {
             // 超上限：按时间倒序保留最新 limit 条
             db.execute(
@@ -218,10 +219,12 @@ class HistoryStore {
             final track = Track.fromJson(
               jsonDecode(json) as Map<String, dynamic>,
             );
-            out.add(HistoryEntry(
-              track: track,
-              playedAt: row['played_at'] as int? ?? 0,
-            ));
+            out.add(
+              HistoryEntry(
+                track: track,
+                playedAt: row['played_at'] as int? ?? 0,
+              ),
+            );
           } catch (_) {
             // 单条损坏跳过
           }

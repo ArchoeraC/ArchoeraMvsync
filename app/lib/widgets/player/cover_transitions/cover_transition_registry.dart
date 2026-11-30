@@ -7,7 +7,7 @@
 /// 新增动效只需：
 /// 1. 在 `transitions/` 新建模块并实现 [CoverTransition]；
 /// 2. 加进 [coverTransitions]；
-/// 3. 在 `prefs_player.dart` 的 `transitionStyles` 登记同一个 id；
+/// 3. 在 `stores/prefs_player/defaults.dart` 的 `transitionStyles` 登记同一个 id；
 /// 4. `test/cover_transition_registry_test.dart` 会守卫两处一致。
 library;
 

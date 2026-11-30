@@ -196,7 +196,13 @@ pub fn aes256gcm_encrypt(
         .map_err(|_| VaultError::invalid_data("AES-256-GCM 密钥长度异常"))?;
     let n = Nonce::from_slice(nonce);
     cipher
-        .encrypt(n, Payload { msg: plaintext, aad })
+        .encrypt(
+            n,
+            Payload {
+                msg: plaintext,
+                aad,
+            },
+        )
         .map_err(|_| VaultError::auth_tag("AES-256-GCM 加密失败"))
 }
 

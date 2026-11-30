@@ -100,8 +100,7 @@ class FrameTimingStats {
     for (final v in samples) {
       sum += v;
     }
-    int nearestRank(double p) =>
-        samples[((n - 1) * p).round().clamp(0, n - 1)];
+    int nearestRank(double p) => samples[((n - 1) * p).round().clamp(0, n - 1)];
     return FrameDurationStats(
       count: n,
       avgUs: sum / n,

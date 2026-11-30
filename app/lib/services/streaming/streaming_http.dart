@@ -64,6 +64,8 @@ Future<String> readBody(HttpClientResponse res) async =>
 
 /// URL encode 键值对 → query string。
 String encodeQuery(Map<String, String> params) => params.entries
-    .map((e) =>
-        '${Uri.encodeQueryComponent(e.key)}=${Uri.encodeQueryComponent(e.value)}')
+    .map(
+      (e) =>
+          '${Uri.encodeQueryComponent(e.key)}=${Uri.encodeQueryComponent(e.value)}',
+    )
     .join('&');

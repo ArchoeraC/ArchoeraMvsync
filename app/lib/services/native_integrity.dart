@@ -100,7 +100,11 @@ class NativeIntegrity {
     String actual;
     try {
       // SafeFile：拒绝非普通文件 + 长度上限（防植入 FIFO 阻塞 / 巨型文件 OOM）。
-      final bytes = SafeFile.readBytes(path, maxBytes: 512 << 20, allowSymlink: false);
+      final bytes = SafeFile.readBytes(
+        path,
+        maxBytes: 512 << 20,
+        allowSymlink: false,
+      );
       if (bytes == null) throw const FileSystemException('无法读取（非普通文件或超限）');
       actual = sha256.convert(bytes).toString();
     } catch (err) {
@@ -134,7 +138,11 @@ class NativeIntegrity {
     final file = _findManifest();
     if (file == null) return null;
     // 非普通文件：视同「无清单」（同删除清单的告警路径），绝不阻塞读取。
-    final text = SafeFile.readString(file.path, maxBytes: 8 << 20, allowSymlink: false);
+    final text = SafeFile.readString(
+      file.path,
+      maxBytes: 8 << 20,
+      allowSymlink: false,
+    );
     if (text == null) return null;
     _manifestPath = file.absolute.path;
     _entries = _parse(text);
@@ -153,7 +161,11 @@ class NativeIntegrity {
       return;
     }
     _signaturePresent = true;
-    final sigBytes = SafeFile.readBytes(sig.path, maxBytes: 1 << 20, allowSymlink: false);
+    final sigBytes = SafeFile.readBytes(
+      sig.path,
+      maxBytes: 1 << 20,
+      allowSymlink: false,
+    );
     if (sigBytes == null) {
       _signatureValid = false; // 非普通文件 / 超限：视为签名存在但非法（fail-closed），且不阻塞读取
       return;
@@ -223,7 +235,6 @@ class NativeIntegrity {
   static void _warnUnsignedOnce() {
     if (_warnedUnsigned) return;
     _warnedUnsigned = true;
-    Log.w('ffi',
-        '完整性清单缺少 $manifestSignatureName 签名，回退为仅摘要校验（SEC-08）');
+    Log.w('ffi', '完整性清单缺少 $manifestSignatureName 签名，回退为仅摘要校验（SEC-08）');
   }
 }

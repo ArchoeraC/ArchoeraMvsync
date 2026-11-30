@@ -87,7 +87,7 @@
 ### P0-1 WBI key 兜底（Dart + Rust 两份）——已落地 2026-11-29
 
 - 现状：`core/request.dart:196 _wbiKeys()` 只走 `/x/web-interface/nav`；下载器
-  `app/core/downloader/src/resolvers.rs:1205 bili_wbi_keys()` 同样只走 nav。
+  `app/core/downloader/src/resolvers/bilibili.rs` 的 `bili_wbi_keys()` 同样只走 nav。
 - 做法（对齐 `client.rs:230` 的协议事实，独立实现）：
   `POST https://api.bilibili.com/bapis/bilibili.api.ticket.v1.Ticket/GenWebTicket`
   query：`key_id=ec02`、`context[ts]`、`hexsign=HMAC-SHA256("XgwSnGZ1p","ts{ts}")`，
@@ -95,7 +95,7 @@
   nav 失败或 key 解析失败时启用，缓存仍 10 分钟。
 - 落点：
   - `core/request.dart` 增加 `postJson`（也为将来可选写接口留位，但本次不接写）；
-  - `downloader/src/resolvers.rs` 增加同样的兜底（需评估 `hmac`/`sha2` 依赖，
+  - `downloader/src/resolvers/bilibili.rs` 增加同样的兜底（需评估 `hmac`/`sha2` 依赖，
     现有 `Cargo.toml` 已有 `hex`，确认后按供应链规则登记）。
 - 测试：`test/bilibili_wbi_test.dart` 增签名向量；Rust 侧
   `cargo test --manifest-path app/core/downloader/Cargo.toml`。

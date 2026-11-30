@@ -150,11 +150,10 @@ extension AudioFxPrefs on AppPrefs {
   List<double> get eqGains => _normalizeEqGains(data[eqGainsKey]);
 
   /// 预增益（dB，-12~12，默认 0）。
-  double get eqPreampDb =>
-      ((data[eqPreampKey] as num?)?.toDouble() ?? 0).clamp(
-        eqGainMinDb,
-        eqGainMaxDb,
-      );
+  double get eqPreampDb => ((data[eqPreampKey] as num?)?.toDouble() ?? 0).clamp(
+    eqGainMinDb,
+    eqGainMaxDb,
+  );
 
   /// 当前均衡器预设 id（'flat'/'pop'/.../'custom'；默认 flat）。
   String get eqPreset {
@@ -170,8 +169,7 @@ extension AudioFxPrefs on AppPrefs {
       data[normalizationEnabledKey] as bool? ?? false;
 
   /// ReplayGain 取用口径：false=track（默认）/ true=album。
-  bool get normalizationAlbum =>
-      data[normalizationAlbumKey] as bool? ?? false;
+  bool get normalizationAlbum => data[normalizationAlbumKey] as bool? ?? false;
 
   /// 播放速度（0.5~2.0，默认 1.0；变速不变调）。
   double get playbackSpeed =>
@@ -200,8 +198,7 @@ extension AudioFxPrefs on AppPrefs {
       eqEnabledKey: ?enabled,
       if (gains != null) eqGainsKey: _normalizeEqGains(gains),
       eqPreampKey: ?preampDb?.clamp(eqGainMinDb, eqGainMaxDb),
-      if (preset != null && eqPresetIds.contains(preset))
-        eqPresetKey: preset,
+      if (preset != null && eqPresetIds.contains(preset)) eqPresetKey: preset,
       limiterEnabledKey: ?limiter,
     },
   );
@@ -217,10 +214,7 @@ extension AudioFxPrefs on AppPrefs {
 
   /// 设置播放速度（0.5~2.0）。
   AppPrefs copyWithPlaybackSpeed(double value) => AppPrefs(
-    initialData: {
-      ...data,
-      playbackSpeedKey: value.clamp(speedMin, speedMax),
-    },
+    initialData: {...data, playbackSpeedKey: value.clamp(speedMin, speedMax)},
   );
 
   /// 设置变调（-12~+12 半音）。
@@ -240,11 +234,8 @@ extension AudioFxPrefs on AppPrefs {
   List<ParametricBand> get peqBands => _normalizePeqBands(data[peqBandsKey]);
 
   /// 参数化 EQ 预增益（dB，默认 0）。
-  double get peqPreampDb =>
-      ((data[peqPreampKey] as num?)?.toDouble() ?? 0).clamp(
-        peqPreampMinDb,
-        peqPreampMaxDb,
-      );
+  double get peqPreampDb => ((data[peqPreampKey] as num?)?.toDouble() ?? 0)
+      .clamp(peqPreampMinDb, peqPreampMaxDb);
 
   /// 设置参数化 EQ（开关 / 段列表 / 预增益）。
   AppPrefs copyWithPeq({
@@ -319,9 +310,8 @@ extension AudioFxPrefs on AppPrefs {
   bool get channelMergeEnabled => data[channelMergeKey] as bool? ?? false;
 
   /// 设置多声道合并。
-  AppPrefs copyWithChannelMerge(bool value) => AppPrefs(
-    initialData: {...data, channelMergeKey: value},
-  );
+  AppPrefs copyWithChannelMerge(bool value) =>
+      AppPrefs(initialData: {...data, channelMergeKey: value});
 
   // ── 多重奏（同一首歌 N 份并行 + 极小起始错开）────────────────────
 
@@ -343,14 +333,12 @@ extension AudioFxPrefs on AppPrefs {
           .clamp(chorusStepMinMs, chorusMaxStepMsFor(chorusVoices));
 
   /// 设置多重奏（开关 / 份数 / 每份错开）。
-  AppPrefs copyWithChorus({
-    bool? enabled,
-    int? voices,
-    double? stepMs,
-  }) {
+  AppPrefs copyWithChorus({bool? enabled, int? voices, double? stepMs}) {
     final v = (voices ?? chorusVoices).clamp(chorusVoicesMin, chorusVoicesMax);
-    final step = (stepMs ?? chorusStepMs)
-        .clamp(chorusStepMinMs, chorusMaxStepMsFor(v));
+    final step = (stepMs ?? chorusStepMs).clamp(
+      chorusStepMinMs,
+      chorusMaxStepMsFor(v),
+    );
     return AppPrefs(
       initialData: {
         ...data,
@@ -398,13 +386,17 @@ class ParametricBand {
   final double q;
   final double gainDb;
 
-  ParametricBand copyWith({int? kind, double? freq, double? q, double? gainDb}) =>
-      ParametricBand(
-        kind: kind ?? this.kind,
-        freq: freq ?? this.freq,
-        q: q ?? this.q,
-        gainDb: gainDb ?? this.gainDb,
-      );
+  ParametricBand copyWith({
+    int? kind,
+    double? freq,
+    double? q,
+    double? gainDb,
+  }) => ParametricBand(
+    kind: kind ?? this.kind,
+    freq: freq ?? this.freq,
+    q: q ?? this.q,
+    gainDb: gainDb ?? this.gainDb,
+  );
 
   /// 引擎扁平编码 [kind, freq, q, gain]。
   List<double> toFlat() => [kind.toDouble(), freq, q, gainDb];

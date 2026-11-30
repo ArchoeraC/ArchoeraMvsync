@@ -86,7 +86,11 @@ extension _DownloadPageView on _DownloadPageState {
             tooltip: l10n.downloadExitSelect,
             visualDensity: VisualDensity.compact,
             onPressed: _exitSelectMode,
-            icon: Icon(EtaIcons.close, size: 18, color: scheme.onSurfaceVariant),
+            icon: Icon(
+              EtaIcons.close,
+              size: 18,
+              color: scheme.onSurfaceVariant,
+            ),
           ),
         ],
       );
@@ -142,11 +146,7 @@ extension _DownloadPageView on _DownloadPageState {
           TextButton.icon(
             onPressed: () => _confirmClearAll(context),
             style: TextButton.styleFrom(foregroundColor: scheme.error),
-            icon: Icon(
-              EtaIcons.deleteOutline,
-              size: 16,
-              color: scheme.error,
-            ),
+            icon: Icon(EtaIcons.deleteOutline, size: 16, color: scheme.error),
             label: Text(
               l10n.commonClear,
               style: TextStyle(color: scheme.error),

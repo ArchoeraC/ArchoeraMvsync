@@ -8,5 +8,8 @@ library;
 import '../core/option.dart';
 import '../core/types.dart';
 
-NeteaseModule nmPersonalFm = (query, request) =>
-    request('/api/v1/radio/get', <String, dynamic>{}, nmCreateOption(query, 'weapi'));
+NeteaseModule nmPersonalFm = (query, request) => request(
+  '/api/v1/radio/get',
+  <String, dynamic>{},
+  nmCreateOption(query, 'weapi'),
+);

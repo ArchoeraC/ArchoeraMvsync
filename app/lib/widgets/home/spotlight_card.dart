@@ -15,6 +15,7 @@ import '../../stores/spotlight_provider.dart';
 import '../common/toast.dart';
 import '../list/cover_image.dart';
 import '../player/s_controls.dart';
+
 import 'package:archoera_mvsync/eta/icon/eta_icons.dart';
 
 /// 首页「随机聚光」卡片：随机来源 + 随机起始曲 + 预览，可播放 / 换一批。
@@ -79,12 +80,7 @@ class _HomeSpotlightCardState extends ConsumerState<HomeSpotlightCard> {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          CoverImage(
-            cover: lead?.cover,
-            width: 96,
-            height: 96,
-            iconSize: 32,
-          ),
+          CoverImage(cover: lead?.cover, width: 96, height: 96, iconSize: 32),
           const SizedBox(width: 18),
           Expanded(
             child: Column(
@@ -95,9 +91,8 @@ class _HomeSpotlightCardState extends ConsumerState<HomeSpotlightCard> {
                   l10n.pageHomeSpotlightTitle(song: lead?.title ?? ''),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w800,
-                  ),
+                  style: Theme.of(context).textTheme.titleMedium
+                      ?.copyWith(fontWeight: FontWeight.w800),
                 ),
                 const SizedBox(height: 4),
                 Text(
@@ -130,9 +125,7 @@ class _HomeSpotlightCardState extends ConsumerState<HomeSpotlightCard> {
                       size: SButtonSize.small,
                       onPressed: state.loading
                           ? null
-                          : () => ref
-                                .read(spotlightProvider.notifier)
-                                .reroll(),
+                          : () => ref.read(spotlightProvider.notifier).reroll(),
                     ),
                   ],
                 ),
@@ -142,10 +135,7 @@ class _HomeSpotlightCardState extends ConsumerState<HomeSpotlightCard> {
           const SizedBox(width: 28),
           // 预览队列（窄屏隐藏，避免挤压主信息）。
           if (MediaQuery.sizeOf(context).width >= 760)
-            _SpotlightPreview(
-              pick: pick,
-              onPlayAt: (i) => _playAt(pick, i),
-            ),
+            _SpotlightPreview(pick: pick, onPlayAt: (i) => _playAt(pick, i)),
         ],
       ),
     );
@@ -320,18 +310,16 @@ class _SpotlightPlaceholder extends StatelessWidget {
             children: [
               Text(
                 l10n.pageHomeDaily,
-                style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                  fontWeight: FontWeight.w800,
-                ),
+                style: Theme.of(context).textTheme.titleLarge
+                    ?.copyWith(fontWeight: FontWeight.w800),
               ),
               const SizedBox(height: 6),
               Text(
                 loggedIn
                     ? l10n.pageHomeSpotlightEmpty
                     : l10n.pageHomeDailyLoginHint,
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: scheme.onSurfaceVariant,
-                ),
+                style: Theme.of(context).textTheme.bodySmall
+                    ?.copyWith(color: scheme.onSurfaceVariant),
               ),
               const SizedBox(height: 12),
               if (!loggedIn)

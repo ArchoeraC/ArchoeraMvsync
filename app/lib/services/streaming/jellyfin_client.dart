@@ -159,8 +159,7 @@ class JellyfinClient {
     final query = <String, String>{
       'UserId': userId,
       'DeviceId': _deviceId(),
-      'Container':
-          'mp3,m4a|aac,m4a|alac,m4b|aac,flac,webma|opus,webm|opus,ogg|opus,ogg|vorbis,wav,oga',
+      'Container': 'mp3,m4a|aac,m4a|alac,m4b|aac,flac,webma|opus,webm|opus,ogg|opus,ogg|vorbis,wav,oga',
       'PlaySessionId': playSessionId ?? newUuid(),
       'api_key': config.accessToken!,
       'StartTimeTicks': '0',

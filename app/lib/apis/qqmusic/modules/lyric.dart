@@ -11,8 +11,7 @@ import '../core/qrc.dart';
 import '../core/request.dart';
 import '../core/types.dart';
 
-String _b64(Object? text) =>
-    base64Encode(utf8.encode('${text ?? ''}'));
+String _b64(Object? text) => base64Encode(utf8.encode('${text ?? ''}'));
 
 String? _tryDecrypt(String? hex) {
   if (hex == null || hex.isEmpty) return null;
@@ -90,4 +89,3 @@ QmModule qmLyric = (params) async {
     return {'code': 500, 'message': '$err'};
   }
 };
-

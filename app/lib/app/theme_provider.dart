@@ -11,8 +11,9 @@ import '../stores/app_prefs.dart';
 ///
 /// 持久化到 `app_prefs`（重启后保持）；`system` 由平台桥接推送的深浅色驱动
 /// （见 `systemThemeProvider` 与 `app.dart` 的 effectiveThemeMode 解析）。
-final themeModeProvider =
-    NotifierProvider<ThemeModeNotifier, ThemeMode>(ThemeModeNotifier.new);
+final themeModeProvider = NotifierProvider<ThemeModeNotifier, ThemeMode>(
+  ThemeModeNotifier.new,
+);
 
 class ThemeModeNotifier extends Notifier<ThemeMode> {
   @override

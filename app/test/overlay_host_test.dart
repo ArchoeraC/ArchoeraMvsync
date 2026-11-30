@@ -14,43 +14,59 @@ import 'package:archoera_mvsync/widgets/common/overlay_host.dart';
 ///
 /// [OverlayHost] 在门内补一个 Overlay 祖先修掉它。
 void main() {
-  testWidgets('门（Navigator 之上）：不加 OverlayHost 时门内**没有** Overlay 祖先',
-      (tester) async {
+  testWidgets('门（Navigator 之上）：不加 OverlayHost 时门内**没有** Overlay 祖先', (
+    tester,
+  ) async {
     late BuildContext inner;
-    await tester.pumpWidget(MaterialApp(
-      // builder 的 child 是 Navigator；此处与门位置一致（Navigator 之外）。
-      builder: (context, child) => Builder(builder: (c) {
-        inner = c;
-        return const SizedBox.shrink();
-      }),
-      home: const SizedBox.shrink(),
-    ));
-    expect(Overlay.maybeOf(inner), isNull,
-        reason: '门在 Navigator 之外 ⇒ 无 Overlay 祖先（这正是原 bug 的根因）');
+    await tester.pumpWidget(
+      MaterialApp(
+        // builder 的 child 是 Navigator；此处与门位置一致（Navigator 之外）。
+        builder: (context, child) => Builder(
+          builder: (c) {
+            inner = c;
+            return const SizedBox.shrink();
+          },
+        ),
+        home: const SizedBox.shrink(),
+      ),
+    );
+    expect(
+      Overlay.maybeOf(inner),
+      isNull,
+      reason: '门在 Navigator 之外 ⇒ 无 Overlay 祖先（这正是原 bug 的根因）',
+    );
   });
 
   testWidgets('OverlayHost：门内补上 Overlay 祖先（文本选择/粘贴的前提）', (tester) async {
     late BuildContext inner;
-    await tester.pumpWidget(MaterialApp(
-      builder: (context, child) => OverlayHost(
-        child: Builder(builder: (c) {
-          inner = c;
-          return const SizedBox.shrink();
-        }),
+    await tester.pumpWidget(
+      MaterialApp(
+        builder: (context, child) => OverlayHost(
+          child: Builder(
+            builder: (c) {
+              inner = c;
+              return const SizedBox.shrink();
+            },
+          ),
+        ),
+        home: const SizedBox.shrink(),
       ),
-      home: const SizedBox.shrink(),
-    ));
-    expect(Overlay.maybeOf(inner), isNotNull,
-        reason: 'OverlayHost 必须为门内提供 Overlay 祖先');
+    );
+    expect(
+      Overlay.maybeOf(inner),
+      isNotNull,
+      reason: 'OverlayHost 必须为门内提供 Overlay 祖先',
+    );
   });
 
   testWidgets('OverlayHost：门内 TextField 聚焦 + 输入（粘贴同路径）不抛异常', (tester) async {
-    await tester.pumpWidget(MaterialApp(
-      builder: (context, child) => OverlayHost(
-        child: Scaffold(body: TextField(autofocus: true)),
+    await tester.pumpWidget(
+      MaterialApp(
+        builder: (context, child) =>
+            OverlayHost(child: Scaffold(body: TextField(autofocus: true))),
+        home: const SizedBox.shrink(),
       ),
-      home: const SizedBox.shrink(),
-    ));
+    );
     await tester.pumpAndSettle();
 
     await tester.enterText(find.byType(TextField), 'recovery-code-1234-ABCD');

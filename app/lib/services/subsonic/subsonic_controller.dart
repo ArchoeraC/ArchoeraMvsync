@@ -50,13 +50,13 @@ class SubsonicConfig {
   final String transcoder;
 
   Map<String, Object> toJson() => {
-        if (dbPath.isNotEmpty) 'dbPath': dbPath,
-        if (musicDir.isNotEmpty) 'musicDir': musicDir,
-        if (dataDir.isNotEmpty) 'dataDir': dataDir,
-        if (secretKey.isNotEmpty) 'secretKey': secretKey,
-        if (addr.isNotEmpty) 'addr': addr,
-        if (transcoder.isNotEmpty) 'transcoder': transcoder,
-      };
+    if (dbPath.isNotEmpty) 'dbPath': dbPath,
+    if (musicDir.isNotEmpty) 'musicDir': musicDir,
+    if (dataDir.isNotEmpty) 'dataDir': dataDir,
+    if (secretKey.isNotEmpty) 'secretKey': secretKey,
+    if (addr.isNotEmpty) 'addr': addr,
+    if (transcoder.isNotEmpty) 'transcoder': transcoder,
+  };
 }
 
 /// 服务端事件（对应 Go 侧事件 JSON）。
@@ -147,8 +147,15 @@ class SubsonicController {
   }
 
   String? _crypt(
-      int Function(int handle, Pointer<Utf8> input, Pointer<Uint8> buf, int bufLen) fn,
-      String input) {
+    int Function(
+      int handle,
+      Pointer<Utf8> input,
+      Pointer<Uint8> buf,
+      int bufLen,
+    )
+    fn,
+    String input,
+  ) {
     const bufLen = 4096;
     final inputPtr = input.toNativeUtf8();
     final buf = calloc<Uint8>(bufLen);

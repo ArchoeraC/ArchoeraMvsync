@@ -23,13 +23,13 @@ class StreamingStatusDot extends StatelessWidget {
     final color = state.connected
         ? const Color(0xFF34C759)
         : (state.connectionError != null && !state.connecting)
-            ? scheme.error
-            : const Color(0xFFFFB340);
+        ? scheme.error
+        : const Color(0xFFFFB340);
     return Tooltip(
       message: state.connected
           ? (state.serverVersion != null
-              ? '${context.l10n.streamingServerConnected} · v${state.serverVersion}'
-              : context.l10n.streamingServerConnected)
+                ? '${context.l10n.streamingServerConnected} · v${state.serverVersion}'
+                : context.l10n.streamingServerConnected)
           : (state.connecting
                 ? context.l10n.commonLoading
                 : context.l10n.streamingServerDisconnected),

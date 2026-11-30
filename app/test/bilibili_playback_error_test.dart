@@ -38,10 +38,7 @@ void main() {
         ),
         l10n.bilibiliPreviewOnly,
       );
-      expect(
-        l10n.bilibiliNoAudioTrack,
-        isNot(l10n.bilibiliPreviewOnly),
-      );
+      expect(l10n.bilibiliNoAudioTrack, isNot(l10n.bilibiliPreviewOnly));
     });
 
     test('登录 / 风控 / 未知异常走各自分支', () {
@@ -62,10 +59,7 @@ void main() {
         ),
         l10n.bilibiliVerificationRequired,
       );
-      expect(
-        platform.playbackErrorText(l10n, StateError('boom')),
-        isNull,
-      );
+      expect(platform.playbackErrorText(l10n, StateError('boom')), isNull);
     });
   });
 }

@@ -52,8 +52,8 @@ class VaultSwitchSnapshot {
   /// 本次快照实际移走的文件名（用于诊断 / 测试）。
   List<String> get capturedFiles => List.unmodifiable(_captured);
 
-  static Directory backupDirFor(String dataDir) => Directory(
-      '$dataDir${Platform.pathSeparator}$dirName');
+  static Directory backupDirFor(String dataDir) =>
+      Directory('$dataDir${Platform.pathSeparator}$dirName');
 
   static bool _matches(String name) =>
       fileNames.contains(name) ||
@@ -62,10 +62,7 @@ class VaultSwitchSnapshot {
   static Iterable<File> _candidates(String dataDir) {
     final dir = Directory(dataDir);
     if (!dir.existsSync()) return const <File>[];
-    return dir
-        .listSync()
-        .whereType<File>()
-        .where((f) => _matches(_name(f)));
+    return dir.listSync().whereType<File>().where((f) => _matches(_name(f)));
   }
 
   static String _name(File f) => f.uri.pathSegments.isEmpty
@@ -96,15 +93,13 @@ class VaultSwitchSnapshot {
   /// 上次切换中断留下的备份：按「当前是否已有容器」决定清除还是恢复（见类注释）。
   static void _resolveStaleBackup(String dataDir, Directory backup) {
     if (!backup.existsSync()) return;
-    final hasContainer = File(
-            '$dataDir${Platform.pathSeparator}$vaultFileName')
+    final hasContainer = File('$dataDir${Platform.pathSeparator}$vaultFileName')
         .existsSync();
     if (!hasContainer) {
       // 死在 destroy 与 init 之间：把旧容器移回原位（恢复可用状态）
       for (final f in backup.listSync().whereType<File>()) {
         try {
-          f.renameSync(
-              '$dataDir${Platform.pathSeparator}${_name(f)}');
+          f.renameSync('$dataDir${Platform.pathSeparator}${_name(f)}');
         } catch (_) {}
       }
     }

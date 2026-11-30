@@ -125,7 +125,9 @@ class McpKeyStore {
       if (json is! Map || !json.containsKey(legacyPrefsKey)) return;
       json.remove(legacyPrefsKey);
       SafeFile.writeAtomicString(
-          '$dataDir/prefs.json', const JsonEncoder.withIndent('  ').convert(json));
+        '$dataDir/prefs.json',
+        const JsonEncoder.withIndent('  ').convert(json),
+      );
     } catch (_) {
       // 清理失败不阻断：后续 [AppPrefs.save] 亦会剥离该键
     }

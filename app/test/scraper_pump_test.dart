@@ -38,7 +38,9 @@ void main() {
   test('事件泵：空目录刮削自动收敛 + 连续会话稳定（去 120ms 轮询）', () async {
     final so = ScraperBindings.resolveSoPath();
     if (so == null) {
-      markTestSkipped('libarchoera_scraper 未构建，跳过（需 cmake --build app/core/scraper）');
+      markTestSkipped(
+        'libarchoera_scraper 未构建，跳过（需 cmake --build app/core/scraper）',
+      );
       return;
     }
 

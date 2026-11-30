@@ -27,8 +27,7 @@ const scrapeOrganizeTargetDirKey = 'scrape.organizeTargetDir';
 const scrapeOrganizePatternKey = 'scrape.organizePattern';
 
 /// 仅目录整理默认模板（与 C 侧 kOrganizeDefaultPattern 一致；只决定目录层级）。
-const kScrapeOrganizePatternDefault =
-    '{artist}/{album}/{track}. {title}.{ext}';
+const kScrapeOrganizePatternDefault = '{artist}/{album}/{track}. {title}.{ext}';
 
 /// 刮削域偏好：刮削目录 + 数据源开关 + 写入选项 + 高级参数。
 extension ScrapePrefs on AppPrefs {
@@ -74,7 +73,8 @@ extension ScrapePrefs on AppPrefs {
 
   /// 仅目录整理模板（默认见 [kScrapeOrganizePatternDefault]）。
   String get scrapeOrganizePattern =>
-      data[scrapeOrganizePatternKey] as String? ?? kScrapeOrganizePatternDefault;
+      data[scrapeOrganizePatternKey] as String? ??
+      kScrapeOrganizePatternDefault;
 
   /// 刮削配置：目录 + 数据源开关 + 写入选项 + 高级参数。
   AppPrefs copyWithScrape({

@@ -59,14 +59,13 @@ void main() {
 
     test('透传 limit', () async {
       int? seen;
-      await resolveRankedSearch(
-        'q',
-        (q, {int limit = kSearchIndexRankLimit}) async {
-          seen = limit;
-          return const [];
-        },
-        limit: 42,
-      );
+      await resolveRankedSearch('q', (
+        q, {
+        int limit = kSearchIndexRankLimit,
+      }) async {
+        seen = limit;
+        return const [];
+      }, limit: 42);
       expect(seen, 42);
     });
   });

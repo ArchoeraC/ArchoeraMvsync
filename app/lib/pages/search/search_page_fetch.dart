@@ -131,7 +131,9 @@ extension _SearchPageFetch on _SearchPageState {
   Future<void> _fetchSongsAll({required bool append}) async {
     final all = _aggActive;
     final active = append
-        ? all.where((p) => _songAgg[p]!.hasMore && !_songAgg[p]!.failed).toList()
+        ? all
+              .where((p) => _songAgg[p]!.hasMore && !_songAgg[p]!.failed)
+              .toList()
         : all;
     if (active.isEmpty) return;
     await _loadSongsFrom(active, append: append);
@@ -176,7 +178,8 @@ extension _SearchPageFetch on _SearchPageState {
     final ordered = sortByRelevance(
       _query,
       interleaveSources(okGroups),
-      (t) => searchRelevanceScore(_query, t.title, t.artistNames, t.album?.name),
+      (t) =>
+          searchRelevanceScore(_query, t.title, t.artistNames, t.album?.name),
     );
     final merged = _boundedAppend(_songs.items, ordered);
     setState(() {

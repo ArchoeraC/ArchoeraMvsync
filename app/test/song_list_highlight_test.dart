@@ -39,9 +39,7 @@ const Track _track = Track(
 
 /// 标题命中 "Love"（`[0,4)`）。
 const LocalTrackHighlight _titleHighlight = LocalTrackHighlight(
-  ranges: [
-    LocalHighlightRange(field: 'title', start: 0, end: 4),
-  ],
+  ranges: [LocalHighlightRange(field: 'title', start: 0, end: 4)],
 );
 
 Widget _wrap({LocalTrackHighlight? Function(Track track)? highlightOf}) =>

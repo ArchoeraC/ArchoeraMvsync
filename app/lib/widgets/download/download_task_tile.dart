@@ -13,6 +13,7 @@ import '../../services/downloader/download_controller.dart';
 import '../../services/platform/platform_capabilities.dart';
 import '../common/toast.dart';
 import '../common/anim.dart';
+
 import 'package:archoera_mvsync/eta/icon/eta_icons.dart';
 
 part 'download_task_tile/download_task_tile_view.dart';
@@ -93,7 +94,9 @@ class DownloadTaskTile extends ConsumerWidget {
             ? l10n.downloadStatusPausedWith(received: _fmtSize(task.received))
             : l10n.downloadStatusPaused;
       case 'failed':
-        return l10n.downloadStatusFailed(error: task.error ?? l10n.commonUnknownError);
+        return l10n.downloadStatusFailed(
+          error: task.error ?? l10n.commonUnknownError,
+        );
       case 'canceled':
         return l10n.downloadStatusCanceled;
       case 'done':

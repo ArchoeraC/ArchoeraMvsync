@@ -26,14 +26,19 @@ void main() {
     });
 
     test('copyWithSearchIndex 读写 .lrc 子开关', () {
-      final prefs = AppPrefs().copyWithSearchIndex(enabled: true, indexLrc: true);
+      final prefs = AppPrefs().copyWithSearchIndex(
+        enabled: true,
+        indexLrc: true,
+      );
       expect(prefs.enableLocalSearchIndex, isTrue);
       expect(prefs.indexLrc, isTrue);
     });
 
     test('copyWithSearchIndex 读写歌词罗马音子开关', () {
-      final prefs = AppPrefs()
-          .copyWithSearchIndex(enabled: true, romajiLyrics: true);
+      final prefs = AppPrefs().copyWithSearchIndex(
+        enabled: true,
+        romajiLyrics: true,
+      );
       expect(prefs.romajiLyrics, isTrue);
       expect(prefs.indexLrc, isFalse, reason: '未传 indexLrc 时不受影响');
       final same = prefs.copyWithSearchIndex();
@@ -71,19 +76,17 @@ void main() {
       expect(indexLrcKey, 'search.index.lrc');
       expect(romajiLyricsKey, 'search.index.romaji_lyrics');
       expect(initialsLyricsKey, 'search.index.initials_lyrics');
-      final prefs = AppPrefs(initialData: {
-        enableLocalSearchIndexKey: true,
-        indexLrcKey: true,
-      });
+      final prefs = AppPrefs(
+        initialData: {enableLocalSearchIndexKey: true, indexLrcKey: true},
+      );
       expect(prefs.enableLocalSearchIndex, isTrue);
       expect(prefs.indexLrc, isTrue);
     });
 
     test('非法值回退默认关', () {
-      final prefs = AppPrefs(initialData: {
-        enableLocalSearchIndexKey: 'yes',
-        indexLrcKey: 1,
-      });
+      final prefs = AppPrefs(
+        initialData: {enableLocalSearchIndexKey: 'yes', indexLrcKey: 1},
+      );
       expect(prefs.enableLocalSearchIndex, isFalse);
       expect(prefs.indexLrc, isFalse);
     });

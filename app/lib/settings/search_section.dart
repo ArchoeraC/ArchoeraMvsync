@@ -186,12 +186,11 @@ class _SearchSectionState extends ConsumerState<SearchSection> {
         ? l10n.settingsSearchIndexStatusDisabled
         : switch (status.state) {
             LocalSearchState.ready => l10n.settingsSearchIndexStatusReady,
-            LocalSearchState.building =>
-              l10n.settingsSearchIndexStatusBuilding,
-            LocalSearchState.error =>
-              l10n.settingsSearchIndexStatusError(reason: status.message),
-            LocalSearchState.disabled =>
-              l10n.settingsSearchIndexStatusPending,
+            LocalSearchState.building => l10n.settingsSearchIndexStatusBuilding,
+            LocalSearchState.error => l10n.settingsSearchIndexStatusError(
+              reason: status.message,
+            ),
+            LocalSearchState.disabled => l10n.settingsSearchIndexStatusPending,
           };
     final detailParts = <String>[];
     if (service != null) {
@@ -202,10 +201,12 @@ class _SearchSectionState extends ConsumerState<SearchSection> {
     }
     final last = service?.lastResult;
     if (last != null) {
-      detailParts.add(l10n.settingsSearchIndexLastResult(
-        indexed: last.indexed,
-        duration: (last.durationMs / 1000).round(),
-      ));
+      detailParts.add(
+        l10n.settingsSearchIndexLastResult(
+          indexed: last.indexed,
+          duration: (last.durationMs / 1000).round(),
+        ),
+      );
     }
     return SettingSection(
       title: l10n.settingsSectionSearchIndexStatus,

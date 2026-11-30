@@ -36,21 +36,26 @@ void main() {
     } catch (_) {}
   });
 
-  StreamingServerConfig cfg({String id = 'srv-1', String password = 'p@ss', String? token}) =>
-      StreamingServerConfig(
-        id: id,
-        name: 'Navidrome',
-        type: StreamingServerType.navidrome,
-        host: 'nas.local',
-        port: 4533,
-        username: 'user',
-        password: password,
-        accessToken: token,
-      );
+  StreamingServerConfig cfg({
+    String id = 'srv-1',
+    String password = 'p@ss',
+    String? token,
+  }) => StreamingServerConfig(
+    id: id,
+    name: 'Navidrome',
+    type: StreamingServerType.navidrome,
+    host: 'nas.local',
+    port: 4533,
+    username: 'user',
+    password: password,
+    accessToken: token,
+  );
 
   test('save 后配置文件无凭据，vault 往返回读一致', () async {
     StreamingStore.dataDirOverride = tmp.path;
-    StreamingStore.save([cfg(password: 'S3cr3t-密码', token: 'tok-123')], 'srv-1');
+    StreamingStore.save([
+      cfg(password: 'S3cr3t-密码', token: 'tok-123'),
+    ], 'srv-1');
     await StreamingStore.flush();
     if (!VaultProcess.available) {
       markTestSkipped('vault 不可用，跳过持久化断言');
@@ -58,11 +63,20 @@ void main() {
     }
 
     // 配置文件剥离凭据
-    final raw = jsonDecode(File('${tmp.path}/streaming_servers.json').readAsStringSync())
-        as Map<String, dynamic>;
+    final raw = jsonDecode(
+      File('${tmp.path}/streaming_servers.json').readAsStringSync(),
+    ) as Map<String, dynamic>;
     final serverJson = (raw['servers'] as List).first as Map<String, dynamic>;
-    expect(serverJson.containsKey('password'), isFalse, reason: '配置文件不应含 password');
-    expect(serverJson.containsKey('accessToken'), isFalse, reason: '配置文件不应含 accessToken');
+    expect(
+      serverJson.containsKey('password'),
+      isFalse,
+      reason: '配置文件不应含 password',
+    );
+    expect(
+      serverJson.containsKey('accessToken'),
+      isFalse,
+      reason: '配置文件不应含 accessToken',
+    );
 
     // 磁盘无明文（文件 + vault 条目均不含明文串）
     for (final f in tmp.listSync(recursive: true).whereType<File>()) {
@@ -76,12 +90,18 @@ void main() {
     StreamingStore.dataDirOverride = tmp.path;
     await StreamingStore.preloadSecrets();
     final before = StreamingStore.load();
-    expect(before.servers.single.password, isEmpty,
-        reason: 'preloadSecrets 不得逐服务器解密（SEC-03）');
+    expect(
+      before.servers.single.password,
+      isEmpty,
+      reason: 'preloadSecrets 不得逐服务器解密（SEC-03）',
+    );
     expect(before.servers.single.accessToken, isNull);
     expect(before.activeServerId, 'srv-1');
-    expect(StreamingStore.hasSecret('srv-1'), isFalse,
-        reason: '未 loadSecret 前不得有内存凭据');
+    expect(
+      StreamingStore.hasSecret('srv-1'),
+      isFalse,
+      reason: '未 loadSecret 前不得有内存凭据',
+    );
     await StreamingStore.loadSecret('srv-1');
     expect(StreamingStore.hasSecret('srv-1'), isTrue);
     final loaded = StreamingStore.load();
@@ -94,20 +114,21 @@ void main() {
     StreamingStore.dataDirOverride = tmp.path;
     // 预置旧明文格式（vault 接管前：password/accessToken 落 JSON）
     File('${tmp.path}/streaming_servers.json').writeAsStringSync(
-        const JsonEncoder.withIndent('  ').convert({
-      'servers': [
-        {
-          'id': 'legacy-1',
-          'name': 'Legacy',
-          'type': 'subsonic',
-          'host': 'old.host',
-          'username': 'u',
-          'password': 'legacy-pass',
-          'accessToken': 'legacy-token',
-        }
-      ],
-      'activeServerId': 'legacy-1',
-    }));
+      const JsonEncoder.withIndent('  ').convert({
+        'servers': [
+          {
+            'id': 'legacy-1',
+            'name': 'Legacy',
+            'type': 'subsonic',
+            'host': 'old.host',
+            'username': 'u',
+            'password': 'legacy-pass',
+            'accessToken': 'legacy-token',
+          },
+        ],
+        'activeServerId': 'legacy-1',
+      }),
+    );
 
     final loaded = StreamingStore.load();
     await StreamingStore.flush();
@@ -121,8 +142,9 @@ void main() {
     expect(loaded.servers.single.accessToken, 'legacy-token');
 
     // 迁移成功：文件去密 + 明文不再落盘
-    final raw = jsonDecode(File('${tmp.path}/streaming_servers.json').readAsStringSync())
-        as Map<String, dynamic>;
+    final raw = jsonDecode(
+      File('${tmp.path}/streaming_servers.json').readAsStringSync(),
+    ) as Map<String, dynamic>;
     final serverJson = (raw['servers'] as List).first as Map<String, dynamic>;
     expect(serverJson.containsKey('password'), isFalse);
     expect(serverJson.containsKey('accessToken'), isFalse);
@@ -136,8 +158,11 @@ void main() {
     StreamingStore.resetForTest();
     StreamingStore.dataDirOverride = tmp.path;
     await StreamingStore.preloadSecrets();
-    expect(StreamingStore.load().servers.single.password, isEmpty,
-        reason: 'preloadSecrets 不得逐服务器解密（SEC-03）');
+    expect(
+      StreamingStore.load().servers.single.password,
+      isEmpty,
+      reason: 'preloadSecrets 不得逐服务器解密（SEC-03）',
+    );
     await StreamingStore.loadSecret('legacy-1');
     final reloaded = StreamingStore.load();
     expect(reloaded.servers.single.password, 'legacy-pass');
@@ -181,7 +206,11 @@ void main() {
 
     // 既有条目未被空 payload 覆盖
     final raw = await VaultProcess.get(tmp.path, 'streaming:srv-1');
-    expect(raw != null && raw != 'null', isTrue, reason: 'metadata-only 保存不得删除凭据');
+    expect(
+      raw != null && raw != 'null',
+      isTrue,
+      reason: 'metadata-only 保存不得删除凭据',
+    );
 
     // 重建回读一致（password + token 均在）
     StreamingStore.resetForTest();
@@ -208,8 +237,7 @@ void main() {
     StreamingStore.save([cfg(id: 'srv-1')], 'srv-1');
     await StreamingStore.flush();
     final raw = await VaultProcess.get(tmp.path, 'streaming:srv-2');
-    expect(raw == null || raw == 'null', isTrue,
-        reason: '未加载凭据的服务器删除后条目也应清除');
+    expect(raw == null || raw == 'null', isTrue, reason: '未加载凭据的服务器删除后条目也应清除');
   });
 
   test('destroy 后 vault 文件消失', () async {

@@ -91,14 +91,13 @@ class StreamingClient {
 
   JellyfinClient? get _jelly =>
       (config.type == StreamingServerType.jellyfin ||
-              config.type == StreamingServerType.emby)
-          ? JellyfinClient(config)
-          : null;
+          config.type == StreamingServerType.emby)
+      ? JellyfinClient(config)
+      : null;
 
-  SongloftClient? get _sl =>
-      config.type == StreamingServerType.songloft
-          ? SongloftClient(config)
-          : null;
+  SongloftClient? get _sl => config.type == StreamingServerType.songloft
+      ? SongloftClient(config)
+      : null;
 
   UnsupportedError _unsupported() =>
       UnsupportedError('不支持的服务器类型: ${config.type.name}');
@@ -108,11 +107,14 @@ class StreamingClient {
     // 本机内置服务端（isArchoeraServer）协商不可用：先给明确提示，
     // 避免连接落到默认端口报笼统的网络错误。
     if (config.isArchoeraServer && SubsonicLocalServer.port == null) {
-      return Future.value(StreamingPingResult(
-        ok: false,
-        error: '未检测到本机 ArchoeraMvsync 服务端：请先启动本机内置服务端，'
-            '或关闭「连接 ArchoeraMvsync 服务端」开关，手动填写主机和端口',
-      ));
+      return Future.value(
+        StreamingPingResult(
+          ok: false,
+          error:
+              '未检测到本机 ArchoeraMvsync 服务端：请先启动本机内置服务端，'
+              '或关闭「连接 ArchoeraMvsync 服务端」开关，手动填写主机和端口',
+        ),
+      );
     }
     final sub = _sub;
     if (sub != null) return sub.ping();

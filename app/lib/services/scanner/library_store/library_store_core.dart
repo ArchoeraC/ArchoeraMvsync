@@ -119,7 +119,9 @@ mixin _LibraryStoreCore on Notifier<LibraryState> {
   void _persistScanDirs() {
     try {
       SafeFile.writeAtomicString(
-          LibraryNotifier._scanDirsFile(), jsonEncode(state.scanDirs));
+        LibraryNotifier._scanDirsFile(),
+        jsonEncode(state.scanDirs),
+      );
     } catch (_) {}
   }
 

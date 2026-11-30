@@ -72,12 +72,7 @@ void main() {
 
   testWidgets('输入回写 store；store 清空时文本跟随清空', (tester) async {
     var store = '';
-    await _pump(
-      tester,
-      show: true,
-      query: store,
-      onChanged: (q) => store = q,
-    );
+    await _pump(tester, show: true, query: store, onChanged: (q) => store = q);
     expect(_fieldText(tester), isEmpty);
 
     // 输入 → onChanged 回写 store（调用方写 store；这里模拟 store 同步生效）
@@ -85,12 +80,7 @@ void main() {
     expect(store, '林俊杰', reason: '输入必须回写 store（真值来源）');
 
     // store 同步回灌：文本不变（不打断输入）
-    await _pump(
-      tester,
-      show: true,
-      query: store,
-      onChanged: (q) => store = q,
-    );
+    await _pump(tester, show: true, query: store, onChanged: (q) => store = q);
     expect(_fieldText(tester), '林俊杰');
 
     // 外部清空（如清除按钮 / 别处清空搜索）→ 文本跟随清空
@@ -100,12 +90,7 @@ void main() {
 
   testWidgets('清除按钮：清空文本并回写空串', (tester) async {
     String? last;
-    await _pump(
-      tester,
-      show: true,
-      query: '周杰伦',
-      onChanged: (q) => last = q,
-    );
+    await _pump(tester, show: true, query: '周杰伦', onChanged: (q) => last = q);
     expect(_fieldText(tester), '周杰伦');
 
     await tester.tap(find.byTooltip('Clear'));

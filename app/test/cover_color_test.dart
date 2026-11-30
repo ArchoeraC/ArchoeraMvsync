@@ -52,9 +52,8 @@ void main() {
     await tester.runAsync(() async {
       // 近白底 + 中央饱和蓝主体（浅色封面此前易判失败）。
       path = await _writeCover(
-        (x, y) => (x > 20 && x < 44 && y > 20 && y < 44)
-            ? 0xFF1E63FF
-            : 0xFFF5F5F5,
+        (x, y) =>
+            (x > 20 && x < 44 && y > 20 && y < 44) ? 0xFF1E63FF : 0xFFF5F5F5,
       );
     });
     final color = await tester.runAsync(

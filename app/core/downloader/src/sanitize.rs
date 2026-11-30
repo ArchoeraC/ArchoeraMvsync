@@ -102,7 +102,10 @@ mod tests {
         assert!(sanitize_field("更多免费无损音乐就来关注公众号 https://example.com").is_none());
         assert!(sanitize_field("关注公众号").is_none());
         assert!(sanitize_field("https://example.com").is_none());
-        assert_eq!(sanitize_field("  三拜红尘凉 ").as_deref(), Some("三拜红尘凉"));
+        assert_eq!(
+            sanitize_field("  三拜红尘凉 ").as_deref(),
+            Some("三拜红尘凉")
+        );
         assert_eq!(sanitize_field("尹昔眠").as_deref(), Some("尹昔眠"));
     }
 }

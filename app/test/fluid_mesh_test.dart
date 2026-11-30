@@ -25,11 +25,7 @@ int _a(int argb) => (argb >> 24) & 0xFF;
 void main() {
   group('buildFluidWarpMesh', () {
     test('默认 2×2 网格退化为线性映射（逐位校验位置/UV）', () {
-      final mesh = buildFluidWarpMesh(
-        _default2x2(),
-        resolution: 8,
-        subdiv: 2,
-      );
+      final mesh = buildFluidWarpMesh(_default2x2(), resolution: 8, subdiv: 2);
       // 顶点数 = (w-1)*subdiv × (h-1)*subdiv。
       expect(mesh.positions.length, 4 * 2);
       expect(mesh.colors.length, 4);
@@ -69,10 +65,7 @@ void main() {
       final vertexHeight = (preset.height - 1) * 4;
       expect(mesh.positions.length, vertexWidth * vertexHeight * 2);
       expect(mesh.colors.length, vertexWidth * vertexHeight);
-      expect(
-        mesh.indices.length,
-        (vertexWidth - 1) * (vertexHeight - 1) * 6,
-      );
+      expect(mesh.indices.length, (vertexWidth - 1) * (vertexHeight - 1) * 6);
       for (var i = 0; i < mesh.colors.length; i++) {
         expect(_a(mesh.colors[i]), 255);
         expect(_r(mesh.colors[i]), inInclusiveRange(0, 255));

@@ -339,9 +339,22 @@ void main() {
         .readAsStringSync();
     final apl = File('${srcDir.path}/apl.cpp').readAsStringSync();
     final appRoot = srcDir.parent.parent.parent;
-    final bindings = File(
-      '${appRoot.path}/lib/services/platform/platform_bindings.dart',
-    ).readAsStringSync();
+    // 绑定层已拆成根文件 + part：拼接后断言，避免把「包装放在哪个文件」
+    // 变成隐式契约（挪进 part 不应触发守卫误报）。
+    final bindingsDir = Directory(
+      '${appRoot.path}/lib/services/platform/platform_bindings',
+    );
+    final bindings = [
+      File(
+        '${appRoot.path}/lib/services/platform/platform_bindings.dart',
+      ).readAsStringSync(),
+      if (bindingsDir.existsSync())
+        ...bindingsDir
+            .listSync()
+            .whereType<File>()
+            .where((f) => f.path.endsWith('.dart'))
+            .map((f) => f.readAsStringSync()),
+    ].join('\n');
 
     expect(apl, contains('constexpr int32_t kAbiVersion = 11;'));
     expect(bindings, contains('const int aplAbiVersion = 11;'));

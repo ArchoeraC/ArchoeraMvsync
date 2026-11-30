@@ -258,8 +258,11 @@ class QqDevice {
 
   /// 持久化字段是否完整（缺 androidId/imei 说明是旧版本写入，需要重建）。
   bool get isComplete =>
-      guid.length == 32 && udid.isNotEmpty && openUdid.isNotEmpty &&
-      androidId.length == 16 && imei.length == 15;
+      guid.length == 32 &&
+      udid.isNotEmpty &&
+      openUdid.isNotEmpty &&
+      androidId.length == 16 &&
+      imei.length == 15;
 
   @override
   String toString() =>

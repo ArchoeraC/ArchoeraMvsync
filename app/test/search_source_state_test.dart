@@ -36,18 +36,18 @@ void main() {
     });
 
     test('全部失败也各自成条目而非整体抛错', () async {
-      final attempts = await fetchSourcesIndependently<String>(
-        const ['netease', 'qqmusic'],
-        (source) async => throw StateError('down'),
-      );
+      final attempts = await fetchSourcesIndependently<String>(const [
+        'netease',
+        'qqmusic',
+      ], (source) async => throw StateError('down'));
       expect(attempts.every((a) => !a.ok && a.source.isNotEmpty), isTrue);
     });
 
     test('全部成功则都 ok', () async {
-      final attempts = await fetchSourcesIndependently<String>(
-        const ['netease', 'kugou'],
-        (source) async => _ok([source]),
-      );
+      final attempts = await fetchSourcesIndependently<String>(const [
+        'netease',
+        'kugou',
+      ], (source) async => _ok([source]));
       expect(attempts.every((a) => a.ok), isTrue);
     });
   });
@@ -64,10 +64,19 @@ void main() {
 
     test('空分组与单源', () {
       expect(interleaveSources<String>([]), isEmpty);
-      expect(interleaveSources<String>([
+      expect(
+        interleaveSources<String>([
+          ['a', 'b'],
+        ]),
         ['a', 'b'],
-      ]), ['a', 'b']);
-      expect(interleaveSources<String>([[], ['x']]), ['x']);
+      );
+      expect(
+        interleaveSources<String>([
+          [],
+          ['x'],
+        ]),
+        ['x'],
+      );
     });
   });
 
@@ -80,8 +89,14 @@ void main() {
     test('失败后冷却期内禁止重试，超时后放行', () {
       cooldown.markFailed('qqmusic', now: t0);
       expect(cooldown.cooling('qqmusic', now: t0), isTrue);
-      expect(cooldown.cooling('qqmusic', now: t0.add(const Duration(seconds: 5))), isTrue);
-      expect(cooldown.remaining('qqmusic', now: t0), const Duration(seconds: 20));
+      expect(
+        cooldown.cooling('qqmusic', now: t0.add(const Duration(seconds: 5))),
+        isTrue,
+      );
+      expect(
+        cooldown.remaining('qqmusic', now: t0),
+        const Duration(seconds: 20),
+      );
       // 20s 整可重试（>= 冷却）
       expect(
         cooldown.cooling('qqmusic', now: t0.add(const Duration(seconds: 20))),

@@ -4,7 +4,8 @@
 
 part of '../streaming_provider.dart';
 
-mixin _StreamingNotifierFetchActions on Notifier<StreamingState>, _StreamingNotifierCore {
+mixin _StreamingNotifierFetchActions
+    on Notifier<StreamingState>, _StreamingNotifierCore {
   bool get _fetching;
   set _fetching(bool value);
 
@@ -19,7 +20,10 @@ mixin _StreamingNotifierFetchActions on Notifier<StreamingState>, _StreamingNoti
   Future<List<Track>> _allSongs(StreamingClient client) async {
     final out = <Track>[];
     for (var page = 0; page < _kMaxPages; page++) {
-      final batch = await client.listSongs(limit: _kPageSize, offset: out.length);
+      final batch = await client.listSongs(
+        limit: _kPageSize,
+        offset: out.length,
+      );
       out.addAll(batch);
       if (batch.length < _kPageSize) break;
     }

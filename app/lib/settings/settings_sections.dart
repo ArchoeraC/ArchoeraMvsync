@@ -61,17 +61,38 @@ import 'settings_widgets.dart';
 import 'package:archoera_mvsync/eta/icon/eta_icons.dart';
 
 part 'settings_sections/settings_sections_appearance.dart';
+part 'settings_sections/appearance/settings_appearance_actions.dart';
+part 'settings_sections/appearance/settings_appearance_build.dart';
+part 'settings_sections/appearance/settings_appearance_sidebar.dart';
+part 'settings_sections/appearance/settings_appearance_widgets.dart';
 part 'settings_sections/settings_sections_playback.dart';
+part 'settings_sections/playback/settings_playback_actions.dart';
+part 'settings_sections/playback/settings_playback_build.dart';
+part 'settings_sections/playback/settings_playback_spectrum.dart';
+part 'settings_sections/playback/settings_playback_sinks.dart';
+part 'settings_sections/playback/settings_playback_visual.dart';
+part 'settings_sections/playback/settings_playback_widgets.dart';
 part 'settings_sections/settings_sections_audio_fx.dart';
+part 'settings_sections/audio_fx/settings_audio_fx_actions.dart';
+part 'settings_sections/audio_fx/settings_audio_fx_build.dart';
+part 'settings_sections/audio_fx/settings_audio_fx_widgets.dart';
 part 'settings_sections/settings_sections_shortcuts.dart';
 part 'settings_sections/settings_sections_lyrics.dart';
+part 'settings_sections/lyrics/settings_lyrics_actions.dart';
+part 'settings_sections/lyrics/settings_lyrics_build.dart';
+part 'settings_sections/lyrics/settings_lyrics_editors.dart';
 part 'settings_sections/settings_sections_preset.dart';
 part 'settings_sections/settings_sections_render.dart';
 part 'settings_sections/settings_sections_download.dart';
 part 'settings_sections/settings_sections_scrape.dart';
+part 'settings_sections/scrape/settings_scrape_actions.dart';
+part 'settings_sections/scrape/settings_scrape_build.dart';
+part 'settings_sections/scrape/settings_scrape_widgets.dart';
 part 'settings_sections/settings_sections_storage.dart';
 part 'settings_sections/settings_sections_mcp.dart';
 part 'settings_sections/settings_sections_about.dart';
+part 'settings_sections/about/settings_about_data.dart';
+part 'settings_sections/about/settings_about_widgets.dart';
 part 'settings_sections/settings_sections_developer.dart';
 
 // ── 输出设备（引擎 list_sinks JSON → Dart 模型）──────────────────────

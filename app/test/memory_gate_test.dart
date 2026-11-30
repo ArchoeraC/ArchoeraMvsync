@@ -62,6 +62,9 @@ void main() {
   });
 
   test('M3 auto：avail 不可得 → 回落默认 64MiB', () {
-    expect(memoryPolicyCacheLimitBytes(availMb: 0), kMemorySourceWholeTrackLimit);
+    expect(
+      memoryPolicyCacheLimitBytes(availMb: 0),
+      kMemorySourceWholeTrackLimit,
+    );
   });
 }

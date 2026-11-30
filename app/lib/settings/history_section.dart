@@ -15,6 +15,7 @@ import '../../widgets/common/toast.dart';
 import '../../widgets/dialogs/s_dialog.dart';
 import '../../widgets/player/s_controls.dart';
 import 'settings_widgets.dart';
+
 import 'package:archoera_mvsync/eta/icon/eta_icons.dart';
 
 /// 播放历史条数上限滑块的取值范围与步长（100 ~ 5000，每档 100）。
@@ -45,9 +46,9 @@ class _HistorySectionState extends ConsumerState<HistorySection> {
   @override
   void initState() {
     super.initState();
-    _changesSub = HistoryStore.changes
-        .on<HistoryChangedEvent>()
-        .listen((_) => _refresh());
+    _changesSub = HistoryStore.changes.on<HistoryChangedEvent>().listen(
+      (_) => _refresh(),
+    );
     _refresh();
   }
 

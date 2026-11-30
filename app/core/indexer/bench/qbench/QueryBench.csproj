@@ -36,43 +36,15 @@
          生产源码 Link —— 另起项目会把这份清单抄一遍，正是此前多次漂移的来源。 -->
     <Compile Include="QueryEval.cs.txt" />
 
-    <!-- 与 tests/ 同源共享生产分析器 / 存储（显式 Link，不复制逻辑）：
-         只取查询路径所需的最小闭包，不含 Program / IndexerEngine / LrcReader。 -->
-    <Compile Include="../../Analyzer.cs" Link="Analyzer.cs" />
-    <Compile Include="../../Japanese.cs" Link="Japanese.cs" />
-    <Compile Include="../../RomajiCanonical.cs" Link="RomajiCanonical.cs" />
-    <Compile Include="../../Korean.cs" Link="Korean.cs" />
-    <Compile Include="../../Pinyin.cs" Link="Pinyin.cs" />
-    <Compile Include="../../PinyinSegmenter.cs" Link="PinyinSegmenter.cs" />
-    <Compile Include="../../HanziData.cs" Link="HanziData.cs" />
-    <Compile Include="../../LexiconCross.cs" Link="LexiconCross.cs" />
-    <Compile Include="../../DataPack.cs" Link="DataPack.cs" />
-    <Compile Include="../../Log.cs" Link="Log.cs" />
-    <Compile Include="../../MemoryTrim.cs" Link="MemoryTrim.cs" />
-    <Compile Include="../../IndexStore.cs" Link="IndexStore.cs" />
-    <Compile Include="../../LibraryDb.cs" Link="LibraryDb.cs" />
+    <!-- 与 tests/ 同源共享生产分析器 / 存储（通配 + Exclude，不复制逻辑）：
+         只取查询路径所需的最小闭包，不含 Program / Replay.*（回放与抽样）/ LyricsStats。
+         新增 CLI-only 文件时必须同步 Exclude。 -->
+    <Compile Include="../../*.cs" Exclude="../../Program.cs;../../Replay*.cs;../../LyricsStats.cs" Link="%(Filename)%(Extension)" />
     <!-- 查询编译器与渐进会话直接复用生产源码（v7 起）：此前 qbench 自行复刻
          BuildPasses，已多次与生产漂移（漏拼音模糊音 / 读音分档 / 模糊趟）。
          同源编译保证 harness 量到的就是生产路径。 -->
-    <Compile Include="../../SearchQuery.cs" Link="SearchQuery.cs" />
-    <Compile Include="../../FuzzyVocabulary.cs" Link="FuzzyVocabulary.cs" />
-    <Compile Include="../../ReadingRanker.cs" Link="ReadingRanker.cs" />
-    <Compile Include="../../SearchPolicy.cs" Link="SearchPolicy.cs" />
-    <Compile Include="../../SearchPlan.cs" Link="SearchPlan.cs" />
-    <Compile Include="../../SearchPlanCompiler.cs" Link="SearchPlanCompiler.cs" />
-    <Compile Include="../../SearchSession.cs" Link="SearchSession.cs" />
     <!-- T3.14：生产查询路径依赖完整会话闭包（explain / snippet / highlight / 分页 / 排序 / 降级）。 -->
-    <Compile Include="../../SearchExplain.cs" Link="SearchExplain.cs" />
-    <Compile Include="../../SearchSnippet.cs" Link="SearchSnippet.cs" />
-    <Compile Include="../../SearchHighlight.cs" Link="SearchHighlight.cs" />
-    <Compile Include="../../SearchPaging.cs" Link="SearchPaging.cs" />
-    <Compile Include="../../SearchScheme.cs" Link="SearchScheme.cs" />
-    <Compile Include="../../SearchRanker.cs" Link="SearchRanker.cs" />
-    <Compile Include="../../SearchFallback.cs" Link="SearchFallback.cs" />
     <!-- SearchSession 的 EraStore 目录常量来自 IndexerEngine；增量写入同源。 -->
-    <Compile Include="../../IndexerEngine.cs" Link="IndexerEngine.cs" />
-    <Compile Include="../../IndexerJson.cs" Link="IndexerJson.cs" />
-    <Compile Include="../../SearchApi.cs" Link="SearchApi.cs" />
     <Compile Include="../../EraStore/**/*.cs" Link="EraStore/%(RecursiveDir)%(Filename)%(Extension)" />
     <Compile Include="../../../shared/lyrics/LrcReader.cs" Link="shared/lyrics/LrcReader.cs" />
     <Compile Include="../../../shared/text/ScriptRanges.cs" Link="shared/text/ScriptRanges.cs" />

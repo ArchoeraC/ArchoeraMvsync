@@ -33,7 +33,8 @@ class StreamingProtocolError extends StreamingError {
 
 /// HTTP 错误（非 2xx，且非 401）。
 class StreamingHttpError extends StreamingError {
-  StreamingHttpError(this.status, [String? message]) : super(message ?? 'HTTP $status');
+  StreamingHttpError(this.status, [String? message])
+    : super(message ?? 'HTTP $status');
   final int status;
 }
 
@@ -53,10 +54,14 @@ StreamingErrorCode classifyError(Object err) {
   if (err is StreamingTimeoutError) return StreamingErrorCode.network;
   if (err is StreamingNetworkError) return StreamingErrorCode.network;
   if (err is StreamingHttpError) {
-    return err.status >= 500 ? StreamingErrorCode.network : StreamingErrorCode.protocol;
+    return err.status >= 500
+        ? StreamingErrorCode.network
+        : StreamingErrorCode.protocol;
   }
   if (err is StreamingProtocolError) return StreamingErrorCode.protocol;
   // dart:io 在 DNS / 网络失败时抛 SocketException
-  if (err is SocketException || err is HandshakeException) return StreamingErrorCode.network;
+  if (err is SocketException || err is HandshakeException) {
+    return StreamingErrorCode.network;
+  }
   return StreamingErrorCode.unknown;
 }

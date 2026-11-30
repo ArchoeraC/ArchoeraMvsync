@@ -13,14 +13,20 @@ import '../core/types.dart';
 NeteaseModule nmLoginQrCheck = (query, request) async {
   final data = <String, dynamic>{'key': query['key'], 'type': 3};
   try {
-    final result = await request('/api/login/qrcode/client/login', data, nmCreateOption(query));
+    final result = await request(
+      '/api/login/qrcode/client/login',
+      data,
+      nmCreateOption(query),
+    );
     return NeteaseResponse(
       status: 200,
       body: {...result.body, 'cookie': result.cookie.join(';')},
       cookie: result.cookie,
     );
   } catch (err) {
-    final cookie = err is NeteaseRequestError ? err.response.cookie : const <String>[];
+    final cookie = err is NeteaseRequestError
+        ? err.response.cookie
+        : const <String>[];
     return NeteaseResponse(status: 200, body: {}, cookie: cookie);
   }
 };

@@ -50,17 +50,14 @@ Future<LyricMatchResult?> qmGetLyricByPlatformId(
       return null;
     }
 
-    final main = pickLyricFormat(
-      [
-        LyricFormatCandidate(
-          content: body['qrc']?.toString(),
-          format: 'qrc',
-          wordByWord: true,
-        ),
-        LyricFormatCandidate(content: body['lrc']?.toString(), format: 'lrc'),
-      ],
-      preferRich: preferRich,
-    );
+    final main = pickLyricFormat([
+      LyricFormatCandidate(
+        content: body['qrc']?.toString(),
+        format: 'qrc',
+        wordByWord: true,
+      ),
+      LyricFormatCandidate(content: body['lrc']?.toString(), format: 'lrc'),
+    ], preferRich: preferRich);
     if (main == null) return null;
 
     final trans = body['trans']?.toString().trim();
@@ -93,11 +90,8 @@ Future<LyricMatchResult?> qmGetLyricByQuery(
     platform: 'qqmusic',
     track: track,
     idOf: (extra) => extra['id'] ?? '',
-    byId: (id, extra) => qmGetLyricByPlatformId(
-      id,
-      mid: extra['mid'],
-      preferRich: preferRich,
-    ),
+    byId: (id, extra) =>
+        qmGetLyricByPlatformId(id, mid: extra['mid'], preferRich: preferRich),
     search: (keyword) async {
       final candidates = <LyricCandidate<Map<String, String>>>[];
       try {
@@ -112,10 +106,7 @@ Future<LyricMatchResult?> qmGetLyricByQuery(
               artist: song['artist']?.toString() ?? '',
               album: song['album']?.toString(),
               duration: (song['duration'] as num?)?.toInt(),
-              extra: {
-                'id': '${song['id']}',
-                'mid': '${song['mid'] ?? ''}',
-              },
+              extra: {'id': '${song['id']}', 'mid': '${song['mid'] ?? ''}'},
             ),
           );
         }

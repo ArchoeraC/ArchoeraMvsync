@@ -165,7 +165,8 @@ String? encodeBinding(ShortcutActivator? activator) {
   if (activator.alt) mods.add('alt');
   if (activator.shift) mods.add('shift');
   if (activator.meta) mods.add('meta');
-  final token = _tokenByKeyId[activator.trigger.keyId] ??
+  final token =
+      _tokenByKeyId[activator.trigger.keyId] ??
       'key:${activator.trigger.keyId}';
   return [...mods, token].join('+');
 }

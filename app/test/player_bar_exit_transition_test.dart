@@ -32,7 +32,10 @@ void main() {
       expect(playerBarExitProgress(0), 0);
       expect(playerBarExitProgress(kPlayerBarPhase), 1);
       expect(playerBarExitProgress(1), 1);
-      expect(playerBarExitProgress(kPlayerBarPhase / 2), inExclusiveRange(0, 1));
+      expect(
+        playerBarExitProgress(kPlayerBarPhase / 2),
+        inExclusiveRange(0, 1),
+      );
     });
 
     test('展开相位确实短于整段转场（播放页主体动作留给后半段）', () {
@@ -51,32 +54,48 @@ void main() {
       expect(find.text('bar'), findsOneWidget);
       expect(tester.widget<Opacity>(find.byType(Opacity)).opacity, 1);
       expect(
-        tester.widget<FractionalTranslation>(find.byType(FractionalTranslation)).translation,
+        tester
+            .widget<FractionalTranslation>(find.byType(FractionalTranslation))
+            .translation,
         Offset.zero,
       );
-      expect(tester.widget<IgnorePointer>(find.byType(IgnorePointer)).ignoring, isFalse);
+      expect(
+        tester.widget<IgnorePointer>(find.byType(IgnorePointer)).ignoring,
+        isFalse,
+      );
     });
 
     testWidgets('播放条相位内滑出并淡出，且不再截获点击', (tester) async {
       await tester.pumpWidget(_host(kPlayerBarPhase));
       expect(tester.widget<Opacity>(find.byType(Opacity)).opacity, 0);
       expect(
-        tester.widget<FractionalTranslation>(find.byType(FractionalTranslation)).translation,
+        tester
+            .widget<FractionalTranslation>(find.byType(FractionalTranslation))
+            .translation,
         const Offset(0, 1),
       );
-      expect(tester.widget<IgnorePointer>(find.byType(IgnorePointer)).ignoring, isTrue);
+      expect(
+        tester.widget<IgnorePointer>(find.byType(IgnorePointer)).ignoring,
+        isTrue,
+      );
     });
 
     testWidgets('页面滑动段（动画值 1）保持让开状态', (tester) async {
       await tester.pumpWidget(_host(1));
       expect(tester.widget<Opacity>(find.byType(Opacity)).opacity, 0);
-      expect(tester.widget<IgnorePointer>(find.byType(IgnorePointer)).ignoring, isTrue);
+      expect(
+        tester.widget<IgnorePointer>(find.byType(IgnorePointer)).ignoring,
+        isTrue,
+      );
     });
 
     testWidgets('性能模式直切：不演让出（播放页第一帧已盖住）', (tester) async {
       await tester.pumpWidget(_host(1, disableAnimations: true));
       expect(tester.widget<Opacity>(find.byType(Opacity)).opacity, 1);
-      expect(tester.widget<IgnorePointer>(find.byType(IgnorePointer)).ignoring, isFalse);
+      expect(
+        tester.widget<IgnorePointer>(find.byType(IgnorePointer)).ignoring,
+        isFalse,
+      );
     });
   });
 }

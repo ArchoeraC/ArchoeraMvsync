@@ -14,5 +14,9 @@ NeteaseModule nmArtistAlbum = (query, request) {
     'offset': query['offset'] ?? 0,
     'total': true,
   };
-  return request('/api/artist/albums/${query['id']}', data, nmCreateOption(query, 'weapi'));
+  return request(
+    '/api/artist/albums/${query['id']}',
+    data,
+    nmCreateOption(query, 'weapi'),
+  );
 };

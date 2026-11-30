@@ -32,7 +32,10 @@ abstract final class EtaIcons {
   static const IconData alertOutline = IconData(0xE107, fontFamily: _family);
 
   /// bedtime_off_outlined (描边)
-  static const IconData bedtimeOffOutline = IconData(0xE10B, fontFamily: _family);
+  static const IconData bedtimeOffOutline = IconData(
+    0xE10B,
+    fontFamily: _family,
+  );
 
   /// blur_on_outlined (描边)
   static const IconData blurOnOutline = IconData(0xE10D, fontFamily: _family);
@@ -41,7 +44,10 @@ abstract final class EtaIcons {
   static const IconData bookOutline = IconData(0xE10F, fontFamily: _family);
 
   /// brightness_auto_outlined (描边)
-  static const IconData brightnessOutline = IconData(0xE111, fontFamily: _family);
+  static const IconData brightnessOutline = IconData(
+    0xE111,
+    fontFamily: _family,
+  );
 
   /// cleaning_services_outlined (描边)
   static const IconData broomOutline = IconData(0xE112, fontFamily: _family);
@@ -56,19 +62,28 @@ abstract final class EtaIcons {
   static const IconData chartPieOutline = IconData(0xE117, fontFamily: _family);
 
   /// analytics_outlined / leaderboard_outlined (描边)
-  static const IconData chartVerticalOutline = IconData(0xE118, fontFamily: _family);
+  static const IconData chartVerticalOutline = IconData(
+    0xE118,
+    fontFamily: _family,
+  );
 
   /// chat_bubble_outline (描边)
   static const IconData chatOutline = IconData(0xE119, fontFamily: _family);
 
   /// check_circle_outline (描边)
-  static const IconData checkCircleOutline = IconData(0xE11C, fontFamily: _family);
+  static const IconData checkCircleOutline = IconData(
+    0xE11C,
+    fontFamily: _family,
+  );
 
   /// memory_outlined (描边)
   static const IconData chipOutline = IconData(0xE11D, fontFamily: _family);
 
   /// cancel_outlined (描边)
-  static const IconData closeCircleOutline = IconData(0xE121, fontFamily: _family);
+  static const IconData closeCircleOutline = IconData(
+    0xE121,
+    fontFamily: _family,
+  );
 
   /// cloud_off_outlined / cloud_outlined (描边)
   static const IconData cloudOutline = IconData(0xE123, fontFamily: _family);
@@ -80,7 +95,10 @@ abstract final class EtaIcons {
   static const IconData commentOutline = IconData(0xE126, fontFamily: _family);
 
   /// speed_outlined (描边)
-  static const IconData dashboard4Outline = IconData(0xE12A, fontFamily: _family);
+  static const IconData dashboard4Outline = IconData(
+    0xE12A,
+    fontFamily: _family,
+  );
 
   /// delete_outline / delete_sweep_outlined (描边)
   static const IconData deleteOutline = IconData(0xE12C, fontFamily: _family);
@@ -93,7 +111,6 @@ abstract final class EtaIcons {
 
   /// text_snippet_outlined (描边)
   static const IconData docmentOutline = IconData(0xE12F, fontFamily: _family);
-
 
   /// download_outlined (描边)
   static const IconData downloadOutline = IconData(0xE136, fontFamily: _family);
@@ -111,22 +128,34 @@ abstract final class EtaIcons {
   static const IconData eyeOutline = IconData(0xE13F, fontFamily: _family);
 
   /// drive_file_move_outlined (描边)
-  static const IconData fileImportOutline = IconData(0xE140, fontFamily: _family);
+  static const IconData fileImportOutline = IconData(
+    0xE140,
+    fontFamily: _family,
+  );
 
   /// lyrics_outlined (描边)
-  static const IconData fileMusicOutline = IconData(0xE142, fontFamily: _family);
+  static const IconData fileMusicOutline = IconData(
+    0xE142,
+    fontFamily: _family,
+  );
 
   /// insert_drive_file_outlined (描边)
   static const IconData fileOutline = IconData(0xE143, fontFamily: _family);
 
   /// fingerprint_outlined (描边)
-  static const IconData fingerprintOutline = IconData(0xE146, fontFamily: _family);
+  static const IconData fingerprintOutline = IconData(
+    0xE146,
+    fontFamily: _family,
+  );
 
   /// local_fire_department_outlined (描边)
   static const IconData fireOutline = IconData(0xE147, fontFamily: _family);
 
   /// healing_outlined (描边)
-  static const IconData firstAidKitOutline = IconData(0xE148, fontFamily: _family);
+  static const IconData firstAidKitOutline = IconData(
+    0xE148,
+    fontFamily: _family,
+  );
 
   /// bolt_outlined (描边)
   static const IconData flashOutline = IconData(0xE14A, fontFamily: _family);
@@ -135,7 +164,10 @@ abstract final class EtaIcons {
   static const IconData flaskOutline = IconData(0xE14B, fontFamily: _family);
 
   /// folder_open_outlined (描边)
-  static const IconData folderOpenOutline = IconData(0xE14F, fontFamily: _family);
+  static const IconData folderOpenOutline = IconData(
+    0xE14F,
+    fontFamily: _family,
+  );
 
   /// folder_outlined (描边)
   static const IconData folderOutline = IconData(0xE150, fontFamily: _family);
@@ -150,22 +182,34 @@ abstract final class EtaIcons {
   static const IconData fontSizeOutline = IconData(0xE154, fontFamily: _family);
 
   /// zoom_out_map_outlined (描边)
-  static const IconData fullscreenExit2Outline = IconData(0xE157, fontFamily: _family);
+  static const IconData fullscreenExit2Outline = IconData(
+    0xE157,
+    fontFamily: _family,
+  );
 
   /// numbers_outlined (描边)
   static const IconData hashtagOutline = IconData(0xE158, fontFamily: _family);
 
   /// headphones_outlined (描边)
-  static const IconData headphoneOutline = IconData(0xE159, fontFamily: _family);
+  static const IconData headphoneOutline = IconData(
+    0xE159,
+    fontFamily: _family,
+  );
 
   /// favorite_border / favorite_outline (描边)
   static const IconData heartOutline = IconData(0xE15B, fontFamily: _family);
 
   /// monitor_heart_outlined (描边)
-  static const IconData heartbeatOutline = IconData(0xE15C, fontFamily: _family);
+  static const IconData heartbeatOutline = IconData(
+    0xE15C,
+    fontFamily: _family,
+  );
 
   /// high_quality_outlined (描边)
-  static const IconData highQualityOutline = IconData(0xE15D, fontFamily: _family);
+  static const IconData highQualityOutline = IconData(
+    0xE15D,
+    fontFamily: _family,
+  );
 
   /// history_outlined (描边)
   static const IconData historyOutline = IconData(0xE15F, fontFamily: _family);
@@ -174,7 +218,10 @@ abstract final class EtaIcons {
   static const IconData homeOutline = IconData(0xE161, fontFamily: _family);
 
   /// info_outline (描边)
-  static const IconData informationOutline = IconData(0xE162, fontFamily: _family);
+  static const IconData informationOutline = IconData(
+    0xE162,
+    fontFamily: _family,
+  );
 
   /// key_outlined / password_outlined / vpn_key_outlined (描边)
   static const IconData keyOutline = IconData(0xE163, fontFamily: _family);
@@ -183,7 +230,10 @@ abstract final class EtaIcons {
   static const IconData leafOutline = IconData(0xE165, fontFamily: _family);
 
   /// checklist_outlined (描边)
-  static const IconData listCheck3Outline = IconData(0xE16A, fontFamily: _family);
+  static const IconData listCheck3Outline = IconData(
+    0xE16A,
+    fontFamily: _family,
+  );
 
   /// lock_outline / sync_lock_outlined (描边)
   static const IconData lockOutline = IconData(0xE16B, fontFamily: _family);
@@ -207,7 +257,10 @@ abstract final class EtaIcons {
   static const IconData micOutline = IconData(0xE175, fontFamily: _family);
 
   /// (extra:miniplayer) (描边)
-  static const IconData miniplayerOutline = IconData(0xE177, fontFamily: _family);
+  static const IconData miniplayerOutline = IconData(
+    0xE177,
+    fontFamily: _family,
+  );
 
   /// desktop_windows_outlined (描边)
   static const IconData monitorOutline = IconData(0xE178, fontFamily: _family);
@@ -216,7 +269,10 @@ abstract final class EtaIcons {
   static const IconData moonOutline = IconData(0xE179, fontFamily: _family);
 
   /// bedtime_outlined (描边)
-  static const IconData moonStarsOutline = IconData(0xE17B, fontFamily: _family);
+  static const IconData moonStarsOutline = IconData(
+    0xE17B,
+    fontFamily: _family,
+  );
 
   /// library_music_outlined (描边)
   static const IconData music2Outline = IconData(0xE17F, fontFamily: _family);
@@ -225,7 +281,10 @@ abstract final class EtaIcons {
   static const IconData musicOutline = IconData(0xE180, fontFamily: _family);
 
   /// create_new_folder_outlined (描边)
-  static const IconData newFolderOutline = IconData(0xE181, fontFamily: _family);
+  static const IconData newFolderOutline = IconData(
+    0xE181,
+    fontFamily: _family,
+  );
 
   /// color_lens_outlined (描边)
   static const IconData palette2Outline = IconData(0xE182, fontFamily: _family);
@@ -234,10 +293,16 @@ abstract final class EtaIcons {
   static const IconData paletteOutline = IconData(0xE183, fontFamily: _family);
 
   /// pause_circle_outline (描边)
-  static const IconData pauseCircleOutline = IconData(0xE186, fontFamily: _family);
+  static const IconData pauseCircleOutline = IconData(
+    0xE186,
+    fontFamily: _family,
+  );
 
   /// call_outlined (描边)
-  static const IconData phoneCallOutline = IconData(0xE187, fontFamily: _family);
+  static const IconData phoneCallOutline = IconData(
+    0xE187,
+    fontFamily: _family,
+  );
 
   /// broken_image_outlined (描边)
   static const IconData pic2Outline = IconData(0xE188, fontFamily: _family);
@@ -249,7 +314,10 @@ abstract final class EtaIcons {
   static const IconData pinOutline = IconData(0xE18B, fontFamily: _family);
 
   /// play_circle_outline (描边)
-  static const IconData playCircleOutline = IconData(0xE18E, fontFamily: _family);
+  static const IconData playCircleOutline = IconData(
+    0xE18E,
+    fontFamily: _family,
+  );
 
   /// queue_music_outlined (描边)
   static const IconData playlistOutline = IconData(0xE190, fontFamily: _family);
@@ -261,7 +329,10 @@ abstract final class EtaIcons {
   static const IconData powerOutline = IconData(0xE192, fontFamily: _family);
 
   /// published_with_changes_outlined (描边)
-  static const IconData publishedWithChangesOutline = IconData(0xE193, fontFamily: _family);
+  static const IconData publishedWithChangesOutline = IconData(
+    0xE193,
+    fontFamily: _family,
+  );
 
   /// refresh_outlined (描边)
   static const IconData refreshOutline = IconData(0xE197, fontFamily: _family);
@@ -270,10 +341,16 @@ abstract final class EtaIcons {
   static const IconData roundOutline = IconData(0xE19B, fontFamily: _family);
 
   /// verified_outlined (描边)
-  static const IconData safetyCertificateOutline = IconData(0xE19C, fontFamily: _family);
+  static const IconData safetyCertificateOutline = IconData(
+    0xE19C,
+    fontFamily: _family,
+  );
 
   /// memory_stick (描边)
-  static const IconData memoryStickOutline = IconData(0xE1A0, fontFamily: _family);
+  static const IconData memoryStickOutline = IconData(
+    0xE1A0,
+    fontFamily: _family,
+  );
 
   /// manage_search_outlined (描边)
   static const IconData search3Outline = IconData(0xE1A1, fontFamily: _family);
@@ -285,7 +362,10 @@ abstract final class EtaIcons {
   static const IconData settingsOutline = IconData(0xE1A5, fontFamily: _family);
 
   /// mobile_screen_share_outlined (描边)
-  static const IconData shareForwardOutline = IconData(0xE1A6, fontFamily: _family);
+  static const IconData shareForwardOutline = IconData(
+    0xE1A6,
+    fontFamily: _family,
+  );
 
   /// gpp_bad_outlined / security_outlined / shield_outlined (描边)
   static const IconData shieldOutline = IconData(0xE1A7, fontFamily: _family);
@@ -294,10 +374,16 @@ abstract final class EtaIcons {
   static const IconData sitemapOutline = IconData(0xE1A9, fontFamily: _family);
 
   /// skip_next_outlined (描边)
-  static const IconData skipForwardOutline = IconData(0xE1AB, fontFamily: _family);
+  static const IconData skipForwardOutline = IconData(
+    0xE1AB,
+    fontFamily: _family,
+  );
 
   /// graphic_eq_outlined (描边)
-  static const IconData soundLineOutline = IconData(0xE1AF, fontFamily: _family);
+  static const IconData soundLineOutline = IconData(
+    0xE1AF,
+    fontFamily: _family,
+  );
 
   /// speaker_outlined (描边)
   static const IconData speakerOutline = IconData(0xE1B2, fontFamily: _family);
@@ -306,7 +392,10 @@ abstract final class EtaIcons {
   static const IconData starOutline = IconData(0xE1B5, fontFamily: _family);
 
   /// av_timer_outlined (描边)
-  static const IconData stopwatchOutline = IconData(0xE1B7, fontFamily: _family);
+  static const IconData stopwatchOutline = IconData(
+    0xE1B7,
+    fontFamily: _family,
+  );
 
   /// sd_storage_outlined / storage_outlined (描边)
   static const IconData storageOutline = IconData(0xE1B8, fontFamily: _family);
@@ -330,10 +419,16 @@ abstract final class EtaIcons {
   static const IconData toolOutline = IconData(0xE1C1, fontFamily: _family);
 
   /// compare_arrows_outlined (描边)
-  static const IconData transferVerticalOutline = IconData(0xE1C4, fontFamily: _family);
+  static const IconData transferVerticalOutline = IconData(
+    0xE1C4,
+    fontFamily: _family,
+  );
 
   /// language_outlined / translate_outlined (描边)
-  static const IconData translateOutline = IconData(0xE1C6, fontFamily: _family);
+  static const IconData translateOutline = IconData(
+    0xE1C6,
+    fontFamily: _family,
+  );
 
   /// link_off_outlined (描边)
   static const IconData unlinkOutline = IconData(0xE1C8, fontFamily: _family);
@@ -345,13 +440,19 @@ abstract final class EtaIcons {
   static const IconData userOutline = IconData(0xE1CC, fontFamily: _family);
 
   /// music_off_outlined (描边)
-  static const IconData volumeOffOutline = IconData(0xE1D0, fontFamily: _family);
+  static const IconData volumeOffOutline = IconData(
+    0xE1D0,
+    fontFamily: _family,
+  );
 
   /// sync_problem_outlined / warning_amber_outlined (描边)
   static const IconData warningOutline = IconData(0xE1D2, fontFamily: _family);
 
   /// delete_forever_outlined (描边)
-  static const IconData wastebasketOutline = IconData(0xE1D3, fontFamily: _family);
+  static const IconData wastebasketOutline = IconData(
+    0xE1D3,
+    fontFamily: _family,
+  );
 
   /// add (实心)
   static const IconData add = IconData(0xE701, fontFamily: _family);
@@ -376,7 +477,6 @@ abstract final class EtaIcons {
 
   /// menu_book (实心)
   static const IconData book = IconData(0xE70E, fontFamily: _family);
-
 
   /// bar_chart (实心)
   static const IconData chartBar = IconData(0xE714, fontFamily: _family);
@@ -513,7 +613,6 @@ abstract final class EtaIcons {
   /// mic_external_on (实心)
   static const IconData mic = IconData(0xE774, fontFamily: _family);
 
-
   /// nights_stay (实心)
   static const IconData moonStars = IconData(0xE77A, fontFamily: _family);
 
@@ -551,7 +650,10 @@ abstract final class EtaIcons {
   static const IconData refresh = IconData(0xE795, fontFamily: _family);
 
   /// restart_alt (实心)
-  static const IconData refreshAnticlockwise = IconData(0xE796, fontFamily: _family);
+  static const IconData refreshAnticlockwise = IconData(
+    0xE796,
+    fontFamily: _family,
+  );
 
   /// repeat (实心)
   static const IconData repeat = IconData(0xE798, fontFamily: _family);
@@ -623,7 +725,10 @@ abstract final class EtaIcons {
   static const IconData transfer = IconData(0xE7C2, fontFamily: _family);
 
   /// swap_horiz (实心)
-  static const IconData transferHorizontal = IconData(0xE7C3, fontFamily: _family);
+  static const IconData transferHorizontal = IconData(
+    0xE7C3,
+    fontFamily: _family,
+  );
 
   /// translate (实心)
   static const IconData translate = IconData(0xE7C5, fontFamily: _family);
@@ -651,5 +756,4 @@ abstract final class EtaIcons {
 
   /// wifi_tethering (实心)
   static const IconData wifi = IconData(0xE7D4, fontFamily: _family);
-
 }

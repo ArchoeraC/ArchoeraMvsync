@@ -111,8 +111,10 @@ final bilibiliApiProvider = ChangeNotifierProvider<BilibiliApi>(
 /// BL 实际最高档（播放解析后回填，key = bvid）；未播放过 → null。
 ///
 /// 只读内存缓存，不发额外请求：曲目列表的徽标在首次播放成功后自动变准。
-final bilibiliQualityProvider =
-    Provider.family<AsyncValue<String?>, String>((ref, bvid) {
+final bilibiliQualityProvider = Provider.family<AsyncValue<String?>, String>((
+  ref,
+  bvid,
+) {
   final BilibiliApi api = ref.watch(bilibiliApiProvider);
   return AsyncValue.data(api.cachedQuality(bvid));
 });

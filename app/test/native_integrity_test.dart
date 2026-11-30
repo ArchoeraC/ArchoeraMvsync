@@ -24,8 +24,9 @@ import 'package:archoera_mvsync/services/native_integrity.dart';
 /// RFC 6979 P-256 测试标量（固定 d 保证测试确定性；仅测试用自生成密钥，
 /// 与官方 key1 无关）。
 final BigInt _testD = BigInt.parse(
-    'c9afa9d845ba75166b5c215767b1d6934e50c3db36e89b127b8a622b120f6721',
-    radix: 16);
+  'c9afa9d845ba75166b5c215767b1d6934e50c3db36e89b127b8a622b120f6721',
+  radix: 16,
+);
 
 /// 未压缩点 `04||X||Y` 十六进制（64 位十六进制 / 坐标）。
 String _pubHexOf(ECPoint q) {
@@ -41,11 +42,15 @@ Uint8List _signText(String text, BigInt d) {
     ..seed(KeyParameter(Uint8List.fromList(List<int>.generate(32, (i) => i))));
   final signer = ECDSASigner(SHA256Digest())
     ..init(
-        true,
-        ParametersWithRandom(
-            PrivateKeyParameter<ECPrivateKey>(ECPrivateKey(d, curve)), rng));
+      true,
+      ParametersWithRandom(
+        PrivateKeyParameter<ECPrivateKey>(ECPrivateKey(d, curve)),
+        rng,
+      ),
+    );
   final sig = signer.generateSignature(
-      Uint8List.fromList(ascii.encode(text))) as ECSignature;
+    Uint8List.fromList(ascii.encode(text)),
+  ) as ECSignature;
   return _derEncode(sig.r, sig.s);
 }
 
@@ -137,7 +142,8 @@ void main() {
   });
 
   test('清单为符号链接 → 视同无清单（不阻塞）', () {
-    final real = File('${root.path}/real-manifest.txt')..writeAsStringSync('${'a' * 64}  libx.so\n');
+    final real = File('${root.path}/real-manifest.txt')
+      ..writeAsStringSync('${'a' * 64}  libx.so\n');
     Link(manifest().path).createSync(real.path);
     final lib = File('${nativeDir.path}/libx.so')..writeAsBytesSync([1, 2, 3]);
     expect(NativeIntegrity.manifestPresent, isFalse);
@@ -149,7 +155,8 @@ void main() {
     final text = '${sha256.convert([1, 2, 3])}  libx.so\n';
     manifest().writeAsStringSync(text);
     final real = File('${root.path}/real.sig')..writeAsBytesSync([0x30, 0x00]);
-    Link('${nativeDir.path}/${NativeIntegrity.manifestSignatureName}').createSync(real.path);
+    Link('${nativeDir.path}/${NativeIntegrity.manifestSignatureName}')
+        .createSync(real.path);
     expect(
       () => NativeIntegrity.verifyOrThrow(lib.path),
       throwsA(isA<StateError>()),
@@ -164,8 +171,9 @@ void main() {
   });
 
   test('有效签名通过（自生成 P-256 公钥验签）', () {
-    NativeIntegrity.debugPublicKeyHex =
-        _pubHexOf((ECCurve_secp256r1().G * _testD)!);
+    NativeIntegrity.debugPublicKeyHex = _pubHexOf(
+      (ECCurve_secp256r1().G * _testD)!,
+    );
 
     final lib = File('${nativeDir.path}/libx.so')
       ..writeAsBytesSync(List<int>.generate(32, (i) => i));
@@ -180,8 +188,9 @@ void main() {
   });
 
   test('清单被篡改（签名失效）→ 先验签抛 StateError', () {
-    NativeIntegrity.debugPublicKeyHex =
-        _pubHexOf((ECCurve_secp256r1().G * _testD)!);
+    NativeIntegrity.debugPublicKeyHex = _pubHexOf(
+      (ECCurve_secp256r1().G * _testD)!,
+    );
 
     final lib = File('${nativeDir.path}/libx.so')
       ..writeAsBytesSync(List<int>.generate(32, (i) => i));
@@ -195,8 +204,9 @@ void main() {
     manifest().writeAsStringSync('# test manifest\n\n${'b' * 64}  libx.so\n');
     expect(
       () => NativeIntegrity.verifyOrThrow(lib.path),
-      throwsA(isA<StateError>()
-          .having((e) => e.message, 'message', contains('签名'))),
+      throwsA(
+        isA<StateError>().having((e) => e.message, 'message', contains('签名')),
+      ),
     );
   });
 
@@ -212,8 +222,13 @@ void main() {
     lib.writeAsBytesSync(List<int>.filled(32, 7));
     expect(
       () => NativeIntegrity.verifyOrThrow(lib.path),
-      throwsA(isA<StateError>()
-          .having((e) => e.message, 'message', contains('manifest 不匹配'))),
+      throwsA(
+        isA<StateError>().having(
+          (e) => e.message,
+          'message',
+          contains('manifest 不匹配'),
+        ),
+      ),
     );
   });
 }

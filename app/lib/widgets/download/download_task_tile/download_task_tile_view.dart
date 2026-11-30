@@ -174,7 +174,11 @@ extension _DownloadTaskTileView on DownloadTaskTile {
     final done = task.isDone;
     return PopupMenuButton<String>(
       tooltip: l10n.commonMore,
-      icon: Icon(EtaIcons.dotsVertical, size: 17, color: scheme.onSurfaceVariant),
+      icon: Icon(
+        EtaIcons.dotsVertical,
+        size: 17,
+        color: scheme.onSurfaceVariant,
+      ),
       padding: EdgeInsets.zero,
       // 性能模式：菜单直出，无淡入/弹出动效
       popUpAnimationStyle: noAnim(context) ? AnimationStyle.noAnimation : null,

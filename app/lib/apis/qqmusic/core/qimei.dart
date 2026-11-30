@@ -96,9 +96,7 @@ class _DerReader {
         len = (len << 8) | _bytes[_offset++];
       }
     }
-    final content = Uint8List.fromList(
-      _bytes.sublist(_offset, _offset + len),
-    );
+    final content = Uint8List.fromList(_bytes.sublist(_offset, _offset + len));
     _offset += len;
     return (tag, content);
   }
@@ -173,11 +171,27 @@ String _md5Of(List<String> parts) =>
 /// 灯塔 ID（40 段；设备 SDK 的固定格式，缺失会被判为伪造设备）。
 String _beaconId(Random rng) {
   final now = DateTime.now().toUtc();
-  final monthStart =
-      '${now.year}-${now.month.toString().padLeft(2, '0')}-01';
+  final monthStart = '${now.year}-${now.month.toString().padLeft(2, '0')}-01';
   final rand1 = 100000 + rng.nextInt(900000);
   final rand2 = 100000000 + rng.nextInt(900000000);
-  const monthKeys = {1, 2, 13, 14, 17, 18, 21, 22, 25, 26, 29, 30, 33, 34, 37, 38};
+  const monthKeys = {
+    1,
+    2,
+    13,
+    14,
+    17,
+    18,
+    21,
+    22,
+    25,
+    26,
+    29,
+    30,
+    33,
+    34,
+    37,
+    38,
+  };
   final buf = StringBuffer();
   for (var i = 1; i <= 40; i++) {
     if (monthKeys.contains(i)) {
@@ -276,14 +290,7 @@ Map<String, dynamic> _payload(QqDevice device, Random rng) {
 
   final key = _rsaEncryptBase64(cryptKey);
   final params = _aesEncryptBase64(cryptKey, jsonEncode(_payload(device, rng)));
-  final sign = _md5Of([
-    key,
-    params,
-    '${ts * 1000}',
-    nonce,
-    _kSecret,
-    extra,
-  ]);
+  final sign = _md5Of([key, params, '${ts * 1000}', nonce, _kSecret, extra]);
 
   final headers = <String, String>{
     'Host': 'api.tencentmusic.com',

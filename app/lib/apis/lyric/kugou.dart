@@ -47,17 +47,14 @@ Future<LyricMatchResult?> _fetchLyric({
       return null;
     }
 
-    final main = pickLyricFormat(
-      [
-        LyricFormatCandidate(
-          content: body['krc']?.toString(),
-          format: 'krc',
-          wordByWord: true,
-        ),
-        LyricFormatCandidate(content: body['lrc']?.toString(), format: 'lrc'),
-      ],
-      preferRich: preferRich,
-    );
+    final main = pickLyricFormat([
+      LyricFormatCandidate(
+        content: body['krc']?.toString(),
+        format: 'krc',
+        wordByWord: true,
+      ),
+      LyricFormatCandidate(content: body['lrc']?.toString(), format: 'lrc'),
+    ], preferRich: preferRich);
     if (main == null) return null;
 
     final trans = body['trans']?.toString().trim();

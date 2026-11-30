@@ -15,7 +15,9 @@ import 'dart:typed_data';
 import 'tripledes.dart';
 
 /// QRC 解密密钥 - 24 字节（来源: LDDC 项目）
-final Uint8List _qrcKey = Uint8List.fromList(utf8.encode('!@#)(*\$%123ZXC!@!@#)(NHL'));
+final Uint8List _qrcKey = Uint8List.fromList(
+  utf8.encode('!@#)(*\$%123ZXC!@!@#)(NHL'),
+);
 
 /// hex 字符串 → 字节数组
 Uint8List _hexToBytes(String hex) {

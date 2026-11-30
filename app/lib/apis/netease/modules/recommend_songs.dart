@@ -13,5 +13,9 @@ NeteaseModule nmRecommendSongs = (query, request) {
   if (cookie is Map) {
     cookie['os'] = 'ios';
   }
-  return request('/api/v3/discovery/recommend/songs', <String, dynamic>{}, nmCreateOption(query, 'weapi'));
+  return request(
+    '/api/v3/discovery/recommend/songs',
+    <String, dynamic>{},
+    nmCreateOption(query, 'weapi'),
+  );
 };

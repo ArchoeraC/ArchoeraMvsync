@@ -4,7 +4,8 @@
 
 part of '../streaming_provider.dart';
 
-mixin _StreamingNotifierServerActions on Notifier<StreamingState>, _StreamingNotifierCore {
+mixin _StreamingNotifierServerActions
+    on Notifier<StreamingState>, _StreamingNotifierCore {
   /// 启动初始化：如有激活服务器则后台自动连接（不阻塞首帧）。
   Future<void> _initImpl() async {
     final id = state.activeServerId;
@@ -152,9 +153,7 @@ mixin _StreamingNotifierServerActions on Notifier<StreamingState>, _StreamingNot
       // 状态只回填非敏感元数据（password/accessToken 剥除）
       final meta = working.withoutSecrets();
       state = state.copyWith(
-        servers: [
-          for (final s in state.servers) s.id == meta.id ? meta : s,
-        ],
+        servers: [for (final s in state.servers) s.id == meta.id ? meta : s],
         connecting: false,
         connected: true,
         connectionError: null,

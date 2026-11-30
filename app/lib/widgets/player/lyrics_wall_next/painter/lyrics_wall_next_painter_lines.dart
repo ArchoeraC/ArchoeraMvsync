@@ -1,0 +1,187 @@
+// ArchoeraMvsync UI
+// Copyright (C) 2026 Archoera && BetaStudio2
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+part of '../lyrics_wall_next_painter.dart';
+
+/// 行绘制层：基础外观、激活外观与逐行离屏失焦。
+///
+/// 方法都是同一个 [LyricsWallNextPainter] 的成员（扩展只为跨 part 拆文件），
+/// 只读取 [WallFrame] 状态，不持有额外字段。
+extension _WallLineParts on LyricsWallNextPainter {
+  void _drawLine(
+    Canvas canvas,
+    int index,
+    double cy,
+    double fade, {
+    required double blur,
+  }) {
+    final blurLayer = blur > 0.05;
+    if (blurLayer) {
+      canvas.saveLayer(
+        _lineBounds(index, cy),
+        Paint()..imageFilter = ui.ImageFilter.blur(sigmaX: blur, sigmaY: blur),
+      );
+    }
+    final edge = _edgeAlphaAt(cy);
+    _drawBase(canvas, index, cy, fade, edge: edge);
+    _drawActiveLayer(canvas, index, cy, fade, edge: edge);
+    if (blurLayer) canvas.restore();
+  }
+
+  /// 基础层：非激活外观。`fade → 1` 时完全被激活外观盖住，可跳过。
+  ///
+  /// [alphaOverride] / [scaleOverride] 供烘焙使用：把透明度归一为 1、缩放固定
+  /// 为稳态值后栅格一次，绘制时再乘实际 alpha（高斯对 alpha 线性，等价）。
+  void _drawBase(
+    Canvas canvas,
+    int index,
+    double cy,
+    double fade, {
+    double? alphaOverride,
+    double? scaleOverride,
+    double edge = 1.0,
+  }) {
+    if (fade >= 0.995) return;
+    final group = f.groups[index];
+    final fs = group.isBG ? f.fontSize * kBgFontScale : f.fontSize;
+    final maxWidth = math.max(40.0, f.width - LyricsWallNextPainter._widthPad);
+    final alpha = (alphaOverride ?? _alphaFor(index)) * edge;
+    if (alpha <= 0.002) return;
+    final scale =
+        scaleOverride ?? f.visuals.scaleAt(index, enableScale: f.enableScale);
+    final base = _solidParagraph(
+      index,
+      group,
+      active: false,
+      alpha: alpha,
+      fs: fs,
+      maxWidth: maxWidth,
+    );
+    final crossfade = fade > 0.005;
+    if (crossfade) {
+      canvas.saveLayer(
+        _lineBounds(index, cy),
+        Paint()..color = const Color(0xFFFFFFFF).withValues(alpha: 1 - fade),
+      );
+    }
+    final h = _lineHeightAt(index);
+    canvas.save();
+    canvas.translate(f.width / 2, cy);
+    canvas.scale(scale);
+    canvas.translate(-base.width / 2, -h / 2);
+    canvas.drawParagraph(base, Offset.zero);
+    canvas.restore();
+    if (f.blurMode == WallBlurMode.lite && f.blurStrength > 0.02) {
+      final ghost = _solidParagraph(
+        index,
+        group,
+        active: false,
+        alpha: alpha * LyricsWallNextPainter._liteGhostAlpha * f.blurStrength,
+        fs: fs,
+        maxWidth: maxWidth,
+      );
+      canvas.save();
+      canvas.translate(f.width / 2, cy);
+      canvas.scale(scale * LyricsWallNextPainter._liteGhostScale);
+      canvas.translate(-ghost.width / 2, -h / 2);
+      canvas.drawParagraph(ghost, Offset.zero);
+      canvas.restore();
+    }
+    _drawSubLines(
+      canvas,
+      index,
+      group,
+      cy - h / 2 + base.height,
+      active: false,
+      alpha: alpha,
+      fs: fs,
+      maxWidth: maxWidth,
+    );
+    if (crossfade) canvas.restore();
+  }
+
+  void _drawActiveLayer(
+    Canvas canvas,
+    int index,
+    double cy,
+    double fade, {
+    double edge = 1.0,
+  }) {
+    final a = (fade * edge).clamp(0.0, 1.0);
+    if (a <= 0.005) return;
+    final group = f.groups[index];
+    final fs = group.isBG ? f.fontSize * kBgFontScale : f.fontSize;
+    final maxWidth = math.max(40.0, f.width - LyricsWallNextPainter._widthPad);
+    final scale = f.visuals.scaleAt(index, enableScale: f.enableScale);
+    if (a >= 0.995) {
+      canvas.save();
+      canvas.clipRect(_lineBounds(index, cy));
+      _drawActive(canvas, index, group, cy, scale, fs, maxWidth);
+      canvas.restore();
+      return;
+    }
+    canvas.saveLayer(
+      _lineBounds(index, cy),
+      Paint()..color = const Color(0xFFFFFFFF).withValues(alpha: a),
+    );
+    _drawActive(canvas, index, group, cy, scale, fs, maxWidth);
+    canvas.restore();
+  }
+
+  void _drawActive(
+    Canvas canvas,
+    int index,
+    LyricGroup group,
+    double cy,
+    double scale,
+    double fs,
+    double maxWidth,
+  ) {
+    final h = _lineHeightAt(index);
+    final fr = _fragRender(index, group, fs, maxWidth);
+    if (fr != null) {
+      canvas.save();
+      canvas.translate(f.width / 2, cy);
+      canvas.scale(scale);
+      canvas.translate(-fr.width / 2, -h / 2);
+      _drawFragments(canvas, group, fr, fs, maxWidth);
+      canvas.restore();
+      _drawSubLines(
+        canvas,
+        index,
+        group,
+        cy - h / 2 + fr.height,
+        active: true,
+        alpha: 1,
+        fs: fs,
+        maxWidth: maxWidth,
+      );
+      return;
+    }
+    final main = _solidParagraph(
+      index,
+      group,
+      active: true,
+      alpha: 1,
+      fs: fs,
+      maxWidth: maxWidth,
+    );
+    canvas.save();
+    canvas.translate(f.width / 2, cy);
+    canvas.scale(scale);
+    canvas.translate(-main.width / 2, -h / 2);
+    canvas.drawParagraph(main, Offset.zero);
+    canvas.restore();
+    _drawSubLines(
+      canvas,
+      index,
+      group,
+      cy - h / 2 + main.height,
+      active: true,
+      alpha: 1,
+      fs: fs,
+      maxWidth: maxWidth,
+    );
+  }
+}

@@ -30,7 +30,10 @@ String _failText(AppLocalizations l10n, MemorySourceFailDetail f) {
     case MemorySourceFailKind.isolateSpawn:
       return l10n.memorySourceFailIsolateSpawn(error: f.error ?? '');
     case MemorySourceFailKind.httpStatus:
-      return l10n.memorySourceFailHttpStatus(code: f.httpCode ?? 0, status: f.httpStatus ?? '');
+      return l10n.memorySourceFailHttpStatus(
+        code: f.httpCode ?? 0,
+        status: f.httpStatus ?? '',
+      );
     case MemorySourceFailKind.overWholeCeiling:
       return l10n.memorySourceFailOverWholeCeiling(
         content: formatBytes(f.content ?? 0),
@@ -72,15 +75,19 @@ Future<bool> confirmMemoryFallback(
 
   // 后台/无 UI：发系统原生通知（桥接），并按保守策略自动在线直连回退。
   final lifecycle = WidgetsBinding.instance.lifecycleState;
-  final background = ctx == null ||
+  final background =
+      ctx == null ||
       lifecycle == AppLifecycleState.paused ||
       lifecycle == AppLifecycleState.hidden ||
       lifecycle == AppLifecycleState.detached;
   final parts = Platform.localeName.replaceAll('-', '_').split('_');
-  final locale =
-      parts.length >= 2 ? Locale(parts[0], parts[1]) : Locale(parts[0]);
+  final locale = parts.length >= 2
+      ? Locale(parts[0], parts[1])
+      : Locale(parts[0]);
   final l10n = lookupAppLocalizations(locale);
-  final reason = fail == null ? l10n.memorySourceFailUnknown : _failText(l10n, fail);
+  final reason = fail == null
+      ? l10n.memorySourceFailUnknown
+      : _failText(l10n, fail);
   if (background) {
     PlatformCapabilities.instance().notify(
       l10n.memoryAlertTitle,
@@ -102,7 +109,11 @@ Future<bool> confirmMemoryFallback(
 /// 视觉区分走 docs §13：红 scrim（[kMemoryAlertBarrier]）+ 面板内红色告警图标/
 /// 描边/主按钮——面板本身保持普通底色，避免与全局对话框样式割裂。
 class MemoryAlertDialog extends StatelessWidget {
-  const MemoryAlertDialog({super.key, required this.l10n, required this.reason});
+  const MemoryAlertDialog({
+    super.key,
+    required this.l10n,
+    required this.reason,
+  });
 
   final AppLocalizations l10n;
   final String reason;

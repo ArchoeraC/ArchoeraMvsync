@@ -16,7 +16,8 @@ extension _LibraryPageView on _LibraryPageState {
 
     // 搜索结果高亮 / 歌词片段：分页器在索引排行路径下用 C# `era_search_decorate`
     // 按页产出（关闭态 / 非搜索态为空，不额外调用、外观不变）。
-    final searchActive = state.searchIndexActive &&
+    final searchActive =
+        state.searchIndexActive &&
         SearchService.instance.enabled &&
         state.searchQuery.trim().isNotEmpty;
 

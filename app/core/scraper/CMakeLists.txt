@@ -164,6 +164,10 @@ endif()
 # 引擎在库内独立 pthread 执行，状态事件经事件队列 poll_event 轮询。
 add_library(archoera_scraper SHARED
     src/scraper_lib.cpp
+    src/scraper_lib_log.cpp
+    src/scraper_lib_config.cpp
+    src/scraper_lib_organize.cpp
+    src/scraper_lib_tags.cpp
 )
 
 target_include_directories(archoera_scraper PRIVATE include)

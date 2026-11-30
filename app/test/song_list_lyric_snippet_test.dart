@@ -63,9 +63,7 @@ void main() {
   });
 
   testWidgets('有片段：行内显示该片段（次要样式、单行省略）', (tester) async {
-    await tester.pumpWidget(
-      _wrap(lyricSnippetOf: (_) => '…我爱你中国…'),
-    );
+    await tester.pumpWidget(_wrap(lyricSnippetOf: (_) => '…我爱你中国…'));
     await tester.pumpAndSettle();
 
     expect(find.text('…我爱你中国…'), findsOneWidget);

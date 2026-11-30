@@ -174,10 +174,7 @@ void main() {
           kLyricTranslationLineHeightEm;
       expect(heights, hasLength(3));
       expect(heights[0], closeTo(mainH, 0.01));
-      expect(
-        heights[1],
-        closeTo(mainH + subH, 0.01),
-      );
+      expect(heights[1], closeTo(mainH + subH, 0.01));
       expect(heights[2], closeTo(mainH, 0.01));
 
       final noTrans = computeLineHeights(
@@ -205,13 +202,7 @@ void main() {
         fontSize: fontSize,
         maxWidth: maxWidth,
       ).single;
-      expect(
-        h,
-        closeTo(
-          bgFs * kLyricLineHeightEm + subH,
-          0.5,
-        ),
-      );
+      expect(h, closeTo(bgFs * kLyricLineHeightEm + subH, 0.5));
       final withoutTranslation = computeLineHeights(
         const [
           LyricGroup(original: LyricLine(timeMs: 0, text: '和声'), isBG: true),

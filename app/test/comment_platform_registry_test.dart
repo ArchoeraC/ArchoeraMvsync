@@ -32,51 +32,39 @@ void main() {
       final bili = commentPlatformFor('bilibili');
 
       // KG 只读：写 / 点赞 / 删除 / 楼内分页全部关闭。
-      expect(
-        [
-          kugou.supportsSend,
-          kugou.supportsReply,
-          kugou.supportsDelete,
-          kugou.supportsLike,
-          kugou.supportsReplyPaging,
-        ],
-        everyElement(isFalse),
-      );
+      expect([
+        kugou.supportsSend,
+        kugou.supportsReply,
+        kugou.supportsDelete,
+        kugou.supportsLike,
+        kugou.supportsReplyPaging,
+      ], everyElement(isFalse));
       // NT 只发（不删 / 不点赞 / 无楼内分页）。
       expect(netease.supportsSend, isTrue);
-      expect(
-        [
-          netease.supportsDelete,
-          netease.supportsLike,
-          netease.supportsReplyPaging,
-        ],
-        everyElement(isFalse),
-      );
+      expect([
+        netease.supportsDelete,
+        netease.supportsLike,
+        netease.supportsReplyPaging,
+      ], everyElement(isFalse));
       // QM 只读 + 热/最新。
       expect(qq.supportsHot, isTrue);
-      expect(
-        [
-          qq.supportsSend,
-          qq.supportsReply,
-          qq.supportsDelete,
-          qq.supportsLike,
-          qq.supportsReplyPaging,
-        ],
-        everyElement(isFalse),
-      );
+      expect([
+        qq.supportsSend,
+        qq.supportsReply,
+        qq.supportsDelete,
+        qq.supportsLike,
+        qq.supportsReplyPaging,
+      ], everyElement(isFalse));
       // BL 全开。
-      expect(
-        [
-          bili.supportsHot,
-          bili.supportsSend,
-          bili.supportsReply,
-          bili.supportsDelete,
-          bili.supportsLike,
-          bili.expandsReplies,
-          bili.supportsReplyPaging,
-        ],
-        everyElement(isTrue),
-      );
+      expect([
+        bili.supportsHot,
+        bili.supportsSend,
+        bili.supportsReply,
+        bili.supportsDelete,
+        bili.supportsLike,
+        bili.expandsReplies,
+        bili.supportsReplyPaging,
+      ], everyElement(isTrue));
       expect(bili.maxLength, greaterThan(0));
       expect(netease.maxLength, 0);
     });

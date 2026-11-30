@@ -44,11 +44,9 @@ NeteaseModule nmLoginCellphone = (query, request) async {
   final body = result.body;
 
   if (body['code'] == 200) {
-    final renamed =
-        jsonDecode(
-              jsonEncode(body).replaceAll('avatarImgId_str', 'avatarImgIdStr'),
-            )
-            as Map<String, dynamic>;
+    final renamed = jsonDecode(
+      jsonEncode(body).replaceAll('avatarImgId_str', 'avatarImgIdStr'),
+    ) as Map<String, dynamic>;
     result = NeteaseResponse(
       status: 200,
       body: {...renamed, 'cookie': result.cookie.join(';')},

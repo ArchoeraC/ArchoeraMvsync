@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/l10n.dart';
 import '../../services/security/vault_process.dart';
+
 import 'package:archoera_mvsync/eta/icon/eta_icons.dart';
 
 /// vault 版本异常门（fail-closed）：握手时发现 vault 二进制非官方生产构建
@@ -65,9 +66,8 @@ class _VaultVersionGateState extends State<VaultVersionGate> {
                 Text(
                   l10n.vaultVersionTitle,
                   textAlign: TextAlign.center,
-                  style: Theme.of(
-                    context,
-                  ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w600),
+                  style: Theme.of(context).textTheme.titleLarge
+                      ?.copyWith(fontWeight: FontWeight.w600),
                 ),
                 const SizedBox(height: 12),
                 Text(

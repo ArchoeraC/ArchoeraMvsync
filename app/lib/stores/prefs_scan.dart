@@ -34,11 +34,12 @@ extension ScanPrefs on AppPrefs {
   int get scanMaxScanErrors => data[scanMaxScanErrorsKey] as int? ?? 0;
 
   /// 额外音频扩展名（追加到引擎内置白名单；空 = 仅内置）。
-  List<String> get scanExtraExts => ((data[scanExtraExtsKey] as List?) ?? const [])
-      .whereType<String>()
-      .map((e) => e.trim().toLowerCase().replaceFirst('.', ''))
-      .where((e) => e.isNotEmpty)
-      .toList();
+  List<String> get scanExtraExts =>
+      ((data[scanExtraExtsKey] as List?) ?? const [])
+          .whereType<String>()
+          .map((e) => e.trim().toLowerCase().replaceFirst('.', ''))
+          .where((e) => e.isNotEmpty)
+          .toList();
 
   /// 扫描时离线分析 EBU R128 响度（默认关；开启会显著拖慢扫描，供响度归一化
   /// 兜底增益使用）。

@@ -142,8 +142,12 @@ BilibiliComment? _parseComment(Map<String, dynamic> row) {
   final content = row['content'];
   final text = content is Map ? _cleanText(content['message']) : '';
   if (text.isEmpty) return null;
-  final emotes = content is Map ? _parseEmotes(content) : const <BilibiliCommentEmote>[];
-  final images = content is Map ? _parseImages(content) : const <BilibiliCommentImage>[];
+  final emotes = content is Map
+      ? _parseEmotes(content)
+      : const <BilibiliCommentEmote>[];
+  final images = content is Map
+      ? _parseImages(content)
+      : const <BilibiliCommentImage>[];
 
   final control = row['reply_control'];
   final rawLocation = control is Map ? _cleanText(control['location']) : '';
@@ -171,8 +175,7 @@ BilibiliComment? _parseComment(Map<String, dynamic> row) {
     location: location.isEmpty ? null : location,
     timeMs: ctime == null || ctime <= 0 ? null : ctime * 1000,
     likedCount: _asInt(row['like']) ?? 0,
-    replyTotal:
-        _asInt(row['rcount']) ?? _asInt(row['count']) ?? replies.length,
+    replyTotal: _asInt(row['rcount']) ?? _asInt(row['count']) ?? replies.length,
     replies: replies,
     userId: mid == null || mid <= 0 ? null : '$mid',
     liked: _asInt(row['action']) == 1,

@@ -25,8 +25,10 @@ import '../search/search_models.dart';
 const int kSearchIndexRankLimit = 10000;
 
 /// 索引查询函数签名（`SearchService.search` 的窄化子类型，便于注入替身）。
-typedef RankedSearchFn =
-    Future<List<LocalSearchHit>?> Function(String query, {int limit});
+typedef RankedSearchFn = Future<List<LocalSearchHit>?> Function(
+  String query, {
+  int limit,
+});
 
 /// 是否走索引排行路径：**总开关开启**且**查询非空**才为真。
 ///

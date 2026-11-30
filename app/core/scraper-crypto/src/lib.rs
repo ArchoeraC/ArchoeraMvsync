@@ -275,7 +275,11 @@ pub unsafe extern "C" fn era_crypto_random(output: *mut u8, len: usize) -> c_int
 /// # Safety
 /// `output` 必须至少有 16 字节可写。
 #[no_mangle]
-pub unsafe extern "C" fn era_crypto_md5(input: *const u8, input_len: usize, output: *mut u8) -> c_int {
+pub unsafe extern "C" fn era_crypto_md5(
+    input: *const u8,
+    input_len: usize,
+    output: *mut u8,
+) -> c_int {
     if output.is_null() {
         return ERA_CRYPTO_ERR_INVALID;
     }
@@ -373,10 +377,7 @@ mod tests {
     #[test]
     fn rsa_modpow_matches_reference() {
         // 4^13 mod 497 = 445（经典示例）。
-        assert_eq!(
-            rsa_modpow_hex("04", "0d", "01f1").unwrap(),
-            "1bd"
-        );
+        assert_eq!(rsa_modpow_hex("04", "0d", "01f1").unwrap(), "1bd");
         // 指数 0 → 1。
         assert_eq!(rsa_modpow_hex("04", "00", "01f1").unwrap(), "1");
         // 模数为 0 → 拒绝。

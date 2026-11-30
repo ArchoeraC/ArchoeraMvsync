@@ -248,7 +248,12 @@ void _downloadEntry(_DownloadReq req) async {
   final client = HttpClient()..connectionTimeout = _downloadTimeout;
   try {
     final result = await _downloadIntoStore(
-        client, req.url, req.headers, req.gateEnv, () => cancelled);
+      client,
+      req.url,
+      req.headers,
+      req.gateEnv,
+      () => cancelled,
+    );
     req.reply.send(result);
   } finally {
     client.close(force: true);
@@ -314,10 +319,7 @@ WholeTrackFetch prepareWholeTrackStore(
       },
     );
   }
-  return WholeTrackFetch._(
-    () => ctrl?.send('cancel'),
-    completer.future,
-  );
+  return WholeTrackFetch._(() => ctrl?.send('cancel'), completer.future);
 }
 
 /// 下载并在 C 侧 SegStore 落地（隔离线程执行体；引擎侧内存源解码，
@@ -397,7 +399,9 @@ Future<WholeTrackPrepareResult> _downloadIntoStore(
           );
         }
         if (staging != null) {
-          staging.asTypedList(knownLen).setRange(got - chunk.length, got, chunk);
+          staging
+              .asTypedList(knownLen)
+              .setRange(got - chunk.length, got, chunk);
         } else {
           chunks!.add(chunk);
         }
@@ -405,9 +409,7 @@ Future<WholeTrackPrepareResult> _downloadIntoStore(
       if (got == 0) {
         return WholeTrackPrepareResult.fail(
           '空内容（0 字节）',
-          fail: const MemorySourceFailDetail(
-            MemorySourceFailKind.emptyContent,
-          ),
+          fail: const MemorySourceFailDetail(MemorySourceFailKind.emptyContent),
         );
       }
       if (staging == null) {

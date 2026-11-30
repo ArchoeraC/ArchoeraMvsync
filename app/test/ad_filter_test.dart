@@ -23,17 +23,9 @@ void main() {
 
   test('AdLyricProcessor：删除广告行，保留正文（强内置，无需开关）', () {
     final groups = [
+      LyricGroup(original: LyricLine(timeMs: 50, text: '资源来自某音乐站')),
       LyricGroup(
-        original: LyricLine(
-          timeMs: 50,
-          text: '资源来自某音乐站',
-        ),
-      ),
-      LyricGroup(
-        original: LyricLine(
-          timeMs: 100,
-          text: '获取更多无损音乐https://example.com/',
-        ),
+        original: LyricLine(timeMs: 100, text: '获取更多无损音乐https://example.com/'),
       ),
       LyricGroup(original: LyricLine(timeMs: 12340, text: '故事的小黄花')),
       LyricGroup(original: LyricLine(timeMs: 15000, text: '从出生那年就飘着')),
@@ -42,10 +34,7 @@ void main() {
       groups,
       const LyricProcessContext(),
     );
-    expect(
-      out.map((g) => g.original.text).toList(),
-      ['故事的小黄花', '从出生那年就飘着'],
-    );
+    expect(out.map((g) => g.original.text).toList(), ['故事的小黄花', '从出生那年就飘着']);
     // 时间戳/其余字段保留
     expect(out.first.original.timeMs, 12340);
   });

@@ -106,10 +106,9 @@ void main() {
     SearchService.debugSearchDbPathOverride = fixture.searchDb;
     SearchService.debugLibraryDbPathOverride = fixture.libraryDb;
     // 版本门禁生效后服务会尝试重建；这里让重建不可用，观察纯降级链路。
-    SearchService.instance.debugBuildExecutor = ({required bool full}) async => null;
-    appPrefsSnapshot = AppPrefs(
-      initialData: {enableLocalSearchIndexKey: true},
-    );
+    SearchService.instance.debugBuildExecutor = ({required bool full}) async =>
+        null;
+    appPrefsSnapshot = AppPrefs(initialData: {enableLocalSearchIndexKey: true});
 
     final hits = await SearchService.instance.search('晴天');
     expect(hits, isNotNull, reason: '索引不可用必须降级 LIKE，而不是返回 null / 抛错');
@@ -250,7 +249,10 @@ void _downgradeMetaVersion(String eraPath) {
 }
 
 int _readU32(List<int> bytes, int at) =>
-    bytes[at] | (bytes[at + 1] << 8) | (bytes[at + 2] << 16) | (bytes[at + 3] << 24);
+    bytes[at] |
+    (bytes[at + 1] << 8) |
+    (bytes[at + 2] << 16) |
+    (bytes[at + 3] << 24);
 
 int _readU64(List<int> bytes, int at) =>
     _readU32(bytes, at) | (_readU32(bytes, at + 4) << 32);

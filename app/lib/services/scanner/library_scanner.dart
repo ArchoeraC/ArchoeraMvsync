@@ -34,14 +34,14 @@ class ScanProgress {
   final String current;
 
   factory ScanProgress.fromJson(Map<String, dynamic> json) => ScanProgress(
-        scanning: json['scanning'] as bool? ?? true,
-        scanned: (json['scanned'] as num?)?.toInt() ?? 0,
-        total: (json['total'] as num?)?.toInt() ?? 0,
-        upserted: (json['upserted'] as num?)?.toInt() ?? 0,
-        errors: (json['errors'] as num?)?.toInt() ?? 0,
-        trained: (json['trained'] as num?)?.toInt() ?? 0,
-        current: json['current'] as String? ?? '',
-      );
+    scanning: json['scanning'] as bool? ?? true,
+    scanned: (json['scanned'] as num?)?.toInt() ?? 0,
+    total: (json['total'] as num?)?.toInt() ?? 0,
+    upserted: (json['upserted'] as num?)?.toInt() ?? 0,
+    errors: (json['errors'] as num?)?.toInt() ?? 0,
+    trained: (json['trained'] as num?)?.toInt() ?? 0,
+    current: json['current'] as String? ?? '',
+  );
 }
 
 /// 扫描结果（对齐 C# ScanResult JSON：type=done）。
@@ -65,14 +65,14 @@ class ScanResult {
   final int trained;
 
   factory ScanResult.fromJson(Map<String, dynamic> json) => ScanResult(
-        total: (json['total'] as num?)?.toInt() ?? 0,
-        scanned: (json['scanned'] as num?)?.toInt() ?? 0,
-        upserted: (json['upserted'] as num?)?.toInt() ?? 0,
-        deleted: (json['deleted'] as num?)?.toInt() ?? 0,
-        canceled: json['canceled'] as bool? ?? false,
-        errors: (json['errors'] as num?)?.toInt() ?? 0,
-        trained: (json['trained'] as num?)?.toInt() ?? 0,
-      );
+    total: (json['total'] as num?)?.toInt() ?? 0,
+    scanned: (json['scanned'] as num?)?.toInt() ?? 0,
+    upserted: (json['upserted'] as num?)?.toInt() ?? 0,
+    deleted: (json['deleted'] as num?)?.toInt() ?? 0,
+    canceled: json['canceled'] as bool? ?? false,
+    errors: (json['errors'] as num?)?.toInt() ?? 0,
+    trained: (json['trained'] as num?)?.toInt() ?? 0,
+  );
 
   @override
   String toString() =>
@@ -103,8 +103,9 @@ class LibraryScanner {
   LibraryScanner({String? soPath}) : _soPath = soPath {
     // 主 isolate 持有库句柄，供进度回调里释放 C# 分配的内存
     _lib = ScannerLibrary.load(soPath: soPath);
-    _progressCallable =
-        NativeCallable<Void Function(Pointer<Void>)>.listener(_handleProgress);
+    _progressCallable = NativeCallable<Void Function(Pointer<Void>)>.listener(
+      _handleProgress,
+    );
   }
 
   final String? _soPath;
@@ -149,7 +150,8 @@ class LibraryScanner {
 
     final resolvedDb = dbPath ?? defaultDbPath();
     final resolvedCover = coverDir ?? '${_dbDir(resolvedDb)}/cache/covers';
-    final resolvedQuarantine = quarantineDir ?? '${_dbDir(resolvedDb)}/quarantine';
+    final resolvedQuarantine =
+        quarantineDir ?? '${_dbDir(resolvedDb)}/quarantine';
 
     // 确保 DB 父目录存在（SqliteDirectWriter 只 Open 不建目录）
     File(resolvedDb).parent.createSync(recursive: true);

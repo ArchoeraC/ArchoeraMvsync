@@ -44,21 +44,18 @@ void main() {
 
     test('合法值返回，超范围返回 null', () {
       expect(
-        AppPrefs(
-          initialData: {sleepTimerCustomMinutesKey: 25},
-        ).sleepTimerCustomMinutes,
+        AppPrefs(initialData: {sleepTimerCustomMinutesKey: 25})
+            .sleepTimerCustomMinutes,
         25,
       );
       expect(
-        AppPrefs(
-          initialData: {sleepTimerCustomMinutesKey: 0},
-        ).sleepTimerCustomMinutes,
+        AppPrefs(initialData: {sleepTimerCustomMinutesKey: 0})
+            .sleepTimerCustomMinutes,
         isNull,
       );
       expect(
-        AppPrefs(
-          initialData: {sleepTimerCustomMinutesKey: 999},
-        ).sleepTimerCustomMinutes,
+        AppPrefs(initialData: {sleepTimerCustomMinutesKey: 999})
+            .sleepTimerCustomMinutes,
         isNull,
       );
     });

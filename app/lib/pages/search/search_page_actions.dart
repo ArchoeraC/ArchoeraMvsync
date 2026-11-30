@@ -43,9 +43,7 @@ extension _SearchPageActions on _SearchPageState {
   /// 避免连打把风控阈值刷得更高。
   void _retryFromError() {
     final cooling = _platform == 'all'
-        ? _aggActive.any(
-            (s) => _coolable(s) && _sourceCooldown.cooling(s),
-          )
+        ? _aggActive.any((s) => _coolable(s) && _sourceCooldown.cooling(s))
         : (_coolable(_platform) && _sourceCooldown.cooling(_platform));
     if (cooling) {
       _toast(context.l10n.searchWaitRetry);
@@ -68,14 +66,12 @@ extension _SearchPageActions on _SearchPageState {
     setState(() => _resolving = true);
     try {
       // 分P选择 / 身份补齐（注册表默认原样返回；B 站多P在这里弹窗）。
-      final prepared = await sourcePlatform(
-        track.source,
-      ).preparePlay(context, ref, track);
+      final prepared = await sourcePlatform(track.source)
+          .preparePlay(context, ref, track);
       if (!mounted || prepared == null) return;
       track = prepared;
-      final String? url = await sourcePlatform(
-        track.source,
-      ).resolvePlayUrl(ref, track, quality: 'hq');
+      final String? url = await sourcePlatform(track.source)
+          .resolvePlayUrl(ref, track, quality: 'hq');
       if (!mounted) return;
       if (url == null) {
         _toast(context.l10n.trackListNoPlayableSource);

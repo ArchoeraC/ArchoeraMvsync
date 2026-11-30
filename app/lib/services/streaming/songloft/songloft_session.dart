@@ -149,8 +149,7 @@ class SongloftSession {
 
   String get coverCacheDir => configCoverDir;
 
-  String get configCoverDir =>
-      '$songloftCoverCacheDir/${_cfg.id}';
+  String get configCoverDir => '$songloftCoverCacheDir/${_cfg.id}';
 
   /// 封面缓存文件路径（Go `getCover` 写入同一路径）。
   String coverPath(String kind, int id) => '$configCoverDir/$kind-$id.img';

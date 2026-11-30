@@ -199,7 +199,7 @@ pub const MAX_TWO_TYPOS_COUNT: usize = 50;
 关键：**截断发生在派生阶段**（`compute_derivations.rs:64-66 / 97-99 / 129-134`），
 以「已收集集合长度」为条件，在 FST 流式遍历中**按字典序**截断 → **确定性的**，不是随机采样。
 
-> 我们现在的 `DefaultMaxFuzzyVariants = 500`（`SearchQuery.cs:51`）是按**变体数**，
+> 我们现在的 `DefaultMaxFuzzyVariants = 500`（`SearchQuery.cs`）是按**变体数**，
 > 语义不同：`yu` 展开成 105 个拼音 term 时，我们没有任何「候选词太多就放弃」的闸门。
 > 这需要一个真正按「候选词数」计数的上限。
 

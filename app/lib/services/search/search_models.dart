@@ -209,12 +209,15 @@ class LocalSearchStatus {
   /// 诊断消息（error 态为失败原因；其余通常为空）。
   final String message;
 
-  static const LocalSearchStatus disabled =
-      LocalSearchStatus(LocalSearchState.disabled);
-  static const LocalSearchStatus ready =
-      LocalSearchStatus(LocalSearchState.ready);
-  static const LocalSearchStatus building =
-      LocalSearchStatus(LocalSearchState.building);
+  static const LocalSearchStatus disabled = LocalSearchStatus(
+    LocalSearchState.disabled,
+  );
+  static const LocalSearchStatus ready = LocalSearchStatus(
+    LocalSearchState.ready,
+  );
+  static const LocalSearchStatus building = LocalSearchStatus(
+    LocalSearchState.building,
+  );
 
   factory LocalSearchStatus.error(String message) =>
       LocalSearchStatus(LocalSearchState.error, message: message);

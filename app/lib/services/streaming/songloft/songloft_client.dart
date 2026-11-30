@@ -65,15 +65,20 @@ class SongloftClient {
       final name = raw['value']?.toString() ?? '';
       if (name.isEmpty) continue;
       final coverId = (raw['coverSongId'] as num?)?.toInt() ?? 0;
-      out.add(StreamingAlbum(
-        id: name,
-        name: name,
-        cover: _cover(s, 'song', coverId),
-        trackCount: (raw['count'] as num?)?.toInt(),
-      ));
+      out.add(
+        StreamingAlbum(
+          id: name,
+          name: name,
+          cover: _cover(s, 'song', coverId),
+          trackCount: (raw['count'] as num?)?.toInt(),
+        ),
+      );
     }
-    _prefetch(s, 'song',
-        out.map((a) => _coverIdFromPathOrUrl(a.cover)).whereType<int>());
+    _prefetch(
+      s,
+      'song',
+      out.map((a) => _coverIdFromPathOrUrl(a.cover)).whereType<int>(),
+    );
     return out;
   }
 
@@ -91,14 +96,19 @@ class SongloftClient {
       final name = raw['value']?.toString() ?? '';
       if (name.isEmpty) continue;
       final coverId = (raw['coverSongId'] as num?)?.toInt() ?? 0;
-      out.add(StreamingArtist(
-        id: name,
-        name: name,
-        avatar: _cover(s, 'song', coverId),
-      ));
+      out.add(
+        StreamingArtist(
+          id: name,
+          name: name,
+          avatar: _cover(s, 'song', coverId),
+        ),
+      );
     }
-    _prefetch(s, 'song',
-        out.map((a) => _coverIdFromPathOrUrl(a.avatar)).whereType<int>());
+    _prefetch(
+      s,
+      'song',
+      out.map((a) => _coverIdFromPathOrUrl(a.avatar)).whereType<int>(),
+    );
     return out;
   }
 
@@ -110,16 +120,21 @@ class SongloftClient {
     for (final raw in list.whereType<Map>()) {
       final id = (raw['id'] as num?)?.toInt() ?? 0;
       if (id <= 0) continue;
-      out.add(StreamingPlaylist(
-        id: '$id',
-        name: raw['name']?.toString() ?? '',
-        description: raw['description']?.toString(),
-        cover: _cover(s, 'playlist', id),
-        trackCount: (raw['song_count'] as num?)?.toInt(),
-      ));
+      out.add(
+        StreamingPlaylist(
+          id: '$id',
+          name: raw['name']?.toString() ?? '',
+          description: raw['description']?.toString(),
+          cover: _cover(s, 'playlist', id),
+          trackCount: (raw['song_count'] as num?)?.toInt(),
+        ),
+      );
     }
-    _prefetch(s, 'playlist',
-        out.map((p) => int.tryParse(p.id)).whereType<int>());
+    _prefetch(
+      s,
+      'playlist',
+      out.map((p) => int.tryParse(p.id)).whereType<int>(),
+    );
     return out;
   }
 
@@ -212,7 +227,9 @@ class SongloftClient {
     // 逐字歌词只认服务端自带（lxlyric）；客户端不主动抓取。
     final rich = _richLyric(lxlyric);
     return StreamingLyrics(
-      lrc: lyric.isNotEmpty ? lyric : (rich == null && lxlyric.isNotEmpty ? lxlyric : null),
+      lrc: lyric.isNotEmpty
+          ? lyric
+          : (rich == null && lxlyric.isNotEmpty ? lxlyric : null),
       wordByWord: rich?.content,
       wordFormat: rich?.format ?? 'lrc',
       translation: tlyric.isEmpty ? null : tlyric,
@@ -236,28 +253,32 @@ class SongloftClient {
       final album = item['album']?.toString() ?? '';
       final artist = item['artist']?.toString() ?? '';
       final duration = ((item['duration'] as num?)?.toDouble() ?? 0) * 1000;
-      out.add(Track(
-        id: '${config.id}:$songId',
-        title: title,
-        artists: [TrackArtist(name: artist)],
-        album: album.isEmpty ? null : TrackAlbum(name: album),
-        duration: duration.round(),
-        cover: _cover(s, 'song', songId),
-        fileSize: (item['file_size'] as num?)?.toInt(),
-        quality: TrackQuality(
-          sampleRate: (item['sample_rate'] as num?)?.toInt() ?? 0,
-          channels: 2,
-          bitRate: ((item['bit_rate'] as num?)?.toInt() ?? 0) * 1000,
-          codec: item['format']?.toString() ?? '',
+      out.add(
+        Track(
+          id: '${config.id}:$songId',
+          title: title,
+          artists: [TrackArtist(name: artist)],
+          album: album.isEmpty ? null : TrackAlbum(name: album),
+          duration: duration.round(),
+          cover: _cover(s, 'song', songId),
+          fileSize: (item['file_size'] as num?)?.toInt(),
+          quality: TrackQuality(
+            sampleRate: (item['sample_rate'] as num?)?.toInt() ?? 0,
+            channels: 2,
+            bitRate: ((item['bit_rate'] as num?)?.toInt() ?? 0) * 1000,
+            codec: item['format']?.toString() ?? '',
+          ),
+          source: 'streaming',
+          serverId: config.id,
+          originalId: '$songId',
         ),
-        source: 'streaming',
-        serverId: config.id,
-        originalId: '$songId',
-      ));
+      );
     }
-    _prefetch(s, 'song', out
-        .map((t) => int.tryParse(t.originalId ?? ''))
-        .whereType<int>());
+    _prefetch(
+      s,
+      'song',
+      out.map((t) => int.tryParse(t.originalId ?? '')).whereType<int>(),
+    );
     return out;
   }
 
@@ -306,8 +327,10 @@ String? detectStreamingLyricFormat(String raw) {
   final text = raw.trim();
   if (text.isEmpty) return null;
   // 新版 YRC：`[起始,时长](绝对起点,时长,标记)字`。
-  if (RegExp(r'^\[\d+,\d+\].*\(\d+,\d+,\d+\)', multiLine: true)
-      .hasMatch(text)) {
+  if (RegExp(
+    r'^\[\d+,\d+\].*\(\d+,\d+,\d+\)',
+    multiLine: true,
+  ).hasMatch(text)) {
     return 'yrc';
   }
   // YRC / KRC：`<偏移,时长>字`（KRC 可能是 `<偏移,时长,0>`）。

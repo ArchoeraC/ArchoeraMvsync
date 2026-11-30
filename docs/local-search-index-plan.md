@@ -487,8 +487,8 @@ indexer 现在是纯 `library.db → search.db` 变换器（除自身产物外**
 > 也是 Baloo 与现成引擎都缺的一环。
 
 **本期容错实现（P4 起，P5 收敛；查询层已整体下沉 C# 索引器）**：
-表达式编译与 CJK 变体在 `app/core/indexer/SearchQuery.cs`，多趟调度 / bm25 排序 /
-`docId → trackId` 映射在 `SearchSession.cs`（经 `indexer_query` 一次 FFI 调用返回结果）；
+表达式编译与 CJK 变体在 `app/core/indexer/SearchQuery*.cs`，多趟调度 / bm25 排序 /
+`docId → trackId` 映射在 `SearchSession*.cs`（经 `indexer_query` 一次 FFI 调用返回结果）；
 Dart 侧 `search_index.dart` 只是薄 FFI 客户端（组装请求 JSON、映射结果、累加诊断计数）。
 不引入索引侧词典 / 触发器，在**查询编译**侧做**分级（渐进多趟）**——逐趟递进、命中足够即短路：
 

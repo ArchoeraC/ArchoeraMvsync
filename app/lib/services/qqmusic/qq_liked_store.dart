@@ -63,14 +63,15 @@ class QqLikedStore extends ChangeNotifier {
   List<Track> get tracks => _tracks;
 
   /// 本机 QM 红心 songmid 集合（红心填充态判定用）。
-  Set<String> get midSet =>
-      {for (final t in _tracks) if (qqLikeKey(t).isNotEmpty) qqLikeKey(t)};
+  Set<String> get midSet => {
+    for (final t in _tracks)
+      if (qqLikeKey(t).isNotEmpty) qqLikeKey(t),
+  };
 
   bool containsMid(String mid) =>
       mid.isNotEmpty && _tracks.any((t) => qqLikeKey(t) == mid);
 
-  String get _filePath =>
-      '${_dirOverride ?? resolveDataDir()}/qq_liked.json';
+  String get _filePath => '${_dirOverride ?? resolveDataDir()}/qq_liked.json';
 
   Future<void> _load() async {
     _loading = true;
@@ -153,9 +154,7 @@ class QqLikedStore extends ChangeNotifier {
     await _loadFut;
     if (key.isEmpty) return;
     final before = _tracks.length;
-    _tracks = _tracks
-        .where((t) => qqLikeKey(t) != key && t.id != key)
-        .toList();
+    _tracks = _tracks.where((t) => qqLikeKey(t) != key && t.id != key).toList();
     if (_tracks.length == before) return;
     notifyListeners();
     _scheduleWrite();

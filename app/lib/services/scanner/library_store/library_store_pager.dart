@@ -86,10 +86,9 @@ mixin _LibraryStorePager on Notifier<LibraryState> {
       if (epoch != _pagerEpoch) return; // 期间又发生一次 reload：本次作废
       // 高亮 / 歌词片段：仅索引排行路径 + 查询非空时由 C# 装饰（不重跑排名）。
       final decorations = ranked != null && tracks.isNotEmpty
-          ? await SearchService.instance.decorate(
-              query,
-              [for (final track in tracks) track.id],
-            )
+          ? await SearchService.instance.decorate(query, [
+              for (final track in tracks) track.id,
+            ])
           : null;
       if (epoch != _pagerEpoch) return; // 装饰期间又发生一次 reload：本次作废
       final pages = <int, List<TrackRow>>{};
@@ -229,10 +228,9 @@ mixin _LibraryStorePager on Notifier<LibraryState> {
     if (active && rows != null && rows.isNotEmpty) {
       final pageRows = rows;
       decorations =
-          await SearchService.instance.decorate(
-            query,
-            [for (final row in pageRows) row.id],
-          ) ??
+          await SearchService.instance.decorate(query, [
+            for (final row in pageRows) row.id,
+          ]) ??
           SearchDecorations.empty;
     }
     if (_inFlight[page] == epoch) _inFlight.remove(page);

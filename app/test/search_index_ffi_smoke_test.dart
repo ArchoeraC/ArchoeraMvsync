@@ -91,13 +91,13 @@ void main() {
       onProgress: nullptr.cast<Void>(),
     );
     expect(code, 0, reason: 'era_index_run 应返回 0，实际: $resultText');
-    final result =
-        IndexerRunResult.fromJson(jsonDecode(resultText) as Map<String, dynamic>);
+    final result = IndexerRunResult.fromJson(
+      jsonDecode(resultText) as Map<String, dynamic>,
+    );
     expect(result.indexed, 1);
     expect(result.generation, 7);
     // T3.13：生产路径只写 EraStore，不再生成 v7 的 search.db。
-    expect(File(searchDb).existsSync(), isFalse,
-        reason: '生产索引路径不应写 search.db');
+    expect(File(searchDb).existsSync(), isFalse, reason: '生产索引路径不应写 search.db');
     final eraCurrent = File(
       '${File(searchDb).parent.path}${Platform.pathSeparator}search.era'
       '${Platform.pathSeparator}CURRENT',
@@ -108,8 +108,11 @@ void main() {
     final index = SearchIndex.open(searchDb, lib: lib);
     expect(index, isNotNull);
     addTearDown(index!.close);
-    expect(index.available, isTrue,
-        reason: 'EraStore 就绪后 available 必须为 true（不能再看 search.db）');
+    expect(
+      index.available,
+      isTrue,
+      reason: 'EraStore 就绪后 available 必须为 true（不能再看 search.db）',
+    );
 
     // 中文子串（歌词 / 标题）。
     final cn = index.search('中国');
@@ -260,7 +263,10 @@ void main() {
     expect(index.search('kyuukurarin').map((h) => h.trackId), contains('t1'));
 
     // 纯中文曲目没有读音列 → 不会被罗马字查询误命中
-    expect(index.search('kurarin').map((h) => h.trackId), isNot(contains('t2')));
+    expect(
+      index.search('kurarin').map((h) => h.trackId),
+      isNot(contains('t2')),
+    );
   }, skip: skip);
 
   test('limit 生效：多命中按 limit 裁剪', () async {
@@ -276,10 +282,11 @@ void main() {
     expect(index.search(query, limit: 2).length, 2);
     expect(index.search(query, limit: 10).length, 3);
     // 顺序仍须按相关度（此处三首同分，只断言集合完整）。
-    expect(
-      index.search(query, limit: 10).map((h) => h.trackId).toSet(),
-      {'t1', 't2', 't3'},
-    );
+    expect(index.search(query, limit: 10).map((h) => h.trackId).toSet(), {
+      't1',
+      't2',
+      't3',
+    });
   }, skip: skip);
 
   test('T0 双语 .lrc：英文译文可被英文查询命中、罗马音命中音译行', () async {
@@ -302,13 +309,25 @@ void main() {
     db.execute('CREATE TABLE _scanner_meta (generation INTEGER)');
     db.execute('INSERT INTO _scanner_meta (generation) VALUES (1)');
     // 同时间戳 3 行：原文 / 英文译文 / 罗马音（**原始文本**，保时间轴）。
-    const raw = '[00:01.00]你好世界\n[00:01.00]hello world\n[00:01.00]ni hao shi jie\n';
+    const raw =
+        '[00:01.00]你好世界\n[00:01.00]hello world\n[00:01.00]ni hao shi jie\n';
     db.execute(
       'INSERT INTO tracks (id, path, title, artists, album, lyrics, file_mtime, '
       'lyrics_lrc, lrc_mtime, lrc_size, lrc_checked) '
       'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-      ['tL', '${tmp.path}/dual.mp3', '中文歌', '[]', null, null, 1,
-       raw, 100, raw.length, 1],
+      [
+        'tL',
+        '${tmp.path}/dual.mp3',
+        '中文歌',
+        '[]',
+        null,
+        null,
+        1,
+        raw,
+        100,
+        raw.length,
+        1,
+      ],
     );
     db.close();
 
@@ -372,10 +391,11 @@ void main() {
     expect(root['total'], 3);
     expect(root['next'], isNull);
     // title(3) > artist(2) > album(1)。
-    expect(
-      (root['items'] as List).map((e) => (e as Map)['trackId']).toList(),
-      ['f1', 'f2', 'f3'],
-    );
+    expect((root['items'] as List).map((e) => (e as Map)['trackId']).toList(), [
+      'f1',
+      'f2',
+      'f3',
+    ]);
 
     // 空结果 vs 失败：无关查询是真实空列表（Dart 不回退 LIKE）。
     final (emptyCode, emptyText) = lib.fallbackSearch(
@@ -416,7 +436,10 @@ void main() {
         id,
         '${tmp.path}/decorate.mp3',
         '晴天',
-        jsonEncode([{'name': 'A'}, {'name': 'B'}]),
+        jsonEncode([
+          {'name': 'A'},
+          {'name': 'B'},
+        ]),
         jsonEncode({'name': '专辑'}),
         '今天晴天适合听歌',
         1,
@@ -439,7 +462,8 @@ void main() {
     final highlight = (root['highlights'] as Map)[id] as List;
     expect(
       highlight.any(
-        (r) => (r as Map)['field'] == 'title' && r['start'] == 0 && r['end'] == 2,
+        (r) =>
+            (r as Map)['field'] == 'title' && r['start'] == 0 && r['end'] == 2,
       ),
       isTrue,
     );
@@ -459,35 +483,50 @@ void main() {
     final artist = jsonDecode(artistText) as Map<String, dynamic>;
     expect(
       ((artist['highlights'] as Map)[id] as List).any(
-        (r) => (r as Map)['field'] == 'artist' && r['start'] == 4 && r['end'] == 5,
+        (r) =>
+            (r as Map)['field'] == 'artist' && r['start'] == 4 && r['end'] == 5,
       ),
       isTrue,
     );
 
     // 非法 / 超限 / 库缺失。
     expect(
-      lib.decorateSearch(
-        libraryDb,
-        jsonEncode({'api': 2, 'query': '晴天', 'trackIds': ['f1']}),
-      ).$1,
+      lib
+          .decorateSearch(
+            libraryDb,
+            jsonEncode({
+              'api': 2,
+              'query': '晴天',
+              'trackIds': ['f1'],
+            }),
+          )
+          .$1,
       1,
     );
     expect(
-      lib.decorateSearch(
-        libraryDb,
-        jsonEncode({
-          'api': 2,
-          'query': '晴天',
-          'trackIds': List.filled(301, id),
-        }),
-      ).$1,
+      lib
+          .decorateSearch(
+            libraryDb,
+            jsonEncode({
+              'api': 2,
+              'query': '晴天',
+              'trackIds': List.filled(301, id),
+            }),
+          )
+          .$1,
       1,
     );
     expect(
-      lib.decorateSearch(
-        '${tmp.path}/missing.db',
-        jsonEncode({'api': 2, 'query': '晴天', 'trackIds': [id]}),
-      ).$1,
+      lib
+          .decorateSearch(
+            '${tmp.path}/missing.db',
+            jsonEncode({
+              'api': 2,
+              'query': '晴天',
+              'trackIds': [id],
+            }),
+          )
+          .$1,
       2,
     );
   }, skip: skip);

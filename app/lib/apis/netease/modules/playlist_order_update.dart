@@ -10,5 +10,9 @@ import '../core/types.dart';
 
 NeteaseModule nmPlaylistOrderUpdate = (query, request) {
   final data = <String, dynamic>{'ids': query['ids']};
-  return request('/api/playlist/order/update', data, nmCreateOption(query, 'weapi'));
+  return request(
+    '/api/playlist/order/update',
+    data,
+    nmCreateOption(query, 'weapi'),
+  );
 };

@@ -44,13 +44,19 @@ void main() {
     expect(mid, greaterThan(1), reason: '进场应从下方滑入（尚未归位）');
 
     await tester.pumpAndSettle();
-    expect(tester.getTopLeft(find.byKey(key)).dy, moreOrLessEquals(0, epsilon: 0.5));
+    expect(
+      tester.getTopLeft(find.byKey(key)).dy,
+      moreOrLessEquals(0, epsilon: 0.5),
+    );
   });
 
   testWidgets('关闭：向下滑出，动画结束后卸载', (tester) async {
     await tester.pumpWidget(host(visible: true));
     await tester.pumpAndSettle();
-    expect(tester.getTopLeft(find.byKey(key)).dy, moreOrLessEquals(0, epsilon: 0.5));
+    expect(
+      tester.getTopLeft(find.byKey(key)).dy,
+      moreOrLessEquals(0, epsilon: 0.5),
+    );
 
     await tester.pumpWidget(host(visible: false));
     await tester.pump(const Duration(milliseconds: 200));

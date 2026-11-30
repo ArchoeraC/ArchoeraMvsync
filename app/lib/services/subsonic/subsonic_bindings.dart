@@ -20,62 +20,70 @@ import '../native_library_registry.dart' as ffi_registry;
 
 typedef SubsonicCreateNative = IntPtr Function(Pointer<Utf8> configJson);
 typedef SubsonicCreateDart = int Function(Pointer<Utf8> configJson);
-typedef SubsonicPollEventNative =
-    Int32 Function(IntPtr handle, Pointer<Uint8> buf, Int32 bufLen);
-typedef SubsonicPollEventDart =
-    int Function(int handle, Pointer<Uint8> buf, int bufLen);
+typedef SubsonicPollEventNative = Int32 Function(
+  IntPtr handle,
+  Pointer<Uint8> buf,
+  Int32 bufLen,
+);
+typedef SubsonicPollEventDart = int Function(
+  int handle,
+  Pointer<Uint8> buf,
+  int bufLen,
+);
 typedef SubsonicDestroyNative = Void Function(IntPtr handle);
 typedef SubsonicDestroyDart = void Function(int handle);
-typedef SubsonicEncryptNative =
-    Int32 Function(
-      IntPtr handle,
-      Pointer<Utf8> plain,
-      Pointer<Uint8> buf,
-      Int32 bufLen,
-    );
-typedef SubsonicEncryptDart =
-    int Function(
-      int handle,
-      Pointer<Utf8> plain,
-      Pointer<Uint8> buf,
-      int bufLen,
-    );
-typedef SubsonicDecryptNative =
-    Int32 Function(
-      IntPtr handle,
-      Pointer<Utf8> cipher,
-      Pointer<Uint8> buf,
-      Int32 bufLen,
-    );
-typedef SubsonicDecryptDart =
-    int Function(
-      int handle,
-      Pointer<Utf8> cipher,
-      Pointer<Uint8> buf,
-      int bufLen,
-    );
-typedef SubsonicShredFilesNative =
-    Int32 Function(
-      IntPtr handle,
-      Pointer<Utf8> reqJson,
-      Pointer<Uint8> buf,
-      Int32 bufLen,
-    );
-typedef SubsonicShredFilesDart =
-    int Function(
-      int handle,
-      Pointer<Utf8> reqJson,
-      Pointer<Uint8> buf,
-      int bufLen,
-    );
-typedef SubsonicSetCredentialsNative =
-    Int32 Function(IntPtr handle, Pointer<Utf8> json);
-typedef SubsonicSetCredentialsDart =
-    int Function(int handle, Pointer<Utf8> json);
-typedef SubsonicSetLogSinkNative =
-    Void Function(Pointer<NativeFunction<LogWriteNative>> fn, Int32 minLevel);
+typedef SubsonicEncryptNative = Int32 Function(
+  IntPtr handle,
+  Pointer<Utf8> plain,
+  Pointer<Uint8> buf,
+  Int32 bufLen,
+);
+typedef SubsonicEncryptDart = int Function(
+  int handle,
+  Pointer<Utf8> plain,
+  Pointer<Uint8> buf,
+  int bufLen,
+);
+typedef SubsonicDecryptNative = Int32 Function(
+  IntPtr handle,
+  Pointer<Utf8> cipher,
+  Pointer<Uint8> buf,
+  Int32 bufLen,
+);
+typedef SubsonicDecryptDart = int Function(
+  int handle,
+  Pointer<Utf8> cipher,
+  Pointer<Uint8> buf,
+  int bufLen,
+);
+typedef SubsonicShredFilesNative = Int32 Function(
+  IntPtr handle,
+  Pointer<Utf8> reqJson,
+  Pointer<Uint8> buf,
+  Int32 bufLen,
+);
+typedef SubsonicShredFilesDart = int Function(
+  int handle,
+  Pointer<Utf8> reqJson,
+  Pointer<Uint8> buf,
+  int bufLen,
+);
+typedef SubsonicSetCredentialsNative = Int32 Function(
+  IntPtr handle,
+  Pointer<Utf8> json,
+);
+typedef SubsonicSetCredentialsDart = int Function(
+  int handle,
+  Pointer<Utf8> json,
+);
+typedef SubsonicSetLogSinkNative = Void Function(
+  Pointer<NativeFunction<LogWriteNative>> fn,
+  Int32 minLevel,
+);
 typedef SubsonicSetLogSinkDart = void Function(
-    Pointer<NativeFunction<LogWriteNative>> fn, int minLevel);
+  Pointer<NativeFunction<LogWriteNative>> fn,
+  int minLevel,
+);
 
 /// Subsonic 服务端库句柄：持有 DynamicLibrary + 各函数指针，防止 GC 回收库。
 class SubsonicBindings {

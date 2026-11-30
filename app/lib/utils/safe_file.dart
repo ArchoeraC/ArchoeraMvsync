@@ -35,7 +35,11 @@ import 'dart:typed_data';
 /// 未注入（桥接缺失 / 非桌面 / 单测）时退回下方纯 Dart 实现，语义不变。
 abstract class SafeFileBackend {
   /// 读取普通文件字节（原生 open(2)）；非普通文件 / 超限 / 不存在 / 失败返回 null。
-  Uint8List? readBytes(String path, {required int maxBytes, required bool allowSymlink});
+  Uint8List? readBytes(
+    String path, {
+    required int maxBytes,
+    required bool allowSymlink,
+  });
 
   /// 原子写（同目录临时名 + rename）；返回是否成功。目录须已存在。
   bool writeAtomic(String path, List<int> bytes);
@@ -58,7 +62,9 @@ class SafeFile {
     if (path.isEmpty) return false;
     if (path.startsWith('/')) return true;
     if (path.startsWith('\\\\')) return true; // Windows UNC
-    if (path.length >= 3 && path[1] == ':' && (path[2] == '\\' || path[2] == '/')) {
+    if (path.length >= 3 &&
+        path[1] == ':' &&
+        (path[2] == '\\' || path[2] == '/')) {
       final c = path.codeUnitAt(0);
       return (c >= 0x41 && c <= 0x5A) || (c >= 0x61 && c <= 0x7A);
     }
@@ -85,7 +91,11 @@ class SafeFile {
     if (b != null && _isAbsolutePath(path)) {
       // 原生后端权威：失败即 null（不回退 Dart，以免重新引入 TOCTOU）。
       try {
-        return b.readBytes(path, maxBytes: maxBytes, allowSymlink: allowSymlink);
+        return b.readBytes(
+          path,
+          maxBytes: maxBytes,
+          allowSymlink: allowSymlink,
+        );
       } catch (_) {
         return null;
       }
@@ -109,7 +119,11 @@ class SafeFile {
     int maxBytes = defaultMaxBytes,
     bool allowSymlink = true,
   }) {
-    final bytes = readBytes(path, maxBytes: maxBytes, allowSymlink: allowSymlink);
+    final bytes = readBytes(
+      path,
+      maxBytes: maxBytes,
+      allowSymlink: allowSymlink,
+    );
     if (bytes == null) return null;
     try {
       return utf8.decode(bytes);
@@ -140,8 +154,10 @@ class SafeFile {
       final name = target.uri.pathSegments.isEmpty
           ? 'safe'
           : target.uri.pathSegments.last; // 跨平台取文件名（不依赖路径分隔符样式）
-      tmp = File('${dir.path}${Platform.pathSeparator}'
-          '$name.tmp.${_rng.nextInt(1 << 32).toRadixString(16)}');
+      tmp = File(
+        '${dir.path}${Platform.pathSeparator}'
+        '$name.tmp.${_rng.nextInt(1 << 32).toRadixString(16)}',
+      );
       final raf = tmp.openSync(mode: FileMode.writeOnly);
       try {
         raf.writeFromSync(bytes);

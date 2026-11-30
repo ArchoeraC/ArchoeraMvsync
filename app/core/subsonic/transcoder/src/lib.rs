@@ -38,7 +38,11 @@ static LOG_MIN_LEVEL: AtomicUsize = AtomicUsize::new(1); // INFO
 /// eprintln!。幂等；可在转码前后调用。
 #[no_mangle]
 pub extern "C" fn archoera_transcoder_set_log_sink(fn_ptr: *const c_void, min_level: c_int) {
-    let lvl = if min_level < 0 { 0usize } else { min_level as usize };
+    let lvl = if min_level < 0 {
+        0usize
+    } else {
+        min_level as usize
+    };
     LOG_MIN_LEVEL.store(lvl.min(4), Ordering::Release);
     LOG_SINK.store(fn_ptr as usize, Ordering::Release);
 }
@@ -61,7 +65,10 @@ fn log_emit(level: i32, args: std::fmt::Arguments<'_>) {
     let raw = LOG_SINK.load(Ordering::Acquire);
     if raw != 0 {
         let sink: LogSink = unsafe { std::mem::transmute(raw) };
-        if let (Ok(tag), Ok(msg)) = (CString::new("transcoder"), CString::new(format!("{}", args))) {
+        if let (Ok(tag), Ok(msg)) = (
+            CString::new("transcoder"),
+            CString::new(format!("{}", args)),
+        ) {
             unsafe { sink(level, tag.as_ptr(), msg.as_ptr()) };
             return;
         }
@@ -108,7 +115,14 @@ pub extern "C" fn archoera_transcode_mp3(
         }
     };
 
-    match transcode_to_file(&input, &output, bitrate, max_sample_rate, channels, skip_seconds) {
+    match transcode_to_file(
+        &input,
+        &output,
+        bitrate,
+        max_sample_rate,
+        channels,
+        skip_seconds,
+    ) {
         Ok(()) => 0,
         Err(e) => {
             tlog_error!("转码失败: {:#}", e);
@@ -147,7 +161,11 @@ fn transcode_to_file(
             1 | 2 => Some(channels as u16),
             _ => None,
         },
-        skip_seconds: if skip_seconds > 0 { skip_seconds as u32 } else { 0 },
+        skip_seconds: if skip_seconds > 0 {
+            skip_seconds as u32
+        } else {
+            0
+        },
     };
 
     let file = File::create(&params.output)
@@ -169,7 +187,12 @@ fn transcode(args: &Params, out: &mut impl Write) -> Result<()> {
     }
 
     let mut format = symphonia::default::get_probe()
-        .probe(&hint, mss, FormatOptions::default(), MetadataOptions::default())
+        .probe(
+            &hint,
+            mss,
+            FormatOptions::default(),
+            MetadataOptions::default(),
+        )
         .map_err(|e| anyhow!("探测容器失败: {}", e))?;
 
     let track = format
@@ -199,10 +222,14 @@ fn transcode(args: &Params, out: &mut impl Write) -> Result<()> {
     let out_sample_rate = in_sample_rate.min(args.max_sample_rate);
     let out_channels = args.channels.unwrap_or(in_channels.min(2));
 
-    let mut builder = mp3lame_encoder::Builder::new()
-        .ok_or_else(|| anyhow!("无法分配 LAME 编码器"))?;
-    builder.set_sample_rate(out_sample_rate).map_err(|e| anyhow!("设置采样率失败: {:?}", e))?;
-    builder.set_num_channels(out_channels as u8).map_err(|e| anyhow!("设置声道数失败: {:?}", e))?;
+    let mut builder =
+        mp3lame_encoder::Builder::new().ok_or_else(|| anyhow!("无法分配 LAME 编码器"))?;
+    builder
+        .set_sample_rate(out_sample_rate)
+        .map_err(|e| anyhow!("设置采样率失败: {:?}", e))?;
+    builder
+        .set_num_channels(out_channels as u8)
+        .map_err(|e| anyhow!("设置声道数失败: {:?}", e))?;
     let bitrate = match args.bitrate {
         8 => mp3lame_encoder::Bitrate::Kbps8,
         16 => mp3lame_encoder::Bitrate::Kbps16,
@@ -222,10 +249,15 @@ fn transcode(args: &Params, out: &mut impl Write) -> Result<()> {
         320 => mp3lame_encoder::Bitrate::Kbps320,
         _ => return Err(anyhow!("不支持的比特率: {}", args.bitrate)),
     };
-    builder.set_brate(bitrate).map_err(|e| anyhow!("设置比特率失败: {:?}", e))?;
-    builder.set_quality(mp3lame_encoder::Quality::NearBest)
+    builder
+        .set_brate(bitrate)
+        .map_err(|e| anyhow!("设置比特率失败: {:?}", e))?;
+    builder
+        .set_quality(mp3lame_encoder::Quality::NearBest)
         .map_err(|e| anyhow!("设置质量失败: {:?}", e))?;
-    let mut lame = builder.build().map_err(|e| anyhow!("构建 LAME 编码器失败: {:?}", e))?;
+    let mut lame = builder
+        .build()
+        .map_err(|e| anyhow!("构建 LAME 编码器失败: {:?}", e))?;
 
     // 处理降采样：简单线性抽取（仅当输入 > 目标）
     let resample_ratio = if out_sample_rate < in_sample_rate {

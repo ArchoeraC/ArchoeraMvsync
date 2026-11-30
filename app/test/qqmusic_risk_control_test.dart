@@ -294,12 +294,14 @@ void main() {
       var current = 0;
       final futures = <Future<void>>[];
       for (var i = 0; i < kQmMaxInFlight * 2; i++) {
-        futures.add(qmPaced(() async {
-          current++;
-          if (current > peak) peak = current;
-          await Future<void>.delayed(const Duration(milliseconds: 20));
-          current--;
-        }));
+        futures.add(
+          qmPaced(() async {
+            current++;
+            if (current > peak) peak = current;
+            await Future<void>.delayed(const Duration(milliseconds: 20));
+            current--;
+          }),
+        );
       }
       await Future.wait(futures);
       expect(peak, kQmMaxInFlight);
@@ -336,8 +338,13 @@ void main() {
 
       await expectLater(
         qmCall('comment', const {'id': '1'}),
-        throwsA(isA<QmRequestException>()
-            .having((e) => e.kind, 'kind', QmErrorKind.risk)),
+        throwsA(
+          isA<QmRequestException>().having(
+            (e) => e.kind,
+            'kind',
+            QmErrorKind.risk,
+          ),
+        ),
       );
       expect(networkCalls, 0, reason: '冷却期不得发请求');
     });
@@ -352,7 +359,10 @@ void main() {
           'code': 0,
           'music.search.SearchCgiService': {
             'code': 2001,
-            'data': {'meta': {'sum': 0}, 'body': <String, Object>{}},
+            'data': {
+              'meta': {'sum': 0},
+              'body': <String, Object>{},
+            },
           },
         };
       };

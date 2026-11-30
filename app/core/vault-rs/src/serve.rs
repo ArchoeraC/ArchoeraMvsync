@@ -74,7 +74,8 @@ impl LineReader {
                 return Err(ReadErr::Io);
             }
             let mut tmp = [0u8; 4096];
-            let n = unsafe { libc::read(self.fd, tmp.as_mut_ptr() as *mut libc::c_void, tmp.len()) };
+            let n =
+                unsafe { libc::read(self.fd, tmp.as_mut_ptr() as *mut libc::c_void, tmp.len()) };
             if n < 0 {
                 return Err(ReadErr::Io);
             }

@@ -94,7 +94,9 @@ class ScannerLibrary {
     'scanner_free',
   );
   late final _SetOptionsDart _setOptions = _lib
-      .lookupFunction<_SetOptionsNative, _SetOptionsDart>('scanner_set_options');
+      .lookupFunction<_SetOptionsNative, _SetOptionsDart>(
+        'scanner_set_options',
+      );
 
   /// 下发扫描选项（进程内全局，对后续 [scanBlocking] 生效）。
   ///
@@ -192,32 +194,30 @@ class ScannerLibrary {
   void free(Pointer<Void> ptr) => _free(ptr);
 }
 
-typedef _ScanNative =
-    Int32 Function(
-      Pointer<Utf8> dirsJson,
-      Pointer<Utf8> dbPath,
-      Pointer<Utf8> coverDir,
-      Pointer<Utf8> quarantineDir,
-      Int32 incremental,
-      Int32 batch,
-      Int32 maxParallelism,
-      Pointer<Void> onProgress,
-      Pointer<Pointer<Utf8>> outResult,
-      Pointer<Int32> outLen,
-    );
-typedef _ScanDart =
-    int Function(
-      Pointer<Utf8>,
-      Pointer<Utf8>,
-      Pointer<Utf8>,
-      Pointer<Utf8>,
-      int,
-      int,
-      int,
-      Pointer<Void>,
-      Pointer<Pointer<Utf8>>,
-      Pointer<Int32>,
-    );
+typedef _ScanNative = Int32 Function(
+  Pointer<Utf8> dirsJson,
+  Pointer<Utf8> dbPath,
+  Pointer<Utf8> coverDir,
+  Pointer<Utf8> quarantineDir,
+  Int32 incremental,
+  Int32 batch,
+  Int32 maxParallelism,
+  Pointer<Void> onProgress,
+  Pointer<Pointer<Utf8>> outResult,
+  Pointer<Int32> outLen,
+);
+typedef _ScanDart = int Function(
+  Pointer<Utf8>,
+  Pointer<Utf8>,
+  Pointer<Utf8>,
+  Pointer<Utf8>,
+  int,
+  int,
+  int,
+  Pointer<Void>,
+  Pointer<Pointer<Utf8>>,
+  Pointer<Int32>,
+);
 
 typedef _CancelNative = Int32 Function();
 typedef _CancelDart = int Function();
@@ -228,7 +228,11 @@ typedef _FreeDart = void Function(Pointer<Void>);
 typedef _SetOptionsNative = Int32 Function(Pointer<Utf8> optionsJson);
 typedef _SetOptionsDart = int Function(Pointer<Utf8>);
 
-typedef _SetLogSinkNative =
-    Void Function(Pointer<NativeFunction<LogWriteNative>> fn, Int32 minLevel);
+typedef _SetLogSinkNative = Void Function(
+  Pointer<NativeFunction<LogWriteNative>> fn,
+  Int32 minLevel,
+);
 typedef _SetLogSinkDart = void Function(
-    Pointer<NativeFunction<LogWriteNative>> fn, int minLevel);
+  Pointer<NativeFunction<LogWriteNative>> fn,
+  int minLevel,
+);

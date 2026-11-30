@@ -20,14 +20,19 @@ typedef SongloftOpenNative = IntPtr Function(Pointer<Utf8> configJson);
 typedef SongloftOpenDart = int Function(Pointer<Utf8> configJson);
 typedef SongloftCloseNative = Void Function(IntPtr handle);
 typedef SongloftCloseDart = void Function(int handle);
-typedef SongloftCallNative =
-    Int32 Function(IntPtr handle, Pointer<Utf8> requestJson);
-typedef SongloftCallDart =
-    int Function(int handle, Pointer<Utf8> requestJson);
-typedef SongloftTakeEventNative =
-    Pointer<Utf8> Function(IntPtr handle, Pointer<Int32> outLen);
-typedef SongloftTakeEventDart =
-    Pointer<Utf8> Function(int handle, Pointer<Int32> outLen);
+typedef SongloftCallNative = Int32 Function(
+  IntPtr handle,
+  Pointer<Utf8> requestJson,
+);
+typedef SongloftCallDart = int Function(int handle, Pointer<Utf8> requestJson);
+typedef SongloftTakeEventNative = Pointer<Utf8> Function(
+  IntPtr handle,
+  Pointer<Int32> outLen,
+);
+typedef SongloftTakeEventDart = Pointer<Utf8> Function(
+  int handle,
+  Pointer<Int32> outLen,
+);
 typedef SongloftFreeNative = Void Function(Pointer<Utf8> ptr);
 typedef SongloftFreeDart = void Function(Pointer<Utf8> ptr);
 

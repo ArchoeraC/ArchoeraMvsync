@@ -13,5 +13,9 @@ NeteaseModule nmSongDownloadUrl = (query, request) {
     'id': query['id'],
     'level': query['level'] ?? 'exhigh',
   };
-  return request('/api/song/enhance/download/url/v1', data, nmCreateOption(query));
+  return request(
+    '/api/song/enhance/download/url/v1',
+    data,
+    nmCreateOption(query),
+  );
 };

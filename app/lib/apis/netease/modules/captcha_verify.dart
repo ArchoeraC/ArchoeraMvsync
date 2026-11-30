@@ -14,5 +14,9 @@ NeteaseModule nmCaptchaVerify = (query, request) {
     'cellphone': query['phone'],
     'captcha': query['captcha'],
   };
-  return request('/api/sms/captcha/verify', data, nmCreateOption(query, 'weapi'));
+  return request(
+    '/api/sms/captcha/verify',
+    data,
+    nmCreateOption(query, 'weapi'),
+  );
 };

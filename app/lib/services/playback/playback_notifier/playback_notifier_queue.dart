@@ -86,6 +86,31 @@ mixin _PlaybackNotifierQueue on _PlaybackNotifierBase {
     );
   }
 
+  /// 歌曲磁盘缓存：命中返回本地路径；未命中后台落盘并返回原 URL。
+  ///
+  /// 纯内存播放（不落盘）优先：开启时不读也不写歌曲磁盘缓存——否则与
+  /// 「不落盘」语义冲突（缓存读命中会走本地文件、未命中会后台落盘）。
+  String _cachedUrlOrScheduleStore(String url, Track track, String quality) {
+    final prefs = ref.read(appPrefsProvider);
+    final platform = sourcePlatform(track.source);
+    if (prefs.engineMemoryPlay ||
+        !prefs.songCacheEnabled ||
+        url.isEmpty ||
+        !platform.songCacheable) {
+      return url;
+    }
+    final id = platform.songCacheId(track);
+    final key = SongCache.shared.cacheKeyFor(track.source, id, quality);
+    final cached = SongCache.shared.lookup(key);
+    if (cached != null) return cached;
+    unawaited(
+      SongCache.shared
+          .storeAsync(key, url, referer: platform.songCacheReferer)
+          .then((_) => SongCache.shared.trim(prefs.songCacheLimitMiB)),
+    );
+    return url;
+  }
+
   Future<bool> _playTrackMeta(
     String url,
     Track track, {
@@ -94,28 +119,7 @@ mixin _PlaybackNotifierQueue on _PlaybackNotifierBase {
   }) async {
     final q = quality ?? state.quality;
     try {
-      var playUrl = url;
-      final prefs = ref.read(appPrefsProvider);
-      final platform = sourcePlatform(track.source);
-      // 纯内存播放（不落盘）优先：开启时不读也不写歌曲磁盘缓存——否则与
-      // 「不落盘」语义冲突（缓存读命中会走本地文件、未命中会后台落盘）。
-      if (!prefs.engineMemoryPlay &&
-          prefs.songCacheEnabled &&
-          url.isNotEmpty &&
-          platform.songCacheable) {
-        final id = platform.songCacheId(track);
-        final key = SongCache.shared.cacheKeyFor(track.source, id, q);
-        final cached = SongCache.shared.lookup(key);
-        if (cached != null) {
-          playUrl = cached;
-        } else {
-          unawaited(
-            SongCache.shared
-                .storeAsync(key, url, referer: platform.songCacheReferer)
-                .then((_) => SongCache.shared.trim(prefs.songCacheLimitMiB)),
-          );
-        }
-      }
+      final playUrl = _cachedUrlOrScheduleStore(url, track, q);
       // 正常开新歌/换歌：允许新曲目重新拥有完整的运行期源恢复次数。
       _sourceRecoveryAttempts = 0;
       await load(
@@ -135,28 +139,32 @@ mixin _PlaybackNotifierQueue on _PlaybackNotifierBase {
     }
   }
 
-  Future<void> _playCurrent() async {
+  /// Fuck DJ Mode：跳过当前连续的 DJ 曲目；整轮全为 DJ 时放弃并记日志。
+  void _skipDjTracksIfNeeded() {
     final djPrefs = ref.read(appPrefsProvider);
-    if (djPrefs.fuckDjMode) {
-      var guard = 0;
-      final len = state.queue.length;
-      while (guard < len) {
-        final cur = state.currentQueueTrack;
-        if (cur == null ||
-            !shouldSkipDjTrack(
-              cur,
-              enhanced: djPrefs.djEnhanced,
-              custom: djPrefs.djCustomKeywords,
-            )) {
-          break;
-        }
-        _advanceNext();
-        guard++;
+    if (!djPrefs.fuckDjMode) return;
+    var guard = 0;
+    final len = state.queue.length;
+    while (guard < len) {
+      final cur = state.currentQueueTrack;
+      if (cur == null ||
+          !shouldSkipDjTrack(
+            cur,
+            enhanced: djPrefs.djEnhanced,
+            custom: djPrefs.djCustomKeywords,
+          )) {
+        break;
       }
-      if (guard >= len) {
-        _log('Fuck DJ Mode：队列全为 DJ 曲目，跳过逻辑放弃');
-      }
+      _advanceNext();
+      guard++;
     }
+    if (guard >= len) {
+      _log('Fuck DJ Mode：队列全为 DJ 曲目，跳过逻辑放弃');
+    }
+  }
+
+  Future<void> _playCurrent() async {
+    _skipDjTracksIfNeeded();
     final q = state.queue;
     final idx = state.queueIndex;
     if (idx < 0 || idx >= q.length) return;
@@ -191,9 +199,8 @@ mixin _PlaybackNotifierQueue on _PlaybackNotifierBase {
   }) async {
     // 平台差异（如 BL 的无音轨 / 仅预览）统一由源注册表给出文案，UI 不分支。
     final detail =
-        sourcePlatform(
-          track.source,
-        ).playbackErrorText(ref.read(l10nProvider), error) ??
+        sourcePlatform(track.source)
+            .playbackErrorText(ref.read(l10nProvider), error) ??
         reason;
     _log('播放失败: ${track.title}（$detail）');
     if (await _tryFallbackSource(track)) return;
@@ -238,21 +245,28 @@ mixin _PlaybackNotifierQueue on _PlaybackNotifierBase {
       final url = await _resolveSource(cand, quality: state.quality);
       if (url == null || url.isEmpty) continue;
       _log('自动换源: ${track.title} → ${cand.source} 版本（${cand.title}）');
-      final q = List.of(state.queue);
-      if (state.queueIndex < 0 || state.queueIndex >= q.length) return false;
-      final oldKey = _trackKey(q[state.queueIndex]);
-      final newKey = _trackKey(cand);
-      q[state.queueIndex] = cand;
-      if (state.shuffle) {
-        for (var i = 0; i < _shuffleHistory.length; i++) {
-          if (_shuffleHistory[i] == oldKey) _shuffleHistory[i] = newKey;
-        }
-      }
-      state = state.copyWith(queue: q);
+      if (!_replaceCurrentWithFallback(cand)) return false;
       final ok = await _playTrackMeta(url, cand);
       return ok;
     }
     return false;
+  }
+
+  /// 把当前队列位置的曲目替换为换源候选（随机历史同步改写键）。
+  /// 队列下标失效时返回 false。
+  bool _replaceCurrentWithFallback(Track cand) {
+    final q = List.of(state.queue);
+    if (state.queueIndex < 0 || state.queueIndex >= q.length) return false;
+    final oldKey = _trackKey(q[state.queueIndex]);
+    final newKey = _trackKey(cand);
+    q[state.queueIndex] = cand;
+    if (state.shuffle) {
+      for (var i = 0; i < _shuffleHistory.length; i++) {
+        if (_shuffleHistory[i] == oldKey) _shuffleHistory[i] = newKey;
+      }
+    }
+    state = state.copyWith(queue: q);
+    return true;
   }
 
   static String _trackContentKey(Track track) {
@@ -365,15 +379,9 @@ mixin _PlaybackNotifierQueue on _PlaybackNotifierBase {
     if (q.isEmpty) return;
     if (state.shuffle) {
       // 随机模式：优先回到本轮的上一首随机曲目；历史为空时按原顺序兜底。
-      while (_shuffleHistory.isNotEmpty) {
-        final key = _shuffleHistory.removeLast();
-        final idx = _indexOfKey(q, key);
-        if (idx < 0) continue;
-        final cur = state.currentQueueTrack;
-        final curKey = cur == null ? null : _trackKey(cur);
-        _shuffleBag.remove(key);
-        if (curKey != null && curKey != key) _shuffleBag.add(curKey);
-        state = state.copyWith(queueIndex: idx);
+      final prev = _takePreviousShuffleIndex();
+      if (prev != null) {
+        state = state.copyWith(queueIndex: prev);
         await _playCurrent();
         return;
       }
@@ -381,6 +389,23 @@ mixin _PlaybackNotifierQueue on _PlaybackNotifierBase {
     final idx = state.queueIndex > 0 ? state.queueIndex - 1 : q.length - 1;
     state = state.copyWith(queueIndex: idx);
     await _playCurrent();
+  }
+
+  /// 随机模式「上一首」的目标下标：弹出一条有效历史（同步完成袋/历史改写）；
+  /// 历史为空或全部已失效时返回 null。
+  int? _takePreviousShuffleIndex() {
+    final q = state.queue;
+    while (_shuffleHistory.isNotEmpty) {
+      final key = _shuffleHistory.removeLast();
+      final idx = _indexOfKey(q, key);
+      if (idx < 0) continue;
+      final cur = state.currentQueueTrack;
+      final curKey = cur == null ? null : _trackKey(cur);
+      _shuffleBag.remove(key);
+      if (curKey != null && curKey != key) _shuffleBag.add(curKey);
+      return idx;
+    }
+    return null;
   }
 
   Future<void> playNext() async {
@@ -451,11 +476,7 @@ mixin _PlaybackNotifierQueue on _PlaybackNotifierBase {
     if (index < 0 || index >= q.length) return;
     final isCurrent = index == state.queueIndex;
     final removed = q.removeAt(index);
-    if (state.shuffle) {
-      final key = _trackKey(removed);
-      _shuffleBag.remove(key);
-      _shuffleHistory.removeWhere((k) => k == key);
-    }
+    if (state.shuffle) _forgetShuffleKey(_trackKey(removed));
     if (isCurrent) {
       if (q.isEmpty) {
         _resetShuffleState();
@@ -474,13 +495,24 @@ mixin _PlaybackNotifierQueue on _PlaybackNotifierBase {
     state = state.copyWith(queue: q, queueIndex: qi);
   }
 
+  /// 从随机待播袋与随机历史中移除一个曲目键（队列删除时调用）。
+  void _forgetShuffleKey(String key) {
+    _shuffleBag.remove(key);
+    _shuffleHistory.removeWhere((k) => k == key);
+  }
+
+  /// 空队列时建立「单曲队列」并把下标置 0（不触发播放）。
+  void _initQueueWithTrack(Track track) {
+    _resetShuffleState();
+    final q = List.of(state.queue)..add(track);
+    state = state.copyWith(queue: q, queueIndex: 0);
+  }
+
   int insertToQueue(Track track) {
     final q = List.of(state.queue);
     final qi = state.queueIndex;
     if (q.isEmpty) {
-      _resetShuffleState();
-      q.add(track);
-      state = state.copyWith(queue: q, queueIndex: 0);
+      _initQueueWithTrack(track);
       return 0;
     }
     final existing = _indexOfTrack(q, track);
@@ -500,9 +532,7 @@ mixin _PlaybackNotifierQueue on _PlaybackNotifierBase {
   int appendToQueue(Track track) {
     final q = List.of(state.queue);
     if (q.isEmpty) {
-      _resetShuffleState();
-      q.add(track);
-      state = state.copyWith(queue: q, queueIndex: 0);
+      _initQueueWithTrack(track);
       return 0;
     }
     final existing = _indexOfTrack(q, track);
@@ -555,28 +585,14 @@ mixin _PlaybackNotifierQueue on _PlaybackNotifierBase {
     final q = state.queue;
     if (q.isEmpty) return;
     if (state.repeatMode == 'one') {
-      final idx = state.queueIndex;
-      if (idx < 0 || idx >= q.length) return;
-      final track = q[idx];
-      final url = await _resolveSource(track, quality: state.quality);
-      if (url == null || url.isEmpty) {
-        _log('单曲循环无法解析播放源: ${track.title}');
-        await _handleTrackFailure(track, '单曲循环无可用播放源');
-        return;
-      }
-      _log('单曲循环: ${track.title}');
-      final ok = await _playTrackMeta(url, track);
-      if (!ok) await _handleTrackFailure(track, '单曲循环播放失败');
+      await _replayCurrentForRepeatOne(q);
       return;
     }
     // 随机播放：队列顺序不变，下一首从待播袋随机跳转；顺序播放（'off'）
     // 在本轮随机完队列后同样自动暂停，列表循环则自动开启下一轮。
     if (state.shuffle) {
       if (state.repeatMode == 'off' && _shuffleCycleExhausted()) {
-        state = state.copyWith(playing: false, buffering: false);
-        _log('随机播放：本轮已随机播完队列，自动暂停');
-        unawaited(_stopEngine());
-        toast(ref.read(l10nProvider).queueFinished, type: ToastType.info);
+        _pauseAtQueueEnd('随机播放：本轮已随机播完队列，自动暂停');
         return;
       }
       await playNext();
@@ -586,13 +602,34 @@ mixin _PlaybackNotifierQueue on _PlaybackNotifierBase {
     // 此刻引擎已到 EOF 并自行退出，主动收尾销毁会话；之后按播放键走
     // 「无引擎」续播路径，从头重放本曲（与睡眠定时收尾同款处理）。
     if (isSequentialQueueEnd(state.repeatMode, state.queueIndex, q.length)) {
-      state = state.copyWith(playing: false, buffering: false);
-      _log('顺序播放：已到队列末尾，自动暂停');
-      unawaited(_stopEngine());
-      // 明确提示用户「已播完」（顺序播放不会静默地停在队尾）。
-      toast(ref.read(l10nProvider).queueFinished, type: ToastType.info);
+      _pauseAtQueueEnd('顺序播放：已到队列末尾，自动暂停');
       return;
     }
     await playNext();
+  }
+
+  /// 单曲循环：重新解析当前曲并从头播放（失败走跳过/换源路径）。
+  Future<void> _replayCurrentForRepeatOne(List<Track> q) async {
+    final idx = state.queueIndex;
+    if (idx < 0 || idx >= q.length) return;
+    final track = q[idx];
+    final url = await _resolveSource(track, quality: state.quality);
+    if (url == null || url.isEmpty) {
+      _log('单曲循环无法解析播放源: ${track.title}');
+      await _handleTrackFailure(track, '单曲循环无可用播放源');
+      return;
+    }
+    _log('单曲循环: ${track.title}');
+    final ok = await _playTrackMeta(url, track);
+    if (!ok) await _handleTrackFailure(track, '单曲循环播放失败');
+  }
+
+  /// 队列播完即暂停：置暂停态、停引擎并提示（随机本轮播完 / 顺序到队尾共用）。
+  void _pauseAtQueueEnd(String logLine) {
+    state = state.copyWith(playing: false, buffering: false);
+    _log(logLine);
+    unawaited(_stopEngine());
+    // 明确提示用户「已播完」（顺序播放不会静默地停在队尾）。
+    toast(ref.read(l10nProvider).queueFinished, type: ToastType.info);
   }
 }

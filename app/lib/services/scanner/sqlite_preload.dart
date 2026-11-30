@@ -62,9 +62,11 @@ void preloadBundledSqlite({String? path}) {
     return DynamicLibrary.open('libc.so.6');
   }
 
-  final dlopen = libdl().lookupFunction<
-      Pointer<Void> Function(Pointer<Utf8>, Int32),
-      Pointer<Void> Function(Pointer<Utf8>, int)>('dlopen');
+  final dlopen = libdl()
+      .lookupFunction<
+        Pointer<Void> Function(Pointer<Utf8>, Int32),
+        Pointer<Void> Function(Pointer<Utf8>, int)
+      >('dlopen');
   NativeIntegrity.verifyOrThrow(resolved);
   final cstr = resolved.toNativeUtf8();
   try {

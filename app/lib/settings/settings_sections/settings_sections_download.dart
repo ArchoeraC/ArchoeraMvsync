@@ -167,9 +167,10 @@ class _DownloadSectionState extends ConsumerState<DownloadSection> {
               label: _downloadSpeedDraft != null && _downloadSpeedDraft! <= 0
                   ? l10n.settingsSpeedUnlimitedLabel
                   : l10n.settingsSpeedMbps(
-                      speed: ((_downloadSpeedDraft ??
-                              prefs.downloadSpeedLimit / (1024 * 1024)))
-                          .toStringAsFixed(1),
+                      speed:
+                          ((_downloadSpeedDraft ??
+                                  prefs.downloadSpeedLimit / (1024 * 1024)))
+                              .toStringAsFixed(1),
                     ),
               width: 160,
               onChanged: (v) => setState(() => _downloadSpeedDraft = v),
@@ -200,9 +201,10 @@ class _DownloadSectionState extends ConsumerState<DownloadSection> {
               max: 500,
               divisions: 49,
               label: l10n.settingsDownloadHistoryCount(
-                count: (_downloadHistoryLimitDraft ??
-                        prefs.downloadHistoryLimit.toDouble())
-                    .round(),
+                count:
+                    (_downloadHistoryLimitDraft ??
+                            prefs.downloadHistoryLimit.toDouble())
+                        .round(),
               ),
               width: 160,
               onChanged: (v) => setState(() => _downloadHistoryLimitDraft = v),

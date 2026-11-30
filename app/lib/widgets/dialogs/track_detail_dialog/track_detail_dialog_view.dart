@@ -23,11 +23,7 @@ class _TrackDetailBody extends ConsumerWidget {
     final maxQuality = maxAsync == null
         ? null
         : ref.watch(maxAsync).maybeWhen(data: (v) => v, orElse: () => null);
-    final qualityLabel = platform.qualityLabel(
-      l10n,
-      t,
-      maxQuality: maxQuality,
-    );
+    final qualityLabel = platform.qualityLabel(l10n, t, maxQuality: maxQuality);
     final q = t.quality;
     final fileSize = t.fileSize ?? platform.estimatedFileSize(t);
     final localPath = t.localPath;

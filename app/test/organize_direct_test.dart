@@ -92,7 +92,9 @@ void main() {
 
     final c = ProviderContainer();
     addTearDown(c.dispose);
-    c.read(scrapeControllerProvider.notifier).startOrganize(
+    c
+        .read(scrapeControllerProvider.notifier)
+        .startOrganize(
           dirs: [src],
           dbPath: '${tmp.path}/state.db',
           targetDir: out,

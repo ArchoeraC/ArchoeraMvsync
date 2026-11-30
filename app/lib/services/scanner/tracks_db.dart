@@ -166,24 +166,20 @@ class TracksDb {
     final sql = hasQuery
         ? 'SELECT COUNT(*) AS c FROM tracks WHERE $_searchWhere'
         : 'SELECT COUNT(*) AS c FROM tracks';
-    final res = hasQuery
-        ? _db.select(sql, ['%$query%'])
-        : _db.select(sql);
+    final res = hasQuery ? _db.select(sql, ['%$query%']) : _db.select(sql);
     return res.first['c'] as int? ?? 0;
   }
 
   /// 分页查询曲目（按标题排序），支持可选关键字过滤。
-  List<TrackRow> listTracks({
-    int limit = 200,
-    int offset = 0,
-    String? query,
-  }) {
+  List<TrackRow> listTracks({int limit = 200, int offset = 0, String? query}) {
     final hasQuery = query != null && query.isNotEmpty;
     final sql = hasQuery
         ? 'SELECT $_trackColumns FROM tracks WHERE $_searchWhere '
-            'ORDER BY title LIMIT ?2 OFFSET ?3'
+              'ORDER BY title LIMIT ?2 OFFSET ?3'
         : 'SELECT $_trackColumns FROM tracks ORDER BY title LIMIT ?1 OFFSET ?2';
-    final params = hasQuery ? <Object?>['%$query%', limit, offset] : <Object?>[limit, offset];
+    final params = hasQuery
+        ? <Object?>['%$query%', limit, offset]
+        : <Object?>[limit, offset];
     return _db.select(sql, params).map(TrackRow.fromRow).toList();
   }
 
@@ -208,7 +204,10 @@ class TracksDb {
         byId[track.id] = track;
       }
     }
-    return [for (final id in ids) if (byId[id] != null) byId[id]!];
+    return [
+      for (final id in ids)
+        if (byId[id] != null) byId[id]!,
+    ];
   }
 
   /// 返回 [ids] 中在 tracks 表里**实际存在**的子集（保持输入顺序）。
@@ -230,7 +229,10 @@ class TracksDb {
         existing.add(row['id'] as String);
       }
     }
-    return [for (final id in ids) if (existing.contains(id)) id];
+    return [
+      for (final id in ids)
+        if (existing.contains(id)) id,
+    ];
   }
 
   /// 全量曲目（**不含 lyrics**，供「播放全部」建队列一次性取全）。
@@ -279,15 +281,19 @@ class TracksDb {
   }
 
   /// 按路径查单曲（watcher/播放定位用，不含 lyrics）。
-  TrackRow? trackByPath(String path) {    final rows =
-        _db.select('SELECT $_trackColumns FROM tracks WHERE path = ?', [path]);
+  TrackRow? trackByPath(String path) {
+    final rows = _db.select(
+      'SELECT $_trackColumns FROM tracks WHERE path = ?',
+      [path],
+    );
     return rows.isEmpty ? null : TrackRow.fromRow(rows.first);
   }
 
   /// 按 id 查单曲（不含 lyrics）。
   TrackRow? trackById(String id) {
-    final rows =
-        _db.select('SELECT $_trackColumns FROM tracks WHERE id = ?', [id]);
+    final rows = _db.select('SELECT $_trackColumns FROM tracks WHERE id = ?', [
+      id,
+    ]);
     return rows.isEmpty ? null : TrackRow.fromRow(rows.first);
   }
 
@@ -318,7 +324,9 @@ class TracksDb {
   }
 
   String? lyricsById(String id) {
-    final rows = _db.select('SELECT $_lyricsExpr FROM tracks WHERE id = ?', [id]);
+    final rows = _db.select('SELECT $_lyricsExpr FROM tracks WHERE id = ?', [
+      id,
+    ]);
     return rows.isEmpty ? null : rows.first['lyrics'] as String?;
   }
 
@@ -349,7 +357,9 @@ class TracksDb {
 
   /// 按路径懒查内嵌歌词。
   String? lyricsByPath(String path) {
-    final rows = _db.select('SELECT $_lyricsExpr FROM tracks WHERE path = ?', [path]);
+    final rows = _db.select('SELECT $_lyricsExpr FROM tracks WHERE path = ?', [
+      path,
+    ]);
     return rows.isEmpty ? null : rows.first['lyrics'] as String?;
   }
 

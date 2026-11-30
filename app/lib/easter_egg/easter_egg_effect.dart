@@ -25,11 +25,7 @@ class EasterEggContext {
 /// 抛出的异常由 [runEasterEgg] 统一兜底，不会弄崩应用。
 /// [weight] 是抽中权重（相对比例，见 [pickEasterEgg]）；必须为正整数。
 class EasterEggEffect {
-  const EasterEggEffect({
-    required this.id,
-    required this.run,
-    this.weight = 1,
-  });
+  const EasterEggEffect({required this.id, required this.run, this.weight = 1});
 
   /// 稳定且唯一的标识（仅用于日志 / 自省，不参与显示）。
   final String id;

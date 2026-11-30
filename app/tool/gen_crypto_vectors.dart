@@ -50,7 +50,13 @@ const _kgAesCases = <(String, String)>[
 ];
 
 const _kgSignKeyCases = <(String, String, int, int, String)>[
-  ('8744b6eacb2ae3bf1a987886609aae5b7557c3d0', '1234567890', 0, 3116, kg.kgLiteKeySalt),
+  (
+    '8744b6eacb2ae3bf1a987886609aae5b7557c3d0',
+    '1234567890',
+    0,
+    3116,
+    kg.kgLiteKeySalt,
+  ),
   ('e5c2a1b7f6d3e4f5a6b7c8d9e0f1a2b3', '999888777', 2919, 3116, kg.kgKeySalt),
   ('abc', 'mid-001', 100, 3116, kg.kgLiteKeySalt),
 ];
@@ -139,7 +145,10 @@ String _r(String s) => s.replaceAll('\\', '\\\\').replaceAll('"', '\\"');
 String _signatureCaseRust((Map<String, String>, String, String) c) {
   final (params, data, salt) = c;
   final entries = params.entries
-      .map((e) => '        params.insert("${_r(e.key)}".into(), "${_r(e.value)}".into());')
+      .map(
+        (e) =>
+            '        params.insert("${_r(e.key)}".into(), "${_r(e.value)}".into());',
+      )
       .join('\n');
   return '''
     {
@@ -157,7 +166,9 @@ String generate() {
   b.writeln('// §10 MVP0 对拍单测：Kugou/Netease 签名 Rust ↔ Dart 字节级一致');
   b.writeln('//');
   b.writeln('// 本文件由 app/tool/gen_crypto_vectors.dart 自动生成，请勿手改！');
-  b.writeln('// 重新生成：dart run tool/gen_crypto_vectors.dart > tests/crypto_roundtrip.rs');
+  b.writeln(
+    '// 重新生成：dart run tool/gen_crypto_vectors.dart > tests/crypto_roundtrip.rs',
+  );
   b.writeln('// ============================================================');
   b.writeln('');
 
@@ -189,12 +200,16 @@ String generate() {
   b.writeln('');
 
   // ── kg_aes_encrypt_base64 ──
-  b.writeln('    /// kg_aes_encrypt_base64：AES-128-CBC + PKCS7，key/iv 派生自 md5(secretKey)');
+  b.writeln(
+    '    /// kg_aes_encrypt_base64：AES-128-CBC + PKCS7，key/iv 派生自 md5(secretKey)',
+  );
   b.writeln('    #[test]');
   b.writeln('    fn test_kg_aes_encrypt_base64() {');
   for (final (plain, sk) in _kgAesCases) {
     final out = kg.kgAesEncryptBase64(plain, sk);
-    b.writeln('        assert_eq!(kugou::kg_aes_encrypt_base64("${_r(plain)}", "$sk"), "$out");');
+    b.writeln(
+      '        assert_eq!(kugou::kg_aes_encrypt_base64("${_r(plain)}", "$sk"), "$out");',
+    );
   }
   b.writeln('    }');
   b.writeln('');
@@ -205,9 +220,13 @@ String generate() {
   b.writeln('    fn test_kg_aes_roundtrip() {');
   for (final (plain, sk) in _kgAesCases) {
     final cipher = kg.kgAesEncryptBase64(plain, sk);
-    b.writeln('        let cipher = kugou::kg_aes_encrypt_base64("${_r(plain)}", "$sk");');
+    b.writeln(
+      '        let cipher = kugou::kg_aes_encrypt_base64("${_r(plain)}", "$sk");',
+    );
     b.writeln('        assert_eq!(cipher, "$cipher");');
-    b.writeln('        assert_eq!(kugou::kg_aes_decrypt_string(&cipher, "$sk").unwrap(), "${_r(plain)}");');
+    b.writeln(
+      '        assert_eq!(kugou::kg_aes_decrypt_string(&cipher, "$sk").unwrap(), "${_r(plain)}");',
+    );
   }
   b.writeln('    }');
   b.writeln('');
@@ -228,7 +247,9 @@ String generate() {
   b.writeln('    fn test_kg_sign_key() {');
   for (final (hash, mid, uid, appid, salt) in _kgSignKeyCases) {
     final out = kg.kgSignKey(hash, mid, uid, appid, salt: salt);
-    b.writeln('        assert_eq!(kugou::kg_sign_key("${_r(hash)}", "$mid", $uid, $appid, "$salt"), "$out");');
+    b.writeln(
+      '        assert_eq!(kugou::kg_sign_key("${_r(hash)}", "$mid", $uid, $appid, "$salt"), "$out");',
+    );
   }
   b.writeln('    }');
   b.writeln('');
@@ -239,7 +260,9 @@ String generate() {
   b.writeln('    fn test_kg_rsa_raw_encrypt_hex() {');
   for (final plain in _kgRsaRawCases) {
     final out = kg.kgRsaRawEncryptHex(plain, pem: kg.kgLitePublicKeyPem);
-    b.writeln('        assert_eq!(kugou::kg_rsa_raw_encrypt_hex("${_r(plain)}", kugou::KG_LITE_PUBLIC_KEY_PEM), "$out");');
+    b.writeln(
+      '        assert_eq!(kugou::kg_rsa_raw_encrypt_hex("${_r(plain)}", kugou::KG_LITE_PUBLIC_KEY_PEM), "$out");',
+    );
   }
   b.writeln('    }');
   b.writeln('');
@@ -250,10 +273,16 @@ String generate() {
   b.writeln('    #[test]');
   b.writeln('    fn test_kg_rsa_pkcs1_structure() {');
   b.writeln('        let plain = r#"{"aes":"a1b2c3","uid":0,"token":""}"#;');
-  b.writeln('        let a = kugou::kg_rsa_pkcs1_encrypt_hex(plain, kugou::KG_LITE_PUBLIC_KEY_PEM);');
-  b.writeln('        let b = kugou::kg_rsa_pkcs1_encrypt_hex(plain, kugou::KG_LITE_PUBLIC_KEY_PEM);');
+  b.writeln(
+    '        let a = kugou::kg_rsa_pkcs1_encrypt_hex(plain, kugou::KG_LITE_PUBLIC_KEY_PEM);',
+  );
+  b.writeln(
+    '        let b = kugou::kg_rsa_pkcs1_encrypt_hex(plain, kugou::KG_LITE_PUBLIC_KEY_PEM);',
+  );
   b.writeln('        assert_eq!(a.len(), 256, "RSA PKCS1 输出应为 256 位 hex");');
-  b.writeln('        assert!(hex::decode(&a).is_ok(), "RSA PKCS1 输出应为合法 hex");');
+  b.writeln(
+    '        assert!(hex::decode(&a).is_ok(), "RSA PKCS1 输出应为合法 hex");',
+  );
   b.writeln('        assert_ne!(a, b, "PKCS1v1.5 随机填充：两次加密应不同");');
   b.writeln('    }');
   b.writeln('}');
@@ -270,7 +299,9 @@ String generate() {
   b.writeln('    fn test_nm_aes_cbc_base64() {');
   for (final (text, key) in _nmAesCases) {
     final out = nm.nmAesCbcBase64(text, key);
-    b.writeln('        assert_eq!(netease::nm_aes_cbc_base64("${_r(text)}", "$key"), "$out");');
+    b.writeln(
+      '        assert_eq!(netease::nm_aes_cbc_base64("${_r(text)}", "$key"), "$out");',
+    );
   }
   b.writeln('    }');
   b.writeln('');
@@ -281,13 +312,17 @@ String generate() {
   b.writeln('    fn test_nm_rsa_encrypt() {');
   for (final plain in _nmRsaCases) {
     final out = nm.nmRsaEncrypt(plain);
-    b.writeln('        assert_eq!(netease::nm_rsa_encrypt("${_r(plain)}"), "$out");');
+    b.writeln(
+      '        assert_eq!(netease::nm_rsa_encrypt("${_r(plain)}"), "$out");',
+    );
   }
   b.writeln('    }');
   b.writeln('');
 
   // ── weapi_encrypt_with_secret ──
-  b.writeln('    /// weapi_encrypt_with_secret：固定 secretKey 时 params/encSecKey 与 Dart 逐字符一致');
+  b.writeln(
+    '    /// weapi_encrypt_with_secret：固定 secretKey 时 params/encSecKey 与 Dart 逐字符一致',
+  );
   b.writeln('    #[test]');
   b.writeln('    fn test_weapi_encrypt_with_secret() {');
   for (final (obj, sk) in _weapiCases) {
@@ -295,9 +330,15 @@ String generate() {
     final first = nm.nmAesCbcBase64(text, nmPresetKey);
     final params = nm.nmAesCbcBase64(first, sk);
     final encSecKey = nm.nmRsaEncrypt(sk.split('').reversed.join());
-    final jsonObj = obj.entries.map((e) => '"${e.key}": ${e.value is String ? '"${e.value}"' : e.value}').join(', ');
+    final jsonObj = obj.entries
+        .map(
+          (e) => '"${e.key}": ${e.value is String ? '"${e.value}"' : e.value}',
+        )
+        .join(', ');
     b.writeln('        let obj = serde_json::json!({$jsonObj});');
-    b.writeln('        let (params, enc_sec_key) = netease::weapi_encrypt_with_secret(&obj, "$sk");');
+    b.writeln(
+      '        let (params, enc_sec_key) = netease::weapi_encrypt_with_secret(&obj, "$sk");',
+    );
     b.writeln('        assert_eq!(params, "$params");');
     b.writeln('        assert_eq!(enc_sec_key, "$encSecKey");');
   }

@@ -13,5 +13,9 @@ NeteaseModule nmSearchMultimatch = (query, request) {
     'type': query['type'] ?? 1,
     's': query['keywords'] ?? '',
   };
-  return request('/api/search/suggest/multimatch', data, nmCreateOption(query, 'weapi'));
+  return request(
+    '/api/search/suggest/multimatch',
+    data,
+    nmCreateOption(query, 'weapi'),
+  );
 };

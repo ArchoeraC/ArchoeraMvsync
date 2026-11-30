@@ -10,5 +10,9 @@ import '../core/types.dart';
 
 NeteaseModule nmSearchSuggestPc = (query, request) {
   final data = <String, dynamic>{'keyword': query['keyword'] ?? ''};
-  return request('/api/search/pc/suggest/keyword/get', data, nmCreateOption(query));
+  return request(
+    '/api/search/pc/suggest/keyword/get',
+    data,
+    nmCreateOption(query),
+  );
 };
