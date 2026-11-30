@@ -62,20 +62,31 @@ Map<String, dynamic> _row(
   int? root,
   int? parent,
   List<Map<String, dynamic>> replies = const [],
+  int level = 6,
+  Map<String, dynamic>? emote,
+  List<Map<String, dynamic>> pictures = const [],
+  int? rcount,
+  int? count,
 }) => {
   'rpid': rpid,
   'ctime': 1700000000,
   'like': like,
   'action': action,
-  'rcount': replies.length,
+  'rcount': rcount ?? replies.length,
+  'count': ?count,
   'root': root,
   'parent': parent,
   'member': {
     'mid': mid,
     'uname': uname,
     'avatar': '//i0.hdslb.com/avatar.jpg',
+    'level_info': {'current_level': level},
   },
-  'content': {'message': '好听 &amp; 循环中'},
+  'content': {
+    'message': '好听 &amp; 循环中',
+    'emote': ?emote,
+    if (pictures.isNotEmpty) 'pictures': pictures,
+  },
   'reply_control': {'location': 'IP属地：浙江'},
   'replies': replies,
 };
@@ -284,6 +295,53 @@ void main() {
       expect(top.replies.single.liked, isTrue);
       expect(top.text, '好听 & 循环中');
       expect(top.location, '浙江');
+    });
+
+    test('解析等级 / 内联表情 / 配图，回复数缺 rcount 时用 count', () async {
+      final row = _row(
+        920,
+        level: 5,
+        emote: {
+          '[doge]': {'url': '//i0.hdslb.com/doge.png'},
+        },
+        pictures: [
+          {
+            'img_src': 'https://i0.hdslb.com/p.jpg',
+            'img_width': 640,
+            'img_height': 480,
+          },
+          {'img_src': '//i0.hdslb.com/q.jpg'},
+          {'img_src': ''},
+        ],
+      )
+        ..remove('rcount')
+        ..['count'] = 7;
+      final request = _FakeRequest(
+        response: {
+          'code': 0,
+          'data': {
+            'replies': [row],
+            'cursor': {'is_end': true, 'all_count': 1},
+          },
+        },
+      );
+
+      final page = await bilibiliVideoComments(
+        request,
+        aid: '1',
+        hot: false,
+      );
+
+      final c = page.list.single;
+      expect(c.level, 5);
+      expect(c.emotes.single.placeholder, '[doge]');
+      expect(c.emotes.single.url, 'https://i0.hdslb.com/doge.png');
+      expect(c.images.length, 2);
+      expect(c.images.first.url, 'https://i0.hdslb.com/p.jpg');
+      expect(c.images.first.width, 640);
+      expect(c.images.first.height, 480);
+      expect(c.images.last.width, 0);
+      expect(c.replyTotal, 7);
     });
   });
 

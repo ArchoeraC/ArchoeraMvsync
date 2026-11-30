@@ -758,6 +758,12 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get commentNotFoundOrDeleted => '評論不存在或已被刪除';
+
+  @override
+  String get commentPermissionDenied => '沒有權限操作該評論';
+
+  @override
   String commentNotFound({required Object platform}) {
     return '未找到该歌曲的$platform评论';
   }
@@ -811,6 +817,11 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get commentTitle => '歌曲评论';
+
+  @override
+  String commentTotal({required int count}) {
+    return '共 $count 則評論';
+  }
 
   @override
   String get commentTooFrequent => '評論太頻繁，請稍後再試。';
@@ -4234,6 +4245,16 @@ class AppLocalizationsZh extends AppLocalizations {
   String get bilibiliLoginRequired => '请先登录BL';
 
   @override
+  String bilibiliFavLoadingProgress({required int count}) {
+    return '正在載入收藏影片（已取得 $count 則）';
+  }
+
+  @override
+  String bilibiliFavSkipped({required int count}) {
+    return '$count 則影片已失效或被過濾';
+  }
+
+  @override
   String get bilibiliVerificationRequired => 'BL要求验证，请先在官网完成';
 
   @override
@@ -7081,6 +7102,12 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   }
 
   @override
+  String get commentNotFoundOrDeleted => '评论不存在或已被删除';
+
+  @override
+  String get commentPermissionDenied => '没有权限操作该评论';
+
+  @override
   String commentNotFound({required Object platform}) {
     return '未找到该歌曲的$platform评论';
   }
@@ -7134,6 +7161,11 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
 
   @override
   String get commentTitle => '歌曲评论';
+
+  @override
+  String commentTotal({required int count}) {
+    return '共 $count 条评论';
+  }
 
   @override
   String get commentTooFrequent => '评论太频繁，请稍后再试。';
@@ -10557,6 +10589,16 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String get bilibiliLoginRequired => '请先登录BL';
 
   @override
+  String bilibiliFavLoadingProgress({required int count}) {
+    return '正在加载收藏视频（已获取 $count 条）';
+  }
+
+  @override
+  String bilibiliFavSkipped({required int count}) {
+    return '$count 个视频已失效或被过滤';
+  }
+
+  @override
   String get bilibiliVerificationRequired => 'BL要求验证，请先在官网完成';
 
   @override
@@ -13404,6 +13446,12 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   }
 
   @override
+  String get commentNotFoundOrDeleted => '留言不存在或已刪除';
+
+  @override
+  String get commentPermissionDenied => '沒有權限操作該留言';
+
+  @override
   String commentNotFound({required Object platform}) {
     return '未找到該歌曲的$platform留言';
   }
@@ -13457,6 +13505,11 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get commentTitle => '歌曲留言';
+
+  @override
+  String commentTotal({required int count}) {
+    return '共 $count 則留言';
+  }
 
   @override
   String get commentTooFrequent => '留言太頻繁，請稍後再試。';
@@ -16878,6 +16931,16 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get bilibiliLoginRequired => '請先登入BL';
+
+  @override
+  String bilibiliFavLoadingProgress({required int count}) {
+    return '正在載入收藏影片（已取得 $count 則）';
+  }
+
+  @override
+  String bilibiliFavSkipped({required int count}) {
+    return '$count 則影片已失效或被過濾';
+  }
 
   @override
   String get bilibiliVerificationRequired => 'BL要求驗證，請先在官網完成';

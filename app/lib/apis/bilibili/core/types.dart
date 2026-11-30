@@ -75,6 +75,27 @@ class BilibiliTrackPage<T> {
 }
 
 /// 单条视频评论（含楼内回复预览）。
+/// 评论正文里的内联表情：`placeholder` 是正文中的标记文本（`[doge]`）。
+class BilibiliCommentEmote {
+  const BilibiliCommentEmote({required this.placeholder, required this.url});
+
+  final String placeholder;
+  final String url;
+}
+
+/// 评论配图；宽高未知时为 0（展示层按 1:1 占位）。
+class BilibiliCommentImage {
+  const BilibiliCommentImage({
+    required this.url,
+    this.width = 0,
+    this.height = 0,
+  });
+
+  final String url;
+  final int width;
+  final int height;
+}
+
 class BilibiliComment {
   const BilibiliComment({
     required this.id,
@@ -90,6 +111,9 @@ class BilibiliComment {
     this.liked = false,
     this.rootId,
     this.parentId,
+    this.level,
+    this.emotes = const [],
+    this.images = const [],
   });
 
   final String id;
@@ -118,6 +142,15 @@ class BilibiliComment {
 
   /// 楼内回复总数。
   final int replyTotal;
+
+  /// 评论正文里的内联表情（`[doge]` 之类）。
+  final List<BilibiliCommentEmote> emotes;
+
+  /// 评论配图（`content.pictures`）。
+  final List<BilibiliCommentImage> images;
+
+  /// 用户等级（`member.level_info.current_level`）；0/缺省 = 未知。
+  final int? level;
 
   /// 楼内回复预览（接口只给前几条）。
   final List<BilibiliComment> replies;

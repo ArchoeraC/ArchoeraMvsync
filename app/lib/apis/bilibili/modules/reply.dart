@@ -142,6 +142,8 @@ BilibiliComment? _parseComment(Map<String, dynamic> row) {
   final content = row['content'];
   final text = content is Map ? _cleanText(content['message']) : '';
   if (text.isEmpty) return null;
+  final emotes = content is Map ? _parseEmotes(content) : const <BilibiliCommentEmote>[];
+  final images = content is Map ? _parseImages(content) : const <BilibiliCommentImage>[];
 
   final control = row['reply_control'];
   final rawLocation = control is Map ? _cleanText(control['location']) : '';
@@ -169,18 +171,65 @@ BilibiliComment? _parseComment(Map<String, dynamic> row) {
     location: location.isEmpty ? null : location,
     timeMs: ctime == null || ctime <= 0 ? null : ctime * 1000,
     likedCount: _asInt(row['like']) ?? 0,
-    replyTotal: _asInt(row['rcount']) ?? replies.length,
+    replyTotal:
+        _asInt(row['rcount']) ?? _asInt(row['count']) ?? replies.length,
     replies: replies,
     userId: mid == null || mid <= 0 ? null : '$mid',
     liked: _asInt(row['action']) == 1,
     rootId: root == null || root <= 0 ? null : '$root',
     parentId: parent == null || parent <= 0 ? null : '$parent',
+    level: _asInt(
+      member is Map && member['level_info'] is Map
+          ? (member['level_info'] as Map)['current_level']
+          : null,
+    ),
+    emotes: emotes,
+    images: images,
   );
 }
 
+/// 正文内联表情：`content.emote` 是「占位符 → {url}」映射。
+List<BilibiliCommentEmote> _parseEmotes(Map<dynamic, dynamic> content) {
+  final raw = content['emote'];
+  if (raw is! Map) return const [];
+  final emotes = <BilibiliCommentEmote>[];
+  for (final entry in raw.entries) {
+    final value = entry.value;
+    final url = value is Map ? bilibiliHttpsUrl(value['url']) : null;
+    if (url == null) continue;
+    emotes.add(
+      BilibiliCommentEmote(placeholder: entry.key.toString(), url: url),
+    );
+  }
+  return emotes;
+}
+
+/// 评论配图：`content.pictures` 只保留能取到 https 地址的条目。
+List<BilibiliCommentImage> _parseImages(Map<dynamic, dynamic> content) {
+  final raw = content['pictures'];
+  if (raw is! List) return const [];
+  final images = <BilibiliCommentImage>[];
+  for (final entry in raw) {
+    if (entry is! Map) continue;
+    final url = bilibiliHttpsUrl(entry['img_src']);
+    if (url == null) continue;
+    images.add(
+      BilibiliCommentImage(
+        url: url,
+        width: _asInt(entry['img_width']) ?? 0,
+        height: _asInt(entry['img_height']) ?? 0,
+      ),
+    );
+  }
+  return images;
+}
+
+/// 实体解码 + 去首尾空白。
+///
+/// B 站评论正文是纯文本（表情靠 `content.emote` 占位符），所以**不剥 HTML 标签**：
+/// 以前用 `<[^>]*>` 全剥会把正文里合法的 `<3`、`<>` 之类文本吃掉。
 String _cleanText(Object? raw) {
   var text = raw?.toString() ?? '';
-  text = text.replaceAll(RegExp(r'<[^>]*>'), '');
   text = text
       .replaceAll('&quot;', '"')
       .replaceAll('&#39;', "'")

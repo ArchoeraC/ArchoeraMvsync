@@ -1258,11 +1258,14 @@ class _BilibiliCollection extends FavoritesOnlyCollectionPlatform {
     String tabId,
     CoverItem item,
   ) {
+    final AppLocalizations l10n = ref.read(l10nProvider);
+    final progress = ValueNotifier<String?>(null);
     showKugouTracksDialog(
       context,
       title: item.title,
       subtitle: item.subtitle,
       cover: item.cover,
+      progress: progress,
       loadTracks: (r) async {
         final BilibiliApi api = r.read(bilibiliApiProvider);
         final tracks = <Track>[];
@@ -1271,15 +1274,24 @@ class _BilibiliCollection extends FavoritesOnlyCollectionPlatform {
         for (var i = 0; i < 50; i++) {
           final result = await api.favoriteVideos(item.id, page: page);
           tracks.addAll(result.items);
+          progress.value = l10n.bilibiliFavLoadingProgress(
+            count: tracks.length,
+          );
           final next = result.nextCursor;
           if (next == null) break;
           final parsed = int.tryParse(next);
           if (parsed == null || parsed <= page) break;
           page = parsed;
         }
+        // 失效 / 私密 / 非视频条目会被协议层过滤：数量对不上时明确提示。
+        if (item.trackCount > tracks.length && tracks.isNotEmpty) {
+          toast(
+            l10n.bilibiliFavSkipped(count: item.trackCount - tracks.length),
+          );
+        }
         return tracks;
       },
-    );
+    ).whenComplete(progress.dispose);
   }
 
   @override

@@ -783,6 +783,13 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
+  String get commentNotFoundOrDeleted => 'Der Kommentar existiert nicht mehr';
+
+  @override
+  String get commentPermissionDenied =>
+      'Keine Berechtigung für diesen Kommentar';
+
+  @override
   String commentNotFound({required Object platform}) {
     return 'Keine $platform-Kommentare für diesen Titel gefunden';
   }
@@ -838,6 +845,11 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get commentTitle => 'Kommentare';
+
+  @override
+  String commentTotal({required int count}) {
+    return '$count Kommentare';
+  }
 
   @override
   String get commentTooFrequent =>
@@ -4483,6 +4495,16 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get bilibiliLoginRequired => 'Zuerst bei BL anmelden';
+
+  @override
+  String bilibiliFavLoadingProgress({required int count}) {
+    return 'Favoriten werden geladen… ($count geladen)';
+  }
+
+  @override
+  String bilibiliFavSkipped({required int count}) {
+    return '$count Videos sind nicht verfügbar oder wurden gefiltert';
+  }
 
   @override
   String get bilibiliVerificationRequired =>

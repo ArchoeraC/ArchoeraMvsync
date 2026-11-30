@@ -1538,6 +1538,18 @@ abstract class AppLocalizations {
   /// **'展开剩余 {count} 条回复'**
   String commentMoreReplies({required int count});
 
+  /// No description provided for @commentNotFoundOrDeleted.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'评论不存在或已被删除'**
+  String get commentNotFoundOrDeleted;
+
+  /// No description provided for @commentPermissionDenied.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'没有权限操作该评论'**
+  String get commentPermissionDenied;
+
   /// No description provided for @commentNotFound.
   ///
   /// In zh_CN, this message translates to:
@@ -1619,6 +1631,12 @@ abstract class AppLocalizations {
   /// In zh_CN, this message translates to:
   /// **'歌曲评论'**
   String get commentTitle;
+
+  /// No description provided for @commentTotal.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'共 {count} 条评论'**
+  String commentTotal({required int count});
 
   /// No description provided for @commentTooFrequent.
   ///
@@ -7845,6 +7863,18 @@ abstract class AppLocalizations {
   /// In zh_CN, this message translates to:
   /// **'请先登录BL'**
   String get bilibiliLoginRequired;
+
+  /// No description provided for @bilibiliFavLoadingProgress.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'正在加载收藏视频（已获取 {count} 条）'**
+  String bilibiliFavLoadingProgress({required int count});
+
+  /// No description provided for @bilibiliFavSkipped.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'{count} 个视频已失效或被过滤'**
+  String bilibiliFavSkipped({required int count});
 
   /// No description provided for @bilibiliVerificationRequired.
   ///

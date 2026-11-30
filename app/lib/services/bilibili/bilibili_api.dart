@@ -38,6 +38,12 @@ class BilibiliApi extends ChangeNotifier {
   BilibiliAccount? _profile;
   bool _profileLoading = false;
 
+  /// 播放解析得到的实际最高档（key = bvid）；仅内存缓存，播放后回填徽标。
+  final Map<String, String> _qualityCache = {};
+
+  /// 已解析过的实际最高档；未播放过 / 未知返回 null。
+  String? cachedQuality(String bvid) => _qualityCache[bvid];
+
   BilibiliAccount? get profile => _profile;
 
   bool get isLoggedIn => _profile != null || _request.hasSession;
@@ -294,7 +300,26 @@ class BilibiliApi extends ChangeNotifier {
       cid: cid,
       quality: quality,
     );
+    // 记下实际最高档：徽标 / 音质菜单在播放后按真实值展示，不额外发请求。
+    final tier = _qualityTier(audio);
+    if (tier != null && _qualityCache[bvid] != tier) {
+      _qualityCache[bvid] = tier;
+      notifyListeners();
+    }
     return audio.url;
+  }
+
+  /// B 站音频档位 id / 编码 → 本仓库的档位键（lq/sq/hq/lossless/hi-res）。
+  static String? _qualityTier(BilibiliAudioStream audio) {
+    if (audio.isLossless || audio.codec == 'flac') return 'hi-res';
+    return switch (audio.qualityId) {
+      30216 => 'lq',
+      30232 => 'sq',
+      30280 => 'hq',
+      30250 => 'lossless',
+      30251 => 'hi-res',
+      _ => null,
+    };
   }
 
   /// 下载前补齐 cid，并统一为 `bvid:cid` 身份；Rust 原生解析器直接消费。

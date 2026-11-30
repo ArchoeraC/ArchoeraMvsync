@@ -99,6 +99,15 @@ extension _FavoritesPageView on _FavoritesPageState {
                   selected: _platform,
                   onChanged: _switchPlatform,
                 ),
+                const SizedBox(width: 4),
+                // 手动刷新：收藏夹信息 / 数量可能变化，清缓存后重拉当前分类。
+                IconButton(
+                  tooltip: l10n.commonRefresh,
+                  icon: const Icon(EtaIcons.refresh, size: 18),
+                  onPressed: _loading.contains(_cacheKey)
+                      ? null
+                      : _refreshFavorites,
+                ),
               ],
             ),
           ),

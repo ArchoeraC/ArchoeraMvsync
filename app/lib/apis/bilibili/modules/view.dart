@@ -39,37 +39,23 @@ Future<BilibiliVideoDetail> bilibiliVideoDetail(
   }
   final owner = data['owner'];
   final author = owner is Map ? _cleanText(owner['name']) : '';
-  final rawPages = data['pages'];
-  final rows = rawPages is List ? rawPages : const [];
-  final parts = <BilibiliPart>[];
-  for (final entry in rows) {
-    if (entry is! Map) continue;
-    final page = Map<String, dynamic>.from(entry);
-    final cid = _asInt(page['cid']);
-    if (cid == null || cid <= 0) continue;
-    final pageNo = _asInt(page['page']) ?? parts.length + 1;
-    final partTitle = _cleanText(page['part']);
-    parts.add(
-      BilibiliPart(
-        cid: cid,
-        page: pageNo,
-        title: partTitle.isEmpty ? 'P$pageNo' : partTitle,
-        durationMs: bilibiliDurationMs(page['duration']),
-      ),
-    );
+  var parts = _parseParts(data['pages']);
+  // 少数接口不返回 pages（旧稿件 / 合集）：改用官方分P列表接口兜底。
+  if (parts.isEmpty) {
+    parts = await _fetchParts(request, actualBvid);
   }
-  // 少数接口不返回 pages：用顶层 cid 构造唯一分段。
+  // 分P列表也拿不到时，用顶层 cid 构造唯一分段。
   if (parts.isEmpty) {
     final cid = _asInt(data['cid']);
     if (cid != null && cid > 0) {
-      parts.add(
+      parts = [
         BilibiliPart(
           cid: cid,
           page: 1,
           title: title,
           durationMs: bilibiliDurationMs(data['duration']),
         ),
-      );
+      ];
     }
   }
   if (parts.isEmpty) {
@@ -87,6 +73,52 @@ Future<BilibiliVideoDetail> bilibiliVideoDetail(
     cover: bilibiliHttpsUrl(data['pic']),
     durationMs: bilibiliDurationMs(data['duration']),
     parts: parts,
+  );
+}
+
+/// `pages` 缺失时的分P兜底：`GET /x/player/pagelist`（无需 WBI 签名）。
+///
+/// 该接口的 `data` 是数组而非对象，不能走 [bilibiliData]；业务码非零
+/// 或网络异常都按「拿不到分P」处理，由调用方退回顶层 cid，不向播放页抛错。
+Future<List<BilibiliPart>> _fetchParts(
+  BilibiliRequest request,
+  String bvid,
+) async {
+  try {
+    final root = await request.getJson(
+      '/x/player/pagelist',
+      params: {'bvid': bvid},
+    );
+    if (_asInt(root['code']) != 0) return const [];
+    return _parseParts(root['data']);
+  } on Exception {
+    return const [];
+  }
+}
+
+/// 把 `pages` / pagelist 的数组统一解析为分P（纯函数）。
+List<BilibiliPart> _parseParts(Object? raw) {
+  if (raw is! List) return const [];
+  final parts = <BilibiliPart>[];
+  for (final entry in raw) {
+    if (entry is! Map) continue;
+    final part = _parsePart(Map<String, dynamic>.from(entry), parts.length + 1);
+    if (part != null) parts.add(part);
+  }
+  return parts;
+}
+
+/// 单条分P；缺少合法 cid 时返回 null。[fallbackPage] 用于 `page` 缺失。
+BilibiliPart? _parsePart(Map<String, dynamic> row, int fallbackPage) {
+  final cid = _asInt(row['cid']);
+  if (cid == null || cid <= 0) return null;
+  final pageNo = _asInt(row['page']) ?? fallbackPage;
+  final partTitle = _cleanText(row['part']);
+  return BilibiliPart(
+    cid: cid,
+    page: pageNo,
+    title: partTitle.isEmpty ? 'P$pageNo' : partTitle,
+    durationMs: bilibiliDurationMs(row['duration']),
   );
 }
 

@@ -1214,19 +1214,44 @@ class _BilibiliSource extends SourcePlatform {
   ];
 
   @override
-  List<String> availableQualities(Track t, {String? maxQuality}) =>
-      supportedQualities;
+  List<String> availableQualities(Track t, {String? maxQuality}) {
+    final index = supportedQualities.indexOf(maxQuality ?? '');
+    return index < 0
+        ? supportedQualities
+        : supportedQualities.sublist(0, index + 1);
+  }
+
+  /// 播放解析前未知，只声明「支持哪些档位」；解析后按实际最高档裁剪。
+  @override
+  ProviderListenable<AsyncValue<String?>>? maxQualityProvider(Track t) {
+    final bvid = t.bilibili?.bvid ?? '';
+    return bvid.isEmpty ? null : bilibiliQualityProvider(bvid);
+  }
 
   @override
   String? qualityLabel(AppLocalizations l10n, Track t, {String? maxQuality}) =>
-      'AAC / FLAC / Dolby';
+      switch (maxQuality) {
+        'hi-res' => 'Hi-Res / FLAC',
+        'lossless' => 'Dolby / FLAC',
+        'hq' => '192K AAC',
+        'sq' => '132K AAC',
+        'lq' => '64K AAC',
+        _ => 'AAC / FLAC / Dolby',
+      };
 
   @override
   ({String label, bool lossless})? qualityBadge(
     Track t,
     AppLocalizations l10n, {
     String? maxQuality,
-  }) => (label: 'AAC', lossless: false);
+  }) => switch (maxQuality) {
+    'hi-res' => (label: 'FLAC', lossless: true),
+    'lossless' => (label: 'Dolby', lossless: false),
+    'hq' => (label: '192K', lossless: false),
+    'sq' => (label: '132K', lossless: false),
+    'lq' => (label: '64K', lossless: false),
+    _ => (label: 'AAC', lossless: false),
+  };
 
   @override
   Map<String, String> get mediaHeaders => const {

@@ -7,6 +7,15 @@
 part of '../track_list_dialog.dart';
 
 extension _TrackListDialogView on _TrackListDialogState {
+  Widget _buildSpinner() {
+    final progress = widget.progress;
+    if (progress == null) return const _DialogSpinner();
+    return ValueListenableBuilder<String?>(
+      valueListenable: progress,
+      builder: (context, text, _) => _DialogSpinner(label: text),
+    );
+  }
+
   Widget _buildTrackListDialog(BuildContext context) {
     final theme = Theme.of(context);
     final l10n = context.l10n;
@@ -55,7 +64,7 @@ extension _TrackListDialogView on _TrackListDialogState {
                     if (snapshot.connectionState != ConnectionState.done) {
                       return SizedBox(
                         height: listHeight,
-                        child: const _DialogSpinner(),
+                        child: _buildSpinner(),
                       );
                     }
                     if (snapshot.hasError) {
@@ -363,15 +372,35 @@ class _TrackListEmpty extends StatelessWidget {
 }
 
 class _DialogSpinner extends StatelessWidget {
-  const _DialogSpinner();
+  const _DialogSpinner({this.label});
+
+  /// 可选的加载进度文案（分页拉取时显示）。
+  final String? label;
 
   @override
   Widget build(BuildContext context) {
-    return const Center(
-      child: SizedBox(
-        width: 26,
-        height: 26,
-        child: CircularProgressIndicator(strokeWidth: 2.5),
+    final theme = Theme.of(context);
+    final label = this.label;
+    return Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const SizedBox(
+            width: 26,
+            height: 26,
+            child: CircularProgressIndicator(strokeWidth: 2.5),
+          ),
+          if (label != null && label.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 10),
+              child: Text(
+                label,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ),
+        ],
       ),
     );
   }

@@ -8,8 +8,9 @@
 > 仍待评审。收藏能力拆分（`supportsLiked/supportsFavorites` +
 > `FavoritesOnlyCollectionPlatform`）与 BL 收藏适配器（仅收藏夹）已落地。
 >
-> **落地进度（2026-11-30）**：P1 评论写（发表 / 楼中楼回复 / 点赞 / 删除）已接入，
-> 见 §4「P1 评论写」。
+> **落地进度（2026-11-30）**：P1 评论写（发表 / 楼中楼回复 / 点赞 / 删除）与
+> 展示保真（表情 / 配图 / 等级 / 总数）已接入；收藏页后续项、搜索降噪（API 层）、
+> P2 音质回填与分P 兜底、P0-3 匿名 `buvid` 均已落地，详见 §4。
 >
 > 参照仓库：`/home/betastudio2/文档/SPlayer-Next/NeriPlayer-Desktop`
 > （`cwuom/NeriPlayer-Desktop` @ `47e0310`，**GPL-3.0**；只借鉴协议事实，
@@ -67,19 +68,19 @@
 
 | NeriPlayer 能力 | 本仓库结论 | 理由 |
 |---|---|---|
-| 匿名指纹 `finger/spi` | **需评审**（不作为默认 P0） | 与 KG「稳定设备身份」思路一致，但新增指纹字段；若做只取 `buvid3/4`、`b_lsid`，仅内存 |
+| 匿名指纹 `finger/spi` | **已接入（2026-11-30，仅匿名兜底）** | 只取官方 `buvid3/4`（忽略 `buvid_fp*`），**仅内存**、1 小时缓存、已登录会话不触发；见 §4「P0-3」 |
 | WBI key 兜底 `GenWebTicket` | **移植（P0）** | 纯可靠性，官方接口，不改变定位 |
 | DASH 空音轨 → 渐进 MP4 `durl` | **不移植** | 违反「只收音频、不读视频流 / durl」的既定策略；会引入视频轨与更大流量 |
 | CDN 排序（含 `mountaintoys.cn`） | **部分移植** | 仅保留 `upos-*` / `*.bilivideo.com` 排序；第三方 CDN 域名不引入 |
-| 音乐区搜索 `tids=3` / 排序 / 去重 | **可选（P1）** | 属 BL 搜索范围内，能降噪；不新增资料库 |
+| 音乐区搜索 `tids=3` / 排序 / 去重 | **已接入（2026-11-30，API 层）** | `order/tids/duration` 可选参数、`type=video` 过滤、bvid 去重、只剥 `<em>` 高亮；搜索页专属开关未加 |
 | UP 主搜索 / 空间 / 合集 | **不移植** | 资料库与歌手页在 `4d1b0a93` 已移除；UP 主页是同一类内容浏览 |
 | 收藏夹列表 / 内容分页 | **已接入（仅「收藏」页）** | 维护者确认只作为 BL 资料库的收藏界面恢复，不接「我喜欢」；见下方 P1 落地记录 |
 | CC 字幕 → 歌词 | **不移植** | 歌词设计是无专属源的平台走其它平台匹配；字幕不属于音乐歌词管线 |
 | 评论发表 / 点赞 / 楼中楼 | **已接入（2026-11-30）** | 维护者确认后接入，行为见 §4「P1 评论写」 |
 | 跳过区间 | **不移植** | 音乐源没有该概念；属视频播放体验 |
 | 跨源替代音源（网易云 → B 站） | **需产品决策** | 设计与 `autoFallback` 兼容，但会改变 NT/KG/QM 行为，且视频匹配有误判风险 |
-| 音质 badge 按实际返回 | **可选（P2）** | 对齐 KG/QM 的 `maxQualityProvider` 设计，但需额外一次 playurl |
-| 分P `pagelist` 兜底 | **可选（P2）** | 纯可靠性；`view.pages` 缺失时有用 |
+| 音质 badge 按实际返回 | **已接入（2026-11-30）** | 播放解析后把实际档位写入内存缓存（key = bvid），徽标 / 音质菜单按真实值展示，不额外发 playurl |
+| 分P `pagelist` 兜底 | **已接入（2026-11-30）** | `view.pages` 缺失时调 `/x/player/pagelist`，再退回顶层 cid 单段 |
 
 ## 4. 保留的增强项
 
@@ -109,16 +110,16 @@
   进度续播，失败才停在原地（`playback_notifier_session.dart:289`）。
 - 测试：`bilibili_source_test.dart` 能力位断言；恢复逻辑已有 NT 覆盖，无需新机制。
 
-### P0-3（可评审）匿名 `buvid` 引导
+### P0-3 匿名 `buvid` 引导——已落地 2026-11-30（维护者确认接受）
 
-- 现状：`core/request.dart` 只被动合并 `Set-Cookie` 白名单；
-  `config.dart:29` 白名单含 `buvid3/buvid4`。
-- 可选做法：首次请求前调用官方 `https://api.bilibili.com/x/frontend/finger/spi`，
-  只取 `buvid3 / buvid4 / b_lsid`（**忽略 `buvid_fp*`**），仅内存持有、不写 vault，
-  注入前确认没有被新登录覆盖；1 小时进程内缓存。
-- 理由：与 KG「设备身份按安装稳定」的风险控制思路一致，减少 `-352/-412`。
-- 不做也成立：BL 未登录只用于搜索/取流，风控失败已有分类文案；因此列为「评审项」
-  而不是默认 P0，需在安全评审里确认是否接受新增请求。
+- 实现：`core/request.dart` 的 `ensureAnonymousDevice()` 在 `getJson()` 前调用，
+  条件为「未登录（无 `SESSDATA`）且当前 Cookie 里没有 `buvid3`」；
+- 只调官方 `GET /x/frontend/finger/spi`，只取响应 `data.b_3 / b_4` →
+  `buvid3 / buvid4`（**忽略 `buvid_fp*`**）；
+- **仅内存**：写入独立的 `_ephemeralCookies`，`saveSession()` 显式排除，不落 vault；
+  退出登录（`clearSession`）一并清掉；1 小时进程内缓存、并发合并为单次探测；
+- 失败静默忽略（不阻塞主请求）；已登录会话不触发，避免覆盖账号设备标识。
+- 回归：不改变任何现有请求参数，只补匿名 Cookie；`-352/-412` 分类文案不变。
 
 ### P1 收藏页（仅收藏）——已落地 2026-11-29
 
@@ -145,8 +146,12 @@
     `showKugouTracksDialog` 拉全量视频；
   - 新增 7 个 l10n 键（9 份 ARB），`flutter gen-l10n` 已生成；
   - 测试：`test/bilibili_favorite_test.dart`（固定夹具）、收藏页能力位与注册表断言。
-- 后续可做（未做）：文件夹信息实时刷新、收藏夹内视频分页的进度提示、
-  视频失效条目的文案提示。
+- 2026-11-30 补齐（P1 后续）：
+  - 收藏页头部新增「刷新」按钮：清掉当前平台全部分类缓存后重拉，收藏夹信息 /
+    数量可实时更新；
+  - 收藏夹内视频分页加载时显示进度（「已获取 N 条」，`ValueListenable` 回调进
+    `showKugouTracksDialog`）；
+  - 文件夹声明的数量与实际可加载条数不一致时 toast「N 个视频已失效或被过滤」。
 
 ### P1 评论写（发表 / 回复 / 点赞 / 删除）——已落地 2026-11-30
 
@@ -169,46 +174,56 @@
   `expandsReplies` + `supportsReplyPaging`；
   - 未登录先 toast 并弹 B 站扫码登录（与 NT / QM 的引导一致）；
   - 读取时解析 `action`（已赞）、`root` / `parent`（楼内定位）、`member.mid`
-    （只有自己的评论显示删除）；
-  - `12002`（评论区关闭）、`12051`（频率限制）、`-101`（会话过期）映射为本地化
+    （只有自己的评论显示删除）、`level_info.current_level`（Lv 标签）、
+    `content.emote`（内联表情）、`content.pictures`（配图）；
+  - `12002/12061`（评论区关闭）、`12051`（频率限制）、`-404/12006`（评论不存在）、
+    `12004/-102/-111`（无权限）、`-101`（会话过期）、风控 / 限流都映射为本地化
     文案，其它业务消息原样展示。
+- 展示保真：正文按 `content.emote` 占位符渲染内联小图；配图渲染为缩略图（点击
+  用 `InteractiveViewer` 预览大图）；弹窗标题显示评论总数；正文清洗不再用
+  `<[^>]*>` 剥所有标签（避免吃掉合法的 `<3`），只做实体解码。
 - 通用弹窗：`CommentPlatform` 新增 `supportsLike` / `like` /
   `supportsReplyPaging` / `fetchReplies`，`delete` 增加 `targetId`（写接口需要
   aid）；`like` / `delete` 带 `BuildContext` 并返回 bool（未登录 = 不提交、不改
   本地状态）；点赞先乐观更新，失败回滚并 toast。
 - 楼中楼：楼层下按「展开剩余 N 条回复」逐页补拉（20 条/页），与预览去重后合并；
   不改变主楼游标分页。
-- 新增 6 个 l10n 键（`commentClosed` / `commentLikeFailed` /
+- 新增 9 个 l10n 键（`commentClosed` / `commentLikeFailed` /
   `commentTooFrequent` / `commentTooLong` / `commentMoreReplies` /
-  `commentLoadRepliesFailed`，9 份 ARB + `flutter gen-l10n`）；BL 单条 1000 字
+  `commentLoadRepliesFailed` / `commentTotal` / `commentNotFoundOrDeleted` /
+  `commentPermissionDenied`，9 份 ARB + `flutter gen-l10n`）；BL 单条 1000 字
   上限在弹窗本地拦截。
 - 测试：`test/bilibili_reply_write_test.dart`（表单字段、鉴权门槛、业务码、
-  `action/root/parent` 解析、楼中楼分页解析、能力位），全部本地夹具、不联网。
+  `action/root/parent/level/emote/pictures` 解析、楼中楼分页解析、能力位），
+  全部本地夹具、不联网。
 - 范围外：点赞态只在打开弹窗时读取，关闭后不缓存；楼中楼回复按根评论扁平展示，
   不单独递归「回复的回复」分层。
 
-### P1（可选）搜索降噪
+### P1 搜索降噪——已落地 2026-11-30
 
-- 现状：`modules/search.dart:11` 只有全站视频搜索，无排序/分区/去重。
-- 可选改动（保持 BL 只做视频搜索）：
-  - `order=totalrank`、`duration` 可选参数；
-  - 结果按 `aid` 去重、`type=video` 过滤、`bvid` 缺失时 `aid→bvid`；
-  - 「音乐区」筛选：`tids=3`（搜索页 BL 专属开关，默认关闭）；
-  - 高亮清洗只剥 `<em>`，不要剥掉标题里合法的 `<`（现在 `_cleanText` 剥所有标签）。
-- 不新增 Tab / 资料库入口，不影响聚合搜索。
+- `modules/search.dart`：新增可选 `order`（totalrank / pubdate / click）、
+  `tids`（音乐区 3）、`duration`（时长档），为空时不进请求；
+- 结果只收 `type == video`（缺省放行）、`bvid` 必须合法、按 bvid 去重；
+- 高亮清洗只剥 `<em>` / `</em>`（大小写不敏感、允许属性），不再用
+  `<[^>]*>` 吞掉标题里合法的 `<`；实体解码 + 空白规范化保留；
+- `aid→bvid` 反查未做（要多一次请求，且当前搜索结果带 bvid）；
+- 搜索页「音乐区」专属开关未加：API 已就绪，等 UI 需求再挂。
+- 测试：`test/bilibili_search_test.dart`（去重 / type 过滤 / `<em>` 清洗 /
+  实体解码 / 可选参数 / 分页，全部本地夹具）。
 
-### P2（可选）能力对齐小项
+### P2 能力对齐——2026-11-30 收口
 
-- **音质展示按实际返回**：BL 现在 `qualityBadge` 恒为 `AAC`、`qualityLabel` 恒为
-  `AAC / FLAC / Dolby`（`source_platform.dart:1200` 附近），与 KG/QM「按实际可用档
-  裁剪」的设计不一致。可加 `maxQualityProvider`（缓存 `bvid:cid → 最高档`），
-  打开详情/音质选择时解析一次；无权限时显示受限档而不是假装无损。
-- **分P 兜底**：`view.pages` 缺失时用 `/x/player/pagelist`（`client.rs:656`），
-  落点 `modules/view.dart`。
-- **空音轨文案**：区分「无权限 / 仅提供视频流」；不引入 `durl`，只把
-  `bilibiliUnavailable` 说明写清楚。
-- **死类型清理**：`BilibiliFavFolder`、`BilibiliTrackPage` 已无实现，可删除以免
-  误导后续维护（属清理，不新增功能）。
+- **音质展示按实际返回**：`BilibiliApi` 在播放解析成功后把实际档位写入内存缓存
+  （key = bvid），`bilibiliQualityProvider` 只读缓存、**不额外发 playurl**；
+  `qualityBadge/qualityLabel/availableQualities` 按真实档位裁剪（未播放过时仍显示
+  通用 `AAC / FLAC / Dolby`）。
+- **分P 兜底**：`view.pages` 缺失时调 `/x/player/pagelist`（不签名），再退回
+  顶层 cid 单段；请求失败静默回退，不向播放页抛错。
+- **空音轨文案**：仍未单独区分「无权限 / 仅视频流」。原因：播放失败提示在
+  `toastPlayFailed(msg: '$e')` 的跨源通用层，需要给 `SourcePlatform` 增加统一的
+  `playbackErrorText(l10n, err)` hook 才能本地化；属于跨源改动，留待单独评审。
+- **死类型清理**：`BilibiliFavFolder` / `BilibiliTrackPage` 已在实际使用，
+  原来「死类型」判断作废（见 §2）。
 
 ## 5. 明确不移植（与既定边界一致）
 
@@ -231,8 +246,10 @@
 
 ## 7. 待确认
 
-1. P0-3 匿名 `buvid` 引导是否接受（涉及新增网络请求）？
+1. ~~P0-3 匿名 `buvid` 引导是否接受~~——**已接受**（2026-11-30：只取
+   `buvid3/4`、仅内存、1 小时缓存、已登录不触发，见 §4）。
 2. 跨源替代音源（NT/KG/QM → BL）是否要做（需产品决策）？
-3. 搜索降噪（排序 / 去重 / 音乐区）是否纳入？
+3. ~~搜索降噪（排序 / 去重 / 音乐区）是否纳入~~——**已纳入 API 层**
+   （2026-11-30，UI 专属开关未加）。
 4. 评论写（发表 / 回复 / 点赞）是否一并接入？——**已确认接入**
    （2026-11-30，见 §4「P1 评论写」）。

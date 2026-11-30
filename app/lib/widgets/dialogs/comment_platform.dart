@@ -314,6 +314,14 @@ NeteaseComment _biliToTile(
   liked: c.liked,
   canDelete: selfMid != null && c.userId == selfMid,
   replyToName: names?[c.parentId],
+  level: c.level,
+  emotes: [
+    for (final e in c.emotes) CommentEmote(placeholder: e.placeholder, url: e.url),
+  ],
+  images: [
+    for (final i in c.images)
+      CommentImage(url: i.url, width: i.width, height: i.height),
+  ],
   reply: [
     for (final r in c.replies) _biliToTile(r, selfMid: selfMid, names: names),
   ],
@@ -476,9 +484,17 @@ class _BilibiliCommentPlatform extends CommentPlatform {
     if (e.kind == BilibiliErrorKind.authRequired) {
       return l10n.commentLoginRequired(platform: l10n.brandBilibili);
     }
+    if (e.kind == BilibiliErrorKind.verificationRequired) {
+      return l10n.bilibiliVerificationRequired;
+    }
+    if (e.kind == BilibiliErrorKind.rateLimited) {
+      return l10n.bilibiliRateLimited;
+    }
     return switch (e.code) {
-      12002 => l10n.commentClosed,
+      12002 || 12061 => l10n.commentClosed,
       12051 => l10n.commentTooFrequent,
+      -404 || 12006 => l10n.commentNotFoundOrDeleted,
+      12004 || -102 || -111 => l10n.commentPermissionDenied,
       _ => null,
     };
   }

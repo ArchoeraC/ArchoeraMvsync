@@ -63,9 +63,15 @@ class BilibiliRequest {
   String? _subKey;
   DateTime? _keysAt;
 
+  /// 匿名设备标识（buvid3/4）：只存内存，不写 vault。
+  final Map<String, String> _ephemeralCookies = {};
+  DateTime? _deviceAt;
+  Future<void>? _deviceProbe;
+
   static const _responseLimit = 4 * 1024 * 1024;
   static const _requestTimeout = Duration(seconds: 15);
   static const _wbiKeyTtl = Duration(minutes: 10);
+  static const _deviceTtl = Duration(hours: 1);
 
   bool get hasSession {
     final cookies = _cookieMap();
@@ -81,6 +87,47 @@ class BilibiliRequest {
 
   /// CSRF token（`bili_jct`）；写接口作为表单字段提交。
   String? get csrf => _cookieMap()['bili_jct'];
+
+  /// 匿名设备标识兜底：未登录且没有 `buvid3` 时探测官方 `finger/spi`。
+  ///
+  /// 只取 `buvid3/buvid4`（忽略 `buvid_fp*`），**只存内存**（不写 vault、不落盘），
+  /// 1 小时缓存；失败静默忽略，不影响主请求。已登录会话不走这里。
+  Future<void> ensureAnonymousDevice() async {
+    if (hasSession) return;
+    final cookies = _cookieMap();
+    if (cookies['buvid3']?.isNotEmpty ?? false) return;
+    final at = _deviceAt;
+    if (at != null && DateTime.now().difference(at) < _deviceTtl) return;
+    final inflight = _deviceProbe;
+    if (inflight != null) return inflight;
+    final probe = _probeDeviceIdentity();
+    _deviceProbe = probe;
+    try {
+      await probe;
+    } finally {
+      if (identical(_deviceProbe, probe)) _deviceProbe = null;
+    }
+  }
+
+  Future<void> _probeDeviceIdentity() async {
+    try {
+      final root = await _sendJson(
+        Uri.parse('$kBilibiliApiBase/x/frontend/finger/spi'),
+        post: false,
+        persistCookies: false,
+      );
+      final data = root['data'];
+      if (data is! Map) return;
+      final b3 = data['b_3']?.toString() ?? '';
+      final b4 = data['b_4']?.toString() ?? '';
+      if (b3.isEmpty) return;
+      _ephemeralCookies['buvid3'] = b3;
+      if (b4.isNotEmpty) _ephemeralCookies['buvid4'] = b4;
+      _deviceAt = DateTime.now();
+    } catch (_) {
+      // 匿名兜底失败不影响主请求。
+    }
+  }
 
   String? get cookieHeader {
     final cookies = _cookieMap();
@@ -100,6 +147,7 @@ class BilibiliRequest {
     bool signed = false,
     bool passport = false,
   }) async {
+    await ensureAnonymousDevice();
     final base = passport ? kBilibiliPassportBase : kBilibiliApiBase;
     final query = signed ? await _signedQuery(params) : _encodeQuery(params);
     final uri = Uri.parse('$base$path${query.isEmpty ? '' : '?$query'}');
@@ -131,6 +179,7 @@ class BilibiliRequest {
     Uri uri, {
     required bool post,
     String? formBody,
+    bool persistCookies = true,
   }) async {
     try {
       final request = post
@@ -153,7 +202,7 @@ class BilibiliRequest {
       }
 
       final response = await request.close().timeout(_requestTimeout);
-      _mergeSetCookies(response);
+      if (persistCookies) _mergeSetCookies(response);
       final status = response.statusCode;
       if (status == HttpStatus.unauthorized) {
         throw const BilibiliApiException(
@@ -351,9 +400,13 @@ class BilibiliRequest {
         .join('&');
   }
 
-  Map<String, String> _cookieMap() {
+  Map<String, String> _cookieMap({bool includeEphemeral = true}) {
     final saved = getRuntime().sessionStore.get(kBilibiliSessionPlatform);
-    return <String, String>{...saved, ..._pendingCookies};
+    return <String, String>{
+      ...saved,
+      ..._pendingCookies,
+      if (includeEphemeral) ..._ephemeralCookies,
+    };
   }
 
   void _mergeSetCookies(HttpClientResponse response) {
@@ -379,7 +432,7 @@ class BilibiliRequest {
 
   /// 把内存 Cookie 合并写回宿主 vault。
   void saveSession() {
-    final cookies = _cookieMap();
+    final cookies = _cookieMap(includeEphemeral: false);
     final store = getRuntime().sessionStore;
     if (cookies.isEmpty) {
       store.clear(kBilibiliSessionPlatform);
@@ -388,9 +441,11 @@ class BilibiliRequest {
     }
   }
 
-  /// 退出登录：清空内存与 vault 中的 B 站会话。
+  /// 退出登录：清空内存与 vault 中的 B 站会话（含匿名设备标识）。
   void clearSession() {
     _pendingCookies.clear();
+    _ephemeralCookies.clear();
+    _deviceAt = null;
     getRuntime().sessionStore.clear(kBilibiliSessionPlatform);
   }
 

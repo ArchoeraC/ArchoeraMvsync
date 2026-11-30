@@ -763,6 +763,12 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
+  String get commentNotFoundOrDeleted => '댓글이 존재하지 않거나 삭제되었습니다';
+
+  @override
+  String get commentPermissionDenied => '이 댓글을 조작할 권한이 없습니다';
+
+  @override
   String commentNotFound({required Object platform}) {
     return '이 노래의 $platform 댓글을 찾을 수 없습니다';
   }
@@ -816,6 +822,11 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get commentTitle => '댓글';
+
+  @override
+  String commentTotal({required int count}) {
+    return '댓글 $count개';
+  }
 
   @override
   String get commentTooFrequent => '댓글을 너무 자주 작성했습니다. 잠시 후 다시 시도하세요.';
@@ -4286,6 +4297,16 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get bilibiliLoginRequired => 'Sign in to BL first';
+
+  @override
+  String bilibiliFavLoadingProgress({required int count}) {
+    return '즐겨찾기를 불러오는 중… ($count개)';
+  }
+
+  @override
+  String bilibiliFavSkipped({required int count}) {
+    return '$count개의 동영상이 사용할 수 없거나 제외되었습니다';
+  }
 
   @override
   String get bilibiliVerificationRequired =>

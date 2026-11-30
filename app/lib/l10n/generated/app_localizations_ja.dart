@@ -763,6 +763,12 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String get commentNotFoundOrDeleted => 'コメントは存在しないか削除されています';
+
+  @override
+  String get commentPermissionDenied => 'このコメントを操作する権限がありません';
+
+  @override
   String commentNotFound({required Object platform}) {
     return 'この曲の$platformコメントが見つかりません';
   }
@@ -816,6 +822,11 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get commentTitle => 'コメント';
+
+  @override
+  String commentTotal({required int count}) {
+    return 'コメント $count 件';
+  }
 
   @override
   String get commentTooFrequent => 'コメントが多すぎます。しばらくしてから再試行してください。';
@@ -4281,6 +4292,16 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get bilibiliLoginRequired => 'Sign in to BL first';
+
+  @override
+  String bilibiliFavLoadingProgress({required int count}) {
+    return 'お気に入りを読み込み中…（$count 件）';
+  }
+
+  @override
+  String bilibiliFavSkipped({required int count}) {
+    return '$count 件の動画は利用できないか除外されました';
+  }
 
   @override
   String get bilibiliVerificationRequired =>
