@@ -10,4 +10,5 @@
 // 用途：与 era_search_health 的 dataPack.id 比对；不一致 → 设置页提示重建索引 / 重装。
 
 /// 搜索数据包 id（编译期常量，必须与索引器内嵌的数据包一致）。
-const String dataPackId = 'sha256:3583c58d4fc83729badd02d9cb5766e2f991f9b93b135d13fa09b6381a94f3ea';
+const String dataPackId =
+    'sha256:3583c58d4fc83729badd02d9cb5766e2f991f9b93b135d13fa09b6381a94f3ea';

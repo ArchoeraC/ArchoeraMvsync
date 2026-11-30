@@ -29,7 +29,9 @@ NeteaseModule nmScrobbleV1 = (query, request) async {
 
   final totalTime = int.tryParse('${query['total'] ?? playTime}') ?? playTime;
   final sourceId = '${query['sourceid'] ?? query['sourceId'] ?? ''}';
-  final sourceName = query['source'] is String ? query['source'] as String : 'list';
+  final sourceName = query['source'] is String
+      ? query['source'] as String
+      : 'list';
   final rawCookie = query['cookie'] ?? '';
   final cookieObj = nmNcblParseCookie(rawCookie);
   cookieObj['os'] = 'pc';

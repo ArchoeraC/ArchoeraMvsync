@@ -39,10 +39,11 @@ class AdLyricProcessor implements LyricPostProcessor {
   const AdLyricProcessor();
 
   @override
-  List<LyricGroup> process(List<LyricGroup> groups, LyricProcessContext ctx) => [
-    for (final g in groups)
-      if (!isAdMetadataText(g.original.text)) g,
-  ];
+  List<LyricGroup> process(List<LyricGroup> groups, LyricProcessContext ctx) =>
+      [
+        for (final g in groups)
+          if (!isAdMetadataText(g.original.text)) g,
+      ];
 }
 
 /// 按关键词/正则丢弃匹配的歌词行。
@@ -54,7 +55,9 @@ class ExcludeLyricProcessor implements LyricPostProcessor {
   @override
   List<LyricGroup> process(List<LyricGroup> groups, LyricProcessContext ctx) {
     if (!ctx.excludeEnabled) return groups;
-    if (ctx.excludeKeywords.isEmpty && ctx.excludeRegexes.isEmpty) return groups;
+    if (ctx.excludeKeywords.isEmpty && ctx.excludeRegexes.isEmpty) {
+      return groups;
+    }
 
     final lowered = [for (final k in ctx.excludeKeywords) k.toLowerCase()];
     final regs = <RegExp>[];

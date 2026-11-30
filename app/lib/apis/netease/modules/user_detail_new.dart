@@ -10,5 +10,9 @@ import '../core/types.dart';
 
 NeteaseModule nmUserDetailNew = (query, request) {
   final data = <String, dynamic>{'all': 'true', 'userId': query['uid']};
-  return request('/api/w/v1/user/detail/${query['uid']}', data, nmCreateOption(query, 'eapi'));
+  return request(
+    '/api/w/v1/user/detail/${query['uid']}',
+    data,
+    nmCreateOption(query, 'eapi'),
+  );
 };

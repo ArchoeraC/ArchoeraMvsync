@@ -37,10 +37,7 @@ void main() {
 
   group('rollSpotlight', () {
     test('空池返回 null；只从非空来源抽取', () {
-      expect(
-        rollSpotlight(pools: const {}, rng: SpotlightRng(1)),
-        isNull,
-      );
+      expect(rollSpotlight(pools: const {}, rng: SpotlightRng(1)), isNull);
       final pick = rollSpotlight(
         pools: {
           SpotlightSource.daily: const [],

@@ -14,7 +14,9 @@ import 'system_tray.dart';
 class FfiSystemTray implements SystemTray {
   FfiSystemTray(this._b) {
     _clickSub = _b.trayClickEvents.listen((_) => _clicks.add(null));
-    _doubleSub = _b.trayDoubleClickEvents.listen((_) => _doubleClicks.add(null));
+    _doubleSub = _b.trayDoubleClickEvents.listen(
+      (_) => _doubleClicks.add(null),
+    );
     _rightSub = _b.trayRightClickEvents.listen((_) => _rightClicks.add(null));
     _menuSub = _b.trayMenuEvents.listen((e) => _menuCommands.add(e.id));
     _backendSub = _b.backendEvents.listen((e) {
@@ -62,14 +64,14 @@ class FfiSystemTray implements SystemTray {
 
   @override
   int setMenu(List<SystemTrayMenuItem> items) => _b.traySetMenu([
-        for (final it in items)
-          AplTrayMenuItem(
-            id: it.id,
-            label: it.label,
-            enabled: it.enabled,
-            checked: it.checked,
-          ),
-      ]);
+    for (final it in items)
+      AplTrayMenuItem(
+        id: it.id,
+        label: it.label,
+        enabled: it.enabled,
+        checked: it.checked,
+      ),
+  ]);
 
   @override
   int setMenuTrigger(bool leftClick) => _b.traySetMenuTrigger(leftClick);

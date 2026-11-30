@@ -117,8 +117,11 @@ void main() {
       final text = File('${logDir.path}/urllog.log').readAsStringSync();
       // 关键：AVIO 打开早于任何 decoder_open；若回调未提前安装，这些 FFmpeg
       // 行只会落到 stderr、不进统一文件。断言 `[ffmpeg]` 证明已归入 sink。
-      expect(text, contains('[ffmpeg]'),
-          reason: 'URL 传输阶段的 FFmpeg 日志应归入统一 sink');
+      expect(
+        text,
+        contains('[ffmpeg]'),
+        reason: 'URL 传输阶段的 FFmpeg 日志应归入统一 sink',
+      );
     } finally {
       sessionDir.deleteSync(recursive: true);
       logDir.deleteSync(recursive: true);

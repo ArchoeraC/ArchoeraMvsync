@@ -12,7 +12,11 @@ import 'search.dart';
 QmModule qmMatch = (params) async {
   final keywords = params['keywords'];
 
-  final searched = await qmSearch({'keywords': keywords, 'page': 1, 'limit': 1});
+  final searched = await qmSearch({
+    'keywords': keywords,
+    'page': 1,
+    'limit': 1,
+  });
   final songs = (searched as Map)['songs'] as List?;
   final song = songs == null || songs.isEmpty ? null : songs.first as Map;
   if (song == null) return {'code': 404, 'message': '未找到匹配的歌曲'};
@@ -36,4 +40,3 @@ QmModule qmMatch = (params) async {
     'roma': ly['roma'],
   };
 };
-

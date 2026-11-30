@@ -65,7 +65,10 @@ void main() {
 
     test('幂等：还原结果再次调用不变', () {
       expect(unmaskProfanity('fuck'), 'fuck');
-      expect(unmaskProfanity(unmaskProfanity('What the f**k')), 'What the fuck');
+      expect(
+        unmaskProfanity(unmaskProfanity('What the f**k')),
+        'What the fuck',
+      );
     });
   });
 

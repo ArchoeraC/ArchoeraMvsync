@@ -66,8 +66,11 @@ void main() {
     expect(f('credentials.vault').readAsStringSync(), 'OLD');
     expect(f('device.key').readAsStringSync(), 'OLD-DEV');
     expect(f('sshare.bin').existsSync(), isFalse, reason: '半成品应被清掉');
-    expect(VaultSwitchSnapshot.backupDirFor(dataDir.path).existsSync(), isFalse,
-        reason: '回滚后不留备份目录');
+    expect(
+      VaultSwitchSnapshot.backupDirFor(dataDir.path).existsSync(),
+      isFalse,
+      reason: '回滚后不留备份目录',
+    );
   });
 
   test('discard：切换成功即丢弃备份（旧容器作废）', () {
@@ -77,7 +80,10 @@ void main() {
     snap.discard();
 
     expect(f('credentials.vault').readAsStringSync(), 'NEW');
-    expect(VaultSwitchSnapshot.backupDirFor(dataDir.path).existsSync(), isFalse);
+    expect(
+      VaultSwitchSnapshot.backupDirFor(dataDir.path).existsSync(),
+      isFalse,
+    );
     expect(f('device.key').existsSync(), isFalse);
   });
 
@@ -85,13 +91,17 @@ void main() {
     // 上次切换中断：备份里躺着旧容器，数据目录里没有容器
     final backup = VaultSwitchSnapshot.backupDirFor(dataDir.path)
       ..createSync(recursive: true);
-    File('${backup.path}/credentials.vault').writeAsStringSync('INTERRUPTED', flush: true);
+    File('${backup.path}/credentials.vault')
+        .writeAsStringSync('INTERRUPTED', flush: true);
 
     final snap = VaultSwitchSnapshot.capture(dataDir.path);
 
     // capture 先恢复再重新捕获 → 内容仍在（未丢），且确实被重新移入备份
     expect(backup.existsSync(), isTrue);
-    expect(File('${backup.path}/credentials.vault').readAsStringSync(), 'INTERRUPTED');
+    expect(
+      File('${backup.path}/credentials.vault').readAsStringSync(),
+      'INTERRUPTED',
+    );
     expect(snap.capturedFiles, contains('credentials.vault'));
     // 回滚后能回到原状
     snap.restore();
@@ -101,7 +111,8 @@ void main() {
   test('崩溃恢复：已有容器时清除陈旧备份（那是作废的旧密钥材料）', () {
     final backup = VaultSwitchSnapshot.backupDirFor(dataDir.path)
       ..createSync(recursive: true);
-    File('${backup.path}/credentials.vault').writeAsStringSync('STALE-OLD', flush: true);
+    File('${backup.path}/credentials.vault')
+        .writeAsStringSync('STALE-OLD', flush: true);
     write('credentials.vault', 'CURRENT-NEW'); // 说明切换其实已完成
 
     final snap = VaultSwitchSnapshot.capture(dataDir.path);

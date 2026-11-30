@@ -45,6 +45,10 @@ import 'player/layouts/player_layout.dart';
 import 'player/layouts/poster_layout.dart';
 
 part 'player/player_page_view.dart';
+part 'player/player_page/view_data.dart';
+part 'player/player_page/top_bar.dart';
+part 'player/player_page/preview.dart';
+part 'player/player_page/overlays.dart';
 
 /// 全屏播放器覆盖层（对齐原项目 FullPlayer/index.vue）。
 ///

@@ -107,7 +107,10 @@ void main() {
     expect(find.text('已停用（保持原始立体声）'), findsOneWidget);
 
     final tile = _channelMergeTile('多声道合并');
-    final switchFinder = find.descendant(of: tile, matching: find.byType(Switch));
+    final switchFinder = find.descendant(
+      of: tile,
+      matching: find.byType(Switch),
+    );
     expect(tester.widget<Switch>(switchFinder).value, isFalse);
 
     await tester.ensureVisible(switchFinder);
@@ -158,7 +161,10 @@ void main() {
       of: find.text('启用多重奏'),
       matching: find.byType(SettingSwitchTile),
     );
-    final switchFinder = find.descendant(of: tile, matching: find.byType(Switch));
+    final switchFinder = find.descendant(
+      of: tile,
+      matching: find.byType(Switch),
+    );
     expect(tester.widget<Switch>(switchFinder).value, isFalse);
 
     await tester.ensureVisible(switchFinder);
@@ -207,10 +213,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // 128 份时每份最多 472ms，总跨度 127×472 = 59944ms（≤ 60s）。
-    expect(
-      find.text('×128 · 错开 472 ms · 总跨度 59944 ms'),
-      findsOneWidget,
-    );
+    expect(find.text('×128 · 错开 472 ms · 总跨度 59944 ms'), findsOneWidget);
     expect(find.textContaining('当前 ×128（总跨度 59944 ms）'), findsOneWidget);
 
     final tile = find.ancestor(

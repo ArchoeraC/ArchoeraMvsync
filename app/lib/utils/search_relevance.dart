@@ -6,9 +6,7 @@
 /// 而不是按来源优先级排列。
 library;
 
-final RegExp _strip = RegExp(
-  r"[\s\-_/、,，.。·・()（）\[\]【】'`~!?？！&]+",
-);
+final RegExp _strip = RegExp(r"[\s\-_/、,，.。·・()（）\[\]【】'`~!?？！&]+");
 
 /// 版本/非原唱标记（标题含这些词 → 降权，让原唱更靠前）。
 final RegExp _versionRe = RegExp(

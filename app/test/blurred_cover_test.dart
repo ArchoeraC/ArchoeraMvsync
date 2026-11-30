@@ -29,11 +29,7 @@ final Uint8List _transparentPng = Uint8List.fromList(<int>[
 
 Widget _wrap(String cover) => MaterialApp(
   home: Scaffold(
-    body: SizedBox(
-      width: 320,
-      height: 180,
-      child: BlurredCover(cover: cover),
-    ),
+    body: SizedBox(width: 320, height: 180, child: BlurredCover(cover: cover)),
   ),
 );
 

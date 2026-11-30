@@ -35,10 +35,16 @@ void main() {
     await tester.pumpAndSettle();
 
     // 无隔离目录时应结束加载态，不残留无限转圈
-    expect(find.byType(LinearProgressIndicator), findsNothing,
-        reason: '无隔离目录时应结束加载态，不残留 loading');
+    expect(
+      find.byType(LinearProgressIndicator),
+      findsNothing,
+      reason: '无隔离目录时应结束加载态，不残留 loading',
+    );
     // 空状态文案（测试默认 en locale）
-    expect(find.text('No quarantined files'), findsOneWidget,
-        reason: '应展示隔离区空状态而非一直加载');
+    expect(
+      find.text('No quarantined files'),
+      findsOneWidget,
+      reason: '应展示隔离区空状态而非一直加载',
+    );
   });
 }

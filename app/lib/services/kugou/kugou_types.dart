@@ -94,9 +94,8 @@ KugouComment kgCommentFromKg(Map<String, dynamic> c) {
     location: c['location']?.toString(),
     likedCount: liked,
     replyTotal: (c['reply_num'] as num?)?.toInt() ?? 0,
-    timeMs: DateTime.tryParse(
-      c['addtime']?.toString() ?? '',
-    )?.millisecondsSinceEpoch,
+    timeMs: DateTime.tryParse(c['addtime']?.toString() ?? '')
+        ?.millisecondsSinceEpoch,
     reply: replies,
   );
 }

@@ -91,7 +91,10 @@ void main() {
       // 勾选了下载能力，但未开开发者模式 → 不暴露。
       expect(mcpConfigOf(prefs()).has(McpCapability.download), isFalse);
       // 仅开发者模式、未开下载模块 → 不暴露。
-      expect(mcpConfigOf(prefs(dev: true)).has(McpCapability.download), isFalse);
+      expect(
+        mcpConfigOf(prefs(dev: true)).has(McpCapability.download),
+        isFalse,
+      );
       // 开发者模式 + 下载模块 → 暴露。
       expect(
         mcpConfigOf(prefs(dev: true, module: true)).has(McpCapability.download),

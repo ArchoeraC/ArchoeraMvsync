@@ -23,14 +23,14 @@ QmModule qmComment = (params) async {
     'PageSize': limit,
     'PageNum': page - 1,
     'PicEnable': 1,
-    if (type == 'hot')
-      ...<String, dynamic>{'HotType': 1, 'WithAirborne': 0}
-    else
-      ...<String, dynamic>{
-        'HashTagID': '',
-        'SelfSeeEnable': 1,
-        'AudioEnable': 1,
-      },
+    if (type == 'hot') ...<String, dynamic>{
+      'HotType': 1,
+      'WithAirborne': 0,
+    } else ...<String, dynamic>{
+      'HashTagID': '',
+      'SelfSeeEnable': 1,
+      'AudioEnable': 1,
+    },
   };
 
   final data = await qmRequest<Map<String, dynamic>>(
@@ -50,9 +50,6 @@ QmModule qmComment = (params) async {
     'comments': list,
     'total': total is num ? total.toInt() : list.length,
     'hasMore': hasMore,
-    'nextCursor': hasMore && list.isNotEmpty
-        ? (list.last['SeqNo'] ?? '')
-        : '',
+    'nextCursor': hasMore && list.isNotEmpty ? (list.last['SeqNo'] ?? '') : '',
   };
 };
-

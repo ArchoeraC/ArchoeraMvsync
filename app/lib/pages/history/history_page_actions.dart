@@ -32,9 +32,8 @@ extension _HistoryPageActions on _HistoryPageState {
     if (_resolving) return;
     _setResolving(true);
     try {
-      final String? url = await sourcePlatform(
-        track.source,
-      ).resolvePlayUrl(ref, track, quality: 'hq');
+      final String? url = await sourcePlatform(track.source)
+          .resolvePlayUrl(ref, track, quality: 'hq');
       if (!mounted) return;
       if (url == null || url.isEmpty) {
         _toast(context.l10n.trackListNoPlayableSource);

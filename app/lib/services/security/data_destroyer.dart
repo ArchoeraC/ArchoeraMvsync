@@ -82,7 +82,8 @@ ShredResult shredFile(String path, {int passes = shredPasses}) {
   // 安全前置：只擦除**普通文件**（不跟随符号链接）——否则「顺链覆盖写」会把链接指向的
   // 任意文件抹掉；FIFO / 目录 / 设备同样不得进入覆盖流程。
   if (!SafeFile.isRegularFile(path, allowSymlink: false)) {
-    final existed = FileSystemEntity.typeSync(path, followLinks: false) !=
+    final existed =
+        FileSystemEntity.typeSync(path, followLinks: false) !=
         FileSystemEntityType.notFound;
     return ShredResult(path: path, existed: existed, shredded: false);
   }
@@ -225,8 +226,14 @@ List<ShredResult> destroySensitiveFiles(
   // 符号链接，覆盖写会**顺着链接抹掉目标文件**。非普通文件（符号链接/目录/FIFO）不走代理，
   // 由核心 [shredFile] 逐项处理（其自身拒绝非普通文件并回报 shredded=false 供 UI 告警）。
   bool regular(String p) => SafeFile.isRegularFile(p, allowSymlink: false);
-  final viaGo = [for (final p in paths) if (regular(p)) p];
-  final viaCore = [for (final p in paths) if (!regular(p)) p];
+  final viaGo = [
+    for (final p in paths)
+      if (regular(p)) p,
+  ];
+  final viaCore = [
+    for (final p in paths)
+      if (!regular(p)) p,
+  ];
 
   if (viaGo.isEmpty) {
     return [for (final p in paths) shredFile(p, passes: passes)];

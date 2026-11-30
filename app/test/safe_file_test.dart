@@ -19,7 +19,11 @@ class _FakeBackend implements SafeFileBackend {
   int? lastMaxBytes;
 
   @override
-  Uint8List? readBytes(String path, {required int maxBytes, required bool allowSymlink}) {
+  Uint8List? readBytes(
+    String path, {
+    required int maxBytes,
+    required bool allowSymlink,
+  }) {
     readPaths.add(path);
     lastMaxBytes = maxBytes;
     lastAllowSymlink = allowSymlink;
@@ -52,7 +56,11 @@ void main() {
     File(p('a.json')).writeAsStringSync('{"k":1}');
     expect(SafeFile.readString(p('a.json')), '{"k":1}');
     expect(SafeFile.readBytes(p('a.json')), isNotNull);
-    expect(SafeFile.readString(p('a.json'), maxBytes: 2), isNull, reason: '超过上限应拒绝');
+    expect(
+      SafeFile.readString(p('a.json'), maxBytes: 2),
+      isNull,
+      reason: '超过上限应拒绝',
+    );
     expect(SafeFile.readString(p('missing.json')), isNull, reason: '缺失 → null');
   });
 
@@ -62,10 +70,20 @@ void main() {
 
     File(p('real.json')).writeAsStringSync('{"ok":true}');
     Link(p('link.json')).createSync(p('real.json'));
-    expect(SafeFile.readString(p('link.json')), '{"ok":true}', reason: '默认跟随链接（兼容 dotfiles）');
-    expect(SafeFile.readString(p('link.json'), allowSymlink: false), isNull,
-        reason: 'refuse 模式不跟随链接');
-    expect(SafeFile.isRegularFile(p('link.json'), allowSymlink: false), isFalse);
+    expect(
+      SafeFile.readString(p('link.json')),
+      '{"ok":true}',
+      reason: '默认跟随链接（兼容 dotfiles）',
+    );
+    expect(
+      SafeFile.readString(p('link.json'), allowSymlink: false),
+      isNull,
+      reason: 'refuse 模式不跟随链接',
+    );
+    expect(
+      SafeFile.isRegularFile(p('link.json'), allowSymlink: false),
+      isFalse,
+    );
     expect(SafeFile.isRegularFile(p('link.json')), isTrue);
   });
 
@@ -76,7 +94,8 @@ void main() {
     expect(File(p('w.json')).readAsStringSync(), '{"v":2}');
 
     // 关键：目标是符号链接 → 只替换链接本身，链接指向的「受害文件」必须保持原样。
-    final victim = File(p('victim.bin'))..writeAsBytesSync(utf8.encode('ORIGINAL'));
+    final victim = File(p('victim.bin'))
+      ..writeAsBytesSync(utf8.encode('ORIGINAL'));
     Link(p('slink.json')).createSync(victim.path);
     expect(SafeFile.writeAtomicString(p('slink.json'), '{"v":3}'), isTrue);
     expect(victim.readAsStringSync(), 'ORIGINAL', reason: '写入不得穿透符号链接覆盖目标');
@@ -116,7 +135,8 @@ void main() {
   });
 
   test('擦除器：符号链接不擦（否则会顺链抹掉目标文件）', () {
-    final victim = File(p('victim2.bin'))..writeAsBytesSync(utf8.encode('KEEP-ME'));
+    final victim = File(p('victim2.bin'))
+      ..writeAsBytesSync(utf8.encode('KEEP-ME'));
     final link = Link(p('shred-link.json'))..createSync(victim.path);
     final r = shredFile(link.path);
     expect(r.existed, isTrue);
@@ -130,8 +150,10 @@ void main() {
     addTearDown(() => SafeFile.backend = null);
 
     // 读：委派并透传参数（上限/allowSymlink）。
-    expect(SafeFile.readBytes(p('a.json'), maxBytes: 123, allowSymlink: false),
-        fake.readResult);
+    expect(
+      SafeFile.readBytes(p('a.json'), maxBytes: 123, allowSymlink: false),
+      fake.readResult,
+    );
     expect(fake.readPaths, [p('a.json')]);
     expect(fake.lastMaxBytes, 123);
     expect(fake.lastAllowSymlink, isFalse);

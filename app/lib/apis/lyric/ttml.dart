@@ -28,17 +28,24 @@ final Map<String, Future<String?>> _inflight = {};
 /// 真正发起一次抓取，处理缓存读写、URL 拼装、错误分类
 Future<String?> _doFetch(String platform, String id, String path) async {
   // 开关关闭时短路，让预热调用零成本
-  if (getRuntime().getSetting('lyric.enableOnlineTTMLLyric') != true) return null;
+  if (getRuntime().getSetting('lyric.enableOnlineTTMLLyric') != true) {
+    return null;
+  }
 
   final cached = getRuntime().lyricTtmlCache.get(platform, id);
   if (cached != lyricTtmlMiss) return cached as String?;
 
   final tmpl = getRuntime().getSetting('lyric.amllDbServer');
-  if (tmpl is! String || !tmpl.contains('%p') || !tmpl.contains('%s')) return null;
+  if (tmpl is! String || !tmpl.contains('%p') || !tmpl.contains('%s')) {
+    return null;
+  }
 
-  final url = tmpl.replaceAll('%p', path).replaceAll('%s', Uri.encodeComponent(id));
+  final url = tmpl
+      .replaceAll('%p', path)
+      .replaceAll('%s', Uri.encodeComponent(id));
 
-  final client = HttpClient()..connectionTimeout = const Duration(seconds: _timeoutMs);
+  final client = HttpClient()
+    ..connectionTimeout = const Duration(seconds: _timeoutMs);
   try {
     final req = await client.getUrl(Uri.parse(url));
     final res = await req.close().timeout(const Duration(seconds: _timeoutMs));

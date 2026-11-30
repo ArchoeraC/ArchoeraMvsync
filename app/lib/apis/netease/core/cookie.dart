@@ -19,6 +19,8 @@ Map<String, String> nmCookieToJson(String? cookie) {
 
 /// 将对象转换为 cookie 字符串（键值做 URI 编码，对齐 encodeURIComponent）
 String nmCookieObjToString(Map<String, dynamic> cookie) => cookie.entries
-    .map((e) =>
-        '${Uri.encodeComponent(e.key)}=${Uri.encodeComponent('${e.value}')}')
+    .map(
+      (e) =>
+          '${Uri.encodeComponent(e.key)}=${Uri.encodeComponent('${e.value}')}',
+    )
     .join('; ');

@@ -8,5 +8,8 @@ library;
 import '../core/option.dart';
 import '../core/types.dart';
 
-NeteaseModule nmArtists = (query, request) =>
-    request('/api/v1/artist/${query['id']}', <String, dynamic>{}, nmCreateOption(query, 'weapi'));
+NeteaseModule nmArtists = (query, request) => request(
+  '/api/v1/artist/${query['id']}',
+  <String, dynamic>{},
+  nmCreateOption(query, 'weapi'),
+);

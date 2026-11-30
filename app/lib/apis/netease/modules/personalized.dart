@@ -14,5 +14,9 @@ NeteaseModule nmPersonalized = (query, request) {
     'total': true,
     'n': 1000,
   };
-  return request('/api/personalized/playlist', data, nmCreateOption(query, 'weapi'));
+  return request(
+    '/api/personalized/playlist',
+    data,
+    nmCreateOption(query, 'weapi'),
+  );
 };

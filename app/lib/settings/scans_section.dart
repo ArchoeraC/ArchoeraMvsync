@@ -15,6 +15,7 @@ import '../../services/platform/platform_capabilities.dart';
 import '../../services/scanner/library_scanner.dart';
 import '../../stores/app_prefs.dart';
 import 'settings_widgets.dart';
+
 import 'package:archoera_mvsync/eta/icon/eta_icons.dart';
 
 /// 扫描分类：并行度 / 批大小 / 安全上限 / 额外扩展名 / 坏文件隔离管理。
@@ -51,9 +52,7 @@ class _ScansSectionState extends ConsumerState<ScansSection> {
     _maxErrorsCtrl = TextEditingController(
       text: p.scanMaxScanErrors > 0 ? '${p.scanMaxScanErrors}' : '',
     );
-    _extraExtsCtrl = TextEditingController(
-      text: p.scanExtraExts.join(' '),
-    );
+    _extraExtsCtrl = TextEditingController(text: p.scanExtraExts.join(' '));
     _refreshQuarantine();
   }
 
@@ -66,7 +65,8 @@ class _ScansSectionState extends ConsumerState<ScansSection> {
     super.dispose();
   }
 
-  String get _quarantineDir => '${LibraryScanner.defaultDataDir()}/database/quarantine';
+  String get _quarantineDir =>
+      '${LibraryScanner.defaultDataDir()}/database/quarantine';
 
   @override
   Widget build(BuildContext context) {
@@ -92,8 +92,7 @@ class _ScansSectionState extends ConsumerState<ScansSection> {
               min: 0,
               max: 64,
               divisions: 64,
-              onChanged: (v) =>
-                  notifier.setScan(parallelism: v.round()),
+              onChanged: (v) => notifier.setScan(parallelism: v.round()),
             ),
             SettingSliderTile(
               icon: EtaIcons.menuOutline,
@@ -205,8 +204,7 @@ class _ScansSectionState extends ConsumerState<ScansSection> {
                         padding: const EdgeInsets.symmetric(vertical: 3),
                         child: Row(
                           children: [
-                            const Icon(EtaIcons.fileOutline,
-                                size: 15),
+                            const Icon(EtaIcons.fileOutline, size: 15),
                             const SizedBox(width: 8),
                             Expanded(
                               child: Text(
@@ -263,8 +261,10 @@ class _ScansSectionState extends ConsumerState<ScansSection> {
                                 visualDensity: VisualDensity.compact,
                               ),
                               onPressed: _clearQuarantine,
-                              icon: const Icon(EtaIcons.wastebasketOutline,
-                                  size: 15),
+                              icon: const Icon(
+                                EtaIcons.wastebasketOutline,
+                                size: 15,
+                              ),
                               label: Text(
                                 l10n.settingsScanQuarantineClearAll,
                                 style: const TextStyle(fontSize: 12),
@@ -304,7 +304,10 @@ class _ScansSectionState extends ConsumerState<ScansSection> {
           textAlign: TextAlign.right,
           inputFormatters: [FilteringTextInputFormatter.digitsOnly],
           style: const TextStyle(fontSize: 13),
-          decoration: const InputDecoration(isDense: true, border: InputBorder.none),
+          decoration: const InputDecoration(
+            isDense: true,
+            border: InputBorder.none,
+          ),
           onSubmitted: (v) {
             final n = int.tryParse(v.trim()) ?? 0;
             onCommit(n.clamp(0, 2147483647));

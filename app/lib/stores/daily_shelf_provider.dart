@@ -145,7 +145,11 @@ class DailyShelfNotifier extends Notifier<DailyShelfState> {
   /// 强制刷新今日推荐；返回刷新后的当日曲目。
   Future<List<Track>> refresh() => ensure(force: true);
 
-  DailyShelfState _fromDays(String uid, String nowKey, List<DailyShelfDay> days) {
+  DailyShelfState _fromDays(
+    String uid,
+    String nowKey,
+    List<DailyShelfDay> days,
+  ) {
     DailyShelfDay? today;
     final history = <DailyShelfDay>[];
     for (final d in days) {

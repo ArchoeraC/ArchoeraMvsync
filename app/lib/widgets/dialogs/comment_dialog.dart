@@ -26,10 +26,14 @@ import '../common/smooth_wheel_scroll_controller.dart';
 import '../player/s_controls.dart';
 import '../common/toast.dart';
 import 'comment_platform.dart';
+
 import 'package:archoera_mvsync/eta/icon/eta_icons.dart';
 
 part 'comment_dialog/comment_dialog_actions.dart';
 part 'comment_dialog/comment_dialog_view.dart';
+part 'comment_dialog/comment_dialog_shell.dart';
+part 'comment_dialog/comment_dialog_tiles.dart';
+part 'comment_dialog/comment_dialog_input.dart';
 
 /// 打开歌曲评论弹窗。
 Future<void> showCommentDialog(BuildContext context, {required Track track}) {
@@ -105,7 +109,8 @@ class _CommentDialogState extends ConsumerState<CommentDialog> {
 
   /// 还剩多少条楼内回复未加载（用于「展开更多」按钮）。
   int _remainingReplies(NeteaseComment c) {
-    final left = c.replyTotal - c.reply.length - (_extraReplies[c.id]?.length ?? 0);
+    final left =
+        c.replyTotal - c.reply.length - (_extraReplies[c.id]?.length ?? 0);
     return left > 0 ? left : 0;
   }
 

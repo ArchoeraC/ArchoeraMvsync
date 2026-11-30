@@ -1,0 +1,135 @@
+// ArchoeraMvsync UI
+// Copyright (C) 2026 Archoera && BetaStudio2
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+part of '../nav_header.dart';
+
+/// 搜索历史区（标题 + 「清空」+ 词条 Wrap），仅在历史非空时由面板构建。
+class _SearchHistorySection extends StatelessWidget {
+  const _SearchHistorySection({
+    required this.history,
+    required this.onSearch,
+    required this.onRemove,
+    required this.onClear,
+  });
+
+  final List<String> history;
+  final ValueChanged<String> onSearch;
+  final ValueChanged<String> onRemove;
+  final VoidCallback onClear;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final scheme = Theme.of(context).colorScheme;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 10, 4, 2),
+          child: Row(
+            children: [
+              Icon(EtaIcons.history, size: 15, color: scheme.onSurfaceVariant),
+              const SizedBox(width: 6),
+              Text(
+                l10n.searchHistory,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
+              const Spacer(),
+              InkWell(
+                onTap: onClear,
+                borderRadius: BorderRadius.circular(6),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 4,
+                  ),
+                  child: Text(
+                    l10n.searchHistoryClear,
+                    style: TextStyle(fontSize: 11.5, color: scheme.primary),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 0, 12, 6),
+          child: Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              for (final word in history)
+                _HistoryChip(
+                  word: word,
+                  onSearch: onSearch,
+                  onRemove: onRemove,
+                ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _HistoryChip extends StatelessWidget {
+  const _HistoryChip({
+    required this.word,
+    required this.onSearch,
+    required this.onRemove,
+  });
+
+  final String word;
+  final ValueChanged<String> onSearch;
+  final ValueChanged<String> onRemove;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      decoration: BoxDecoration(
+        color: scheme.onSurface.withValues(alpha: 0.06),
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          InkWell(
+            onTap: () => onSearch(word),
+            borderRadius: BorderRadius.circular(14),
+            child: Padding(
+              padding: const EdgeInsets.only(left: 10, top: 5, bottom: 5),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 180),
+                child: Text(
+                  word,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 12.5),
+                ),
+              ),
+            ),
+          ),
+          InkWell(
+            onTap: () => onRemove(word),
+            borderRadius: BorderRadius.circular(14),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 5),
+              child: Icon(
+                EtaIcons.close,
+                size: 12,
+                color: scheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

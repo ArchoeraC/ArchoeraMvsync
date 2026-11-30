@@ -57,7 +57,9 @@ Track _localTrack(String id, String path, {int duration = 0}) => Track(
 );
 
 void main() {
-  final skipReason = _dataDir == null ? '需设置 ARCHOERA_DATA_DIR 隔离测试数据目录' : false;
+  final skipReason = _dataDir == null
+      ? '需设置 ARCHOERA_DATA_DIR 隔离测试数据目录'
+      : false;
 
   test(
     '自动续播失败不得把磁盘快照降级为 paused（下次冷启动仍自动续播）',
@@ -147,11 +149,7 @@ void main() {
       expect(s.source, isNull, reason: '解析失败不应建立会话');
       final snap = const PlaybackSessionStore().load();
       expect(snap, isNotNull);
-      expect(
-        snap!.playing,
-        isTrue,
-        reason: '源解析失败的自动续播同样不得降级快照',
-      );
+      expect(snap!.playing, isTrue, reason: '源解析失败的自动续播同样不得降级快照');
       expect(snap.positionMs, posMs);
 
       await notifier.stop();

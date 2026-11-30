@@ -52,6 +52,16 @@ const _fileCategory = <String, String>{
 };
 
 /// 分类枚举顺序（生成结果按此分组，便于人工阅读 diff）。
+/// 拆分后的 section 子目录 → 分类。设置 section 可按需拆成
+/// `settings_sections/<分类>/<任意文件名>.dart` 的 part，生成器按目录归属，
+/// 不再依赖具体文件名（新增 part 无需改本映射）。
+const _sectionDirCategory = <String, String>{
+  'appearance': 'appearance',
+  'playback': 'playback',
+  'audio_fx': 'audioEffects',
+  'lyrics': 'lyrics',
+};
+
 const _categoryOrder = <String>[
   'appearance',
   'playback',
@@ -142,13 +152,30 @@ List<_Entry> _scan() {
           .listSync(recursive: true)
           .whereType<File>()
           .where((f) => f.path.endsWith('.dart'))
-          .where((f) => _fileCategory.containsKey(_basename(f.path)))
+          .where((f) => _categoryFor(f.path) != null)
           .toList()
         ..sort((a, b) => a.path.compareTo(b.path));
 
+  // 同一分类可能拆成多个 part：按分类合并源码后扫描，保证「辅助方法定义在
+  // 一个 part、调用点在另一个 part」时仍能回查到 l10n 标题键。
+  final byCategory = <String, List<File>>{};
   for (final f in files) {
-    final category = _fileCategory[_basename(f.path)]!;
-    final source = f.readAsStringSync();
+    (byCategory[_categoryFor(f.path)!] ??= <File>[]).add(f);
+  }
+
+  for (final entry in byCategory.entries) {
+    final category = entry.key;
+    final categoryFiles = entry.value
+      ..sort((a, b) {
+        // 原 section 主文件优先，保持既有索引顺序稳定；拆出的 part 随后。
+        final aDirect = _fileCategory[_basename(a.path)] == category ? 0 : 1;
+        final bDirect = _fileCategory[_basename(b.path)] == category ? 0 : 1;
+        if (aDirect != bDirect) return aDirect - bDirect;
+        return a.path.compareTo(b.path);
+      });
+    final source = categoryFiles
+        .map((f) => '\n// ---- ${f.path} ----\n${f.readAsStringSync()}\n')
+        .join();
     for (final call in _widgetCalls(source, _titleWidgets)) {
       final title = _namedArg(source, call, 'title');
       if (title == null) continue;
@@ -404,6 +431,21 @@ String? _namedArg(String source, int start, String name) {
 String? _simpleL10n(String expr) {
   final m = RegExp(r'^l10n\.([A-Za-z0-9_]+)$').firstMatch(expr.trim());
   return m?.group(1);
+}
+
+/// 源码路径 → 设置分类；不在扫描范围返回 null。
+///
+/// 先按原 section 文件名匹配；拆出的 part 再按 `settings_sections/<分类>/`
+/// 子目录归属，新增 part 无需逐个登记文件名。
+String? _categoryFor(String path) {
+  final direct = _fileCategory[_basename(path)];
+  if (direct != null) return direct;
+  final parts = path.split(Platform.pathSeparator);
+  final i = parts.lastIndexOf('settings_sections');
+  if (i >= 0 && i + 2 < parts.length) {
+    return _sectionDirCategory[parts[i + 1]];
+  }
+  return null;
 }
 
 String _basename(String path) => path.split(Platform.pathSeparator).last;

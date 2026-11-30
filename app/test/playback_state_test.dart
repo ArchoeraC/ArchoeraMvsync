@@ -8,8 +8,7 @@ import 'package:archoera_mvsync/services/playback/playback_state.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  test('copyWith(source: null) 能显式置空 source（stop 后播放条收缩的前提）',
-      () {
+  test('copyWith(source: null) 能显式置空 source（stop 后播放条收缩的前提）', () {
     const s = PlaybackState(source: 'http://x', sessionId: 's1');
     final cleared = s.copyWith(source: null);
     expect(cleared.source, isNull);

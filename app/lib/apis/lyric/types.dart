@@ -78,13 +78,13 @@ class LyricMatchResult {
   final Map<String, dynamic>? extra;
 
   Map<String, dynamic> toJson() => {
-        'platform': platform,
-        'format': format,
-        'content': content,
-        if (translation != null) 'translation': translation,
-        if (translationFormat != null) 'translationFormat': translationFormat,
-        if (romaji != null) 'romaji': romaji,
-        if (romajiFormat != null) 'romajiFormat': romajiFormat,
-        if (extra != null) 'extra': extra,
-      };
+    'platform': platform,
+    'format': format,
+    'content': content,
+    if (translation != null) 'translation': translation,
+    if (translationFormat != null) 'translationFormat': translationFormat,
+    if (romaji != null) 'romaji': romaji,
+    if (romajiFormat != null) 'romajiFormat': romajiFormat,
+    if (extra != null) 'extra': extra,
+  };
 }

@@ -75,7 +75,11 @@ void main() {
       'device.key',
       VaultSwitchSnapshot.dirName,
     ]) {
-      expect(File('${tmp.path}/$name').existsSync(), isFalse, reason: '$name 不该出现');
+      expect(
+        File('${tmp.path}/$name').existsSync(),
+        isFalse,
+        reason: '$name 不该出现',
+      );
     }
   });
 
@@ -123,16 +127,21 @@ void main() {
 
     await VaultProcess.set(tmp.path, 'kugou:session', 'S3cr3t-中文');
     // get 返回 base64 载荷（调用方解码，如 vault_session_store）
-    expect(await VaultProcess.get(tmp.path, 'kugou:session'),
-        base64Encode(utf8.encode('S3cr3t-中文')));
+    expect(
+      await VaultProcess.get(tmp.path, 'kugou:session'),
+      base64Encode(utf8.encode('S3cr3t-中文')),
+    );
 
     await VaultProcess.delete(tmp.path, 'kugou:session');
     expect(await VaultProcess.get(tmp.path, 'kugou:session'), isNull);
 
     // 正常会话收尾写 marker=ok：consumeCrashMarker 返回 false 并消费删除
     expect(VaultProcess.consumeCrashMarker(tmp.path), isFalse);
-    expect(VaultProcess.consumeCrashMarker(tmp.path), isFalse,
-        reason: '首次消费即删，重复读取无内容');
+    expect(
+      VaultProcess.consumeCrashMarker(tmp.path),
+      isFalse,
+      reason: '首次消费即删，重复读取无内容',
+    );
   });
 
   test('slots m1：init + 口令握手 set/get 往返 + 错误口令被拒', () async {
@@ -147,8 +156,10 @@ void main() {
     expect(await VaultProcess.mode(tmp.path), 'm1');
 
     await VaultProcess.set(tmp.path, 'kugou:session', 'tok-m1', password: pw);
-    expect(await VaultProcess.get(tmp.path, 'kugou:session', password: pw),
-        base64Encode(utf8.encode('tok-m1')));
+    expect(
+      await VaultProcess.get(tmp.path, 'kugou:session', password: pw),
+      base64Encode(utf8.encode('tok-m1')),
+    );
 
     // 错误口令 → 握手 GCM 认证失败被拒
     await expectLater(
@@ -171,15 +182,17 @@ void main() {
     expect(kdf.m, 32768, reason: '低预设应写入 m=32768');
     expect(kdf.t, 3);
     expect(kdf.p, 1);
-    expect(await VaultProcess.kdf(tmp.path), (m: 32768, t: 3, p: 1),
-        reason: 'status 应回显当前口令槽 KDF 强度');
+    expect(await VaultProcess.kdf(tmp.path), (
+      m: 32768,
+      t: 3,
+      p: 1,
+    ), reason: 'status 应回显当前口令槽 KDF 强度');
 
     // 写入一条凭据，作为重封装「不丢数据」的观测点
     await VaultProcess.set(tmp.path, 'kugou:session', 'keep-me', password: pw);
 
     // set-kdf → 高预设 (262144, 4, 1)：仅重封装口令槽，K 与条目不变
-    await VaultProcess.setKdf(tmp.path,
-        m: 262144, t: 4, p: 1, password: pw);
+    await VaultProcess.setKdf(tmp.path, m: 262144, t: 4, p: 1, password: pw);
     kdf = slotKdf(vaultFile);
     expect(kdf.m, 262144, reason: 'set-kdf 应改写口令槽 m');
     expect(kdf.t, 4);
@@ -187,9 +200,11 @@ void main() {
     expect(await VaultProcess.kdf(tmp.path), (m: 262144, t: 4, p: 1));
 
     // 不丢数据：以新参数握手仍可回读原条目
-    expect(await VaultProcess.get(tmp.path, 'kugou:session', password: pw),
-        base64Encode(utf8.encode('keep-me')),
-        reason: 'set-kdf 重封装不得丢失既有条目');
+    expect(
+      await VaultProcess.get(tmp.path, 'kugou:session', password: pw),
+      base64Encode(utf8.encode('keep-me')),
+      reason: 'set-kdf 重封装不得丢失既有条目',
+    );
   });
 
   test('slots set-kdf：错误口令 SHARE_MISMATCH + crypto 模式明确拒绝', () async {
@@ -228,8 +243,10 @@ void main() {
     expect(await VaultProcess.mode(tmp.path), 'm2a');
 
     await VaultProcess.set(tmp.path, 'kugou:session', 'tok-m2a', password: pw);
-    expect(await VaultProcess.get(tmp.path, 'kugou:session', password: pw),
-        base64Encode(utf8.encode('tok-m2a')));
+    expect(
+      await VaultProcess.get(tmp.path, 'kugou:session', password: pw),
+      base64Encode(utf8.encode('tok-m2a')),
+    );
 
     // 删除 device.key：口令路径 → NEED_RECOVERY；恢复码路径可解锁
     File('${tmp.path}/device.key').deleteSync();
@@ -238,9 +255,13 @@ void main() {
       throwsA(isA<VaultNeedRecoveryException>()),
     );
     expect(
-        await VaultProcess.get(tmp.path, 'kugou:session',
-            recoveryCode: res.recoveryCode),
-        base64Encode(utf8.encode('tok-m2a')));
+      await VaultProcess.get(
+        tmp.path,
+        'kugou:session',
+        recoveryCode: res.recoveryCode,
+      ),
+      base64Encode(utf8.encode('tok-m2a')),
+    );
   });
 
   test('slots m2b：init 本机免密 set/get 往返', () async {
@@ -254,8 +275,10 @@ void main() {
     expect(await VaultProcess.mode(tmp.path), 'm2b');
 
     await VaultProcess.set(tmp.path, 'kugou:session', 'tok-m2b');
-    expect(await VaultProcess.get(tmp.path, 'kugou:session'),
-        base64Encode(utf8.encode('tok-m2b')));
+    expect(
+      await VaultProcess.get(tmp.path, 'kugou:session'),
+      base64Encode(utf8.encode('tok-m2b')),
+    );
 
     // 删除 device.key → 免密握手 NEED_RECOVERY
     File('${tmp.path}/device.key').deleteSync();
@@ -281,8 +304,13 @@ void main() {
 
     await expectLater(
       VaultProcess.get(tmp.path, 'kugou:session'),
-      throwsA(isA<VaultException>()
-          .having((e) => e.message, 'message', contains('锚点'))),
+      throwsA(
+        isA<VaultException>().having(
+          (e) => e.message,
+          'message',
+          contains('锚点'),
+        ),
+      ),
       reason: '锚点不一致应拒绝服务（vault 文件可能被替换）',
     );
   });
@@ -302,8 +330,13 @@ void main() {
 
     await expectLater(
       VaultProcess.get(tmp.path, 'kugou:session'),
-      throwsA(isA<VaultException>()
-          .having((e) => e.message, 'message', contains('锚点'))),
+      throwsA(
+        isA<VaultException>().having(
+          (e) => e.message,
+          'message',
+          contains('锚点'),
+        ),
+      ),
       reason: '锚点文件非普通文件应 fail-closed，且读取不得阻塞（FIFO/符号链接）',
     );
   });
@@ -332,22 +365,33 @@ void main() {
     // 握手版本指纹：应答第 5 字段须为构建标记（env 信任边界下为 TEST；
     // 默认路径二进制要求 PROD——见 _VaultSession.open 校验）
     final parts = resp.split(' ');
-    expect(parts.length, greaterThanOrEqualTo(5),
-        reason: '握手应答应携带构建标记字段');
-    expect(parts[4], startsWith('ARCHOERA-VAULT-TEST'),
-        reason: '测试二进制握手应上报 TEST 构建标记');
+    expect(parts.length, greaterThanOrEqualTo(5), reason: '握手应答应携带构建标记字段');
+    expect(
+      parts[4],
+      startsWith('ARCHOERA-VAULT-TEST'),
+      reason: '测试二进制握手应上报 TEST 构建标记',
+    );
 
     p.kill(ProcessSignal.sigkill);
-    final code =
-        await p.exitCode.timeout(const Duration(seconds: 5), onTimeout: () => -1);
+    final code = await p.exitCode.timeout(
+      const Duration(seconds: 5),
+      onTimeout: () => -1,
+    );
     expect(code, isNot(0), reason: '信号终止应产生非零退出码（§3.7 前提）');
 
     // crash 标记契约：父进程检测到异常退出后写 crash 标记，下次启动显著警告
-    File('${tmp.path}/vault.marker').writeAsStringSync(VaultProcess.markerCrash);
-    expect(VaultProcess.consumeCrashMarker(tmp.path), isTrue,
-        reason: 'crash 标记应被消费');
-    expect(VaultProcess.consumeCrashMarker(tmp.path), isFalse,
-        reason: '消费后文件应删除');
+    File('${tmp.path}/vault.marker')
+        .writeAsStringSync(VaultProcess.markerCrash);
+    expect(
+      VaultProcess.consumeCrashMarker(tmp.path),
+      isTrue,
+      reason: 'crash 标记应被消费',
+    );
+    expect(
+      VaultProcess.consumeCrashMarker(tmp.path),
+      isFalse,
+      reason: '消费后文件应删除',
+    );
   }, skip: skipNoTestBin);
 
   test('v4 后端指纹不配对 → serve 报 SHARE_BACKEND_MISMATCH（明确错误码）', () async {
@@ -380,15 +424,15 @@ void main() {
     final c = base64Encode(List<int>.generate(16, (_) => rng.nextInt(256)));
     // 指纹校验在触碰存储之前完成；补一个非空 session bus 地址，防「无 D-Bus」
     // 在工厂构造期提前抛 SecretStoreUnavailable（免真实 keyring 依赖）。
-    final backendMismatchEnv = <String, String>{
-      ...Platform.environment,
-    };
+    final backendMismatchEnv = <String, String>{...Platform.environment};
     if ((backendMismatchEnv['DBUS_SESSION_BUS_ADDRESS'] ?? '').isEmpty) {
       backendMismatchEnv['DBUS_SESSION_BUS_ADDRESS'] =
           'unix:path=/nonexistent/archoera-vault-test';
     }
-    final p = await Process.start(VaultProcess.binary, ['serve', tmp.path],
-        environment: backendMismatchEnv);
+    final p = await Process.start(VaultProcess.binary, [
+      'serve',
+      tmp.path,
+    ], environment: backendMismatchEnv);
     p.stdin.write('handshake $h $c\n');
     await p.stdin.flush();
     final resp = await p.stdout
@@ -396,8 +440,11 @@ void main() {
         .transform(const LineSplitter())
         .first
         .timeout(const Duration(seconds: 10));
-    expect(resp, startsWith('err SHARE_BACKEND_MISMATCH'),
-        reason: '记录后端与实际后端不配对应报明确错误码，而非模糊 GCM mismatch');
+    expect(
+      resp,
+      startsWith('err SHARE_BACKEND_MISMATCH'),
+      reason: '记录后端与实际后端不配对应报明确错误码，而非模糊 GCM mismatch',
+    );
     p.stdin.close();
     await p.exitCode.timeout(const Duration(seconds: 5));
 

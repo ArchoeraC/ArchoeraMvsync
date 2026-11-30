@@ -24,9 +24,7 @@ library;
 const String _maskChars = '*＊﹡∗✱✳✴❋×';
 
 /// 非 ASCII 遮盖符（用于快速判断文本是否含遮盖）。
-final Set<int> _maskRunes = _maskChars.runes
-    .where((r) => r != 0x2A)
-    .toSet();
+final Set<int> _maskRunes = _maskChars.runes.where((r) => r != 0x2A).toSet();
 
 /// 连续片段：字母/数字 + 至少一个遮盖符（可含结尾遮盖符）。遮盖符视为单字符通配。
 final RegExp _maskedRun = RegExp(
@@ -193,7 +191,7 @@ String? _resolve(String masked) {
   // 全遮盖（无任何已知字符）歧义过大，不猜测。
   var hasKnown = false;
   for (var i = 0; i < norm.length; i++) {
-    if (norm.codeUnitAt(i) != 0x2A /* '*' */) {
+    if (norm.codeUnitAt(i) != 0x2A /* '*' */ ) {
       hasKnown = true;
       break;
     }

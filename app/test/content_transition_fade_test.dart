@@ -226,7 +226,9 @@ void main() {
 
     testWidgets('首帧未到 → 透明；帧到达 → 不透明（180ms easeOut）', (tester) async {
       await tester.pumpWidget(harness(frame: null, sync: false));
-      var opacity = tester.widget<AnimatedOpacity>(find.byType(AnimatedOpacity));
+      var opacity = tester.widget<AnimatedOpacity>(
+        find.byType(AnimatedOpacity),
+      );
       expect(opacity.opacity, 0);
       expect(opacity.duration, const Duration(milliseconds: 180));
 

@@ -61,8 +61,7 @@ class LyricsEngine {
     bool enableTtmlOverlay = false,
     String preferredLang = 'zh-CN',
   }) async {
-    final overlay =
-        enableTtmlOverlay ? _fetchTtmlText(track, trackId) : null;
+    final overlay = enableTtmlOverlay ? _fetchTtmlText(track, trackId) : null;
 
     var platform = const <LyricGroup>[];
     for (final source in orderedSources(track.source, sourceOrder)) {

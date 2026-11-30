@@ -50,7 +50,8 @@ class _NavHeaderSearchField extends StatelessWidget {
           builder: (_, child) => SizedBox(
             // 宽度每帧按动画进度实时计算（不能用父级最后一次 build
             // 捕获的静态值：父级不会随聚焦/动画逐帧重建）
-            width: collapsedWidth +
+            width:
+                collapsedWidth +
                 (expandedWidth - collapsedWidth) * widthAnimation.value,
             child: child,
           ),

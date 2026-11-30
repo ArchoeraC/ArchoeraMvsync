@@ -58,11 +58,7 @@ void main() {
 
     test('桥接 hidden=true 与托盘显式隐藏同档（后台停帧）', () {
       final next = mergeBridgeWindowState(
-        const SystemWindowState(
-          minimized: false,
-          focused: false,
-          hidden: true,
-        ),
+        const SystemWindowState(minimized: false, focused: false, hidden: true),
         minimized: false,
         focused: true,
         screenOff: false,

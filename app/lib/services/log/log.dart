@@ -233,8 +233,9 @@ class Log {
     'x-archoera-key',
   ];
 
-  static final String _sensitiveAlt =
-      _sensitiveKeys.map(RegExp.escape).join('|');
+  static final String _sensitiveAlt = _sensitiveKeys
+      .map(RegExp.escape)
+      .join('|');
   static final RegExp _kvEq = RegExp(
     '(?<![A-Za-z0-9_-])($_sensitiveAlt)(\\s*=\\s*)([^&\\s"\'`)\\]},;>]+)',
     caseSensitive: false,
@@ -243,6 +244,7 @@ class Log {
     '^(\\s*)($_sensitiveAlt)(\\s*:\\s*)(.*)\$',
     caseSensitive: false,
   );
+
   /// 短查询键 p/t/s：左界为 `?`/`&`，仅掩码其值。
   /// `=` 两侧容忍空白（与原生 `era_mask_value` 跳过空格/Tab 的行为一致，
   /// 防 `?t =value` / `?t\t=value` 绕过）。
@@ -253,15 +255,24 @@ class Log {
 
   /// 把一行/多行文本中的敏感值替换为等长 `*`。
   static String scrub(String text) {
-    return text.split('\n').map((line) {
-      var l = line.replaceAllMapped(
-          _kvEq, (m) => '${m[1]}${m[2]}${'*' * (m[3]!.length)}');
-      l = l.replaceAllMapped(
-          _shortQueryEq, (m) => '${m[1]}${m[2]}${'*' * (m[3]!.length)}');
-      l = l.replaceAllMapped(
-          _kvColon, (m) => '${m[1]}${m[2]}${m[3]}${'*' * (m[4]!.length)}');
-      return l;
-    }).join('\n');
+    return text
+        .split('\n')
+        .map((line) {
+          var l = line.replaceAllMapped(
+            _kvEq,
+            (m) => '${m[1]}${m[2]}${'*' * (m[3]!.length)}',
+          );
+          l = l.replaceAllMapped(
+            _shortQueryEq,
+            (m) => '${m[1]}${m[2]}${'*' * (m[3]!.length)}',
+          );
+          l = l.replaceAllMapped(
+            _kvColon,
+            (m) => '${m[1]}${m[2]}${m[3]}${'*' * (m[4]!.length)}',
+          );
+          return l;
+        })
+        .join('\n');
   }
 
   /// 原生核心就绪**前**产生的日志暂存（在 [init] 收尾统一发射）。
@@ -271,7 +282,8 @@ class Log {
   /// 原生核心、Dart 侧 `stderr.hasTerminal` 也尚未就绪（Flutter 引擎还没接管
   /// stdio），着色判断失败 → **该行无色**（2026-10-14 实录：PTY 下仅此行为无色）。
   /// 暂存到 init 结束后再发射即可与其余行一致（走原生核心按级别着色）。
-  static final List<({LogLevel level, String? tag, String text})> _preInitLogs = [];
+  static final List<({LogLevel level, String? tag, String text})> _preInitLogs =
+      [];
   static bool _initFinished = false;
 
   static void _emit(LogLevel level, String? tag, Object? message) {
@@ -321,7 +333,11 @@ class Log {
     final token = '[${level.label}]';
     final at = line.indexOf(token);
     if (at < 0) return line;
-    return line.replaceRange(at, at + token.length, '$code${level.label}$reset');
+    return line.replaceRange(
+      at,
+      at + token.length,
+      '$code${level.label}$reset',
+    );
   }
 
   /// 把 Flutter 的 debugPrint 也纳入统一格式（避免游离的控制台输出）。
@@ -337,15 +353,29 @@ class Log {
 // ── FFI 绑定 ──────────────────────────────────────────────────────
 
 typedef _LogInitNative = Int32 Function(
-    Pointer<Utf8> dir, Pointer<Utf8> fileBase, Int32 level, Int32 colorMode);
+  Pointer<Utf8> dir,
+  Pointer<Utf8> fileBase,
+  Int32 level,
+  Int32 colorMode,
+);
 typedef _LogInitDart = int Function(
-    Pointer<Utf8> dir, Pointer<Utf8> fileBase, int level, int colorMode);
+  Pointer<Utf8> dir,
+  Pointer<Utf8> fileBase,
+  int level,
+  int colorMode,
+);
 
 /// 供各原生模块注入的 sink 函数类型（等于原生 `ArchoeraLogFn`）。
 typedef LogWriteNative = Void Function(
-    Int32 level, Pointer<Utf8> tag, Pointer<Utf8> message);
+  Int32 level,
+  Pointer<Utf8> tag,
+  Pointer<Utf8> message,
+);
 typedef _LogWriteDart = void Function(
-    int level, Pointer<Utf8> tag, Pointer<Utf8> message);
+  int level,
+  Pointer<Utf8> tag,
+  Pointer<Utf8> message,
+);
 typedef _LogSetIntNative = Int32 Function(Int32 value);
 typedef _LogSetIntDart = int Function(int value);
 typedef _CrashInstallNative = Int32 Function(Pointer<Utf8> dir);
@@ -355,24 +385,28 @@ typedef _CrashUninstallDart = void Function();
 
 class _LogBinding {
   _LogBinding(DynamicLibrary lib)
-      : _lib = lib,
-        init = lib.lookupFunction<_LogInitNative, _LogInitDart>(
-            'archoera_log_init'),
-        write = lib
-            .lookup<NativeFunction<LogWriteNative>>('archoera_log_write')
-            .asFunction<_LogWriteDart>(),
-        writePointer =
-            lib.lookup<NativeFunction<LogWriteNative>>('archoera_log_write'),
-        setLevel =
-            lib.lookupFunction<_LogSetIntNative, _LogSetIntDart>(
-                'archoera_log_set_level'),
-        setColor =
-            lib.lookupFunction<_LogSetIntNative, _LogSetIntDart>(
-                'archoera_log_set_color'),
-        level = lib.lookupFunction<Int32 Function(), int Function()>(
-            'archoera_log_level'),
-        setFileEnabled = lib.lookupFunction<_LogSetIntNative, _LogSetIntDart>(
-            'archoera_log_set_file_enabled');
+    : _lib = lib,
+      init = lib.lookupFunction<_LogInitNative, _LogInitDart>(
+        'archoera_log_init',
+      ),
+      write = lib
+          .lookup<NativeFunction<LogWriteNative>>('archoera_log_write')
+          .asFunction<_LogWriteDart>(),
+      writePointer = lib.lookup<NativeFunction<LogWriteNative>>(
+        'archoera_log_write',
+      ),
+      setLevel = lib.lookupFunction<_LogSetIntNative, _LogSetIntDart>(
+        'archoera_log_set_level',
+      ),
+      setColor = lib.lookupFunction<_LogSetIntNative, _LogSetIntDart>(
+        'archoera_log_set_color',
+      ),
+      level = lib.lookupFunction<Int32 Function(), int Function()>(
+        'archoera_log_level',
+      ),
+      setFileEnabled = lib.lookupFunction<_LogSetIntNative, _LogSetIntDart>(
+        'archoera_log_set_file_enabled',
+      );
 
   /// 崩溃捕获符号**懒查**：旧版核心没有这两个符号时不应让整个日志绑定失败
   /// （否则日志直接退化为 Dart 控制台输出）。
@@ -382,7 +416,8 @@ class _LogBinding {
   _CrashInstallDart? _lookupCrashInstall() {
     try {
       return _lib.lookupFunction<_CrashInstallNative, _CrashInstallDart>(
-          'archoera_crash_install');
+        'archoera_crash_install',
+      );
     } catch (_) {
       return null;
     }
@@ -391,7 +426,8 @@ class _LogBinding {
   _CrashUninstallDart? _lookupCrashUninstall() {
     try {
       return _lib.lookupFunction<_CrashUninstallNative, _CrashUninstallDart>(
-          'archoera_crash_uninstall');
+        'archoera_crash_uninstall',
+      );
     } catch (_) {
       return null;
     }

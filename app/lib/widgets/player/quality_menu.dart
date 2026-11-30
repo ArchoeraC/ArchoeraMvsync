@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../l10n/l10n.dart';
 import '../common/anim.dart';
+
 import 'package:archoera_mvsync/eta/icon/eta_icons.dart';
 
 /// 音质切换菜单（音质档位 + 品质切换交互）。
@@ -39,7 +40,11 @@ class QualityMenu extends StatelessWidget {
                 Text(l10nQualityLabel(l10n, l)),
                 const Spacer(),
                 if (l == current)
-                  Icon(EtaIcons.check, size: 16, color: theme.colorScheme.primary),
+                  Icon(
+                    EtaIcons.check,
+                    size: 16,
+                    color: theme.colorScheme.primary,
+                  ),
               ],
             ),
           ),

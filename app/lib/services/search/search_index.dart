@@ -173,12 +173,14 @@ class SearchIndex {
       final trackId = raw['trackId'];
       final score = raw['score'];
       if (trackId is! String || score is! num) continue;
-      hits.add(LocalSearchHit(
-        trackId: trackId,
-        score: score.toDouble(),
-        // 命中原由（精度审计 §6.3）：S1 过渡期仍由 `pass` 携带。
-        pass: LocalSearchPass.fromName(raw['pass']),
-      ));
+      hits.add(
+        LocalSearchHit(
+          trackId: trackId,
+          score: score.toDouble(),
+          // 命中原由（精度审计 §6.3）：S1 过渡期仍由 `pass` 携带。
+          pass: LocalSearchPass.fromName(raw['pass']),
+        ),
+      );
     }
     return hits;
   }
@@ -210,5 +212,4 @@ class SearchIndex {
   }
 
   static int _intOf(Object? value) => value is num ? value.toInt() : 0;
-
 }

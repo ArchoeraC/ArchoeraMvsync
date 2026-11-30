@@ -48,4 +48,3 @@ final Map<String, QmModule> qmModules = {
   'profile_order_playlists': qmProfileOrderPlaylists,
   'profile_order_songs': qmProfileOrderSongs,
 };
-

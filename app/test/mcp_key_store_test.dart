@@ -47,10 +47,9 @@ void main() {
     final dir = Directory.systemTemp.createTempSync('mcp-key-store');
     addTearDown(() => dir.deleteSync(recursive: true));
     final f = File('${dir.path}/prefs.json');
-    f.writeAsStringSync(jsonEncode({
-      mcpAccessKeyKey: 'legacy-key',
-      'mcp.port': 1234,
-    }));
+    f.writeAsStringSync(
+      jsonEncode({mcpAccessKeyKey: 'legacy-key', 'mcp.port': 1234}),
+    );
 
     expect(McpKeyStore.readLegacy(dir.path), 'legacy-key');
 

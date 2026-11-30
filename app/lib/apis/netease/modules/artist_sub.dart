@@ -11,6 +11,9 @@ import '../core/types.dart';
 
 NeteaseModule nmArtistSub = (query, request) {
   final path = query['t'] == 2 ? '/api/artist/unsub' : '/api/artist/sub';
-  final data = <String, dynamic>{'artistId': query['id'], 'artistIds': '[${query['id']}]'};
+  final data = <String, dynamic>{
+    'artistId': query['id'],
+    'artistIds': '[${query['id']}]',
+  };
   return request(path, data, nmCreateOption(query, 'weapi'));
 };

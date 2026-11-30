@@ -30,10 +30,7 @@ Future<void> showSoftwareDeclarationDialog(BuildContext context) {
       (l10n.settingsDecline3Title, l10n.settingsDecline3Body),
       (l10n.settingsDecline4Title, l10n.settingsDecline4Body),
       (l10n.settingsDeclineLoginTitle, l10n.settingsDeclineLoginBody),
-      (
-        l10n.settingsDeclineThirdPartyTitle,
-        l10n.settingsDeclineThirdPartyBody,
-      ),
+      (l10n.settingsDeclineThirdPartyTitle, l10n.settingsDeclineThirdPartyBody),
       (l10n.settingsDeclineMinorTitle, l10n.settingsDeclineMinorBody),
       (l10n.settingsDecline5Title, l10n.settingsDecline5Body),
     ],

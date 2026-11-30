@@ -204,9 +204,11 @@ void main() {
       qmHttpTransport = (body, {extraHeaders, url}) async =>
           _nodeOk(_data('song', [_song()]));
 
-      final body =
-          await qmCall('search', {'keywords': 'x', 'limit': 30, 'type': 0})
-              as Map;
+      final body = await qmCall('search', {
+        'keywords': 'x',
+        'limit': 30,
+        'type': 0,
+      }) as Map;
       final s = (body['songs'] as List).first as Map;
       expect(s['sizeHiRes'], 186980254);
       expect(s['hiResSampleRate'], 96000);
@@ -263,7 +265,10 @@ void main() {
           'code': 0,
           'music.search.SearchCgiService': {
             'code': 2001,
-            'data': {'body': <String, Object>{}, 'meta': {'sum': 0}},
+            'data': {
+              'body': <String, Object>{},
+              'meta': {'sum': 0},
+            },
           },
         };
       };
@@ -311,7 +316,10 @@ void main() {
         'code': 0,
         'music.search.SearchCgiService': {
           'code': 700,
-          'data': {'body': <String, Object>{}, 'meta': {'sum': 0}},
+          'data': {
+            'body': <String, Object>{},
+            'meta': {'sum': 0},
+          },
         },
       };
 
@@ -335,8 +343,11 @@ void main() {
       await expectLater(
         api.searchSongs('周杰伦'),
         throwsA(
-          isA<QqApiException>()
-              .having((e) => e.kind, 'kind', QmErrorKind.transient),
+          isA<QqApiException>().having(
+            (e) => e.kind,
+            'kind',
+            QmErrorKind.transient,
+          ),
         ),
       );
       expect(calls, 2, reason: '初次 + 1 次退避重试');

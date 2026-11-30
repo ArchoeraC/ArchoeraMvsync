@@ -243,12 +243,14 @@ mixin NeteaseSearchApi on NeteaseApiBase {
     return data
         .whereType<Map<String, dynamic>>()
         .where((row) => (row['searchWord']?.toString() ?? '').isNotEmpty)
-        .map((row) => HotSearchItem(
-              keyword: row['searchWord'].toString(),
-              content: row['content']?.toString(),
-              iconUrl: row['iconUrl']?.toString(),
-              score: (row['score'] as num?)?.toInt(),
-            ))
+        .map(
+          (row) => HotSearchItem(
+            keyword: row['searchWord'].toString(),
+            content: row['content']?.toString(),
+            iconUrl: row['iconUrl']?.toString(),
+            score: (row['score'] as num?)?.toInt(),
+          ),
+        )
         .toList();
   }
 
@@ -257,45 +259,55 @@ mixin NeteaseSearchApi on NeteaseApiBase {
   Future<SuggestData> searchSuggest(String keyword) async {
     final word = keyword.trim();
     if (word.isEmpty) return const SuggestData();
-    final body = await _call('search_suggest', {'keywords': word, 'type': 'web'});
+    final body = await _call('search_suggest', {
+      'keywords': word,
+      'type': 'web',
+    });
     final result = body?['result'];
     if (result is! Map<String, dynamic>) return const SuggestData();
     final songs = (result['songs'] as List? ?? const [])
         .whereType<Map<String, dynamic>>()
         .map((song) {
-      final artists = (song['artists'] as List? ?? const [])
-          .whereType<Map<String, dynamic>>()
-          .map((a) => a['name']?.toString() ?? '')
-          .where((n) => n.isNotEmpty)
-          .join(' / ');
-      return SuggestSongItem(
-        id: song['id'].toString(),
-        name: song['name']?.toString() ?? '',
-        artist: artists.isEmpty ? null : artists,
-        album: song['album']?['name']?.toString(),
-      );
-    }).toList();
+          final artists = (song['artists'] as List? ?? const [])
+              .whereType<Map<String, dynamic>>()
+              .map((a) => a['name']?.toString() ?? '')
+              .where((n) => n.isNotEmpty)
+              .join(' / ');
+          return SuggestSongItem(
+            id: song['id'].toString(),
+            name: song['name']?.toString() ?? '',
+            artist: artists.isEmpty ? null : artists,
+            album: song['album']?['name']?.toString(),
+          );
+        })
+        .toList();
     final albums = (result['albums'] as List? ?? const [])
         .whereType<Map<String, dynamic>>()
-        .map((album) => SuggestSimpleItem(
-              id: album['id'].toString(),
-              name: album['name']?.toString() ?? '',
-              subtitle: album['artist']?['name']?.toString(),
-            ))
+        .map(
+          (album) => SuggestSimpleItem(
+            id: album['id'].toString(),
+            name: album['name']?.toString() ?? '',
+            subtitle: album['artist']?['name']?.toString(),
+          ),
+        )
         .toList();
     final artists = (result['artists'] as List? ?? const [])
         .whereType<Map<String, dynamic>>()
-        .map((artist) => SuggestSimpleItem(
-              id: artist['id'].toString(),
-              name: artist['name']?.toString() ?? '',
-            ))
+        .map(
+          (artist) => SuggestSimpleItem(
+            id: artist['id'].toString(),
+            name: artist['name']?.toString() ?? '',
+          ),
+        )
         .toList();
     final playlists = (result['playlists'] as List? ?? const [])
         .whereType<Map<String, dynamic>>()
-        .map((playlist) => SuggestSimpleItem(
-              id: playlist['id'].toString(),
-              name: playlist['name']?.toString() ?? '',
-            ))
+        .map(
+          (playlist) => SuggestSimpleItem(
+            id: playlist['id'].toString(),
+            name: playlist['name']?.toString() ?? '',
+          ),
+        )
         .toList();
     return SuggestData(
       songs: songs,

@@ -238,8 +238,7 @@ Future<Map<String, dynamic>> _qrCheck(String key, String type) async {
     final authBody = <String, String>{
       'response_type': 'code',
       'client_id': '100497308',
-      'redirect_uri':
-          'https://y.qq.com/portal/wx_redirect.html?login_type=1&surl=https://y.qq.com/',
+      'redirect_uri': 'https://y.qq.com/portal/wx_redirect.html?login_type=1&surl=https://y.qq.com/',
       'scope': 'get_user_info,get_app_friends',
       'state': 'state',
       'switch': '',

@@ -45,6 +45,8 @@ Future<Object?> qmCall(String name, [QmParams params = const {}]) async {
   if (hit != null) return hit;
 
   final value = await fn(params);
-  if (value != null && !_qmNonCacheable.contains(name)) _apiCache.set(key, value);
+  if (value != null && !_qmNonCacheable.contains(name)) {
+    _apiCache.set(key, value);
+  }
   return value;
 }

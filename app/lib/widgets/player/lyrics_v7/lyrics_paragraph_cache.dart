@@ -29,7 +29,11 @@ class LyricsParagraphCache {
   final Map<int, _LineSlot> _lines = <int, _LineSlot>{};
 
   /// 取（或构建）第 [index] 行的主段落。[key] 相同则复用，否则调用 [build] 重建。
-  ui.Paragraph obtainMain(int index, Object key, ui.Paragraph Function() build) {
+  ui.Paragraph obtainMain(
+    int index,
+    Object key,
+    ui.Paragraph Function() build,
+  ) {
     final slot = _lines.putIfAbsent(index, _LineSlot.new);
     if (slot.main != null && slot.mainKey == key) return slot.main!;
     final p = build();

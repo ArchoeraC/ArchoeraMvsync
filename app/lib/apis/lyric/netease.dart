@@ -172,24 +172,24 @@ Future<LyricMatchResult?> nmGetLyricByPlatformId(
     final res = await nmCallNetease('lyric_new', {'id': id});
     if (res.status != 200 || res.body['code'] != 200) return null;
     // 主歌词：逐字 YRC vs 标准 LRC（按用户格式顺序）
-    final main = pickLyricFormat(
-      [
-        LyricFormatCandidate(
-          content: _normalizeNeteaseYrc(_lyricText(res.body['yrc'])),
-          format: 'yrc',
-          wordByWord: true,
-        ),
-        LyricFormatCandidate(
-          content: _lyricText(res.body['lrc']),
-          format: 'lrc',
-        ),
-      ],
-      preferRich: preferRich,
-    );
+    final main = pickLyricFormat([
+      LyricFormatCandidate(
+        content: _normalizeNeteaseYrc(_lyricText(res.body['yrc'])),
+        format: 'yrc',
+        wordByWord: true,
+      ),
+      LyricFormatCandidate(content: _lyricText(res.body['lrc']), format: 'lrc'),
+    ], preferRich: preferRich);
     if (main == null) return null;
     // 翻译 / 罗马音
-    final trans = _pickSub(_lyricText(res.body['ytlrc']), _lyricText(res.body['tlyric']));
-    final roma = _pickSub(_lyricText(res.body['yromalrc']), _lyricText(res.body['romalrc']));
+    final trans = _pickSub(
+      _lyricText(res.body['ytlrc']),
+      _lyricText(res.body['tlyric']),
+    );
+    final roma = _pickSub(
+      _lyricText(res.body['yromalrc']),
+      _lyricText(res.body['romalrc']),
+    );
     final result = LyricMatchResult(
       platform: 'netease',
       format: main.format,
@@ -284,11 +284,15 @@ Future<String?> nmGetLrcByPlatformId(String id) async {
 /// 复用 [nmGetLyricByQuery] 的搜索与匹配缓存，命中后单独取 LRC 字段。
 Future<String?> nmGetLrcByQuery(Track track) async {
   final fingerprint = buildFingerprint(track);
-  var matchedId = getRuntime().lyricMatchCache.get(fingerprint, 'netease')?.platformId;
+  var matchedId = getRuntime().lyricMatchCache
+      .get(fingerprint, 'netease')
+      ?.platformId;
   if (matchedId == null || matchedId.isEmpty) {
     // 触发搜索 + 缓存 id（结果中的 YRC 此处不用）
     await nmGetLyricByQuery(track);
-    matchedId = getRuntime().lyricMatchCache.get(fingerprint, 'netease')?.platformId;
+    matchedId = getRuntime().lyricMatchCache
+        .get(fingerprint, 'netease')
+        ?.platformId;
   }
   if (matchedId == null || matchedId.isEmpty) return null;
   return nmGetLrcByPlatformId(matchedId);

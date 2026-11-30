@@ -71,8 +71,10 @@ void main() {
       expect(p, isA<NetworkImage>());
       expect((p! as NetworkImage).url, 'https://example.com/a.jpg');
 
-      expect(coverImageProvider('https://e.com/b.jpg', decodeWidth: 0),
-          isA<NetworkImage>());
+      expect(
+        coverImageProvider('https://e.com/b.jpg', decodeWidth: 0),
+        isA<NetworkImage>(),
+      );
     });
   });
 }

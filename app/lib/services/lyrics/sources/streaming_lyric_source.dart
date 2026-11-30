@@ -50,15 +50,13 @@ class StreamingLyricSource implements LyricSource {
       return null;
     }
     // 凭据按需从 vault 惰性解密后临时构造客户端。
-    final cfg =
-        await _ref.read(streamingProvider.notifier).resolvedServer(serverId);
+    final cfg = await _ref
+        .read(streamingProvider.notifier)
+        .resolvedServer(serverId);
     if (cfg == null) return null;
     try {
-      final lyrics = await StreamingClient(cfg).getLyrics(
-        originalId,
-        artist: track.artistNames,
-        title: track.title,
-      );
+      final lyrics = await StreamingClient(cfg)
+          .getLyrics(originalId, artist: track.artistNames, title: track.title);
       if (lyrics.hasAny) {
         final rich = normalizeStreamingWordLyric(
           lyrics.wordByWord,
@@ -68,21 +66,15 @@ class StreamingLyricSource implements LyricSource {
           lyrics.translation,
           lyrics.translationFormat,
         );
-        final romaji = _normalizeSubLyric(
-          lyrics.romaji,
-          lyrics.romajiFormat,
-        );
-        final picked = pickLyricFormat(
-          [
-            LyricFormatCandidate(
-              content: rich?.content,
-              format: rich?.format ?? 'lrc',
-              wordByWord: true,
-            ),
-            LyricFormatCandidate(content: lyrics.lrc, format: 'lrc'),
-          ],
-          preferRich: request.preferRich,
-        );
+        final romaji = _normalizeSubLyric(lyrics.romaji, lyrics.romajiFormat);
+        final picked = pickLyricFormat([
+          LyricFormatCandidate(
+            content: rich?.content,
+            format: rich?.format ?? 'lrc',
+            wordByWord: true,
+          ),
+          LyricFormatCandidate(content: lyrics.lrc, format: 'lrc'),
+        ], preferRich: request.preferRich);
         if (picked != null) {
           // 翻译 / 罗马音只取服务端返回值；服务端没给就不展示。
           return LyricMatchResult(
@@ -168,15 +160,10 @@ class StreamingLyricSource implements LyricSource {
     return (content: text, format: format);
   }
   if (RegExp(r'\(\d+,\d+,\d+\)').hasMatch(text)) {
-    return (
-      content: convertNeteaseNewYrcToLrc(text).trim(),
-      format: 'lrc',
-    );
+    return (content: convertNeteaseNewYrcToLrc(text).trim(), format: 'lrc');
   }
   return (
-    content: _rewriteMsHeaders(text)
-        .replaceAll(RegExp(r'<[^>]*>'), '')
-        .trim(),
+    content: _rewriteMsHeaders(text).replaceAll(RegExp(r'<[^>]*>'), '').trim(),
     format: 'lrc',
   );
 }

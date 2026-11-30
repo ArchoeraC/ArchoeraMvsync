@@ -50,37 +50,40 @@ class _FakeSource implements LyricSource {
 void main() {
   group('pickLyricFormat', () {
     test('逐字优先时选富格式', () {
-      final picked = pickLyricFormat(
-        [
-          const LyricFormatCandidate(content: 'rich', format: 'yrc', wordByWord: true),
-          const LyricFormatCandidate(content: 'plain', format: 'lrc'),
-        ],
-        preferRich: true,
-      );
+      final picked = pickLyricFormat([
+        const LyricFormatCandidate(
+          content: 'rich',
+          format: 'yrc',
+          wordByWord: true,
+        ),
+        const LyricFormatCandidate(content: 'plain', format: 'lrc'),
+      ], preferRich: true);
       expect(picked?.content, 'rich');
       expect(picked?.format, 'yrc');
     });
 
     test('标准优先时选 LRC', () {
-      final picked = pickLyricFormat(
-        [
-          const LyricFormatCandidate(content: 'rich', format: 'yrc', wordByWord: true),
-          const LyricFormatCandidate(content: 'plain', format: 'lrc'),
-        ],
-        preferRich: false,
-      );
+      final picked = pickLyricFormat([
+        const LyricFormatCandidate(
+          content: 'rich',
+          format: 'yrc',
+          wordByWord: true,
+        ),
+        const LyricFormatCandidate(content: 'plain', format: 'lrc'),
+      ], preferRich: false);
       expect(picked?.content, 'plain');
       expect(picked?.format, 'lrc');
     });
 
     test('偏好格式缺失时回退另一类；全空返回 null', () {
-      final onlyPlain = pickLyricFormat(
-        [
-          const LyricFormatCandidate(content: '  ', format: 'yrc', wordByWord: true),
-          const LyricFormatCandidate(content: 'plain', format: 'lrc'),
-        ],
-        preferRich: true,
-      );
+      final onlyPlain = pickLyricFormat([
+        const LyricFormatCandidate(
+          content: '  ',
+          format: 'yrc',
+          wordByWord: true,
+        ),
+        const LyricFormatCandidate(content: 'plain', format: 'lrc'),
+      ], preferRich: true);
       expect(onlyPlain?.format, 'lrc');
       expect(pickLyricFormat(const [], preferRich: true), isNull);
     });
@@ -125,7 +128,9 @@ void main() {
         _FakeSource('kugou'),
       ]);
       expect(
-        engine.orderedSources('bilibili', ['netease', 'kugou']).map((s) => s.id),
+        engine
+            .orderedSources('bilibili', ['netease', 'kugou'])
+            .map((s) => s.id),
         ['netease', 'kugou'],
       );
       expect(
@@ -156,10 +161,7 @@ void main() {
 
     test('来源抛异常不阻塞回退', () async {
       final boom = _FakeSource('netease', throws: true);
-      final hit = _FakeSource(
-        'qqmusic',
-        result: _match('[00:01.000]ok'),
-      );
+      final hit = _FakeSource('qqmusic', result: _match('[00:01.000]ok'));
       final engine = LyricsEngine([boom, hit]);
       final groups = await engine.resolve(
         _track('qqmusic'),
@@ -176,7 +178,10 @@ void main() {
         plainTextFallback: true,
         result: _match('line one\nline two'),
       );
-      final online = _FakeSource('netease', result: _match('line one\nline two'));
+      final online = _FakeSource(
+        'netease',
+        result: _match('line one\nline two'),
+      );
       final engine = LyricsEngine([local, online]);
       final localGroups = await engine.resolve(
         _track('local'),
@@ -196,17 +201,20 @@ void main() {
       final prev = getRuntime();
       setRuntime(
         runtime: ApisRuntime(
-          getSetting: (k) =>
-              k == 'lyric.enableOnlineTTMLLyric' ? true : null,
+          getSetting: (k) => k == 'lyric.enableOnlineTTMLLyric' ? true : null,
         ),
       );
-      const ttml = '<tt xmlns="http://www.w3.org/ns/ttml"><body><div>'
+      const ttml =
+          '<tt xmlns="http://www.w3.org/ns/ttml"><body><div>'
           '<p begin="00:01.000" end="00:02.000">'
           '<span begin="00:01.000" end="00:02.000">TTML</span></p>'
           '</div></body></tt>';
       getRuntime().lyricTtmlCache.set('netease', 't1', ttml);
       try {
-        final src = _FakeSource('netease', result: _match('[00:01.000]platform'));
+        final src = _FakeSource(
+          'netease',
+          result: _match('[00:01.000]platform'),
+        );
         final engine = LyricsEngine([src]);
         final groups = await engine.resolve(
           _track('netease'),
@@ -234,7 +242,10 @@ void main() {
             '</div></body></tt>',
       );
       try {
-        final src = _FakeSource('netease', result: _match('[00:01.000]platform'));
+        final src = _FakeSource(
+          'netease',
+          result: _match('[00:01.000]platform'),
+        );
         final engine = LyricsEngine([src]);
         final groups = await engine.resolve(
           _track('netease'),
@@ -253,8 +264,7 @@ void main() {
       final prev = getRuntime();
       setRuntime(
         runtime: ApisRuntime(
-          getSetting: (k) =>
-              k == 'lyric.enableOnlineTTMLLyric' ? true : null,
+          getSetting: (k) => k == 'lyric.enableOnlineTTMLLyric' ? true : null,
         ),
       );
       try {
@@ -296,7 +306,10 @@ void main() {
       final input = groups(['a', 'b']);
       final out = LyricPipeline.standard.process(
         input,
-        const LyricProcessContext(excludeEnabled: false, excludeKeywords: ['a']),
+        const LyricProcessContext(
+          excludeEnabled: false,
+          excludeKeywords: ['a'],
+        ),
       );
       expect(out.length, 2);
     });

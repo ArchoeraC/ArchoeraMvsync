@@ -54,7 +54,8 @@ Widget buildWall(List<LyricGroup> groups, int pos) => MaterialApp(
   ),
 );
 
-dynamic stateOf(WidgetTester tester) => tester.state(find.byType(AmllPhysicsWall));
+dynamic stateOf(WidgetTester tester) =>
+    tester.state(find.byType(AmllPhysicsWall));
 
 Future<ui.Image> captureWall(WidgetTester tester) async {
   final boundary =
@@ -157,7 +158,8 @@ void main() {
     expect(
       delta,
       lessThanOrEqualTo(6),
-      reason: '每次换行只应为新进入视口的行烘焙（约 1~2 行），'
+      reason:
+          '每次换行只应为新进入视口的行烘焙（约 1~2 行），'
           '实测 3 次换行共烘 $delta 张；若接近可见行数×次数，说明又在全量重烘',
     );
   });
@@ -184,10 +186,16 @@ void main() {
     final b = await midTransition(bake: false);
     final s = rgbaStats(a, b);
     // ignore: avoid_print
-    print('transition cache-vs-live mean=${s.mean.toStringAsFixed(2)} '
-        'over32=${s.over32Pct.toStringAsFixed(2)}%');
+    print(
+      'transition cache-vs-live mean=${s.mean.toStringAsFixed(2)} '
+      'over32=${s.over32Pct.toStringAsFixed(2)}%',
+    );
     expect(s.mean, lessThanOrEqualTo(8), reason: '实测 mean=${s.mean}');
-    expect(s.over32Pct, lessThanOrEqualTo(10), reason: '实测 over32=${s.over32Pct}%');
+    expect(
+      s.over32Pct,
+      lessThanOrEqualTo(10),
+      reason: '实测 over32=${s.over32Pct}%',
+    );
   });
 
   testWidgets('观感等价：烘焙贴图帧 ≈ 过渡逐行高斯帧', (tester) async {
@@ -207,8 +215,10 @@ void main() {
     final b = await rgbaOf(tester, fallback);
     final s = rgbaStats(a, b);
     // ignore: avoid_print
-    print('bake-vs-fallback mean=${s.mean.toStringAsFixed(2)} '
-        'over32=${s.over32Pct.toStringAsFixed(2)}%');
+    print(
+      'bake-vs-fallback mean=${s.mean.toStringAsFixed(2)} '
+      'over32=${s.over32Pct.toStringAsFixed(2)}%',
+    );
     expect(
       s.mean,
       lessThanOrEqualTo(8),
@@ -234,11 +244,20 @@ void main() {
     await tester.pumpAndSettle();
     final fallback = await captureWall(tester);
 
-    final s = rgbaStats(await rgbaOf(tester, baked), await rgbaOf(tester, fallback));
+    final s = rgbaStats(
+      await rgbaOf(tester, baked),
+      await rgbaOf(tester, fallback),
+    );
     // ignore: avoid_print
-    print('bake-vs-fallback(after transition) mean=${s.mean.toStringAsFixed(2)} '
-        'over32=${s.over32Pct.toStringAsFixed(2)}%');
+    print(
+      'bake-vs-fallback(after transition) mean=${s.mean.toStringAsFixed(2)} '
+      'over32=${s.over32Pct.toStringAsFixed(2)}%',
+    );
     expect(s.mean, lessThanOrEqualTo(8), reason: '实测 mean=${s.mean}');
-    expect(s.over32Pct, lessThanOrEqualTo(10), reason: '实测 over32=${s.over32Pct}%');
+    expect(
+      s.over32Pct,
+      lessThanOrEqualTo(10),
+      reason: '实测 over32=${s.over32Pct}%',
+    );
   });
 }

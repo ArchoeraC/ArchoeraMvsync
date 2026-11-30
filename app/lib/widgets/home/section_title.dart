@@ -63,10 +63,7 @@ class HomeSectionTitle extends StatelessWidget {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(
-                    moreLabel,
-                    style: const TextStyle(fontSize: 13),
-                  ),
+                  Text(moreLabel, style: const TextStyle(fontSize: 13)),
                   const SizedBox(width: 2),
                   Icon(
                     EtaIcons.rightSmall,

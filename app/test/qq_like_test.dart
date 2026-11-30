@@ -188,9 +188,7 @@ void main() {
       final container = ProviderContainer(
         overrides: [
           qqMusicApiProvider.overrideWith((_) => QqMusicApi()),
-          qqLikedStoreProvider.overrideWith(
-            (_) => QqLikedStore(dir: tmp.path),
-          ),
+          qqLikedStoreProvider.overrideWith((_) => QqLikedStore(dir: tmp.path)),
         ],
       );
       addTearDown(container.dispose);

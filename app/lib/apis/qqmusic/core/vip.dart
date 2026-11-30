@@ -15,7 +15,8 @@ library;
   final userinfo = data?['userinfo'];
   final userinfoMap = userinfo is Map ? userinfo : const <String, dynamic>{};
 
-  bool flagPositive(dynamic v) => (v is num ? v.toInt() : int.tryParse('$v') ?? 0) > 0;
+  bool flagPositive(dynamic v) =>
+      (v is num ? v.toInt() : int.tryParse('$v') ?? 0) > 0;
 
   final isVip = <dynamic>[
     svip,

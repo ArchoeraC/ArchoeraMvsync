@@ -47,7 +47,8 @@ class StreamingAlbumsTab extends ConsumerWidget {
           ),
       ],
       loading: loading,
-      onTap: (item) => context.push('/streaming/album/${Uri.encodeComponent(item.id)}'),
+      onTap: (item) =>
+          context.push('/streaming/album/${Uri.encodeComponent(item.id)}'),
       onPlay: (item) {
         final all = albums;
         final idx = all.indexWhere((a) => a.id == item.id);

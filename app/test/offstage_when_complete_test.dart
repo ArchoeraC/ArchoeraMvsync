@@ -36,9 +36,8 @@ void main() {
 
     await tester.pumpWidget(host());
     Offstage offstageOf() => tester.widget<Offstage>(find.byType(Offstage));
-    TickerMode tickerModeOf() => tester.widget<TickerMode>(
-      find.byType(TickerMode, skipOffstage: false),
-    );
+    TickerMode tickerModeOf() =>
+        tester.widget<TickerMode>(find.byType(TickerMode, skipOffstage: false));
     expect(offstageOf().offstage, isFalse);
     expect(tickerModeOf().enabled, isTrue);
 

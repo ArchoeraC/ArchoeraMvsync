@@ -11,7 +11,8 @@ import 'streaming_http.dart';
 import 'streaming_types.dart';
 
 /// 稳定 Track.id：`${serverId}:${originalId}`。
-String streamingTrackId(String serverId, String originalId) => '$serverId:$originalId';
+String streamingTrackId(String serverId, String originalId) =>
+    '$serverId:$originalId';
 
 /// 专辑视图模型。
 class StreamingAlbum {
@@ -95,7 +96,13 @@ String formatLrcTimestamp(int ms) {
 
 /// Jellyfin/Emby 音频流媒体流信息。
 class JellyMediaStream {
-  const JellyMediaStream({this.type, this.sampleRate, this.bitDepth, this.channels, this.codec});
+  const JellyMediaStream({
+    this.type,
+    this.sampleRate,
+    this.bitDepth,
+    this.channels,
+    this.codec,
+  });
 
   final String? type;
   final int? sampleRate;
@@ -103,7 +110,8 @@ class JellyMediaStream {
   final int? channels;
   final String? codec;
 
-  factory JellyMediaStream.fromJson(Map<String, dynamic> json) => JellyMediaStream(
+  factory JellyMediaStream.fromJson(Map<String, dynamic> json) =>
+      JellyMediaStream(
         type: json['Type']?.toString(),
         sampleRate: (json['SampleRate'] as num?)?.toInt(),
         bitDepth: (json['BitDepth'] as num?)?.toInt(),
@@ -114,7 +122,12 @@ class JellyMediaStream {
 
 /// Jellyfin/Emby 媒体源（MediaSources[0]）。
 class JellyMediaSource {
-  const JellyMediaSource({this.container, this.bitrate, this.size, this.mediaStreams = const []});
+  const JellyMediaSource({
+    this.container,
+    this.bitrate,
+    this.size,
+    this.mediaStreams = const [],
+  });
 
   final String? container;
   final int? bitrate;
@@ -129,9 +142,11 @@ class JellyMediaSource {
       size: (json['Size'] as num?)?.toInt(),
       mediaStreams: raw is List
           ? raw
-              .whereType<Map>()
-              .map((e) => JellyMediaStream.fromJson(e.cast<String, dynamic>()))
-              .toList()
+                .whereType<Map>()
+                .map(
+                  (e) => JellyMediaStream.fromJson(e.cast<String, dynamic>()),
+                )
+                .toList()
           : const [],
     );
   }
@@ -179,10 +194,12 @@ class JellyItem {
     if (aiRaw is List) {
       artistItems = aiRaw
           .whereType<Map>()
-          .map((e) => JellyArtistRef(
-                id: e['Id']?.toString(),
-                name: e['Name']?.toString() ?? '',
-              ))
+          .map(
+            (e) => JellyArtistRef(
+              id: e['Id']?.toString(),
+              name: e['Name']?.toString() ?? '',
+            ),
+          )
           .toList();
     }
     List<JellyMediaSource> sources = const [];
@@ -204,9 +221,9 @@ class JellyItem {
       albumArtistId: json['AlbumArtistId']?.toString(),
       artists: json['Artists'] is List
           ? (json['Artists'] as List)
-              .map((a) => a?.toString() ?? '')
-              .where((s) => s.isNotEmpty)
-              .toList()
+                .map((a) => a?.toString() ?? '')
+                .where((s) => s.isNotEmpty)
+                .toList()
           : const [],
       artistItems: artistItems,
       runTimeTicks: (json['RunTimeTicks'] as num?)?.toInt(),
@@ -249,7 +266,11 @@ T? _firstOrNull<T>(List<T> list) => list.isEmpty ? null : list.first;
 Track jellyItemToTrack(StreamingServerConfig cfg, JellyItem item) {
   final mediaSrc = _firstOrNull(item.mediaSources);
   final audioStream = _firstOrNull(
-      item.mediaSources.expand((s) => s.mediaStreams).where((s) => s.type == 'Audio').toList());
+    item.mediaSources
+        .expand((s) => s.mediaStreams)
+        .where((s) => s.type == 'Audio')
+        .toList(),
+  );
   // 没有自己的 imageTag 就不显示封面，避免 fallback 到 album 时的 404 刷屏
   final imageTag = item.primaryImageTag;
   final hasImage = imageTag != null && imageTag.isNotEmpty;
@@ -260,14 +281,20 @@ Track jellyItemToTrack(StreamingServerConfig cfg, JellyItem item) {
     originalId: item.id,
     title: item.name ?? '',
     artists: item.artistItems.isNotEmpty
-        ? item.artistItems.map((a) => TrackArtist(id: a.id, name: a.name)).toList()
+        ? item.artistItems
+              .map((a) => TrackArtist(id: a.id, name: a.name))
+              .toList()
         : item.artists.map((n) => TrackArtist(name: n)).toList(),
     album: (item.album != null && item.album!.isNotEmpty)
         ? TrackAlbum(id: item.albumId, name: item.album!)
         : null,
     duration: jellyTicksToMs(item.runTimeTicks),
-    cover: hasImage ? jellyImageUrl(cfg, item.id, tag: imageTag, maxHeight: 500) : null,
-    coverOriginal: hasImage ? jellyImageUrl(cfg, item.id, tag: imageTag, maxHeight: 1500) : null,
+    cover: hasImage
+        ? jellyImageUrl(cfg, item.id, tag: imageTag, maxHeight: 500)
+        : null,
+    coverOriginal: hasImage
+        ? jellyImageUrl(cfg, item.id, tag: imageTag, maxHeight: 1500)
+        : null,
     fileSize: mediaSrc?.size,
     quality: TrackQuality(
       sampleRate: audioStream?.sampleRate ?? 0,
@@ -280,28 +307,42 @@ Track jellyItemToTrack(StreamingServerConfig cfg, JellyItem item) {
 }
 
 /// Jellyfin/Emby 专辑条目 → 统一 [StreamingAlbum]。
-StreamingAlbum jellyItemToAlbum(StreamingServerConfig cfg, JellyItem item) => StreamingAlbum(
+StreamingAlbum jellyItemToAlbum(StreamingServerConfig cfg, JellyItem item) =>
+    StreamingAlbum(
       id: item.id,
       name: item.name ?? '',
       artist: item.albumArtist,
-      cover: jellyImageUrl(cfg, item.id, tag: item.primaryImageTag, maxHeight: 300),
+      cover: jellyImageUrl(
+        cfg,
+        item.id,
+        tag: item.primaryImageTag,
+        maxHeight: 300,
+      ),
       trackCount: item.childCount,
       year: item.productionYear,
     );
 
 /// Jellyfin/Emby 歌手条目 → 统一 [StreamingArtist]。
-StreamingArtist jellyItemToArtist(StreamingServerConfig cfg, JellyItem item) => StreamingArtist(
+StreamingArtist jellyItemToArtist(StreamingServerConfig cfg, JellyItem item) =>
+    StreamingArtist(
       id: item.id,
       name: item.name ?? '',
-      avatar: jellyImageUrl(cfg, item.id, tag: item.primaryImageTag, maxHeight: 300),
+      avatar: jellyImageUrl(
+        cfg,
+        item.id,
+        tag: item.primaryImageTag,
+        maxHeight: 300,
+      ),
       albumCount: item.childCount,
     );
 
 /// Jellyfin/Emby 歌单条目 → 统一 [StreamingPlaylist]。
-StreamingPlaylist jellyItemToPlaylist(StreamingServerConfig cfg, JellyItem item) =>
-    StreamingPlaylist(
-      id: item.id,
-      name: item.name ?? '',
-      cover: jellyImageUrl(cfg, item.id, tag: item.primaryImageTag, maxHeight: 300),
-      trackCount: item.childCount,
-    );
+StreamingPlaylist jellyItemToPlaylist(
+  StreamingServerConfig cfg,
+  JellyItem item,
+) => StreamingPlaylist(
+  id: item.id,
+  name: item.name ?? '',
+  cover: jellyImageUrl(cfg, item.id, tag: item.primaryImageTag, maxHeight: 300),
+  trackCount: item.childCount,
+);

@@ -127,9 +127,7 @@ void main() {
   });
 
   testWidgets('暂停时频谱停表（不再持续出帧）', (tester) async {
-    final fake = _MutablePlayback(
-      PlaybackState(playing: true, fft: _frame()),
-    );
+    final fake = _MutablePlayback(PlaybackState(playing: true, fft: _frame()));
     await tester.pumpWidget(
       ProviderScope(
         overrides: [

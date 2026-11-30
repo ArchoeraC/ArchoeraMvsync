@@ -64,7 +64,11 @@ NeteaseModule nmScrobble = (query, request) async {
   final option = nmCreateOption(query, 'eapi');
   option.domain = nmClientLogDomain;
 
-  final startplay = await request('/api/feedback/weblog', startplayData, option);
+  final startplay = await request(
+    '/api/feedback/weblog',
+    startplayData,
+    option,
+  );
   final play = await request('/api/feedback/weblog', playData, option);
 
   return NeteaseResponse(

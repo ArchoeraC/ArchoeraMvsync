@@ -35,7 +35,11 @@ import '../common/smooth_wheel_scroll_controller.dart';
 import 'lyrics_edge_fade.dart';
 import 'lyrics_view/lyrics_balance.dart';
 
+part 'lyrics_view/lyrics_view_build.dart';
+part 'lyrics_view/lyrics_view_constants.dart';
 part 'lyrics_view/lyrics_karaoke.dart';
+part 'lyrics_view/lyrics_view_metrics.dart';
+part 'lyrics_view/lyrics_view_sweep.dart';
 part 'lyrics_view/lyrics_view_widgets.dart';
 
 /// 歌词滚动渲染。

@@ -73,10 +73,12 @@ void main() {
         fuzzy: 1,
         cjkFuzzy: 0,
       );
-      expect(
-        passesOf(counts),
-        const ['dropTokens', 'pinyinLoose', 'reading', 'fuzzy'],
-      );
+      expect(passesOf(counts), const [
+        'dropTokens',
+        'pinyinLoose',
+        'reading',
+        'fuzzy',
+      ]);
     });
 
     test('丢词降级也计入差值', () {
@@ -163,7 +165,11 @@ void main() {
       expect(all[0].query, 'kimi wa');
       expect(all[1].hitCount, 9);
       expect(File(path).existsSync(), isTrue);
-      expect(File(path).parent.path.endsWith('/logs'), isTrue, reason: '目录自动创建');
+      expect(
+        File(path).parent.path.endsWith('/logs'),
+        isTrue,
+        reason: '目录自动创建',
+      );
     });
 
     test('超过上限后轮转到 .1，且新记录不丢', () {
@@ -204,8 +210,10 @@ void main() {
       final blocker = File('${tmp.path}/blocked');
       blocker.writeAsStringSync('x');
       final sink = FileQueryLogSink(path: '${blocker.path}/sub/q.jsonl');
-      expect(() => sink.append(const QueryLogEntry(query: 'wo', hitCount: 1)),
-          returnsNormally);
+      expect(
+        () => sink.append(const QueryLogEntry(query: 'wo', hitCount: 1)),
+        returnsNormally,
+      );
     });
   });
 

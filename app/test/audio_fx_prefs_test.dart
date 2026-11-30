@@ -47,7 +47,9 @@ void main() {
     test('copyWithChannelMerge 读写开关', () {
       expect(AppPrefs().copyWithChannelMerge(true).channelMergeEnabled, isTrue);
       expect(
-        AppPrefs().copyWithChannelMerge(true).copyWithChannelMerge(false)
+        AppPrefs()
+            .copyWithChannelMerge(true)
+            .copyWithChannelMerge(false)
             .channelMergeEnabled,
         isFalse,
       );
@@ -102,7 +104,10 @@ void main() {
       final prefs = AppPrefs().copyWithChorus(voices: 128, stepMs: 3000);
       expect(prefs.chorusVoices, 128);
       expect(prefs.chorusStepMs, chorusMaxStepMsFor(128));
-      expect(prefs.chorusStepMs * (prefs.chorusVoices - 1), lessThanOrEqualTo(chorusMaxSpanMs));
+      expect(
+        prefs.chorusStepMs * (prefs.chorusVoices - 1),
+        lessThanOrEqualTo(chorusMaxSpanMs),
+      );
 
       // 仅改份数也会收敛既有错开（不留下越界组合）。
       final grown = AppPrefs()

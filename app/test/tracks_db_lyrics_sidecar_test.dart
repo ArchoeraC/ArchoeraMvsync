@@ -64,7 +64,11 @@ void main() {
     addTearDown(db.close);
 
     expect(db.lyricsById('t1'), '[00:01.00]内嵌歌词\n');
-    expect(db.lyricsById('t2'), '[00:01.00]侧车独有\n', reason: '内嵌为空 → 回退 lyrics_lrc');
+    expect(
+      db.lyricsById('t2'),
+      '[00:01.00]侧车独有\n',
+      reason: '内嵌为空 → 回退 lyrics_lrc',
+    );
     expect(db.lyricsById('t3'), isNull, reason: '两者皆空 → null（空白也算空）');
     expect(db.lyricsById('missing'), isNull);
   });

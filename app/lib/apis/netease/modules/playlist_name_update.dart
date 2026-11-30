@@ -10,5 +10,9 @@ import '../core/types.dart';
 
 NeteaseModule nmPlaylistNameUpdate = (query, request) {
   final data = <String, dynamic>{'id': query['id'], 'name': query['name']};
-  return request('/api/playlist/update/name', data, nmCreateOption(query, 'eapi'));
+  return request(
+    '/api/playlist/update/name',
+    data,
+    nmCreateOption(query, 'eapi'),
+  );
 };

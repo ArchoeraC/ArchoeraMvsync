@@ -99,10 +99,10 @@ void main() {
 
   group('译文语言择优', () {
     String withTranslations(String spans) => wrap(
-          '<p begin="00:01.000" end="00:02.000">'
-          '<span begin="00:01.000" end="00:02.000">Hello</span>$spans'
-          '</p>',
-        );
+      '<p begin="00:01.000" end="00:02.000">'
+      '<span begin="00:01.000" end="00:02.000">Hello</span>$spans'
+      '</p>',
+    );
 
     test('规范化（大小写 / 下划线）后精确匹配优先', () {
       final ttml = withTranslations(
@@ -275,8 +275,10 @@ void main() {
     test('非 TTML 输入返回空列表且不抛异常', () {
       expect(parseTtmlLyrics(''), isEmpty);
       expect(parseTtmlLyrics('not xml at all'), isEmpty);
-      expect(parseTtmlLyrics('<html><body><p>no tt</p></body></html>'),
-          isEmpty);
+      expect(
+        parseTtmlLyrics('<html><body><p>no tt</p></body></html>'),
+        isEmpty,
+      );
     });
 
     test('无 <p> 的 TTML 返回空列表', () {

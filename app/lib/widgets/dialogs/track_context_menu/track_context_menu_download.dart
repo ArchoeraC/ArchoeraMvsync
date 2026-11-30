@@ -58,7 +58,11 @@ Future<void> downloadTracks(
     if (ok > 1) {
       toast(l10n.toastBatchAddedToDownloadQueue(count: ok));
     } else if (ok == 1) {
-      toast(l10n.toastAddedToDownloadQueue(quality: l10nQualityLabel(l10n, quality)));
+      toast(
+        l10n.toastAddedToDownloadQueue(
+          quality: l10nQualityLabel(l10n, quality),
+        ),
+      );
     } else {
       toast(l10n.toastDownloadEngineNotReady);
     }

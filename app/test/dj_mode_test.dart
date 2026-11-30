@@ -41,23 +41,11 @@ void main() {
   group('shouldSkipDjTrack 增强关键词（enhanced）', () {
     test('ASCII 增强词', () {
       expect(shouldSkipDjTrack(_t('Song (Remix)'), enhanced: true), isTrue);
-      expect(
-        shouldSkipDjTrack(_t('Song (Club Mix)'), enhanced: true),
-        isTrue,
-      );
-      expect(
-        shouldSkipDjTrack(_t('Nightcore - Song'), enhanced: true),
-        isTrue,
-      );
-      expect(
-        shouldSkipDjTrack(_t('Song (Sped Up)'), enhanced: true),
-        isTrue,
-      );
+      expect(shouldSkipDjTrack(_t('Song (Club Mix)'), enhanced: true), isTrue);
+      expect(shouldSkipDjTrack(_t('Nightcore - Song'), enhanced: true), isTrue);
+      expect(shouldSkipDjTrack(_t('Song (Sped Up)'), enhanced: true), isTrue);
       expect(shouldSkipDjTrack(_t('Bounce Track'), enhanced: true), isTrue);
-      expect(
-        shouldSkipDjTrack(_t('Hardstyle Anthem'), enhanced: true),
-        isTrue,
-      );
+      expect(shouldSkipDjTrack(_t('Hardstyle Anthem'), enhanced: true), isTrue);
     });
 
     test('中文增强词', () {
@@ -70,10 +58,7 @@ void main() {
   group('shouldSkipDjTrack 自定义关键词', () {
     test('逗号 / 分号 / 换行分隔', () {
       expect(shouldSkipDjTrack(_t('My Cover Song'), custom: 'cover'), isTrue);
-      expect(
-        shouldSkipDjTrack(_t('Song (伴奏)'), custom: '翻唱，伴奏'),
-        isTrue,
-      );
+      expect(shouldSkipDjTrack(_t('Song (伴奏)'), custom: '翻唱，伴奏'), isTrue);
       expect(
         shouldSkipDjTrack(_t('Karaoke Night'), custom: 'cover;karaoke'),
         isTrue,

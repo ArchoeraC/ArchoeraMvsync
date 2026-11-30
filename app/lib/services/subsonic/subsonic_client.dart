@@ -39,7 +39,8 @@ class SubsonicClient {
   final StreamingServerConfig config;
 
   static const _requestTimeout = Duration(seconds: 30);
-  static final HttpClient _client = HttpClient()..connectionTimeout = const Duration(seconds: 15);
+  static final HttpClient _client = HttpClient()
+    ..connectionTimeout = const Duration(seconds: 15);
 
   /// 基础地址：本机内置服务端（isArchoeraServer）连接时自动协商端口。
   String get _base => resolvedServerBaseUrl(config);
@@ -55,7 +56,10 @@ class SubsonicClient {
   final Map<String, Map<String, String>> _viewAuthCache = {};
 
   Map<String, String> _viewAuthKey() {
-    final h = md5.convert(utf8.encode(config.password)).toString().substring(0, 8);
+    final h = md5
+        .convert(utf8.encode(config.password))
+        .toString()
+        .substring(0, 8);
     return {'key': '${config.id}:$h'};
   }
 
@@ -116,8 +120,10 @@ class SubsonicClient {
 
   static String _encode(Map<String, String> params) {
     return params.entries
-        .map((e) =>
-            '${Uri.encodeQueryComponent(e.key)}=${Uri.encodeQueryComponent(e.value)}')
+        .map(
+          (e) =>
+              '${Uri.encodeQueryComponent(e.key)}=${Uri.encodeQueryComponent(e.value)}',
+        )
         .join('&');
   }
 
@@ -136,7 +142,10 @@ class SubsonicClient {
     if (status < 200 || status >= 300) {
       throw StreamingHttpError(status, 'HTTP $status');
     }
-    final text = await res.transform(utf8.decoder).join().timeout(_requestTimeout);
+    final text = await res
+        .transform(utf8.decoder)
+        .join()
+        .timeout(_requestTimeout);
     Map<String, dynamic> json;
     try {
       json = jsonDecode(text) as Map<String, dynamic>;
@@ -157,7 +166,8 @@ class SubsonicClient {
 
   /// Subsonic 错误码 → 统一流媒体异常。
   StreamingError _subsonicError(int? code, String message) {
-    if (code != null && (code == 40 || code == 41 || code == 42 || code == 43 || code == 44)) {
+    if (code != null &&
+        (code == 40 || code == 41 || code == 42 || code == 43 || code == 44)) {
       return StreamingAuthError(message);
     }
     if (code == 50) return StreamingHttpError(403, message);
@@ -178,12 +188,19 @@ class SubsonicClient {
         version: (wrap['serverVersion'] ?? wrap['version'])?.toString(),
       );
     } catch (err) {
-      return StreamingPingResult(ok: false, error: err.toString(), code: classifyError(err));
+      return StreamingPingResult(
+        ok: false,
+        error: err.toString(),
+        code: classifyError(err),
+      );
     }
   }
 
   /// 取流播放 URL（Subsonic 协议无 PlaySessionId）。
-  String getStreamUrl(String originalId, {String streamingQuality = 'original'}) {
+  String getStreamUrl(
+    String originalId, {
+    String streamingQuality = 'original',
+  }) {
     final t = streamingTranscodeFor(streamingQuality);
     return subsonicStreamUrl(
       _base,
@@ -195,7 +212,10 @@ class SubsonicClient {
   }
 
   /// 拉专辑列表（按字母排序）。
-  Future<List<StreamingAlbum>> listAlbums({int limit = 500, int offset = 0}) async {
+  Future<List<StreamingAlbum>> listAlbums({
+    int limit = 500,
+    int offset = 0,
+  }) async {
     final wrap = await _callApi('getAlbumList2', {
       'type': 'alphabeticalByName',
       'size': limit,
@@ -218,8 +238,13 @@ class SubsonicClient {
         final artistNodes = idx['artist'];
         if (artistNodes is! List) continue;
         for (final ar in artistNodes.whereType<Map>()) {
-          out.add(subsonicArtistToView(
-              _base, SubsonicArtist.fromJson(ar.cast<String, dynamic>()), auth));
+          out.add(
+            subsonicArtistToView(
+              _base,
+              SubsonicArtist.fromJson(ar.cast<String, dynamic>()),
+              auth,
+            ),
+          );
         }
       }
     }
@@ -229,7 +254,11 @@ class SubsonicClient {
   /// 拉歌单列表。
   Future<List<StreamingPlaylist>> listPlaylists() async {
     final wrap = await _callApi('getPlaylists');
-    final list = _list(wrap['playlists'], 'playlist', SubsonicPlaylist.fromJson);
+    final list = _list(
+      wrap['playlists'],
+      'playlist',
+      SubsonicPlaylist.fromJson,
+    );
     final auth = _buildViewAuth();
     return list.map((p) => subsonicPlaylistToView(_base, p, auth)).toList();
   }
@@ -243,7 +272,9 @@ class SubsonicClient {
       'artistCount': 0,
       'albumCount': 0,
     });
-    return _toTracks(_list(wrap['searchResult3'], 'song', SubsonicSong.fromJson));
+    return _toTracks(
+      _list(wrap['searchResult3'], 'song', SubsonicSong.fromJson),
+    );
   }
 
   /// 拉指定专辑的歌曲。
@@ -256,7 +287,9 @@ class SubsonicClient {
   /// 拉指定歌单的歌曲。
   Future<List<Track>> getPlaylistSongs(String playlistId) async {
     final wrap = await _callApi('getPlaylist', {'id': playlistId});
-    final pl = SubsonicPlaylist.fromJson(wrap['playlist'].cast<String, dynamic>());
+    final pl = SubsonicPlaylist.fromJson(
+      wrap['playlist'].cast<String, dynamic>(),
+    );
     return _toTracks(pl.entry ?? const []);
   }
 
@@ -294,13 +327,19 @@ class SubsonicClient {
     });
     final auth = _buildViewAuth();
     return StreamingSearchResult(
-      songs: _toTracks(_list(wrap['searchResult3'], 'song', SubsonicSong.fromJson)),
-      albums: _list(wrap['searchResult3'], 'album', SubsonicAlbum.fromJson)
-          .map((a) => subsonicAlbumToView(_base, a, auth))
-          .toList(),
-      artists: _list(wrap['searchResult3'], 'artist', SubsonicArtist.fromJson)
-          .map((a) => subsonicArtistToView(_base, a, auth))
-          .toList(),
+      songs: _toTracks(
+        _list(wrap['searchResult3'], 'song', SubsonicSong.fromJson),
+      ),
+      albums: _list(
+        wrap['searchResult3'],
+        'album',
+        SubsonicAlbum.fromJson,
+      ).map((a) => subsonicAlbumToView(_base, a, auth)).toList(),
+      artists: _list(
+        wrap['searchResult3'],
+        'artist',
+        SubsonicArtist.fromJson,
+      ).map((a) => subsonicArtistToView(_base, a, auth)).toList(),
     );
   }
 
@@ -368,7 +407,9 @@ class SubsonicClient {
 
   List<Track> _toTracks(List<SubsonicSong> songs) {
     final auth = _buildViewAuth();
-    return songs.map((s) => subsonicSongToTrack(config.id, _base, s, auth)).toList();
+    return songs
+        .map((s) => subsonicSongToTrack(config.id, _base, s, auth))
+        .toList();
   }
 
   /// 从响应 map 取 `node` 的 `key` 列表并解析为指定模型。

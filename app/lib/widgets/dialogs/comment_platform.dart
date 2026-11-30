@@ -322,7 +322,8 @@ NeteaseComment _biliToTile(
   replyToName: names?[c.parentId],
   level: c.level,
   emotes: [
-    for (final e in c.emotes) CommentEmote(placeholder: e.placeholder, url: e.url),
+    for (final e in c.emotes)
+      CommentEmote(placeholder: e.placeholder, url: e.url),
   ],
   images: [
     for (final i in c.images)

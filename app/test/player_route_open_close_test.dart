@@ -214,11 +214,7 @@ void main() {
 
     expect(tester.takeException(), isNull);
     final visible = find.text('player').evaluate().isNotEmpty;
-    expect(
-      isPlayerPageOpen,
-      visible,
-      reason: '状态机与真实界面不能失步（否则下一次打开/关闭会静默无效）',
-    );
+    expect(isPlayerPageOpen, visible, reason: '状态机与真实界面不能失步（否则下一次打开/关闭会静默无效）');
     expect(
       PlayerRouteController.instance.phase == PlayerRoutePhase.opening ||
           PlayerRouteController.instance.phase == PlayerRoutePhase.closing,
@@ -341,7 +337,10 @@ class _PlayerRoutePageState extends State<_PlayerRoutePage> {
     _animation = animation;
     animation?.addStatusListener(_onStatus);
     if (animation != null) {
-      PlayerRouteController.instance.routeAttached(animation, ModalRoute.of(context));
+      PlayerRouteController.instance.routeAttached(
+        animation,
+        ModalRoute.of(context),
+      );
     }
   }
 

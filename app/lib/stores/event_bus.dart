@@ -11,7 +11,7 @@ import 'dart:async';
 /// UI 层统一 `bus.on<T>()` 消费。
 class EventBus {
   EventBus({bool sync = true})
-      : _controller = StreamController<Object>.broadcast(sync: sync);
+    : _controller = StreamController<Object>.broadcast(sync: sync);
 
   final StreamController<Object> _controller;
 

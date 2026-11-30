@@ -44,8 +44,11 @@ void main() {
     fake.data['qqmusic'] = {'qm_keyst': 'logged-in-key'};
     fake.locked = false; // 用户解锁
 
-    expect(qmGetQQMusicCookies(), containsPair('qm_keyst', 'logged-in-key'),
-        reason: '锁定期间的空结果被固化 → 解锁后读不回来（与 NetEase 同源 bug）');
+    expect(
+      qmGetQQMusicCookies(),
+      containsPair('qm_keyst', 'logged-in-key'),
+      reason: '锁定期间的空结果被固化 → 解锁后读不回来（与 NetEase 同源 bug）',
+    );
   });
 
   test('qmReloadQQMusicCookies 显式失效缓存（解锁收尾调用）', () {
@@ -56,11 +59,17 @@ void main() {
     expect(qmGetQQMusicCookies(), containsPair('qm_keyst', 'a'));
 
     fake.data['qqmusic'] = {'qm_keyst': 'b'}; // 重新登录 / 会话轮换
-    expect(qmGetQQMusicCookies(), containsPair('qm_keyst', 'a'),
-        reason: '正常缓存语义：未失效前读旧值');
+    expect(
+      qmGetQQMusicCookies(),
+      containsPair('qm_keyst', 'a'),
+      reason: '正常缓存语义：未失效前读旧值',
+    );
 
     qmReloadQQMusicCookies();
-    expect(qmGetQQMusicCookies(), containsPair('qm_keyst', 'b'),
-        reason: '解锁收尾失效后必须重读');
+    expect(
+      qmGetQQMusicCookies(),
+      containsPair('qm_keyst', 'b'),
+      reason: '解锁收尾失效后必须重读',
+    );
   });
 }

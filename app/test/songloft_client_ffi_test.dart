@@ -109,8 +109,16 @@ void main() {
       final path = cover['path'] as String;
       expect(path, startsWith('$dataDir/covers/sl-test/'));
       expect(File(path).existsSync(), isTrue);
-      expect(await File(path).readAsBytes(),
-          [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]);
+      expect(await File(path).readAsBytes(), [
+        0x89,
+        0x50,
+        0x4E,
+        0x47,
+        0x0D,
+        0x0A,
+        0x1A,
+        0x0A,
+      ]);
     }, skip: skipReason);
 
     test('错误码：登录失败 → StreamingAuthError', () async {
@@ -144,61 +152,70 @@ Future<void> _handle(HttpRequest req) async {
         res.write(jsonEncode({'error': 'invalid credentials'}));
       } else {
         res.headers.contentType = ContentType.json;
-        res.write(jsonEncode({
-          'access_token': 'tok-1',
-          'refresh_token': 'ref-1',
-          'expires_in': 3600,
-        }));
+        res.write(
+          jsonEncode({
+            'access_token': 'tok-1',
+            'refresh_token': 'ref-1',
+            'expires_in': 3600,
+          }),
+        );
       }
     case '/api/v1/songs':
       res.headers.contentType = ContentType.json;
-      res.write(jsonEncode({
-        'songs': [
-          {
-            'id': 7,
-            'title': '晴天',
-            'artist': '周杰伦',
-            'album': '叶惠美',
-            'duration': 269.5,
-            'file_size': 123456,
-            'format': 'flac',
-            'bit_rate': 900,
-            'sample_rate': 44100,
-          },
-        ],
-        'total': 1,
-        'limit': 500,
-        'offset': 0,
-      }));
+      res.write(
+        jsonEncode({
+          'songs': [
+            {
+              'id': 7,
+              'title': '晴天',
+              'artist': '周杰伦',
+              'album': '叶惠美',
+              'duration': 269.5,
+              'file_size': 123456,
+              'format': 'flac',
+              'bit_rate': 900,
+              'sample_rate': 44100,
+            },
+          ],
+          'total': 1,
+          'limit': 500,
+          'offset': 0,
+        }),
+      );
     case '/api/v1/songs/7/lyric':
       res.headers.contentType = ContentType.json;
-      res.write(jsonEncode({
-        'lyric': '[00:00.000]晴天\n[00:03.000]故事的小黄花',
-        'lxlyric': '[00:00.000]<0,1000>晴<1000,1000>天',
-        'tlyric': '[00:00.00]Sunny day',
-        'rlyric': '[00:00.00]qing tian',
-      }));
+      res.write(
+        jsonEncode({
+          'lyric': '[00:00.000]晴天\n[00:03.000]故事的小黄花',
+          'lxlyric': '[00:00.000]<0,1000>晴<1000,1000>天',
+          'tlyric': '[00:00.00]Sunny day',
+          'rlyric': '[00:00.00]qing tian',
+        }),
+      );
     case '/api/v1/songs/7/cover':
       res.headers.contentType = ContentType('image', 'png');
       res.add([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]);
     case '/api/v1/songs/facets':
       res.headers.contentType = ContentType.json;
-      res.write(jsonEncode({
-        'field': req.uri.queryParameters['field'] ?? 'album',
-        'facets': [
-          {
-            'value': req.uri.queryParameters['field'] == 'artist' ? '周杰伦' : '叶惠美',
-            'count': 1,
-            'cover_url': '/api/v1/songs/7/cover',
-          },
-        ],
-        'total': 1,
-        'limit': 500,
-        'offset': 0,
-      }));
+      res.write(
+        jsonEncode({
+          'field': req.uri.queryParameters['field'] ?? 'album',
+          'facets': [
+            {
+              'value': req.uri.queryParameters['field'] == 'artist'
+                  ? '周杰伦'
+                  : '叶惠美',
+              'count': 1,
+              'cover_url': '/api/v1/songs/7/cover',
+            },
+          ],
+          'total': 1,
+          'limit': 500,
+          'offset': 0,
+        }),
+      );
     default:
       res.statusCode = 404;
   }
   await res.close();
 }
-

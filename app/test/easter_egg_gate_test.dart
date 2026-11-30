@@ -81,7 +81,10 @@ void main() {
     // 未命中：chance=0 直接 null；chance=0.5 时 nextDouble=0.9 也 null。
     expect(pickEasterEgg(chance: 0, random: math.Random(1)), isNull);
     expect(
-      pickEasterEgg(chance: 0.5, random: _FakeRandom(doubles: [0.9], ints: [0])),
+      pickEasterEgg(
+        chance: 0.5,
+        random: _FakeRandom(doubles: [0.9], ints: [0]),
+      ),
       isNull,
     );
 

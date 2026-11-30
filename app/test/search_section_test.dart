@@ -59,9 +59,7 @@ Widget _wrap(AppPrefs prefs) => ProviderScope(
   child: MaterialApp(
     localizationsDelegates: AppLocalizations.localizationsDelegates,
     supportedLocales: AppLocalizations.supportedLocales,
-    home: const Scaffold(
-      body: SingleChildScrollView(child: SearchSection()),
-    ),
+    home: const Scaffold(body: SingleChildScrollView(child: SearchSection())),
   ),
 );
 
@@ -77,14 +75,16 @@ void main() {
     await tester.pumpAndSettle();
 
     final switches = tester.widgetList<Switch>(find.byType(Switch)).toList();
-    expect(switches, hasLength(6),
-        reason: '总开关 + .lrc + 元数据拼音 + 歌词拼音 + 歌词首字母 + 歌词罗马音');
+    expect(
+      switches,
+      hasLength(6),
+      reason: '总开关 + .lrc + 元数据拼音 + 歌词拼音 + 歌词首字母 + 歌词罗马音',
+    );
     expect(switches[0].value, isFalse, reason: '总开关默认关');
     expect(switches[0].onChanged, isNotNull);
     for (var i = 1; i < switches.length; i++) {
       expect(switches[i].value, isFalse, reason: '子开关默认关（index=$i）');
-      expect(switches[i].onChanged, isNull,
-          reason: '总开关关闭时子开关不可用（index=$i）');
+      expect(switches[i].onChanged, isNull, reason: '总开关关闭时子开关不可用（index=$i）');
     }
     expect(find.text('Rebuild index'), findsOneWidget);
     expect(find.text('Delete index'), findsOneWidget);

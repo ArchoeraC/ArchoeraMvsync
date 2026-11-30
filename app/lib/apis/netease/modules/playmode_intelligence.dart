@@ -16,5 +16,9 @@ NeteaseModule nmPlaymodeIntelligence = (query, request) {
     'startMusicId': query['sid'] ?? query['id'],
     'count': query['count'] ?? 1,
   };
-  return request('/api/playmode/intelligence/list', data, nmCreateOption(query, 'weapi'));
+  return request(
+    '/api/playmode/intelligence/list',
+    data,
+    nmCreateOption(query, 'weapi'),
+  );
 };

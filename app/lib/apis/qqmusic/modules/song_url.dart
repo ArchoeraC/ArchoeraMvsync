@@ -55,8 +55,9 @@ const int _kMaxCandidates = 3;
 List<_QualityCandidate> _qualityCandidates(String preferredLevel) {
   final target = preferredLevel.toLowerCase();
   final index = _qqQualityTemplates.indexWhere((t) => t.level == target);
-  final ordered =
-      index >= 0 ? _qqQualityTemplates.sublist(index) : _qqQualityTemplates;
+  final ordered = index >= 0
+      ? _qqQualityTemplates.sublist(index)
+      : _qqQualityTemplates;
   if (ordered.length <= _kMaxCandidates) return ordered;
   final picked = ordered.take(_kMaxCandidates).toList();
   // 兜底：非 lq 请求时，末尾补 128k（服务端按账号权限逐档降级，128k 覆盖最广）。
@@ -119,7 +120,9 @@ QmModule qmSongUrl = (params) async {
 
   final targetLevel = '${params['level'] ?? 'hq'}';
   final candidates = _qualityCandidates(targetLevel);
-  final filenames = candidates.map((c) => '${c.prefix}$fileBase${c.ext}').toList();
+  final filenames = candidates
+      .map((c) => '${c.prefix}$fileBase${c.ext}')
+      .toList();
 
   // 风控冷却期内直接失败：取流是最高频、最容易被限流的路径，继续请求只会
   // 把账号处罚时间刷得更长（见 core/pacing.dart）。
@@ -128,7 +131,9 @@ QmModule qmSongUrl = (params) async {
     return <String, dynamic>{
       'code': 403,
       'message': 'QM已触发风控，冷却中（剩余 ${cooling.inSeconds + 1}s），请稍后再试',
-      'data': <Map<String, dynamic>>[<String, dynamic>{'id': mid, 'url': ''}],
+      'data': <Map<String, dynamic>>[
+        <String, dynamic>{'id': mid, 'url': ''},
+      ],
     };
   }
 
@@ -283,10 +288,11 @@ QmModule qmSongUrl = (params) async {
   return <String, dynamic>{
     'code': 403,
     'message': '无法获取播放链接，可能需要 VIP 或无版权',
-    'data': <Map<String, dynamic>>[<String, dynamic>{'id': mid, 'url': ''}],
+    'data': <Map<String, dynamic>>[
+      <String, dynamic>{'id': mid, 'url': ''},
+    ],
   };
 };
 
 int _num(Object? v) =>
     v is num ? v.toInt() : (v == null ? 0 : int.tryParse('$v') ?? 0);
-

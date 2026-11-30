@@ -102,11 +102,12 @@ class FileQueryLogSink implements QueryLogSink {
             QueryLogEntry(
               query: q,
               hitCount: parsed['n'] is num ? (parsed['n'] as num).toInt() : 0,
-              passes:
-                  (parsed['p'] is List)
+              passes: (parsed['p'] is List)
                   ? (parsed['p'] as List).whereType<String>().toList()
                   : const <String>[],
-              elapsedMs: parsed['ms'] is num ? (parsed['ms'] as num).toInt() : null,
+              elapsedMs: parsed['ms'] is num
+                  ? (parsed['ms'] as num).toInt()
+                  : null,
               metadataOnly: parsed['sc'] == 'm',
             ),
           );

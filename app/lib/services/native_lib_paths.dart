@@ -166,10 +166,7 @@ class NativeLibPaths {
     }
 
     // 3) bundle：exe 祖先链逐级查找
-    final candidates = <String>[
-      ...?extraCandidates,
-      ...m.candidates,
-    ];
+    final candidates = <String>[...?extraCandidates, ...m.candidates];
     var dir = File(Platform.resolvedExecutable).parent;
     for (var i = 0; i < 8; i++) {
       for (final rel in candidates) {

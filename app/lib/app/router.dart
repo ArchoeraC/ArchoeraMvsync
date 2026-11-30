@@ -151,11 +151,7 @@ final appRouter = GoRouter(
           // Interval，于是页面先下去、播放条最后回来——正是展开的倒序。
           final curved = CurvedAnimation(
             parent: animation,
-            curve: Interval(
-              kPlayerBarPhase,
-              1.0,
-              curve: kPlayerRouteOpenCurve,
-            ),
+            curve: Interval(kPlayerBarPhase, 1.0, curve: kPlayerRouteOpenCurve),
             reverseCurve: Interval(
               kPlayerBarPhase,
               1.0,

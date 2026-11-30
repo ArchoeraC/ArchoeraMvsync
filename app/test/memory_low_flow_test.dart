@@ -58,8 +58,7 @@ void main() {
     print('[M3-观察] 限高动作: ${r.error}');
   });
 
-  test('M2.3b：会话被取代 → cancel 中止在途下载（结果为 cancelled，无 store/回退）',
-      () async {
+  test('M2.3b：会话被取代 → cancel 中止在途下载（结果为 cancelled，无 store/回退）', () async {
     // 慢速分块服务器（让下载进行中再取消）；客户端取消后写侧吞错退出。
     final payload = List<int>.generate(8 << 20, (i) => i & 0xFF); // 8 MiB
     final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);

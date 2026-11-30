@@ -64,7 +64,10 @@ Uint8List _compressBody(Uint8List buf) {
 // ── 常量 ──────────────────────────────────────────────
 
 const _sigma = [0x61707865, 0x3320646e, 0x79622d32, 0x6b206574];
-final BigInt _rsaN = BigInt.parse('fd90bd466ff9bc8a3fec2fbcf263b90d5c564879fa5d7aab89b31c1d5cb4139d', radix: 16);
+final BigInt _rsaN = BigInt.parse(
+  'fd90bd466ff9bc8a3fec2fbcf263b90d5c564879fa5d7aab89b31c1d5cb4139d',
+  radix: 16,
+);
 final BigInt _rsaE = BigInt.from(65537);
 const _magic = 'NCBL';
 const _ncblVersion = 3;
@@ -140,7 +143,12 @@ Uint8List _chachaBlock(Uint8List key, int counter, Uint8List nonce) {
   return out;
 }
 
-Uint8List _chacha20(Uint8List key, int counter, Uint8List nonce, Uint8List data) {
+Uint8List _chacha20(
+  Uint8List key,
+  int counter,
+  Uint8List nonce,
+  Uint8List data,
+) {
   final out = Uint8List(data.length);
   for (var off = 0; off < data.length; off += 64) {
     final ks = _chachaBlock(key, (counter + (off >> 6)) & 0xffffffff, nonce);
@@ -171,7 +179,8 @@ BigInt _beToBig(Uint8List buf) {
   return n;
 }
 
-Uint8List nmRsaWrap(Uint8List keyA) => _bigToBe(_beToBig(keyA).modPow(_rsaE, _rsaN), 32);
+Uint8List nmRsaWrap(Uint8List keyA) =>
+    _bigToBe(_beToBig(keyA).modPow(_rsaE, _rsaN), 32);
 
 // ── 加密主体（对齐 encryptNCBL） ───────────────────────
 
@@ -189,7 +198,9 @@ Uint8List nmEncryptNcbl(Uint8List meta, Uint8List body) {
   final nonce = Uint8List.sublistView(uuid, 0, 12);
   final counter = _readU32LE(uuid, 12) >> 2;
   final baseSeq = _readU16LE(
-      Uint8List.fromList(List.generate(2, (_) => rng.nextInt(256))), 0);
+    Uint8List.fromList(List.generate(2, (_) => rng.nextInt(256))),
+    0,
+  );
 
   final metaCipher = _chacha20(keyB, counter, nonce, meta);
   final metaHead = Uint8List(4);
@@ -354,12 +365,16 @@ Map<String, String> nmNcblParseCookie(Object? cookie) {
 
 String _randomHexId() {
   final rng = math.Random.secure();
-  return List.generate(16, (_) => rng.nextInt(256).toRadixString(16).padLeft(2, '0')).join();
+  return List.generate(
+    16,
+    (_) => rng.nextInt(256).toRadixString(16).padLeft(2, '0'),
+  ).join();
 }
 
 NcblContext nmNcblExtractContext(Map<String, String> c) {
   final rng = math.Random.secure();
-  final fallbackCid = '${List.generate(3, (_) => rng.nextInt(256).toRadixString(16).padLeft(2, '0')).join()}.${DateTime.now().millisecondsSinceEpoch}.01.0';
+  final fallbackCid =
+      '${List.generate(3, (_) => rng.nextInt(256).toRadixString(16).padLeft(2, '0')).join()}.${DateTime.now().millisecondsSinceEpoch}.01.0';
   return NcblContext(
     app: {
       'id': c['appid'] ?? '',
@@ -425,45 +440,45 @@ NcblContext nmNcblExtractContext(Map<String, String> c) {
 }
 
 String nmNcblBuildCookieStr(NcblContext ctx) => [
-      'JSESSIONID-WYYY=${ctx.auth['sessionId']}',
-      'MUSIC_U=${ctx.auth['token']}',
-      'NMTID=${ctx.device['ti']}',
-      'WEVNSM=${ctx.app['nsm']}',
-      'WNMCID=${ctx.app['cid']}',
-      '__csrf=${ctx.device['csrf']}',
-      '__remember_me=true',
-      '_iuqxldmzr_=33',
-      '_ntes_nnid=${ctx.device['nnid']}',
-      '_ntes_nuid=${ctx.device['nuid']}',
-      'appver=${ctx.app['version']}.${ctx.app['versionCode']}',
-      'channel=${ctx.app['channel']}',
-      'clientSign=${ctx.device['sign']}',
-      'deviceId=${ctx.device['id']}',
-      'mode=${ctx.device['model']}',
-      'ntes_kaola_ad=1',
-      'os=${ctx.device['systemType']}',
-      'osver=${ctx.device['systemVersion']}',
-    ].join('; ');
+  'JSESSIONID-WYYY=${ctx.auth['sessionId']}',
+  'MUSIC_U=${ctx.auth['token']}',
+  'NMTID=${ctx.device['ti']}',
+  'WEVNSM=${ctx.app['nsm']}',
+  'WNMCID=${ctx.app['cid']}',
+  '__csrf=${ctx.device['csrf']}',
+  '__remember_me=true',
+  '_iuqxldmzr_=33',
+  '_ntes_nnid=${ctx.device['nnid']}',
+  '_ntes_nuid=${ctx.device['nuid']}',
+  'appver=${ctx.app['version']}.${ctx.app['versionCode']}',
+  'channel=${ctx.app['channel']}',
+  'clientSign=${ctx.device['sign']}',
+  'deviceId=${ctx.device['id']}',
+  'mode=${ctx.device['model']}',
+  'ntes_kaola_ad=1',
+  'os=${ctx.device['systemType']}',
+  'osver=${ctx.device['systemVersion']}',
+].join('; ');
 
 String nmNcblBuildMetaJson(NcblContext ctx) => jsonEncode({
-      'JSESSIONID-WYYY': ctx.auth['sessionId'],
-      'MUSIC_U': ctx.auth['token'],
-      'NMTID': ctx.device['ti'],
-      'WEVNSM': ctx.app['nsm'],
-      'WNMCID': ctx.app['cid'],
-      '__csrf': ctx.device['csrf'],
-      '_iuqxldmzr_': '33',
-      '_ntes_nnid': ctx.device['nnid'],
-      '_ntes_nuid': ctx.device['nuid'],
-      'appver': '${ctx.app['version']}.${ctx.app['versionCode']}',
-      'channel': ctx.app['channel'],
-      'clientSign': ctx.device['sign'],
-      'deviceId': ctx.device['id'],
-      'mode': ctx.device['model'],
-      'ntes_kaola_ad': '1',
-      'os': ctx.device['systemType'],
-      'osver': ctx.device['systemVersion'],
-    });
+  'JSESSIONID-WYYY': ctx.auth['sessionId'],
+  'MUSIC_U': ctx.auth['token'],
+  'NMTID': ctx.device['ti'],
+  'WEVNSM': ctx.app['nsm'],
+  'WNMCID': ctx.app['cid'],
+  '__csrf': ctx.device['csrf'],
+  '_iuqxldmzr_': '33',
+  '_ntes_nnid': ctx.device['nnid'],
+  '_ntes_nuid': ctx.device['nuid'],
+  'appver': '${ctx.app['version']}.${ctx.app['versionCode']}',
+  'channel': ctx.app['channel'],
+  'clientSign': ctx.device['sign'],
+  'deviceId': ctx.device['id'],
+  'mode': ctx.device['model'],
+  'ntes_kaola_ad': '1',
+  'os': ctx.device['systemType'],
+  'osver': ctx.device['systemVersion'],
+});
 
 /// 上传（对齐 doUpload）
 Future<NcblUploadResult> nmNcblDoUpload(
@@ -478,22 +493,32 @@ Future<NcblUploadResult> nmNcblDoUpload(
   final client = HttpClient()..connectionTimeout = const Duration(seconds: 15);
   try {
     final req = await client
-        .postUrl(Uri.parse(
-            '$nmClientLog3Domain/api/clientlog/encrypt/upload?multiupload=true'))
+        .postUrl(
+          Uri.parse(
+            '$nmClientLog3Domain/api/clientlog/encrypt/upload?multiupload=true',
+          ),
+        )
         .timeout(const Duration(seconds: 15));
-    req.headers.set('Content-Type', 'multipart/form-data; boundary=${multipart.boundary}');
+    req.headers.set(
+      'Content-Type',
+      'multipart/form-data; boundary=${multipart.boundary}',
+    );
     req.headers.set('Referer', 'https://music.163.com/di');
     req.headers.set(
-        'User-Agent',
-        'Mozilla/5.0 (Windows NT 10.0; WOW64) AppleWebKit/537.36 '
-        '(KHTML, like Gecko) Safari/537.36 Chrome/91.0.4472.164 '
-        'NeteaseMusicDesktop/${ctx.app['version']}');
+      'User-Agent',
+      'Mozilla/5.0 (Windows NT 10.0; WOW64) AppleWebKit/537.36 '
+          '(KHTML, like Gecko) Safari/537.36 Chrome/91.0.4472.164 '
+          'NeteaseMusicDesktop/${ctx.app['version']}',
+    );
     req.headers.set('Accept-Encoding', 'gzip,deflate');
     req.headers.set('Accept-Language', 'zh-CN,zh;q=0.8');
     req.headers.set('Cookie', cookieStr);
     req.add(multipart.body);
     final res = await req.close().timeout(const Duration(seconds: 15));
-    final text = await res.transform(utf8.decoder).join().timeout(const Duration(seconds: 15));
+    final text = await res
+        .transform(utf8.decoder)
+        .join()
+        .timeout(const Duration(seconds: 15));
 
     Map<String, dynamic> respBody;
     try {
@@ -504,7 +529,8 @@ Future<NcblUploadResult> nmNcblDoUpload(
     final files = respBody['data'] is Map
         ? (respBody['data'] as Map)['successfiles']
         : null;
-    final success = respBody['code'] == 200 &&
+    final success =
+        respBody['code'] == 200 &&
         files is List &&
         files.any((f) => '$f' == multipart.fileName);
     return NcblUploadResult(

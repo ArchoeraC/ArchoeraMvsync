@@ -16,7 +16,8 @@ import '../streaming/streaming_models.dart';
 export '../streaming/streaming_models.dart';
 
 /// 稳定 Track.id：`${serverId}:${originalId}`。
-String subsonicTrackId(String serverId, String originalId) => '$serverId:$originalId';
+String subsonicTrackId(String serverId, String originalId) =>
+    '$serverId:$originalId';
 
 /// Subsonic song 节点。
 class SubsonicSong {
@@ -68,10 +69,12 @@ class SubsonicSong {
     if (artistsRaw is List) {
       refs = artistsRaw
           .whereType<Map>()
-          .map((e) => SubsonicArtistRef(
-                id: e['id']?.toString(),
-                name: e['name']?.toString() ?? '',
-              ))
+          .map(
+            (e) => SubsonicArtistRef(
+              id: e['id']?.toString(),
+              name: e['name']?.toString() ?? '',
+            ),
+          )
           .toList();
     }
     return SubsonicSong(
@@ -127,16 +130,16 @@ class SubsonicAlbum {
   final String? displayArtist;
 
   factory SubsonicAlbum.fromJson(Map<String, dynamic> json) => SubsonicAlbum(
-        id: json['id']?.toString() ?? '',
-        name: json['name']?.toString() ?? '',
-        artist: json['artist']?.toString(),
-        artistId: json['artistId']?.toString(),
-        coverArt: json['coverArt']?.toString(),
-        songCount: (json['songCount'] as num?)?.toInt(),
-        year: (json['year'] as num?)?.toInt(),
-        song: _songs(json['song']),
-        displayArtist: json['displayArtist']?.toString(),
-      );
+    id: json['id']?.toString() ?? '',
+    name: json['name']?.toString() ?? '',
+    artist: json['artist']?.toString(),
+    artistId: json['artistId']?.toString(),
+    coverArt: json['coverArt']?.toString(),
+    songCount: (json['songCount'] as num?)?.toInt(),
+    year: (json['year'] as num?)?.toInt(),
+    song: _songs(json['song']),
+    displayArtist: json['displayArtist']?.toString(),
+  );
 }
 
 /// Subsonic artist 节点。
@@ -154,11 +157,11 @@ class SubsonicArtist {
   final String? coverArt;
 
   factory SubsonicArtist.fromJson(Map<String, dynamic> json) => SubsonicArtist(
-        id: json['id']?.toString() ?? '',
-        name: json['name']?.toString() ?? '',
-        albumCount: (json['albumCount'] as num?)?.toInt(),
-        coverArt: json['coverArt']?.toString(),
-      );
+    id: json['id']?.toString() ?? '',
+    name: json['name']?.toString() ?? '',
+    albumCount: (json['albumCount'] as num?)?.toInt(),
+    coverArt: json['coverArt']?.toString(),
+  );
 }
 
 /// Subsonic playlist 节点。
@@ -181,7 +184,8 @@ class SubsonicPlaylist {
   final String? owner;
   final List<SubsonicSong>? entry;
 
-  factory SubsonicPlaylist.fromJson(Map<String, dynamic> json) => SubsonicPlaylist(
+  factory SubsonicPlaylist.fromJson(Map<String, dynamic> json) =>
+      SubsonicPlaylist(
         id: json['id']?.toString() ?? '',
         name: json['name']?.toString() ?? '',
         comment: json['comment']?.toString(),
@@ -238,8 +242,10 @@ String subsonicStreamUrl(
 
 String _encodeQuery(Map<String, String> params) {
   final pairs = params.entries
-      .map((e) =>
-          '${Uri.encodeQueryComponent(e.key)}=${Uri.encodeQueryComponent(e.value)}')
+      .map(
+        (e) =>
+            '${Uri.encodeQueryComponent(e.key)}=${Uri.encodeQueryComponent(e.value)}',
+      )
       .toList();
   return pairs.join('&');
 }
@@ -276,7 +282,9 @@ Track subsonicSongToTrack(
     album: (song.album != null && song.album!.isNotEmpty)
         ? TrackAlbum(id: song.albumId, name: song.album!)
         : null,
-    duration: ((song.duration ?? 0) * 1000).clamp(0, 0x7fffffffffffffff).toInt(),
+    duration: ((song.duration ?? 0) * 1000)
+        .clamp(0, 0x7fffffffffffffff)
+        .toInt(),
     // 列表/缩略图用 500，全屏播放器/背景用 1500 兜底原图大小
     cover: subsonicCoverUrl(base, song.coverArt, auth, size: 500),
     coverOriginal: subsonicCoverUrl(base, song.coverArt, auth, size: 1500),

@@ -19,9 +19,13 @@ class NativeSafeFileBackend implements SafeFileBackend {
   final PlatformBindings _b;
 
   @override
-  Uint8List? readBytes(String path, {required int maxBytes, required bool allowSymlink}) =>
-      _b.fileReadBytes(path, maxBytes: maxBytes, allowSymlink: allowSymlink);
+  Uint8List? readBytes(
+    String path, {
+    required int maxBytes,
+    required bool allowSymlink,
+  }) => _b.fileReadBytes(path, maxBytes: maxBytes, allowSymlink: allowSymlink);
 
   @override
-  bool writeAtomic(String path, List<int> bytes) => _b.fileWriteAtomic(path, bytes);
+  bool writeAtomic(String path, List<int> bytes) =>
+      _b.fileWriteAtomic(path, bytes);
 }

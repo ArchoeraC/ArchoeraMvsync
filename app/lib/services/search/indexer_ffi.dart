@@ -80,17 +80,14 @@ class IndexerLibrary {
     final lib = DynamicLibrary.open(path);
     int actual;
     try {
-      actual = lib
-          .lookupFunction<_ApiVersionNative, _ApiVersionDart>(
-            'era_search_api_version',
-          )();
+      actual = lib.lookupFunction<_ApiVersionNative, _ApiVersionDart>(
+        'era_search_api_version',
+      )();
     } on ArgumentError catch (err) {
       throw StateError('indexer-ffi 缺少 era_search_api_version 符号: $err');
     }
     if (actual != apiVersion) {
-      throw StateError(
-        'indexer-ffi ABI 版本不符: 期望 $apiVersion，实际 $actual',
-      );
+      throw StateError('indexer-ffi ABI 版本不符: 期望 $apiVersion，实际 $actual');
     }
     return IndexerLibrary._(lib)..installLogSink();
   }
@@ -113,15 +110,13 @@ class IndexerLibrary {
   late final _RunDart _run = _lib.lookupFunction<_RunNative, _RunDart>(
     'era_index_run',
   );
-  late final _CancelDart _cancel = _lib.lookupFunction<_CancelNative, _CancelDart>(
-    'era_index_cancel',
-  );
+  late final _CancelDart _cancel = _lib
+      .lookupFunction<_CancelNative, _CancelDart>('era_index_cancel');
   late final _FreeDart _free = _lib.lookupFunction<_FreeNative, _FreeDart>(
     'era_search_free',
   );
-  late final _AnalyzeDart _analyze = _lib.lookupFunction<_AnalyzeNative, _AnalyzeDart>(
-    'era_analyze',
-  );
+  late final _AnalyzeDart _analyze = _lib
+      .lookupFunction<_AnalyzeNative, _AnalyzeDart>('era_analyze');
   late final _OpenSearchDart _openSearchFn = _lib
       .lookupFunction<_OpenSearchNative, _OpenSearchDart>('era_search_open');
   late final _SearchDart _searchFn = _lib
@@ -165,15 +160,7 @@ class IndexerLibrary {
     final out = calloc<Pointer<Utf8>>();
     final outLen = calloc<Int32>();
     try {
-      final code = _run(
-        db,
-        index,
-        full ? 1 : 0,
-        opts,
-        onProgress,
-        out,
-        outLen,
-      );
+      final code = _run(db, index, full ? 1 : 0, opts, onProgress, out, outLen);
       final resultPtr = out.value;
       final text = resultPtr == nullptr
           ? ''
@@ -416,10 +403,8 @@ class IndexerLibrary {
   /// 释放 indexer-ffi 侧（NativeMemory.Alloc）分配的内存。
   void free(Pointer<Void> ptr) => _free(ptr);
 
-  static List<String> _splitTokens(String? raw) => (raw ?? '')
-      .split(' ')
-      .where((t) => t.isNotEmpty)
-      .toList(growable: false);
+  static List<String> _splitTokens(String? raw) =>
+      (raw ?? '').split(' ').where((t) => t.isNotEmpty).toList(growable: false);
 
   static String? _nullIfEmpty(String? raw) {
     if (raw == null || raw.trim().isEmpty) return null;
@@ -430,26 +415,24 @@ class IndexerLibrary {
 typedef _ApiVersionNative = Int32 Function();
 typedef _ApiVersionDart = int Function();
 
-typedef _RunNative =
-    Int32 Function(
-      Pointer<Utf8> dbPath,
-      Pointer<Utf8> indexPath,
-      Int32 full,
-      Pointer<Utf8> optionsJson,
-      Pointer<Void> onProgress,
-      Pointer<Pointer<Utf8>> outResult,
-      Pointer<Int32> outLen,
-    );
-typedef _RunDart =
-    int Function(
-      Pointer<Utf8>,
-      Pointer<Utf8>,
-      int,
-      Pointer<Utf8>,
-      Pointer<Void>,
-      Pointer<Pointer<Utf8>>,
-      Pointer<Int32>,
-    );
+typedef _RunNative = Int32 Function(
+  Pointer<Utf8> dbPath,
+  Pointer<Utf8> indexPath,
+  Int32 full,
+  Pointer<Utf8> optionsJson,
+  Pointer<Void> onProgress,
+  Pointer<Pointer<Utf8>> outResult,
+  Pointer<Int32> outLen,
+);
+typedef _RunDart = int Function(
+  Pointer<Utf8>,
+  Pointer<Utf8>,
+  int,
+  Pointer<Utf8>,
+  Pointer<Void>,
+  Pointer<Pointer<Utf8>>,
+  Pointer<Int32>,
+);
 
 typedef _CancelNative = Int32 Function();
 typedef _CancelDart = int Function();
@@ -457,96 +440,88 @@ typedef _CancelDart = int Function();
 typedef _FreeNative = Void Function(Pointer<Void>);
 typedef _FreeDart = void Function(Pointer<Void>);
 
-typedef _AnalyzeNative =
-    Int32 Function(
-      Pointer<Utf8> text,
-      Int32 field,
-      Pointer<Pointer<Utf8>> outTokens,
-      Pointer<Int32> outLen,
-    );
-typedef _AnalyzeDart =
-    int Function(
-      Pointer<Utf8>,
-      int,
-      Pointer<Pointer<Utf8>>,
-      Pointer<Int32>,
-    );
+typedef _AnalyzeNative = Int32 Function(
+  Pointer<Utf8> text,
+  Int32 field,
+  Pointer<Pointer<Utf8>> outTokens,
+  Pointer<Int32> outLen,
+);
+typedef _AnalyzeDart = int Function(
+  Pointer<Utf8>,
+  int,
+  Pointer<Pointer<Utf8>>,
+  Pointer<Int32>,
+);
 
-typedef _OpenSearchNative =
-    Int32 Function(
-      Pointer<Utf8> indexPath,
-      Pointer<Utf8> optionsJson,
-      Pointer<Pointer<Void>> out,
-    );
-typedef _OpenSearchDart =
-    int Function(
-      Pointer<Utf8>,
-      Pointer<Utf8>,
-      Pointer<Pointer<Void>>,
-    );
+typedef _OpenSearchNative = Int32 Function(
+  Pointer<Utf8> indexPath,
+  Pointer<Utf8> optionsJson,
+  Pointer<Pointer<Void>> out,
+);
+typedef _OpenSearchDart = int Function(
+  Pointer<Utf8>,
+  Pointer<Utf8>,
+  Pointer<Pointer<Void>>,
+);
 
-typedef _SearchNative =
-    Int32 Function(
-      Pointer<Void> handle,
-      Pointer<Utf8> requestJson,
-      Pointer<Pointer<Utf8>> outResult,
-      Pointer<Int32> outLen,
-    );
-typedef _SearchDart =
-    int Function(
-      Pointer<Void>,
-      Pointer<Utf8>,
-      Pointer<Pointer<Utf8>>,
-      Pointer<Int32>,
-    );
+typedef _SearchNative = Int32 Function(
+  Pointer<Void> handle,
+  Pointer<Utf8> requestJson,
+  Pointer<Pointer<Utf8>> outResult,
+  Pointer<Int32> outLen,
+);
+typedef _SearchDart = int Function(
+  Pointer<Void>,
+  Pointer<Utf8>,
+  Pointer<Pointer<Utf8>>,
+  Pointer<Int32>,
+);
 
 typedef _CloseSearchNative = Void Function(Pointer<Void>);
 typedef _CloseSearchDart = void Function(Pointer<Void>);
 
-typedef _FallbackNative =
-    Int32 Function(
-      Pointer<Utf8> libraryPath,
-      Pointer<Utf8> requestJson,
-      Pointer<Pointer<Utf8>> outResult,
-      Pointer<Int32> outLen,
-    );
-typedef _FallbackDart =
-    int Function(
-      Pointer<Utf8>,
-      Pointer<Utf8>,
-      Pointer<Pointer<Utf8>>,
-      Pointer<Int32>,
-    );
+typedef _FallbackNative = Int32 Function(
+  Pointer<Utf8> libraryPath,
+  Pointer<Utf8> requestJson,
+  Pointer<Pointer<Utf8>> outResult,
+  Pointer<Int32> outLen,
+);
+typedef _FallbackDart = int Function(
+  Pointer<Utf8>,
+  Pointer<Utf8>,
+  Pointer<Pointer<Utf8>>,
+  Pointer<Int32>,
+);
 
-typedef _DecorateNative =
-    Int32 Function(
-      Pointer<Utf8> libraryPath,
-      Pointer<Utf8> requestJson,
-      Pointer<Pointer<Utf8>> outResult,
-      Pointer<Int32> outLen,
-    );
-typedef _DecorateDart =
-    int Function(
-      Pointer<Utf8>,
-      Pointer<Utf8>,
-      Pointer<Pointer<Utf8>>,
-      Pointer<Int32>,
-    );
+typedef _DecorateNative = Int32 Function(
+  Pointer<Utf8> libraryPath,
+  Pointer<Utf8> requestJson,
+  Pointer<Pointer<Utf8>> outResult,
+  Pointer<Int32> outLen,
+);
+typedef _DecorateDart = int Function(
+  Pointer<Utf8>,
+  Pointer<Utf8>,
+  Pointer<Pointer<Utf8>>,
+  Pointer<Int32>,
+);
 
-typedef _HealthNative =
-    Int32 Function(
-      Pointer<Utf8> indexPath,
-      Pointer<Pointer<Utf8>> outJson,
-      Pointer<Int32> outLen,
-    );
-typedef _HealthDart =
-    int Function(
-      Pointer<Utf8>,
-      Pointer<Pointer<Utf8>>,
-      Pointer<Int32>,
-    );
+typedef _HealthNative = Int32 Function(
+  Pointer<Utf8> indexPath,
+  Pointer<Pointer<Utf8>> outJson,
+  Pointer<Int32> outLen,
+);
+typedef _HealthDart = int Function(
+  Pointer<Utf8>,
+  Pointer<Pointer<Utf8>>,
+  Pointer<Int32>,
+);
 
-typedef _SetLogSinkNative =
-    Void Function(Pointer<NativeFunction<LogWriteNative>> fn, Int32 minLevel);
+typedef _SetLogSinkNative = Void Function(
+  Pointer<NativeFunction<LogWriteNative>> fn,
+  Int32 minLevel,
+);
 typedef _SetLogSinkDart = void Function(
-    Pointer<NativeFunction<LogWriteNative>> fn, int minLevel);
+  Pointer<NativeFunction<LogWriteNative>> fn,
+  int minLevel,
+);

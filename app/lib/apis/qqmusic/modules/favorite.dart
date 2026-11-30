@@ -117,8 +117,7 @@ Future<String> _resolveEncHostUin() async {
       if (cookieStr != null) req.headers.set('Cookie', cookieStr);
       final res = await req.close().timeout(const Duration(seconds: 8));
       final bytes = await res.fold<List<int>>(<int>[], (a, b) => a..addAll(b));
-      final data =
-          jsonDecode(utf8.decode(bytes, allowMalformed: true)) as Map;
+      final data = jsonDecode(utf8.decode(bytes, allowMalformed: true)) as Map;
       final creator = (data['data'] as Map?)?['creator'];
       if (creator is Map) {
         final euin = creator['encrypt_uin']?.toString() ?? '';
@@ -141,7 +140,8 @@ Future<String> _resolveEncHostUin() async {
 Future<Map<String, dynamic>> _listFavorites(QmParams params) async {
   final cookies = qmGetQQMusicCookies();
   final uin = qmGetQQMusicUin();
-  final hasKey = (cookies['qm_keyst']?.isNotEmpty == true ||
+  final hasKey =
+      (cookies['qm_keyst']?.isNotEmpty == true ||
       cookies['qqmusic_key']?.isNotEmpty == true ||
       cookies['pskey']?.isNotEmpty == true ||
       cookies['p_skey']?.isNotEmpty == true ||
@@ -181,8 +181,8 @@ Future<Map<String, dynamic>> _listFavorites(QmParams params) async {
       .where((s) => (s['mid'] as String).isNotEmpty)
       .toList();
   final totalNum = data['total_song_num'];
-  final hasMore = (data['hasmore'] is num &&
-          (data['hasmore'] as num).toInt() == 1) ||
+  final hasMore =
+      (data['hasmore'] is num && (data['hasmore'] as num).toInt() == 1) ||
       (totalNum is num && (page * perPage) < totalNum.toInt());
   return <String, dynamic>{
     'code': 200,
@@ -200,7 +200,8 @@ Future<Map<String, dynamic>> _writeFavorite(
 }) async {
   final cookies = qmGetQQMusicCookies();
   final uin = qmGetQQMusicUin();
-  final hasKey = (cookies['qm_keyst']?.isNotEmpty == true ||
+  final hasKey =
+      (cookies['qm_keyst']?.isNotEmpty == true ||
       cookies['qqmusic_key']?.isNotEmpty == true ||
       cookies['pskey']?.isNotEmpty == true ||
       cookies['p_skey']?.isNotEmpty == true ||

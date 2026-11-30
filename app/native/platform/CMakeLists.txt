@@ -45,7 +45,14 @@ elseif(APPLE)
   set_source_files_properties(src/backend_macos.mm PROPERTIES
     COMPILE_OPTIONS "-fobjc-arc")
 elseif(UNIX)
-  list(APPEND ARCHOERA_SOURCES src/backend_linux.cpp)
+  list(APPEND ARCHOERA_SOURCES
+    src/backend_linux.cpp
+    src/backend_linux_core.cpp
+    src/backend_linux_pump.cpp
+    src/backend_linux_deeplink.cpp
+    src/backend_linux_window.cpp
+    src/backend_linux_tray.cpp
+    src/backend_linux_system.cpp)
 else()
   list(APPEND ARCHOERA_SOURCES src/backend_stub.cpp)
 endif()

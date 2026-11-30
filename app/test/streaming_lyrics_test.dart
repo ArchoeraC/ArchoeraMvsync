@@ -14,9 +14,15 @@ import 'package:archoera_mvsync/services/streaming/songloft/songloft_client.dart
 
 void main() {
   test('逐字格式识别：新版 YRC 不能被误判为 QRC', () {
-    expect(detectStreamingLyricFormat('[0,2000](0,1000,0)晴(1000,1000,0)天'), 'yrc');
+    expect(
+      detectStreamingLyricFormat('[0,2000](0,1000,0)晴(1000,1000,0)天'),
+      'yrc',
+    );
     expect(detectStreamingLyricFormat('[0,2000]晴(0,1000)天(1000,1000)'), 'qrc');
-    expect(detectStreamingLyricFormat('[00:00.000]<0,1000>晴<1000,1000>天'), 'yrc');
+    expect(
+      detectStreamingLyricFormat('[00:00.000]<0,1000>晴<1000,1000>天'),
+      'yrc',
+    );
     expect(detectStreamingLyricFormat('[00:00.000]普通歌词'), isNull);
   });
   test('传统 YRC 原样交给引擎', () {

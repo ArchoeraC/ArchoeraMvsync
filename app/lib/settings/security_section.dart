@@ -51,8 +51,12 @@ import 'settings_widgets.dart';
 import 'package:archoera_mvsync/eta/icon/eta_icons.dart';
 
 part 'security/security_section_actions.dart';
+part 'security/security_section_recovery.dart';
+part 'security/security_section_vault_switch.dart';
 part 'security/security_section_view.dart';
+part 'security/security_section_scheme_view.dart';
 part 'security/security_section_widgets.dart';
+part 'security/security_section_cards.dart';
 
 class SecuritySection extends ConsumerStatefulWidget {
   const SecuritySection({super.key});

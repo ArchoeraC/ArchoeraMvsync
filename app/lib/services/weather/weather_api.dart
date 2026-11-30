@@ -149,9 +149,8 @@ Future<_GeoPoint> _geocode(String city) async {
   if (name.isEmpty) {
     throw WeatherException('no_location');
   }
-  final uri = Uri.parse(
-    'https://geocoding-api.open-meteo.com/v1/search',
-  ).replace(queryParameters: {'name': name, 'count': '1', 'format': 'json'});
+  final uri = Uri.parse('https://geocoding-api.open-meteo.com/v1/search')
+      .replace(queryParameters: {'name': name, 'count': '1', 'format': 'json'});
   final body = await _getJson(uri);
   final results = body['results'];
   if (results is! List || results.isEmpty) {
@@ -217,15 +216,14 @@ Future<_GeoPoint> _locateBySystem() async {
 Future<String> _reverseName(double lat, double lon) async {
   const fallback = '系统定位';
   final uri =
-      Uri.parse(
-        'https://api.bigdatacloud.net/data/reverse-geocode-client',
-      ).replace(
-        queryParameters: {
-          'latitude': '$lat',
-          'longitude': '$lon',
-          'localityLanguage': 'zh',
-        },
-      );
+      Uri.parse('https://api.bigdatacloud.net/data/reverse-geocode-client')
+          .replace(
+            queryParameters: {
+              'latitude': '$lat',
+              'longitude': '$lon',
+              'localityLanguage': 'zh',
+            },
+          );
   try {
     final body = await _getJson(uri);
     final city = body['city']?.toString().trim() ?? '';

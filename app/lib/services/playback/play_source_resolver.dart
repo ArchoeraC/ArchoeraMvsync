@@ -25,6 +25,7 @@ Future<String?> resolvePlaySource(
   Track track, {
   required String quality,
   bool allowQqMusic = true,
+
   /// 流媒体转码档位覆盖（null = 读全局偏好）。下载走 `'original'` 强制原文件。
   String? streamingQuality,
   void Function(String message)? log,

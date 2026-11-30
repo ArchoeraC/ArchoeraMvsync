@@ -30,7 +30,9 @@ void main() {
     expect(service.enabled, isFalse);
     expect(await service.search('周杰伦'), isNull);
 
-    appPrefsSnapshot = AppPrefs(initialData: {enableLocalSearchIndexKey: false});
+    appPrefsSnapshot = AppPrefs(
+      initialData: {enableLocalSearchIndexKey: false},
+    );
     expect(service.enabled, isFalse);
     expect(await service.search('周杰伦'), isNull);
   });
@@ -50,7 +52,9 @@ void main() {
     await service.reindex();
     expect(service.status, LocalSearchStatus.disabled);
 
-    appPrefsSnapshot = AppPrefs(initialData: {enableLocalSearchIndexKey: false});
+    appPrefsSnapshot = AppPrefs(
+      initialData: {enableLocalSearchIndexKey: false},
+    );
     await service.reindex();
     expect(service.status, LocalSearchStatus.disabled);
   });

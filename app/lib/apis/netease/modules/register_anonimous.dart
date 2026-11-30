@@ -22,17 +22,25 @@ import '../core/types.dart';
 const _idXorKey = '3go8&\$8*3*3h0k(2)2';
 
 String _encodeId(String deviceId) {
-  final xored = List<int>.generate(deviceId.length,
-      (i) => deviceId.codeUnitAt(i) ^ _idXorKey.codeUnitAt(i % _idXorKey.length));
+  final xored = List<int>.generate(
+    deviceId.length,
+    (i) => deviceId.codeUnitAt(i) ^ _idXorKey.codeUnitAt(i % _idXorKey.length),
+  );
   return base64.encode(crypto.md5.convert(Uint8List.fromList(xored)).bytes);
 }
 
 NeteaseModule nmRegisterAnonimous = (query, request) async {
   final deviceId = nmRegenerateDeviceId();
-  final username = base64.encode(utf8.encode('$deviceId ${_encodeId(deviceId)}'));
+  final username = base64.encode(
+    utf8.encode('$deviceId ${_encodeId(deviceId)}'),
+  );
   final data = <String, dynamic>{'username': username};
 
-  final result = await request('/api/register/anonimous', data, nmCreateOption(query, 'xeapi'));
+  final result = await request(
+    '/api/register/anonimous',
+    data,
+    nmCreateOption(query, 'xeapi'),
+  );
   final body = result.body;
 
   if (body['code'] == 200) {

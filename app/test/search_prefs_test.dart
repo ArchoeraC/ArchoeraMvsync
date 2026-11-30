@@ -26,7 +26,9 @@ void main() {
       expect(prefs.searchHistory, isEmpty);
       // 混入非字符串元素被过滤
       final mixed = AppPrefs(
-        initialData: {searchHistoryKey: ['歌', 7, null, '曲']},
+        initialData: {
+          searchHistoryKey: ['歌', 7, null, '曲'],
+        },
       );
       expect(mixed.searchHistory, ['歌', '曲']);
     });

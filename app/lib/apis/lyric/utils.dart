@@ -12,8 +12,7 @@ import '../../services/netease/track.dart';
 import 'types.dart';
 
 /// 字符串归一化
-final RegExp _normalizeReg =
-    RegExp("[、&;，,/|()·・\\s\\-_'\"`~!?？！.。]+");
+final RegExp _normalizeReg = RegExp("[、&;，,/|()·・\\s\\-_'\"`~!?？！.。]+");
 
 String normalize(String? text) {
   if (text == null || text.isEmpty) return '';
@@ -22,17 +21,24 @@ String normalize(String? text) {
 
 /// 双向 includes 命中
 bool _bothContains(String left, String right) =>
-    left.isNotEmpty && right.isNotEmpty && (left.contains(right) || right.contains(left));
+    left.isNotEmpty &&
+    right.isNotEmpty &&
+    (left.contains(right) || right.contains(left));
 
 /// 拆分候选歌手文本
 final RegExp _artistSplitReg = RegExp(r'[、&;，,/|·・]+');
 
-List<String> _splitArtists(String? text) =>
-    (text ?? '').split(_artistSplitReg).map(normalize).where((s) => s.isNotEmpty).toList();
+List<String> _splitArtists(String? text) => (text ?? '')
+    .split(_artistSplitReg)
+    .map(normalize)
+    .where((s) => s.isNotEmpty)
+    .toList();
 
 /// Track 全部歌手归一化
-List<String> normalizeTrackArtists(Track track) =>
-    track.artists.map((artist) => normalize(artist.name)).where((s) => s.isNotEmpty).toList();
+List<String> normalizeTrackArtists(Track track) => track.artists
+    .map((artist) => normalize(artist.name))
+    .where((s) => s.isNotEmpty)
+    .toList();
 
 /// B 站等视频源的标题清洗：去掉【…】/[…] 包装、常见「官方MV / 完整版」修饰，
 /// 优先取《…》里的歌名，便于拿歌名去其它平台模糊匹配歌词。
@@ -84,12 +90,13 @@ String lyricSearchTitle(Track track) =>
 /// 其余源用「曲名 + 全部歌手」。
 String buildLyricSearchKeyword(Track track) {
   final title = lyricSearchTitle(track);
-  final artist =
-      track.source == 'bilibili' ? '' : track.artists.map((a) => a.name).join(' ');
-  return [title, artist]
-      .map((s) => s.trim())
-      .where((s) => s.isNotEmpty)
-      .join(' ');
+  final artist = track.source == 'bilibili'
+      ? ''
+      : track.artists.map((a) => a.name).join(' ');
+  return [
+    title,
+    artist,
+  ].map((s) => s.trim()).where((s) => s.isNotEmpty).join(' ');
 }
 
 /// 歌手是否有可用交集
@@ -101,8 +108,9 @@ String buildLyricSearchKeyword(Track track) {
   final candFull = normalize(candidateArtist);
   final candParts = _splitArtists(candidateArtist);
   if (candFull.isEmpty) return (exact: false, contains: false);
-  final exact = trackArtists
-      .any((artist) => candFull == artist || candParts.contains(artist));
+  final exact = trackArtists.any(
+    (artist) => candFull == artist || candParts.contains(artist),
+  );
   if (exact) return (exact: true, contains: false);
   final contains = trackArtists.any(
     (artist) =>
@@ -115,13 +123,17 @@ String buildLyricSearchKeyword(Track track) {
 
 /// 时长是否在容差内（ms）
 bool _durationClose(int? leftMs, int? rightMs, [int tolMs = 5000]) {
-  if (leftMs == null || rightMs == null || leftMs == 0 || rightMs == 0) return false;
+  if (leftMs == null || rightMs == null || leftMs == 0 || rightMs == 0) {
+    return false;
+  }
   return (leftMs - rightMs).abs() <= tolMs;
 }
 
 /// 时长差是否大到能确认"不是同一首"（ms）
 bool _durationFar(int? leftMs, int? rightMs, [int tolMs = 20000]) {
-  if (leftMs == null || rightMs == null || leftMs == 0 || rightMs == 0) return false;
+  if (leftMs == null || rightMs == null || leftMs == 0 || rightMs == 0) {
+    return false;
+  }
   return (leftMs - rightMs).abs() > tolMs;
 }
 
@@ -176,8 +188,12 @@ LyricCandidate<E>? pickBestCandidate<E>(
         }
         continue;
       }
-      final longer = candName.length > trackName.length ? candName.length : trackName.length;
-      final shorter = candName.length < trackName.length ? candName.length : trackName.length;
+      final longer = candName.length > trackName.length
+          ? candName.length
+          : trackName.length;
+      final shorter = candName.length < trackName.length
+          ? candName.length
+          : trackName.length;
       if (shorter / longer < _nameContainMinRatio) continue;
     }
 

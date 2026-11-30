@@ -44,7 +44,9 @@ void main() {
         ],
         supportedLocales: AppLocalizations.supportedLocales,
         home: Scaffold(
-          body: Center(child: SButton(label: '测试', onPressed: () {})),
+          body: Center(
+            child: SButton(label: '测试', onPressed: () {}),
+          ),
         ),
       ),
     );

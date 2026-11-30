@@ -22,8 +22,10 @@ typedef LyricCandidateSearch =
     Future<List<LyricCandidate<Map<String, String>>>> Function(String keyword);
 
 /// 按平台主键直取回调（`extra` 为候选/缓存携带的平台附加字段）。
-typedef LyricFetchById =
-    Future<LyricMatchResult?> Function(String id, Map<String, String> extra);
+typedef LyricFetchById = Future<LyricMatchResult?> Function(
+  String id,
+  Map<String, String> extra,
+);
 
 /// 搜索→匹配→直取的共享流程（含 fingerprint 映射缓存）。
 ///

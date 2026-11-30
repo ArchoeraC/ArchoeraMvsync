@@ -208,13 +208,7 @@ extension _CommentDialogActions on _CommentDialogState {
       _liked[target.id] = next;
     });
     try {
-      final ok = await _platform.like(
-        context,
-        ref,
-        id,
-        target.id,
-        liked: next,
-      );
+      final ok = await _platform.like(context, ref, id, target.id, liked: next);
       if (!ok && mounted) setState(() => _liked.remove(target.id));
     } catch (e) {
       if (!mounted) return;
@@ -241,12 +235,7 @@ extension _CommentDialogActions on _CommentDialogState {
     final page = (_replyPages[target.id] ?? 1) + 1;
     setState(() => _replyLoading.add(target.id));
     try {
-      final list = await _platform.fetchReplies(
-        ref,
-        id,
-        target.id,
-        page: page,
-      );
+      final list = await _platform.fetchReplies(ref, id, target.id, page: page);
       if (!mounted) return;
       setState(() {
         final merged = [...?_extraReplies[target.id]];

@@ -10,7 +10,9 @@ import '../core/request.dart';
 import '../core/types.dart';
 
 NeteaseModule nmLoginQrKey = (query, request) async {
-  final result = await request('/api/login/qrcode/unikey', {'type': 3}, nmCreateOption(query));
+  final result = await request('/api/login/qrcode/unikey', {
+    'type': 3,
+  }, nmCreateOption(query));
   return NeteaseResponse(
     status: 200,
     body: {'data': result.body, 'code': 200},

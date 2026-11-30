@@ -45,6 +45,10 @@ import 'package:archoera_mvsync/eta/icon/eta_icons.dart';
 
 export 'settings_categories.dart';
 
+part 'settings/dialog/settings_dialog_category_nav.dart';
+part 'settings/dialog/settings_dialog_search.dart';
+part 'settings/dialog/settings_dialog_search_actions.dart';
+part 'settings/dialog/settings_dialog_widgets.dart';
 part 'settings/settings_dialog_actions.dart';
 part 'settings/settings_dialog_view.dart';
 part 'settings/settings_search_index.g.dart';
@@ -56,17 +60,6 @@ void showSettingsDialog(BuildContext context, {SettingsCategory? category}) {
     barrierColor: Colors.black.withValues(alpha: 0.5),
     builder: (_) => SettingsDialog(initialCategory: category),
   );
-}
-
-class _SearchEntry {
-  const _SearchEntry(this.category, this.title, this.subtitle, this.icon);
-
-  final SettingsCategory category;
-
-  /// 设置项标题（同时作为滚动/高亮锚点，与 [SettingsAnchor] 的 label 一致）。
-  final String title;
-  final String subtitle;
-  final IconData icon;
 }
 
 class SettingsDialog extends ConsumerStatefulWidget {
@@ -199,43 +192,6 @@ class _SettingsDialogState extends ConsumerState<SettingsDialog>
   void _clearQuery() {
     _searchCtrl.clear();
     setState(() => _query = '');
-  }
-
-  /// 搜索命中：切到所属分类 → 滚到对应设置行 → 闪几下高亮。
-  void _jumpToSearchEntry(_SearchEntry entry) {
-    _setCategory(entry.category);
-    _clearQuery();
-    final label = entry.title;
-    // 新分类内容要到下一帧才构建/布局，先等一帧再测量位置。
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      _revealSetting(label);
-    });
-  }
-
-  /// 定位 [label] 对应的设置行；内容可能异步挂载（服务器列表等），少量帧重试。
-  void _revealSetting(String label, {int attempt = 0}) {
-    if (!mounted) return;
-    final target = settingsAnchors.lookup(label);
-    if (target == null) {
-      if (attempt >= 8) return;
-      WidgetsBinding.instance.addPostFrameCallback(
-        (_) => _revealSetting(label, attempt: attempt + 1),
-      );
-      return;
-    }
-    unawaited(_scrollToAndFlash(target));
-  }
-
-  Future<void> _scrollToAndFlash(BuildContext target) async {
-    // 滚到视口上方 18% 处（留出上下文），再在落点闪高亮。
-    await Scrollable.ensureVisible(
-      target,
-      alignment: 0.18,
-      duration: animDuration(context, const Duration(milliseconds: 320)),
-      curve: Curves.easeOutCubic,
-    );
-        if (!mounted || !target.mounted) return;
-    _startFlash(target);
   }
 
   /// 在目标行位置播放高亮脉冲（[SettingsDialog] 关闭或无尺寸时静默跳过）。

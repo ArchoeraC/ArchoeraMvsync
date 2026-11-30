@@ -52,8 +52,9 @@ void main() {
     }
     // 非注入键数量 = 原始数量 - 实际存在的注入键数量（逐键保留语义）。
     final original = Platform.environment;
-    final removed =
-        VaultProcess.loaderInjectionVars.where(original.containsKey).length;
+    final removed = VaultProcess.loaderInjectionVars
+        .where(original.containsKey)
+        .length;
     expect(sanitized.length, original.length - removed);
   });
 

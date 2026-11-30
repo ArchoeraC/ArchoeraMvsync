@@ -16,7 +16,10 @@ import 'netease_api.dart';
 
 class ApisNeteaseCaller implements NeteaseCaller {
   @override
-  Future<Map<String, dynamic>?> call(String name, Map<String, dynamic> params) async {
+  Future<Map<String, dynamic>?> call(
+    String name,
+    Map<String, dynamic> params,
+  ) async {
     try {
       final res = await nmCallNetease(name, params);
       return res.body;

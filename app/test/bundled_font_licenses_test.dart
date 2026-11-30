@@ -31,11 +31,7 @@ void main() {
     for (final (title, body) in sections) {
       expect(title.trim(), isNotEmpty);
       expect(body.trim(), isNotEmpty, reason: '「$title」正文不应为空');
-      expect(
-        body.startsWith('\n\n'),
-        isTrue,
-        reason: '正文须以换行起始（与标题分段渲染）',
-      );
+      expect(body.startsWith('\n\n'), isTrue, reason: '正文须以换行起始（与标题分段渲染）');
     }
   });
 }

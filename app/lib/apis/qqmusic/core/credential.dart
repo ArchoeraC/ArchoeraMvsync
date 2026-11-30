@@ -28,8 +28,10 @@ int qmHash33(String str, [int seed = 0]) {
 }
 
 /// 从登录凭据中解析真实音乐账号 ID（去掉 'o' 前缀）。
-String qmCredentialMusicId(Map<String, dynamic> credential,
-    [String fallback = '']) {
+String qmCredentialMusicId(
+  Map<String, dynamic> credential, [
+  String fallback = '',
+]) {
   final raw = credential['str_musicid'] ?? credential['musicid'] ?? fallback;
   final s = '$raw'.trim();
   return s.startsWith('o') ? s.substring(1) : s;
@@ -46,9 +48,7 @@ Map<String, String> qmCredentialToSession(
 }) {
   final musicId = qmCredentialMusicId(credential, fallbackMusicId);
   final rawType = loginType ?? credential['loginType'];
-  final type = rawType is num
-      ? rawType.toInt()
-      : int.tryParse('$rawType') ?? 2;
+  final type = rawType is num ? rawType.toInt() : int.tryParse('$rawType') ?? 2;
   final session = <String, String>{
     'uin': musicId,
     'qm_str_musicid': musicId,

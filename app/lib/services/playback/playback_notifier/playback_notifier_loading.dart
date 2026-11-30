@@ -252,10 +252,7 @@ mixin _PlaybackNotifierLoading
     final v = raw.trim().toLowerCase();
     if (v == '1' || v == 'true' || v == 'yes' || v == 'all') return true;
     if (source == null) return false;
-    final wanted = v
-        .split(',')
-        .map((s) => s.trim())
-        .where((s) => s.isNotEmpty);
+    final wanted = v.split(',').map((s) => s.trim()).where((s) => s.isNotEmpty);
     return wanted.contains(source.toLowerCase());
   }
 

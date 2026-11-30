@@ -71,10 +71,10 @@ final archoeraOfficialBuildProvider = Provider<bool>(
 /// 用公开公钥离线验证，以判断二进制是否官方签发。
 @pragma('vm:entry-point')
 bool verifyArchoeraWatermark() => _verify(
-      archoeraWatermarkPayload,
-      archoeraWatermarkPubKeyHex,
-      archoeraWatermarkSigDerHex,
-    );
+  archoeraWatermarkPayload,
+  archoeraWatermarkPubKeyHex,
+  archoeraWatermarkSigDerHex,
+);
 
 /// 测试入口：对任意「负载/公钥/签名」做校验（供篡改回归）。
 @visibleForTesting
@@ -98,8 +98,10 @@ bool verifyArchoeraSignedBytes(String payload, Uint8List derSignature) =>
 /// `04||X||Y` 十六进制），供测试注入自生成密钥，避免依赖官方私钥。生产不调用。
 @visibleForTesting
 bool verifyArchoeraSignedBytesWithKey(
-        String payload, Uint8List derSignature, String pubKeyHex) =>
-    _verify(payload, pubKeyHex, _bytesToHex(derSignature));
+  String payload,
+  Uint8List derSignature,
+  String pubKeyHex,
+) => _verify(payload, pubKeyHex, _bytesToHex(derSignature));
 
 bool _verify(String payload, String pubKeyHex, String sigDerHex) {
   try {

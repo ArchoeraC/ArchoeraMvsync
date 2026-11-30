@@ -74,7 +74,11 @@ extension _FolderManagerView on _FolderManagerState {
       ),
       child: Row(
         children: [
-          Icon(EtaIcons.folderOutline, size: 17, color: scheme.onSurfaceVariant),
+          Icon(
+            EtaIcons.folderOutline,
+            size: 17,
+            color: scheme.onSurfaceVariant,
+          ),
           const SizedBox(width: 10),
           Expanded(
             child: Column(

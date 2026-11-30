@@ -28,42 +28,13 @@
     <!-- 共享 indexer 源码（与 CLI / 测试同源；显式 Link 而非通配 "../*.cs"，
          避免把 CLI 的 Program.cs 编入共享库导致入口冲突） -->
     <!-- 文本脚本分类（汉字 / 假名 / 谚文 / 拉丁）：与其它模块共用同一源文件 -->
+    <Compile Include="../*.cs" Exclude="../Program.cs;../Replay.cs;../LyricsStats.cs" Link="%(Filename)%(Extension)" />
     <Compile Include="../../shared/text/ScriptRanges.cs" Link="shared/text/ScriptRanges.cs" />
-    <Compile Include="../Analyzer.cs" Link="Analyzer.cs" />
-    <Compile Include="../Japanese.cs" Link="Japanese.cs" />
-    <Compile Include="../RomajiCanonical.cs" Link="RomajiCanonical.cs" />
-    <Compile Include="../Korean.cs" Link="Korean.cs" />
-    <Compile Include="../Pinyin.cs" Link="Pinyin.cs" />
-    <Compile Include="../PinyinSegmenter.cs" Link="PinyinSegmenter.cs" />
-    <Compile Include="../HanziData.cs" Link="HanziData.cs" />
-    <Compile Include="../LexiconCross.cs" Link="LexiconCross.cs" />
     <!-- 搜索数据包（T4.3）：manifest / data_pack_id / 能力降级。 -->
-    <Compile Include="../DataPack.cs" Link="DataPack.cs" />
-    <Compile Include="../Log.cs" Link="Log.cs" />
-    <Compile Include="../MemoryTrim.cs" Link="MemoryTrim.cs" />
-    <Compile Include="../IndexStore.cs" Link="IndexStore.cs" />
-    <Compile Include="../LibraryDb.cs" Link="LibraryDb.cs" />
-    <Compile Include="../IndexerEngine.cs" Link="IndexerEngine.cs" />
-    <Compile Include="../IndexerJson.cs" Link="IndexerJson.cs" />
-    <Compile Include="../SearchQuery.cs" Link="SearchQuery.cs" />
-    <Compile Include="../FuzzyVocabulary.cs" Link="FuzzyVocabulary.cs" />
-    <Compile Include="../ReadingRanker.cs" Link="ReadingRanker.cs" />
-    <Compile Include="../SearchPolicy.cs" Link="SearchPolicy.cs" />
-    <Compile Include="../SearchPlan.cs" Link="SearchPlan.cs" />
-    <Compile Include="../SearchPlanCompiler.cs" Link="SearchPlanCompiler.cs" />
-    <Compile Include="../SearchScheme.cs" Link="SearchScheme.cs" />
-    <Compile Include="../SearchRanker.cs" Link="SearchRanker.cs" />
-    <Compile Include="../SearchExplain.cs" Link="SearchExplain.cs" />
-    <Compile Include="../SearchSnippet.cs" Link="SearchSnippet.cs" />
-    <Compile Include="../SearchHighlight.cs" Link="SearchHighlight.cs" />
-    <Compile Include="../SearchPaging.cs" Link="SearchPaging.cs" />
     <!-- 无索引时的 LIKE 降级检索（T2.12）：era_search_fallback 依赖它。 -->
-    <Compile Include="../SearchFallback.cs" Link="SearchFallback.cs" />
-    <Compile Include="../SearchSession.cs" Link="SearchSession.cs" />
     <!-- EraStore（T3.0 唯一查询路径）：段文件 / 词典 / 倒排 / 查询引擎 / Manifest。 -->
     <Compile Include="../EraStore/**/*.cs" Link="EraStore/%(RecursiveDir)%(Filename)%(Extension)" />
     <!-- C ABI v2 的请求 / 响应 JSON（SearchApi）；导出层 Ffi.cs 依赖它。 -->
-    <Compile Include="../SearchApi.cs" Link="SearchApi.cs" />
     <Compile Include="../../shared/lyrics/LrcReader.cs" Link="shared/lyrics/LrcReader.cs" />
   </ItemGroup>
 

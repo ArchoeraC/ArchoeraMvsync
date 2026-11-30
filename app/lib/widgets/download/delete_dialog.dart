@@ -36,8 +36,7 @@ Future<DownloadDeleteChoice?> showDownloadDeleteDialog(
         child: Text(l10n.downloadDeleteTaskOnly),
       ),
       FilledButton(
-        onPressed: () =>
-            Navigator.pop(context, DownloadDeleteChoice.withMedia),
+        onPressed: () => Navigator.pop(context, DownloadDeleteChoice.withMedia),
         child: Text(l10n.downloadDeleteWithMedia),
       ),
     ],

@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/l10n.dart';
 import '../player/s_controls.dart';
+
 import 'package:archoera_mvsync/eta/icon/eta_icons.dart';
 
 /// 空库状态：无目录 → 引导添加；有目录未扫描 → 引导扫描。

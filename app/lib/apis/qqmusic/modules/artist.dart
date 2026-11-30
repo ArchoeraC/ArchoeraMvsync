@@ -92,13 +92,18 @@ QmModule qmArtist = (params) async {
   }
 
   final albumList = (albumsData['list'] as List?) ?? const [];
-  final albums = albumList.whereType<Map>().map((a) => <String, dynamic>{
-    'id': a['album_mid'] ?? '',
-    'name': a['album_name'] ?? '',
-    'artist': a['singer_name'] ?? '',
-    'trackCount': _nestedCount(a),
-    'publishTime': a['pub_time'],
-  }).toList();
+  final albums = albumList
+      .whereType<Map>()
+      .map(
+        (a) => <String, dynamic>{
+          'id': a['album_mid'] ?? '',
+          'name': a['album_name'] ?? '',
+          'artist': a['singer_name'] ?? '',
+          'trackCount': _nestedCount(a),
+          'publishTime': a['pub_time'],
+        },
+      )
+      .toList();
 
   final totalNum = songsData['totalNum'];
   final albumTotal = albumsData['total'];

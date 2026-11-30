@@ -263,9 +263,7 @@ void main() {
                 ],
               ),
             ],
-            'replies': [
-              _row(910, like: 0),
-            ],
+            'replies': [_row(910, like: 0)],
             'cursor': {'is_end': false, 'all_count': 30, 'next': 20},
           },
         },
@@ -298,24 +296,25 @@ void main() {
     });
 
     test('解析等级 / 内联表情 / 配图，回复数缺 rcount 时用 count', () async {
-      final row = _row(
-        920,
-        level: 5,
-        emote: {
-          '[doge]': {'url': '//i0.hdslb.com/doge.png'},
-        },
-        pictures: [
-          {
-            'img_src': 'https://i0.hdslb.com/p.jpg',
-            'img_width': 640,
-            'img_height': 480,
-          },
-          {'img_src': '//i0.hdslb.com/q.jpg'},
-          {'img_src': ''},
-        ],
-      )
-        ..remove('rcount')
-        ..['count'] = 7;
+      final row =
+          _row(
+              920,
+              level: 5,
+              emote: {
+                '[doge]': {'url': '//i0.hdslb.com/doge.png'},
+              },
+              pictures: [
+                {
+                  'img_src': 'https://i0.hdslb.com/p.jpg',
+                  'img_width': 640,
+                  'img_height': 480,
+                },
+                {'img_src': '//i0.hdslb.com/q.jpg'},
+                {'img_src': ''},
+              ],
+            )
+            ..remove('rcount')
+            ..['count'] = 7;
       final request = _FakeRequest(
         response: {
           'code': 0,
@@ -326,11 +325,7 @@ void main() {
         },
       );
 
-      final page = await bilibiliVideoComments(
-        request,
-        aid: '1',
-        hot: false,
-      );
+      final page = await bilibiliVideoComments(request, aid: '1', hot: false);
 
       final c = page.list.single;
       expect(c.level, 5);

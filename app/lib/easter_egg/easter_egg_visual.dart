@@ -52,9 +52,7 @@ class _EasterEggVisualHostState extends ConsumerState<EasterEggVisualHost> {
     }
     if (effect == null) return;
     Log.i('easter-egg', 'AUTO 启动触发 ${effect.id}');
-    runEasterEgg(
-      EasterEggContext(context: context, effect: effect, ref: ref),
-    );
+    runEasterEgg(EasterEggContext(context: context, effect: effect, ref: ref));
   }
 
   @override

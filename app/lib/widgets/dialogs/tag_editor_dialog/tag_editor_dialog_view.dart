@@ -108,10 +108,7 @@ extension _TagEditorDialogView on _TagEditorDialogState {
             Expanded(
               child: Text(
                 l10n.tagEditorScrapeHint,
-                style: TextStyle(
-                  fontSize: 12,
-                  color: scheme.onSurfaceVariant,
-                ),
+                style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
               ),
             ),
           ],

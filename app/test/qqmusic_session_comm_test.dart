@@ -26,8 +26,10 @@ class _Req {
 
   final Map<String, dynamic> body;
 
-  Map<String, dynamic> get comm => (body['comm'] as Map).cast<String, dynamic>();
-  Map<String, dynamic> get req => (body['request'] as Map).cast<String, dynamic>();
+  Map<String, dynamic> get comm =>
+      (body['comm'] as Map).cast<String, dynamic>();
+  Map<String, dynamic> get req =>
+      (body['request'] as Map).cast<String, dynamic>();
   String get module => '${req['module']}';
   String get method => '${req['method']}';
   Map<String, dynamic> get param =>
@@ -55,7 +57,10 @@ Map<String, dynamic> _respond(
   }
   return {
     'code': 0,
-    'request': {'code': 0, 'data': <String, dynamic>{'title': 'ok'}},
+    'request': {
+      'code': 0,
+      'data': <String, dynamic>{'title': 'ok'},
+    },
   };
 }
 
@@ -65,9 +70,7 @@ Map<String, dynamic> _searchOk() => {
   'request': {
     'code': 0,
     'data': {
-      'body': {
-        'item_song': <Object>[],
-      },
+      'body': {'item_song': <Object>[]},
       'meta': {'is_filter': 0, 'sum': 0},
     },
   },
@@ -116,7 +119,10 @@ void main() {
     test('UA / Referer / Content-Type（UA 随设备档案）', () {
       final device = qmGetDevice();
       expect(qmHeaders['User-Agent'], device.userAgent);
-      expect(qmHeaders['User-Agent'], 'QQMusic ${device.cv}(android ${device.osVer})');
+      expect(
+        qmHeaders['User-Agent'],
+        'QQMusic ${device.cv}(android ${device.osVer})',
+      );
       expect(qmHeaders['Referer'], 'https://y.qq.com');
       expect(qmHeaders['Content-Type'], 'application/json');
     });
@@ -197,9 +203,15 @@ void main() {
         calls.add(body);
         final req = body['request'] as Map;
         if (req['module'] == 'music.getSession.session') {
-          return {'code': -1, 'request': {'code': -1, 'data': <String, dynamic>{}}};
+          return {
+            'code': -1,
+            'request': {'code': -1, 'data': <String, dynamic>{}},
+          };
         }
-        return {'code': 0, 'request': {'code': 0, 'data': <String, dynamic>{}}};
+        return {
+          'code': 0,
+          'request': {'code': 0, 'data': <String, dynamic>{}},
+        };
       };
 
       await qmCall('leaderboard', {'topid': 26});
@@ -210,47 +222,57 @@ void main() {
       expect(biz.comm.containsKey('userip'), isFalse);
     });
 
-    test('已登录 cookie → comm 注入 uin/qq/authst/tmeLoginType（session:false 也不带 uid）', () async {
-      qmMergeQQMusicCookies({
-        'qm_str_musicid': '123456',
-        'uin': 'o123456',
-        'qm_keyst': 'key_abc',
-        'qqmusic_key': 'key_abc',
-        'tmeLoginType': '2',
-      });
-      final calls = <Map<String, dynamic>>[];
-      qmHttpTransport = (body, {extraHeaders, url}) async {
-        calls.add(body);
-        return _searchOk();
-      };
+    test(
+      '已登录 cookie → comm 注入 uin/qq/authst/tmeLoginType（session:false 也不带 uid）',
+      () async {
+        qmMergeQQMusicCookies({
+          'qm_str_musicid': '123456',
+          'uin': 'o123456',
+          'qm_keyst': 'key_abc',
+          'qqmusic_key': 'key_abc',
+          'tmeLoginType': '2',
+        });
+        final calls = <Map<String, dynamic>>[];
+        qmHttpTransport = (body, {extraHeaders, url}) async {
+          calls.add(body);
+          return _searchOk();
+        };
 
-      await qmCall('comment', {'id': '123'});
-      final r = _Req(calls.single);
-      expect(r.comm['uin'], '123456');
-      expect(r.comm['qq'], '123456');
-      expect(r.comm['authst'], 'key_abc');
-      expect(r.comm['tmeLoginType'], 2);
-      expect(r.comm.containsKey('uid'), isFalse, reason: 'comment 为 session:false');
-      expect(r.comm.containsKey('sid'), isFalse);
-    });
+        await qmCall('comment', {'id': '123'});
+        final r = _Req(calls.single);
+        expect(r.comm['uin'], '123456');
+        expect(r.comm['qq'], '123456');
+        expect(r.comm['authst'], 'key_abc');
+        expect(r.comm['tmeLoginType'], 2);
+        expect(
+          r.comm.containsKey('uid'),
+          isFalse,
+          reason: 'comment 为 session:false',
+        );
+        expect(r.comm.containsKey('sid'), isFalse);
+      },
+    );
 
-    test('已登录 key 无 tmeLoginType cookie → comm 注入 tmeLoginType=2（QQ）', () async {
-      qmMergeQQMusicCookies({
-        'qm_str_musicid': '888888',
-        'qm_keyst': 'key_abc',
-      });
-      final calls = <Map<String, dynamic>>[];
-      qmHttpTransport = (body, {extraHeaders, url}) async {
-        calls.add(body);
-        return _searchOk();
-      };
+    test(
+      '已登录 key 无 tmeLoginType cookie → comm 注入 tmeLoginType=2（QQ）',
+      () async {
+        qmMergeQQMusicCookies({
+          'qm_str_musicid': '888888',
+          'qm_keyst': 'key_abc',
+        });
+        final calls = <Map<String, dynamic>>[];
+        qmHttpTransport = (body, {extraHeaders, url}) async {
+          calls.add(body);
+          return _searchOk();
+        };
 
-      await qmCall('comment', {'id': '123'});
-      final r = _Req(calls.single);
-      expect(r.comm['uin'], '888888');
-      expect(r.comm['authst'], 'key_abc');
-      expect(r.comm['tmeLoginType'], 2);
-    });
+        await qmCall('comment', {'id': '123'});
+        final r = _Req(calls.single);
+        expect(r.comm['uin'], '888888');
+        expect(r.comm['authst'], 'key_abc');
+        expect(r.comm['tmeLoginType'], 2);
+      },
+    );
 
     test('桌面签名搜索：已登录 comm 注入 uin/qq/authst/tmeLoginType=2', () async {
       qmMergeQQMusicCookies({

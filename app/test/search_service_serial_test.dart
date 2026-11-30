@@ -145,7 +145,9 @@ void main() {
   });
 
   test('总开关关闭：构建门空闲也立即回退 null（不构建）', () async {
-    appPrefsSnapshot = AppPrefs(initialData: {enableLocalSearchIndexKey: false});
+    appPrefsSnapshot = AppPrefs(
+      initialData: {enableLocalSearchIndexKey: false},
+    );
     var calls = 0;
     service.debugBuildExecutor = ({required bool full}) async {
       calls++;

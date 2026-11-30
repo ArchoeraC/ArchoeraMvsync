@@ -73,7 +73,8 @@ bool shouldSkipDjTrack(
   final text = '${track.title} ${track.artistNames} ${track.album?.name ?? ''}';
   final upper = text.toUpperCase();
 
-  for (final k in enhanced ? [..._basicAscii, ..._enhancedAscii] : _basicAscii) {
+  for (final k
+      in enhanced ? [..._basicAscii, ..._enhancedAscii] : _basicAscii) {
     if (_containsToken(upper, k)) return true;
   }
   for (final k in enhanced ? [..._basicCjk, ..._enhancedCjk] : _basicCjk) {

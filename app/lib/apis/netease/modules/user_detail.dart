@@ -12,9 +12,16 @@ import '../core/request.dart';
 import '../core/types.dart';
 
 NeteaseModule nmUserDetail = (query, request) async {
-  final res = await request('/api/v1/user/detail/${query['uid']}', {}, nmCreateOption(query, 'weapi'));
-  final renamed = jsonEncode({'status': res.status, 'body': res.body, 'cookie': res.cookie})
-      .replaceAll('avatarImgId_str', 'avatarImgIdStr');
+  final res = await request(
+    '/api/v1/user/detail/${query['uid']}',
+    {},
+    nmCreateOption(query, 'weapi'),
+  );
+  final renamed = jsonEncode({
+    'status': res.status,
+    'body': res.body,
+    'cookie': res.cookie,
+  }).replaceAll('avatarImgId_str', 'avatarImgIdStr');
   final obj = jsonDecode(renamed) as Map<String, dynamic>;
   return NeteaseResponse(
     status: (obj['status'] as num).toInt(),

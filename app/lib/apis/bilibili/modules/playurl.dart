@@ -66,10 +66,7 @@ Future<BilibiliAudioStream> bilibiliPlayUrl(
     );
   }
 
-  final stream = selectBilibiliAudioFromDash(
-    data['dash'],
-    quality: quality,
-  );
+  final stream = selectBilibiliAudioFromDash(data['dash'], quality: quality);
   if (stream == null) {
     throw const BilibiliApiException(
       kBilibiliNoAudioMessage,

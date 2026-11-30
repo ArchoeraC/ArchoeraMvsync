@@ -94,7 +94,9 @@ void main() {
   testWidgets('共享模糊输入：正常模式下也不创建 BackdropFilter', (tester) async {
     // 背后只有预烘焙模糊背景（停靠播放条）：复用背景那次模糊，
     // 不再付每帧整条离屏 pass。
-    await tester.pumpWidget(_wrap(performanceMode: false, backdropIsBakedBlur: true));
+    await tester.pumpWidget(
+      _wrap(performanceMode: false, backdropIsBakedBlur: true),
+    );
 
     expect(find.byType(BackdropFilter), findsNothing);
     expect(find.byKey(_childKey), findsOneWidget);

@@ -18,6 +18,7 @@ import '../../widgets/common/toast.dart';
 import '../../widgets/dialogs/s_dialog.dart';
 import '../../widgets/player/s_controls.dart';
 import 'settings_widgets.dart';
+
 import 'package:archoera_mvsync/eta/icon/eta_icons.dart';
 
 /// 存储分类下的缓存管理面板（按介质分组、
@@ -217,9 +218,7 @@ class _CacheSectionState extends ConsumerState<CacheSection> {
           note: l10n.settingsSongCacheNote,
           children: [
             SettingSwitchTile(
-              icon: prefs.songCacheEnabled
-                  ? EtaIcons.pin
-                  : EtaIcons.pinOutline,
+              icon: prefs.songCacheEnabled ? EtaIcons.pin : EtaIcons.pinOutline,
               title: l10n.settingsSongCache,
               subtitle: memoryPlay
                   ? l10n.settingsSongCacheMemoryHint
@@ -404,7 +403,9 @@ class _CacheSectionState extends ConsumerState<CacheSection> {
                 ),
                 desc: l10n.settingsCacheClearConfirmDesc,
                 confirmLabel: l10n.settingsCacheClear,
-                toastMsg: l10n.toastCacheCleared(name: l10n.settingsCacheLyricMatch),
+                toastMsg: l10n.toastCacheCleared(
+                  name: l10n.settingsCacheLyricMatch,
+                ),
                 action: getRuntime().lyricMatchCache.clear,
               ),
             ),
@@ -421,7 +422,9 @@ class _CacheSectionState extends ConsumerState<CacheSection> {
                 ),
                 desc: l10n.settingsCacheClearConfirmDesc,
                 confirmLabel: l10n.settingsCacheClear,
-                toastMsg: l10n.toastCacheCleared(name: l10n.settingsCacheLyricTtml),
+                toastMsg: l10n.toastCacheCleared(
+                  name: l10n.settingsCacheLyricTtml,
+                ),
                 action: getRuntime().lyricTtmlCache.clear,
               ),
             ),
@@ -476,12 +479,17 @@ class _CacheSectionState extends ConsumerState<CacheSection> {
               trailing: SizedBox(
                 height: 28,
                 child: TextButton(
-                  style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
+                  style: TextButton.styleFrom(
+                    visualDensity: VisualDensity.compact,
+                  ),
                   onPressed: () {
                     QueryLogger.clear();
                     toast(l10n.settingsSearchQueryLogCleared);
                   },
-                  child: Text(l10n.commonClear, style: const TextStyle(fontSize: 12)),
+                  child: Text(
+                    l10n.commonClear,
+                    style: const TextStyle(fontSize: 12),
+                  ),
                 ),
               ),
             ),

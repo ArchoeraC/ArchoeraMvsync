@@ -102,8 +102,10 @@ void main() {
     });
 
     test('开关与服务端可写入读回', () {
-      final p = AppPrefs()
-          .copyWithLyricTtml(enable: true, server: 'https://x/%p/%s.ttml');
+      final p = AppPrefs().copyWithLyricTtml(
+        enable: true,
+        server: 'https://x/%p/%s.ttml',
+      );
       expect(p.lyricEnableOnlineTtml, isTrue);
       expect(p.lyricAmllDbServer, 'https://x/%p/%s.ttml');
       expect(p.copyWithLyricTtml(enable: false).lyricEnableOnlineTtml, isFalse);

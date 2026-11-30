@@ -85,53 +85,61 @@ final class EngineConfigC extends Struct {
   external double initialVolume; // 会话初始音量（0~1）；首块 PCM 前生效
 }
 
-typedef _CreateNative =
-    Pointer<Opaque> Function(
-      Pointer<Utf8>,
-      Pointer<EngineConfigC>,
-      Pointer<Utf8>,
-      Pointer<Utf8>,
-      Pointer<Utf8>,
-      Int32,
-    );
-typedef _CreateDart =
-    Pointer<Opaque> Function(
-      Pointer<Utf8>,
-      Pointer<EngineConfigC>,
-      Pointer<Utf8>,
-      Pointer<Utf8>,
-      Pointer<Utf8>,
-      int,
-    );
+typedef _CreateNative = Pointer<Opaque> Function(
+  Pointer<Utf8>,
+  Pointer<EngineConfigC>,
+  Pointer<Utf8>,
+  Pointer<Utf8>,
+  Pointer<Utf8>,
+  Int32,
+);
+typedef _CreateDart = Pointer<Opaque> Function(
+  Pointer<Utf8>,
+  Pointer<EngineConfigC>,
+  Pointer<Utf8>,
+  Pointer<Utf8>,
+  Pointer<Utf8>,
+  int,
+);
 // 带头部的创建（archoera_mediaengine_create_with_headers：source, headers, cfg, …）
-typedef _CreateHeadersNative =
-    Pointer<Opaque> Function(
-      Pointer<Utf8>,
-      Pointer<Utf8>,
-      Pointer<EngineConfigC>,
-      Pointer<Utf8>,
-      Pointer<Utf8>,
-      Pointer<Utf8>,
-      Int32,
-    );
-typedef _CreateHeadersDart =
-    Pointer<Opaque> Function(
-      Pointer<Utf8>,
-      Pointer<Utf8>,
-      Pointer<EngineConfigC>,
-      Pointer<Utf8>,
-      Pointer<Utf8>,
-      Pointer<Utf8>,
-      int,
-    );
+typedef _CreateHeadersNative = Pointer<Opaque> Function(
+  Pointer<Utf8>,
+  Pointer<Utf8>,
+  Pointer<EngineConfigC>,
+  Pointer<Utf8>,
+  Pointer<Utf8>,
+  Pointer<Utf8>,
+  Int32,
+);
+typedef _CreateHeadersDart = Pointer<Opaque> Function(
+  Pointer<Utf8>,
+  Pointer<Utf8>,
+  Pointer<EngineConfigC>,
+  Pointer<Utf8>,
+  Pointer<Utf8>,
+  Pointer<Utf8>,
+  int,
+);
 typedef _CommandNative = Int32 Function(Pointer<Opaque>, Pointer<Utf8>);
 typedef _CommandDart = int Function(Pointer<Opaque>, Pointer<Utf8>);
-typedef _PollEventNative =
-    Int32 Function(Pointer<Opaque>, Pointer<Uint8>, Int32);
+typedef _PollEventNative = Int32 Function(
+  Pointer<Opaque>,
+  Pointer<Uint8>,
+  Int32,
+);
 typedef _PollEventDart = int Function(Pointer<Opaque>, Pointer<Uint8>, int);
-typedef _WaitEventNative =
-    Int32 Function(Pointer<Opaque>, Pointer<Uint8>, Int32, Int32);
-typedef _WaitEventDart = int Function(Pointer<Opaque>, Pointer<Uint8>, int, int);
+typedef _WaitEventNative = Int32 Function(
+  Pointer<Opaque>,
+  Pointer<Uint8>,
+  Int32,
+  Int32,
+);
+typedef _WaitEventDart = int Function(
+  Pointer<Opaque>,
+  Pointer<Uint8>,
+  int,
+  int,
+);
 typedef _IsDoneNative = Int32 Function(Pointer<Opaque>);
 typedef _IsDoneDart = int Function(Pointer<Opaque>);
 typedef _DestroyNative = Void Function(Pointer<Opaque>);
@@ -149,40 +157,50 @@ typedef _MemAvailDart = int Function();
 // 引擎 AVIO-mem 解码。segstore_new/fill/set_total/destroy 由 Dart 会话持有并
 // 调用；archoera_mediaengine_create_store 把句柄交给引擎（引擎不释放，destroy
 // 后由 Dart 侧 segstore_destroy）。
-typedef _SegstoreNewNative =
-    Pointer<Opaque> Function(Uint64, Uint64, Uint64);
+typedef _SegstoreNewNative = Pointer<Opaque> Function(Uint64, Uint64, Uint64);
 typedef _SegstoreNewDart = Pointer<Opaque> Function(int, int, int);
-typedef _SegstoreFillNative =
-    Int32 Function(Pointer<Opaque>, Uint64, Pointer<Uint8>, Uint64);
-typedef _SegstoreFillDart = int Function(Pointer<Opaque>, int, Pointer<Uint8>, int);
+typedef _SegstoreFillNative = Int32 Function(
+  Pointer<Opaque>,
+  Uint64,
+  Pointer<Uint8>,
+  Uint64,
+);
+typedef _SegstoreFillDart = int Function(
+  Pointer<Opaque>,
+  int,
+  Pointer<Uint8>,
+  int,
+);
 typedef _SegstoreSetTotalNative = Void Function(Pointer<Opaque>, Uint64);
 typedef _SegstoreSetTotalDart = void Function(Pointer<Opaque>, int);
 typedef _SegstoreDestroyNative = Void Function(Pointer<Opaque>);
 typedef _SegstoreDestroyDart = void Function(Pointer<Opaque>);
-typedef _CreateStoreNative =
-    Pointer<Opaque> Function(
-      Pointer<Opaque>,
-      Pointer<EngineConfigC>,
-      Pointer<Utf8>,
-      Pointer<Utf8>,
-      Pointer<Utf8>,
-      Int32,
-    );
-typedef _CreateStoreDart =
-    Pointer<Opaque> Function(
-      Pointer<Opaque>,
-      Pointer<EngineConfigC>,
-      Pointer<Utf8>,
-      Pointer<Utf8>,
-      Pointer<Utf8>,
-      int,
-    );
+typedef _CreateStoreNative = Pointer<Opaque> Function(
+  Pointer<Opaque>,
+  Pointer<EngineConfigC>,
+  Pointer<Utf8>,
+  Pointer<Utf8>,
+  Pointer<Utf8>,
+  Int32,
+);
+typedef _CreateStoreDart = Pointer<Opaque> Function(
+  Pointer<Opaque>,
+  Pointer<EngineConfigC>,
+  Pointer<Utf8>,
+  Pointer<Utf8>,
+  Pointer<Utf8>,
+  int,
+);
 
 // 统一日志 sink 注入（archoera_mediaengine_set_log_sink）。
-typedef _SetLogSinkNative =
-    Void Function(Pointer<NativeFunction<LogWriteNative>> fn, Int32 minLevel);
+typedef _SetLogSinkNative = Void Function(
+  Pointer<NativeFunction<LogWriteNative>> fn,
+  Int32 minLevel,
+);
 typedef _SetLogSinkDart = void Function(
-    Pointer<NativeFunction<LogWriteNative>> fn, int minLevel);
+  Pointer<NativeFunction<LogWriteNative>> fn,
+  int minLevel,
+);
 
 /// C 侧 `SegStore*` 句柄（引擎地址；仅 Dart 会话持有，随引擎 destroy 后释放）。
 typedef SegStoreHandle = int;
@@ -196,10 +214,9 @@ class EngineBindings {
 
   /// 加载动态库并绑定全部函数（懒加载；经统一注册表引用计数）。
   static EngineBindings? _instance;
-  static EngineBindings get instance =>
-      _instance ??= (EngineBindings._(
-        ffi_registry.acquire(NativeModule.mediaEngine, path: _libPath()),
-      )..installLogSink());
+  static EngineBindings get instance => _instance ??= (EngineBindings._(
+    ffi_registry.acquire(NativeModule.mediaEngine, path: _libPath()),
+  )..installLogSink());
 
   static String _libPath() {
     return NativeLibPaths.resolveRequired(
@@ -236,6 +253,7 @@ class EngineBindings {
       .lookupFunction<_CreateNative, _CreateDart>(
         'archoera_mediaengine_create',
       );
+
   /// `archoera_mediaengine_create_with_headers`（在线源请求头）；旧库缺符号 → null，
   /// [create] 自动回退不带头的 `archoera_mediaengine_create`。
   late final _CreateHeadersDart? _createWithHeaders =
@@ -250,6 +268,7 @@ class EngineBindings {
       return null;
     }
   }
+
   late final _CommandDart _command = _lib
       .lookupFunction<_CommandNative, _CommandDart>(
         'archoera_mediaengine_command',
@@ -440,8 +459,7 @@ class EngineBindings {
     Pointer<Uint8> buf,
     int cap,
     int timeoutMs,
-  ) =>
-      _waitEvent(handle, buf, cap, timeoutMs);
+  ) => _waitEvent(handle, buf, cap, timeoutMs);
 
   /// 引擎线程是否已退出。
   bool isDone(Pointer<Opaque> handle) => _isDone(handle) != 0;
@@ -474,7 +492,6 @@ class EngineBindings {
     }
   }
 
-
   /// M3：当前可用内存（MB）；<0 = 不可得（调用方回落保守下限）。
   int memAvailableMb() => _memAvailFfi();
 
@@ -493,8 +510,12 @@ class EngineBindings {
   }
 
   /// 顺序填充（必须 offset == 当前 head）。返回 0 成功 / <0 错误（对齐 C 契约）。
-  int segstoreFill(SegStoreHandle store, int offset, Pointer<Uint8> data, int length) =>
-      _segstoreFill(Pointer<Opaque>.fromAddress(store), offset, data, length);
+  int segstoreFill(
+    SegStoreHandle store,
+    int offset,
+    Pointer<Uint8> data,
+    int length,
+  ) => _segstoreFill(Pointer<Opaque>.fromAddress(store), offset, data, length);
 
   /// 补充/修正已知总长（Content-Length 到达时调用；唤醒等待 EOF 的 pread）。
   void segstoreSetTotal(SegStoreHandle store, int total) =>

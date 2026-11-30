@@ -12,6 +12,7 @@ import '../../services/streaming/streaming_provider.dart';
 import '../dialogs/track_context_menu.dart';
 import '../list/song_list.dart';
 import '../player/s_controls.dart';
+
 import 'package:archoera_mvsync/eta/icon/eta_icons.dart';
 
 /// 歌曲 Tab：播放全部 + 本地过滤搜索 + 歌曲列表。

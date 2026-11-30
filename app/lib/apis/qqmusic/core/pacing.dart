@@ -85,12 +85,14 @@ Future<T> qmPaced<T>(Future<T> Function() run) async {
 
 /// 风控冷却剩余时长（≤0 表示可正常请求）。
 Duration qmRiskCooldownRemaining({DateTime? now}) {
-  final left = _cooldownUntilMs - (now ?? DateTime.now()).millisecondsSinceEpoch;
+  final left =
+      _cooldownUntilMs - (now ?? DateTime.now()).millisecondsSinceEpoch;
   return left <= 0 ? Duration.zero : Duration(milliseconds: left);
 }
 
 /// 是否处于风控冷却中（此时**不应**发起网络请求）。
-bool qmRiskCooling({DateTime? now}) => qmRiskCooldownRemaining(now: now) > Duration.zero;
+bool qmRiskCooling({DateTime? now}) =>
+    qmRiskCooldownRemaining(now: now) > Duration.zero;
 
 /// 记录一次风控命中：进入指数冷却。
 ///

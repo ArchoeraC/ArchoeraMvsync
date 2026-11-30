@@ -24,5 +24,4 @@ bool noAnim(BuildContext context) =>
 Duration animDuration(
   BuildContext context, [
   Duration d = const Duration(milliseconds: 200),
-]) =>
-    noAnim(context) ? Duration.zero : d;
+]) => noAnim(context) ? Duration.zero : d;

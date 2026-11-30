@@ -9,6 +9,13 @@ import '../core/option.dart';
 import '../core/types.dart';
 
 NeteaseModule nmPlaylistDescUpdate = (query, request) {
-  final data = <String, dynamic>{'id': query['id'], 'desc': query['desc'] ?? ''};
-  return request('/api/playlist/desc/update', data, nmCreateOption(query, 'eapi'));
+  final data = <String, dynamic>{
+    'id': query['id'],
+    'desc': query['desc'] ?? '',
+  };
+  return request(
+    '/api/playlist/desc/update',
+    data,
+    nmCreateOption(query, 'eapi'),
+  );
 };
