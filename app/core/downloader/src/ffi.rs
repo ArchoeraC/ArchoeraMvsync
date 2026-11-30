@@ -738,7 +738,7 @@ pub extern "C" fn archoera_downloader_set_identity(json: *const c_char) -> c_int
 ///
 /// 与 [archoera_downloader_set_identity] 互补：清空 identity（NT cookie 各字段
 /// 回落进程随机，见 resolvers::build_netease_cookie 的 unwrap_or_else 分支）并置
-/// 空KG mid——下一次 [kugou_mid] 惰性生成新的会话随机 mid（本会话内稳定）。
+/// 空KG mid——下一次 [crate::state::kugou_mid] 惰性生成新的会话随机 mid（本会话内稳定）。
 /// 幂等：重复调用无副作用；随后再次注入指纹（set_identity）立即恢复持久化行为。
 #[no_mangle]
 pub extern "C" fn archoera_downloader_clear_identity() -> c_int {

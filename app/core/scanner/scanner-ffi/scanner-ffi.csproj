@@ -27,10 +27,9 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <!-- 共享 scanner 源码（与 CLI 同源；显式 Link 而非通配 "../*.cs"：
-         通配链接项目目录外的文件时，部分 IDE/设计时构建不会把其纳入编译与
-         System.Text.Json 源生成，导致 ScannerJsonContext 未生成（缺 Default /
-         未实现抽象成员）的假错。逐文件显式列出并 Link 可稳定解决。 -->
+    <!-- 共享 scanner 源码：通配 "../*.cs" + 排除 CLI 入口 Program.cs。
+         JSON 已改手写 Utf8JsonWriter（不再依赖源生成），通配可用；新增
+         CLI-only 文件时必须同步 Exclude，避免混入 NativeAOT 共享库。 -->
     <!-- 文本脚本分类（汉字 / 假名 / 谚文 / 拉丁）：与其它模块共用同一源文件 -->
     <Compile Include="../*.cs" Exclude="../Program.cs" Link="%(Filename)%(Extension)" />
     <Compile Include="../../shared/text/ScriptRanges.cs" Link="shared/text/ScriptRanges.cs" />

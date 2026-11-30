@@ -27,7 +27,7 @@ pub(super) async fn get_json(
     resp.json().await.ok()
 }
 
-/// NT weapi POST（对齐 resolvers.rs nm_download_url 的请求形态）
+/// NT weapi POST（对齐 resolvers/netease.rs `nm_download_url` 的请求形态）
 pub(super) async fn nm_weapi_post(
     client: &reqwest::Client,
     path: &str,

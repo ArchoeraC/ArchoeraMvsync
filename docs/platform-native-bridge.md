@@ -36,8 +36,9 @@ Dart（app/lib/services/platform/）
   apl.cpp         apl_* C ABI 导出（C++，共享）
   backend_windows.cpp   Win32（SetThreadExecutionState/窗口子类化/单实例/主题色/托盘）+ 
                         WinRT SMTC/Toast（C++/WinRT，MSVC）
-  backend_linux.cpp     libdbus MPRIS2 + ScreenSaver.Inhibit + 熄屏/锁屏信号 + dlopen GTK 窗口
-                        + StatusNotifierItem/dbusmenu 托盘（纯 libdbus）
+  backend_linux.cpp     仅保留 backend.h 契约的薄转发；实现按职责拆在
+                        backend_linux_{core,pump,system,window,tray,deeplink}.cpp
+                        （libdbus MPRIS2 + Inhibit + dlopen GTK + SNI 托盘）
   backend_macos.mm      NSProcessInfo + NSWorkspace/NSWindow + MPRemoteCommandCenter /
                         MPNowPlayingInfoCenter + NSStatusItem 托盘（ObjC++）
         ▼
@@ -67,7 +68,8 @@ app/native/platform/
 │   ├── backend.h                # 后端契约（各平台实现同一组函数）
 │   ├── apl.cpp                  # apl_* C ABI 导出根（共享）
 │   ├── backend_windows.cpp      # MSVC C++：Win32 + WinRT(SMTC/Toast)
-│   ├── backend_linux.cpp        # C++ + libdbus：MPRIS2/Inhibit/熄屏/主题色 + dlopen GTK
+│   ├── backend_linux.cpp        # backend.h 契约薄转发
+│   ├── backend_linux_*.cpp      # Linux 实现：core/pump/system/window/tray/deeplink
 │   ├── backend_macos.mm         # ObjC++：AppKit/MediaPlayer
 │   └── backend_stub.cpp         # 未覆盖平台兜底（能力位图 0）
 └── （后端契约的无条件性由 app/test/native_platform_abi_test.dart 静态守护）

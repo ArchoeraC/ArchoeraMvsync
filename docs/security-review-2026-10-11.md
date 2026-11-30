@@ -274,7 +274,7 @@
   `ARCHOERA_VAULT_NO_ABORT`（均影响安全面）。应逐项声明信任边界。
 - **SEC-15** `vault-security-notes.md` §份额覆盖风险只写「同一设备上任何一份**应用副本**…覆盖」；
   未写 libsecret 全局 schema / account **无 per-app 隔离** → 同机**第三方应用**同样可读 / 覆盖 S；macOS 若用 GenericPassword 未设 ACL 同理。
-  （**2026-10-14 状态**：Linux libsecret 后端已由桩补为真实现（`app/core/vault-rs/src/secret_service.rs`），
+  （**2026-10-14 状态**：Linux libsecret 后端已由桩补为真实现（`app/core/vault-rs/src/secret_service/`），
   条目按应用 schema + 数据目录作用域；但 Secret Service **无客户端侧 ACL** 属平台边界，已在
   [vault-scheme-comparison.md §4](vault-scheme-comparison.md) 如实声明为残余。）
 - **SEC-16** 迁移 / 模式切换的崩溃一致性：`device-bound-vault-plan` §8 与 `credential-vault-plan` §3.4 的

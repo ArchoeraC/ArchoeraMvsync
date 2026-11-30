@@ -311,8 +311,8 @@ archoerashell --json library 周杰伦 | jq '.tracks[].title'
   MCP 握手/会话/工具列举与调用、工具目录完整性）、
   `app/test/mcp_http_test.dart`（真实回环 HTTP：鉴权 / Origin / REST / MCP 往返）。
 - CLI 实现（原生，三端）：`app/core/shell/`（Rust `staticlib`，`cargo test` 自测；
-  `width.rs` 显示宽度、`render.rs` TUI、`http.rs` 回环 HTTP、`cli.rs` 解析/分派/REPL、
-  `lineedit.rs` 行编辑（原始模式按键解析、会话历史、CJK 感知重绘）、
+  `width.rs` 显示宽度、`render/` TUI、`http.rs` 回环 HTTP、`cli/` 解析/分派/REPL、
+  `lineedit/` 行编辑（原始模式按键解析、会话历史、CJK 感知重绘）、
   `console.rs` Windows 控制台/原始输入引导、`build.rs` 从 ARB 生成帮助文案）。
   staticlib 由各平台主 GUI 程序链入，在 Flutter 初始化前分派 `archoera_mvsync
   archoerashell …`（Linux `app/linux/runner/main.cc`、macOS

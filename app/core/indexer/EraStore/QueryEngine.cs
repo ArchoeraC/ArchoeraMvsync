@@ -303,7 +303,6 @@ internal static partial class EraQueryPlan
 
 }
 
-/// <summary>EraStore 查询返回的候选集条目（跨段合并前的原始条目）。</summary>
 /// <summary>截断前的轻量命中：只带段索引 / doc / 分数，不分配 TrackId 字符串。</summary>
 internal readonly struct ScoredHit
 {

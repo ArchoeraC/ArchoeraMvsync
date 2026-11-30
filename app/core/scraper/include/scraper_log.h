@@ -12,7 +12,7 @@
  * 级别/函数指针类型与 app/native/log/include/archoera_log.h 对齐（此处本地
  * 声明以避免刮削器构建依赖桥接头文件；数值即契约）。
  *
- * 存储与实现定义在唯一的 .cpp（src/scraper_lib.cpp），本头只做声明；
+ * 存储与实现定义在 src/scraper_lib_log.cpp（声明见 src/scraper_lib_internal.h），本头只做声明；
  * 无动态分配——单次调用栈缓冲（2048）格式化后立即交 sink（或 stderr）。
  */
 #ifndef ARCHOERA_SCRAPER_LOG_H

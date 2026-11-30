@@ -68,12 +68,12 @@ public:
             if (httpGet(detailUrl, detailBody, &detailCode) && detailCode == 200) {
                 try {
                     auto j = json::parse(detailBody);
-                    
+
                     // 流派
                     if (j.contains("genres") && !j["genres"].empty()) {
                         result.genre = j["genres"][0]["name"].get<std::string>();
                     }
-                    
+
                     // 唱片公司
                     if (j.contains("releases") && !j["releases"].empty()) {
                         auto& rel = j["releases"][0];
@@ -83,7 +83,7 @@ public:
                                 result.label = rel["label-info"][0]["label"]["name"].get<std::string>();
                             }
                         }
-                        
+
                         // 年份
                         if (rel.contains("date") && rel["date"].is_string()) {
                             std::string dateStr = rel["date"].get<std::string>();
@@ -93,7 +93,7 @@ public:
                                 } catch (...) {}
                             }
                         }
-                        
+
                         // 曲目编号
                         if (rel.contains("media") && rel["media"].is_array() && !rel["media"].empty()) {
                             auto& media = rel["media"][0];
@@ -118,20 +118,20 @@ public:
                             }
                         }
                     }
-                    
+
                     // 艺术家 MBID
                     if (j.contains("artist-credit") && !j["artist-credit"].empty()) {
                         if (j["artist-credit"][0].contains("artist") &&
                             j["artist-credit"][0]["artist"].contains("id")) {
                             result.artistMbid = j["artist-credit"][0]["artist"]["id"].get<std::string>();
                         }
-                        
+
                         // 艺术家名称（修正）
                         if (j["artist-credit"][0].contains("name")) {
                             result.artist = j["artist-credit"][0]["name"].get<std::string>();
                         }
                     }
-                    
+
                     // 作曲家（从 artist-rels 中提取）
                     if (j.contains("relations") && j["relations"].is_array()) {
                         for (auto& rel : j["relations"]) {
@@ -142,7 +142,7 @@ public:
                             }
                         }
                     }
-                    
+
                 } catch (const json::exception& e) {
                     lastError_ = std::string("详细元数据解析失败: ") + e.what();
                 }

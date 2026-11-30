@@ -40,10 +40,11 @@ pub export fn zk_metadata_open(
         engine.fillErrBuf(errbuf, errbuf_size, e);
         return null;
     };
-    errdefer opened.deinit();
-
+    // 本函数返回 ?*MetaHandle（非 error union），errdefer 不会触发；
+    // 两条 OOM 失败路径必须显式收尾，否则 probe-only 会话/回退解码器泄漏。
     const src = info.metadata.tags;
     const tags = gpa.alloc(engine.ZkTag, src.len) catch {
+        opened.deinit();
         fillErrStatus(errbuf, if (errbuf_size > 0) @intCast(errbuf_size) else 0, @intFromEnum(err.Status.out_of_memory));
         return null;
     };
@@ -58,6 +59,7 @@ pub export fn zk_metadata_open(
 
     const h = gpa.create(MetaHandle) catch {
         gpa.free(tags);
+        opened.deinit();
         return null;
     };
     h.* = .{ .opened = opened, .tags = tags };

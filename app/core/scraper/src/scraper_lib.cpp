@@ -69,7 +69,7 @@ extern "C" {
  * 刮削器，内部日志即走统一格式/落盘；fn=NULL 注销并回退 stderr。
  * level 取值同 archoera_log.h（0=DEBUG 1=INFO 2=WARN 3=ERROR 4=FATAL）；
  * 低于 min_level 的日志在刮削器侧即丢弃（避免无谓格式化）。 */
-void archoera_scraper_set_log_sink(::archoera::scraper::ScraperLogFn fn, int min_level) {
+ARCHOERA_SCRAPER_API void archoera_scraper_set_log_sink(::archoera::scraper::ScraperLogFn fn, int min_level) {
     scraper::scraper_log_set_sink(fn, min_level);
 }
 

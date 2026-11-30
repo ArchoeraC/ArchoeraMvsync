@@ -23,7 +23,7 @@ public:
     LrclibClient& operator=(const LrclibClient&) = delete;
 
     /// 获取歌词
-    bool fetchLyrics(const std::string& artist, const std::string& title, 
+    bool fetchLyrics(const std::string& artist, const std::string& title,
                      const std::string& album, int durationSec, ScrapeResult& result) {
         std::string url = "https://lrclib.net/api/get";
         url += "?artist_name=" + urlEncode(artist);
@@ -41,7 +41,7 @@ public:
             try {
                 auto j = json::parse(body);
                 // 优先使用同步歌词，否则使用纯文本歌词
-                if (j.contains("syncedLyrics") && j["syncedLyrics"].is_string() && 
+                if (j.contains("syncedLyrics") && j["syncedLyrics"].is_string() &&
                     !j["syncedLyrics"].get<std::string>().empty()) {
                     result.lyrics = j["syncedLyrics"].get<std::string>();
                     return true;

@@ -11,7 +11,7 @@
 
 | 环节 | 现状 | 位置 |
 |---|---|---|
-| 封面落盘 | 按**每曲**写**原始内嵌图** `{dataDir}/cache/covers/{id}.img` | `scanner/ScannerEngine.cs` `TryWriteCover`；`scanner/Program.cs` |
+| 封面落盘 | 按**每曲**写**原始内嵌图** `{dataDir}/cache/covers/{id}.img` | `scanner/ScannerEngine.Metadata.cs` `TryWriteCover`；`scanner/Program.cs` |
 | 刮削封面 | scraper 也有 `coverCacheDir`（外来封面写盘） | `lib/services/scraper/scraper_client.dart`、`core/scraper` |
 | Dart 读取 | `/api/music/cover/{id}` → `…/cache/covers/{id}.img` 的 `file://` | `lib/services/scanner/local_track.dart` |
 | 大图 | 全屏/水纹背景直接读该 `.img` | `widgets/player/background/*` |

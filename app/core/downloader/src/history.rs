@@ -19,7 +19,7 @@ use serde::{Deserialize, Serialize};
 use crate::models::EnqueueRequest;
 use crate::state::{TaskPhase, GLOBAL};
 
-/// 记录上限裁剪：finished（failed/canceled）条目超过 [GlobalState::history_limit]
+/// 记录上限裁剪：finished（failed/canceled）条目超过 [crate::state::GlobalState::history_limit]
 /// 时，按创建序号淘汰最旧（active 不受影响）。任务进入终态后调用。
 pub(crate) fn prune_finished() {
     let mut g = GLOBAL.lock().unwrap();
@@ -41,15 +41,6 @@ pub(crate) fn prune_finished() {
         }
     }
 }
-
-// ============================================================
-// 下载历史持久化（v2：重启恢复）
-//
-// 数据存储位置：由 Dart 通过 set_history_path 注入（app 数据目录
-// `~/.local/share/ArchoeraMvsync/download_history.json`），Rust 内部
-// 原子写（tmp + rename）。只记录进行中任务（queued/resolving/running/
-// paused）；done/failed/canceled 已从 tasks 移除，不落盘。
-// ============================================================
 
 #[derive(Serialize, Deserialize)]
 pub(crate) struct HistoryEntry {

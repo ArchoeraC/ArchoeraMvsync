@@ -29,6 +29,14 @@
 #define ARCHOERA_SCRAPER_API
 #endif
 
+// 跨 TU 内部助手：只允许在本 .so/.dylib 内链接，不进动态符号表。
+// Windows 侧本就只有显式 __declspec(dllexport) 才导出，宏为空即可。
+#if defined(__GNUC__) && !defined(_WIN32)
+#define ARCHOERA_SCRAPER_INTERNAL __attribute__((visibility("hidden")))
+#else
+#define ARCHOERA_SCRAPER_INTERNAL
+#endif
+
 namespace archoera::scraper {
 
 /// 事件队列：固定容量环形缓冲（互斥保护）+ 阻塞等待（wait_event 语义）。
@@ -148,18 +156,18 @@ struct ScraperHandle {
 };
 
 /// config JSON 字段读取辅助（定义见 scraper_lib_config.cpp）。
-std::string parseStr(const nlohmann::json& j, const char* key, const std::string& dflt);
-bool parseBool(const nlohmann::json& j, const char* key, bool dflt);
-int parseInt(const nlohmann::json& j, const char* key, int dflt);
+ARCHOERA_SCRAPER_INTERNAL std::string parseStr(const nlohmann::json& j, const char* key, const std::string& dflt);
+ARCHOERA_SCRAPER_INTERNAL bool parseBool(const nlohmann::json& j, const char* key, bool dflt);
+ARCHOERA_SCRAPER_INTERNAL int parseInt(const nlohmann::json& j, const char* key, int dflt);
 
 /// 解析 config JSON 的通用字段（目录 / 数据源 / 写入 / 高级参数）到 ScraperConfig。
 /// 供批量刮削句柄与单曲刮削共用；mode/organize 等句柄专用字段不在此处理。
-void applyScraperConfigJson(const nlohmann::json& j, ScraperConfig& c);
+ARCHOERA_SCRAPER_INTERNAL void applyScraperConfigJson(const nlohmann::json& j, ScraperConfig& c);
 
 /// 解析 config JSON → ScraperConfig；失败返回 false 并写 err
-bool parseConfig(const char* configJson, ScraperHandle* h);
+ARCHOERA_SCRAPER_INTERNAL bool parseConfig(const char* configJson, ScraperHandle* h);
 
 /// 执行仅目录整理；事件（progress/done/empty/error）写入 handle 事件队列。
-void runOrganize(ScraperHandle* h);
+ARCHOERA_SCRAPER_INTERNAL void runOrganize(ScraperHandle* h);
 
 } // namespace archoera::scraper

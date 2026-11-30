@@ -2606,7 +2606,7 @@ S2 的**已知近似**（不是缺陷，是 v7 没有 DocStore 原文的必然�
 - `EraStore/Bm25.cs`：与 FTS5 `bm25()` 同口径（idf 下限 1e-6、k1=1.2、b=0.75、分数取负）；
   12 字段权重按 `FieldId` 顺序重排；`df` 为作用域内文档数（同文档多列只计一次），
   `L` / `avgL` 为整行 12 列口径。
-- `EraStore/QueryEngine.cs`：`EraQueryPlan.Execute` 跨段召回 + 打分；`df` 跨段累加、
+- `EraStore/EraQueryPlan.*.cs`：`EraQueryPlan.Execute` 跨段召回 + 打分；`df` 跨段累加、
   `N = TotalDocs`、`avgRowLen` 为全库平均；`perStepTake > 0` 时先全量打分再全局截断；
   `ScoreNode` + `MarkContributing` 实现「未满足的 AND 分支不计分」；读音趟用
   `ReadingMeta` 位置块复算分档（不再回读 SQLite）。

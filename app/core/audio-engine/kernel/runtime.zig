@@ -277,6 +277,7 @@ pub const Runtime = struct {
     ///     → **锁外 join** 后覆写（绝不持锁 join——死锁根因）；
     /// 无复用槽且未达 cap 才追加新格；满 cap 且无复用槽返回 `error.NoCapacity`（Master 静默
     /// 跳过——任务由服役 worker 自取消化，不是可上报的 spawn 失败）。
+    /// 内部 API（仅为 `runtime_tests.zig` 外移用例而公开）：非测试代码勿调用。
     pub fn appendWorker(self: *Runtime) !void {
         var reuse_id: ?usize = null;
         var must_join = false;
@@ -368,6 +369,7 @@ pub const Runtime = struct {
     /// F3：Master 超时兜底 tick 里逐槽恢复——停滞且旧线程已 exited 的槽重新拉起
     /// （自返任务释放后池可恢复满编；无停滞/无退出槽为空操作）。每 tick 至多恢复一个，
     /// 低频不引发 spawn 风暴；调用者须在 `stall_timeout_ns>0` 路径内。
+    /// 内部 API（仅为 `runtime_tests.zig` 外移用例而公开）：非测试代码勿调用。
     pub fn respawnRetired(self: *Runtime) void {
         if (self.cfg.stall_timeout_ns == 0) return;
         const n = self.workers.items.len;
@@ -935,6 +937,7 @@ pub const Runtime = struct {
     /// `desired = min(running + ceil(backlog / load_factor) + spare, max_workers)`——
     /// 供应领先需求；默认 load_factor=1 / spare=0 时等价既有 `inflight > active`。
     /// 调用方持 mutex。
+    /// 内部 API（仅为 `runtime_tests.zig` 外移用例而公开）：非测试代码勿调用。
     pub fn needsMoreLocked(self: *Runtime) bool {
         const backlog = self.inflight -| self.running; // 排队（inflight = 排队 + 在途）
         const lf = @max(@as(usize, self.cfg.load_factor), 1);
@@ -951,6 +954,7 @@ pub const Runtime = struct {
     /// `min_age_us > 0` 时只挑空闲已满该时长者（空闲回收）；0 = 任意空闲（排空回落）。
     /// 返回标记数；只挑选 `workers.items` 范围内的活槽（未启用后缀格不参与）。
     /// 调用方负责广播唤醒（锁外）。
+    /// 内部 API（仅为 `runtime_tests.zig` 外移用例而公开）：非测试代码勿调用。
     pub fn markOldestIdleLocked(
         self: *Runtime,
         floor: usize,
@@ -1081,6 +1085,7 @@ pub const Runtime = struct {
     /// reg/started/inflight、计 stall_count。卡死（永不退出）槽退役（遗留 OS 线程 =
     /// detach 数）；任务若自返（置 exited），槽由 F3 `respawnRetired`/`appendWorker` 复用
     /// 恢复（见上）。锁内完成全部判写（与 worker 簿记互斥）。
+    /// 内部 API（仅为 `runtime_tests.zig` 外移用例而公开）：非测试代码勿调用。
     pub fn scanStalled(self: *Runtime) void {
         if (self.cfg.stall_timeout_ns == 0) return;
         const n = self.workers.items.len;

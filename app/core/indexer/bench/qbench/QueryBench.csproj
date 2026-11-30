@@ -36,9 +36,10 @@
          生产源码 Link —— 另起项目会把这份清单抄一遍，正是此前多次漂移的来源。 -->
     <Compile Include="QueryEval.cs.txt" />
 
-    <!-- 与 tests/ 同源共享生产分析器 / 存储（显式 Link，不复制逻辑）：
-         只取查询路径所需的最小闭包，不含 Program / IndexerEngine / LrcReader。 -->
-    <Compile Include="../../*.cs" Exclude="../../Program.cs;../../Replay.cs;../../LyricsStats.cs" Link="%(Filename)%(Extension)" />
+    <!-- 与 tests/ 同源共享生产分析器 / 存储（通配 + Exclude，不复制逻辑）：
+         只取查询路径所需的最小闭包，不含 Program / Replay.*（回放与抽样）/ LyricsStats。
+         新增 CLI-only 文件时必须同步 Exclude。 -->
+    <Compile Include="../../*.cs" Exclude="../../Program.cs;../../Replay*.cs;../../LyricsStats.cs" Link="%(Filename)%(Extension)" />
     <!-- 查询编译器与渐进会话直接复用生产源码（v7 起）：此前 qbench 自行复刻
          BuildPasses，已多次与生产漂移（漏拼音模糊音 / 读音分档 / 模糊趟）。
          同源编译保证 harness 量到的就是生产路径。 -->

@@ -16,7 +16,7 @@
 //      （西方歌曲平台常匹配失败）→ MusicBrainz recording 搜索取权威元数据；
 //      平台歌词失败 → LRCLIB；平台封面缺失 → Cover Art Archive（按 MB
 //      release MBID）。MusicBrainz / CAA 共享 1 req/s 限速，全局节流。
-//   ④ 封面下载：文件无内嵌封面时，依次平台封面 URL / CAA（限 4MB）。
+//   ④ 封面下载：文件无内嵌封面时，依次平台封面 URL / CAA（限 50 MiB）。
 //
 // 登录态传递（下载是登录功能，元数据同样带登录态尝试）：Kugou 走
 // crate::kugou_session()（setKugouSession 注入的 token/userid），Netease 走
@@ -95,7 +95,7 @@ pub struct EnrichedMetadata {
     pub cover: Option<(Vec<u8>, String)>,
 }
 
-/// 下载完成后的元数据增强入口（lib.rs run_task 调用）。
+/// 下载完成后的元数据增强入口（tasks.rs `run_task` 调用）。
 ///
 /// 合并优先级：enqueue 传入 > 平台 API > 文件内嵌（封面/歌词 enqueue 没有，
 /// 自然落到平台）。平台/内嵌都缺时走兜底源：MusicBrainz 元数据 + CAA 封面 +

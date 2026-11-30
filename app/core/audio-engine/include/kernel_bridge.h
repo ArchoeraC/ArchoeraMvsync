@@ -6,7 +6,8 @@
  * kernel_bridge.h — C 壳 → Zig 内核的唯一入口（解码 / DSP 服务）
  *
  * 契约（docs/audio-kernel-zig.md §16.1）：
- *   - 实现位于 kernel/kernel.zig（export fn zk_* callconv(.C)），
+ *   - kernel/kernel.zig 仅聚合与测试；导出实现位于 kernel/capi/ 目录
+ *     （export fn zk_* callconv(.C)），
  *     内部管线：decoder.zig 工厂 → pcm/convert.zig（原生 → float32 交错）；
  *   - 本头为跨语言唯一契约：结构布局、状态码、返回语义禁止随意改动；
  *   - 线程模型：Zig 内核不持线程，仅被 C 壳（mediaengine_lib.c 引擎线程）调用；

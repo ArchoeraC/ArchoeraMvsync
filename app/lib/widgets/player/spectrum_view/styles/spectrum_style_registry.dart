@@ -7,7 +7,7 @@
 /// 新增样式只需：
 /// 1. 在 `styles/` 新建模块并实现 [SpectrumStyleRenderer]；
 /// 2. 加进 [spectrumStyleRenderers]；
-/// 3. 在 `prefs_player.dart` 的 `spectrumStyles` 与设置页下拉里登记同一个 id；
+/// 3. 在 `stores/prefs_player/defaults.dart` 的 `spectrumStyles` 与设置页下拉里登记同一个 id；
 /// 4. `test/spectrum_style_registry_test.dart` 会守卫两处一致。
 library;
 

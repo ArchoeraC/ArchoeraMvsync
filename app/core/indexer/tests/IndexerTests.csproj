@@ -16,8 +16,8 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <!-- 共享索引器源码（与 CLI 同源；显式 Link 而非通配 "../*.cs"，
-         避免把 CLI 的 Program.cs 也编入测试程序集导致入口冲突）。 -->
+    <!-- 共享索引器源码（与 CLI 同源）：测试需要覆盖 Program / Replay / LyricsStats，
+         因此这里的 "../*.cs" 通配**有意全收**，不加 Exclude。 -->
     <!-- 文本脚本分类（汉字 / 假名 / 谚文 / 拉丁）：与其它模块共用同一源文件 -->
     <Compile Include="../*.cs" Link="%(Filename)%(Extension)" />
     <Compile Include="../../shared/text/ScriptRanges.cs" Link="shared/text/ScriptRanges.cs" />

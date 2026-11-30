@@ -60,6 +60,8 @@ const _sectionDirCategory = <String, String>{
   'playback': 'playback',
   'audio_fx': 'audioEffects',
   'lyrics': 'lyrics',
+  'about': 'about',
+  'scrape': 'scrape',
 };
 
 const _categoryOrder = <String>[

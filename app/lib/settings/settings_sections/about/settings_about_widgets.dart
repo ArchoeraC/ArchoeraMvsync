@@ -7,7 +7,7 @@ part of '../../settings_sections.dart';
 /// 关于分类的私有辅助构建方法（环境信息行 / 致谢行 / 法律链接）。
 ///
 /// 带 `SettingSection` / `SettingTile` 标题的入口仍留在主 part，保证设置
-/// 搜索索引能扫描到（`about/` 目录暂未注册到生成器的目录映射）。
+/// 搜索索引能扫描到（`about/` 目录已在生成器 `_sectionDirCategory` 登记）。
 extension _AboutSectionWidgets on _AboutSectionState {
   /// 长文链接：下划线加粗文字，点击打开对应弹窗。
   ///

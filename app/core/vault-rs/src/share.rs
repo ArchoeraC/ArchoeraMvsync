@@ -6,7 +6,7 @@
 //!
 //! 生产后端：
 //!   - Linux：[LibsecretStore]（Secret Service / `org.freedesktop.Secret`，见
-//!     `src/secret_service.rs`；schema `archoera.vault` + 数据目录作用域 account）或
+//!     `src/secret_service/`；schema `archoera.vault` + 数据目录作用域 account）或
 //!     [FileStore]（`<dataDir>/secret.key`，0600，headless/显式降级）或 [NullSecretStore]
 //!     （slots 自包含）。**无 D-Bus / 钥匙串锁定时明确失败，不静默降级**。
 //!   - Windows：[DpapiStore]（`CryptProtectData` 密文落 `<dataDir>/sshare.bin`，
@@ -168,7 +168,7 @@ impl SecretStore for FileStore {
 
 /// Linux Secret Service（libsecret / `org.freedesktop.Secret`）后端。
 ///
-/// **2026-10 由 V1 桩补为真实现**（见 `src/secret_service.rs`）：C# 时代的 vault 走 libsecret/GLib
+/// **2026-10 由 V1 桩补为真实现**（见 `src/secret_service/`）：C# 时代的 vault 走 libsecret/GLib
 /// 能在此处读写份额，Rust 重写时只留了「未实现」桩，导致 Linux 上 `crypto`（LEGACY）无法启用
 /// ——这正是「切不回 LEGACY」的根因。现按 D-Bus 线协议直连（纯 Rust、无新依赖；沙箱已放行 AF_UNIX）。
 ///

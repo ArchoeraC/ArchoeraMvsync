@@ -46,7 +46,7 @@ inline static size_t writeCb(char* ptr, size_t size, size_t nmemb, void* userdat
 
 inline static size_t writeBinaryCb(char* ptr, size_t size, size_t nmemb, void* userdata) {
     auto* buf = static_cast<std::vector<uint8_t>*>(userdata);
-    buf->insert(buf->end(), reinterpret_cast<uint8_t*>(ptr), 
+    buf->insert(buf->end(), reinterpret_cast<uint8_t*>(ptr),
                 reinterpret_cast<uint8_t*>(ptr) + size * nmemb);
     return size * nmemb;
 }

@@ -1324,7 +1324,7 @@ void        zk_dsp_set_tempo(ZkDspChain *d, float speed, float pitch);
 void        zk_dsp_destroy(ZkDspChain *d);
 ```
 
-- `kernel/kernel.zig` 以 `export fn zk_* ... callconv(.C)` 实现上表符号，内部走 Zig 内核管线
+- `kernel/capi/*.zig` 以 `export fn zk_* ... callconv(.C)` 实现上表符号（`kernel/kernel.zig` 负责聚合与测试），内部走 Zig 内核管线
   （`engine.zig` → `decoder.zig` 工厂 → `pcm/*` → `dsp/*`）；错误经 errbuf / 返回值区分；
 - `ZkInfo.codec_name` 透传各格式实际编码器名（WAV 侧新增：`gsm_ms`/`gsm`、`mace3`/`mace6`、
   `adpcm_ima_dk4`/`adpcm_ima_dk3`/`adpcm_ima_xbox`、`adpcm_sanyo`、`xan_dpcm`、

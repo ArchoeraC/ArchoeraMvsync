@@ -543,7 +543,7 @@ era_spectrum_peaks(sp, peak_l, peak_r);    // 峰值保持线
 | 内核 Stage 适配 | `era_spectrum_stage` / `era_spectrum_process_interleaved` / `era_spectrum_stage_frame`（交错只读、零拷贝、零每帧分配） |
 | 纯计算核心（纯 FFmpeg） | `src/spectrum_fft.c`（libavutil/tx 多分辨率 FFT + 同口径显示增强） |
 | 后端选择 | `src/spectrum_dsp.c`（`ARCHOERA_SPECTRUM_ANALYZER=auto|zig|fft`） |
-| C ABI | `zk_dsp_spectrum_*`（含 `zk_dsp_spectrum_peaks`；`kernel/kernel.zig`、`include/kernel_bridge.h`） |
+| C ABI | `zk_dsp_spectrum_*`（含 `zk_dsp_spectrum_peaks`；`kernel/capi/dsp.zig`、`include/kernel_bridge.h`） |
 | 引擎服务 | `src/spectrum_service.c/h`（独立线程、50ms、懒启动、快速 stop、峰值下发） |
 | 源适配 | 流式环形缓冲 / 内存 `mem_window` / 文件 `src/pcm_file_reader.c/h` |
 | 事件 | 独立 `ev_fft` 最新帧槽；8-bit 量化 `ldata/rdata/lpeak/rpeak` |

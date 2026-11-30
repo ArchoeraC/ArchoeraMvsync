@@ -25,7 +25,7 @@ public:
     /// 获取专辑封面
     bool fetchCover(const std::string& albumMbid, ScrapeResult& result) {
         std::string url = "https://coverartarchive.org/release/" + albumMbid + "/front";
-        
+
         std::vector<uint8_t> data;
         long code = 0;
         if (httpGetBinary(url, data, &code) && code == 200 && !data.empty()) {

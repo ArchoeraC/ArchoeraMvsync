@@ -14,7 +14,7 @@ use futures::StreamExt;
 /// 正常高清封面远低于此：NT 原图为 2048×2048 PNG（约 10MB），不触顶。
 const MAX_COVER_BYTES: u64 = 50 * 1024 * 1024;
 
-/// ③ 封面下载：GET 封面 URL（限 4MB），返回 (字节, mime)
+/// ③ 封面下载：GET 封面 URL（限 50 MiB），返回 (字节, mime)
 pub async fn download_cover(
     client: &reqwest::Client,
     url: &str,
