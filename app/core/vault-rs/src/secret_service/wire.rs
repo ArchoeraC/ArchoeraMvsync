@@ -297,7 +297,10 @@ impl<'a> Decoder<'a> {
                 }
                 Ok(Value::Struct(vec![k, v]))
             }
-            other => Err(unavailable(format!("D-Bus 未支持的类型: {}", other as char))),
+            other => Err(unavailable(format!(
+                "D-Bus 未支持的类型: {}",
+                other as char
+            ))),
         }
     }
 }

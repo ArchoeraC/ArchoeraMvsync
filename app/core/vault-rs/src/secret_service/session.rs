@@ -290,13 +290,13 @@ fn parse_header(fields: &[u8]) -> (u32, String, String) {
         {
             for it in &items {
                 if let Value::Struct(kv) = it {
-                if kv.len() != 2 {
-                    continue;
-                }
-                let code = match kv[0] {
-                    Value::Byte(b) => b,
-                    _ => continue,
-                };
+                    if kv.len() != 2 {
+                        continue;
+                    }
+                    let code = match kv[0] {
+                        Value::Byte(b) => b,
+                        _ => continue,
+                    };
                     match code {
                         FIELD_REPLY_SERIAL => {
                             if let Value::U32(v) = kv[1] {

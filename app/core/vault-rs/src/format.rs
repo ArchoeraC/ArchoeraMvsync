@@ -238,11 +238,7 @@ fn read_kdf(cur: &mut Cur) -> Result<KdfParams> {
     let t = cur.u32le()?;
     let p = cur.u32le()?;
     validate_kdf(m, t, p)?;
-    Ok(KdfParams {
-        m_kib: m,
-        t,
-        p,
-    })
+    Ok(KdfParams { m_kib: m, t, p })
 }
 
 fn read_slot(cur: &mut Cur) -> Result<Slot> {

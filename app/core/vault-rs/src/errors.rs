@@ -19,7 +19,10 @@ pub enum VaultError {
     SecretStoreUnavailable(String),
     /// 设备因子缺失/损坏（环境/恢复场景，非爆破向量）。
     NeedRecovery(String),
-    ShareBackendMismatch { stored: String, current: String },
+    ShareBackendMismatch {
+        stored: String,
+        current: String,
+    },
     ShareMissing(String),
     Lockout(i64),
     Io(String),

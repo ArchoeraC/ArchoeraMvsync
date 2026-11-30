@@ -86,9 +86,7 @@ fn decode_raw(normalized: &str) -> Result<Vec<u8>> {
     for ch in normalized.chars() {
         let v = value_of(ch);
         if v < 0 {
-            return Err(VaultError::invalid_data(format!(
-                "恢复码含非法字符 '{ch}'"
-            )));
+            return Err(VaultError::invalid_data(format!("恢复码含非法字符 '{ch}'")));
         }
         buffer = (buffer << 5) | v as u32;
         bits += 5;

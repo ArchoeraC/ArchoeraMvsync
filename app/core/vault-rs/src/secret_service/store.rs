@@ -23,7 +23,14 @@ pub fn lookup_secret(
 ) -> Result<Option<Vec<u8>>> {
     let mut e = Encoder::new();
     e.dict_str_str(&attributes(schema, key, data_dir));
-    let items = object_paths(bus.call(SERVICE, SERVICE_PATH, IFACE_SERVICE, "SearchItems", "a{ss}", e)?)?;
+    let items = object_paths(bus.call(
+        SERVICE,
+        SERVICE_PATH,
+        IFACE_SERVICE,
+        "SearchItems",
+        "a{ss}",
+        e,
+    )?)?;
     if items.is_empty() {
         return Ok(None);
     }
@@ -37,9 +44,9 @@ pub fn lookup_secret(
     let mut e = Encoder::new();
     e.str(&session);
     let vals = bus.call(SERVICE, &unlocked[0], IFACE_ITEM, "GetSecret", "o", e)?;
-    secret_of(&vals).map(Some).ok_or_else(|| {
-        unavailable("Secret Service 返回的条目结构不符合 (oayays)")
-    })
+    secret_of(&vals)
+        .map(Some)
+        .ok_or_else(|| unavailable("Secret Service 返回的条目结构不符合 (oayays)"))
 }
 
 /// 写入 / 覆盖条目（默认集合）。
@@ -77,7 +84,9 @@ pub fn store_secret(
         CallOutcome::Reply(vals) => vals,
         CallOutcome::Error(name) => {
             if !name.ends_with("UnknownMethod") && !name.ends_with("InvalidArgs") {
-                return Err(unavailable(format!("Secret Service CreateItem 失败: {name}")));
+                return Err(unavailable(format!(
+                    "Secret Service CreateItem 失败: {name}"
+                )));
             }
             // KDE 形态：secret 作为独立参数（类型即 `(oayays)`，不是变体）、无 attributes/replace path
             let mut kde = properties(&label, &attrs, None);
@@ -120,15 +129,17 @@ pub fn store_secret(
 }
 
 /// 删除条目（幂等）。
-pub fn delete_secret(
-    bus: &mut SessionBus,
-    schema: &str,
-    key: &str,
-    data_dir: &str,
-) -> Result<()> {
+pub fn delete_secret(bus: &mut SessionBus, schema: &str, key: &str, data_dir: &str) -> Result<()> {
     let mut e = Encoder::new();
     e.dict_str_str(&attributes(schema, key, data_dir));
-    let items = object_paths(bus.call(SERVICE, SERVICE_PATH, IFACE_SERVICE, "SearchItems", "a{ss}", e)?)?;
+    let items = object_paths(bus.call(
+        SERVICE,
+        SERVICE_PATH,
+        IFACE_SERVICE,
+        "SearchItems",
+        "a{ss}",
+        e,
+    )?)?;
     for path in items {
         bus.call(SERVICE, &path, IFACE_ITEM, "Delete", "", Encoder::new())?;
     }
@@ -141,7 +152,11 @@ fn open_plain_session(bus: &mut SessionBus) -> Result<String> {
     e.variant("s", |e| e.str(""));
     let vals = bus.call(SERVICE, SERVICE_PATH, IFACE_SERVICE, "OpenSession", "sv", e)?;
     vals.iter()
-        .find_map(|v| v.as_str().filter(|s| s.starts_with('/')).map(str::to_string))
+        .find_map(|v| {
+            v.as_str()
+                .filter(|s| s.starts_with('/'))
+                .map(str::to_string)
+        })
         .ok_or_else(|| unavailable("Secret Service 未返回会话路径"))
 }
 
@@ -154,7 +169,11 @@ fn unlock(bus: &mut SessionBus, items: &[String]) -> Result<Vec<String>> {
     let unlocked = vals
         .first()
         .and_then(|v| v.as_array())
-        .map(|a| a.iter().filter_map(|x| x.as_str().map(str::to_string)).collect())
+        .map(|a| {
+            a.iter()
+                .filter_map(|x| x.as_str().map(str::to_string))
+                .collect()
+        })
         .unwrap_or_else(Vec::new);
     let prompt = vals
         .get(1)
@@ -170,16 +189,13 @@ fn unlock(bus: &mut SessionBus, items: &[String]) -> Result<Vec<String>> {
 fn default_collection(bus: &mut SessionBus) -> Result<String> {
     let mut e = Encoder::new();
     e.str("default");
-    let vals = bus.call(
-        SERVICE,
-        SERVICE_PATH,
-        IFACE_SERVICE,
-        "ReadAlias",
-        "s",
-        e,
-    )?;
+    let vals = bus.call(SERVICE, SERVICE_PATH, IFACE_SERVICE, "ReadAlias", "s", e)?;
     vals.iter()
-        .find_map(|v| v.as_str().filter(|s| s.starts_with('/')).map(str::to_string))
+        .find_map(|v| {
+            v.as_str()
+                .filter(|s| s.starts_with('/'))
+                .map(str::to_string)
+        })
         .ok_or_else(|| unavailable("找不到默认密钥集合"))
 }
 
@@ -242,7 +258,10 @@ mod tests {
         let vals = decode_body(&e.buf, "a{sv}").unwrap();
         let arr = vals[0].as_array().unwrap();
         let entry = arr[0].as_struct().unwrap();
-        assert_eq!(entry[0].as_str(), Some("org.freedesktop.Secret.Item.Secret"));
+        assert_eq!(
+            entry[0].as_str(),
+            Some("org.freedesktop.Secret.Item.Secret")
+        );
         // 变体折叠为内值 → 期望 (oayays) 结构
         let st = entry[1].as_struct().unwrap();
         assert_eq!(st[0].as_str(), Some("/session"));

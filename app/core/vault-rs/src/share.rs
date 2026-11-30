@@ -298,7 +298,7 @@ mod dpapi {
     use windows::core::PCWSTR;
     use windows::Win32::Foundation::{LocalFree, HLOCAL};
     use windows::Win32::Security::Cryptography::{
-        CryptProtectData, CryptUnprotectData, CRYPT_INTEGER_BLOB, CRYPTPROTECT_UI_FORBIDDEN,
+        CryptProtectData, CryptUnprotectData, CRYPTPROTECT_UI_FORBIDDEN, CRYPT_INTEGER_BLOB,
     };
 
     /// 输入 blob：只读借用，`CryptProtectData` 不修改其内容。
@@ -341,7 +341,10 @@ mod dpapi {
                 &mut out,
             )
             .map_err(|e| {
-                VaultError::invalid_operation(format!("CryptProtectData 失败（Win32={}）", e.code().0))
+                VaultError::invalid_operation(format!(
+                    "CryptProtectData 失败（Win32={}）",
+                    e.code().0
+                ))
             })?;
         }
         Ok(take_blob(out))
@@ -352,13 +355,21 @@ mod dpapi {
         let mut out = CRYPT_INTEGER_BLOB::default();
         // SAFETY: 同上；pps zDataDescr 传 None（不需要描述文本）。
         unsafe {
-            CryptUnprotectData(&input, None, None, None, None, CRYPTPROTECT_UI_FORBIDDEN, &mut out)
-                .map_err(|e| {
-                    VaultError::invalid_operation(format!(
-                        "CryptUnprotectData 失败（Win32={}）",
-                        e.code().0
-                    ))
-                })?;
+            CryptUnprotectData(
+                &input,
+                None,
+                None,
+                None,
+                None,
+                CRYPTPROTECT_UI_FORBIDDEN,
+                &mut out,
+            )
+            .map_err(|e| {
+                VaultError::invalid_operation(format!(
+                    "CryptUnprotectData 失败（Win32={}）",
+                    e.code().0
+                ))
+            })?;
         }
         Ok(take_blob(out))
     }
