@@ -1514,6 +1514,12 @@ abstract class AppLocalizations {
   /// **'最新'**
   String get commentLatest;
 
+  /// No description provided for @commentLikeFailed.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'点赞失败：{msg}'**
+  String commentLikeFailed({required Object msg});
+
   /// No description provided for @commentLoginRequired.
   ///
   /// In zh_CN, this message translates to:
@@ -1580,6 +1586,12 @@ abstract class AppLocalizations {
   /// **'删除失败：{msg}'**
   String commentDeleteFailed({required Object msg});
 
+  /// No description provided for @commentClosed.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'该视频的评论区已关闭。'**
+  String get commentClosed;
+
   /// No description provided for @commentTimeFormat.
   ///
   /// In zh_CN, this message translates to:
@@ -1595,6 +1607,12 @@ abstract class AppLocalizations {
   /// In zh_CN, this message translates to:
   /// **'歌曲评论'**
   String get commentTitle;
+
+  /// No description provided for @commentTooFrequent.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'评论太频繁，请稍后再试。'**
+  String get commentTooFrequent;
 
   /// No description provided for @folderAdd.
   ///

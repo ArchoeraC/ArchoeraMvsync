@@ -154,6 +154,8 @@ extension _CommentDialogActions on _CommentDialogState {
   Future<void> _deleteComment(NeteaseComment target) async {
     if (!_platform.supportsDelete) return;
     final l10n = context.l10n;
+    final id = _songId;
+    if (id == null) return;
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -173,7 +175,7 @@ extension _CommentDialogActions on _CommentDialogState {
     );
     if (ok != true || !mounted) return;
     try {
-      await _platform.delete(ref, target.id);
+      await _platform.delete(ref, id, target.id);
       if (!mounted) return;
       if (_replyTo?.id == target.id) setState(() => _replyTo = null);
       toast(l10n.commentDeleted, type: ToastType.success);
@@ -181,6 +183,32 @@ extension _CommentDialogActions on _CommentDialogState {
     } catch (e) {
       if (!mounted) return;
       toast(l10n.commentDeleteFailed(msg: '$e'));
+    }
+  }
+
+  /// 点赞 / 取消点赞（仅 [CommentPlatform.supportsLike]；本地先乐观更新）。
+  Future<void> _toggleLike(NeteaseComment target) async {
+    if (!_platform.supportsLike) return;
+    final id = _songId;
+    if (id == null || _liking.contains(target.id)) return;
+    final l10n = context.l10n;
+    final next = !_isLiked(target);
+    setState(() {
+      _liking.add(target.id);
+      _liked[target.id] = next;
+    });
+    try {
+      await _platform.like(ref, id, target.id, liked: next);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _liked.remove(target.id));
+      toast(
+        e is CommentOperationException
+            ? e.message
+            : l10n.commentLikeFailed(msg: '$e'),
+      );
+    } finally {
+      if (mounted) setState(() => _liking.remove(target.id));
     }
   }
 }

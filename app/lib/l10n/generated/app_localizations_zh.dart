@@ -738,6 +738,11 @@ class AppLocalizationsZh extends AppLocalizations {
   String get commentLatest => '最新';
 
   @override
+  String commentLikeFailed({required Object msg}) {
+    return '點讚失敗：$msg';
+  }
+
+  @override
   String commentLoginRequired({required Object platform}) {
     return '发送评论需要登录$platform账号';
   }
@@ -783,6 +788,9 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get commentClosed => '該影片的評論區已關閉。';
+
+  @override
   String commentTimeFormat({
     required Object day,
     required Object month,
@@ -793,6 +801,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get commentTitle => '歌曲评论';
+
+  @override
+  String get commentTooFrequent => '評論太頻繁，請稍後再試。';
 
   @override
   String get folderAdd => '添加';
@@ -7035,6 +7046,11 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String get commentLatest => '最新';
 
   @override
+  String commentLikeFailed({required Object msg}) {
+    return '点赞失败：$msg';
+  }
+
+  @override
   String commentLoginRequired({required Object platform}) {
     return '发送评论需要登录$platform账号';
   }
@@ -7080,6 +7096,9 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   }
 
   @override
+  String get commentClosed => '该视频的评论区已关闭。';
+
+  @override
   String commentTimeFormat({
     required Object day,
     required Object month,
@@ -7090,6 +7109,9 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
 
   @override
   String get commentTitle => '歌曲评论';
+
+  @override
+  String get commentTooFrequent => '评论太频繁，请稍后再试。';
 
   @override
   String get folderAdd => '添加';
@@ -13332,6 +13354,11 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get commentLatest => '最新';
 
   @override
+  String commentLikeFailed({required Object msg}) {
+    return '按讚失敗：$msg';
+  }
+
+  @override
   String commentLoginRequired({required Object platform}) {
     return '傳送留言需要登入$platform帳號';
   }
@@ -13377,6 +13404,9 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   }
 
   @override
+  String get commentClosed => '該影片的留言區已關閉。';
+
+  @override
   String commentTimeFormat({
     required Object day,
     required Object month,
@@ -13387,6 +13417,9 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get commentTitle => '歌曲留言';
+
+  @override
+  String get commentTooFrequent => '留言太頻繁，請稍後再試。';
 
   @override
   String get folderAdd => '新增';

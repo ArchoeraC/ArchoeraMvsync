@@ -2,7 +2,8 @@
 // Copyright (C) 2026 Archoera && BetaStudio2
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-/// Bilibili 音源门面：搜索 / 详情 / 分P / 取流 / 扫码登录 / 收藏夹（只读）。
+/// Bilibili 音源门面：搜索 / 详情 / 分P / 取流 / 扫码登录 / 收藏夹（只读）/
+/// 评论（读写）。
 ///
 /// - 协议层在 `apis/bilibili/`（纯 Dart 直连官方接口）；
 /// - 登录 Cookie 经宿主 vault（平台键 `bilibili`）持久化；
@@ -21,6 +22,7 @@ import '../../apis/bilibili/modules/favorite.dart';
 import '../../apis/bilibili/modules/login_qr.dart';
 import '../../apis/bilibili/modules/playurl.dart';
 import '../../apis/bilibili/modules/reply.dart';
+import '../../apis/bilibili/modules/reply_write.dart';
 import '../../apis/bilibili/modules/search.dart';
 import '../../apis/bilibili/modules/view.dart';
 import '../log/log.dart';
@@ -141,7 +143,10 @@ class BilibiliApi extends ChangeNotifier {
   Future<List<BilibiliPart>> partsFor(Track track) async =>
       (await detailForTrack(track)).parts;
 
-  // ── 评论（只读） ─────────────────────────────────────────────────────
+  // ── 评论（读取 + 写入；写入需登录态） ───────────────────────────────
+
+  /// 评论写所需登录态（`SESSDATA` + `bili_jct`）。
+  bool get canComment => _request.canComment;
 
   /// 视频评论目标 id（评论接口使用 aid 而非 bvid）。
   Future<String?> commentTarget(Track track) async {
@@ -155,6 +160,31 @@ class BilibiliApi extends ChangeNotifier {
     required bool hot,
     int next = 0,
   }) => bilibiliVideoComments(_request, aid: aid, hot: hot, next: next);
+
+  /// 发表评论 / 楼中楼回复；[root] / [parent] 为空即根评论。
+  Future<String?> sendComment(
+    String aid,
+    String message, {
+    String? root,
+    String? parent,
+  }) => bilibiliSendReply(
+    _request,
+    aid: aid,
+    message: message,
+    root: root ?? '0',
+    parent: parent ?? '0',
+  );
+
+  /// 点赞 / 取消点赞。
+  Future<void> setCommentLiked(
+    String aid,
+    String rpid, {
+    required bool liked,
+  }) => bilibiliSetReplyLiked(_request, aid: aid, rpid: rpid, liked: liked);
+
+  /// 删除自己的评论。
+  Future<void> deleteComment(String aid, String rpid) =>
+      bilibiliDeleteReply(_request, aid: aid, rpid: rpid);
 
   // ── 收藏夹（只读，作 BL 资料库的「收藏」页） ───────────────────────
 

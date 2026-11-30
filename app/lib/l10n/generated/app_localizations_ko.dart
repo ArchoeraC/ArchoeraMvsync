@@ -743,6 +743,11 @@ class AppLocalizationsKo extends AppLocalizations {
   String get commentLatest => '최신';
 
   @override
+  String commentLikeFailed({required Object msg}) {
+    return '좋아요 실패: $msg';
+  }
+
+  @override
   String commentLoginRequired({required Object platform}) {
     return '댓글을 보내려면 $platform 계정에 로그인해야 합니다';
   }
@@ -788,6 +793,9 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
+  String get commentClosed => '이 동영상의 댓글창이 닫혀 있습니다.';
+
+  @override
   String commentTimeFormat({
     required Object day,
     required Object month,
@@ -798,6 +806,9 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get commentTitle => '댓글';
+
+  @override
+  String get commentTooFrequent => '댓글을 너무 자주 작성했습니다. 잠시 후 다시 시도하세요.';
 
   @override
   String get folderAdd => '추가';

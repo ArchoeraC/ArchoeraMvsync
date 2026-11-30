@@ -78,6 +78,21 @@ class _CommentDialogState extends ConsumerState<CommentDialog> {
   /// 正在回复的目标（[CommentPlatform.supportsReply] 时可用；null = 发表新楼层）。
   NeteaseComment? _replyTo;
 
+  /// 点赞的本地覆盖（乐观更新；键 = 评论 id）。
+  final Map<String, bool> _liked = {};
+
+  /// 正在提交点赞的评论 id（防重复点击）。
+  final Set<String> _liking = {};
+
+  /// 当前展示的点赞态 / 数量（服务端值 + 本地覆盖）。
+  bool _isLiked(NeteaseComment c) => _liked[c.id] ?? c.liked;
+
+  int _likeCount(NeteaseComment c) {
+    final liked = _isLiked(c);
+    if (liked == c.liked) return c.likedCount;
+    return c.likedCount + (liked ? 1 : -1);
+  }
+
   /// 输入框焦点（点「回复」后自动聚焦）。
   final FocusNode _inputFocus = FocusNode();
 

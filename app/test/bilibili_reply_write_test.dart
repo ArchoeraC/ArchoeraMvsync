@@ -1,0 +1,302 @@
+// ArchoeraMvsync UI
+// Copyright (C) 2026 Archoera && BetaStudio2
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+/// Bilibili 评论写协议层：表单字段 / 鉴权门槛 / 业务码 / 读取解析（固定夹具）。
+library;
+
+import 'package:flutter_test/flutter_test.dart';
+
+import 'package:archoera_mvsync/apis/bilibili/core/request.dart';
+import 'package:archoera_mvsync/apis/bilibili/modules/reply.dart';
+import 'package:archoera_mvsync/apis/bilibili/modules/reply_write.dart';
+import 'package:archoera_mvsync/widgets/dialogs/comment_platform.dart';
+
+/// 不发网络请求的请求层替身：记录路径与表单字段，按需返回固定响应。
+class _FakeRequest extends BilibiliRequest {
+  _FakeRequest({
+    this.loggedIn = true,
+    this.response = const {'code': 0, 'data': <String, dynamic>{}},
+  });
+
+  final bool loggedIn;
+  Map<String, dynamic> response;
+  final List<({String path, Map<String, String> fields})> posts = [];
+  final List<({String path, Map<String, String> params, bool signed})> gets =
+      [];
+
+  @override
+  bool get canComment => loggedIn;
+
+  @override
+  String? get csrf => loggedIn ? 'csrf-token' : null;
+
+  @override
+  Future<Map<String, dynamic>> postForm(
+    String path, {
+    Map<String, String> fields = const {},
+  }) async {
+    posts.add((path: path, fields: fields));
+    return response;
+  }
+
+  @override
+  Future<Map<String, dynamic>> getJson(
+    String path, {
+    Map<String, String> params = const {},
+    bool signed = false,
+    bool passport = false,
+  }) async {
+    gets.add((path: path, params: params, signed: signed));
+    return response;
+  }
+}
+
+/// 一条可复用的评论原始条目（顶层 / 楼内共用）。
+Map<String, dynamic> _row(
+  int rpid, {
+  String uname = 'up主',
+  int mid = 42,
+  int like = 3,
+  int action = 0,
+  int? root,
+  int? parent,
+  List<Map<String, dynamic>> replies = const [],
+}) => {
+  'rpid': rpid,
+  'ctime': 1700000000,
+  'like': like,
+  'action': action,
+  'rcount': replies.length,
+  'root': root,
+  'parent': parent,
+  'member': {
+    'mid': mid,
+    'uname': uname,
+    'avatar': '//i0.hdslb.com/avatar.jpg',
+  },
+  'content': {'message': '好听 &amp; 循环中'},
+  'reply_control': {'location': 'IP属地：浙江'},
+  'replies': replies,
+};
+
+void main() {
+  group('Bilibili 评论写：发表 / 回复', () {
+    test('根评论：表单字段齐全并返回 rpid', () async {
+      final request = _FakeRequest(
+        response: const {
+          'code': 0,
+          'data': {'rpid': 1001},
+        },
+      );
+
+      final rpid = await bilibiliSendReply(
+        request,
+        aid: '778899',
+        message: ' 第一条评论 ',
+      );
+
+      expect(rpid, '1001');
+      final call = request.posts.single;
+      expect(call.path, '/x/v2/reply/add');
+      expect(call.fields['type'], '1');
+      expect(call.fields['oid'], '778899');
+      expect(call.fields['message'], '第一条评论');
+      expect(call.fields['root'], '0');
+      expect(call.fields['parent'], '0');
+      expect(call.fields['plat'], '1');
+      expect(call.fields['csrf'], 'csrf-token');
+    });
+
+    test('楼中楼回复：root / parent 原样提交', () async {
+      final request = _FakeRequest();
+
+      await bilibiliSendReply(
+        request,
+        aid: '1',
+        message: '回复',
+        root: '900',
+        parent: '901',
+      );
+
+      expect(request.posts.single.fields['root'], '900');
+      expect(request.posts.single.fields['parent'], '901');
+    });
+
+    test('非法 aid / 空内容 / 超长内容在本地拒绝，不发请求', () async {
+      final request = _FakeRequest();
+
+      await expectLater(
+        bilibiliSendReply(request, aid: '0', message: 'hi'),
+        throwsA(
+          isA<BilibiliApiException>().having(
+            (e) => e.kind,
+            'kind',
+            BilibiliErrorKind.invalidRequest,
+          ),
+        ),
+      );
+      await expectLater(
+        bilibiliSendReply(request, aid: '1', message: '   '),
+        throwsA(isA<BilibiliApiException>()),
+      );
+      await expectLater(
+        bilibiliSendReply(
+          request,
+          aid: '1',
+          message: 'a' * (kBilibiliCommentMaxLength + 1),
+        ),
+        throwsA(
+          isA<BilibiliApiException>().having(
+            (e) => e.kind,
+            'kind',
+            BilibiliErrorKind.invalidRequest,
+          ),
+        ),
+      );
+      expect(request.posts, isEmpty);
+    });
+
+    test('非法 root / parent 在本地拒绝，不发请求', () async {
+      final request = _FakeRequest();
+
+      await expectLater(
+        bilibiliSendReply(request, aid: '1', message: 'hi', root: 'x'),
+        throwsA(
+          isA<BilibiliApiException>().having(
+            (e) => e.kind,
+            'kind',
+            BilibiliErrorKind.invalidRequest,
+          ),
+        ),
+      );
+      expect(request.posts, isEmpty);
+    });
+
+    test('未登录（无 bili_jct）抛 authRequired，不发请求', () async {
+      final request = _FakeRequest(loggedIn: false);
+
+      await expectLater(
+        bilibiliSendReply(request, aid: '1', message: 'hi'),
+        throwsA(
+          isA<BilibiliApiException>().having(
+            (e) => e.kind,
+            'kind',
+            BilibiliErrorKind.authRequired,
+          ),
+        ),
+      );
+      expect(request.posts, isEmpty);
+    });
+
+    test('业务码原样抛出（评论区关闭 = 12002）', () async {
+      final request = _FakeRequest(
+        response: const {'code': 12002, 'message': '评论区已关闭'},
+      );
+
+      await expectLater(
+        bilibiliSendReply(request, aid: '1', message: 'hi'),
+        throwsA(
+          isA<BilibiliApiException>()
+              .having((e) => e.code, 'code', 12002)
+              .having((e) => e.message, 'message', '评论区已关闭'),
+        ),
+      );
+    });
+  });
+
+  group('Bilibili 评论写：点赞 / 删除', () {
+    test('点赞与取消只差 action 字段', () async {
+      final request = _FakeRequest();
+
+      await bilibiliSetReplyLiked(request, aid: '5', rpid: '6', liked: true);
+      await bilibiliSetReplyLiked(request, aid: '5', rpid: '6', liked: false);
+
+      expect(request.posts.length, 2);
+      expect(request.posts.first.path, '/x/v2/reply/action');
+      expect(request.posts.first.fields['action'], '1');
+      expect(request.posts[1].fields['action'], '0');
+      expect(request.posts.first.fields['rpid'], '6');
+      expect(request.posts.first.fields['csrf'], 'csrf-token');
+    });
+
+    test('删除走 /x/v2/reply/del', () async {
+      final request = _FakeRequest();
+
+      await bilibiliDeleteReply(request, aid: '5', rpid: '6');
+
+      final call = request.posts.single;
+      expect(call.path, '/x/v2/reply/del');
+      expect(call.fields, {
+        'type': '1',
+        'oid': '5',
+        'rpid': '6',
+        'csrf': 'csrf-token',
+      });
+    });
+  });
+
+  group('Bilibili 评论读取：点赞态与楼内定位', () {
+    test('解析 action / root / parent / mid 与嵌套回复', () async {
+      final request = _FakeRequest(
+        response: {
+          'code': 0,
+          'data': {
+            'top_replies': [
+              _row(
+                900,
+                action: 1,
+                replies: [
+                  _row(901, uname: '观众', root: 900, parent: 900, action: 1),
+                ],
+              ),
+            ],
+            'replies': [
+              _row(910, like: 0),
+            ],
+            'cursor': {'is_end': false, 'all_count': 30, 'next': 20},
+          },
+        },
+      );
+
+      final page = await bilibiliVideoComments(
+        request,
+        aid: '778899',
+        hot: true,
+      );
+
+      expect(request.gets.single.path, '/x/v2/reply/wbi/main');
+      expect(request.gets.single.signed, isTrue);
+      expect(request.gets.single.params['mode'], '3');
+      expect(page.list.length, 2);
+      expect(page.next, 20);
+      expect(page.total, 30);
+
+      final top = page.list.first;
+      expect(top.id, '900');
+      expect(top.liked, isTrue);
+      expect(top.likedCount, 3);
+      expect(top.userId, '42');
+      expect(top.rootId, isNull);
+      expect(top.replies.single.rootId, '900');
+      expect(top.replies.single.parentId, '900');
+      expect(top.replies.single.liked, isTrue);
+      expect(top.text, '好听 & 循环中');
+      expect(top.location, '浙江');
+    });
+  });
+
+  group('Bilibili 评论适配器能力位', () {
+    test('读写 + 点赞 + 删除 + 展开楼中楼全部开启，热/最新可用', () {
+      final platform = commentPlatformFor('bilibili');
+
+      expect(platform.source, 'bilibili');
+      expect(platform.supportsHot, isTrue);
+      expect(platform.supportsSend, isTrue);
+      expect(platform.supportsReply, isTrue);
+      expect(platform.supportsDelete, isTrue);
+      expect(platform.supportsLike, isTrue);
+      expect(platform.expandsReplies, isTrue);
+    });
+  });
+}

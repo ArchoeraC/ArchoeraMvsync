@@ -86,12 +86,28 @@ class BilibiliComment {
     this.likedCount = 0,
     this.replyTotal = 0,
     this.replies = const [],
+    this.userId,
+    this.liked = false,
+    this.rootId,
+    this.parentId,
   });
 
   final String id;
   final String userName;
   final String? avatar;
   final String text;
+
+  /// 发评人 mid（用于判断「能否删除」）。
+  final String? userId;
+
+  /// 当前登录账号是否已点赞（`action == 1`）。
+  final bool liked;
+
+  /// 楼内回复所属根评论 id（顶层评论为 null）。
+  final String? rootId;
+
+  /// 楼内回复的直接父评论 id（顶层评论为 null）。
+  final String? parentId;
 
   /// IP 属地（已去掉「IP属地：」前缀）。
   final String? location;

@@ -105,11 +105,15 @@ extension _CommentDialogView on _CommentDialogState {
             ),
           );
         }
+        final item = list[index];
         return _CommentTile(
-          comment: list[index],
+          comment: item,
           // 能力由适配器声明：不具备的平台传 null → 通用模板自动隐藏入口。
           onReply: _platform.supportsReply ? _startReply : null,
           onDelete: _platform.supportsDelete ? _deleteComment : null,
+          onLike: _platform.supportsLike ? _toggleLike : null,
+          isLiked: _isLiked,
+          likeCountOf: _likeCount,
           renderReplies: _platform.expandsReplies,
         );
       },
@@ -320,6 +324,9 @@ class _CommentTile extends StatelessWidget {
     required this.comment,
     this.onReply,
     this.onDelete,
+    this.onLike,
+    this.isLiked,
+    this.likeCountOf,
     this.renderReplies = false,
   });
 
@@ -330,6 +337,15 @@ class _CommentTile extends StatelessWidget {
 
   /// 删除回调；null = 隐藏删除入口；单个条目还须 [NeteaseComment.canDelete]。
   final void Function(NeteaseComment)? onDelete;
+
+  /// 点赞回调；null = 只读展示点赞数（不具备点赞能力的平台）。
+  final void Function(NeteaseComment)? onLike;
+
+  /// 当前账号是否已点赞（服务端值 + 本地乐观更新）。
+  final bool Function(NeteaseComment)? isLiked;
+
+  /// 展示用点赞数（含本地乐观更新）。
+  final int Function(NeteaseComment)? likeCountOf;
 
   /// true = 展开全部楼内回复并带操作；false = 只展示第一条引用（旧样式）。
   final bool renderReplies;
@@ -365,24 +381,13 @@ class _CommentTile extends StatelessWidget {
                         ),
                       ),
                     ),
-                    if (comment.likedCount > 0)
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            EtaIcons.thumbUpOutline,
-                            size: 13,
-                            color: scheme.onSurfaceVariant,
-                          ),
-                          const SizedBox(width: 3),
-                          Text(
-                            '${comment.likedCount}',
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: scheme.onSurfaceVariant,
-                            ),
-                          ),
-                        ],
-                      ),
+                    _LikeButton(
+                      count: likeCountOf?.call(comment) ?? comment.likedCount,
+                      liked: isLiked?.call(comment) ?? comment.liked,
+                      onTap: onLike == null ? null : () => onLike!(comment),
+                      scheme: scheme,
+                      theme: theme,
+                    ),
                     _TileActions(
                       l10n: l10n,
                       scheme: scheme,
@@ -418,6 +423,9 @@ class _CommentTile extends StatelessWidget {
                           reply: r,
                           onReply: onReply,
                           onDelete: onDelete,
+                          onLike: onLike,
+                          isLiked: isLiked,
+                          likeCountOf: likeCountOf,
                         ),
                     ],
                   )
@@ -453,11 +461,21 @@ class _CommentTile extends StatelessWidget {
 
 /// 楼内回复条目（展开样式；含回复 / 删除入口）。
 class _ReplyTile extends StatelessWidget {
-  const _ReplyTile({required this.reply, this.onReply, this.onDelete});
+  const _ReplyTile({
+    required this.reply,
+    this.onReply,
+    this.onDelete,
+    this.onLike,
+    this.isLiked,
+    this.likeCountOf,
+  });
 
   final NeteaseComment reply;
   final void Function(NeteaseComment)? onReply;
   final void Function(NeteaseComment)? onDelete;
+  final void Function(NeteaseComment)? onLike;
+  final bool Function(NeteaseComment)? isLiked;
+  final int Function(NeteaseComment)? likeCountOf;
 
   @override
   Widget build(BuildContext context) {
@@ -502,6 +520,13 @@ class _ReplyTile extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
+              _LikeButton(
+                count: likeCountOf?.call(reply) ?? reply.likedCount,
+                liked: isLiked?.call(reply) ?? reply.liked,
+                onTap: onLike == null ? null : () => onLike!(reply),
+                scheme: scheme,
+                theme: theme,
+              ),
               _TileActions(
                 l10n: l10n,
                 scheme: scheme,
@@ -535,6 +560,49 @@ class _ReplyTile extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// 点赞按钮：`onTap` 为 null 时只会读展示计数（计数为 0 则不渲染）。
+class _LikeButton extends StatelessWidget {
+  const _LikeButton({
+    required this.count,
+    required this.liked,
+    required this.theme,
+    required this.scheme,
+    this.onTap,
+  });
+
+  final int count;
+  final bool liked;
+  final ThemeData theme;
+  final ColorScheme scheme;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    if (onTap == null && count <= 0) return const SizedBox.shrink();
+    final color = liked ? scheme.primary : scheme.onSurfaceVariant;
+    final content = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(EtaIcons.thumbUpOutline, size: 13, color: color),
+        const SizedBox(width: 3),
+        Text(
+          '$count',
+          style: theme.textTheme.bodySmall?.copyWith(color: color),
+        ),
+      ],
+    );
+    if (onTap == null) return content;
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(6),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+        child: content,
       ),
     );
   }

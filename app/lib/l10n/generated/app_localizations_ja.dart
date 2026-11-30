@@ -743,6 +743,11 @@ class AppLocalizationsJa extends AppLocalizations {
   String get commentLatest => '最新';
 
   @override
+  String commentLikeFailed({required Object msg}) {
+    return 'いいねに失敗しました：$msg';
+  }
+
+  @override
   String commentLoginRequired({required Object platform}) {
     return 'コメントするには$platformアカウントにログインしてください';
   }
@@ -788,6 +793,9 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String get commentClosed => 'この動画のコメント欄は閉じられています。';
+
+  @override
   String commentTimeFormat({
     required Object day,
     required Object month,
@@ -798,6 +806,9 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get commentTitle => 'コメント';
+
+  @override
+  String get commentTooFrequent => 'コメントが多すぎます。しばらくしてから再試行してください。';
 
   @override
   String get folderAdd => '追加';

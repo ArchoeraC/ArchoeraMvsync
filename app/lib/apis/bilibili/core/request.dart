@@ -72,6 +72,16 @@ class BilibiliRequest {
     return (cookies['SESSDATA']?.isNotEmpty ?? false);
   }
 
+  /// 评论写是否可用：B 站要求 `SESSDATA`（会话）+ `bili_jct`（CSRF）。
+  bool get canComment {
+    final cookies = _cookieMap();
+    return (cookies['SESSDATA']?.isNotEmpty ?? false) &&
+        (cookies['bili_jct']?.isNotEmpty ?? false);
+  }
+
+  /// CSRF token（`bili_jct`）；写接口作为表单字段提交。
+  String? get csrf => _cookieMap()['bili_jct'];
+
   String? get cookieHeader {
     final cookies = _cookieMap();
     if (cookies.isEmpty) return null;
@@ -108,7 +118,20 @@ class BilibiliRequest {
     return _sendJson(uri, post: true);
   }
 
-  Future<Map<String, dynamic>> _sendJson(Uri uri, {required bool post}) async {
+  /// POST 官方接口：参数走表单 body（评论写接口要求 `csrf` 等在 body 里）。
+  Future<Map<String, dynamic>> postForm(
+    String path, {
+    Map<String, String> fields = const {},
+  }) {
+    final uri = Uri.parse('$kBilibiliApiBase$path');
+    return _sendJson(uri, post: true, formBody: _encodeQuery(fields));
+  }
+
+  Future<Map<String, dynamic>> _sendJson(
+    Uri uri, {
+    required bool post,
+    String? formBody,
+  }) async {
     try {
       final request = post
           ? await _client.postUrl(uri)
@@ -119,6 +142,15 @@ class BilibiliRequest {
       request.headers.set(HttpHeaders.acceptHeader, 'application/json');
       final cookie = cookieHeader;
       if (cookie != null) request.headers.set(HttpHeaders.cookieHeader, cookie);
+      if (formBody != null) {
+        request.headers.set(
+          HttpHeaders.contentTypeHeader,
+          'application/x-www-form-urlencoded; charset=utf-8',
+        );
+        final payload = utf8.encode(formBody);
+        request.contentLength = payload.length;
+        request.add(payload);
+      }
 
       final response = await request.close().timeout(_requestTimeout);
       _mergeSetCookies(response);

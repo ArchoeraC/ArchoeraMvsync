@@ -20,6 +20,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../l10n/generated/app_localizations.dart';
 import '../../l10n/l10n.dart';
+import '../../apis/bilibili/core/request.dart' show BilibiliApiException;
 import '../../apis/bilibili/core/types.dart' show BilibiliComment;
 import '../../services/kugou/kugou_api.dart';
 import '../../services/netease/comment.dart';
@@ -27,6 +28,7 @@ import '../../services/netease/netease_api.dart';
 import '../../services/netease/track.dart';
 import '../../stores/providers.dart';
 import '../common/toast.dart';
+import 'bilibili_login_dialog.dart';
 import 'netease_login_dialog.dart';
 import 'qqmusic_login_dialog.dart';
 
@@ -60,6 +62,9 @@ abstract class CommentPlatform {
   /// 是否支持删除。
   bool get supportsDelete => false;
 
+  /// 是否支持点赞 / 取消点赞。
+  bool get supportsLike => false;
+
   /// 是否把楼内回复展开为独立条目并带操作。false = 只展示第一条引用。
   bool get expandsReplies => false;
 
@@ -88,7 +93,19 @@ abstract class CommentPlatform {
   }) async => false;
 
   /// 删除（仅 [supportsDelete]）。
-  Future<void> delete(WidgetRef ref, String commentId) async {}
+  Future<void> delete(
+    WidgetRef ref,
+    String targetId,
+    String commentId,
+  ) async {}
+
+  /// 点赞 / 取消点赞（仅 [supportsLike]）；失败由适配器抛出可展示异常。
+  Future<void> like(
+    WidgetRef ref,
+    String targetId,
+    String commentId, {
+    required bool liked,
+  }) async {}
 }
 
 /// 按 `Track.source` 取适配器；未注册源回退 NT（历史行为：异源走 NT 云搜索匹配）。
@@ -260,8 +277,12 @@ class _QqCommentPlatform extends CommentPlatform {
 
 // ── Bilibili ───────────────────────────────────────────────────────────
 
-/// B 站评论 → 通用展示模型。
-NeteaseComment _biliToTile(BilibiliComment c) => NeteaseComment(
+/// B 站评论 → 通用展示模型（[selfMid] 用于判定「自己的评论可删除」）。
+NeteaseComment _biliToTile(
+  BilibiliComment c, {
+  String? selfMid,
+  Map<String, String>? names,
+}) => NeteaseComment(
   id: c.id,
   userName: c.userName,
   avatar: c.avatar,
@@ -270,7 +291,13 @@ NeteaseComment _biliToTile(BilibiliComment c) => NeteaseComment(
   likedCount: c.likedCount,
   replyTotal: c.replyTotal,
   time: c.timeMs,
-  reply: c.replies.map(_biliToTile).toList(),
+  userId: c.userId,
+  liked: c.liked,
+  canDelete: selfMid != null && c.userId == selfMid,
+  replyToName: names?[c.parentId],
+  reply: [
+    for (final r in c.replies) _biliToTile(r, selfMid: selfMid, names: names),
+  ],
 );
 
 class _BilibiliCommentPlatform extends CommentPlatform {
@@ -284,8 +311,31 @@ class _BilibiliCommentPlatform extends CommentPlatform {
   @override
   bool get supportsHot => true;
 
+  /// 写操作需要网页登录态（SESSDATA + bili_jct）。
+  @override
+  bool get supportsSend => true;
+
+  @override
+  bool get supportsReply => true;
+
+  @override
+  bool get supportsDelete => true;
+
+  @override
+  bool get supportsLike => true;
+
+  /// BL 的 `replies` 是真实楼内评论（带 rpid），展开后才能继续回复 / 点赞。
+  @override
+  bool get expandsReplies => true;
+
   /// 评论接口是游标分页：缓存每页返回的 next 供下一页使用。
   final Map<String, int> _nextCursor = {};
+
+  /// 评论 id → 根评论 id：楼中楼回复必须带 root，否则会挂到错误楼层。
+  final Map<String, String> _replyRoots = {};
+
+  /// [_replyRoots] 所属的视频（切视频时清掉，避免跨视频无限增长）。
+  String? _replyRootTarget;
 
   static String _key(String targetId, bool hot) =>
       '$targetId:${hot ? 'hot' : 'latest'}';
@@ -306,6 +356,10 @@ class _BilibiliCommentPlatform extends CommentPlatform {
   }) async {
     final key = _key(targetId, hot);
     if (page <= 1) _nextCursor.remove(key);
+    if (page <= 1 && _replyRootTarget != targetId) {
+      _replyRoots.clear();
+      _replyRootTarget = targetId;
+    }
     final next = page <= 1 ? 0 : _nextCursor[key];
     if (next == null) {
       return NeteaseCommentPage(
@@ -315,20 +369,81 @@ class _BilibiliCommentPlatform extends CommentPlatform {
         limit: 20,
       );
     }
-    final result = await ref
-        .read(bilibiliApiProvider)
-        .videoComments(targetId, hot: hot, next: next);
+    final api = ref.read(bilibiliApiProvider);
+    final result = await api.videoComments(targetId, hot: hot, next: next);
     final cursor = result.next;
     if (cursor == null) {
       _nextCursor.remove(key);
     } else {
       _nextCursor[key] = cursor;
     }
+    // 记住「评论 id → 根评论 id」与昵称，供回复引用与楼中楼定位使用。
+    final names = <String, String>{};
+    void remember(BilibiliComment c, String? root) {
+      names[c.id] = c.userName;
+      if (root != null) _replyRoots[c.id] = c.rootId ?? root;
+      for (final reply in c.replies) {
+        remember(reply, root ?? c.id);
+      }
+    }
+
+    for (final c in result.list) {
+      remember(c, null);
+    }
+    final selfMid = api.profile?.mid;
     return NeteaseCommentPage(
-      list: [for (final c in result.list) _biliToTile(c)],
+      list: [
+        for (final c in result.list)
+          _biliToTile(c, selfMid: selfMid, names: names),
+      ],
       total: result.total,
       page: page,
       limit: 20,
     );
   }
+
+  @override
+  Future<bool> send(
+    BuildContext context,
+    WidgetRef ref,
+    String targetId,
+    String content, {
+    String? parentId,
+  }) async {
+    final l10n = context.l10n;
+    final api = ref.read(bilibiliApiProvider);
+    if (!api.canComment) {
+      toast(l10n.commentLoginRequired(platform: l10n.brandBilibili));
+      await showBilibiliLoginDialog(context);
+      return false;
+    }
+    final parent = parentId;
+    final root = parent == null ? null : (_replyRoots[parent] ?? parent);
+    try {
+      await api.sendComment(targetId, content, root: root, parent: parent);
+      return true;
+    } on BilibiliApiException catch (e) {
+      final message = switch (e.code) {
+        12002 => l10n.commentClosed,
+        12051 => l10n.commentTooFrequent,
+        _ => null,
+      };
+      if (message != null) throw CommentOperationException(message);
+      rethrow;
+    }
+  }
+
+  @override
+  Future<void> delete(WidgetRef ref, String targetId, String commentId) =>
+      ref.read(bilibiliApiProvider).deleteComment(targetId, commentId);
+
+  @override
+  Future<void> like(
+    WidgetRef ref,
+    String targetId,
+    String commentId, {
+    required bool liked,
+  }) => ref
+      .read(bilibiliApiProvider)
+      .setCommentLiked(targetId, commentId, liked: liked);
 }

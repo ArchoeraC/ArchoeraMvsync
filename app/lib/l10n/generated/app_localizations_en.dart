@@ -757,6 +757,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get commentLatest => 'Latest';
 
   @override
+  String commentLikeFailed({required Object msg}) {
+    return 'Like failed: $msg';
+  }
+
+  @override
   String commentLoginRequired({required Object platform}) {
     return 'Log in to your $platform account to comment';
   }
@@ -802,6 +807,9 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get commentClosed => 'Comments are closed for this video.';
+
+  @override
   String commentTimeFormat({
     required Object day,
     required Object month,
@@ -812,6 +820,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get commentTitle => 'Comments';
+
+  @override
+  String get commentTooFrequent =>
+      'You\'re commenting too often. Try again later.';
 
   @override
   String get folderAdd => 'Add';

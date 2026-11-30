@@ -8,8 +8,12 @@
 > 仍待评审。收藏能力拆分（`supportsLiked/supportsFavorites` +
 > `FavoritesOnlyCollectionPlatform`）与 BL 收藏适配器（仅收藏夹）已落地。
 >
+> **落地进度（2026-11-30）**：P1 评论写（发表 / 楼中楼回复 / 点赞 / 删除）已接入，
+> 见 §4「P1 评论写」。
+>
 > 参照仓库：`/home/betastudio2/文档/SPlayer-Next/NeriPlayer-Desktop`
-> （`cwuom/NeriPlayer-Desktop` @ `1f97afd`，**GPL-3.0**）。
+> （`cwuom/NeriPlayer-Desktop` @ `47e0310`，**GPL-3.0**；只借鉴协议事实，
+> 独立 Dart 实现，未复制源码）。
 >
 > **第二版结论**：BL 是「视频音频源」，不是完整音乐平台。资料库（发现/收藏/历史）、
 > 歌词源、评论写、MP4 回退在**历史提交里就是有意去掉的**，不因参照仓库而重新引入。
@@ -48,6 +52,7 @@
 | 不参与聚合搜索 | `source_platform.dart:1147` 注释：视频搜索混入歌曲聚合会污染结果，只在显式选择时用 |
 | 无封面搜索（专辑/歌手/歌单） | `supportsCoverSearch => false` |
 | 评论**只读** | `modules/reply.dart` 头注释「只读」；`bilibili_api.dart`「评论（只读）」；`comment_platform.dart` 的 BL 适配器不覆写 `supportsSend/Reply/Delete` |
+| 评论**读写**（2026-11-30 起） | 读仍公开免登录；写走 `modules/reply_write.dart`，要求 `SESSDATA` + `bili_jct`；适配器已覆写 `supportsSend/Reply/Delete/Like`（见 §4「P1 评论写」） |
 | **没有专属歌词源** | `lyrics_engine.dart:31` 注释：「没有专属歌词源的在线平台（如 B 站视频）按用户来源顺序用其它平台补全」 |
 | 长视频不缓存、引擎直连流式 | `source_platform.dart:1177` `streamDirectOnly => true` 注释「不整首拉入内存 / 不后台缓存整片」 |
 | **只收 DASH 音频，`durl`/视频流从不读取** | `modules/playurl.dart` 文件头：「播放器只接收音频 URL……即使响应里同时包含视频流也不会进入选集、播放或下载链路」 |
@@ -70,7 +75,7 @@
 | UP 主搜索 / 空间 / 合集 | **不移植** | 资料库与歌手页在 `4d1b0a93` 已移除；UP 主页是同一类内容浏览 |
 | 收藏夹列表 / 内容分页 | **已接入（仅「收藏」页）** | 维护者确认只作为 BL 资料库的收藏界面恢复，不接「我喜欢」；见下方 P1 落地记录 |
 | CC 字幕 → 歌词 | **不移植** | 歌词设计是无专属源的平台走其它平台匹配；字幕不属于音乐歌词管线 |
-| 评论发表 / 点赞 / 楼中楼 | **暂不移植；可按需接入** | 当前 BL 评论为只读；维护者确认必要时可接入 |
+| 评论发表 / 点赞 / 楼中楼 | **已接入（2026-11-30）** | 维护者确认后接入，行为见 §4「P1 评论写」 |
 | 跳过区间 | **不移植** | 音乐源没有该概念；属视频播放体验 |
 | 跨源替代音源（网易云 → B 站） | **需产品决策** | 设计与 `autoFallback` 兼容，但会改变 NT/KG/QM 行为，且视频匹配有误判风险 |
 | 音质 badge 按实际返回 | **可选（P2）** | 对齐 KG/QM 的 `maxQualityProvider` 设计，但需额外一次 playurl |
@@ -143,6 +148,35 @@
 - 后续可做（未做）：文件夹信息实时刷新、收藏夹内视频分页的进度提示、
   视频失效条目的文案提示。
 
+### P1 评论写（发表 / 回复 / 点赞 / 删除）——已落地 2026-11-30
+
+- 协议层 `apis/bilibili/modules/reply_write.dart`：
+  - `POST /x/v2/reply/add`：根评论 `root=0&parent=0`；楼中楼 root = 根评论 rpid、
+    parent = 被回复评论 rpid；表单 `type=1 / oid / message / plat=1 / csrf`；
+  - `POST /x/v2/reply/action`（`action=1` 点赞 / `0` 取消）；
+  - `POST /x/v2/reply/del`（服务端鉴权，只能删自己的评论）；
+  - 三者都要求 `SESSDATA` + `bili_jct`（CSRF），本地先校验 aid / rpid 与 1000
+    字符上限，业务码仍由 `bilibiliData` 统一分类（-101 / 风控 / 限流）。
+- 传输层 `core/request.dart`：新增 `postForm`（表单 body，不经 query）与
+  `canComment` / `csrf`（沿用 Cookie 白名单，`bili_jct` 已在名单内）。
+- 门面 `BilibiliApi`：`canComment` / `sendComment` / `setCommentLiked` /
+  `deleteComment`。
+- 适配器 `_BilibiliCommentPlatform`：`supportsSend/Reply/Delete/Like` +
+  `expandsReplies`；
+  - 未登录先 toast 并弹 B 站扫码登录（与 NT / QM 的引导一致）；
+  - 读取时解析 `action`（已赞）、`root` / `parent`（楼内定位）、`member.mid`
+    （只有自己的评论显示删除）；
+  - `12002`（评论区关闭）、`12051`（频率限制）映射为本地化文案，其它业务消息
+    原样展示。
+- 通用弹窗：`CommentPlatform` 新增 `supportsLike` / `like`，`delete` 增加
+  `targetId`（写接口需要 aid）；点赞在弹窗内先乐观更新，失败回滚并 toast。
+- 新增 3 个 l10n 键（`commentClosed` / `commentLikeFailed` /
+  `commentTooFrequent`，9 份 ARB + `flutter gen-l10n`）。
+- 测试：`test/bilibili_reply_write_test.dart`（表单字段、鉴权门槛、业务码、
+  `action/root/parent` 解析、能力位），全部本地夹具、不联网。
+- 范围外：楼内回复仍只展示接口返回的前几条（不做「展开更多」分页）；点赞态
+  只在打开弹窗时读取，关闭后不缓存。
+
 ### P1（可选）搜索降噪
 
 - 现状：`modules/search.dart:11` 只有全站视频搜索，无排序/分区/去重。
@@ -190,4 +224,5 @@
 1. P0-3 匿名 `buvid` 引导是否接受（涉及新增网络请求）？
 2. 跨源替代音源（NT/KG/QM → BL）是否要做（需产品决策）？
 3. 搜索降噪（排序 / 去重 / 音乐区）是否纳入？
-4. 评论写（发表 / 回复 / 点赞）是否一并接入？
+4. 评论写（发表 / 回复 / 点赞）是否一并接入？——**已确认接入**
+   （2026-11-30，见 §4「P1 评论写」）。

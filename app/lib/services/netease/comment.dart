@@ -21,6 +21,7 @@ class NeteaseComment {
     this.reply = const [],
     this.canDelete = false,
     this.replyToName,
+    this.liked = false,
   });
 
   final String id;
@@ -49,6 +50,9 @@ class NeteaseComment {
 
   /// 被回复者昵称（楼内回复项）。
   final String? replyToName;
+
+  /// 当前账号是否已点赞（支持点赞的平台才有意义）。
+  final bool liked;
 }
 
 /// 歌曲评论分页。

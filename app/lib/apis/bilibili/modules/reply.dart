@@ -2,10 +2,12 @@
 // Copyright (C) 2026 Archoera && BetaStudio2
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-/// Bilibili 视频评论（只读，`/x/v2/reply/wbi/main`）。
+/// Bilibili 视频评论（只读部分，`/x/v2/reply/wbi/main`）。
 ///
 /// 公开可读，无需登录；WBI 签名 + 游标分页（`cursor.next`）。
 /// `mode=3` 热门 / `mode=2` 最新。评论区关闭时返回空页。
+///
+/// 发表 / 回复 / 点赞 / 删除见 `reply_write.dart`（需登录态 + CSRF）。
 library;
 
 import '../core/request.dart';
@@ -85,6 +87,9 @@ BilibiliComment? _parseComment(Map<String, dynamic> row) {
   final rawLocation = control is Map ? _cleanText(control['location']) : '';
   final location = rawLocation.replaceFirst(RegExp(r'^IP属地[：:]\s*'), '');
   final ctime = _asInt(row['ctime']);
+  final mid = member is Map ? _asInt(member['mid']) : null;
+  final root = _asInt(row['root']);
+  final parent = _asInt(row['parent']);
 
   final replies = <BilibiliComment>[];
   final rawReplies = row['replies'];
@@ -106,6 +111,10 @@ BilibiliComment? _parseComment(Map<String, dynamic> row) {
     likedCount: _asInt(row['like']) ?? 0,
     replyTotal: _asInt(row['rcount']) ?? replies.length,
     replies: replies,
+    userId: mid == null || mid <= 0 ? null : '$mid',
+    liked: _asInt(row['action']) == 1,
+    rootId: root == null || root <= 0 ? null : '$root',
+    parentId: parent == null || parent <= 0 ? null : '$parent',
   );
 }
 
