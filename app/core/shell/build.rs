@@ -48,7 +48,9 @@ fn main() {
         let Ok(json) = serde_json::from_str::<serde_json::Value>(&text) else {
             continue;
         };
-        let Some(obj) = json.as_object() else { continue };
+        let Some(obj) = json.as_object() else {
+            continue;
+        };
         for (key, value) in obj {
             if !key.starts_with("mcpShell") {
                 continue;

@@ -12,7 +12,10 @@ use serde_json::Value;
 impl Renderer {
     pub(super) fn styled_info(&mut self, map: &serde_json::Map<String, Value>) {
         const PAD: usize = 2;
-        let name = map.get("name").map(str_value).unwrap_or_else(|| "ArchoeraMvsync".into());
+        let name = map
+            .get("name")
+            .map(str_value)
+            .unwrap_or_else(|| "ArchoeraMvsync".into());
         let labels = [
             self.lbl("mcpShellLblVersion"),
             self.lbl("mcpShellLblPlatform"),
@@ -22,13 +25,13 @@ impl Renderer {
             self.lbl("mcpShellLblCaps"),
         ];
         let label_w = labels.iter().map(|l| display_width(l)).max().unwrap_or(0);
-        let target = std::cmp::max(
-            28,
-            std::cmp::min(self.columns.saturating_sub(2), 68),
-        ) - PAD * 2;
+        let target = std::cmp::max(28, std::cmp::min(self.columns.saturating_sub(2), 68)) - PAD * 2;
 
         let kv = |r: &Renderer, label: &str, value: &str| {
-            format!("{}  {value}", r.style.dim(&Renderer::fit_cell(label, label_w)))
+            format!(
+                "{}  {value}",
+                r.style.dim(&Renderer::fit_cell(label, label_w))
+            )
         };
 
         let mut body: Vec<String> = Vec::new();
@@ -47,7 +50,11 @@ impl Renderer {
                 } else {
                     self.lbl("mcpShellLblLoopback")
                 };
-                let value = format!("{}  {}", str_value(port), self.style.dim(&format!("({scope})")));
+                let value = format!(
+                    "{}  {}",
+                    str_value(port),
+                    self.style.dim(&format!("({scope})"))
+                );
                 body.push(kv(self, &labels[2], &value));
             }
             if let Some(p) = service.get("protocolVersion").filter(|v| !v.is_null()) {
@@ -87,7 +94,10 @@ impl Renderer {
         ];
         let label_w = labels.iter().map(|l| display_width(l)).max().unwrap_or(0);
         let kv = |r: &Renderer, label: &str, value: &str| {
-            format!("{}  {value}", r.style.dim(&Renderer::fit_cell(label, label_w)))
+            format!(
+                "{}  {value}",
+                r.style.dim(&Renderer::fit_cell(label, label_w))
+            )
         };
         let mut body: Vec<String> = Vec::new();
         if let Some(v) = map.get("tracks") {

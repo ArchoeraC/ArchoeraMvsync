@@ -168,7 +168,10 @@ mod tests {
         assert!(matches!(e.read_with(&mut next, &mut write), Outcome::Line(l) if l == "abc"));
         e.remember("abc");
         assert!(matches!(e.read_with(&mut next, &mut write), Outcome::Line(l) if l == "abXc"));
-        assert!(matches!(e.read_with(&mut next, &mut write), Outcome::Cancel));
+        assert!(matches!(
+            e.read_with(&mut next, &mut write),
+            Outcome::Cancel
+        ));
         assert!(matches!(e.read_with(&mut next, &mut write), Outcome::Eof));
     }
 

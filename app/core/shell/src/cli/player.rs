@@ -10,7 +10,11 @@ use serde_json::json;
 
 pub(super) fn cmd_seek(ctx: &Ctx, args: &[String]) -> i32 {
     match first_int(args) {
-        Some(ms) => ctx.send("POST", "/api/player/seek", Some(&json!({ "positionMs": ms }))),
+        Some(ms) => ctx.send(
+            "POST",
+            "/api/player/seek",
+            Some(&json!({ "positionMs": ms })),
+        ),
         None => usage_error(ctx, "seek"),
     }
 }

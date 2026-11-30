@@ -26,7 +26,11 @@ pub(super) fn download_state(status: &str) -> (&'static str, StateColor) {
         ("✓", StateColor::Green)
     } else if s.contains("download") || s.contains("active") || s.contains("running") {
         ("↓", StateColor::Cyan)
-    } else if s.contains("pause") || s.contains("wait") || s.contains("queue") || s.contains("pending") {
+    } else if s.contains("pause")
+        || s.contains("wait")
+        || s.contains("queue")
+        || s.contains("pending")
+    {
         ("◌", StateColor::Yellow)
     } else if s.contains("cancel") {
         ("⊗", StateColor::Dim)

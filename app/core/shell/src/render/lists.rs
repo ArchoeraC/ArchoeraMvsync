@@ -88,11 +88,7 @@ impl Renderer {
         }
     }
 
-    pub(super) fn plain_download_tasks(
-        &mut self,
-        list: &[Value],
-        total: Option<&Value>,
-    ) {
+    pub(super) fn plain_download_tasks(&mut self, list: &[Value], total: Option<&Value>) {
         if let Some(t) = total {
             let line = format!("# {}: {}", self.lbl("mcpShellLblTotal"), plain_value(t));
             self.w(&line);
@@ -184,11 +180,7 @@ impl Renderer {
         self.w(&line);
     }
 
-    pub(super) fn styled_queue_header(
-        &mut self,
-        map: &serde_json::Map<String, Value>,
-        len: usize,
-    ) {
+    pub(super) fn styled_queue_header(&mut self, map: &serde_json::Map<String, Value>, len: usize) {
         let (lbl_index, lbl_repeat, lbl_queue, lbl_on, lbl_off) = (
             self.lbl("mcpShellLblIndex"),
             self.lbl("mcpShellLblRepeat"),
@@ -213,13 +205,12 @@ impl Renderer {
     }
 
     pub(super) fn styled_liked_header(&mut self, map: &serde_json::Map<String, Value>) {
-        let (lbl_liked, lbl_total) = (
-            self.lbl("mcpShellLblLiked"),
-            self.lbl("mcpShellLblTotal"),
-        );
+        let (lbl_liked, lbl_total) = (self.lbl("mcpShellLblLiked"), self.lbl("mcpShellLblTotal"));
         let source = map.get("source").map(str_value).unwrap_or_default();
         let total = match map.get("total").filter(|v| !v.is_null()) {
-            Some(t) => self.style.dim(&format!("  ·  {lbl_total} {}", str_value(t))),
+            Some(t) => self
+                .style
+                .dim(&format!("  ·  {lbl_total} {}", str_value(t))),
             None => String::new(),
         };
         let line = format!(
@@ -250,8 +241,11 @@ impl Renderer {
                     "  {} {}  {}",
                     self.style.dim("──"),
                     self.style.red(&self.style.bold(&source)),
-                    self.style
-                        .red(&format!("{}: {}", self.lbl("mcpShellLblError"), str_value(err)))
+                    self.style.red(&format!(
+                        "{}: {}",
+                        self.lbl("mcpShellLblError"),
+                        str_value(err)
+                    ))
                 );
                 self.w(&line);
                 continue;
@@ -308,8 +302,11 @@ impl Renderer {
         if let Some(t) = total {
             let line = format!(
                 "  {}",
-                self.style
-                    .dim(&format!("{} {}", self.lbl("mcpShellLblTotal"), str_value(t)))
+                self.style.dim(&format!(
+                    "{} {}",
+                    self.lbl("mcpShellLblTotal"),
+                    str_value(t)
+                ))
             );
             self.w(&line);
         }
@@ -319,14 +316,16 @@ impl Renderer {
             return;
         }
 
-        let idx_w = std::cmp::max(2, rows.iter().map(|r| display_width(&r.index)).max().unwrap_or(1));
+        let idx_w = std::cmp::max(
+            2,
+            rows.iter()
+                .map(|r| display_width(&r.index))
+                .max()
+                .unwrap_or(1),
+        );
         let ref_w = col_width(rows.iter().map(|r| r.reference.as_str()), 1usize << 20, 3);
         let artist_w = col_width(rows.iter().map(|r| r.artist.as_str()), 26, 6);
-        let extra_w = col_width(
-            rows.iter().filter_map(|r| r.extra.as_deref()),
-            24,
-            0,
-        );
+        let extra_w = col_width(rows.iter().filter_map(|r| r.extra.as_deref()), 24, 0);
         let mut title_w = col_width(rows.iter().map(|r| r.title.as_str()), 48, 5);
         let mut shrunk_artist = artist_w;
         let mut shrunk_ref = ref_w;
@@ -358,7 +357,8 @@ impl Renderer {
                 break;
             }
         }
-        while extent(title_w, shrunk_artist, shrunk_ref, shrunk_extra) > available && shrunk_ref > 4 {
+        while extent(title_w, shrunk_artist, shrunk_ref, shrunk_extra) > available && shrunk_ref > 4
+        {
             shrunk_ref -= 1;
         }
         if extent(title_w, shrunk_artist, shrunk_ref, shrunk_extra) > available {
@@ -371,18 +371,39 @@ impl Renderer {
             self.lbl("mcpShellLblColRef"),
             self.lbl("mcpShellLblColWhen"),
         );
-        let mut header = format!("{}{}", " ".repeat(MARGIN), self.style.dim(&pad_index_w(&"#", idx_w)));
+        let mut header = format!(
+            "{}{}",
+            " ".repeat(MARGIN),
+            self.style.dim(&pad_index_w(&"#", idx_w))
+        );
         if title_w > 0 {
-            header.push_str(&format!("{}{}", " ".repeat(GAP), self.style.dim(&Renderer::fit_cell(&col_title, title_w))));
+            header.push_str(&format!(
+                "{}{}",
+                " ".repeat(GAP),
+                self.style.dim(&Renderer::fit_cell(&col_title, title_w))
+            ));
         }
         if shrunk_artist > 0 {
-            header.push_str(&format!("{}{}", " ".repeat(GAP), self.style.dim(&Renderer::fit_cell(&col_artist, shrunk_artist))));
+            header.push_str(&format!(
+                "{}{}",
+                " ".repeat(GAP),
+                self.style
+                    .dim(&Renderer::fit_cell(&col_artist, shrunk_artist))
+            ));
         }
         if shrunk_ref > 0 {
-            header.push_str(&format!("{}{}", " ".repeat(GAP), self.style.dim(&Renderer::fit_cell(&col_ref, shrunk_ref))));
+            header.push_str(&format!(
+                "{}{}",
+                " ".repeat(GAP),
+                self.style.dim(&Renderer::fit_cell(&col_ref, shrunk_ref))
+            ));
         }
         if shrunk_extra > 0 {
-            header.push_str(&format!("{}{}", " ".repeat(GAP), self.style.dim(&Renderer::fit_cell(&col_when, shrunk_extra))));
+            header.push_str(&format!(
+                "{}{}",
+                " ".repeat(GAP),
+                self.style.dim(&Renderer::fit_cell(&col_when, shrunk_extra))
+            ));
         }
         self.w(&header);
 
@@ -405,11 +426,19 @@ impl Renderer {
             }
             if shrunk_artist > 0 {
                 buf.push_str(&" ".repeat(GAP));
-                buf.push_str(&self.style.dim(&Renderer::fit_cell(&r.artist, shrunk_artist)));
+                buf.push_str(
+                    &self
+                        .style
+                        .dim(&Renderer::fit_cell(&r.artist, shrunk_artist)),
+                );
             }
             if shrunk_ref > 0 {
                 buf.push_str(&" ".repeat(GAP));
-                buf.push_str(&self.style.cyan(&Renderer::fit_cell(&r.reference, shrunk_ref)));
+                buf.push_str(
+                    &self
+                        .style
+                        .cyan(&Renderer::fit_cell(&r.reference, shrunk_ref)),
+                );
             }
             if shrunk_extra > 0 {
                 if let Some(x) = &r.extra {
@@ -421,16 +450,15 @@ impl Renderer {
         }
     }
 
-    pub(super) fn styled_download_tasks(
-        &mut self,
-        list: &[Value],
-        total: Option<&Value>,
-    ) {
+    pub(super) fn styled_download_tasks(&mut self, list: &[Value], total: Option<&Value>) {
         if let Some(t) = total {
             let line = format!(
                 "  {}",
-                self.style
-                    .dim(&format!("{} {}", self.lbl("mcpShellLblTotal"), str_value(t)))
+                self.style.dim(&format!(
+                    "{} {}",
+                    self.lbl("mcpShellLblTotal"),
+                    str_value(t)
+                ))
             );
             self.w(&line);
         }
@@ -443,7 +471,11 @@ impl Renderer {
             let Some(m) = item.as_object() else { continue };
             let status = m.get("status").map(str_value).unwrap_or_else(|| "-".into());
             let (icon, color) = download_state(&status);
-            let ratio = m.get("progress").and_then(Value::as_f64).unwrap_or(0.0).clamp(0.0, 1.0);
+            let ratio = m
+                .get("progress")
+                .and_then(Value::as_f64)
+                .unwrap_or(0.0)
+                .clamp(0.0, 1.0);
             let colored = |s: &str| match color {
                 StateColor::Green => self.style.green(s),
                 StateColor::Red => self.style.red(s),
@@ -463,7 +495,8 @@ impl Renderer {
                 colored(&pad_right(&status, 11)),
                 self.bar(ratio, 16),
                 self.style.dim(&pad_right(&pct, 6)),
-                self.style.bold(&m.get("title").map(str_value).unwrap_or_default()),
+                self.style
+                    .bold(&m.get("title").map(str_value).unwrap_or_default()),
             );
             if !artist.is_empty() {
                 line.push_str(&format!("  {}", self.style.dim(&artist)));
@@ -483,7 +516,11 @@ impl Renderer {
             let line = format!("  {}  {text}", self.style.dim(&time));
             self.w(&line);
             if let Some(t) = m.get("translation").filter(|v| !v.is_null()) {
-                let line = format!("{}{}", " ".repeat(9), self.style.dim(&self.style.italic(&str_value(t))));
+                let line = format!(
+                    "{}{}",
+                    " ".repeat(9),
+                    self.style.dim(&self.style.italic(&str_value(t)))
+                );
                 self.w(&line);
             }
         }
@@ -555,14 +592,24 @@ impl Renderer {
         if rows.is_empty() {
             return;
         }
-        let label_w = std::cmp::min(20, rows.iter().map(|r| display_width(&r.1)).max().unwrap_or(5));
-        let source_w = std::cmp::min(16, rows.iter().map(|r| display_width(&r.0)).max().unwrap_or(6));
+        let label_w = std::cmp::min(
+            20,
+            rows.iter().map(|r| display_width(&r.1)).max().unwrap_or(5),
+        );
+        let source_w = std::cmp::min(
+            16,
+            rows.iter().map(|r| display_width(&r.0)).max().unwrap_or(6),
+        );
         let (lbl_in, lbl_out) = (
             self.lbl("mcpShellLblLoggedIn"),
             self.lbl("mcpShellLblLoggedOut"),
         );
         for (source, label, logged) in &rows {
-            let dot = if *logged { self.style.green("●") } else { self.style.dim("○") };
+            let dot = if *logged {
+                self.style.green("●")
+            } else {
+                self.style.dim("○")
+            };
             let state = if *logged {
                 self.style.dim(&lbl_in)
             } else {

@@ -94,17 +94,29 @@ mod tests {
 
     #[test]
     fn exact_region_then_language_prefix() {
-        assert!(lookup_raw("zh_TW", "mcpShellHelpSearch").unwrap().contains("關鍵字"));
-        assert!(lookup_raw("zh_CN", "mcpShellHelpSearch").unwrap().contains("关键词"));
+        assert!(lookup_raw("zh_TW", "mcpShellHelpSearch")
+            .unwrap()
+            .contains("關鍵字"));
+        assert!(lookup_raw("zh_CN", "mcpShellHelpSearch")
+            .unwrap()
+            .contains("关键词"));
         // 未特化的地区回退到语言：zh_HK → app_zh（简体 base），与 Flutter 生成代码一致。
-        assert!(lookup_raw("zh_HK", "mcpShellHelpSearch").unwrap().contains("关键词"));
-        assert!(lookup_raw("de_AT", "mcpShellHelpSearch").unwrap().contains("archoerashell search"));
+        assert!(lookup_raw("zh_HK", "mcpShellHelpSearch")
+            .unwrap()
+            .contains("关键词"));
+        assert!(lookup_raw("de_AT", "mcpShellHelpSearch")
+            .unwrap()
+            .contains("archoerashell search"));
     }
 
     #[test]
     fn unsupported_language_falls_back_to_english() {
         // 与 Dart `_shellL10n` 一致：不支持语言回退 en，而非中文。
-        assert!(lookup_raw("ru", "mcpShellHelpSearch").unwrap().starts_with("Usage:"));
-        assert!(lookup_raw("xx_YY", "mcpShellHelpSearch").unwrap().starts_with("Usage:"));
+        assert!(lookup_raw("ru", "mcpShellHelpSearch")
+            .unwrap()
+            .starts_with("Usage:"));
+        assert!(lookup_raw("xx_YY", "mcpShellHelpSearch")
+            .unwrap()
+            .starts_with("Usage:"));
     }
 }

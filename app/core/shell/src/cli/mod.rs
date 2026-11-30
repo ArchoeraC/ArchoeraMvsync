@@ -132,7 +132,10 @@ impl Ctx {
 
 fn error_text(body: &Value) -> Option<String> {
     let err = body.get("error")?;
-    let code = err.get("code").map(value_str).unwrap_or_else(|| "error".into());
+    let code = err
+        .get("code")
+        .map(value_str)
+        .unwrap_or_else(|| "error".into());
     let message = err.get("message").map(value_str).unwrap_or_default();
     if message.is_empty() {
         Some(code)
@@ -404,8 +407,10 @@ fn dispatch(ctx: &Ctx, command: &str, args: &[String]) -> i32 {
         _ => {
             eprintln!(
                 "{}",
-                ctx.l10n
-                    .fmt("mcpShellErrUnknownCommand", &[("command", command.to_string())])
+                ctx.l10n.fmt(
+                    "mcpShellErrUnknownCommand",
+                    &[("command", command.to_string())]
+                )
             );
             eprintln!("{}", ctx.l10n.raw("mcpShellHint"));
             2
@@ -455,15 +460,16 @@ mod tests {
             strip_flags(&["x".into(), "-n".into(), "5".into(), "y".into()]),
             vec!["x", "y"]
         );
-        assert_eq!(
-            strip_flags(&["--offset=3".into(), "q".into()]),
-            vec!["q"]
-        );
+        assert_eq!(strip_flags(&["--offset=3".into(), "q".into()]), vec!["q"]);
     }
 
     #[test]
     fn flag_readers() {
-        let args = vec!["-n".to_string(), "10".to_string(), "--position=end".to_string()];
+        let args = vec![
+            "-n".to_string(),
+            "10".to_string(),
+            "--position=end".to_string(),
+        ];
         assert_eq!(flag_int(&args, &["-n", "--limit"], 20), 10);
         assert_eq!(flag_value(&args, &["--position"]).as_deref(), Some("end"));
     }

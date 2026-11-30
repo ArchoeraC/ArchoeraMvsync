@@ -18,10 +18,7 @@ impl Renderer {
             self.lbl("mcpShellLblTagPaused")
         });
         if let Some(track) = map.get("track").and_then(Value::as_object) {
-            let title = track
-                .get("title")
-                .map(str_value)
-                .unwrap_or_default();
+            let title = track.get("title").map(str_value).unwrap_or_default();
             let artists = artists(&Value::Object(track.clone()));
             let line = format!("{title} — {artists}");
             self.w(&line);
@@ -30,10 +27,8 @@ impl Renderer {
                 self.w(&line);
             }
         }
-        let (lbl_volume, lbl_repeat) = (
-            self.lbl("mcpShellLblVolume"),
-            self.lbl("mcpShellLblRepeat"),
-        );
+        let (lbl_volume, lbl_repeat) =
+            (self.lbl("mcpShellLblVolume"), self.lbl("mcpShellLblRepeat"));
         let pos = format_ms(map.get("positionMs"));
         let dur = format_ms(map.get("durationMs"));
         let mut parts = vec![format!("{pos} / {dur}")];
@@ -52,7 +47,10 @@ impl Renderer {
 
     pub(super) fn styled_status(&mut self, map: &serde_json::Map<String, Value>) {
         let playing = map.get("playing").and_then(Value::as_bool).unwrap_or(false);
-        let buffering = map.get("buffering").and_then(Value::as_bool).unwrap_or(false);
+        let buffering = map
+            .get("buffering")
+            .and_then(Value::as_bool)
+            .unwrap_or(false);
         let track = map.get("track").and_then(Value::as_object);
         let title = track
             .and_then(|t| t.get("title"))
@@ -116,10 +114,7 @@ impl Renderer {
         let time = format!("{pos} / {dur}");
 
         let title_text = if title.is_empty() { "—" } else { &title };
-        let mut head: Vec<String> = vec![format!(
-            "{accent}  {}",
-            self.style.bold(title_text)
-        )];
+        let mut head: Vec<String> = vec![format!("{accent}  {}", self.style.bold(title_text))];
         if !artists.is_empty() {
             head.push(format!("   {}", self.style.dim(&artists)));
         }
@@ -156,11 +151,7 @@ impl Renderer {
             body.push(meta_line);
         }
 
-        let title_line = format!(
-            "{} {}",
-            self.style.cyan("♪"),
-            self.style.bold(&state_word)
-        );
+        let title_line = format!("{} {}", self.style.cyan("♪"), self.style.bold(&state_word));
         self.panel(&title_line, &body, PAD, Some(need));
     }
 }

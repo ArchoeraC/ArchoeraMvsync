@@ -13,7 +13,11 @@ impl Renderer {
         let reference = map.get("ref").filter(|v| !v.is_null());
         if let Some(liked) = map.get("liked").and_then(Value::as_bool) {
             if map.get("ok").and_then(Value::as_bool) != Some(true) {
-                let mark = if liked { self.style.red("♥") } else { self.style.dim("♡") };
+                let mark = if liked {
+                    self.style.red("♥")
+                } else {
+                    self.style.dim("♡")
+                };
                 let state = if liked {
                     self.lbl("mcpShellLblLiked")
                 } else {
@@ -41,7 +45,11 @@ impl Renderer {
         }
         if map.get("mode").map(str_value).as_deref() == Some("duration") {
             if let Some(m) = map.get("minutes").and_then(Value::as_i64) {
-                let line = format!("  {}  {}  {m}m", self.style.green("✓"), self.style.dim(&lbl_sleep));
+                let line = format!(
+                    "  {}  {}  {m}m",
+                    self.style.green("✓"),
+                    self.style.dim(&lbl_sleep)
+                );
                 self.w(&line);
                 return;
             }

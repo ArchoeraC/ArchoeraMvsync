@@ -59,7 +59,11 @@ pub(super) fn shell_split(line: &str) -> Vec<String> {
 }
 
 /// 选项取值：支持 `--opt value` 与 `--opt=value`，返回 (值, 消耗 token 数)。
-pub(super) fn option_value(tokens: &[String], index: usize, _name: &str) -> Option<(String, usize)> {
+pub(super) fn option_value(
+    tokens: &[String],
+    index: usize,
+    _name: &str,
+) -> Option<(String, usize)> {
     let token = &tokens[index];
     if let Some(eq) = token.find('=') {
         return Some((token[eq + 1..].to_string(), 1));

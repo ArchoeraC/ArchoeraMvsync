@@ -70,8 +70,8 @@ pub fn request(
         .next()
         .ok_or_else(|| RequestError::Connect("无法解析主机".to_string()))?;
 
-    let stream = TcpStream::connect_timeout(&addr, Duration::from_secs(5))
-        .map_err(|e| map_io(&e))?;
+    let stream =
+        TcpStream::connect_timeout(&addr, Duration::from_secs(5)).map_err(|e| map_io(&e))?;
     let _ = stream.set_read_timeout(Some(Duration::from_secs(20)));
     let _ = stream.set_write_timeout(Some(Duration::from_secs(20)));
 
@@ -91,9 +91,7 @@ pub fn request(
     req.push_str("\r\n");
 
     let mut stream = stream;
-    stream
-        .write_all(req.as_bytes())
-        .map_err(|e| map_io(&e))?;
+    stream.write_all(req.as_bytes()).map_err(|e| map_io(&e))?;
     if let Some(p) = &payload {
         stream.write_all(p).map_err(|e| map_io(&e))?;
     }
@@ -226,7 +224,11 @@ mod tests {
 
     #[test]
     fn builds_query_with_encoding() {
-        let t = Target { host: "127.0.0.1".into(), port: 1, key: String::new() };
+        let t = Target {
+            host: "127.0.0.1".into(),
+            port: 1,
+            key: String::new(),
+        };
         let url = t.url("/api/search", &[("q".into(), "周杰伦".into())]);
         assert!(url.starts_with("/api/search?q=%E5%91%A8"));
     }

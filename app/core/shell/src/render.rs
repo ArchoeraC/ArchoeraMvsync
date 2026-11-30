@@ -202,11 +202,7 @@ impl Renderer {
         }
         if map.get("entries").map(Value::is_array).unwrap_or(false) {
             let list = map.get("entries").and_then(Value::as_array).unwrap();
-            self.styled_tracks(
-                list,
-                map.get("total"),
-                Some("playedAt"),
-            );
+            self.styled_tracks(list, map.get("total"), Some("playedAt"));
             return;
         }
         if map.get("tasks").map(Value::is_array).unwrap_or(false) {
@@ -325,9 +321,7 @@ impl Renderer {
             .max()
             .unwrap_or(0);
         need = std::cmp::max(need, display_width(&t) + 3);
-        let box_inner = inner
-            .unwrap_or(need)
-            .clamp(std::cmp::min(20, cap), cap);
+        let box_inner = inner.unwrap_or(need).clamp(std::cmp::min(20, cap), cap);
         if display_width(&t) + 3 > box_inner {
             t = truncate(&t, std::cmp::max(1, box_inner - 3));
         }
@@ -367,7 +361,13 @@ impl Renderer {
         } else {
             format!(" {}", self.style.dim(badge))
         };
-        let used = 6 + display_width(title) + if badge.is_empty() { 0 } else { 1 + display_width(badge) };
+        let used = 6
+            + display_width(title)
+            + if badge.is_empty() {
+                0
+            } else {
+                1 + display_width(badge)
+            };
         let fill = std::cmp::max(1, self.columns.saturating_sub(used));
         let line = format!(
             "  {} {} {}{badge_part}",
@@ -393,7 +393,11 @@ impl Renderer {
         let mut line_prefix = prefix;
         for item in items {
             let chip_w = display_width(item);
-            let needed = if line_w == 0 { chip_w } else { line_w + 2 + chip_w };
+            let needed = if line_w == 0 {
+                chip_w
+            } else {
+                line_w + 2 + chip_w
+            };
             if line_w > 0 && label_w + 2 + needed > max_width {
                 lines.push(format!("{line_prefix}{line}"));
                 line = String::new();
@@ -428,7 +432,6 @@ impl Renderer {
         parts.join("")
     }
 }
-
 
 #[cfg(test)]
 mod tests {
