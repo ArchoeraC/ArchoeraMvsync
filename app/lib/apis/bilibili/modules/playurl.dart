@@ -24,6 +24,14 @@ import '../core/types.dart';
 /// 音轨类别（决定回退顺序与落盘品质标识）。
 enum BilibiliAudioKind { aac, flac, dolby }
 
+/// 「无可用音轨」错误文案（播放链路据此区分「仅视频流 / 无权限」）。
+const kBilibiliNoAudioMessage =
+    'No supported Bilibili audio stream is available.';
+
+/// 「仅提供预览片段」错误文案（付费 / 权限限制）。
+const kBilibiliPreviewOnlyMessage =
+    'Bilibili offers only a preview for this video.';
+
 Future<BilibiliAudioStream> bilibiliPlayUrl(
   BilibiliRequest request, {
   required String bvid,
@@ -53,7 +61,7 @@ Future<BilibiliAudioStream> bilibiliPlayUrl(
   final preview = data['is_preview'];
   if (preview == true || (preview is num && preview.toInt() == 1)) {
     throw const BilibiliApiException(
-      'Bilibili offers only a preview for this video.',
+      kBilibiliPreviewOnlyMessage,
       kind: BilibiliErrorKind.unavailable,
     );
   }
@@ -64,7 +72,7 @@ Future<BilibiliAudioStream> bilibiliPlayUrl(
   );
   if (stream == null) {
     throw const BilibiliApiException(
-      'No supported Bilibili audio stream is available.',
+      kBilibiliNoAudioMessage,
       kind: BilibiliErrorKind.unavailable,
     );
   }

@@ -8,8 +8,9 @@
 /// 各平台声明，避免以后改注册项时悄悄改变页面形态或红心路由。
 library;
 
-import 'package:flutter/widgets.dart' show Locale;
+import 'package:flutter/widgets.dart' show BuildContext, Locale;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show ProviderListenable;
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:archoera_mvsync/l10n/generated/app_localizations.dart';
@@ -18,6 +19,7 @@ import 'package:archoera_mvsync/services/netease/apis_netease_caller.dart';
 import 'package:archoera_mvsync/services/netease/netease_api.dart';
 import 'package:archoera_mvsync/services/netease/track.dart';
 import 'package:archoera_mvsync/services/qqmusic/qqmusic_api.dart';
+import 'package:archoera_mvsync/stores/shell_page_state.dart';
 import 'package:archoera_mvsync/stores/providers.dart';
 import 'package:archoera_mvsync/widgets/dialogs/collection_platform.dart';
 
@@ -26,7 +28,7 @@ void main() {
   final l10n = lookupAppLocalizations(const Locale('zh'));
 
   test('已注册平台与未注册回退 NT', () {
-    for (final s in const ['netease', 'kugou', 'qqmusic']) {
+    for (final s in const ['netease', 'kugou', 'qqmusic', 'bilibili']) {
       expect(collectionPlatform(s).source, s, reason: '$s 未注册或错位');
     }
     expect(collectionPlatform('streaming').source, 'netease');
@@ -57,6 +59,12 @@ void main() {
       expect(p.tabIds.contains(p.defaultTabId), isTrue);
       expect(p.tabKey(p.defaultTabId), '$s.${p.defaultTabId}');
     }
+
+    final bl = collectionPlatform('bilibili');
+    expect(bl.tabIds, ['created', 'collected']);
+    expect(bl.tabs(l10n).map((t) => t.id).toList(), ['created', 'collected']);
+    expect(bl.defaultTabId, 'created');
+    expect(bl.tabKey('created'), 'bilibili.created');
   });
 
   test('红心键归一（KG 小写 hash / 其余 id）', () {
@@ -73,6 +81,35 @@ void main() {
       expect(collectionPlatform(s).localLikedStore, isFalse);
       expect(collectionPlatform(s).reconcileLiked, isTrue);
     }
+  });
+
+  test('能力位：现有音乐源同时提供「我喜欢」与「收藏」', () {
+    for (final s in const ['netease', 'kugou', 'qqmusic']) {
+      expect(collectionPlatform(s).supportsLiked, isTrue, reason: s);
+      expect(collectionPlatform(s).supportsFavorites, isTrue, reason: s);
+    }
+    // BL：只有收藏，没有我喜欢。
+    final bl = collectionPlatform('bilibili');
+    expect(bl.supportsLiked, isFalse);
+    expect(bl.supportsFavorites, isTrue);
+  });
+
+  test('收藏型基类：关闭我喜欢，收藏页能力保留', () async {
+    final adapter = _FakeFavoritesOnly();
+    expect(adapter.supportsLiked, isFalse);
+    expect(adapter.supportsFavorites, isTrue);
+    expect(adapter.likedAvailable(Object()), isFalse);
+    expect(await adapter.fetchLikedIds(Object()), isEmpty);
+    expect(await adapter.fetchLikedTracks(Object()), isEmpty);
+    expect(adapter.likedView(Object()).tracks, isEmpty);
+    expect(
+      () => adapter.setLiked(
+        Object(),
+        Track(id: 'BV1Cjxy68EKv', title: 'x', source: 'bilibili'),
+        true,
+      ),
+      throwsUnsupportedError,
+    );
   });
 
   // 回归：`ref` 参数是 dynamic，`ref.read(...)` 返回 dynamic；若适配器里不把
@@ -191,4 +228,66 @@ class _FakeQqMusicApi extends QqMusicApi {
     likedTotal: 0,
     likedCover: '',
   );
+}
+
+/// 最小「只收藏」适配器：用于锁定 [FavoritesOnlyCollectionPlatform] 的红心默认。
+class _FakeFavoritesOnly extends FavoritesOnlyCollectionPlatform {
+  @override
+  String get source => 'bilibili';
+
+  @override
+  String label(AppLocalizations l10n) => l10n.platformBilibili;
+
+  @override
+  bool loggedIn(dynamic ref) => true;
+
+  @override
+  Future<void> login(BuildContext context) async {}
+
+  @override
+  ProviderListenable<Object?>? get authSignal => null;
+
+  @override
+  String likeFailedText(AppLocalizations l10n) => '';
+
+  @override
+  List<CollectionTab> tabs(AppLocalizations l10n) => const [];
+
+  @override
+  List<String> get tabIds => const ['collected'];
+
+  @override
+  NotifierProvider<ShellPageSelection<String>, String?> get tabSelection =>
+      favoritesNeteaseTabProvider;
+
+  @override
+  String get defaultTabId => 'collected';
+
+  @override
+  Future<Map<String, List<CoverItem>>> fetchFavorites(
+    dynamic ref,
+    String tabId,
+  ) async => const <String, List<CoverItem>>{};
+
+  @override
+  void openFavorite(
+    BuildContext context,
+    dynamic ref,
+    String tabId,
+    CoverItem item,
+  ) {}
+
+  @override
+  String favTabSubtitle(
+    AppLocalizations l10n,
+    String tabId,
+    int count,
+    bool loggedIn,
+  ) => '';
+
+  @override
+  String favLoginDesc(AppLocalizations l10n) => '';
+
+  @override
+  String favEmptyHint(AppLocalizations l10n) => '';
 }

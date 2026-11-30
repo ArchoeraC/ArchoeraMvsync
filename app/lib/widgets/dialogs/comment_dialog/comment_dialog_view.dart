@@ -25,7 +25,11 @@ extension _CommentDialogView on _CommentDialogState {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              _CommentDialogHeader(trackTitle: widget.track.title, l10n: l10n),
+              _CommentDialogHeader(
+                trackTitle: widget.track.title,
+                total: _page?.total,
+                l10n: l10n,
+              ),
               // 「热门 / 最新」两 Tab 仅对有该能力的平台显示（NT、QM）。
               if (_platform.supportsHot)
                 Padding(
@@ -105,11 +109,21 @@ extension _CommentDialogView on _CommentDialogState {
             ),
           );
         }
+        final item = list[index];
         return _CommentTile(
-          comment: list[index],
+          comment: item,
           // 能力由适配器声明：不具备的平台传 null → 通用模板自动隐藏入口。
           onReply: _platform.supportsReply ? _startReply : null,
           onDelete: _platform.supportsDelete ? _deleteComment : null,
+          onLike: _platform.supportsLike ? _toggleLike : null,
+          isLiked: _isLiked,
+          likeCountOf: _likeCount,
+          extraReplies: _extraReplies[item.id] ?? const [],
+          repliesLoading: _replyLoading.contains(item.id),
+          remainingReplies: _remainingReplies(item),
+          onLoadReplies: _platform.supportsReplyPaging
+              ? () => _loadReplies(item)
+              : null,
           renderReplies: _platform.expandsReplies,
         );
       },
@@ -118,10 +132,17 @@ extension _CommentDialogView on _CommentDialogState {
 }
 
 class _CommentDialogHeader extends StatelessWidget {
-  const _CommentDialogHeader({required this.trackTitle, required this.l10n});
+  const _CommentDialogHeader({
+    required this.trackTitle,
+    required this.l10n,
+    this.total,
+  });
 
   final String trackTitle;
   final AppLocalizations l10n;
+
+  /// 评论总数（未知时为 null）。
+  final int? total;
 
   @override
   Widget build(BuildContext context) {
@@ -150,6 +171,17 @@ class _CommentDialogHeader extends StatelessWidget {
                     color: scheme.onSurfaceVariant,
                   ),
                 ),
+                if (total != null && total! > 0)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 2),
+                    child: Text(
+                      l10n.commentTotal(count: total!),
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        fontSize: 11,
+                        color: scheme.onSurfaceVariant.withValues(alpha: 0.7),
+                      ),
+                    ),
+                  ),
               ],
             ),
           ),
@@ -320,6 +352,13 @@ class _CommentTile extends StatelessWidget {
     required this.comment,
     this.onReply,
     this.onDelete,
+    this.onLike,
+    this.isLiked,
+    this.likeCountOf,
+    this.extraReplies = const [],
+    this.onLoadReplies,
+    this.repliesLoading = false,
+    this.remainingReplies = 0,
     this.renderReplies = false,
   });
 
@@ -331,6 +370,27 @@ class _CommentTile extends StatelessWidget {
   /// 删除回调；null = 隐藏删除入口；单个条目还须 [NeteaseComment.canDelete]。
   final void Function(NeteaseComment)? onDelete;
 
+  /// 点赞回调；null = 只读展示点赞数（不具备点赞能力的平台）。
+  final void Function(NeteaseComment)? onLike;
+
+  /// 当前账号是否已点赞（服务端值 + 本地乐观更新）。
+  final bool Function(NeteaseComment)? isLiked;
+
+  /// 展示用点赞数（含本地乐观更新）。
+  final int Function(NeteaseComment)? likeCountOf;
+
+  /// 额外加载的楼内回复（接口预览之外的页）。
+  final List<NeteaseComment> extraReplies;
+
+  /// 「展开更多回复」回调；null = 不提供该入口。
+  final VoidCallback? onLoadReplies;
+
+  /// 是否正在加载楼内回复。
+  final bool repliesLoading;
+
+  /// 还有多少条楼内回复未加载。
+  final int remainingReplies;
+
   /// true = 展开全部楼内回复并带操作；false = 只展示第一条引用（旧样式）。
   final bool renderReplies;
 
@@ -339,7 +399,8 @@ class _CommentTile extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final l10n = context.l10n;
-    final reply = comment.reply.isEmpty ? null : comment.reply.first;
+    final replies = <NeteaseComment>[...comment.reply, ...extraReplies];
+    final reply = replies.isEmpty ? null : replies.first;
     final meta = _commentMeta(l10n, comment);
 
     return Padding(
@@ -365,24 +426,17 @@ class _CommentTile extends StatelessWidget {
                         ),
                       ),
                     ),
-                    if (comment.likedCount > 0)
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            EtaIcons.thumbUpOutline,
-                            size: 13,
-                            color: scheme.onSurfaceVariant,
-                          ),
-                          const SizedBox(width: 3),
-                          Text(
-                            '${comment.likedCount}',
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: scheme.onSurfaceVariant,
-                            ),
-                          ),
-                        ],
-                      ),
+                    if (comment.level != null && comment.level! > 0) ...[
+                      const SizedBox(width: 4),
+                      _LevelBadge(level: comment.level!, scheme: scheme),
+                    ],
+                    _LikeButton(
+                      count: likeCountOf?.call(comment) ?? comment.likedCount,
+                      liked: isLiked?.call(comment) ?? comment.liked,
+                      onTap: onLike == null ? null : () => onLike!(comment),
+                      scheme: scheme,
+                      theme: theme,
+                    ),
                     _TileActions(
                       l10n: l10n,
                       scheme: scheme,
@@ -405,19 +459,47 @@ class _CommentTile extends StatelessWidget {
                     ),
                   ),
                 const SizedBox(height: 4),
-                Text(
-                  comment.text,
+                _CommentBody(
+                  text: comment.text,
+                  emotes: comment.emotes,
+                  images: comment.images,
                   style: theme.textTheme.bodyMedium?.copyWith(height: 1.4),
                 ),
-                if (renderReplies && comment.reply.isNotEmpty)
+                if (renderReplies && replies.isNotEmpty)
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      for (final r in comment.reply)
+                      for (final r in replies)
                         _ReplyTile(
                           reply: r,
                           onReply: onReply,
                           onDelete: onDelete,
+                          onLike: onLike,
+                          isLiked: isLiked,
+                          likeCountOf: likeCountOf,
+                        ),
+                      if (onLoadReplies != null && remainingReplies > 0)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 4),
+                          child: TextButton(
+                            onPressed: repliesLoading ? null : onLoadReplies,
+                            style: TextButton.styleFrom(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 6,
+                                vertical: 2,
+                              ),
+                              minimumSize: Size.zero,
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              textStyle: theme.textTheme.bodySmall,
+                            ),
+                            child: Text(
+                              repliesLoading
+                                  ? l10n.commonLoading
+                                  : l10n.commentMoreReplies(
+                                      count: remainingReplies,
+                                    ),
+                            ),
+                          ),
                         ),
                     ],
                   )
@@ -453,11 +535,21 @@ class _CommentTile extends StatelessWidget {
 
 /// 楼内回复条目（展开样式；含回复 / 删除入口）。
 class _ReplyTile extends StatelessWidget {
-  const _ReplyTile({required this.reply, this.onReply, this.onDelete});
+  const _ReplyTile({
+    required this.reply,
+    this.onReply,
+    this.onDelete,
+    this.onLike,
+    this.isLiked,
+    this.likeCountOf,
+  });
 
   final NeteaseComment reply;
   final void Function(NeteaseComment)? onReply;
   final void Function(NeteaseComment)? onDelete;
+  final void Function(NeteaseComment)? onLike;
+  final bool Function(NeteaseComment)? isLiked;
+  final int Function(NeteaseComment)? likeCountOf;
 
   @override
   Widget build(BuildContext context) {
@@ -502,6 +594,17 @@ class _ReplyTile extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
+              if (reply.level != null && reply.level! > 0) ...[
+                const SizedBox(width: 4),
+                _LevelBadge(level: reply.level!, scheme: scheme),
+              ],
+              _LikeButton(
+                count: likeCountOf?.call(reply) ?? reply.likedCount,
+                liked: isLiked?.call(reply) ?? reply.liked,
+                onTap: onLike == null ? null : () => onLike!(reply),
+                scheme: scheme,
+                theme: theme,
+              ),
               _TileActions(
                 l10n: l10n,
                 scheme: scheme,
@@ -526,15 +629,236 @@ class _ReplyTile extends StatelessWidget {
           const SizedBox(height: 2),
           Padding(
             padding: const EdgeInsets.only(right: 6),
-            child: Text(
-              reply.text,
+            child: _CommentBody(
+              text: reply.text,
+              emotes: reply.emotes,
+              images: reply.images,
               style: theme.textTheme.bodySmall?.copyWith(
                 fontSize: 12.5,
                 height: 1.35,
               ),
+              emoteSize: 18,
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// 点赞按钮：`onTap` 为 null 时只会读展示计数（计数为 0 则不渲染）。
+class _LikeButton extends StatelessWidget {
+  const _LikeButton({
+    required this.count,
+    required this.liked,
+    required this.theme,
+    required this.scheme,
+    this.onTap,
+  });
+
+  final int count;
+  final bool liked;
+  final ThemeData theme;
+  final ColorScheme scheme;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    if (onTap == null && count <= 0) return const SizedBox.shrink();
+    final color = liked ? scheme.primary : scheme.onSurfaceVariant;
+    final content = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(EtaIcons.thumbUpOutline, size: 13, color: color),
+        const SizedBox(width: 3),
+        Text(
+          '$count',
+          style: theme.textTheme.bodySmall?.copyWith(color: color),
+        ),
+      ],
+    );
+    if (onTap == null) return content;
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(6),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+        child: content,
+      ),
+    );
+  }
+}
+
+/// 用户等级小标签（BL `level_info.current_level`）。
+class _LevelBadge extends StatelessWidget {
+  const _LevelBadge({required this.level, required this.scheme});
+
+  final int level;
+  final ColorScheme scheme;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+      decoration: BoxDecoration(
+        color: scheme.primary.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(4),
+      ),
+      child: Text(
+        'Lv$level',
+        style: TextStyle(
+          fontSize: 9,
+          height: 1.2,
+          fontWeight: FontWeight.w700,
+          color: scheme.primary,
+        ),
+      ),
+    );
+  }
+}
+
+/// 评论正文：内联表情 + 配图；没有表情/配图时退化为普通富文本。
+class _CommentBody extends StatelessWidget {
+  const _CommentBody({
+    required this.text,
+    this.emotes = const [],
+    this.images = const [],
+    this.style,
+    this.emoteSize = 20,
+  });
+
+  final String text;
+  final List<CommentEmote> emotes;
+  final List<CommentImage> images;
+  final TextStyle? style;
+  final double emoteSize;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text.rich(TextSpan(style: style, children: _spans())),
+        if (images.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                for (final image in images) _CommentThumb(image: image),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+
+  /// 把正文里的 `[doge]` 占位符替换成内联小图；其余文本原样保留。
+  List<InlineSpan> _spans() {
+    if (emotes.isEmpty) return [TextSpan(text: text)];
+    final urls = {for (final e in emotes) e.placeholder: e.url};
+    final pattern = RegExp(urls.keys.map(RegExp.escape).join('|'));
+    final spans = <InlineSpan>[];
+    var index = 0;
+    for (final match in pattern.allMatches(text)) {
+      if (match.start > index) {
+        spans.add(TextSpan(text: text.substring(index, match.start)));
+      }
+      final placeholder = match.group(0)!;
+      final url = urls[placeholder];
+      spans.add(
+        WidgetSpan(
+          alignment: PlaceholderAlignment.middle,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 1),
+            child: Image.network(
+              url ?? '',
+              width: emoteSize,
+              height: emoteSize,
+              headers: mediaHeadersForUrl(url ?? ''),
+              errorBuilder: (_, _, _) => Text(placeholder, style: style),
+            ),
+          ),
+        ),
+      );
+      index = match.end;
+    }
+    if (index < text.length) {
+      spans.add(TextSpan(text: text.substring(index)));
+    }
+    return spans;
+  }
+}
+
+/// 评论配图缩略图；点开查看大图。
+class _CommentThumb extends StatelessWidget {
+  const _CommentThumb({required this.image});
+
+  final CommentImage image;
+
+  @override
+  Widget build(BuildContext context) {
+    const maxWidth = 148.0;
+    const maxHeight = 110.0;
+    final ratioW = image.width > 0 ? image.width.toDouble() : 4;
+    final ratioH = image.height > 0 ? image.height.toDouble() : 3;
+    final k = (maxWidth / ratioW) < (maxHeight / ratioH)
+        ? maxWidth / ratioW
+        : maxHeight / ratioH;
+    final width = (ratioW * k).clamp(48.0, maxWidth);
+    final height = (ratioH * k).clamp(48.0, maxHeight);
+    final scheme = Theme.of(context).colorScheme;
+    return GestureDetector(
+      onTap: () => _preview(context),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(6),
+        child: Image.network(
+          image.url,
+          width: width,
+          height: height,
+          fit: BoxFit.cover,
+          headers: mediaHeadersForUrl(image.url),
+          loadingBuilder: (context, child, progress) => progress == null
+              ? child
+              : Container(
+                  width: width,
+                  height: height,
+                  color: scheme.surfaceContainerHighest,
+                  child: const Center(
+                    child: SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    ),
+                  ),
+                ),
+          errorBuilder: (_, _, _) => Container(
+            width: width,
+            height: height,
+            color: scheme.surfaceContainerHighest,
+            child: Icon(Icons.broken_image_outlined, color: scheme.outline),
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _preview(BuildContext context) {
+    showDialog<void>(
+      context: context,
+      builder: (_) => Dialog(
+        backgroundColor: Colors.transparent,
+        insetPadding: const EdgeInsets.all(24),
+        child: InteractiveViewer(
+          maxScale: 4,
+          child: Image.network(
+            image.url,
+            fit: BoxFit.contain,
+            headers: mediaHeadersForUrl(image.url),
+            errorBuilder: (_, _, _) => const SizedBox.shrink(),
+          ),
+        ),
       ),
     );
   }

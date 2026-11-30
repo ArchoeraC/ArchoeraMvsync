@@ -61,6 +61,12 @@ extension _FavoritesPageActions on _FavoritesPageState {
     }
   }
 
+  void _refreshFavorites() {
+    if (_loading.contains(_cacheKey)) return;
+    _clearCacheState();
+    _fetch();
+  }
+
   void _onCoverTap(CoverItem item) =>
       _adapter.openFavorite(context, ref, _tab, item);
 

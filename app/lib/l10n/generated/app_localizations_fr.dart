@@ -763,9 +763,31 @@ class AppLocalizationsFr extends AppLocalizations {
   String get commentLatest => 'Récents';
 
   @override
+  String commentLikeFailed({required Object msg}) {
+    return 'Échec du like : $msg';
+  }
+
+  @override
+  String commentLoadRepliesFailed({required Object msg}) {
+    return 'Échec du chargement des réponses : $msg';
+  }
+
+  @override
   String commentLoginRequired({required Object platform}) {
     return 'Connectez-vous à votre compte $platform pour commenter';
   }
+
+  @override
+  String commentMoreReplies({required int count}) {
+    return 'Afficher $count réponses de plus';
+  }
+
+  @override
+  String get commentNotFoundOrDeleted => 'Le commentaire n\'existe plus';
+
+  @override
+  String get commentPermissionDenied =>
+      'Action non autorisée sur ce commentaire';
 
   @override
   String commentNotFound({required Object platform}) {
@@ -808,6 +830,9 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
+  String get commentClosed => 'Les commentaires de cette vidéo sont fermés.';
+
+  @override
   String commentTimeFormat({
     required Object day,
     required Object month,
@@ -818,6 +843,20 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get commentTitle => 'Commentaires';
+
+  @override
+  String commentTotal({required int count}) {
+    return '$count commentaires';
+  }
+
+  @override
+  String get commentTooFrequent =>
+      'Vous commentez trop souvent. Réessayez plus tard.';
+
+  @override
+  String commentTooLong({required int max}) {
+    return 'Les commentaires font au maximum $max caractères';
+  }
 
   @override
   String get folderAdd => 'Ajouter';
@@ -1258,6 +1297,34 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get pageFavArtistLoginHint => 'Connectez-vous pour voir vos artistes';
+
+  @override
+  String pageFavBiliFolderCount({required Object count}) {
+    return '$count favoris';
+  }
+
+  @override
+  String get pageFavBiliLoginHint =>
+      'Connectez-vous à BL pour voir les favoris';
+
+  @override
+  String get pageFavBiliLoginDesc =>
+      'Connectez-vous à BL par QR code pour synchroniser les favoris';
+
+  @override
+  String get pageFavBiliEmptyHint =>
+      'Les favoris ajoutés dans BL sont synchronisés automatiquement';
+
+  @override
+  String bilibiliVideoCount({required Object count}) {
+    return '$count vidéos';
+  }
+
+  @override
+  String get pageFavBiliCreated => 'Créés';
+
+  @override
+  String get pageFavBiliCollected => 'Enregistrés';
 
   @override
   String get pageFavLoadFailed => 'Échec du chargement des favoris';
@@ -4461,6 +4528,24 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get bilibiliLoginRequired => 'Sign in to BL first';
+
+  @override
+  String get bilibiliNoAudioTrack =>
+      'Cette vidéo n\'a pas de piste audio lisible (vidéo seule ou permission supérieure requise)';
+
+  @override
+  String get bilibiliPreviewOnly =>
+      'Seul un aperçu est disponible pour cette vidéo (abonnement ou achat peut-être requis)';
+
+  @override
+  String bilibiliFavLoadingProgress({required int count}) {
+    return 'Chargement des favoris… ($count chargés)';
+  }
+
+  @override
+  String bilibiliFavSkipped({required int count}) {
+    return '$count vidéos sont indisponibles ou filtrées';
+  }
 
   @override
   String get bilibiliVerificationRequired =>

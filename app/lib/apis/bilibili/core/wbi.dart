@@ -97,3 +97,17 @@ String? bilibiliWbiQuery({
 
 /// 值中的 `!'()*` 在签名前必须移除（B 站 WBI 规则）。
 String _cleanWbiValue(String value) => value.replaceAll(RegExp(r"[!'()*]"), '');
+
+/// Web Ticket 的公开前端签名常量（不是账号凭据）。
+///
+/// `GenWebTicket` 用于 nav 拿不到 WBI key 时兜底签发 key；协议事实来自
+/// B 站网页前端公开实现，本文件只做独立的 HMAC-SHA256 计算。
+const String _wbiTicketHmacKey = 'XgwSnGZ1p';
+
+/// `GenWebTicket` 的 `hexsign`：`HMAC-SHA256("XgwSnGZ1p", "ts<timestamp>")`。
+///
+/// [timestamp] 为 Unix 秒字符串；返回小写十六进制（64 字符）。
+String bilibiliWebTicketHexsign({required String timestamp}) {
+  final mac = Hmac(sha256, utf8.encode(_wbiTicketHmacKey));
+  return mac.convert(utf8.encode('ts$timestamp')).toString();
+}

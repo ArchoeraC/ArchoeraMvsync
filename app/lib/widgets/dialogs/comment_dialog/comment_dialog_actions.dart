@@ -42,6 +42,11 @@ extension _CommentDialogActions on _CommentDialogState {
       return;
     }
     final nextPage = reset ? 1 : (_page?.page ?? 1) + 1;
+    if (reset) {
+      _extraReplies.clear();
+      _replyPages.clear();
+      _replyExhausted.clear();
+    }
     setState(() {
       _loading = true;
       _failed = false;
@@ -108,6 +113,11 @@ extension _CommentDialogActions on _CommentDialogState {
       toast(l10n.commentInputEmpty);
       return;
     }
+    final limit = _platform.maxLength;
+    if (limit > 0 && content.runes.length > limit) {
+      toast(l10n.commentTooLong(max: limit));
+      return;
+    }
     setState(() => _sending = true);
     try {
       final ok = await _platform.send(
@@ -154,6 +164,8 @@ extension _CommentDialogActions on _CommentDialogState {
   Future<void> _deleteComment(NeteaseComment target) async {
     if (!_platform.supportsDelete) return;
     final l10n = context.l10n;
+    final id = _songId;
+    if (id == null) return;
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -173,14 +185,90 @@ extension _CommentDialogActions on _CommentDialogState {
     );
     if (ok != true || !mounted) return;
     try {
-      await _platform.delete(ref, target.id);
-      if (!mounted) return;
+      final deleted = await _platform.delete(context, ref, id, target.id);
+      if (!deleted || !mounted) return;
       if (_replyTo?.id == target.id) setState(() => _replyTo = null);
       toast(l10n.commentDeleted, type: ToastType.success);
       await _load(reset: true);
     } catch (e) {
       if (!mounted) return;
       toast(l10n.commentDeleteFailed(msg: '$e'));
+    }
+  }
+
+  /// 点赞 / 取消点赞（仅 [CommentPlatform.supportsLike]；本地先乐观更新）。
+  Future<void> _toggleLike(NeteaseComment target) async {
+    if (!_platform.supportsLike) return;
+    final id = _songId;
+    if (id == null || _liking.contains(target.id)) return;
+    final l10n = context.l10n;
+    final next = !_isLiked(target);
+    setState(() {
+      _liking.add(target.id);
+      _liked[target.id] = next;
+    });
+    try {
+      final ok = await _platform.like(
+        context,
+        ref,
+        id,
+        target.id,
+        liked: next,
+      );
+      if (!ok && mounted) setState(() => _liked.remove(target.id));
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _liked.remove(target.id));
+      toast(
+        e is CommentOperationException
+            ? e.message
+            : l10n.commentLikeFailed(msg: '$e'),
+      );
+    } finally {
+      if (mounted) setState(() => _liking.remove(target.id));
+    }
+  }
+
+  /// 展开更多楼内回复（仅 [CommentPlatform.supportsReplyPaging]；按页补拉）。
+  Future<void> _loadReplies(NeteaseComment target) async {
+    if (!_platform.supportsReplyPaging) return;
+    final id = _songId;
+    if (id == null ||
+        _replyLoading.contains(target.id) ||
+        _replyExhausted.contains(target.id)) {
+      return;
+    }
+    final page = (_replyPages[target.id] ?? 1) + 1;
+    setState(() => _replyLoading.add(target.id));
+    try {
+      final list = await _platform.fetchReplies(
+        ref,
+        id,
+        target.id,
+        page: page,
+      );
+      if (!mounted) return;
+      setState(() {
+        final merged = [...?_extraReplies[target.id]];
+        final seen = {
+          for (final r in target.reply) r.id,
+          for (final r in merged) r.id,
+        };
+        for (final r in list) {
+          if (seen.add(r.id)) merged.add(r);
+        }
+        _extraReplies[target.id] = merged;
+        _replyPages[target.id] = page;
+        if (list.isEmpty ||
+            target.reply.length + merged.length >= target.replyTotal) {
+          _replyExhausted.add(target.id);
+        }
+      });
+    } catch (e) {
+      if (!mounted) return;
+      toast(context.l10n.commentLoadRepliesFailed(msg: '$e'));
+    } finally {
+      if (mounted) setState(() => _replyLoading.remove(target.id));
     }
   }
 }

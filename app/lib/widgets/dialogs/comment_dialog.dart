@@ -17,6 +17,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../services/netease/comment.dart';
 import '../../services/netease/track.dart';
+import '../../services/source/source_platform.dart';
 import '../../services/source/media_request_headers.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../../l10n/l10n.dart';
@@ -55,9 +56,12 @@ class _CommentDialogState extends ConsumerState<CommentDialog> {
   static const _maxComments = 400;
 
   /// 当前曲目对应的平台适配器（本弹窗唯一的平台相关入口）。
-  late final CommentPlatform _platform = commentPlatformFor(
-    widget.track.source,
-  );
+  ///
+  /// 先走源注册表（[SourcePlatform.comments]），再回退到评论注册表
+  /// （未知源沿用历史行为：异源走 NT 云搜索匹配）。
+  late final CommentPlatform _platform =
+      sourcePlatform(widget.track.source).comments ??
+      commentPlatformFor(widget.track.source);
 
   /// 解析出的评论目标 id（null = 解析中/失败）。
   String? _songId;
@@ -77,6 +81,33 @@ class _CommentDialogState extends ConsumerState<CommentDialog> {
 
   /// 正在回复的目标（[CommentPlatform.supportsReply] 时可用；null = 发表新楼层）。
   NeteaseComment? _replyTo;
+
+  /// 点赞的本地覆盖（乐观更新；键 = 评论 id）。
+  final Map<String, bool> _liked = {};
+
+  /// 正在提交点赞的评论 id（防重复点击）。
+  final Set<String> _liking = {};
+
+  /// 当前展示的点赞态 / 数量（服务端值 + 本地覆盖）。
+  bool _isLiked(NeteaseComment c) => _liked[c.id] ?? c.liked;
+
+  int _likeCount(NeteaseComment c) {
+    final liked = _isLiked(c);
+    if (liked == c.liked) return c.likedCount;
+    return c.likedCount + (liked ? 1 : -1);
+  }
+
+  /// 楼内回复分页：额外加载的回复、已加载页码、加载中 / 已到底的评论 id。
+  final Map<String, List<NeteaseComment>> _extraReplies = {};
+  final Map<String, int> _replyPages = {};
+  final Set<String> _replyLoading = {};
+  final Set<String> _replyExhausted = {};
+
+  /// 还剩多少条楼内回复未加载（用于「展开更多」按钮）。
+  int _remainingReplies(NeteaseComment c) {
+    final left = c.replyTotal - c.reply.length - (_extraReplies[c.id]?.length ?? 0);
+    return left > 0 ? left : 0;
+  }
 
   /// 输入框焦点（点「回复」后自动聚焦）。
   final FocusNode _inputFocus = FocusNode();

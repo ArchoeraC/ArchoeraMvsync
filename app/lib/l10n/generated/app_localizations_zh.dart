@@ -738,9 +738,30 @@ class AppLocalizationsZh extends AppLocalizations {
   String get commentLatest => '最新';
 
   @override
+  String commentLikeFailed({required Object msg}) {
+    return '點讚失敗：$msg';
+  }
+
+  @override
+  String commentLoadRepliesFailed({required Object msg}) {
+    return '載入回覆失敗：$msg';
+  }
+
+  @override
   String commentLoginRequired({required Object platform}) {
     return '发送评论需要登录$platform账号';
   }
+
+  @override
+  String commentMoreReplies({required int count}) {
+    return '展開剩餘 $count 條回覆';
+  }
+
+  @override
+  String get commentNotFoundOrDeleted => '評論不存在或已被刪除';
+
+  @override
+  String get commentPermissionDenied => '沒有權限操作該評論';
 
   @override
   String commentNotFound({required Object platform}) {
@@ -783,6 +804,9 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get commentClosed => '該影片的評論區已關閉。';
+
+  @override
   String commentTimeFormat({
     required Object day,
     required Object month,
@@ -793,6 +817,19 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get commentTitle => '歌曲评论';
+
+  @override
+  String commentTotal({required int count}) {
+    return '共 $count 則評論';
+  }
+
+  @override
+  String get commentTooFrequent => '評論太頻繁，請稍後再試。';
+
+  @override
+  String commentTooLong({required int max}) {
+    return '評論最多 $max 字';
+  }
 
   @override
   String get folderAdd => '添加';
@@ -1216,6 +1253,31 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get pageFavArtistLoginHint => '登录后可查看收藏的歌手';
+
+  @override
+  String pageFavBiliFolderCount({required Object count}) {
+    return '共 $count 个收藏夹';
+  }
+
+  @override
+  String get pageFavBiliLoginHint => '登录后可查看 BL 收藏夹';
+
+  @override
+  String get pageFavBiliLoginDesc => '扫码登录 BL，同步收藏夹';
+
+  @override
+  String get pageFavBiliEmptyHint => '在 BL 中收藏后自动同步';
+
+  @override
+  String bilibiliVideoCount({required Object count}) {
+    return '共 $count 个视频';
+  }
+
+  @override
+  String get pageFavBiliCreated => '我创建的';
+
+  @override
+  String get pageFavBiliCollected => '我收藏的';
 
   @override
   String get pageFavLoadFailed => '加载收藏失败';
@@ -4183,6 +4245,22 @@ class AppLocalizationsZh extends AppLocalizations {
   String get bilibiliLoginRequired => '请先登录BL';
 
   @override
+  String get bilibiliNoAudioTrack => '該影片沒有可播放的音軌（可能僅提供視訊串流或需要更高權限）';
+
+  @override
+  String get bilibiliPreviewOnly => '該影片僅提供預覽片段（可能需要大會員或購買）';
+
+  @override
+  String bilibiliFavLoadingProgress({required int count}) {
+    return '正在載入收藏影片（已取得 $count 則）';
+  }
+
+  @override
+  String bilibiliFavSkipped({required int count}) {
+    return '$count 則影片已失效或被過濾';
+  }
+
+  @override
   String get bilibiliVerificationRequired => 'BL要求验证，请先在官网完成';
 
   @override
@@ -7010,9 +7088,30 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String get commentLatest => '最新';
 
   @override
+  String commentLikeFailed({required Object msg}) {
+    return '点赞失败：$msg';
+  }
+
+  @override
+  String commentLoadRepliesFailed({required Object msg}) {
+    return '加载回复失败：$msg';
+  }
+
+  @override
   String commentLoginRequired({required Object platform}) {
     return '发送评论需要登录$platform账号';
   }
+
+  @override
+  String commentMoreReplies({required int count}) {
+    return '展开剩余 $count 条回复';
+  }
+
+  @override
+  String get commentNotFoundOrDeleted => '评论不存在或已被删除';
+
+  @override
+  String get commentPermissionDenied => '没有权限操作该评论';
 
   @override
   String commentNotFound({required Object platform}) {
@@ -7055,6 +7154,9 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   }
 
   @override
+  String get commentClosed => '该视频的评论区已关闭。';
+
+  @override
   String commentTimeFormat({
     required Object day,
     required Object month,
@@ -7065,6 +7167,19 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
 
   @override
   String get commentTitle => '歌曲评论';
+
+  @override
+  String commentTotal({required int count}) {
+    return '共 $count 条评论';
+  }
+
+  @override
+  String get commentTooFrequent => '评论太频繁，请稍后再试。';
+
+  @override
+  String commentTooLong({required int max}) {
+    return '评论最多 $max 字';
+  }
 
   @override
   String get folderAdd => '添加';
@@ -7488,6 +7603,31 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
 
   @override
   String get pageFavArtistLoginHint => '登录后可查看收藏的歌手';
+
+  @override
+  String pageFavBiliFolderCount({required Object count}) {
+    return '共 $count 个收藏夹';
+  }
+
+  @override
+  String get pageFavBiliLoginHint => '登录后可查看 BL 收藏夹';
+
+  @override
+  String get pageFavBiliLoginDesc => '扫码登录 BL，同步收藏夹';
+
+  @override
+  String get pageFavBiliEmptyHint => '在 BL 中收藏后自动同步';
+
+  @override
+  String bilibiliVideoCount({required Object count}) {
+    return '共 $count 个视频';
+  }
+
+  @override
+  String get pageFavBiliCreated => '我创建的';
+
+  @override
+  String get pageFavBiliCollected => '我收藏的';
 
   @override
   String get pageFavLoadFailed => '加载收藏失败';
@@ -10455,6 +10595,22 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String get bilibiliLoginRequired => '请先登录BL';
 
   @override
+  String get bilibiliNoAudioTrack => '该视频没有可播放的音频轨（可能仅提供视频流或需要更高权限）';
+
+  @override
+  String get bilibiliPreviewOnly => '该视频仅提供预览片段（可能需要大会员或购买）';
+
+  @override
+  String bilibiliFavLoadingProgress({required int count}) {
+    return '正在加载收藏视频（已获取 $count 条）';
+  }
+
+  @override
+  String bilibiliFavSkipped({required int count}) {
+    return '$count 个视频已失效或被过滤';
+  }
+
+  @override
   String get bilibiliVerificationRequired => 'BL要求验证，请先在官网完成';
 
   @override
@@ -13282,9 +13438,30 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get commentLatest => '最新';
 
   @override
+  String commentLikeFailed({required Object msg}) {
+    return '按讚失敗：$msg';
+  }
+
+  @override
+  String commentLoadRepliesFailed({required Object msg}) {
+    return '載入回覆失敗：$msg';
+  }
+
+  @override
   String commentLoginRequired({required Object platform}) {
     return '傳送留言需要登入$platform帳號';
   }
+
+  @override
+  String commentMoreReplies({required int count}) {
+    return '展開剩餘 $count 則回覆';
+  }
+
+  @override
+  String get commentNotFoundOrDeleted => '留言不存在或已刪除';
+
+  @override
+  String get commentPermissionDenied => '沒有權限操作該留言';
 
   @override
   String commentNotFound({required Object platform}) {
@@ -13327,6 +13504,9 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   }
 
   @override
+  String get commentClosed => '該影片的留言區已關閉。';
+
+  @override
   String commentTimeFormat({
     required Object day,
     required Object month,
@@ -13337,6 +13517,19 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get commentTitle => '歌曲留言';
+
+  @override
+  String commentTotal({required int count}) {
+    return '共 $count 則留言';
+  }
+
+  @override
+  String get commentTooFrequent => '留言太頻繁，請稍後再試。';
+
+  @override
+  String commentTooLong({required int max}) {
+    return '留言最多 $max 字';
+  }
 
   @override
   String get folderAdd => '新增';
@@ -13760,6 +13953,31 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get pageFavArtistLoginHint => '登入後可檢視收藏的歌手';
+
+  @override
+  String pageFavBiliFolderCount({required Object count}) {
+    return '共 $count 個收藏夾';
+  }
+
+  @override
+  String get pageFavBiliLoginHint => '登入後可查看 BL 收藏夾';
+
+  @override
+  String get pageFavBiliLoginDesc => '掃碼登入 BL，同步收藏夾';
+
+  @override
+  String get pageFavBiliEmptyHint => '在 BL 中收藏後自動同步';
+
+  @override
+  String bilibiliVideoCount({required Object count}) {
+    return '共 $count 個影片';
+  }
+
+  @override
+  String get pageFavBiliCreated => '我建立的';
+
+  @override
+  String get pageFavBiliCollected => '我收藏的';
 
   @override
   String get pageFavLoadFailed => '載入收藏失敗';
@@ -16725,6 +16943,22 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get bilibiliLoginRequired => '請先登入BL';
+
+  @override
+  String get bilibiliNoAudioTrack => '該影片沒有可播放的音軌（可能僅提供影音串流或需要更高權限）';
+
+  @override
+  String get bilibiliPreviewOnly => '該影片僅提供預覽片段（可能需要大會員或購買）';
+
+  @override
+  String bilibiliFavLoadingProgress({required int count}) {
+    return '正在載入收藏影片（已取得 $count 則）';
+  }
+
+  @override
+  String bilibiliFavSkipped({required int count}) {
+    return '$count 則影片已失效或被過濾';
+  }
 
   @override
   String get bilibiliVerificationRequired => 'BL要求驗證，請先在官網完成';

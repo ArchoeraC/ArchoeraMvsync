@@ -84,10 +84,12 @@ class LikeController extends ChangeNotifier {
 
   /// 当前曲目是否已喜欢（按 source 路由到对应平台集合与红心键）。
   ///
-  /// 无收藏适配器的源（B 站 / 本地 / 流媒体）恒为 false。
+  /// 无红心能力的源（B 站 / 本地 / 流媒体）恒为 false。
   bool isLiked(Track track) {
     if (!hasCollectionAdapter(track.source)) return false;
-    final key = collectionPlatform(track.source).likeKey(track);
+    final adapter = collectionPlatform(track.source);
+    if (!adapter.supportsLiked) return false;
+    final key = adapter.likeKey(track);
     return key.isNotEmpty && _setFor(track.source).contains(key);
   }
 
@@ -176,7 +178,9 @@ class LikeController extends ChangeNotifier {
     // 的平台清空集合；其余拉轻量 id 集合对齐（网络失败保留旧集合）。
     for (final adapter in allCollectionPlatforms()) {
       final source = adapter.source;
-      if (!adapter.enabled(_ref) || !adapter.likedAvailable(_ref)) {
+      if (!adapter.supportsLiked ||
+          !adapter.enabled(_ref) ||
+          !adapter.likedAvailable(_ref)) {
         _setFor(source).clear();
         continue;
       }
@@ -194,10 +198,11 @@ class LikeController extends ChangeNotifier {
   /// 切换红心：乐观更新 + 失败回滚。
   /// 成功返回 true；失败回滚并返回 false（调用方负责提示）。
   ///
-  /// 无收藏适配器的源（B 站 / 本地 / 流媒体）直接返回 false，绝不走 NT 回退。
+  /// 无红心能力的源（B 站 / 本地 / 流媒体）直接返回 false，绝不走 NT 回退。
   Future<bool> toggle(Track track) async {
     if (!hasCollectionAdapter(track.source)) return false;
     final adapter = collectionPlatform(track.source);
+    if (!adapter.supportsLiked) return false;
     final key = adapter.likeKey(track);
     if (key.isEmpty) return false;
     final source = track.source;

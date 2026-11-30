@@ -2,7 +2,8 @@
 // Copyright (C) 2026 Archoera && BetaStudio2
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-/// Bilibili 音源门面：搜索 / 详情 / 分P / 取流 / 扫码登录。
+/// Bilibili 音源门面：搜索 / 详情 / 分P / 取流 / 扫码登录 / 收藏夹（只读）/
+/// 评论（读写）。
 ///
 /// - 协议层在 `apis/bilibili/`（纯 Dart 直连官方接口）；
 /// - 登录 Cookie 经宿主 vault（平台键 `bilibili`）持久化；
@@ -17,9 +18,11 @@ import 'package:flutter/foundation.dart';
 
 import '../../apis/bilibili/core/request.dart';
 import '../../apis/bilibili/core/types.dart';
+import '../../apis/bilibili/modules/favorite.dart';
 import '../../apis/bilibili/modules/login_qr.dart';
 import '../../apis/bilibili/modules/playurl.dart';
 import '../../apis/bilibili/modules/reply.dart';
+import '../../apis/bilibili/modules/reply_write.dart';
 import '../../apis/bilibili/modules/search.dart';
 import '../../apis/bilibili/modules/view.dart';
 import '../log/log.dart';
@@ -34,6 +37,12 @@ class BilibiliApi extends ChangeNotifier {
   final BilibiliRequest _request;
   BilibiliAccount? _profile;
   bool _profileLoading = false;
+
+  /// 播放解析得到的实际最高档（key = bvid）；仅内存缓存，播放后回填徽标。
+  final Map<String, String> _qualityCache = {};
+
+  /// 已解析过的实际最高档；未播放过 / 未知返回 null。
+  String? cachedQuality(String bvid) => _qualityCache[bvid];
 
   BilibiliAccount? get profile => _profile;
 
@@ -140,7 +149,10 @@ class BilibiliApi extends ChangeNotifier {
   Future<List<BilibiliPart>> partsFor(Track track) async =>
       (await detailForTrack(track)).parts;
 
-  // ── 评论（只读） ─────────────────────────────────────────────────────
+  // ── 评论（读取 + 写入；写入需登录态） ───────────────────────────────
+
+  /// 评论写所需登录态（`SESSDATA` + `bili_jct`）。
+  bool get canComment => _request.canComment;
 
   /// 视频评论目标 id（评论接口使用 aid 而非 bvid）。
   Future<String?> commentTarget(Track track) async {
@@ -154,6 +166,78 @@ class BilibiliApi extends ChangeNotifier {
     required bool hot,
     int next = 0,
   }) => bilibiliVideoComments(_request, aid: aid, hot: hot, next: next);
+
+  /// 楼中楼回复一页（按根评论 rpid 分页）。
+  Future<BilibiliReplyPage> videoCommentReplies(
+    String aid, {
+    required String root,
+    int page = 1,
+    int pageSize = 20,
+  }) => bilibiliReplyReplies(
+    _request,
+    aid: aid,
+    root: root,
+    page: page,
+    pageSize: pageSize,
+  );
+
+  /// 发表评论 / 楼中楼回复；[root] / [parent] 为空即根评论。
+  Future<String?> sendComment(
+    String aid,
+    String message, {
+    String? root,
+    String? parent,
+  }) => bilibiliSendReply(
+    _request,
+    aid: aid,
+    message: message,
+    root: root ?? '0',
+    parent: parent ?? '0',
+  );
+
+  /// 点赞 / 取消点赞。
+  Future<void> setCommentLiked(
+    String aid,
+    String rpid, {
+    required bool liked,
+  }) => bilibiliSetReplyLiked(_request, aid: aid, rpid: rpid, liked: liked);
+
+  /// 删除自己的评论。
+  Future<void> deleteComment(String aid, String rpid) =>
+      bilibiliDeleteReply(_request, aid: aid, rpid: rpid);
+
+  // ── 收藏夹（只读，作 BL 资料库的「收藏」页） ───────────────────────
+
+  /// 当前账号的收藏夹；[collected] 读「我收藏的」，否则读「我创建的」。
+  /// 未登录抛 authRequired。
+  Future<BilibiliTrackPage<BilibiliFavFolder>> favoriteFolders({
+    int page = 1,
+    bool collected = false,
+  }) async {
+    final account = await _requireAccount();
+    return bilibiliFavoriteFolders(
+      _request,
+      mid: account.mid,
+      page: page,
+      collected: collected,
+    );
+  }
+
+  /// 收藏夹内容（视频）；游标由 [BilibiliTrackPage.nextCursor] 给出。
+  Future<BilibiliTrackPage<Track>> favoriteVideos(
+    String mediaId, {
+    int page = 1,
+  }) async {
+    final result = await bilibiliFavoriteVideos(
+      _request,
+      mediaId: mediaId,
+      page: page,
+    );
+    return BilibiliTrackPage(
+      items: [for (final item in result.items) _trackFromItem(item)],
+      nextCursor: result.nextCursor,
+    );
+  }
 
   /// 搜索条目 → Track（P1 身份，cid 在播放/下载前补齐）。
   /// 搜索结果 → Track。
@@ -216,7 +300,26 @@ class BilibiliApi extends ChangeNotifier {
       cid: cid,
       quality: quality,
     );
+    // 记下实际最高档：徽标 / 音质菜单在播放后按真实值展示，不额外发请求。
+    final tier = _qualityTier(audio);
+    if (tier != null && _qualityCache[bvid] != tier) {
+      _qualityCache[bvid] = tier;
+      notifyListeners();
+    }
     return audio.url;
+  }
+
+  /// B 站音频档位 id / 编码 → 本仓库的档位键（lq/sq/hq/lossless/hi-res）。
+  static String? _qualityTier(BilibiliAudioStream audio) {
+    if (audio.isLossless || audio.codec == 'flac') return 'hi-res';
+    return switch (audio.qualityId) {
+      30216 => 'lq',
+      30232 => 'sq',
+      30280 => 'hq',
+      30250 => 'lossless',
+      30251 => 'hi-res',
+      _ => null,
+    };
   }
 
   /// 下载前补齐 cid，并统一为 `bvid:cid` 身份；Rust 原生解析器直接消费。
@@ -279,6 +382,29 @@ class BilibiliApi extends ChangeNotifier {
     if (bvid == null) return null;
     final page = int.tryParse(uri.queryParameters['p'] ?? '');
     return (bvid: bvid, page: page == null || page < 1 ? null : page);
+  }
+
+  /// 收藏夹接口需要账号 mid；资料为空时用 nav 补一次。
+  Future<BilibiliAccount> _requireAccount() async {
+    final cached = _profile;
+    if (cached != null) return cached;
+    if (!_request.hasSession) {
+      throw const BilibiliApiException(
+        'Bilibili sign-in is required.',
+        kind: BilibiliErrorKind.authRequired,
+        code: -101,
+      );
+    }
+    await refreshProfile();
+    final profile = _profile;
+    if (profile == null) {
+      throw const BilibiliApiException(
+        'Bilibili sign-in is required.',
+        kind: BilibiliErrorKind.authRequired,
+        code: -101,
+      );
+    }
+    return profile;
   }
 
   @override

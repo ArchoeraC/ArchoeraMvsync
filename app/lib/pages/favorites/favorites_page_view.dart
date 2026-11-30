@@ -11,7 +11,7 @@ extension _FavoritesPageView on _FavoritesPageState {
     final l10n = context.l10n;
 
     // 各平台登录态变化 → 清缓存并按需刷新（信号由注册表提供）。
-    for (final p in collectionPlatforms(ref)) {
+    for (final p in favoritesCollectionPlatforms(ref)) {
       final signal = p.authSignal;
       if (signal != null) {
         ref.listen(signal, (_, _) => _onAuthChanged());
@@ -26,7 +26,7 @@ extension _FavoritesPageView on _FavoritesPageState {
     // 默认音源设置变化：页面尚未手动切换过时，跟随新的默认音源。
     ref.listen(appPrefsProvider.select((p) => p.defaultSource), (prev, next) {
       if (ref.read(favoritesPlatformProvider) != null) return;
-      final target = preferredCollectionSource(ref);
+      final target = preferredCollectionSource(ref, requireFavorites: true);
       if (target != _platform) _applyDefaultPlatform(target);
     });
 
@@ -93,11 +93,20 @@ extension _FavoritesPageView on _FavoritesPageState {
                 const SizedBox(width: 12),
                 SDropdown<String>(
                   options: [
-                    for (final p in collectionPlatforms(ref))
+                    for (final p in favoritesCollectionPlatforms(ref))
                       SDropdownOption(p.source, p.label(l10n)),
                   ],
                   selected: _platform,
                   onChanged: _switchPlatform,
+                ),
+                const SizedBox(width: 4),
+                // 手动刷新：收藏夹信息 / 数量可能变化，清缓存后重拉当前分类。
+                IconButton(
+                  tooltip: l10n.commonRefresh,
+                  icon: const Icon(EtaIcons.refresh, size: 18),
+                  onPressed: _loading.contains(_cacheKey)
+                      ? null
+                      : _refreshFavorites,
                 ),
               ],
             ),

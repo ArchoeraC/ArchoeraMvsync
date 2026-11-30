@@ -743,9 +743,30 @@ class AppLocalizationsKo extends AppLocalizations {
   String get commentLatest => '최신';
 
   @override
+  String commentLikeFailed({required Object msg}) {
+    return '좋아요 실패: $msg';
+  }
+
+  @override
+  String commentLoadRepliesFailed({required Object msg}) {
+    return '답글을 불러오지 못했습니다: $msg';
+  }
+
+  @override
   String commentLoginRequired({required Object platform}) {
     return '댓글을 보내려면 $platform 계정에 로그인해야 합니다';
   }
+
+  @override
+  String commentMoreReplies({required int count}) {
+    return '나머지 답글 $count개 보기';
+  }
+
+  @override
+  String get commentNotFoundOrDeleted => '댓글이 존재하지 않거나 삭제되었습니다';
+
+  @override
+  String get commentPermissionDenied => '이 댓글을 조작할 권한이 없습니다';
 
   @override
   String commentNotFound({required Object platform}) {
@@ -788,6 +809,9 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
+  String get commentClosed => '이 동영상의 댓글창이 닫혀 있습니다.';
+
+  @override
   String commentTimeFormat({
     required Object day,
     required Object month,
@@ -798,6 +822,19 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get commentTitle => '댓글';
+
+  @override
+  String commentTotal({required int count}) {
+    return '댓글 $count개';
+  }
+
+  @override
+  String get commentTooFrequent => '댓글을 너무 자주 작성했습니다. 잠시 후 다시 시도하세요.';
+
+  @override
+  String commentTooLong({required int max}) {
+    return '댓글은 최대 $max자까지 작성할 수 있습니다';
+  }
 
   @override
   String get folderAdd => '추가';
@@ -1225,6 +1262,31 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get pageFavArtistLoginHint => '로그인하면 즐겨찾기 아티스트를 볼 수 있습니다';
+
+  @override
+  String pageFavBiliFolderCount({required Object count}) {
+    return '즐겨찾기 $count개';
+  }
+
+  @override
+  String get pageFavBiliLoginHint => 'BL에 로그인하면 즐겨찾기를 볼 수 있습니다';
+
+  @override
+  String get pageFavBiliLoginDesc => 'BL 스캔 로그인으로 즐겨찾기 동기화';
+
+  @override
+  String get pageFavBiliEmptyHint => 'BL에서 즐겨찾기하면 자동으로 동기화됩니다';
+
+  @override
+  String bilibiliVideoCount({required Object count}) {
+    return '동영상 $count개';
+  }
+
+  @override
+  String get pageFavBiliCreated => '내가 만든';
+
+  @override
+  String get pageFavBiliCollected => '내가 저장한';
 
   @override
   String get pageFavLoadFailed => '즐겨찾기 불러오기 실패';
@@ -4235,6 +4297,23 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get bilibiliLoginRequired => 'Sign in to BL first';
+
+  @override
+  String get bilibiliNoAudioTrack =>
+      '이 동영상에는 재생 가능한 오디오 트랙이 없습니다(영상만 제공되거나 더 높은 권한이 필요할 수 있음)';
+
+  @override
+  String get bilibiliPreviewOnly => '이 동영상은 미리보기만 제공됩니다(멤버십이나 구매가 필요할 수 있음)';
+
+  @override
+  String bilibiliFavLoadingProgress({required int count}) {
+    return '즐겨찾기를 불러오는 중… ($count개)';
+  }
+
+  @override
+  String bilibiliFavSkipped({required int count}) {
+    return '$count개의 동영상이 사용할 수 없거나 제외되었습니다';
+  }
 
   @override
   String get bilibiliVerificationRequired =>

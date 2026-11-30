@@ -67,6 +67,23 @@ void main() {
     );
   });
 
+  test('liked / favorites 平台列表按能力位过滤', () {
+    final c = scoped();
+    final all = collectionPlatforms(c).map((p) => p.source).toList();
+    final liked = likedCollectionPlatforms(c).map((p) => p.source).toList();
+    final favorites = favoritesCollectionPlatforms(c)
+        .map((p) => p.source)
+        .toList();
+    for (final s in const ['netease', 'kugou', 'qqmusic']) {
+      expect(liked, contains(s));
+      expect(favorites, contains(s));
+    }
+    // BL 只有收藏页：收藏列表包含、我喜欢列表排除。
+    expect(all, contains('bilibili'));
+    expect(liked, isNot(contains('bilibili')));
+    expect(favorites, contains('bilibili'));
+  });
+
   test('运行期 URL 过期恢复能力只在会过期直链的源上开启', () {
     // NT 的 song_url 是带时效签名的 CDN 直链；本地文件不参与。
     expect(sourcePlatform('netease').urlExpiryRecoverable, isTrue);

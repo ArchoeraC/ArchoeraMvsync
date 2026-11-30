@@ -743,9 +743,30 @@ class AppLocalizationsJa extends AppLocalizations {
   String get commentLatest => '最新';
 
   @override
+  String commentLikeFailed({required Object msg}) {
+    return 'いいねに失敗しました：$msg';
+  }
+
+  @override
+  String commentLoadRepliesFailed({required Object msg}) {
+    return '返信の読み込みに失敗しました：$msg';
+  }
+
+  @override
   String commentLoginRequired({required Object platform}) {
     return 'コメントするには$platformアカウントにログインしてください';
   }
+
+  @override
+  String commentMoreReplies({required int count}) {
+    return '残り$count件の返信を表示';
+  }
+
+  @override
+  String get commentNotFoundOrDeleted => 'コメントは存在しないか削除されています';
+
+  @override
+  String get commentPermissionDenied => 'このコメントを操作する権限がありません';
 
   @override
   String commentNotFound({required Object platform}) {
@@ -788,6 +809,9 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String get commentClosed => 'この動画のコメント欄は閉じられています。';
+
+  @override
   String commentTimeFormat({
     required Object day,
     required Object month,
@@ -798,6 +822,19 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get commentTitle => 'コメント';
+
+  @override
+  String commentTotal({required int count}) {
+    return 'コメント $count 件';
+  }
+
+  @override
+  String get commentTooFrequent => 'コメントが多すぎます。しばらくしてから再試行してください。';
+
+  @override
+  String commentTooLong({required int max}) {
+    return 'コメントは$max文字までです';
+  }
 
   @override
   String get folderAdd => '追加';
@@ -1223,6 +1260,31 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get pageFavArtistLoginHint => 'ログインするとお気に入りアーティストを表示できます';
+
+  @override
+  String pageFavBiliFolderCount({required Object count}) {
+    return 'お気に入り $count 件';
+  }
+
+  @override
+  String get pageFavBiliLoginHint => 'BL にログインするとお気に入りを表示できます';
+
+  @override
+  String get pageFavBiliLoginDesc => 'BL にスキャンログインしてお気に入りを同期';
+
+  @override
+  String get pageFavBiliEmptyHint => 'BL でお気に入りに追加すると自動同期されます';
+
+  @override
+  String bilibiliVideoCount({required Object count}) {
+    return '動画 $count 件';
+  }
+
+  @override
+  String get pageFavBiliCreated => '作成した';
+
+  @override
+  String get pageFavBiliCollected => '保存した';
 
   @override
   String get pageFavLoadFailed => 'お気に入りの読み込みに失敗しました';
@@ -4230,6 +4292,24 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get bilibiliLoginRequired => 'Sign in to BL first';
+
+  @override
+  String get bilibiliNoAudioTrack =>
+      'この動画には再生可能な音声トラックがありません（映像のみ、または権限が必要な可能性）';
+
+  @override
+  String get bilibiliPreviewOnly =>
+      'この動画はプレビューのみ提供されています（メンバーシップや購入が必要な場合があります）';
+
+  @override
+  String bilibiliFavLoadingProgress({required int count}) {
+    return 'お気に入りを読み込み中…（$count 件）';
+  }
+
+  @override
+  String bilibiliFavSkipped({required int count}) {
+    return '$count 件の動画は利用できないか除外されました';
+  }
 
   @override
   String get bilibiliVerificationRequired =>

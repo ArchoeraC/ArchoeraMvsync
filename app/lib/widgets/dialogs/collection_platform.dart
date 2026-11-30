@@ -21,9 +21,11 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show ProviderListenable;
 
+import '../../apis/bilibili/core/types.dart' show BilibiliFavFolder;
 import '../../l10n/generated/app_localizations.dart';
 import '../../l10n/l10n.dart';
 import '../../services/kugou/kugou_api.dart';
+import '../../services/bilibili/bilibili_api.dart';
 import '../../services/netease/netease_api.dart';
 import '../../services/netease/track.dart';
 import '../../services/qqmusic/qq_liked_store.dart';
@@ -33,6 +35,7 @@ import '../../stores/providers.dart';
 import '../../stores/shell_page_state.dart';
 import '../../stores/user_playlists.dart';
 import '../common/toast.dart';
+import 'bilibili_login_dialog.dart';
 import 'kugou_login_button.dart';
 import 'netease_login_dialog.dart';
 import 'qqmusic_login_dialog.dart';
@@ -80,6 +83,15 @@ abstract class CollectionPlatform {
 
   /// 平台展示名（本地化）。
   String label(AppLocalizations l10n);
+
+  /// 是否提供「我喜欢」（红心）能力；false = 只做收藏页（如 BL）。
+  ///
+  /// 红心入口（曲目右键 / 播放页 / 搜索行）与 `LikeController` 都以本能力位
+  /// 为准；[likedAvailable] 只表达运行期状态（登录态 / 本机库）。
+  bool get supportsLiked => true;
+
+  /// 是否提供「收藏」页能力（分类 Tab / 收藏内容）。
+  bool get supportsFavorites => true;
 
   /// 是否启用（实验源由设置开关控制；默认恒启用）。
   bool enabled(dynamic ref) => true;
@@ -258,6 +270,64 @@ abstract class CollectionPlatform {
   String tabKey(String tabId) => '$source.$tabId';
 }
 
+/// 仅提供「收藏」页、不提供「我喜欢」的适配器基类。
+///
+/// 红心相关入口由 [supportsLiked] = false 隐藏；这里给出安全默认，避免
+/// 收藏型音源（如 BL）被迫实现一套用不到的红心 I/O。收藏页成员仍为抽象，
+/// 由具体适配器实现。
+abstract class FavoritesOnlyCollectionPlatform extends CollectionPlatform {
+  @override
+  bool get supportsLiked => false;
+
+  @override
+  bool get supportsFavorites => true;
+
+  @override
+  bool likedAvailable(dynamic ref) => false;
+
+  @override
+  String likeKey(Track t) => t.id;
+
+  @override
+  String? likedUserKey(dynamic ref) => null;
+
+  @override
+  Future<Set<String>> fetchLikedIds(dynamic ref) async => const {};
+
+  @override
+  Future<List<Track>> fetchLikedTracks(dynamic ref) async => const [];
+
+  @override
+  Future<void> setLiked(dynamic ref, Track t, bool like) =>
+      throw UnsupportedError('$source 不支持红心');
+
+  @override
+  LikedView likedView(dynamic ref) => const LikedView(
+    tracks: [],
+    total: 0,
+    loaded: true,
+    loading: false,
+    error: '',
+    likeIds: <String>{},
+  );
+
+  @override
+  void ensureLikedLoaded(dynamic ref) {}
+
+  @override
+  Future<void> likedRefresh(BuildContext context, dynamic ref) async {}
+
+  @override
+  String likedSubtitle(dynamic ref, AppLocalizations l10n, LikedView view) =>
+      '';
+
+  @override
+  String likedLoginDesc(AppLocalizations l10n) => '';
+
+  @override
+  String likedEmptyHint(AppLocalizations l10n) => '';
+}
+
 /// 按 `Track.source` 取适配器；未注册源回退 NT（与红心默认路由一致）。
 CollectionPlatform collectionPlatform(String source) =>
     _registry[source] ?? _registry['netease']!;
@@ -272,16 +342,38 @@ bool hasCollectionAdapter(String source) => _registry.containsKey(source);
 List<CollectionPlatform> collectionPlatforms(dynamic ref) =>
     _all.where((p) => p.enabled(ref)).toList(growable: false);
 
+/// 参与「我喜欢」页的平台（已启用且有红心能力）。
+List<CollectionPlatform> likedCollectionPlatforms(dynamic ref) => _all
+    .where((p) => p.supportsLiked && p.enabled(ref))
+    .toList(growable: false);
+
+/// 参与「收藏」页的平台（已启用且有收藏能力）。
+List<CollectionPlatform> favoritesCollectionPlatforms(dynamic ref) => _all
+    .where((p) => p.supportsFavorites && p.enabled(ref))
+    .toList(growable: false);
+
 /// 全部已注册平台的适配器（红心同步等全量遍历用）。
 List<CollectionPlatform> allCollectionPlatforms() => List.unmodifiable(_all);
 
-/// 用户显式设置的默认收藏音源；`auto` / 未启用 / 未注册时返回 [fallback]。
-String preferredCollectionSource(dynamic ref, {String fallback = 'netease'}) {
+/// 用户显式设置的默认收藏音源；`auto` / 未启用 / 未注册 / 能力不符时返回
+/// [fallback]。
+///
+/// [requireLiked] / [requireFavorites] 让两个页面共用同一偏好，但只在平台
+/// 具备对应能力时才采用（例如用户把默认音源设为只有收藏页的 BL，则「我
+/// 喜欢」页继续走登录态默认值）。
+String preferredCollectionSource(
+  dynamic ref, {
+  String fallback = 'netease',
+  bool requireLiked = false,
+  bool requireFavorites = false,
+}) {
   final prefs = ref.read(appPrefsProvider) as AppPrefs;
   final preferred = prefs.defaultSource;
   if (preferred == autoDefaultSource) return fallback;
   final adapter = _registry[preferred];
   if (adapter == null || !adapter.enabled(ref)) return fallback;
+  if (requireLiked && !adapter.supportsLiked) return fallback;
+  if (requireFavorites && !adapter.supportsFavorites) return fallback;
   return preferred;
 }
 
@@ -289,7 +381,11 @@ String preferredCollectionSource(dynamic ref, {String fallback = 'netease'}) {
 /// 优先 NT → KG → QM，均未登录时回 NT（与历史一致；QM 虽「本机可用」，
 /// 但未登录时默认仍回 NT 引导登录）。
 String defaultLikedPlatform(dynamic ref) {
-  final preferred = preferredCollectionSource(ref, fallback: '');
+  final preferred = preferredCollectionSource(
+    ref,
+    fallback: '',
+    requireLiked: true,
+  );
   if (preferred.isNotEmpty) return preferred;
   final nt = collectionPlatform('netease');
   final kg = collectionPlatform('kugou');
@@ -305,6 +401,7 @@ final List<CollectionPlatform> _all = [
   _NeteaseCollection(),
   _KugouCollection(),
   _QqCollection(),
+  _BilibiliCollection(),
 ];
 
 final Map<String, CollectionPlatform> _registry = {
@@ -1065,4 +1162,151 @@ class _QqCollection extends CollectionPlatform {
 
   @override
   String favEmptyHint(AppLocalizations l10n) => l10n.pageFavEmptyHint;
+}
+
+// ── BL（只收藏夹，不含「我喜欢」） ─────────────────────────────────────
+
+class _BilibiliCollection extends FavoritesOnlyCollectionPlatform {
+  @override
+  String get source => 'bilibili';
+
+  @override
+  String label(AppLocalizations l10n) => l10n.platformBilibili;
+
+  @override
+  ProviderListenable<Object?>? get authSignal =>
+      bilibiliApiProvider.select<Object?>((s) => s.isLoggedIn);
+
+  @override
+  bool loggedIn(dynamic ref) => ref.read(bilibiliApiProvider).isLoggedIn;
+
+  @override
+  Future<void> login(BuildContext context) => showBilibiliLoginDialog(context);
+
+  @override
+  String likeFailedText(AppLocalizations l10n) => l10n.bilibiliLoginRequired;
+
+  @override
+  NotifierProvider<ShellPageSelection<String>, String?> get tabSelection =>
+      favoritesBilibiliTabProvider;
+
+  @override
+  List<String> get tabIds => const ['created', 'collected'];
+
+  @override
+  String get defaultTabId => 'created';
+
+  @override
+  List<CollectionTab> tabs(AppLocalizations l10n) => [
+    CollectionTab(
+      'created',
+      (l) => l.pageFavBiliCreated,
+      EtaIcons.music2Outline,
+    ),
+    CollectionTab(
+      'collected',
+      (l) => l.pageFavBiliCollected,
+      EtaIcons.starOutline,
+    ),
+  ];
+
+  @override
+  Future<Map<String, List<CoverItem>>> fetchFavorites(
+    dynamic ref,
+    String tabId,
+  ) async {
+    final BilibiliApi api = ref.read(bilibiliApiProvider);
+    final AppLocalizations l10n = ref.read(l10nProvider);
+    // 收藏页没有「加载更多」：按 50/页循环拉满（上限 5 页，避免小号一次
+    // 打开就发几十个请求）。
+    final collected = tabId == 'collected';
+    final folders = <BilibiliFavFolder>[];
+    var page = 1;
+    for (var i = 0; i < 5; i++) {
+      final result = await api.favoriteFolders(
+        page: page,
+        collected: collected,
+      );
+      folders.addAll(result.items);
+      final next = result.nextCursor;
+      if (next == null) break;
+      final parsed = int.tryParse(next);
+      if (parsed == null || parsed <= page) break;
+      page = parsed;
+    }
+    return {
+      tabKey(tabId): [
+        for (final folder in folders)
+          CoverItem(
+            id: folder.id,
+            title: folder.title,
+            cover: folder.cover,
+            subtitle: folder.count > 0
+                ? l10n.bilibiliVideoCount(count: folder.count)
+                : '',
+            trackCount: folder.count,
+            source: source,
+          ),
+      ],
+    };
+  }
+
+  @override
+  void openFavorite(
+    BuildContext context,
+    dynamic ref,
+    String tabId,
+    CoverItem item,
+  ) {
+    final AppLocalizations l10n = ref.read(l10nProvider);
+    final progress = ValueNotifier<String?>(null);
+    showKugouTracksDialog(
+      context,
+      title: item.title,
+      subtitle: item.subtitle,
+      cover: item.cover,
+      progress: progress,
+      loadTracks: (r) async {
+        final BilibiliApi api = r.read(bilibiliApiProvider);
+        final tracks = <Track>[];
+        var page = 1;
+        // 与 NeriPlayer 一致：分页拉满，50 页（1000 条）为安全上限。
+        for (var i = 0; i < 50; i++) {
+          final result = await api.favoriteVideos(item.id, page: page);
+          tracks.addAll(result.items);
+          progress.value = l10n.bilibiliFavLoadingProgress(
+            count: tracks.length,
+          );
+          final next = result.nextCursor;
+          if (next == null) break;
+          final parsed = int.tryParse(next);
+          if (parsed == null || parsed <= page) break;
+          page = parsed;
+        }
+        // 失效 / 私密 / 非视频条目会被协议层过滤：数量对不上时明确提示。
+        if (item.trackCount > tracks.length && tracks.isNotEmpty) {
+          toast(
+            l10n.bilibiliFavSkipped(count: item.trackCount - tracks.length),
+          );
+        }
+        return tracks;
+      },
+    ).whenComplete(progress.dispose);
+  }
+
+  @override
+  String favTabSubtitle(
+    AppLocalizations l10n,
+    String tabId,
+    int count,
+    bool loggedIn,
+  ) => loggedIn
+      ? l10n.pageFavBiliFolderCount(count: count)
+      : l10n.pageFavBiliLoginHint;
+
+  @override
+  String favLoginDesc(AppLocalizations l10n) => l10n.pageFavBiliLoginDesc;
+
+  @override
+  String favEmptyHint(AppLocalizations l10n) => l10n.pageFavBiliEmptyHint;
 }

@@ -1170,6 +1170,27 @@ async fn bili_get_json(
         .timeout(Duration::from_secs(15))
         .send()
         .await?;
+    bili_read_json(response).await
+}
+
+/// Web Ticket 等端点只接受 POST；参数同样放 query、body 为空。
+async fn bili_post_json(
+    client: &reqwest::Client,
+    url: &str,
+    headers: &HeaderMap,
+) -> Result<serde_json::Value> {
+    crate::request_pacing().await;
+    let response = client
+        .post(url)
+        .headers(headers.clone())
+        .body(Vec::<u8>::new())
+        .timeout(Duration::from_secs(15))
+        .send()
+        .await?;
+    bili_read_json(response).await
+}
+
+async fn bili_read_json(response: reqwest::Response) -> Result<serde_json::Value> {
     let status = response.status();
     if !status.is_success() {
         bail!("B 站 HTTP {status}");
@@ -1196,33 +1217,92 @@ fn bili_check_code(value: &serde_json::Value) -> Result<&serde_json::Value> {
 }
 
 fn bili_key_from_url(raw: &str) -> Option<String> {
+    let raw = raw.trim();
+    // Web Ticket 的 img/sub 可能是裸 key，也可能与 nav 一样是 URL。
+    if bili_valid_wbi_key(raw) {
+        return Some(raw.to_string());
+    }
     let url = reqwest::Url::parse(raw).ok()?;
     let name = url.path_segments()?.last()?;
     let stem = name.split('.').next().unwrap_or(name);
     bili_valid_wbi_key(stem).then(|| stem.to_string())
 }
 
+/// `GenWebTicket` 的 `hexsign`：公开前端常量做 HMAC-SHA256，不是账号凭据。
+fn bili_ticket_hexsign(timestamp: &str) -> String {
+    use hmac::{Hmac, KeyInit, Mac};
+    let mut mac =
+        Hmac::<sha2::Sha256>::new_from_slice(b"XgwSnGZ1p").expect("valid HMAC key");
+    mac.update(format!("ts{timestamp}").as_bytes());
+    hex::encode(mac.finalize().into_bytes())
+}
+
+fn bili_keys_from_nav(value: &serde_json::Value) -> Option<(String, String)> {
+    let image_key = value
+        .pointer("/data/wbi_img/img_url")
+        .and_then(|v| v.as_str())
+        .and_then(bili_key_from_url)?;
+    let sub_key = value
+        .pointer("/data/wbi_img/sub_url")
+        .and_then(|v| v.as_str())
+        .and_then(bili_key_from_url)?;
+    Some((image_key, sub_key))
+}
+
+/// 兜底响应把 key 放在 `data.nav.img/sub`（字段名与 nav 不同）。
+fn bili_keys_from_ticket(value: &serde_json::Value) -> Option<(String, String)> {
+    let image_key = value
+        .pointer("/data/nav/img")
+        .and_then(|v| v.as_str())
+        .and_then(bili_key_from_url)?;
+    let sub_key = value
+        .pointer("/data/nav/sub")
+        .and_then(|v| v.as_str())
+        .and_then(bili_key_from_url)?;
+    Some((image_key, sub_key))
+}
+
 async fn bili_wbi_keys(
     client: &reqwest::Client,
     headers: &HeaderMap,
 ) -> Result<(String, String)> {
-    let value = bili_get_json(
+    match bili_get_json(
         client,
         &format!("{BILI_API}/x/web-interface/nav"),
         headers,
     )
-    .await?;
-    let image_key = value
-        .pointer("/data/wbi_img/img_url")
-        .and_then(|v| v.as_str())
-        .and_then(bili_key_from_url)
-        .ok_or_else(|| anyhow!("B 站未返回 WBI img key"))?;
-    let sub_key = value
-        .pointer("/data/wbi_img/sub_url")
-        .and_then(|v| v.as_str())
-        .and_then(bili_key_from_url)
-        .ok_or_else(|| anyhow!("B 站未返回 WBI sub key"))?;
-    Ok((image_key, sub_key))
+    .await
+    {
+        Ok(value) => {
+            if let Some(keys) = bili_keys_from_nav(&value) {
+                return Ok(keys);
+            }
+            log::debug!("B 站 nav 未返回 WBI key，改用 Web Ticket");
+        }
+        Err(err) => log::debug!("B 站 nav 取 WBI key 失败，改用 Web Ticket: {err}"),
+    }
+    bili_ticket_wbi_keys(client, headers).await
+}
+
+async fn bili_ticket_wbi_keys(
+    client: &reqwest::Client,
+    headers: &HeaderMap,
+) -> Result<(String, String)> {
+    let timestamp = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_err(|e| anyhow!("系统时间异常: {e}"))?
+        .as_secs()
+        .to_string();
+    let mut url = reqwest::Url::parse(&format!(
+        "{BILI_API}/bapis/bilibili.api.ticket.v1.Ticket/GenWebTicket"
+    ))?;
+    url.query_pairs_mut()
+        .append_pair("key_id", "ec02")
+        .append_pair("context[ts]", &timestamp)
+        .append_pair("hexsign", &bili_ticket_hexsign(&timestamp));
+    let value = bili_post_json(client, url.as_str(), headers).await?;
+    bili_check_code(&value)?;
+    bili_keys_from_ticket(&value).ok_or_else(|| anyhow!("B 站 Web Ticket 未返回 WBI key"))
 }
 
 async fn bili_view_cid(
@@ -1326,6 +1406,37 @@ mod tests {
             "bar=514&foo=114&wts=1702204169&zab=1919810&\
              w_rid=8f6f2b5b3d485fe1886cec6a0be8c5d4"
         );
+    }
+
+    #[test]
+    fn bilibili_ticket_hexsign_matches_published_vector() {
+        assert_eq!(
+            bili_ticket_hexsign("1700000000"),
+            "bb79f0d980ffbb51597aa1a3e8b55603025cc1322ac766f4c1a98852e6182514"
+        );
+        assert_eq!(bili_ticket_hexsign("1700000000").len(), 64);
+    }
+
+    #[test]
+    fn bilibili_ticket_keys_accept_urls_and_bare_keys() {
+        let value = serde_json::json!({
+            "code": 0,
+            "data": { "nav": {
+                "img": "https://i0.hdslb.com/bfs/wbi/7cd084941338484aae1ad9425b84077c.png",
+                "sub": "4932caff0ff746eab6f01bf08b70ac45"
+            }}
+        });
+        assert_eq!(
+            bili_keys_from_ticket(&value),
+            Some((
+                "7cd084941338484aae1ad9425b84077c".to_string(),
+                "4932caff0ff746eab6f01bf08b70ac45".to_string()
+            ))
+        );
+        assert!(bili_keys_from_ticket(&serde_json::json!({
+            "data": { "nav": { "img": "bad", "sub": "bad" } }
+        }))
+        .is_none());
     }
 
     #[test]

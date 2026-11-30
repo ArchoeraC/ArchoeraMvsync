@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Archoera && BetaStudio2
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -40,6 +41,7 @@ Future<void> showKugouTracksDialog(
   Future<void> Function(WidgetRef ref)? onRefresh,
   String? playlistId,
   String playlistSource = 'netease',
+  ValueListenable<String?>? progress,
 }) {
   return showDialog<void>(
     context: context,
@@ -53,6 +55,7 @@ Future<void> showKugouTracksDialog(
       onRefresh: onRefresh,
       playlistId: playlistId,
       playlistSource: playlistSource,
+      progress: progress,
     ),
   );
 }
@@ -243,6 +246,7 @@ class TrackListDialog extends ConsumerStatefulWidget {
     this.onRefresh,
     this.playlistId,
     this.playlistSource = 'netease',
+    this.progress,
   });
 
   final String title;
@@ -259,6 +263,9 @@ class TrackListDialog extends ConsumerStatefulWidget {
   /// 曲目菜单支持移除、批量支持加入。
   final String? playlistId;
   final String playlistSource;
+
+  /// 可选加载进度文案（分页拉取时由调用方更新，如「已加载 200 条」）。
+  final ValueListenable<String?>? progress;
 
   @override
   ConsumerState<TrackListDialog> createState() => _TrackListDialogState();

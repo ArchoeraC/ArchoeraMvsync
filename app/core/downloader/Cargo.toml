@@ -30,6 +30,10 @@ base64            = "0.23"
 aes               = "0.9"
 cbc               = { version = "0.2", features = ["alloc"] }
 md-5              = "0.11"
+# Web Ticket 兜底（WBI key 签发）：RustCrypto 官方 crate（MIT/Apache-2.0），
+# 与 rsa 传递依赖的 digest 0.10 对齐，不引入第二份实现。
+hmac              = "0.13"
+sha2              = "0.11"
 # getrandom：启用 rsa 自带的 OS 熵源（rand_core 0.6 的 OsRng），用于 PKCS1v1.5
 # 随机填充；rsa 0.9 尚未跟进 rand_core 0.9/0.10，故与应用侧 rand 0.10 分开取熵。
 rsa               = { version = "0.9", features = ["pem", "getrandom"] }

@@ -1514,11 +1514,41 @@ abstract class AppLocalizations {
   /// **'最新'**
   String get commentLatest;
 
+  /// No description provided for @commentLikeFailed.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'点赞失败：{msg}'**
+  String commentLikeFailed({required Object msg});
+
+  /// No description provided for @commentLoadRepliesFailed.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'加载回复失败：{msg}'**
+  String commentLoadRepliesFailed({required Object msg});
+
   /// No description provided for @commentLoginRequired.
   ///
   /// In zh_CN, this message translates to:
   /// **'发送评论需要登录{platform}账号'**
   String commentLoginRequired({required Object platform});
+
+  /// No description provided for @commentMoreReplies.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'展开剩余 {count} 条回复'**
+  String commentMoreReplies({required int count});
+
+  /// No description provided for @commentNotFoundOrDeleted.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'评论不存在或已被删除'**
+  String get commentNotFoundOrDeleted;
+
+  /// No description provided for @commentPermissionDenied.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'没有权限操作该评论'**
+  String get commentPermissionDenied;
 
   /// No description provided for @commentNotFound.
   ///
@@ -1580,6 +1610,12 @@ abstract class AppLocalizations {
   /// **'删除失败：{msg}'**
   String commentDeleteFailed({required Object msg});
 
+  /// No description provided for @commentClosed.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'该视频的评论区已关闭。'**
+  String get commentClosed;
+
   /// No description provided for @commentTimeFormat.
   ///
   /// In zh_CN, this message translates to:
@@ -1595,6 +1631,24 @@ abstract class AppLocalizations {
   /// In zh_CN, this message translates to:
   /// **'歌曲评论'**
   String get commentTitle;
+
+  /// No description provided for @commentTotal.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'共 {count} 条评论'**
+  String commentTotal({required int count});
+
+  /// No description provided for @commentTooFrequent.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'评论太频繁，请稍后再试。'**
+  String get commentTooFrequent;
+
+  /// No description provided for @commentTooLong.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'评论最多 {max} 字'**
+  String commentTooLong({required int max});
 
   /// No description provided for @folderAdd.
   ///
@@ -2351,6 +2405,48 @@ abstract class AppLocalizations {
   /// In zh_CN, this message translates to:
   /// **'登录后可查看收藏的歌手'**
   String get pageFavArtistLoginHint;
+
+  /// No description provided for @pageFavBiliFolderCount.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'共 {count} 个收藏夹'**
+  String pageFavBiliFolderCount({required Object count});
+
+  /// No description provided for @pageFavBiliLoginHint.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'登录后可查看 BL 收藏夹'**
+  String get pageFavBiliLoginHint;
+
+  /// No description provided for @pageFavBiliLoginDesc.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'扫码登录 BL，同步收藏夹'**
+  String get pageFavBiliLoginDesc;
+
+  /// No description provided for @pageFavBiliEmptyHint.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'在 BL 中收藏后自动同步'**
+  String get pageFavBiliEmptyHint;
+
+  /// No description provided for @bilibiliVideoCount.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'共 {count} 个视频'**
+  String bilibiliVideoCount({required Object count});
+
+  /// No description provided for @pageFavBiliCreated.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'我创建的'**
+  String get pageFavBiliCreated;
+
+  /// No description provided for @pageFavBiliCollected.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'我收藏的'**
+  String get pageFavBiliCollected;
 
   /// No description provided for @pageFavLoadFailed.
   ///
@@ -7767,6 +7863,30 @@ abstract class AppLocalizations {
   /// In zh_CN, this message translates to:
   /// **'请先登录BL'**
   String get bilibiliLoginRequired;
+
+  /// No description provided for @bilibiliNoAudioTrack.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'该视频没有可播放的音频轨（可能仅提供视频流或需要更高权限）'**
+  String get bilibiliNoAudioTrack;
+
+  /// No description provided for @bilibiliPreviewOnly.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'该视频仅提供预览片段（可能需要大会员或购买）'**
+  String get bilibiliPreviewOnly;
+
+  /// No description provided for @bilibiliFavLoadingProgress.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'正在加载收藏视频（已获取 {count} 条）'**
+  String bilibiliFavLoadingProgress({required int count});
+
+  /// No description provided for @bilibiliFavSkipped.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'{count} 个视频已失效或被过滤'**
+  String bilibiliFavSkipped({required int count});
 
   /// No description provided for @bilibiliVerificationRequired.
   ///

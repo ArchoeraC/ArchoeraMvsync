@@ -75,6 +75,27 @@ class BilibiliTrackPage<T> {
 }
 
 /// 单条视频评论（含楼内回复预览）。
+/// 评论正文里的内联表情：`placeholder` 是正文中的标记文本（`[doge]`）。
+class BilibiliCommentEmote {
+  const BilibiliCommentEmote({required this.placeholder, required this.url});
+
+  final String placeholder;
+  final String url;
+}
+
+/// 评论配图；宽高未知时为 0（展示层按 1:1 占位）。
+class BilibiliCommentImage {
+  const BilibiliCommentImage({
+    required this.url,
+    this.width = 0,
+    this.height = 0,
+  });
+
+  final String url;
+  final int width;
+  final int height;
+}
+
 class BilibiliComment {
   const BilibiliComment({
     required this.id,
@@ -86,12 +107,31 @@ class BilibiliComment {
     this.likedCount = 0,
     this.replyTotal = 0,
     this.replies = const [],
+    this.userId,
+    this.liked = false,
+    this.rootId,
+    this.parentId,
+    this.level,
+    this.emotes = const [],
+    this.images = const [],
   });
 
   final String id;
   final String userName;
   final String? avatar;
   final String text;
+
+  /// 发评人 mid（用于判断「能否删除」）。
+  final String? userId;
+
+  /// 当前登录账号是否已点赞（`action == 1`）。
+  final bool liked;
+
+  /// 楼内回复所属根评论 id（顶层评论为 null）。
+  final String? rootId;
+
+  /// 楼内回复的直接父评论 id（顶层评论为 null）。
+  final String? parentId;
 
   /// IP 属地（已去掉「IP属地：」前缀）。
   final String? location;
@@ -102,6 +142,15 @@ class BilibiliComment {
 
   /// 楼内回复总数。
   final int replyTotal;
+
+  /// 评论正文里的内联表情（`[doge]` 之类）。
+  final List<BilibiliCommentEmote> emotes;
+
+  /// 评论配图（`content.pictures`）。
+  final List<BilibiliCommentImage> images;
+
+  /// 用户等级（`member.level_info.current_level`）；0/缺省 = 未知。
+  final int? level;
 
   /// 楼内回复预览（接口只给前几条）。
   final List<BilibiliComment> replies;
@@ -118,6 +167,27 @@ class BilibiliCommentPage {
   final List<BilibiliComment> list;
   final int total;
   final int? next;
+}
+
+/// 楼中楼回复分页（页码分页，`/x/v2/reply/reply`）。
+class BilibiliReplyPage {
+  const BilibiliReplyPage({
+    required this.list,
+    required this.total,
+    required this.page,
+    required this.hasMore,
+  });
+
+  final List<BilibiliComment> list;
+
+  /// 该楼层下的回复总数。
+  final int total;
+
+  /// 当前页码（从 1 开始）。
+  final int page;
+
+  /// 是否还有下一页。
+  final bool hasMore;
 }
 
 /// B 站收藏夹（只读）。

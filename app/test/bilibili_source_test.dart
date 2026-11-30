@@ -25,6 +25,8 @@ void main() {
       expect(platform.trackMenuDetail, isTrue);
       expect(platform.trackMenuLikeComment, isFalse);
       expect(platform.trackMenuComment, isTrue);
+      expect(platform.streamDirectOnly, isTrue);
+      expect(platform.urlExpiryRecoverable, isTrue);
       expect(platform.comments?.source, 'bilibili');
       expect(platform.supportedQualities, const [
         'lq',
@@ -36,14 +38,18 @@ void main() {
       expect(platform.mediaHeaders['Referer'], 'https://www.bilibili.com/');
     });
 
-    test('B 站没有收藏 / 播放列表适配器，禁止回退写入 NT', () {
-      expect(sourcePlatform('bilibili').collections, isNull);
+    test('B 站只有收藏夹（只读），没有我喜欢；写操作不回退 NT', () {
+      final adapter = collectionPlatform('bilibili');
+      expect(adapter.source, 'bilibili');
+      expect(adapter.supportsLiked, isFalse);
+      expect(adapter.supportsFavorites, isTrue);
+      expect(adapter.likedAvailable(Object()), isFalse);
+      expect(sourcePlatform('bilibili').collections?.source, 'bilibili');
       expect(sourceSupportsLike('bilibili'), isFalse);
       expect(sourceSupportsComment('bilibili'), isTrue);
-      expect(hasCollectionAdapter('bilibili'), isFalse);
-      // 回退仍存在，但写操作必须先经 hasCollectionAdapter 判断。
-      expect(collectionPlatform('bilibili').source, 'netease');
-      expect(hasCollectionAdapter('netease'), isTrue);
+      expect(hasCollectionAdapter('bilibili'), isTrue);
+      // NT 仍是自己的适配器，BL 不再回退写入 NT。
+      expect(collectionPlatform('netease').source, 'netease');
     });
 
     test('DownloadPlatform 落盘为 m4a', () {
