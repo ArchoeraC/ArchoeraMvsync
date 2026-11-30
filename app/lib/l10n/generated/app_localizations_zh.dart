@@ -4245,6 +4245,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get bilibiliLoginRequired => '请先登录BL';
 
   @override
+  String get bilibiliNoAudioTrack => '該影片沒有可播放的音軌（可能僅提供視訊串流或需要更高權限）';
+
+  @override
+  String get bilibiliPreviewOnly => '該影片僅提供預覽片段（可能需要大會員或購買）';
+
+  @override
   String bilibiliFavLoadingProgress({required int count}) {
     return '正在載入收藏影片（已取得 $count 則）';
   }
@@ -10589,6 +10595,12 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String get bilibiliLoginRequired => '请先登录BL';
 
   @override
+  String get bilibiliNoAudioTrack => '该视频没有可播放的音频轨（可能仅提供视频流或需要更高权限）';
+
+  @override
+  String get bilibiliPreviewOnly => '该视频仅提供预览片段（可能需要大会员或购买）';
+
+  @override
   String bilibiliFavLoadingProgress({required int count}) {
     return '正在加载收藏视频（已获取 $count 条）';
   }
@@ -16931,6 +16943,12 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get bilibiliLoginRequired => '請先登入BL';
+
+  @override
+  String get bilibiliNoAudioTrack => '該影片沒有可播放的音軌（可能僅提供影音串流或需要更高權限）';
+
+  @override
+  String get bilibiliPreviewOnly => '該影片僅提供預覽片段（可能需要大會員或購買）';
 
   @override
   String bilibiliFavLoadingProgress({required int count}) {

@@ -1265,6 +1265,8 @@
   "loginBilibiliScanHint": "Mit der BL-App scannen",
   "bilibiliSelectPart": "Videoteil wählen",
   "bilibiliLoginRequired": "Zuerst bei BL anmelden",
+  "bilibiliNoAudioTrack": "Dieses Video hat keine abspielbare Tonspur (evtl. nur Video oder höhere Berechtigung nötig)",
+  "bilibiliPreviewOnly": "Für dieses Video ist nur eine Vorschau verfügbar (evtl. Mitgliedschaft oder Kauf nötig)",
   "bilibiliFavLoadingProgress": "Favoriten werden geladen… ({count} geladen)",
   "bilibiliFavSkipped": "{count} Videos sind nicht verfügbar oder wurden gefiltert",
   "bilibiliVerificationRequired": "BL verlangt eine Bestätigung auf der Website",

@@ -1265,6 +1265,8 @@
   "loginBilibiliScanHint": "Scan with the BL mobile app",
   "bilibiliSelectPart": "Select video part",
   "bilibiliLoginRequired": "Sign in to BL first",
+  "bilibiliNoAudioTrack": "この動画には再生可能な音声トラックがありません（映像のみ、または権限が必要な可能性）",
+  "bilibiliPreviewOnly": "この動画はプレビューのみ提供されています（メンバーシップや購入が必要な場合があります）",
   "bilibiliFavLoadingProgress": "お気に入りを読み込み中…（{count} 件）",
   "bilibiliFavSkipped": "{count} 件の動画は利用できないか除外されました",
   "bilibiliVerificationRequired": "BL requires verification on its website",

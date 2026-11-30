@@ -4497,6 +4497,14 @@ class AppLocalizationsDe extends AppLocalizations {
   String get bilibiliLoginRequired => 'Zuerst bei BL anmelden';
 
   @override
+  String get bilibiliNoAudioTrack =>
+      'Dieses Video hat keine abspielbare Tonspur (evtl. nur Video oder höhere Berechtigung nötig)';
+
+  @override
+  String get bilibiliPreviewOnly =>
+      'Für dieses Video ist nur eine Vorschau verfügbar (evtl. Mitgliedschaft oder Kauf nötig)';
+
+  @override
   String bilibiliFavLoadingProgress({required int count}) {
     return 'Favoriten werden geladen… ($count geladen)';
   }

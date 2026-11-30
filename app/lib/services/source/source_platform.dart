@@ -41,6 +41,8 @@ import '../../apis/bilibili/core/config.dart'
     show kBilibiliReferer, kBilibiliUserAgent;
 import '../../apis/bilibili/core/request.dart'
     show BilibiliApiException, BilibiliErrorKind;
+import '../../apis/bilibili/modules/playurl.dart'
+    show kBilibiliNoAudioMessage, kBilibiliPreviewOnlyMessage;
 import '../../apis/qqmusic/core/request.dart' show QmErrorKind;
 import '../kugou/kugou_api.dart' show KugouApi;
 import '../lyrics/engine/lyric_source.dart';
@@ -102,6 +104,12 @@ abstract class SourcePlatform {
 
   /// 搜索失败的用户可见说明（默认原始异常；QM 覆写为分类文案）。
   String searchErrorDetail(AppLocalizations l10n, Object? err) => '$err';
+
+  /// 播放失败的用户可见说明（平台专属）；null = 调用方回退到原始异常文本。
+  ///
+  /// 与 [searchErrorDetail] 分开：搜索给搜索页用，本方法给播放链路用；各源自行
+  /// 覆写，UI 不做平台分支（与评论适配器的注册表机制一致）。
+  String? playbackErrorText(AppLocalizations l10n, Object? err) => null;
 
   /// 下载器（Rust）回退是否支持本源；QQMusic 明确不支持。
   bool get downloadFallbackSupported => true;
@@ -1288,6 +1296,30 @@ class _BilibiliSource extends SourcePlatform {
       };
     }
     return '$err';
+  }
+
+  /// 统一区分 BL 的播放失败：无可用音轨 / 仅预览 / 登录 / 风控 / 网络。
+  @override
+  String? playbackErrorText(AppLocalizations l10n, Object? err) {
+    if (err is! BilibiliApiException) return null;
+    // 两者都落在 unavailable，但含义不同，先按错误文案区分。
+    if (err.message == kBilibiliNoAudioMessage) {
+      return l10n.bilibiliNoAudioTrack;
+    }
+    if (err.message == kBilibiliPreviewOnlyMessage) {
+      return l10n.bilibiliPreviewOnly;
+    }
+    return switch (err.kind) {
+      BilibiliErrorKind.authRequired => l10n.bilibiliLoginRequired,
+      BilibiliErrorKind.verificationRequired =>
+        l10n.bilibiliVerificationRequired,
+      BilibiliErrorKind.rateLimited => l10n.bilibiliRateLimited,
+      BilibiliErrorKind.network => l10n.searchNetworkError,
+      BilibiliErrorKind.unavailable =>
+        err.message.isEmpty ? l10n.bilibiliUnavailable : err.message,
+      BilibiliErrorKind.invalidResponse ||
+      BilibiliErrorKind.invalidRequest => err.message,
+    };
   }
 
   @override

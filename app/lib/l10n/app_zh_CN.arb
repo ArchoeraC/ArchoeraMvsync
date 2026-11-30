@@ -1337,6 +1337,8 @@
   "loginBilibiliScanHint": "请使用BL手机客户端扫码登录",
   "bilibiliSelectPart": "选择分P",
   "bilibiliLoginRequired": "请先登录BL",
+  "bilibiliNoAudioTrack": "该视频没有可播放的音频轨（可能仅提供视频流或需要更高权限）",
+  "bilibiliPreviewOnly": "该视频仅提供预览片段（可能需要大会员或购买）",
   "bilibiliFavLoadingProgress": "正在加载收藏视频（已获取 {count} 条）",
   "@bilibiliFavLoadingProgress": {
     "placeholders": {

@@ -1296,6 +1296,8 @@
   "loginBilibiliScanHint": "请使用BL手机客户端扫码登录",
   "bilibiliSelectPart": "选择分P",
   "bilibiliLoginRequired": "请先登录BL",
+  "bilibiliNoAudioTrack": "該影片沒有可播放的音軌（可能僅提供視訊串流或需要更高權限）",
+  "bilibiliPreviewOnly": "該影片僅提供預覽片段（可能需要大會員或購買）",
   "bilibiliFavLoadingProgress": "正在載入收藏影片（已取得 {count} 則）",
   "bilibiliFavSkipped": "{count} 則影片已失效或被過濾",
   "bilibiliVerificationRequired": "BL要求验证，请先在官网完成",

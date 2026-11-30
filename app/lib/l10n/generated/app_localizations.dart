@@ -7864,6 +7864,18 @@ abstract class AppLocalizations {
   /// **'请先登录BL'**
   String get bilibiliLoginRequired;
 
+  /// No description provided for @bilibiliNoAudioTrack.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'该视频没有可播放的音频轨（可能仅提供视频流或需要更高权限）'**
+  String get bilibiliNoAudioTrack;
+
+  /// No description provided for @bilibiliPreviewOnly.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'该视频仅提供预览片段（可能需要大会员或购买）'**
+  String get bilibiliPreviewOnly;
+
   /// No description provided for @bilibiliFavLoadingProgress.
   ///
   /// In zh_CN, this message translates to:

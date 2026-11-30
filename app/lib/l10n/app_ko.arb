@@ -1265,6 +1265,8 @@
   "loginBilibiliScanHint": "Scan with the BL mobile app",
   "bilibiliSelectPart": "Select video part",
   "bilibiliLoginRequired": "Sign in to BL first",
+  "bilibiliNoAudioTrack": "이 동영상에는 재생 가능한 오디오 트랙이 없습니다(영상만 제공되거나 더 높은 권한이 필요할 수 있음)",
+  "bilibiliPreviewOnly": "이 동영상은 미리보기만 제공됩니다(멤버십이나 구매가 필요할 수 있음)",
   "bilibiliFavLoadingProgress": "즐겨찾기를 불러오는 중… ({count}개)",
   "bilibiliFavSkipped": "{count}개의 동영상이 사용할 수 없거나 제외되었습니다",
   "bilibiliVerificationRequired": "BL requires verification on its website",

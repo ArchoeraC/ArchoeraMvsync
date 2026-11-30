@@ -4294,6 +4294,14 @@ class AppLocalizationsJa extends AppLocalizations {
   String get bilibiliLoginRequired => 'Sign in to BL first';
 
   @override
+  String get bilibiliNoAudioTrack =>
+      'この動画には再生可能な音声トラックがありません（映像のみ、または権限が必要な可能性）';
+
+  @override
+  String get bilibiliPreviewOnly =>
+      'この動画はプレビューのみ提供されています（メンバーシップや購入が必要な場合があります）';
+
+  @override
   String bilibiliFavLoadingProgress({required int count}) {
     return 'お気に入りを読み込み中…（$count 件）';
   }

@@ -170,7 +170,8 @@ mixin _PlaybackNotifierQueue on _PlaybackNotifierBase {
       url = await _resolveSource(playTrack, quality: state.quality);
     } catch (e) {
       _log('解析播放源异常: ${playTrack.title}: $e');
-      return _handleTrackFailure(playTrack, '解析播放源异常');
+      await _handleTrackFailure(playTrack, '解析播放源异常', error: e);
+      return;
     }
     if (url == null || url.isEmpty) {
       _log('无法解析播放源: ${playTrack.title}');
@@ -183,10 +184,20 @@ mixin _PlaybackNotifierQueue on _PlaybackNotifierBase {
     }
   }
 
-  Future<void> _handleTrackFailure(Track track, String reason) async {
-    _log('播放失败: ${track.title}（$reason）');
+  Future<void> _handleTrackFailure(
+    Track track,
+    String reason, {
+    Object? error,
+  }) async {
+    // 平台差异（如 BL 的无音轨 / 仅预览）统一由源注册表给出文案，UI 不分支。
+    final detail =
+        sourcePlatform(
+          track.source,
+        ).playbackErrorText(ref.read(l10nProvider), error) ??
+        reason;
+    _log('播放失败: ${track.title}（$detail）');
     if (await _tryFallbackSource(track)) return;
-    await _skipOnFailure('${track.title}：$reason');
+    await _skipOnFailure(detail);
   }
 
   Future<void> _skipOnFailure(String reason) async {
@@ -197,6 +208,8 @@ mixin _PlaybackNotifierQueue on _PlaybackNotifierBase {
       _consecutiveFailures = 0;
       _log('连续失败达上限，停止播放');
       await stop();
+      // 停止时把「平台化」的失败说明显示一次（如「该视频没有可播放的音频轨」）。
+      toast(ref.read(l10nProvider).toastPlayFailed(msg: reason));
       return;
     }
     _advanceNext();

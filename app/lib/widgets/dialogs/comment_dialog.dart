@@ -17,6 +17,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../services/netease/comment.dart';
 import '../../services/netease/track.dart';
+import '../../services/source/source_platform.dart';
 import '../../services/source/media_request_headers.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../../l10n/l10n.dart';
@@ -55,9 +56,12 @@ class _CommentDialogState extends ConsumerState<CommentDialog> {
   static const _maxComments = 400;
 
   /// 当前曲目对应的平台适配器（本弹窗唯一的平台相关入口）。
-  late final CommentPlatform _platform = commentPlatformFor(
-    widget.track.source,
-  );
+  ///
+  /// 先走源注册表（[SourcePlatform.comments]），再回退到评论注册表
+  /// （未知源沿用历史行为：异源走 NT 云搜索匹配）。
+  late final CommentPlatform _platform =
+      sourcePlatform(widget.track.source).comments ??
+      commentPlatformFor(widget.track.source);
 
   /// 解析出的评论目标 id（null = 解析中/失败）。
   String? _songId;

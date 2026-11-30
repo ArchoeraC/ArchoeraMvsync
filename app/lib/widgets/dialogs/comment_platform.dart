@@ -4,15 +4,21 @@
 
 /// 歌曲评论「平台注册表」。
 ///
-/// 评论弹窗（[CommentDialog]）是**通用模板**：它只面向本文件的
+/// 评论弹窗（[CommentDialog]）是**通用模板**：只面向本文件的
 /// [CommentPlatform] 接口，不含任何具体平台分支。新增一个音源的评论支持 =
-/// 实现一个 [CommentPlatform] 并放进 [_registry]，弹窗无需改动。
+/// 实现一个 [CommentPlatform] 并放进 [_registry]，再由
+/// `SourcePlatform.comments` 暴露；弹窗无需改动。
 ///
-/// 每个适配器负责该源的差异：
-/// - 目标 id 解析（含「需要登录」时的引导）；
-/// - 分页拉取与「热门/最新」能力；
-/// - 是否支持发表 / 回复 / 删除，以及对应调用；
-/// - 平台展示名（未找到评论 / 需登录提示）。
+/// 能力一律用能力位声明（默认关闭，平台按需覆写）：
+/// - 读取：`supportsHot`、`expandsReplies`、`supportsReplyPaging` +
+///   `fetchReplies`；
+/// - 写入：`supportsSend` / `supportsReply` / `supportsDelete` /
+///   `supportsLike`；
+/// - 约束与文案：`maxLength`；写失败时各适配器把平台错误码映射成
+///   [CommentOperationException]（消息已本地化，弹窗原样 toast）。
+///
+/// 每个适配器负责该源差异：目标 id 解析（含「需要登录」时的引导）、分页拉取、
+/// 写操作、平台展示名（未找到评论 / 需登录提示）。
 library;
 
 import 'package:material_ui/material_ui.dart';

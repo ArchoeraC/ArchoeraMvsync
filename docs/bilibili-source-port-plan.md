@@ -10,7 +10,7 @@
 >
 > **落地进度（2026-11-30）**：P1 评论写（发表 / 楼中楼回复 / 点赞 / 删除）与
 > 展示保真（表情 / 配图 / 等级 / 总数）已接入；收藏页后续项、搜索降噪（API 层）、
-> P2 音质回填与分P 兜底、P0-3 匿名 `buvid` 均已落地，详见 §4。
+> P2 音质回填 / 分P 兜底 / 播放失败文案统一、P0-3 匿名 `buvid` 均已落地，详见 §4。
 >
 > 参照仓库：`/home/betastudio2/文档/SPlayer-Next/NeriPlayer-Desktop`
 > （`cwuom/NeriPlayer-Desktop` @ `47e0310`，**GPL-3.0**；只借鉴协议事实，
@@ -186,6 +186,9 @@
   `supportsReplyPaging` / `fetchReplies`，`delete` 增加 `targetId`（写接口需要
   aid）；`like` / `delete` 带 `BuildContext` 并返回 bool（未登录 = 不提交、不改
   本地状态）；点赞先乐观更新，失败回滚并 toast。
+- 注册表机制：弹窗取适配器先走源注册表 `SourcePlatform.comments`，再回退
+  `commentPlatformFor`（未知源沿用 NT）；新增能力全部用能力位声明、默认关闭，
+  `test/comment_platform_registry_test.dart` 守「源 ↔ 评论适配器」一一对应与默认值。
 - 楼中楼：楼层下按「展开剩余 N 条回复」逐页补拉（20 条/页），与预览去重后合并；
   不改变主楼游标分页。
 - 新增 9 个 l10n 键（`commentClosed` / `commentLikeFailed` /
@@ -219,9 +222,10 @@
   通用 `AAC / FLAC / Dolby`）。
 - **分P 兜底**：`view.pages` 缺失时调 `/x/player/pagelist`（不签名），再退回
   顶层 cid 单段；请求失败静默回退，不向播放页抛错。
-- **空音轨文案**：仍未单独区分「无权限 / 仅视频流」。原因：播放失败提示在
-  `toastPlayFailed(msg: '$e')` 的跨源通用层，需要给 `SourcePlatform` 增加统一的
-  `playbackErrorText(l10n, err)` hook 才能本地化；属于跨源改动，留待单独评审。
+- **空音轨文案（2026-11-30 已统一）**：新增 `SourcePlatform.playbackErrorText`
+  统一 hook（默认 null = 回退原始异常），BL 覆写后区分「无可用音轨（可能仅视频流 /
+  需更高权限）」与「仅提供预览片段」；播放队列在停止时用该 hook 的文案 toast。
+  后续新增音源只需覆写此方法，播放链路不做平台分支。
 - **死类型清理**：`BilibiliFavFolder` / `BilibiliTrackPage` 已在实际使用，
   原来「死类型」判断作废（见 §2）。
 

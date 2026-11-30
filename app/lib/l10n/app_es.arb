@@ -1265,6 +1265,8 @@
   "loginBilibiliScanHint": "Scan with the BL mobile app",
   "bilibiliSelectPart": "Select video part",
   "bilibiliLoginRequired": "Sign in to BL first",
+  "bilibiliNoAudioTrack": "Este vídeo no tiene pista de audio reproducible (puede ser solo vídeo o requerir más permisos)",
+  "bilibiliPreviewOnly": "Solo hay una vista previa disponible (puede requerir membresía o compra)",
   "bilibiliFavLoadingProgress": "Cargando favoritos… ({count} cargados)",
   "bilibiliFavSkipped": "{count} vídeos no están disponibles o se filtraron",
   "bilibiliVerificationRequired": "BL requires verification on its website",
