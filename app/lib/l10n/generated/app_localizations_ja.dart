@@ -748,8 +748,18 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String commentLoadRepliesFailed({required Object msg}) {
+    return '返信の読み込みに失敗しました：$msg';
+  }
+
+  @override
   String commentLoginRequired({required Object platform}) {
     return 'コメントするには$platformアカウントにログインしてください';
+  }
+
+  @override
+  String commentMoreReplies({required int count}) {
+    return '残り$count件の返信を表示';
   }
 
   @override
@@ -809,6 +819,11 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get commentTooFrequent => 'コメントが多すぎます。しばらくしてから再試行してください。';
+
+  @override
+  String commentTooLong({required int max}) {
+    return 'コメントは$max文字までです';
+  }
 
   @override
   String get folderAdd => '追加';

@@ -47,21 +47,21 @@
 
 | 边界 | 证据 |
 |---|---|
-| **资料库（发现 / 收藏 / 历史）已整体移除** | commit `4d1b0a93`「refactor(bilibili): … 整个移除资料库功能」——删除页面、路由、`discovery.dart`、`library.dart`、11 个 l10n 键；提交信息明确「保留：BL 源搜索 / 扫码登录 / 评论 / 播放 / 下载」 |
-| 没有收藏 / 歌单适配器 | `source_platform.dart:1187` `collections => null`；`test/bilibili_source_test.dart` 断言「B 站没有收藏 / 播放列表适配器，禁止回退写入 NT」 |
+| **资料库（发现 / 收藏 / 历史）已整体移除；收藏页按 P1 恢复** | commit `4d1b0a93`「refactor(bilibili): … 整个移除资料库功能」删除页面、路由、`discovery.dart`、`library.dart`、11 个 l10n 键；后续维护者确认「只接收藏页、不接我喜欢」，见 §4「P1 收藏页」 |
+| 收藏只有「收藏夹」，不参与红心 | `source_platform.dart` BL `collections => collectionPlatform(source)`（`_BilibiliCollection extends FavoritesOnlyCollectionPlatform`）；`supportsLiked == false`，`sourceSupportsLike` / `LikeController` 按能力位跳过 BL |
 | 不参与聚合搜索 | `source_platform.dart:1147` 注释：视频搜索混入歌曲聚合会污染结果，只在显式选择时用 |
 | 无封面搜索（专辑/歌手/歌单） | `supportsCoverSearch => false` |
-| 评论**只读** | `modules/reply.dart` 头注释「只读」；`bilibili_api.dart`「评论（只读）」；`comment_platform.dart` 的 BL 适配器不覆写 `supportsSend/Reply/Delete` |
-| 评论**读写**（2026-11-30 起） | 读仍公开免登录；写走 `modules/reply_write.dart`，要求 `SESSDATA` + `bili_jct`；适配器已覆写 `supportsSend/Reply/Delete/Like`（见 §4「P1 评论写」） |
+| 评论**读写**（2026-11-30 起） | 读：主楼 `/x/v2/reply/wbi/main`（公开免登录）+ 楼中楼 `/x/v2/reply/reply`；写：`modules/reply_write.dart`，要求 `SESSDATA` + `bili_jct`；适配器已覆写 `supportsSend/Reply/Delete/Like` 与楼内回复分页（见 §4「P1 评论写」） |
 | **没有专属歌词源** | `lyrics_engine.dart:31` 注释：「没有专属歌词源的在线平台（如 B 站视频）按用户来源顺序用其它平台补全」 |
 | 长视频不缓存、引擎直连流式 | `source_platform.dart:1177` `streamDirectOnly => true` 注释「不整首拉入内存 / 不后台缓存整片」 |
 | **只收 DASH 音频，`durl`/视频流从不读取** | `modules/playurl.dart` 文件头：「播放器只接收音频 URL……即使响应里同时包含视频流也不会进入选集、播放或下载链路」 |
 | 下载需登录、以账号实际权限为准 | `source_platform.dart:1172` |
 | 不做自动换源 | `source_platform.dart:1192` `autoFallback => false` |
 
-因此上一版清单里被判为「大差距」的收藏夹 / UP 主 / CC 字幕 / 评论写，实际是
-**既定边界**；`BilibiliFavFolder`、`BilibiliTrackPage` 只是移除资料库后遗留的
-未清理类型（可选清理，不重新实现功能）。
+因此上一版清单里被判为「大差距」的收藏夹 / 评论写，已按维护者确认的边界各自
+落地（收藏只接收藏页；评论读写完整，含楼中楼分页）；UP 主 / CC 字幕 / 歌词源
+仍属既定不移植项。`BilibiliFavFolder`、`BilibiliTrackPage` 已在收藏协议层实际
+使用，不再是死类型。
 
 ## 3. NeriPlayer 能力的去留
 
@@ -152,7 +152,8 @@
 
 - 协议层 `apis/bilibili/modules/reply_write.dart`：
   - `POST /x/v2/reply/add`：根评论 `root=0&parent=0`；楼中楼 root = 根评论 rpid、
-    parent = 被回复评论 rpid；表单 `type=1 / oid / message / plat=1 / csrf`；
+    parent = 被回复评论 rpid；表单 `type=1 / oid / message / plat=1 / csrf`，
+    并带官方 Web 端固定的 `gaia_source=main_web` / `statistics` 标记；
   - `POST /x/v2/reply/action`（`action=1` 点赞 / `0` 取消）；
   - `POST /x/v2/reply/del`（服务端鉴权，只能删自己的评论）；
   - 三者都要求 `SESSDATA` + `bili_jct`（CSRF），本地先校验 aid / rpid 与 1000
@@ -161,21 +162,30 @@
   `canComment` / `csrf`（沿用 Cookie 白名单，`bili_jct` 已在名单内）。
 - 门面 `BilibiliApi`：`canComment` / `sendComment` / `setCommentLiked` /
   `deleteComment`。
+- 协议层 `apis/bilibili/modules/reply.dart` 增加楼中楼分页
+  `GET /x/v2/reply/reply`（`type=1/oid/root/pn/ps`，按 `data.page.{num,size,count}`
+  判断是否还有下一页）。
 - 适配器 `_BilibiliCommentPlatform`：`supportsSend/Reply/Delete/Like` +
-  `expandsReplies`；
+  `expandsReplies` + `supportsReplyPaging`；
   - 未登录先 toast 并弹 B 站扫码登录（与 NT / QM 的引导一致）；
   - 读取时解析 `action`（已赞）、`root` / `parent`（楼内定位）、`member.mid`
     （只有自己的评论显示删除）；
-  - `12002`（评论区关闭）、`12051`（频率限制）映射为本地化文案，其它业务消息
-    原样展示。
-- 通用弹窗：`CommentPlatform` 新增 `supportsLike` / `like`，`delete` 增加
-  `targetId`（写接口需要 aid）；点赞在弹窗内先乐观更新，失败回滚并 toast。
-- 新增 3 个 l10n 键（`commentClosed` / `commentLikeFailed` /
-  `commentTooFrequent`，9 份 ARB + `flutter gen-l10n`）。
+  - `12002`（评论区关闭）、`12051`（频率限制）、`-101`（会话过期）映射为本地化
+    文案，其它业务消息原样展示。
+- 通用弹窗：`CommentPlatform` 新增 `supportsLike` / `like` /
+  `supportsReplyPaging` / `fetchReplies`，`delete` 增加 `targetId`（写接口需要
+  aid）；`like` / `delete` 带 `BuildContext` 并返回 bool（未登录 = 不提交、不改
+  本地状态）；点赞先乐观更新，失败回滚并 toast。
+- 楼中楼：楼层下按「展开剩余 N 条回复」逐页补拉（20 条/页），与预览去重后合并；
+  不改变主楼游标分页。
+- 新增 6 个 l10n 键（`commentClosed` / `commentLikeFailed` /
+  `commentTooFrequent` / `commentTooLong` / `commentMoreReplies` /
+  `commentLoadRepliesFailed`，9 份 ARB + `flutter gen-l10n`）；BL 单条 1000 字
+  上限在弹窗本地拦截。
 - 测试：`test/bilibili_reply_write_test.dart`（表单字段、鉴权门槛、业务码、
-  `action/root/parent` 解析、能力位），全部本地夹具、不联网。
-- 范围外：楼内回复仍只展示接口返回的前几条（不做「展开更多」分页）；点赞态
-  只在打开弹窗时读取，关闭后不缓存。
+  `action/root/parent` 解析、楼中楼分页解析、能力位），全部本地夹具、不联网。
+- 范围外：点赞态只在打开弹窗时读取，关闭后不缓存；楼中楼回复按根评论扁平展示，
+  不单独递归「回复的回复」分层。
 
 ### P1（可选）搜索降噪
 

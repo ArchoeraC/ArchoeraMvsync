@@ -1520,11 +1520,23 @@ abstract class AppLocalizations {
   /// **'点赞失败：{msg}'**
   String commentLikeFailed({required Object msg});
 
+  /// No description provided for @commentLoadRepliesFailed.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'加载回复失败：{msg}'**
+  String commentLoadRepliesFailed({required Object msg});
+
   /// No description provided for @commentLoginRequired.
   ///
   /// In zh_CN, this message translates to:
   /// **'发送评论需要登录{platform}账号'**
   String commentLoginRequired({required Object platform});
+
+  /// No description provided for @commentMoreReplies.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'展开剩余 {count} 条回复'**
+  String commentMoreReplies({required int count});
 
   /// No description provided for @commentNotFound.
   ///
@@ -1613,6 +1625,12 @@ abstract class AppLocalizations {
   /// In zh_CN, this message translates to:
   /// **'评论太频繁，请稍后再试。'**
   String get commentTooFrequent;
+
+  /// No description provided for @commentTooLong.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'评论最多 {max} 字'**
+  String commentTooLong({required int max});
 
   /// No description provided for @folderAdd.
   ///

@@ -136,6 +136,27 @@ class BilibiliCommentPage {
   final int? next;
 }
 
+/// 楼中楼回复分页（页码分页，`/x/v2/reply/reply`）。
+class BilibiliReplyPage {
+  const BilibiliReplyPage({
+    required this.list,
+    required this.total,
+    required this.page,
+    required this.hasMore,
+  });
+
+  final List<BilibiliComment> list;
+
+  /// 该楼层下的回复总数。
+  final int total;
+
+  /// 当前页码（从 1 开始）。
+  final int page;
+
+  /// 是否还有下一页。
+  final bool hasMore;
+}
+
 /// B 站收藏夹（只读）。
 class BilibiliFavFolder {
   const BilibiliFavFolder({

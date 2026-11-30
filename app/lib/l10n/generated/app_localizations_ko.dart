@@ -748,8 +748,18 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
+  String commentLoadRepliesFailed({required Object msg}) {
+    return '답글을 불러오지 못했습니다: $msg';
+  }
+
+  @override
   String commentLoginRequired({required Object platform}) {
     return '댓글을 보내려면 $platform 계정에 로그인해야 합니다';
+  }
+
+  @override
+  String commentMoreReplies({required int count}) {
+    return '나머지 답글 $count개 보기';
   }
 
   @override
@@ -809,6 +819,11 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get commentTooFrequent => '댓글을 너무 자주 작성했습니다. 잠시 후 다시 시도하세요.';
+
+  @override
+  String commentTooLong({required int max}) {
+    return '댓글은 최대 $max자까지 작성할 수 있습니다';
+  }
 
   @override
   String get folderAdd => '추가';

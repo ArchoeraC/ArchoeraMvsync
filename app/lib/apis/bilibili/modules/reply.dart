@@ -2,10 +2,11 @@
 // Copyright (C) 2026 Archoera && BetaStudio2
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-/// Bilibili 视频评论（只读部分，`/x/v2/reply/wbi/main`）。
+/// Bilibili 视频评论（读取，`/x/v2/reply/wbi/main` + 楼中楼 `/x/v2/reply/reply`）。
 ///
-/// 公开可读，无需登录；WBI 签名 + 游标分页（`cursor.next`）。
-/// `mode=3` 热门 / `mode=2` 最新。评论区关闭时返回空页。
+/// 公开可读，无需登录；主楼 WBI 签名 + 游标分页（`cursor.next`），
+/// 楼中楼页码分页（`pn` / `ps`）。`mode=3` 热门 / `mode=2` 最新；
+/// 评论区关闭时返回空页。
 ///
 /// 发表 / 回复 / 点赞 / 删除见 `reply_write.dart`（需登录态 + CSRF）。
 library;
@@ -68,6 +69,65 @@ Future<BilibiliCommentPage> bilibiliVideoComments(
     list: items,
     total: total < items.length ? items.length : total,
     next: nextCursor,
+  );
+}
+
+/// 楼中楼回复（页码分页，`/x/v2/reply/reply`）。
+///
+/// 公开可读；`pn` 从 1 开始，`ps` 上限 49（与官方 Web 端一致）。
+/// 与主楼列表的游标分页不同，这里用 `data.page.{num,size,count}` 判断是否还有下一页。
+Future<BilibiliReplyPage> bilibiliReplyReplies(
+  BilibiliRequest request, {
+  required String aid,
+  required String root,
+  int page = 1,
+  int pageSize = 20,
+}) async {
+  final oid = int.tryParse(aid);
+  final rootId = int.tryParse(root);
+  if (oid == null || oid <= 0 || rootId == null || rootId <= 0 || page < 1) {
+    throw const BilibiliApiException(
+      'Invalid Bilibili reply target.',
+      kind: BilibiliErrorKind.invalidRequest,
+    );
+  }
+  final size = pageSize.clamp(1, 49);
+  final data = bilibiliData(
+    await request.getJson(
+      '/x/v2/reply/reply',
+      params: {
+        'type': '1',
+        'oid': '$oid',
+        'root': '$rootId',
+        'pn': '$page',
+        'ps': '$size',
+      },
+    ),
+  );
+
+  final items = <BilibiliComment>[];
+  final seen = <String>{};
+  final rawReplies = data['replies'];
+  if (rawReplies is List) {
+    for (final entry in rawReplies) {
+      if (entry is! Map) continue;
+      final comment = _parseComment(Map<String, dynamic>.from(entry));
+      if (comment == null) continue;
+      if (seen.add(comment.id)) items.add(comment);
+    }
+  }
+
+  final pageInfo = data['page'];
+  final total =
+      _asInt(pageInfo is Map ? pageInfo['count'] : null) ?? items.length;
+  final num = _asInt(pageInfo is Map ? pageInfo['num'] : null) ?? page;
+  final pageLen = _asInt(pageInfo is Map ? pageInfo['size'] : null) ?? size;
+  final hasMore = items.isNotEmpty && num * pageLen < total;
+  return BilibiliReplyPage(
+    list: items,
+    total: total < items.length ? items.length : total,
+    page: num,
+    hasMore: hasMore,
   );
 }
 

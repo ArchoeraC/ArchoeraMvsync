@@ -743,8 +743,18 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String commentLoadRepliesFailed({required Object msg}) {
+    return '載入回覆失敗：$msg';
+  }
+
+  @override
   String commentLoginRequired({required Object platform}) {
     return '发送评论需要登录$platform账号';
+  }
+
+  @override
+  String commentMoreReplies({required int count}) {
+    return '展開剩餘 $count 條回覆';
   }
 
   @override
@@ -804,6 +814,11 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get commentTooFrequent => '評論太頻繁，請稍後再試。';
+
+  @override
+  String commentTooLong({required int max}) {
+    return '評論最多 $max 字';
+  }
 
   @override
   String get folderAdd => '添加';
@@ -7051,8 +7066,18 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   }
 
   @override
+  String commentLoadRepliesFailed({required Object msg}) {
+    return '加载回复失败：$msg';
+  }
+
+  @override
   String commentLoginRequired({required Object platform}) {
     return '发送评论需要登录$platform账号';
+  }
+
+  @override
+  String commentMoreReplies({required int count}) {
+    return '展开剩余 $count 条回复';
   }
 
   @override
@@ -7112,6 +7137,11 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
 
   @override
   String get commentTooFrequent => '评论太频繁，请稍后再试。';
+
+  @override
+  String commentTooLong({required int max}) {
+    return '评论最多 $max 字';
+  }
 
   @override
   String get folderAdd => '添加';
@@ -13359,8 +13389,18 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   }
 
   @override
+  String commentLoadRepliesFailed({required Object msg}) {
+    return '載入回覆失敗：$msg';
+  }
+
+  @override
   String commentLoginRequired({required Object platform}) {
     return '傳送留言需要登入$platform帳號';
+  }
+
+  @override
+  String commentMoreReplies({required int count}) {
+    return '展開剩餘 $count 則回覆';
   }
 
   @override
@@ -13420,6 +13460,11 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get commentTooFrequent => '留言太頻繁，請稍後再試。';
+
+  @override
+  String commentTooLong({required int max}) {
+    return '留言最多 $max 字';
+  }
 
   @override
   String get folderAdd => '新增';

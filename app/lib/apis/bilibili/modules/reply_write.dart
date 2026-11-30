@@ -51,6 +51,9 @@ Future<String?> bilibiliSendReply(
         'root': '${_replyId(root, 'root id')}',
         'parent': '${_replyId(parent, 'parent id')}',
         'plat': '1',
+        // 官方 Web 端固定携带的来源标记（风控识别用，无业务副作用）。
+        'gaia_source': 'main_web',
+        'statistics': '{"appId":100,"platform":5}',
         'csrf': _csrf(request),
       },
     ),

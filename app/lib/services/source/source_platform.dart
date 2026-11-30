@@ -416,7 +416,7 @@ String likeFailedTextFor(String source, AppLocalizations l10n) =>
     sourcePlatform(source).collections?.likeFailedText(l10n) ??
     l10n.toastLoginRequiredNetease;
 
-/// 该源是否支持评论区（B 站为只读评论，也支持打开）。
+/// 该源是否支持评论区（B 站评论区也支持打开）。
 bool sourceSupportsComment(String source) =>
     sourcePlatform(source).trackMenuComment;
 

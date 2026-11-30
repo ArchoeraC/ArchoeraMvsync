@@ -114,6 +114,12 @@ extension _CommentDialogView on _CommentDialogState {
           onLike: _platform.supportsLike ? _toggleLike : null,
           isLiked: _isLiked,
           likeCountOf: _likeCount,
+          extraReplies: _extraReplies[item.id] ?? const [],
+          repliesLoading: _replyLoading.contains(item.id),
+          remainingReplies: _remainingReplies(item),
+          onLoadReplies: _platform.supportsReplyPaging
+              ? () => _loadReplies(item)
+              : null,
           renderReplies: _platform.expandsReplies,
         );
       },
@@ -327,6 +333,10 @@ class _CommentTile extends StatelessWidget {
     this.onLike,
     this.isLiked,
     this.likeCountOf,
+    this.extraReplies = const [],
+    this.onLoadReplies,
+    this.repliesLoading = false,
+    this.remainingReplies = 0,
     this.renderReplies = false,
   });
 
@@ -347,6 +357,18 @@ class _CommentTile extends StatelessWidget {
   /// 展示用点赞数（含本地乐观更新）。
   final int Function(NeteaseComment)? likeCountOf;
 
+  /// 额外加载的楼内回复（接口预览之外的页）。
+  final List<NeteaseComment> extraReplies;
+
+  /// 「展开更多回复」回调；null = 不提供该入口。
+  final VoidCallback? onLoadReplies;
+
+  /// 是否正在加载楼内回复。
+  final bool repliesLoading;
+
+  /// 还有多少条楼内回复未加载。
+  final int remainingReplies;
+
   /// true = 展开全部楼内回复并带操作；false = 只展示第一条引用（旧样式）。
   final bool renderReplies;
 
@@ -355,7 +377,8 @@ class _CommentTile extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final l10n = context.l10n;
-    final reply = comment.reply.isEmpty ? null : comment.reply.first;
+    final replies = <NeteaseComment>[...comment.reply, ...extraReplies];
+    final reply = replies.isEmpty ? null : replies.first;
     final meta = _commentMeta(l10n, comment);
 
     return Padding(
@@ -414,11 +437,11 @@ class _CommentTile extends StatelessWidget {
                   comment.text,
                   style: theme.textTheme.bodyMedium?.copyWith(height: 1.4),
                 ),
-                if (renderReplies && comment.reply.isNotEmpty)
+                if (renderReplies && replies.isNotEmpty)
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      for (final r in comment.reply)
+                      for (final r in replies)
                         _ReplyTile(
                           reply: r,
                           onReply: onReply,
@@ -426,6 +449,29 @@ class _CommentTile extends StatelessWidget {
                           onLike: onLike,
                           isLiked: isLiked,
                           likeCountOf: likeCountOf,
+                        ),
+                      if (onLoadReplies != null && remainingReplies > 0)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 4),
+                          child: TextButton(
+                            onPressed: repliesLoading ? null : onLoadReplies,
+                            style: TextButton.styleFrom(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 6,
+                                vertical: 2,
+                              ),
+                              minimumSize: Size.zero,
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              textStyle: theme.textTheme.bodySmall,
+                            ),
+                            child: Text(
+                              repliesLoading
+                                  ? l10n.commonLoading
+                                  : l10n.commentMoreReplies(
+                                      count: remainingReplies,
+                                    ),
+                            ),
+                          ),
                         ),
                     ],
                   )

@@ -161,6 +161,20 @@ class BilibiliApi extends ChangeNotifier {
     int next = 0,
   }) => bilibiliVideoComments(_request, aid: aid, hot: hot, next: next);
 
+  /// 楼中楼回复一页（按根评论 rpid 分页）。
+  Future<BilibiliReplyPage> videoCommentReplies(
+    String aid, {
+    required String root,
+    int page = 1,
+    int pageSize = 20,
+  }) => bilibiliReplyReplies(
+    _request,
+    aid: aid,
+    root: root,
+    page: page,
+    pageSize: pageSize,
+  );
+
   /// 发表评论 / 楼中楼回复；[root] / [parent] 为空即根评论。
   Future<String?> sendComment(
     String aid,

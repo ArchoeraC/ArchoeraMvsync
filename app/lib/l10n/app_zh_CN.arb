@@ -247,7 +247,14 @@
   "commentInputHint": "说点什么…",
   "commentLatest": "最新",
   "commentLikeFailed": "点赞失败：{msg}",
+  "commentLoadRepliesFailed": "加载回复失败：{msg}",
   "commentLoginRequired": "发送评论需要登录{platform}账号",
+  "commentMoreReplies": "展开剩余 {count} 条回复",
+  "@commentMoreReplies": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
   "commentNotFound": "未找到该歌曲的{platform}评论",
   "commentPublished": "评论已发布",
   "commentReplyFormat": "@{user}：{text}",
@@ -262,6 +269,12 @@
   "commentTimeFormat": "{month}月{day}日 {time}",
   "commentTitle": "歌曲评论",
   "commentTooFrequent": "评论太频繁，请稍后再试。",
+  "commentTooLong": "评论最多 {max} 字",
+  "@commentTooLong": {
+    "placeholders": {
+      "max": { "type": "int" }
+    }
+  },
   "folderAdd": "添加",
   "folderBrowse": "浏览",
   "folderEmpty": "尚未添加扫描目录，点击下方按钮添加",

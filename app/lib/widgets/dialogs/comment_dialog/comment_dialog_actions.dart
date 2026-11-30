@@ -42,6 +42,11 @@ extension _CommentDialogActions on _CommentDialogState {
       return;
     }
     final nextPage = reset ? 1 : (_page?.page ?? 1) + 1;
+    if (reset) {
+      _extraReplies.clear();
+      _replyPages.clear();
+      _replyExhausted.clear();
+    }
     setState(() {
       _loading = true;
       _failed = false;
@@ -106,6 +111,11 @@ extension _CommentDialogActions on _CommentDialogState {
     final l10n = context.l10n;
     if (content.isEmpty) {
       toast(l10n.commentInputEmpty);
+      return;
+    }
+    final limit = _platform.maxLength;
+    if (limit > 0 && content.runes.length > limit) {
+      toast(l10n.commentTooLong(max: limit));
       return;
     }
     setState(() => _sending = true);
@@ -175,8 +185,8 @@ extension _CommentDialogActions on _CommentDialogState {
     );
     if (ok != true || !mounted) return;
     try {
-      await _platform.delete(ref, id, target.id);
-      if (!mounted) return;
+      final deleted = await _platform.delete(context, ref, id, target.id);
+      if (!deleted || !mounted) return;
       if (_replyTo?.id == target.id) setState(() => _replyTo = null);
       toast(l10n.commentDeleted, type: ToastType.success);
       await _load(reset: true);
@@ -198,7 +208,14 @@ extension _CommentDialogActions on _CommentDialogState {
       _liked[target.id] = next;
     });
     try {
-      await _platform.like(ref, id, target.id, liked: next);
+      final ok = await _platform.like(
+        context,
+        ref,
+        id,
+        target.id,
+        liked: next,
+      );
+      if (!ok && mounted) setState(() => _liked.remove(target.id));
     } catch (e) {
       if (!mounted) return;
       setState(() => _liked.remove(target.id));
@@ -209,6 +226,49 @@ extension _CommentDialogActions on _CommentDialogState {
       );
     } finally {
       if (mounted) setState(() => _liking.remove(target.id));
+    }
+  }
+
+  /// 展开更多楼内回复（仅 [CommentPlatform.supportsReplyPaging]；按页补拉）。
+  Future<void> _loadReplies(NeteaseComment target) async {
+    if (!_platform.supportsReplyPaging) return;
+    final id = _songId;
+    if (id == null ||
+        _replyLoading.contains(target.id) ||
+        _replyExhausted.contains(target.id)) {
+      return;
+    }
+    final page = (_replyPages[target.id] ?? 1) + 1;
+    setState(() => _replyLoading.add(target.id));
+    try {
+      final list = await _platform.fetchReplies(
+        ref,
+        id,
+        target.id,
+        page: page,
+      );
+      if (!mounted) return;
+      setState(() {
+        final merged = [...?_extraReplies[target.id]];
+        final seen = {
+          for (final r in target.reply) r.id,
+          for (final r in merged) r.id,
+        };
+        for (final r in list) {
+          if (seen.add(r.id)) merged.add(r);
+        }
+        _extraReplies[target.id] = merged;
+        _replyPages[target.id] = page;
+        if (list.isEmpty ||
+            target.reply.length + merged.length >= target.replyTotal) {
+          _replyExhausted.add(target.id);
+        }
+      });
+    } catch (e) {
+      if (!mounted) return;
+      toast(context.l10n.commentLoadRepliesFailed(msg: '$e'));
+    } finally {
+      if (mounted) setState(() => _replyLoading.remove(target.id));
     }
   }
 }

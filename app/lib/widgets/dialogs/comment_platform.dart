@@ -20,8 +20,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../l10n/generated/app_localizations.dart';
 import '../../l10n/l10n.dart';
-import '../../apis/bilibili/core/request.dart' show BilibiliApiException;
+import '../../apis/bilibili/core/request.dart'
+    show BilibiliApiException, BilibiliErrorKind;
 import '../../apis/bilibili/core/types.dart' show BilibiliComment;
+import '../../apis/bilibili/modules/reply_write.dart'
+    show kBilibiliCommentMaxLength;
 import '../../services/kugou/kugou_api.dart';
 import '../../services/netease/comment.dart';
 import '../../services/netease/netease_api.dart';
@@ -68,6 +71,9 @@ abstract class CommentPlatform {
   /// 是否把楼内回复展开为独立条目并带操作。false = 只展示第一条引用。
   bool get expandsReplies => false;
 
+  /// 是否支持「展开更多楼内回复」（按评论分页拉取）。
+  bool get supportsReplyPaging => false;
+
   /// 解析评论目标 id；null = 不可评论（弹窗显示「未找到」）。
   Future<String?> resolveTarget(
     BuildContext context,
@@ -92,20 +98,33 @@ abstract class CommentPlatform {
     String? parentId,
   }) async => false;
 
-  /// 删除（仅 [supportsDelete]）。
-  Future<void> delete(
+  /// 删除（仅 [supportsDelete]）；false = 未提交（未登录等，适配器已自行提示）。
+  Future<bool> delete(
+    BuildContext context,
     WidgetRef ref,
     String targetId,
     String commentId,
-  ) async {}
+  ) async => false;
 
-  /// 点赞 / 取消点赞（仅 [supportsLike]）；失败由适配器抛出可展示异常。
-  Future<void> like(
+  /// 点赞 / 取消点赞（仅 [supportsLike]）；false = 未提交（未登录等，已提示）。
+  Future<bool> like(
+    BuildContext context,
     WidgetRef ref,
     String targetId,
     String commentId, {
     required bool liked,
-  }) async {}
+  }) async => false;
+
+  /// 拉取楼内回复的下一页（仅 [supportsReplyPaging]）。
+  Future<List<NeteaseComment>> fetchReplies(
+    WidgetRef ref,
+    String targetId,
+    String commentId, {
+    required int page,
+  }) async => const [];
+
+  /// 单条评论字符上限；0 = 平台不限制（弹窗仅做本地提示）。
+  int get maxLength => 0;
 }
 
 /// 按 `Track.source` 取适配器；未注册源回退 NT（历史行为：异源走 NT 云搜索匹配）。
@@ -328,6 +347,13 @@ class _BilibiliCommentPlatform extends CommentPlatform {
   @override
   bool get expandsReplies => true;
 
+  /// 主楼只给前几条楼内回复，其余按「根评论」分页补拉。
+  @override
+  bool get supportsReplyPaging => true;
+
+  @override
+  int get maxLength => kBilibiliCommentMaxLength;
+
   /// 评论接口是游标分页：缓存每页返回的 next 供下一页使用。
   final Map<String, int> _nextCursor = {};
 
@@ -402,6 +428,61 @@ class _BilibiliCommentPlatform extends CommentPlatform {
     );
   }
 
+  /// 楼内回复下一页：按根评论分页，返回的回复同样登记 root 映射。
+  @override
+  Future<List<NeteaseComment>> fetchReplies(
+    WidgetRef ref,
+    String targetId,
+    String commentId, {
+    required int page,
+  }) async {
+    final api = ref.read(bilibiliApiProvider);
+    final result = await api.videoCommentReplies(
+      targetId,
+      root: commentId,
+      page: page,
+    );
+    final names = <String, String>{};
+    void remember(BilibiliComment c) {
+      names[c.id] = c.userName;
+      _replyRoots[c.id] = commentId;
+      for (final reply in c.replies) {
+        remember(reply);
+      }
+    }
+
+    for (final c in result.list) {
+      remember(c);
+    }
+    final selfMid = api.profile?.mid;
+    return [
+      for (final c in result.list)
+        _biliToTile(c, selfMid: selfMid, names: names),
+    ];
+  }
+
+  /// 未登录先提示并引导扫码登录；false = 本次未提交（不要改动本地状态）。
+  Future<bool> _ensureLogin(BuildContext context, WidgetRef ref) async {
+    if (ref.read(bilibiliApiProvider).canComment) return true;
+    final l10n = context.l10n;
+    toast(l10n.commentLoginRequired(platform: l10n.brandBilibili));
+    await showBilibiliLoginDialog(context);
+    return false;
+  }
+
+  /// 写接口失败 → 可直接展示的文案；null = 交给通用「发送失败：{msg}」。
+  String? _writeErrorMessage(BuildContext context, BilibiliApiException e) {
+    final l10n = context.l10n;
+    if (e.kind == BilibiliErrorKind.authRequired) {
+      return l10n.commentLoginRequired(platform: l10n.brandBilibili);
+    }
+    return switch (e.code) {
+      12002 => l10n.commentClosed,
+      12051 => l10n.commentTooFrequent,
+      _ => null,
+    };
+  }
+
   @override
   Future<bool> send(
     BuildContext context,
@@ -410,40 +491,60 @@ class _BilibiliCommentPlatform extends CommentPlatform {
     String content, {
     String? parentId,
   }) async {
-    final l10n = context.l10n;
-    final api = ref.read(bilibiliApiProvider);
-    if (!api.canComment) {
-      toast(l10n.commentLoginRequired(platform: l10n.brandBilibili));
-      await showBilibiliLoginDialog(context);
-      return false;
-    }
+    if (!await _ensureLogin(context, ref)) return false;
     final parent = parentId;
     final root = parent == null ? null : (_replyRoots[parent] ?? parent);
     try {
-      await api.sendComment(targetId, content, root: root, parent: parent);
+      await ref
+          .read(bilibiliApiProvider)
+          .sendComment(targetId, content, root: root, parent: parent);
       return true;
     } on BilibiliApiException catch (e) {
-      final message = switch (e.code) {
-        12002 => l10n.commentClosed,
-        12051 => l10n.commentTooFrequent,
-        _ => null,
-      };
+      if (!context.mounted) rethrow;
+      final message = _writeErrorMessage(context, e);
       if (message != null) throw CommentOperationException(message);
       rethrow;
     }
   }
 
   @override
-  Future<void> delete(WidgetRef ref, String targetId, String commentId) =>
-      ref.read(bilibiliApiProvider).deleteComment(targetId, commentId);
+  Future<bool> delete(
+    BuildContext context,
+    WidgetRef ref,
+    String targetId,
+    String commentId,
+  ) async {
+    if (!await _ensureLogin(context, ref)) return false;
+    try {
+      await ref.read(bilibiliApiProvider).deleteComment(targetId, commentId);
+      return true;
+    } on BilibiliApiException catch (e) {
+      if (!context.mounted) rethrow;
+      final message = _writeErrorMessage(context, e);
+      if (message != null) throw CommentOperationException(message);
+      rethrow;
+    }
+  }
 
   @override
-  Future<void> like(
+  Future<bool> like(
+    BuildContext context,
     WidgetRef ref,
     String targetId,
     String commentId, {
     required bool liked,
-  }) => ref
-      .read(bilibiliApiProvider)
-      .setCommentLiked(targetId, commentId, liked: liked);
+  }) async {
+    if (!await _ensureLogin(context, ref)) return false;
+    try {
+      await ref
+          .read(bilibiliApiProvider)
+          .setCommentLiked(targetId, commentId, liked: liked);
+      return true;
+    } on BilibiliApiException catch (e) {
+      if (!context.mounted) rethrow;
+      final message = _writeErrorMessage(context, e);
+      if (message != null) throw CommentOperationException(message);
+      rethrow;
+    }
+  }
 }

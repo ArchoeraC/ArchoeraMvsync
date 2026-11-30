@@ -93,6 +93,18 @@ class _CommentDialogState extends ConsumerState<CommentDialog> {
     return c.likedCount + (liked ? 1 : -1);
   }
 
+  /// 楼内回复分页：额外加载的回复、已加载页码、加载中 / 已到底的评论 id。
+  final Map<String, List<NeteaseComment>> _extraReplies = {};
+  final Map<String, int> _replyPages = {};
+  final Set<String> _replyLoading = {};
+  final Set<String> _replyExhausted = {};
+
+  /// 还剩多少条楼内回复未加载（用于「展开更多」按钮）。
+  int _remainingReplies(NeteaseComment c) {
+    final left = c.replyTotal - c.reply.length - (_extraReplies[c.id]?.length ?? 0);
+    return left > 0 ? left : 0;
+  }
+
   /// 输入框焦点（点「回复」后自动聚焦）。
   final FocusNode _inputFocus = FocusNode();
 

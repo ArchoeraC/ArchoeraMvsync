@@ -105,6 +105,7 @@ void main() {
       expect(call.fields['root'], '0');
       expect(call.fields['parent'], '0');
       expect(call.fields['plat'], '1');
+      expect(call.fields['gaia_source'], 'main_web');
       expect(call.fields['csrf'], 'csrf-token');
     });
 
@@ -297,6 +298,72 @@ void main() {
       expect(platform.supportsDelete, isTrue);
       expect(platform.supportsLike, isTrue);
       expect(platform.expandsReplies, isTrue);
+      expect(platform.supportsReplyPaging, isTrue);
+    });
+  });
+
+  group('Bilibili 楼中楼分页', () {
+    test('解析回复列表与分页信息（还有下一页）', () async {
+      final request = _FakeRequest(
+        response: {
+          'code': 0,
+          'data': {
+            'replies': [
+              _row(901, root: 900, parent: 900),
+              _row(902, root: 900, parent: 901),
+            ],
+            'page': {'num': 2, 'size': 20, 'count': 45},
+          },
+        },
+      );
+
+      final page = await bilibiliReplyReplies(
+        request,
+        aid: '778899',
+        root: '900',
+        page: 2,
+      );
+
+      expect(request.gets.single.path, '/x/v2/reply/reply');
+      expect(request.gets.single.params['root'], '900');
+      expect(request.gets.single.params['pn'], '2');
+      expect(request.gets.single.params['ps'], '20');
+      expect(page.list.length, 2);
+      expect(page.total, 45);
+      expect(page.page, 2);
+      expect(page.hasMore, isTrue);
+      expect(page.list.last.parentId, '901');
+    });
+
+    test('最后一页没有更多；非法 root 拒绝', () async {
+      final request = _FakeRequest(
+        response: {
+          'code': 0,
+          'data': {
+            'replies': [_row(903, root: 900, parent: 900)],
+            'page': {'num': 3, 'size': 20, 'count': 41},
+          },
+        },
+      );
+
+      final page = await bilibiliReplyReplies(
+        request,
+        aid: '1',
+        root: '900',
+        page: 3,
+      );
+      expect(page.hasMore, isFalse);
+
+      await expectLater(
+        bilibiliReplyReplies(request, aid: '1', root: '0'),
+        throwsA(
+          isA<BilibiliApiException>().having(
+            (e) => e.kind,
+            'kind',
+            BilibiliErrorKind.invalidRequest,
+          ),
+        ),
+      );
     });
   });
 }

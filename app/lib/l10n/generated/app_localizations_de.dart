@@ -768,8 +768,18 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
+  String commentLoadRepliesFailed({required Object msg}) {
+    return 'Antworten konnten nicht geladen werden: $msg';
+  }
+
+  @override
   String commentLoginRequired({required Object platform}) {
     return 'Melden Sie sich in Ihrem $platform-Konto an, um zu kommentieren';
+  }
+
+  @override
+  String commentMoreReplies({required int count}) {
+    return 'Noch $count Antworten anzeigen';
   }
 
   @override
@@ -832,6 +842,11 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get commentTooFrequent =>
       'Du kommentierst zu häufig. Bitte später erneut versuchen.';
+
+  @override
+  String commentTooLong({required int max}) {
+    return 'Kommentare dürfen höchstens $max Zeichen lang sein';
+  }
 
   @override
   String get folderAdd => 'Hinzufügen';
