@@ -24,6 +24,7 @@ class _VaultSession {
     String? recoveryCode,
   }) async {
     final mode = await VaultProcess.mode(dataDir);
+    final exe = await _spawnBinary();
     final h = _randomB64(32);
     final c = _randomB64(16);
     final handshake = _handshakeLine(
@@ -36,10 +37,15 @@ class _VaultSession {
     final Process p;
     try {
       p = await Process.start(
-        VaultProcess.binary,
+        exe,
         ['serve', dataDir],
         environment: VaultProcess.sanitizedEnvironment(),
         includeParentEnvironment: false,
+      ).timeout(_cmdTimeout);
+    } on TimeoutException {
+      Log.e('vault', 'vault serve 启动超时（超过 ${_cmdTimeout.inSeconds}s）');
+      throw VaultException(
+        'vault 进程启动超时（超过 ${_cmdTimeout.inSeconds}s）',
       );
     } on ProcessException catch (e) {
       throw VaultException('vault 进程启动失败：${e.message}');
@@ -55,15 +61,21 @@ class _VaultSession {
           .transform(const LineSplitter()),
     );
     // stderr 仅作日志（不解析协议）：按内容分级后并入统一日志。
-    p.stderr.transform(utf8.decoder).listen((l) {
-      final line = l.trimRight();
-      if (line.isEmpty) return;
-      Log.at(_vaultStderrLevel(line), 'vault', line);
-    }, onError: (_) {});
+    // 必须用宽松 UTF-8 且保持订阅：严格解码遇到非 UTF-8（wine/GBK 错误消息）
+    // 会触发 onError 并取消订阅，管道无人排空 → 子进程写满后阻塞（握手超时）。
+    p.stderr
+        .transform(const Utf8Decoder(allowMalformed: true))
+        .listen((l) {
+          final line = l.trimRight();
+          if (line.isEmpty) return;
+          Log.at(_vaultStderrLevel(line), 'vault', line);
+        }, onError: (_) {});
 
     try {
       p.stdin.write(handshake);
-      await p.stdin.flush();
+      // 写/刷与读应答同属握手不可分割的一部分：子进程若不读 stdin，
+      // flush 会在读超时开始前就永久挂住（长口令/恢复码尤其危险）。
+      await p.stdin.flush().timeout(VaultProcess.handshakeTimeout);
       final line = await s._reader.next().timeout(
         VaultProcess.handshakeTimeout,
       );
@@ -177,10 +189,14 @@ class _VaultSession {
   /// vault `err` 响应 → 抛 [VaultException]（会话仍可继续/退出）。
   Future<String> send(String line, {String? payloadLine}) async {
     final w = _p.stdin;
-    w.write('$line\n');
-    if (payloadLine != null) w.write('$payloadLine\n');
-    await w.flush();
-    final resp = await _reader.next().timeout(_cmdTimeout);
+    // 写/flush/读应答共用一个截止时刻：只给读加超时不够——子进程不读 stdin
+    // 时 flush 会先永久挂住，超时定时器根本没机会启动。
+    final resp = await (() async {
+      w.write('$line\n');
+      if (payloadLine != null) w.write('$payloadLine\n');
+      await w.flush();
+      return _reader.next();
+    })().timeout(_cmdTimeout);
     if (resp.startsWith('err ')) {
       throw _asException(resp.substring(4));
     }

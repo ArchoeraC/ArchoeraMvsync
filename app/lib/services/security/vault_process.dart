@@ -91,10 +91,19 @@ class VaultProcess {
       ValueNotifier<VaultFatalReason?>(null);
 
   /// vault 二进制绝对路径（惰性解析；未命中抛 [VaultException]）。
+  ///
+  /// **这里只解析路径，不执行版本探测**：PROD 标记校验由 [prepare] 异步完成；
+  /// 任何 spawn 入口都会先等待 [prepare]，避免 `--version` 的同步 exec 冻住
+  /// 首帧（历史根因见 `_prepareVaultBinary` 文档）。
   static String get binary => _binary ??= _resolveBinary();
 
   /// vault 二进制是否可用（未构建/未随包分发/版本异常被删时为 false）。
+  ///
+  /// 启动校验失败后的 30s 退避期内返回 false（避免每次调用都重复探测超时）；
+  /// 到期后允许重试。真正的 PROD 标记校验由 [prepare] 异步完成。
   static bool get available {
+    final retry = _vaultRetryAfter;
+    if (retry != null && DateTime.now().isBefore(retry)) return false;
     try {
       binary;
       return true;
@@ -102,6 +111,14 @@ class VaultProcess {
       return false;
     }
   }
+
+  /// 启动校验（幂等、异步、有界）：解析 vault 二进制并确认官方 PROD 构建。
+  ///
+  /// **首帧前必须经本方法校验**（`main` 在加载会话存储前调用）：它把
+  /// `--version` 从同步 `Process.runSync` 改为带超时的异步进程，失败只降级为
+  /// 「本次启动 vault 不可用」，绝不冻死主 isolate。失败后 30s 内不再重试，
+  /// 防止启动链路多个调用点重复吃超时。返回 false = 本次启动不可用。
+  static Future<bool> prepare() => _prepareVaultBinary();
 
   // ── 生命周期（单命令，不涉凭据读取）────────────────────────────────
 
@@ -166,7 +183,7 @@ class VaultProcess {
   }
 
   static Future<String> initCrypto(String dataDir) async {
-    final r = await _runBounded(binary, ['init-crypto', dataDir]);
+    final r = await _runBounded(['init-crypto', dataDir]);
     final payload = _parseSync(
       r.exitCode,
       r.stdout as String,
@@ -191,7 +208,7 @@ class VaultProcess {
   /// 选用即显式接受该降级。** 复用 crypto 单因子全部配套（握手/崩溃联动/
   /// 目录隔离/可销毁）。返回并保存会话锚点 T（`vault.auth`）。
   static Future<String> initFile(String dataDir) async {
-    final r = await _runBounded(binary, ['init-file', dataDir]);
+    final r = await _runBounded(['init-file', dataDir]);
     final payload = _parseSync(
       r.exitCode,
       r.stdout as String,
@@ -291,7 +308,7 @@ class VaultProcess {
   /// 当前口令承载槽的 Argon2id 强度（仅 m1/m2a；status JSON 的 `kdf` 字段）。
   /// crypto/m2b（无口令 KDF）或未初始化返回 null。
   static Future<({int m, int t, int p})?> kdf(String dataDir) async {
-    final r = await _runBounded(binary, ['status', dataDir]);
+    final r = await _runBounded(['status', dataDir]);
     final payload = _parseSync(
       r.exitCode,
       r.stdout as String,
@@ -309,7 +326,7 @@ class VaultProcess {
 
   /// 是否已初始化（解析 status JSON；未初始化时后续会话将被拒）。
   static Future<bool> isInitialized(String dataDir) async {
-    final r = await _runBounded(binary, ['status', dataDir]);
+    final r = await _runBounded(['status', dataDir]);
     return _parseSync(
       r.exitCode,
       r.stdout as String,
@@ -324,7 +341,7 @@ class VaultProcess {
   /// 方案由 prefs 偏好兜底（[SecurityPrefs.credentialScheme]，默认 crypto）；
   /// 仅 status 异常/二进制缺失（解析抛 [VaultException]）同样由调用方兜底为 null。
   static Future<String?> mode(String dataDir) async {
-    final r = await _runBounded(binary, ['status', dataDir]);
+    final r = await _runBounded(['status', dataDir]);
     final payload = _parseSync(
       r.exitCode,
       r.stdout as String,
@@ -340,7 +357,7 @@ class VaultProcess {
   /// `dpapi`/`keychain`/`libsecret`=OS 安全存储 / `none`=slots 自包含。
   /// crypto 模式由本字段区分「OS 存储」与「文件密钥」两种实现；未初始化返回 null。
   static Future<String?> backend(String dataDir) async {
-    final r = await _runBounded(binary, ['status', dataDir]);
+    final r = await _runBounded(['status', dataDir]);
     final payload = _parseSync(
       r.exitCode,
       r.stdout as String,
@@ -351,7 +368,7 @@ class VaultProcess {
 
   /// 全量销毁：删授权侧份额 + vault 文件 + 本地锚点/标记（密文不可恢复）。
   static Future<void> destroy(String dataDir) async {
-    final r = await _runBounded(binary, ['destroy', dataDir]);
+    final r = await _runBounded(['destroy', dataDir]);
     _parseSync(r.exitCode, r.stdout as String, r.stderr as String);
     for (final f in [_authFile(dataDir), _markerFile(dataDir)]) {
       try {

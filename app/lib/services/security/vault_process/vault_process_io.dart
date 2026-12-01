@@ -12,7 +12,23 @@ class _LineReader {
   bool _done = false;
 
   void attach(Stream<String> lines) {
-    _sub = lines.listen(_onData, onError: (_) {}, onDone: () => _done = true);
+    _sub = lines.listen(
+      _onData,
+      onError: (Object e, StackTrace s) => _finish(StateError('vault stdout 出错：$e')),
+      onDone: () => _finish(StateError('vault stdout 已关闭（EOF）')),
+    );
+  }
+
+  /// 流结束即唤醒所有等待者：否则无应答命令要干等到外层超时（15s），
+  /// 期间会话/子进程已经死亡，属于无意义的挂起。
+  void _finish(Object error) {
+    if (_done) return;
+    _done = true;
+    final waiters = List<Completer<String>>.of(_waiters);
+    _waiters.clear();
+    for (final c in waiters) {
+      c.completeError(error);
+    }
   }
 
   void _onData(String line) {
