@@ -108,10 +108,10 @@ extension LyricsPrefs on AppPrefs {
   /// 播放器内显示歌词（当前行居中高亮 + 点击跳转）。
   bool get showLyricsInPlayer => data[showLyricsKey] as bool? ?? true;
 
-  /// 播放器歌词字号（px，14~60，默认 18）。
+  /// 播放器歌词字号（px，14~60，默认 32）。
   double get lyricFontSize {
     final v = data[lyricFontSizeKey] as num?;
-    if (v == null) return 18;
+    if (v == null) return 32;
     return v.toDouble().clamp(14, 60);
   }
 
