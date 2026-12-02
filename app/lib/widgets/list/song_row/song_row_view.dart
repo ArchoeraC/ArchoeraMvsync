@@ -182,13 +182,19 @@ extension _SongRowView on _SongRowState {
                                       ),
                                     ),
                                   // 原唱角标（KG IsOriginal；跟随音质标签开关）
+                                  // 视觉按 UI 基准的 soft accent badge：primary @ 12% 底
+                                  // + 1px primary @ 40% 边，与 VIP / 音质角标的弱强调层级一致；
+                                  // 不再使用实心 primary 底 + 白字（过重、与整套 UI 不符）。
                                   if (!prefs.hideQualityTag && item.isOriginal)
                                     Padding(
                                       padding: const EdgeInsets.only(left: 8),
                                       child: _Badge(
                                         label: l10n.commonOriginal,
-                                        textColor: Colors.white,
-                                        background: theme.colorScheme.primary,
+                                        textColor: theme.colorScheme.primary,
+                                        background: theme.colorScheme.primary
+                                            .withValues(alpha: 0.12),
+                                        borderColor: theme.colorScheme.primary
+                                            .withValues(alpha: 0.40),
                                       ),
                                     ),
                                   // 音质角标（KG hash 链 / NT quality；
