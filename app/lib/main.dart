@@ -21,6 +21,7 @@ import 'services/deeplink/deep_link_router.dart';
 import 'services/power/frame_governor.dart';
 import 'services/scanner/sqlite_preload.dart';
 import 'services/search/query_log_file.dart';
+import 'services/security/vault_process.dart';
 import 'services/streaming/streaming_store.dart';
 import 'stores/app_prefs.dart';
 import 'stores/data_dir.dart';
@@ -182,9 +183,23 @@ Future<void> main(List<String> args) async {
   // 会话存储：vault 加密持久化（先加载/迁移旧明文，再注入宿主运行时，
   // 保证 kugou/netease 提供者首次读取时已就绪）。默认加密方案（crypto
   // 推荐 / vault 实验性）来自设置页偏好，控制惰性重建时初始化哪种方案。
+  //
+  // vault 启动校验（`--version` PROD 标记）必须在任何 spawn 前完成，且异步
+  // 有界：失败只降级为本次启动不可用，**绝不再走同步 Process.runSync 冻住
+  // 首帧**（2026-12-01「偶发启动未响应且无日志」排查结论）。
   StreamingStore.defaultScheme = prefs.credentialScheme;
+  final vaultReady = await VaultProcess.prepare();
+  Log.i('vault', '启动校验结果：${vaultReady ? '可用' : '不可用（本次启动降级）'}');
   final sessionStore = VaultSessionStore(defaultScheme: prefs.credentialScheme);
+  final sessionSw = Stopwatch()..start();
   await sessionStore.initialize();
+  Log.i(
+    'vault',
+    '会话存储加载完成（${sessionSw.elapsedMilliseconds}ms，'
+        'available=${sessionStore.vaultAvailable}，'
+        'needsPassword=${sessionStore.needsPassword}，'
+        'needsRecovery=${sessionStore.needsRecovery}）',
+  );
   if (!sessionStore.vaultAvailable) {
     // 区分两种"不可用"：① m1/m2a **本会话未解锁**（启动期正常态，用户解开即可）
     // ② 真正不可用（缺二进制/损坏/份额不配对）。前者不该报 WARN——那会把正常启动
@@ -198,7 +213,15 @@ Future<void> main(List<String> args) async {
   }
   // 流媒体服务器凭据从 vault 预取进内存缓存（[load] 同步接口的凭据来源，
   // 首帧读取前完成，避免同步接口依赖异步会话）
+  final streamSw = Stopwatch()..start();
   await StreamingStore.preloadSecrets();
+  Log.i(
+    'vault',
+    '流媒体凭据预取完成（${streamSw.elapsedMilliseconds}ms，'
+        'mode=${StreamingStore.mode}，'
+        'needsPassword=${StreamingStore.needsPassword}，'
+        'needsRecovery=${StreamingStore.needsRecovery}）',
+  );
   // MCP 访问密钥（SEC-10）：权威存储于凭据保险库（uid `mcp:accessKey`），
   // 历史明文 `prefs.json` 值一次性迁移并清除。vault 不可用时回退历史值，
   // 绝不阻断启动（MCP 服务会在需要时按需重新生成密钥）。
