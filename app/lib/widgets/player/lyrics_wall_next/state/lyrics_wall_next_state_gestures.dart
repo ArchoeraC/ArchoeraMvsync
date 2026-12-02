@@ -39,13 +39,13 @@ extension _WallGestureParts on LyricsWallNextState {
   void _pushUserTargets({bool snap = false}) {
     final g = _geometry;
     if (g == null || g.length == 0 || _anchorIdx < 0) return;
-    final target = g.targetOffset(_anchorIdx, _height, _f.align) + _user;
     _f.staticIdle = false;
-    if (snap || !widget.animate) {
-      _motion.hardSet(target);
-    } else {
-      _motion.setTarget(target, _params);
-    }
+    // 拖拽/滚轮浏览是整墙跟随手指：所有行同步到同一偏移，不级联。
+    _retarget(
+      anchor: _anchorIdx,
+      cascade: false,
+      snap: snap || !widget.animate,
+    );
     _ensureTicker();
     _repaint.notify();
   }
@@ -69,7 +69,7 @@ extension _WallGestureParts on LyricsWallNextState {
     var best = 0;
     var bestDist = double.infinity;
     for (var i = 0; i < g.length; i++) {
-      final d = (y - (g.centers[i] + _motion.offset)).abs();
+      final d = (y - _f.yAt(i)).abs();
       if (d < bestDist) {
         bestDist = d;
         best = i;

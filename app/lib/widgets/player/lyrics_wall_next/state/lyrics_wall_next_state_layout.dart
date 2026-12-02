@@ -29,6 +29,10 @@ extension _WallLayoutParts on LyricsWallNextState {
     );
     _f.timeline = _timeline;
     _f.geometry = _geometry;
+    // 逐行弹簧按自然中心重建；具体目标由 _syncTimeline 下发。
+    _motion.reset(centers: _geometry!.centers, offset: 0);
+    _f.y = _motion.y;
+    _f.offset = 0;
     _winStart = 0;
     _winEnd = 0;
     _f.winStart = 0;
@@ -37,6 +41,40 @@ extension _WallLayoutParts on LyricsWallNextState {
   }
 
   void _visualsClear() => _f.visuals.clear();
+
+  /// 锚点行对齐到视口比例所需的滚动偏移（含用户浏览偏移）。
+  double _targetOffsetFor(int anchor) =>
+      _geometry!.targetOffset(anchor, _height, _f.align) + _user;
+
+  /// 把目标下发给逐行弹簧。
+  ///
+  /// [cascade] 为 true 时按级联规则逐行延迟；[snap] 为 true
+  /// 时全部立即到位（seek / 首帧 / 关闭动画 / 拖拽跟随）。
+  void _retarget({
+    required int anchor,
+    required bool cascade,
+    required bool snap,
+  }) {
+    final g = _geometry;
+    if (g == null || anchor < 0 || anchor >= g.length) return;
+    final target = _targetOffsetFor(anchor);
+    if (snap) {
+      _motion.hardSetAll(centers: g.centers, offset: target);
+    } else {
+      _motion.setTargets(
+        centers: g.centers,
+        heights: g.heights,
+        targetOffset: target,
+        anchor: anchor,
+        from: _winStart,
+        to: _winEnd,
+        params: _params,
+        cascade: cascade,
+      );
+    }
+    _f.offset = _motion.offsetFor(g.centers, anchor);
+    _f.staticIdle = false;
+  }
 
   /// 同步时间轴状态并重设滚动目标；返回是否改变。
   bool _syncTimeline({bool force = false, bool snapNow = false}) {
@@ -98,17 +136,17 @@ extension _WallLayoutParts on LyricsWallNextState {
     // 先定窗口并实测：测量会改变中心，必须在算目标前完成。
     _syncWindow();
 
-    final target = g.targetOffset(anchor, _height, _f.align) + _user;
-    if (widget.animate) _f.staticIdle = false;
     if (_flyIn) {
+      final target = _targetOffsetFor(anchor);
       final from = target + (_height > 0 ? _height : 400.0) * 1.5;
-      _motion.hardSet(from);
-      _motion.setTarget(target, _params);
+      _motion.hardSetAll(centers: g.centers, offset: from);
+      _retarget(anchor: anchor, cascade: false, snap: false);
       _flyIn = false;
     } else if (seekSnap || snapNow || !widget.animate || !_ever) {
-      _motion.hardSet(target);
+      _retarget(anchor: anchor, cascade: false, snap: true);
     } else {
-      _motion.setTarget(target, _params);
+      // 正常播放推进：逐行弹簧 + 级联延迟（差分运动）。
+      _retarget(anchor: anchor, cascade: true, snap: false);
     }
     _ever = true;
     _ensureTicker();
@@ -125,26 +163,40 @@ extension _WallLayoutParts on LyricsWallNextState {
     }
     final h = _height > 0 ? _height : 400.0;
     final margin = math.max(h * kWallWindowMarginRatio, kWallWindowMarginMinPx);
-    var (s, e) = g.visibleRange(
-      offset: _motion.offset,
-      viewHeight: h,
-      margin: margin,
-    );
+    final anchor = _anchorIdx;
+    // 窗口按「目标位置 ∪ 当前位置」取并集：飞入/换行途中当前位姿可能仍在
+    // 屏外，若只看当前 offset 会把整个窗口算空、弹簧被停驻后不再推进。
+    final offsets = <double>{};
+    if (anchor >= 0 && anchor < g.length) {
+      offsets.add(_targetOffsetFor(anchor));
+      offsets.add(_motion.offsetFor(g.centers, anchor));
+    } else {
+      offsets.add(0);
+    }
+    var s = g.length;
+    var e = 0;
+    for (final offset in offsets) {
+      final r = g.visibleRange(offset: offset, viewHeight: h, margin: margin);
+      if (r.$1 < s) s = r.$1;
+      if (r.$2 > e) e = r.$2;
+    }
+    if (e < s) e = s;
     final measured = g.measureRange(s, e);
     if (measured) {
       if (widget.animate) _f.staticIdle = false;
-      (s, e) = g.visibleRange(
-        offset: _motion.offset,
+      final offsetAfter = anchor >= 0 && anchor < g.length
+          ? _motion.offsetFor(g.centers, anchor)
+          : 0.0;
+      final r = g.visibleRange(
+        offset: offsetAfter,
         viewHeight: h,
         margin: margin,
       );
-      if (_anchorIdx >= 0 && _anchorIdx < g.length) {
-        final target = g.targetOffset(_anchorIdx, h, _f.align) + _user;
-        if (widget.animate && !_seekSnap) {
-          _motion.setTarget(target, _params);
-        } else {
-          _motion.hardSet(target);
-        }
+      s = math.min(s, r.$1);
+      e = math.max(e, r.$2);
+      if (anchor >= 0 && anchor < g.length) {
+        // 行高变化后同步重排：不额外级联，避免测量更新与换行级联叠加。
+        _retarget(anchor: anchor, cascade: false, snap: !widget.animate);
       }
     }
     _winStart = s;

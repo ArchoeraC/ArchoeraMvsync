@@ -2,15 +2,15 @@
 // Copyright (C) 2026 Archoera && BetaStudio2
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-/// 歌词墙运动层：整墙共用一个滚动偏移 + 可见行视觉过渡。
+/// 歌词墙运动层：**逐行弹簧 + 级联延迟**。
 ///
-/// 与旧实现的关键差异：
-/// - **不再为每行维护弹簧**。所有行的位置恒为 `centers[i] + offset`，
-///   换行只改一个目标偏移，因此行距天然不会塌陷、不会互相追赶；
-/// - 密集换行 / 跨屏跳转只影响弹簧刚度（见 [resolveWallSpring]），
-///   不再需要「级联延迟 / 刚性滚动切换」两套模式；
-/// - 淡入、失焦、缩放的逐行过渡只对可见窗口内的行维护，窗口外的行
-///   不产生任何计算或闭包分配。
+/// 与旧实现的差异：不再让整墙共用一个滚动偏移。每行各自持有一条
+/// [Spring1D]，换行时按级联规则给每行设置目标与延迟——越靠下的行越晚
+/// 起步、锚点之后的级联间隔逐行收窄，于是观感是「逐行推上去」而不是
+/// 整块平移。
+///
+/// 可见窗口外的行直接停驻到目标，不参与每帧求解；淡入/失焦/缩放仍由
+/// [WallVisuals] 只在窗口内维护。
 library;
 
 import 'dart:math' as math;
@@ -18,33 +18,104 @@ import 'dart:math' as math;
 import '../../../utils/spring.dart';
 import 'wall_tuning.dart';
 
-/// 整墙滚动偏移。
-class WallMotion {
-  WallMotion({double initial = 0})
-    : _spring = Spring1D(initialPosition: initial);
+/// 逐行纵向运动。
+class WallLineMotion {
+  final List<Spring1D> _springs = <Spring1D>[];
 
-  final Spring1D _spring;
+  /// 每行当前屏幕中心 y（与 [Spring1D.current] 同步）。
+  final List<double> y = <double>[];
 
-  double get offset => _spring.current;
-  double get target => _spring.targetPosition;
-  double get velocity => _spring.velocity;
+  int get length => y.length;
 
-  bool get moving => !_spring.arrived();
-
-  /// 向新偏移过渡。弹簧速度连续，换行不会从 0 起步。
-  void setTarget(double to, SpringParams params) {
-    _spring.params = params;
-    _spring.setTarget(to);
+  /// 重建为 [centers] 的初始布局（切歌 / 尺寸变化）。
+  void reset({required List<double> centers, required double offset}) {
+    _springs.clear();
+    y.clear();
+    for (final c in centers) {
+      final spring = Spring1D(initialPosition: c + offset);
+      _springs.add(spring);
+      y.add(spring.current);
+    }
   }
 
-  /// 立即到位（seek / 首帧 / 关闭动画）。
-  void hardSet(double value) => _spring.hardSet(value);
+  /// 所有行立即落到 `centers[i] + offset`（seek / 首帧 / 关闭动画）。
+  void hardSetAll({required List<double> centers, required double offset}) {
+    if (length != centers.length) reset(centers: centers, offset: offset);
+    for (var i = 0; i < centers.length; i++) {
+      final target = centers[i] + offset;
+      _springs[i].hardSet(target);
+      y[i] = target;
+    }
+  }
 
-  /// 推进一帧；返回本帧是否发生了位移。
-  bool update(double dt) {
-    if (_spring.arrived()) return false;
-    _spring.update(dt);
-    return true;
+  /// 按逐行级联规则设置目标。
+  ///
+  /// [cascade] 为 true 时：从「底边仍在视口内」的第一行开始，每行递增
+  /// [kWallCascadeStepMs]；锚点之后的级联间隔按 1.05 收窄，形成上方先动、
+  /// 越往下越晚的差分运动。窗口外的行直接停驻到目标。
+  void setTargets({
+    required List<double> centers,
+    required List<double> heights,
+    required double targetOffset,
+    required int anchor,
+    required int from,
+    required int to,
+    required SpringParams params,
+    required bool cascade,
+  }) {
+    if (length != centers.length) reset(centers: centers, offset: targetOffset);
+    var delay = 0.0;
+    var step = cascade ? kWallCascadeStepMs : 0.0;
+    final hi = centers.length;
+    for (var i = 0; i < hi; i++) {
+      final target = centers[i] + targetOffset;
+      final spring = _springs[i];
+      if (i < from || i >= to) {
+        spring.park(target);
+        y[i] = spring.current;
+        continue;
+      }
+      spring.params = params;
+      spring.setTarget(target, delayMs: delay);
+      y[i] = spring.current;
+      if (cascade && target + (i < heights.length ? heights[i] : 0) / 2 >= 0) {
+        delay += step;
+        if (i >= anchor) step /= 1.05;
+      }
+    }
+  }
+
+  /// 推进窗口内弹簧；返回本帧是否发生位移。
+  bool update(double dt, {required int from, required int to}) {
+    var moved = false;
+    final lo = math.max(0, from);
+    final hi = math.min(to, _springs.length);
+    for (var i = lo; i < hi; i++) {
+      final spring = _springs[i];
+      if (spring.arrived()) continue;
+      y[i] = spring.update(dt);
+      moved = true;
+    }
+    return moved;
+  }
+
+  /// 锚点行相对自然中心的偏移（等价于旧实现的整墙 `offset`，供诊断/窗口用）。
+  double offsetFor(List<double> centers, int anchor) {
+    if (anchor < 0 || anchor >= centers.length || anchor >= y.length) return 0;
+    return y[anchor] - centers[anchor];
+  }
+
+  /// 锚点行的当前速度（诊断用）。
+  double velocityFor(int anchor) {
+    if (anchor < 0 || anchor >= _springs.length) return 0;
+    return _springs[anchor].velocity;
+  }
+
+  bool get moving => _springs.any((s) => !s.arrived());
+
+  void clear() {
+    _springs.clear();
+    y.clear();
   }
 }
 

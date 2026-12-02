@@ -106,6 +106,30 @@ extension _PainterTextParts on _Painter {
     fontSize: fs,
   );
 
+  /// 当前组的平衡换行结果（可见窗口缓存；主行 / 译文 / 音译共享）。
+  V7BalancedGroup _balanced(int index, LyricGroup g, double maxWidth) =>
+      c.balanceCache.obtain(
+        index,
+        v7BalanceKey(
+          g,
+          fontSize: c.fontSize,
+          fontFamily: c.fontFamily,
+          fontWeight: c.fontWeight,
+          maxWidth: maxWidth,
+          showTranslation: c.showTranslation,
+          showRomanization: c.showRomanization,
+        ),
+        () => buildV7Balance(
+          g,
+          fontSize: c.fontSize,
+          fontFamily: c.fontFamily,
+          fontWeight: c.fontWeight,
+          maxWidth: maxWidth,
+          showTranslation: c.showTranslation,
+          showRomanization: c.showRomanization,
+        ),
+      );
+
   LyricsFragmentRender? _fragRender(
     int index,
     LyricGroup g,
@@ -114,8 +138,9 @@ extension _PainterTextParts on _Painter {
   ) {
     final frags = g.fragments;
     if (!c.wordSweep || frags == null || frags.isEmpty) return null;
+    final balanced = _balanced(index, g, maxWidth).main;
     final key = (
-      g.original.text,
+      balanced.text,
       c.fontFamily,
       fs,
       c.fontWeight.value,
@@ -129,8 +154,8 @@ extension _PainterTextParts on _Painter {
       index,
       key,
       () => buildLyricsFragmentRender(
-        fragments: frags,
-        lineText: g.original.text,
+        fragments: balanced.fragments ?? frags,
+        lineText: balanced.text,
         fontFamily: c.fontFamily,
         fontSize: fs,
         weight: c.fontWeight,
@@ -156,8 +181,9 @@ extension _PainterTextParts on _Painter {
     final color = active
         ? c.played.withValues(alpha: alpha)
         : c.unplayed.withValues(alpha: alpha);
+    final balanced = _balanced(index, g, maxWidth).main;
     final key = (
-      g.original.text,
+      balanced.text,
       c.fontFamily,
       fs,
       weight.value,
@@ -170,7 +196,7 @@ extension _PainterTextParts on _Painter {
         _Painter._pStyle(c.fontFamily, fs, weight, textAlign: c.textAlign),
       );
       b.pushStyle(_Painter._uiStyle(c.fontFamily, fs, weight, color));
-      b.addText(g.original.text);
+      b.addText(balanced.text);
       b.pop();
       return _Painter._layout(b, maxWidth);
     });
@@ -192,12 +218,13 @@ extension _PainterTextParts on _Painter {
     required double maxWidth,
   }) {
     // AMLL 的主行/译文/音译是 `.lyricLine` 内的块级兄弟，直接堆叠，不加 gap。
+    final balanced = _balanced(index, g, maxWidth);
     var below = mainBottom;
     final subFs = lyricTranslationFontSize(fs);
-    final tr = g.translation;
-    if (c.showTranslation && tr != null && tr.isNotEmpty) {
+    final tr = balanced.translation;
+    if (tr != null) {
       final fr = active
-          ? _subFragRender(index, g, roman: false, fs: fs, maxWidth: maxWidth)
+          ? _subFragRender(index, tr, roman: false, fs: fs, maxWidth: maxWidth)
           : null;
       if (fr != null) {
         canvas.save();
@@ -215,7 +242,7 @@ extension _PainterTextParts on _Painter {
       } else {
         final sub = _translationParagraph(
           index,
-          tr,
+          tr.text,
           active,
           alpha,
           fs,
@@ -225,10 +252,10 @@ extension _PainterTextParts on _Painter {
         below += sub.height;
       }
     }
-    final ro = g.romaji;
-    if (c.showRomanization && ro != null && ro.isNotEmpty) {
+    final ro = balanced.romaji;
+    if (ro != null) {
       final fr = active
-          ? _subFragRender(index, g, roman: true, fs: fs, maxWidth: maxWidth)
+          ? _subFragRender(index, ro, roman: true, fs: fs, maxWidth: maxWidth)
           : null;
       if (fr != null) {
         canvas.save();
@@ -244,7 +271,14 @@ extension _PainterTextParts on _Painter {
         canvas.restore();
         below += fr.height;
       } else {
-        final sub = _romajiParagraph(index, ro, active, alpha, fs, maxWidth);
+        final sub = _romajiParagraph(
+          index,
+          ro.text,
+          active,
+          alpha,
+          fs,
+          maxWidth,
+        );
         canvas.drawParagraph(sub, Offset(c.w / 2 - sub.width / 2, below));
         below += sub.height;
       }
@@ -254,16 +288,16 @@ extension _PainterTextParts on _Painter {
   /// 翻译 / 音译小字的逐字渲染（无片段 / 关闭逐字时返回 null 回退段落）。
   LyricsFragmentRender? _subFragRender(
     int index,
-    LyricGroup g, {
+    BalancedLyric line, {
     required bool roman,
     required double fs,
     required double maxWidth,
   }) {
     if (!c.wordSweep) return null;
-    final frags = roman ? g.romajiFragments : g.translationFragments;
-    final text = roman ? g.romaji : g.translation;
+    final frags = line.fragments;
+    final text = line.text;
     // 普通行（翻译/音译同样没有字级片段）不做逐字。
-    if (frags == null || frags.isEmpty || text == null || text.isEmpty) {
+    if (frags == null || frags.isEmpty || text.isEmpty) {
       return null;
     }
     final subFs = lyricTranslationFontSize(fs);

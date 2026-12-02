@@ -52,9 +52,12 @@ extension _WallTickParts on LyricsWallNextState {
       if (_syncTimeline()) moving = true;
       moving = true;
     }
-    if (_motion.update(dt)) {
+    if (_motion.update(dt, from: _winStart, to: _winEnd)) {
       springsMoved = true;
       moving = true;
+    }
+    if (_geometry != null && _anchorIdx >= 0) {
+      _f.offset = _motion.offsetFor(_geometry!.centers, _anchorIdx);
     }
     if (_syncWindow()) moving = true;
     final visualsMoved = _f.visuals.step(

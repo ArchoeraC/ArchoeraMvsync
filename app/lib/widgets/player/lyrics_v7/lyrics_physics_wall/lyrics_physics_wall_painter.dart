@@ -64,6 +64,7 @@ class _Painter extends CustomPainter {
     c.fragCache.pruneTo(keepFrag);
     c.transFragCache.pruneTo(keepFrag);
     c.romaFragCache.pruneTo(keepFrag);
+    c.balanceCache.pruneTo(visible);
     c.bake.pruneTo(visible);
   }
 

@@ -145,7 +145,10 @@ WallSpringPreset wallSpringPresetFrom(String raw) {
   }
 }
 
-/// 高速换行阈值（新引擎用单一滚动偏移，只影响刚度选择）。
+/// 级联延迟基准（毫秒）。
+const double kWallCascadeStepMs = 50;
+
+/// 高速换行阈值（逐行弹簧按该间隔提高刚度；仍保留逐行差分）。
 const int kWallFastLineMs = 350;
 
 /// 解析弹簧参数：换行越密、位移越大，刚度越高；seek 用临界阻尼直接追上。
@@ -197,7 +200,7 @@ SpringParams resolveWallSpring({
   }
   final interval = intervalMs ?? 0;
   if (interval > 0 && interval <= kWallFastLineMs) {
-    // 密集换行：整墙一起滚动，提高刚度缩短追赶时间。
+    // 密集换行：提高刚度缩短追赶时间（仍是逐行弹簧 + 级联）。
     return SpringParams(
       stiffness: base.stiffness * 1.35,
       damping: base.damping * 1.1,

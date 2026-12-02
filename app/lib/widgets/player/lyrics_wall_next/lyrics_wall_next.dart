@@ -7,7 +7,7 @@
 /// 分层：
 /// - [WallTimeline]：预滚 / 间奏 / 高亮 / 锚点；
 /// - [WallGeometry]：按需测量 / 自然中心 / 可见窗口；
-/// - [WallMotion]：整墙单一滚动偏移 + 可见行视觉过渡；
+/// - [WallLineMotion]：逐行弹簧 + 级联延迟 + 可见行视觉过渡；
 /// - [LyricsWallNextPainter]：逐字扫亮 / 景深 / 上下渐隐。
 ///
 /// 与旧 `AmllPhysicsWall` 并列，通过歌词偏好 `lyrics.engine` 选择
@@ -104,7 +104,7 @@ class LyricsWallNextState extends State<LyricsWallNext>
   final WallClock _clock = WallClock();
   final WallFrame _f = WallFrame();
   final WallRepaint _repaint = WallRepaint();
-  final WallMotion _motion = WallMotion();
+  final WallLineMotion _motion = WallLineMotion();
   final WallSmoother _blurStrength = WallSmoother();
   final LyricsBlurBudget _blurBudget = LyricsBlurBudget();
 
@@ -305,13 +305,14 @@ class LyricsWallNextState extends State<LyricsWallNext>
   int debugActive() => _f.active;
 
   @visibleForTesting
-  double debugOffset() => _motion.offset;
+  double debugOffset() =>
+      _geometry == null ? 0 : _motion.offsetFor(_geometry!.centers, _anchorIdx);
 
   @visibleForTesting
   double debugFrameOffset() => _f.offset;
 
   @visibleForTesting
-  double debugVelocity() => _motion.velocity;
+  double debugVelocity() => _motion.velocityFor(_anchorIdx);
 
   @visibleForTesting
   bool debugMoving() => _motion.moving;
@@ -337,10 +338,7 @@ class LyricsWallNextState extends State<LyricsWallNext>
       List.of(_geometry?.heights ?? const <double>[]);
 
   @visibleForTesting
-  List<double> debugY() => [
-    for (var i = 0; i < (_geometry?.length ?? 0); i++)
-      _geometry!.centers[i] + _motion.offset,
-  ];
+  List<double> debugY() => List.of(_motion.y);
 
   @visibleForTesting
   double debugFade(int index) => _f.visuals.fadeAt(index);

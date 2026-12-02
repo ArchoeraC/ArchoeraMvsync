@@ -11,9 +11,9 @@ part of '../lyrics_wall_next.dart';
 extension _WallStyleParts on LyricsWallNextState {
   void _syncStyle() {
     // 每次同步样式都重新绑定：热重载会保留旧 State，initState 不会重跑，
-    // 只在 initState 绑定会让旧实例的 painter 永远读 offset=0（歌词停在顶部、
+    // 只在 initState 绑定会让旧实例的 painter 永远读空位置（歌词停在顶部、
     // 滚轮/拖拽看起来没反应）。
-    _f.motion = _motion;
+    _f.y = _motion.y;
     _f.fontSize = widget.fontSize;
     _f.fontFamily = widget.fontFamily;
     _f.fontWeight = widget.fontWeight;
