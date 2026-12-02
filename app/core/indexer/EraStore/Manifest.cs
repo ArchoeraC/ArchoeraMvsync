@@ -1,6 +1,7 @@
 // ArchoeraMvsync
 // Copyright (C) 2026 Archoera && BetaStudio2
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// EraStore 格式与标识方案：原创，AGPL-3.0-or-later；再分发须遵守 AGPL（保留声明 / 标明修改 / 提供源码）。
 
 using System.Buffers;
 using System.Text.Json;
@@ -30,7 +31,7 @@ internal sealed class SectionRef
 /// <summary>版本锚（§3.8.2.6）：index_format / normalizer / tokenizer / analyzer / scheme / data_pack。</summary>
 internal sealed class ManifestAnchors
 {
-    public int IndexFormat = 1;
+    public int IndexFormat = EraFormat.IndexFormat;
     public int NormalizerVersion = 1;
 
     /// <summary>
@@ -114,6 +115,10 @@ internal sealed class Manifest
     public ulong Gen;
     /// <summary>物理格式版本。</summary>
     public ushort Format = EraFormat.FormatVersion;
+    /// <summary>来源标识（展示用；缺失时静默回退，不作为打开条件）。</summary>
+    public string Origin = EraFormat.OriginMarker;
+    /// <summary>完整 SPDX 许可标识（展示用；缺失时静默回退，不作为打开条件）。</summary>
+    public string License = EraFormat.LicenseIdentifier;
     /// <summary>查询元数据版本；0 = 旧文件（缺 capabilities / optionsBits）。</summary>
     public int MetaVersion;
     /// <summary>版本锚。</summary>
@@ -139,6 +144,8 @@ internal sealed class Manifest
         {
             w.WriteStartObject();
             w.WriteNumber("gen", Gen);
+            w.WriteString("origin", Origin);
+            w.WriteString("license", License);
             w.WriteNumber("format", Format);
             w.WriteNumber("metaVersion", MetaVersion);
             w.WriteStartObject("anchors");
@@ -178,7 +185,8 @@ internal sealed class Manifest
     }
 
     /// <summary>
-    /// 解析 Manifest JSON：gen ≥ 1、format == 1、sections ≤ 64、数值非负，
+    /// 解析 Manifest JSON：gen ≥ 1、format == <see cref="EraFormat.FormatVersion"/>、
+    /// origin / license 仅作展示（缺失或异常值静默回退，不拒绝）、sections ≤ 64、数值非负，
     /// 未知 <see cref="SectionKind"/> 跳过；其余畸形一律抛 <see cref="InvalidDataException"/>。
     /// </summary>
     public static Manifest Parse(ReadOnlySpan<byte> json)
@@ -203,6 +211,9 @@ internal sealed class Manifest
                 throw new InvalidDataException("Manifest 根不是对象");
 
             var m = new Manifest { Gen = RequireU64(root, "gen", min: 1) };
+            // 标识仅用于展示与显式检查，不作为打开条件；缺失 / 非法值静默跳过。
+            m.Origin = OptionalString(root, "origin", EraFormat.OriginMarker);
+            m.License = OptionalString(root, "license", EraFormat.LicenseIdentifier);
             if (!Require(root, "format").TryGetInt32(out var format) || format != EraFormat.FormatVersion)
                 throw new InvalidDataException("Manifest format 不受支持");
             m.Format = (ushort)format;
@@ -324,4 +335,12 @@ internal sealed class Manifest
         && element.GetString() is { } value
             ? value
             : throw new InvalidDataException($"Manifest 字段 {name} 非法");
+
+    /// <summary>可选字符串：缺失或非字符串时静默返回默认值（标识字段不作为打开条件）。</summary>
+    private static string OptionalString(JsonElement parent, string name, string fallback) =>
+        parent.TryGetProperty(name, out var element)
+        && element.ValueKind == JsonValueKind.String
+        && element.GetString() is { } value
+            ? value
+            : fallback;
 }

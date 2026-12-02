@@ -36,6 +36,20 @@
 以及曾为 MIT、现为 AGPL-3.0-only 的 AMLL 歌词引擎；本项目参考其旧版 MIT 实现，并以 AGPL-3.0-or-later 分发），逐项见上表各模块
 `THIRD-PARTY-LICENSES.md` 与 [acknowledgements.md](acknowledgements.md)，并在各自条款下与本项目 AGPL-3.0 代码共存。本声明为项目维护者的合理努力整理，不构成法律意见。
 
+### EraStore 文件格式与标识方案
+
+`app/core/indexer/EraStore` 的物理索引格式与文件标识方案为本项目原创，随本仓库以
+**AGPL-3.0-or-later** 授权（完整正文见仓库根 `LICENSE`，补充说明见该目录
+[NOTICE.md](../app/core/indexer/EraStore/NOTICE.md)）。
+
+- 再分发或衍生作品须整体遵守 AGPL-3.0：保留版权与许可声明、标明修改、向接收者提供
+  对应源码（含网络服务场景）；本方案不附加其他条件。
+- AGPL-3.0 不允许把本方案并入 GPL-2.0-only、闭源、SSPL/BSL 等不兼容许可的项目；
+  把本仓库代码放进其他仓库不会改变其许可。
+- 使用自动化工具或 AI Agent 修改 / 移植时同样适用上述义务；工具本身不改变许可归属。
+
+该节是对 `LICENSE` 既有义务的重申，不额外限制 AGPL 已授予的权利。
+
 ## 2. 贡献者授权与第三方代码约束
 
 > 历史说明：项目曾预留「未来许可证升级策略（AGPL-v4 及以后）」，该策略已取消并归档至

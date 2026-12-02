@@ -21,6 +21,7 @@ internal static class EraStoreCliTests
         TruncatedFile();
         Stats();
         Dump();
+        Header();
         ExitCodes();
     }
 
@@ -199,6 +200,48 @@ internal static class EraStoreCliTests
             Program.Check("dump: JSON terms 数量一致",
                 doc.RootElement.GetProperty("terms").GetArrayLength() == 9);
             Program.Check("dump: CLI 退出码 0", RunCli("dump", "--index", path) == 0);
+        }
+        finally
+        {
+            Cleanup(dir);
+        }
+    }
+
+    /// <summary>7. header：展示 Header；--check-license 只警告不拒绝，退出码仍为 0。</summary>
+    private static void Header()
+    {
+        var (dir, path, _) = BuildFixture();
+        try
+        {
+            var snapshot = HeaderInspector.Read(path);
+            Program.Check("header: format 与当前实现一致",
+                snapshot.Format == EraFormat.FormatVersion && snapshot.HeaderSize == EraFormat.HeaderSize,
+                $"{snapshot.Format}/{snapshot.HeaderSize}");
+            Program.Check("header: 来源/许可/标识版本正确",
+                snapshot.Origin == EraFormat.OriginMarker
+                && snapshot.License == EraFormat.LicenseMarker
+                && snapshot.MarkerVersion == EraFormat.MarkerVersion,
+                $"{snapshot.Origin}/{snapshot.License}/{snapshot.MarkerVersion}");
+            Program.Check("header: IdentityOk / CrcOk", snapshot.IdentityOk && snapshot.CrcOk,
+                $"{snapshot.IdentityOk}/{snapshot.CrcOk}");
+
+            using (var doc = JsonDocument.Parse(snapshot.ToJson(checkLicense: true)))
+            {
+                Program.Check("header: JSON 带 licenseOk=true",
+                    doc.RootElement.GetProperty("licenseOk").GetBoolean());
+                Program.Check("header: JSON origin/license",
+                    doc.RootElement.GetProperty("origin").GetString() == EraFormat.OriginMarker
+                    && doc.RootElement.GetProperty("license").GetString() == EraFormat.LicenseMarker);
+            }
+
+            using (var doc = JsonDocument.Parse(snapshot.ToJson(checkLicense: false)))
+                Program.Check("header: 默认不输出 licenseOk",
+                    !doc.RootElement.TryGetProperty("licenseOk", out _));
+
+            Program.Check("CLI: header 退出码 0", RunCli("header", "--index", path) == 0);
+            Program.Check("CLI: header --check-license 退出码 0",
+                RunCli("header", "--index", path, "--check-license") == 0);
+            Program.Check("CLI: header 缺 --index 退出码 1", RunCli("header") == 1);
         }
         finally
         {

@@ -1,6 +1,7 @@
 // ArchoeraMvsync
 // Copyright (C) 2026 Archoera && BetaStudio2
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// EraStore 格式与标识方案：原创，AGPL-3.0-or-later；再分发须遵守 AGPL（保留声明 / 标明修改 / 提供源码）。
 
 using System.Buffers.Binary;
 using System.Text;
@@ -329,7 +330,9 @@ internal sealed class IndexFile : IDisposable
         w.WriteUInt16(0);
         w.WriteBytes(fileUuid);
         w.WriteUInt64(createdMs);
-        w.WriteBytes(new byte[20]);
+        w.WriteBytes(EraFormat.OriginMarkerBytes);
+        w.WriteBytes(EraFormat.LicenseMarkerBytes);
+        w.WriteUInt32(EraFormat.MarkerVersion);
         w.WriteUInt32(Crc32C.Compute(w.Span[..60]));
         return w.ToArray();
     }

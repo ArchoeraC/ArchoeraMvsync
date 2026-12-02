@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Archoera && BetaStudio2
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+using System.Buffers.Binary;
 using System.Text;
 using Archoera.Indexer.EraStore;
 
@@ -121,7 +122,7 @@ internal static class EraStoreManifestTests
                 $"{s1.Kind}/{s1.Offset}/{s1.Length}/{s1.Crc:X8}/{s1.Docs}");
             Program.Check("重开 gen1: 锚默认值",
                 manifest.Format == EraFormat.FormatVersion
-                && manifest.Anchors.IndexFormat == 1
+                && manifest.Anchors.IndexFormat == EraFormat.IndexFormat
                 && manifest.Anchors.TokenizerVersion == 5,
                 $"{manifest.Format}/{manifest.Anchors.IndexFormat}/{manifest.Anchors.TokenizerVersion}");
 
@@ -240,6 +241,50 @@ internal static class EraStoreManifestTests
         File.WriteAllBytes(shortPath, new byte[100]);
         Program.Check("过短文件抛 InvalidDataException",
             ThrowsInvalidData(() => IndexFile.Open(shortPath).Dispose()));
+
+        var originPath = Path.Combine(dir, "bad-origin.eraindex");
+        using (IndexFile.CreateNew(originPath, new byte[EraFormat.FileUuidBytes], 0))
+        {
+        }
+        RewriteHeader(originPath, EraFormat.OriginOffset, "OTHERORG"u8.ToArray());
+        Program.Check("Header origin 不符不拒绝（静默跳过）", Opens(originPath));
+
+        var licensePath = Path.Combine(dir, "bad-license.eraindex");
+        using (IndexFile.CreateNew(licensePath, new byte[EraFormat.FileUuidBytes], 0))
+        {
+        }
+        RewriteHeader(licensePath, EraFormat.LicenseOffset, "MIT-0   "u8.ToArray());
+        Program.Check("Header license 不符不拒绝（静默跳过）", Opens(licensePath));
+
+        var markerPath = Path.Combine(dir, "bad-marker.eraindex");
+        using (IndexFile.CreateNew(markerPath, new byte[EraFormat.FileUuidBytes], 0))
+        {
+        }
+        RewriteHeader(markerPath, EraFormat.MarkerVersionOffset, new byte[4]);
+        Program.Check("Header marker_version 不符不拒绝（静默跳过）", Opens(markerPath));
+    }
+
+    /// <summary>能否正常打开（标识不符不应进异常分支）。</summary>
+    private static bool Opens(string path)
+    {
+        try
+        {
+            using var file = IndexFile.Open(path);
+            return true;
+        }
+        catch (InvalidDataException)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>改写文件头字段并重算 CRC，用于隔离标识校验。</summary>
+    private static void RewriteHeader(string path, int offset, byte[] bytes)
+    {
+        var raw = File.ReadAllBytes(path);
+        bytes.CopyTo(raw, offset);
+        BinaryPrimitives.WriteUInt32LittleEndian(raw.AsSpan(60), Crc32C.Compute(raw.AsSpan(0, 60)));
+        File.WriteAllBytes(path, raw);
     }
 
     /// <summary>8. Manifest JSON 解析边界。</summary>
@@ -292,14 +337,20 @@ internal static class EraStoreManifestTests
         Program.Check("Manifest 畸形 JSON 抛异常",
             ThrowsInvalidData(() => Manifest.Parse("{\"gen\":"u8)));
 
-        Program.Check("Manifest format=2 抛异常",
+        Program.Check("Manifest 未知 format 抛异常",
             ThrowsInvalidData(() => Manifest.Parse(
-                new Manifest { Gen = 1, Format = 2 }.ToJsonBytes())));
+                new Manifest { Gen = 1, Format = 99 }.ToJsonBytes())));
+
+        var foreign = new Manifest { Gen = 1, Origin = "OTHER", License = "MIT" };
+        var foreignParsed = Manifest.Parse(foreign.ToJsonBytes());
+        Program.Check("Manifest 标识不符不拒绝（静默保留原值）",
+            foreignParsed.Origin == "OTHER" && foreignParsed.License == "MIT",
+            $"{foreignParsed.Origin}/{foreignParsed.License}");
 
         // 未知 kind 允许存在，旧读者跳过。
         const string unknownJson =
-            "{\"gen\":1,\"format\":1,"
-            + "\"anchors\":{\"indexFormat\":1,\"normalizer\":1,\"tokenizer\":2,\"scheme\":1,\"dataPackId\":\"\"},"
+            "{\"gen\":1,\"origin\":\"ERASTORE\",\"license\":\"AGPL-3.0-or-later\",\"format\":2,"
+            + "\"anchors\":{\"indexFormat\":2,\"normalizer\":1,\"tokenizer\":2,\"scheme\":1,\"dataPackId\":\"\"},"
             + "\"sections\":[{\"kind\":99,\"off\":128,\"len\":1,\"crc\":0,\"docs\":0}],"
             + "\"stats\":{\"docs\":0,\"liveBytes\":0,\"fileBytes\":0}}";
         var unknown = Manifest.Parse(Encoding.UTF8.GetBytes(unknownJson));

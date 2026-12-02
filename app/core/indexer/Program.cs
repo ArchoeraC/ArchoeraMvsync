@@ -23,6 +23,8 @@ namespace Archoera.Indexer;
 ///                           [--prefix &lt;文本&gt;] [--limit &lt;n&gt;]
 ///   archoera-indexer verify --index &lt;目录或.eraindex&gt;
 ///   archoera-indexer stats  --index &lt;目录或.eraindex&gt;
+///   archoera-indexer header --index &lt;目录或.eraindex&gt; [--check-license]
+///       # 展示 Header；--check-license 才检查来源/许可标识并警告（不拒绝读取）
 ///   archoera-indexer compact --index &lt;search.db|目录&gt; [--max-docs 4000] [--budget-seconds 2]
 ///       # 手动压缩；全量 build 结束后也会自动做一次有界压缩（见 BuildCompactor）
 ///       # 压缩后若留下可见垃圾（&gt;64 KiB 未引用字节）会再整理一次（见 Defragmenter）
@@ -58,6 +60,7 @@ public static class Program
             "dump" => RunDump(args[1..]),
             "verify" => RunVerify(args[1..]),
             "stats" => RunStats(args[1..]),
+            "header" => RunHeader(args[1..]),
             "compact" => RunCompact(args[1..]),
             "defrag" => RunDefrag(args[1..]),
             "replay" => Replay.Run(args[1..]),
@@ -519,6 +522,31 @@ public static class Program
         }
     }
 
+    /// <summary>
+    /// 展示 EraStore 文件头（只读）。默认仅展示；<c>--check-license</c> 才检查
+    /// origin / license / marker 标识并警告，但不拒绝读取、不改变退出码。
+    /// </summary>
+    private static int RunHeader(string[] args)
+    {
+        if (HasHelp(args)) return PrintUsage();
+        var indexPath = ReadIndexArg(args);
+        if (indexPath is null) return WriteError("缺少 --index <目录或.eraindex>");
+        var checkLicense = Array.IndexOf(args, "--check-license") >= 0;
+
+        try
+        {
+            var snapshot = HeaderInspector.Read(indexPath);
+            WriteJson(snapshot.ToJson(checkLicense));
+            if (checkLicense && !snapshot.IdentityOk)
+                Log.LogWarn("indexer", HeaderSnapshot.IdentityWarning);
+            return 0;
+        }
+        catch (Exception ex) when (IsDiagnosticError(ex))
+        {
+            return WriteError(ex.Message);
+        }
+    }
+
     private static int RunDump(string[] args)
     {
         if (HasHelp(args)) return PrintUsage();
@@ -647,6 +675,9 @@ public static class Program
                   --data 可单独使用（不带 --index）只校验数据包。
               archoera-indexer stats --index <目录或.eraindex>
                   只读元信息统计（段数 / 文档数 / 活数据 / 文件体积 / 各段字节）。
+              archoera-indexer header --index <目录或.eraindex> [--check-license]
+                  只读展示 EraStore Header（format / flags / uuid / 来源许可标识 / CRC）。
+                  默认静默跳过标识；仅 --check-license 时检查并警告，不拒绝读取、退出码仍为 0。
               archoera-indexer compact --index <search.db|目录> [--max-docs 4000] [--budget-seconds 2]
                   有界分层压缩；合并后若留下 >64 KiB 未引用字节会再整理一次文件。
               archoera-indexer defrag --index <search.db|目录>
