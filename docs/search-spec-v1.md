@@ -15,7 +15,7 @@
 
 | 锚 | v1 初始值 | 说明 | 出处 |
 |---|---|---|---|
-| `index_format` | **1** | EraStore 物理格式，与旧 schema 无关 | RP §3.3.1 / §3.8.2.6 |
+| `index_format` | **2** | EraStore 物理格式，与旧 schema 无关；v2 起文件头携带溯源标识（默认静默跳过，仅 `header --check-license` 警告；2026-12-02） | RP §3.3.1 / §3.8.2.6 |
 | `normalizer_version` | **1** | 只影响归一输出 | RP §3.2 / §3.3.1 |
 | `tokenizer_version` | **2** | bigram + 首字母 bigram；去重 / 截断规则变化也 MUST 递增 | RP §3.3.1 / §3.8.1 |
 | `scheme_version` | **1** | 查询 / 排序默认策略 | RP §3.3.1 |

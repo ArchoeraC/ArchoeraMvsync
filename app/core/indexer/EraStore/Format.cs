@@ -1,6 +1,7 @@
 // ArchoeraMvsync
 // Copyright (C) 2026 Archoera && BetaStudio2
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// EraStore 格式与标识方案：原创，AGPL-3.0-or-later；再分发须遵守 AGPL（保留声明 / 标明修改 / 提供源码）。
 
 using System.Buffers.Binary;
 
@@ -10,15 +11,56 @@ namespace Archoera.Indexer.EraStore;
 /// EraStore 物理格式常量（设计文档 §3.3.0.1）。
 ///
 /// 所有多字节整数显式小端；偏移一律 64 位；varint 为无符号 LEB128。
-/// 这些常量是 <c>index_format</c> = 1 的一部分，改动语义必须升 <see cref="FormatVersion"/>。
+/// 这些常量是 <c>index_format</c> = <see cref="IndexFormat"/> 的一部分，改动语义必须升
+/// <see cref="FormatVersion"/>。
+///
+/// <para>
+/// 格式标识方案（v2 起）：文件头固定携带 <c>origin</c> / <c>license</c> /
+/// <c>marker_version</c> 三个溯源标记，Manifest 同时写入完整的 <c>origin</c> /
+/// <c>license</c> 字段。标记缺失或不符时**静默跳过**，不参与打开判定；
+/// 仅 <c>header --check-license</c> 展示并警告（不拒绝读取）。旧 v1 索引因
+/// magic / format 变更作废并全量重建。
+/// 该方案由本项目原创并以 AGPL-3.0-or-later 授权；再分发须遵守 AGPL
+/// （保留声明 / 标明修改 / 提供源码），说明见 <c>EraStore/NOTICE.md</c>。
+/// </para>
 /// </summary>
 internal static class EraFormat
 {
-    /// <summary>文件头 magic：<c>ERAIDX\x01\x00</c>（8 字节）。</summary>
-    public static ReadOnlySpan<byte> Magic => "ERAIDX\x01\x00"u8;
+    /// <summary>文件头 magic：<c>ERAIDX\x02\x00</c>（8 字节）。</summary>
+    public static ReadOnlySpan<byte> Magic => "ERAIDX\x02\x00"u8;
 
-    /// <summary>物理格式主版本；与旧 v7 schema 无关。</summary>
-    public const ushort FormatVersion = 1;
+    /// <summary>物理格式主版本；与旧 v7 schema 无关。v2 起强制校验溯源标识。</summary>
+    public const ushort FormatVersion = 2;
+
+    /// <summary>Manifest 版本锚 <c>index_format</c>；与 <see cref="FormatVersion"/> 同步。</summary>
+    public const int IndexFormat = 2;
+
+    /// <summary>文件头 <c>origin</c> 标识（8 字节 ASCII）。</summary>
+    public const string OriginMarker = "ERASTORE";
+
+    /// <summary>文件头 <c>license</c> 标识（8 字节 ASCII；完整 SPDX 见 <see cref="LicenseIdentifier"/>）。</summary>
+    public const string LicenseMarker = "AGPL-3.0";
+
+    /// <summary>Manifest 与文档使用的完整 SPDX 许可标识。</summary>
+    public const string LicenseIdentifier = "AGPL-3.0-or-later";
+
+    /// <summary>标识方案版本；0 表示未标记的旧文件。</summary>
+    public const uint MarkerVersion = 1;
+
+    /// <summary>文件头 <c>origin</c> 偏移。</summary>
+    public const int OriginOffset = 40;
+
+    /// <summary>文件头 <c>license</c> 偏移。</summary>
+    public const int LicenseOffset = 48;
+
+    /// <summary>文件头 <c>marker_version</c> 偏移。</summary>
+    public const int MarkerVersionOffset = 56;
+
+    /// <summary>文件头 <c>origin</c> 字节。</summary>
+    public static ReadOnlySpan<byte> OriginMarkerBytes => "ERASTORE"u8;
+
+    /// <summary>文件头 <c>license</c> 字节。</summary>
+    public static ReadOnlySpan<byte> LicenseMarkerBytes => "AGPL-3.0"u8;
 
     /// <summary>文件头固定大小（字节）。</summary>
     public const int HeaderSize = 64;

@@ -13,6 +13,9 @@
 > **2026-11-27**：O11/O12 **倒排块紧凑化**已落地（5k 实测 Postings −2.46%、文件 −0.476%，
 > qbench 37 题逐题一致；旧索引可读、`index_format` 仍为 1），详见 §8.1「落地进度」。
 >
+> **2026-12-02**：EraStore 物理格式升到 **v2**（Header / Manifest 标识方案），
+> `index_format = 2`，v1 索引按门禁作废并全量重建。
+>
 > 本文保留**设计动机与决策记录**；任何"现状"表述以带日期的「落地进度」段落与 gate 文档为准
 > （正文中 v7 / FTS5 的段落属于历史背景，不是当前实现）。本文只回答两个问题：
 > ① 现有索引 / 搜索逻辑为什么"不够好"（结构性原因，不是 bug 清单）；
@@ -585,11 +588,16 @@ search/
 
 | 区 | 偏移 | 大小 | 内容 |
 |---|---|---|---|
-| Header | 0 | 64 | magic `ERAIDX\x01\x00`、format、flags、header_size、file_uuid、created_ms、CRC32C |
+| Header | 0 | 64 | magic、format、flags、header_size、file_uuid、created_ms、格式/来源标识字段、CRC32C |
 | CommitSlot[0] | 64 | 32 | `{gen, manifest_off, manifest_len, manifest_crc, slot_seq, reserved}` |
 | CommitSlot[1] | 96 | 32 | 同上；两槽交替写 |
 | 数据区 | 128 | … | 段（DocStore / Dict / Postings / Positions / Stats / Tombs） |
-| Manifest | 尾部 | ≤64 KB | UTF-8 JSON：段列表、版本锚、能力、`gen`、统计摘要 |
+| Manifest | 尾部 | ≤64 KB | UTF-8 JSON：段列表、版本锚、能力、`gen`、`origin`/`license`、统计摘要 |
+
+- **标识方案（v2 起）**：Header 与 Manifest 写入格式 / 来源 / 许可标识及标识方案版本；
+  默认静默跳过，**不参与打开判定**。`era-index header --check-license` 仅展示并警告，
+  不拒绝读取、不改变退出码。字段值以 `EraStore/Format.cs` / `Manifest.cs` 为准；
+  方案出处与再分发义务见 `app/core/indexer/EraStore/NOTICE.md`。
 
 - **提交 = 写 Manifest → fsync → 覆盖较旧槽 → fsync**；槽里的 `slot_seq` 单调递增，
   打开时取"CRC 有效且 `slot_seq` 最大"的那个。
@@ -1005,7 +1013,7 @@ doc1: 01        # delta = 1
 
 | 锚 | 初始值 | 说明 |
 |---|---|---|
-| `index_format` | **1**（EraStore） | 物理格式版本；与 v7 的 8 无关 |
+| `index_format` | **2**（EraStore） | 物理格式版本；v2 起文件头携带溯源标识（展示用，不参与门禁；2026-12-02）；与 v7 的 8 无关 |
 | `normalizer_version` | 1 | 归一化管道 |
 | `tokenizer_version` | 2 | bigram + 首字母 bigram；去重 / 截断规则变化也必须递增 |
 | `scheme_version` | 1 | 查询 / 排序方案默认策略 |
@@ -1974,7 +1982,7 @@ IDLE ──start(COMPACT)─▶ COMPACTING ──commit────────�
 
 | 锚 | 初始值 | 说明 |
 |---|---|---|
-| `index_format` | **1** | EraStore 物理格式；与 v7 的 schema 8 无关 |
+| `index_format` | **2** | EraStore 物理格式；v2 起文件头携带溯源标识（展示用，不参与门禁；2026-12-02）；与 v7 的 schema 8 无关 |
 | `normalizer_version` | 1 | 归一化管道 |
 | `tokenizer_version` | 2 | bigram + 首字母 bigram；去重 / 截断规则变化也必须递增 |
 | `scheme_version` | 1 | 查询 / 排序方案默认策略 |
@@ -2096,6 +2104,7 @@ EraStore 把"统计"变成**段的属性**，而不是一张需要后台刷新�
 era-index plan    '周杰伦 晴天' --index search/        # 打印 QueryPlan（steps/budget/est）
 era-index query   '周杰伦 晴天' --index search/ --explain --limit 20
 era-index stats   --index search/                     # n_docs / 各段体积 / 版本锚 / 死行比例
+era-index header  --index search/ [--check-license]   # Header 字段；--check-license 仅警告不拒绝
 era-index facets  --index search/ --field 0x01 --top 50   # 某字段族的词条 + df
 era-index revdiff --library library.db --index search/    # 列出 rev 不一致的曲目
 era-index health  --index search/                     # 版本 / CRC / 段哨兵泄漏 / 段数
@@ -4384,7 +4393,7 @@ int32_t era_search_health(const char* index_dir, char** out_json);
   "state": "ready",            // absent|ready|building|corrupt
   "gen": 12,
   "scheme": "default@1",
-  "anchors": { "index_format": 1, "normalizer": 1, "tokenizer": 2,
+  "anchors": { "index_format": 2, "normalizer": 1, "tokenizer": 2,
                "scheme": 1, "data_pack_id": "…" },
   "capabilities": ["surface_text", "phonetic_meta", "phonetic_lyrics_pinyin", "…"],
   "docs": 48759,

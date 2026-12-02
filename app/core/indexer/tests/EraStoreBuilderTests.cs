@@ -265,8 +265,8 @@ internal static class EraStoreBuilderTests
     private static void ManifestSegmentCompatibility()
     {
         const string legacyJson =
-            "{\"gen\":1,\"format\":1,"
-            + "\"anchors\":{\"indexFormat\":1,\"normalizer\":1,\"tokenizer\":2,\"scheme\":1,\"dataPackId\":\"\"},"
+            "{\"gen\":1,\"origin\":\"ERASTORE\",\"license\":\"AGPL-3.0-or-later\",\"format\":2,"
+            + "\"anchors\":{\"indexFormat\":2,\"normalizer\":1,\"tokenizer\":2,\"scheme\":1,\"dataPackId\":\"\"},"
             + "\"sections\":[{\"kind\":1,\"off\":128,\"len\":10,\"crc\":0,\"docs\":1}],"
             + "\"stats\":{\"docs\":1,\"liveBytes\":10,\"fileBytes\":210}}";
         var legacy = Manifest.Parse(Encoding.UTF8.GetBytes(legacyJson));
@@ -291,8 +291,8 @@ internal static class EraStoreBuilderTests
             parsed.Sections.Count == 1 ? parsed.Sections[0].SegmentId.ToString() : "miss");
 
         const string badSeg =
-            "{\"gen\":1,\"format\":1,"
-            + "\"anchors\":{\"indexFormat\":1,\"normalizer\":1,\"tokenizer\":2,\"scheme\":1,\"dataPackId\":\"\"},"
+            "{\"gen\":1,\"origin\":\"ERASTORE\",\"license\":\"AGPL-3.0-or-later\",\"format\":2,"
+            + "\"anchors\":{\"indexFormat\":2,\"normalizer\":1,\"tokenizer\":2,\"scheme\":1,\"dataPackId\":\"\"},"
             + "\"sections\":[{\"kind\":1,\"seg\":70000,\"off\":128,\"len\":1,\"crc\":0,\"docs\":1}],"
             + "\"stats\":{\"docs\":1,\"liveBytes\":1,\"fileBytes\":1}}";
         Program.Check("Manifest: seg 超过 ushort 抛异常",
