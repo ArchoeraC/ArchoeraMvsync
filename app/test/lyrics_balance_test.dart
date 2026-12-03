@@ -40,6 +40,13 @@ void main() {
     expect(lines.every((e) => e.length <= 10), isTrue);
   });
 
+  test('末行 3 字但平均行宽较大时也不重排', () {
+    // 13 字：自然折行 10 + 3，末行 3 / 平均 6.5 ≈ 46%，高于 35% 阈值。
+    final group = groupOf('一二三四五六七八九十一二三');
+    final result = balance(group);
+    expect(result.balanced, isFalse);
+  });
+
   test('末行不算太短时保持自然折行', () {
     // 14 字：自然折行 10 + 4，末行已超过平均行宽的一半，不再重排。
     final group = groupOf('一二三四五六七八九十一二三四');
@@ -56,8 +63,8 @@ void main() {
   });
 
   test('拉丁按词切分，不在单词内部断行', () {
-    // 末行只有一个 "d"，触发平衡；断点只能落在空格处。
-    final group = groupOf('aaaaaaaaa bbbbbbbbb ccccccccc d');
+    // 自然折行末行只有一个 "f"，触发平衡；断点只能落在空格处。
+    final group = groupOf('aaaa bbbb ccccc ddddd eeee f');
     final result = balance(group);
     expect(result.balanced, isTrue);
     // 断点只发生在单词之间：把换行还原成空格后与原词序列一致。
@@ -96,6 +103,14 @@ void main() {
     ];
     expect(starts, [for (var i = 0; i < 12; i++) i * 200]);
     expect(result.text.split('\n').map((e) => e.length), [6, 6]);
+  });
+
+  test('断点与自然折行一致时不插入无意义的硬换行', () {
+    // 9 字长单词放不进一行，平衡也无法重新分配，只能选回原断点。
+    final group = groupOf('aaaaaaaaa bbbbbbbbb ccccccccc d');
+    final result = balance(group);
+    expect(result.balanced, isFalse);
+    expect(result.text, group.original.text);
   });
 
   test('显式换行的歌词不参与平衡', () {

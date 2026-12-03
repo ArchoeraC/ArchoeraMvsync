@@ -62,7 +62,10 @@ const double _punctuationBreakRewardRatio = 0.6;
 const int _maxBalanceItems = 512;
 
 /// 末行短于平均行宽的这个比例时才值得重排（否则保持自然折行）。
-const double _lastLineMaxRatio = 0.5;
+///
+/// 取 0.35：只有「明显只剩一两个字」的孤行才值得插硬换行；50% 时仍会
+/// 覆盖约三分之一的多行歌词，在墙模式下观感就是频繁跳断点。
+const double _lastLineMaxRatio = 0.35;
 
 /// 不可置于行首的标点。
 final RegExp _punctuationStartRe = RegExp(r'^[,.;:!?，。；：！？、）】》」』’”)\]}>~…]');
@@ -119,8 +122,9 @@ BalancedLyric balanceLyricContent({
   }
   // 末行不够短就不重排：墙模式下自然折行往往已经够均匀，频繁改断点
   // 反而让歌词「跳字」。平均行宽用自然折行自身的数据，不额外估宽。
-  final avgWidth = metrics.fold<double>(0, (sum, m) => sum + m.width) / rows;
-  if (avgWidth <= 0 || metrics.last.width >= avgWidth * _lastLineMaxRatio) {
+  final naturalWidths = [for (final m in metrics) m.width];
+  final avgWidth = naturalWidths.fold<double>(0, (sum, w) => sum + w) / rows;
+  if (avgWidth <= 0 || naturalWidths.last >= avgWidth * _lastLineMaxRatio) {
     natural.dispose();
     return original;
   }
@@ -143,11 +147,22 @@ BalancedLyric balanceLyricContent({
       : _applyTextBreaks(items, breaks);
   if (applied == null) return original;
 
-  // 复核：断点只应重新分配行宽，不应改变行数。
+  // 复核：断点只应重新分配行宽，不应改变行数；若各行宽度与自然折行
+  // 几乎一致（例如长单词无法移动，DP 只能选回原断点），就不要为了
+  // 「平衡」而插入无意义的硬换行。
   final check = _layout(applied.text, style, textScaler, maxWidth);
-  final got = check.computeLineMetrics().length;
+  final checked = check.computeLineMetrics();
+  var sameWidths = checked.length == rows;
+  if (sameWidths) {
+    for (var i = 0; i < rows; i++) {
+      if ((checked[i].width - naturalWidths[i]).abs() > _fitTolerance) {
+        sameWidths = false;
+        break;
+      }
+    }
+  }
   check.dispose();
-  return got == rows ? applied : original;
+  return sameWidths ? original : applied;
 }
 
 BalancedLyric _original(LyricGroup group) {
