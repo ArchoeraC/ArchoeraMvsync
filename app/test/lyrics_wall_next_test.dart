@@ -180,22 +180,47 @@ void main() {
     });
   });
 
-  group('WallMotion', () {
-    test('单一弹簧收敛到目标且速度连续', () {
-      final motion = WallMotion();
-      motion.hardSet(0);
-      motion.setTarget(
-        120,
-        const SpringParams(stiffness: 200, damping: 22, mass: 1),
+  group('WallLineMotion', () {
+    test('逐行弹簧收敛到目标且速度连续', () {
+      final motion = WallLineMotion();
+      const centers = [0.0, 100.0, 200.0];
+      motion.hardSetAll(centers: centers, offset: 0);
+      motion.setTargets(
+        centers: centers,
+        heights: const [40, 40, 40],
+        targetOffset: -50,
+        anchor: 1,
+        from: 0,
+        to: 3,
+        params: const SpringParams(stiffness: 200, damping: 22, mass: 1),
+        cascade: false,
       );
-      var peak = 0.0;
       for (var i = 0; i < 240; i++) {
-        motion.update(1 / 60);
-        peak = math.max(peak, motion.offset);
+        motion.update(1 / 60, from: 0, to: 3);
       }
-      expect(motion.offset, closeTo(120, 0.5));
-      // 轻微过冲允许，但不能「冲出去半行」。
-      expect(peak, lessThan(120 * 1.05));
+      expect(motion.y[0], closeTo(-50, 0.5));
+      expect(motion.y[1], closeTo(50, 0.5));
+      expect(motion.y[2], closeTo(150, 0.5));
+    });
+
+    test('级联延迟让下方行晚起步（差分运动）', () {
+      final motion = WallLineMotion();
+      const centers = [0.0, 100.0, 200.0, 300.0];
+      motion.hardSetAll(centers: centers, offset: 0);
+      motion.setTargets(
+        centers: centers,
+        heights: const [40, 40, 40, 40],
+        targetOffset: -100,
+        anchor: 1,
+        from: 0,
+        to: 4,
+        params: const SpringParams(stiffness: 200, damping: 22, mass: 1),
+        cascade: true,
+      );
+      motion.update(0.05, from: 0, to: 4);
+      // 顶部行先动；最下方行还在级联延迟里，几乎没动。
+      expect(motion.y[0], lessThan(0));
+      expect(motion.y[3], closeTo(300, 0.5));
     });
 
     test('新进入窗口的行吸附到目标过渡态', () {
@@ -221,7 +246,7 @@ void main() {
       final y = state.debugY();
       final c = state.debugCenters();
       for (var i = 1; i < y.length; i++) {
-        expect(y[i] - y[i - 1], closeTo(c[i] - c[i - 1], 1e-6));
+        expect(y[i] - y[i - 1], closeTo(c[i] - c[i - 1], 0.05));
       }
       final target = 500 * 0.5 - c[10];
       expect(state.debugOffset(), closeTo(target, 1.5));
@@ -284,23 +309,37 @@ void main() {
       expect(state.debugOffset(), closeTo(250 - c[25], 1.5));
     });
 
-    testWidgets('播放推进时行距不塌陷', (tester) async {
-      final groups = buildGroups(40, stepMs: 400, durationMs: 400);
-      var pos = 0;
+    testWidgets('正常推进为逐行差分，收敛后行距回到几何值', (tester) async {
+      final groups = buildGroups(20, stepMs: 400, durationMs: 400);
+      var pos = 200;
       Widget wall() => buildWall(groups, pos, playing: true);
       await tester.pumpWidget(wall());
-      for (var i = 0; i < 80; i++) {
-        pos += 50;
-        await tester.pumpWidget(wall());
-        await tester.pump(const Duration(milliseconds: 16));
-        final state = tester.state<LyricsWallNextState>(
-          find.byType(LyricsWallNext),
-        );
-        final y = state.debugY();
-        final c = state.debugCenters();
-        for (var k = 1; k < math.min(y.length, 12); k++) {
-          expect(y[k] - y[k - 1], closeTo(c[k] - c[k - 1], 1e-6));
+      await settle(tester, frames: 60);
+
+      // 跨过一行：中段应能看到「有人先动、有人还没动」的差分。
+      pos = 600;
+      await tester.pumpWidget(wall());
+      await tester.pump(const Duration(milliseconds: 16));
+      var state = tester.state<LyricsWallNextState>(
+        find.byType(LyricsWallNext),
+      );
+      final mid = state.debugY();
+      final c = state.debugCenters();
+      var differential = false;
+      for (var k = 1; k < math.min(mid.length, 12); k++) {
+        if ((mid[k] - mid[k - 1] - (c[k] - c[k - 1])).abs() > 0.05) {
+          differential = true;
+          break;
         }
+      }
+      expect(differential, isTrue, reason: '换行中段应为逐行差分，而不是整墙平移');
+
+      await settle(tester, frames: 90);
+      state = tester.state<LyricsWallNextState>(find.byType(LyricsWallNext));
+      final y = state.debugY();
+      final c2 = state.debugCenters();
+      for (var k = 1; k < math.min(y.length, 12); k++) {
+        expect(y[k] - y[k - 1], closeTo(c2[k] - c2[k - 1], 1.5));
       }
     });
 
@@ -352,7 +391,7 @@ void main() {
       final y = state.debugY();
       final c = state.debugCenters();
       for (var i = 1; i < math.min(y.length, 10); i++) {
-        expect(y[i] - y[i - 1], closeTo(c[i] - c[i - 1], 1e-6));
+        expect(y[i] - y[i - 1], closeTo(c[i] - c[i - 1], 0.05));
       }
       await gesture.up();
     });

@@ -20,9 +20,11 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../services/lyrics/lyric_line.dart';
 import '../lyrics_edge_fade.dart' show lyricsEdgeFadeAt;
+import '../lyrics_v7/lyrics_balance_cache.dart';
 import '../lyrics_v7/lyrics_fragment_render.dart';
 import '../lyrics_v7/lyrics_layout.dart';
 import '../lyrics_v7/lyrics_word_anim.dart';
+import '../lyrics_view/lyrics_balance.dart';
 import 'wall_bake.dart';
 import 'wall_frame.dart';
 import 'wall_geometry.dart';
@@ -61,7 +63,7 @@ class LyricsWallNextPainter extends CustomPainter {
     final hideBoundary = f.active >= 0 ? f.active : (f.anchor + 1);
 
     for (var i = start; i < end; i++) {
-      final cy = g.centers[i] + f.offset;
+      final cy = f.yAt(i);
       final half = g.heights[i] / 2;
       if (cy + half < 0 || cy - half > viewH) continue;
       if (f.hidePassed && hideBoundary > 0 && i < hideBoundary) continue;
@@ -75,6 +77,7 @@ class LyricsWallNextPainter extends CustomPainter {
       f.fragCache.pruneTo(const {});
       f.transFragCache.pruneTo(const {});
       f.romaFragCache.pruneTo(const {});
+      f.balanceCache.pruneTo(const {});
       f.bake.pruneTo(const {});
       f.lastFrameBaked = false;
       return;
@@ -90,7 +93,7 @@ class LyricsWallNextPainter extends CustomPainter {
         final blur = mode == WallBlurMode.perLine && i != f.active
             ? f.visuals.blurAt(i)
             : 0.0;
-        _drawLine(canvas, i, g.centers[i] + f.offset, fades[i]!, blur: blur);
+        _drawLine(canvas, i, f.yAt(i), fades[i]!, blur: blur);
       }
     }
 
@@ -99,6 +102,7 @@ class LyricsWallNextPainter extends CustomPainter {
     f.fragCache.pruneTo(keepFrag);
     f.transFragCache.pruneTo(keepFrag);
     f.romaFragCache.pruneTo(keepFrag);
+    f.balanceCache.pruneTo(keep);
     f.bake.pruneTo(keep);
   }
 

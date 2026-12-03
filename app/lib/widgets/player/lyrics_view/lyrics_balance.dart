@@ -2,17 +2,17 @@
 // Copyright (C) 2026 Archoera && BetaStudio2
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-/// 普通歌词的平衡换行（对齐 SPlayer-Next / `lyric-dom` 的 `line-balance`）。
+/// 简单歌词与 v7 物理歌词墙共用的平衡换行。
 ///
 /// 只处理**自然折行 ≥ 2 行**的歌词：在保持行数不变的前提下，
 /// 重新选择断点，让各行长度尽量接近，并优先断在标点 / 空格处，
 /// 避免末行只剩一两个字。
 ///
 /// - 纯文本行按「CJK 逐字、拉丁按词、空白/标点单独成项」切分；
-/// - 逐字行以现有片段为不可再分的项（与 `lyric-dom` 以单词节点为项一致），
-///   在片段之间插入换行片段，不破坏逐字时间轴；
-/// - 断点用动态规划求最小代价（行宽方差 + 断点奖惩），与 `lyric-dom`
-///   的 `calcBalancedBreaks` 同一套权重；
+/// - 逐字行以现有片段为不可再分的项，在片段之间插入换行片段，
+///   不破坏逐字时间轴；
+/// - 断点用动态规划求最小代价（行宽方差 + 断点奖惩），优先标点 / 空格 /
+///   词边界；
 /// - 平衡后的文本会再用 `TextPainter` 复核行数，行数变化则回退原文，
 ///   保证不会因为测量误差把歌词撑高。
 library;
@@ -60,7 +60,7 @@ const double _punctuationBreakRewardRatio = 0.6;
 /// 参与平衡换行的节点数上限，防止异常超长文本带来 O(n²) 卡顿。
 const int _maxBalanceItems = 512;
 
-/// 不可置于行首的标点（与 `lyric-dom` 的 `PUNCTUATION_START_RE` 对齐）。
+/// 不可置于行首的标点。
 final RegExp _punctuationStartRe = RegExp(r'^[,.;:!?，。；：！？、）】》」』’”)\]}>~…]');
 
 /// 可优先在其后断行的标点。
@@ -78,8 +78,26 @@ BalancedLyric balanceLyricLine(
   required double maxWidth,
   required TextStyle style,
   required TextScaler textScaler,
+}) => balanceLyricContent(
+  text: _original(group).text,
+  fragments: group.fragments,
+  maxWidth: maxWidth,
+  style: style,
+  textScaler: textScaler,
+);
+
+/// 对任意单行文本 / 片段做平衡换行（v7 歌词墙复用入口）。
+///
+/// [fragments] 非空时按现有片段切项、只在片段之间插入换行，保留逐字时间轴；
+/// 为空时按 CJK 逐字、拉丁按词切分。
+BalancedLyric balanceLyricContent({
+  required String text,
+  List<LyricFragment>? fragments,
+  required double maxWidth,
+  required TextStyle style,
+  required TextScaler textScaler,
 }) {
-  final original = _original(group);
+  final original = BalancedLyric(text: text, fragments: fragments);
   if (maxWidth <= 0 || original.text.isEmpty) return original;
   // 已含显式换行的行不参与（平衡换行只处理 Flutter 自然折行）。
   if (original.text.contains('\n')) return original;
@@ -95,9 +113,9 @@ BalancedLyric balanceLyricLine(
     return original;
   }
 
-  final fragments = original.fragments;
-  final items = fragments != null && fragments.isNotEmpty
-      ? _fragmentItems(natural, fragments)
+  final lineFragments = original.fragments;
+  final items = lineFragments != null && lineFragments.isNotEmpty
+      ? _fragmentItems(natural, lineFragments)
       : _textItems(natural, original.text);
   final breaks = items.length < 2 || items.length > _maxBalanceItems
       ? const <int>[]
@@ -108,8 +126,8 @@ BalancedLyric balanceLyricLine(
   }
   natural.dispose();
 
-  final applied = fragments != null && fragments.isNotEmpty
-      ? _applyFragmentBreaks(fragments, items, breaks)
+  final applied = lineFragments != null && lineFragments.isNotEmpty
+      ? _applyFragmentBreaks(lineFragments, items, breaks)
       : _applyTextBreaks(items, breaks);
   if (applied == null) return original;
 
@@ -300,7 +318,7 @@ bool _isCjk(int r) =>
 
 /// 动态规划求断点（节点下标，升序）。
 ///
-/// 与 `lyric-dom` 的 `calcBalancedBreaks` 对齐：
+/// 规则：
 /// - 固定为 [rows] 行，最小化各行「剩余宽度²」；
 /// - 标点后断开给奖励，空格处断开给较小奖励，行首标点禁止；
 /// - 单个节点超宽时允许独占一行，并施加重罚。

@@ -4,8 +4,8 @@
 
 /// AMLL v7 物理歌词墙（物理歌词引擎的 Flutter 版）。
 ///
-/// - 布局：每行高度由 [computeLineHeights] 实测（主行+翻译，长行自动换行、
-///   多行计入行高），[computeCenters] 累计自然中心；
+/// - 布局：每行高度由 [computeLineHeights] 实测（主行+翻译，长行按
+///   [buildV7Balance] 平衡换行、多行计入行高），[computeCenters] 累计自然中心；
 /// - 定位：布局锚点（anchor）中心锚定 `align*viewH`，其余行按自然中心平移；
 ///   每行独立 [Spring1D]（默认 0.9/15/90，轻微过冲）。换行时按距锚点
 ///   距离设置延迟（级联），速度继承连续；首次/seek/跨屏跳转对所有行
@@ -32,10 +32,12 @@ import 'package:flutter/scheduler.dart' show SchedulerBinding, Ticker;
 
 import '../../../services/lyrics/lyric_line.dart';
 import '../lyrics_edge_fade.dart' show lyricsEdgeFadeAt;
+import '../lyrics_view/lyrics_balance.dart';
 import 'interlude_dots.dart';
 import 'lyric_clock.dart';
 import 'lyrics_blur_budget.dart';
 import 'lyrics_fragment_render.dart';
+import 'lyrics_balance_cache.dart';
 import 'lyrics_layout.dart';
 import 'lyrics_paragraph_cache.dart';
 import 'lyrics_word_anim.dart';
@@ -411,6 +413,9 @@ class _PaintCtx {
 
   /// 激活行的逐字渲染缓存（逐字盒 + 逐字段落）。见 [LyricsFragmentCache]。
   final LyricsFragmentCache fragCache = LyricsFragmentCache();
+
+  /// 平衡换行结果缓存（主行 / 译文 / 音译；按可见窗口淘汰）。
+  final LyricsBalanceCache balanceCache = LyricsBalanceCache();
 
   /// 翻译 / 音译小字的逐字渲染缓存（各自独立，避免同索引互相覆盖）。
   final LyricsFragmentCache transFragCache = LyricsFragmentCache();

@@ -9,6 +9,30 @@ part of '../lyrics_wall_next_painter.dart';
 /// 方法都是同一个 [LyricsWallNextPainter] 的成员（扩展只为跨 part 拆文件），
 /// 只读取 [WallFrame] 状态，不持有额外字段。
 extension _WallTextParts on LyricsWallNextPainter {
+  /// 当前行的平衡换行结果（主行 / 译文 / 音译共享，可见窗口缓存）。
+  V7BalancedGroup _balanced(int index, LyricGroup group, double maxWidth) =>
+      f.balanceCache.obtain(
+        index,
+        v7BalanceKey(
+          group,
+          fontSize: f.fontSize,
+          fontFamily: f.fontFamily,
+          fontWeight: f.fontWeight,
+          maxWidth: maxWidth,
+          showTranslation: f.showTranslation,
+          showRomanization: f.showRomanization,
+        ),
+        () => buildV7Balance(
+          group,
+          fontSize: f.fontSize,
+          fontFamily: f.fontFamily,
+          fontWeight: f.fontWeight,
+          maxWidth: maxWidth,
+          showTranslation: f.showTranslation,
+          showRomanization: f.showRomanization,
+        ),
+      );
+
   LyricsFragmentRender? _fragRender(
     int index,
     LyricGroup group,
@@ -17,8 +41,9 @@ extension _WallTextParts on LyricsWallNextPainter {
   ) {
     final frags = group.fragments;
     if (!f.wordSweep || frags == null || frags.isEmpty) return null;
+    final balanced = _balanced(index, group, maxWidth).main;
     final key = (
-      group.original.text,
+      balanced.text,
       f.fontFamily,
       fs,
       f.fontWeight.value,
@@ -32,8 +57,8 @@ extension _WallTextParts on LyricsWallNextPainter {
       index,
       key,
       () => buildLyricsFragmentRender(
-        fragments: frags,
-        lineText: group.original.text,
+        fragments: balanced.fragments ?? frags,
+        lineText: balanced.text,
         fontFamily: f.fontFamily,
         fontSize: fs,
         weight: f.fontWeight,
@@ -58,8 +83,9 @@ extension _WallTextParts on LyricsWallNextPainter {
     final color = active
         ? f.played.withValues(alpha: alpha)
         : f.unplayed.withValues(alpha: alpha);
+    final balanced = _balanced(index, group, maxWidth).main;
     final key = (
-      group.original.text,
+      balanced.text,
       f.fontFamily,
       fs,
       weight.value,
@@ -79,7 +105,7 @@ extension _WallTextParts on LyricsWallNextPainter {
       b.pushStyle(
         LyricsWallNextPainter._uiStyle(f.fontFamily, fs, weight, color),
       );
-      b.addText(group.original.text);
+      b.addText(balanced.text);
       b.pop();
       return LyricsWallNextPainter._layout(b, maxWidth);
     });

@@ -111,16 +111,11 @@ extension _WallFragmentParts on LyricsWallNextPainter {
   }) {
     var below = mainBottom;
     final subFs = lyricTranslationFontSize(fs);
-    final tr = group.translation;
-    if (f.showTranslation && tr != null && tr.isNotEmpty) {
+    final balanced = _balanced(index, group, maxWidth);
+    final tr = balanced.translation;
+    if (tr != null) {
       final fr = active
-          ? _subFragRender(
-              index,
-              group,
-              roman: false,
-              fs: fs,
-              maxWidth: maxWidth,
-            )
+          ? _subFragRender(index, tr, roman: false, fs: fs, maxWidth: maxWidth)
           : null;
       if (fr != null) {
         canvas.save();
@@ -138,7 +133,7 @@ extension _WallFragmentParts on LyricsWallNextPainter {
       } else {
         final sub = _translationParagraph(
           index,
-          tr,
+          tr.text,
           active,
           alpha,
           fs,
@@ -148,16 +143,10 @@ extension _WallFragmentParts on LyricsWallNextPainter {
         below += sub.height;
       }
     }
-    final ro = group.romaji;
-    if (f.showRomanization && ro != null && ro.isNotEmpty) {
+    final ro = balanced.romaji;
+    if (ro != null) {
       final fr = active
-          ? _subFragRender(
-              index,
-              group,
-              roman: true,
-              fs: fs,
-              maxWidth: maxWidth,
-            )
+          ? _subFragRender(index, ro, roman: true, fs: fs, maxWidth: maxWidth)
           : null;
       if (fr != null) {
         canvas.save();
@@ -173,7 +162,14 @@ extension _WallFragmentParts on LyricsWallNextPainter {
         canvas.restore();
         below += fr.height;
       } else {
-        final sub = _romajiParagraph(index, ro, active, alpha, fs, maxWidth);
+        final sub = _romajiParagraph(
+          index,
+          ro.text,
+          active,
+          alpha,
+          fs,
+          maxWidth,
+        );
         canvas.drawParagraph(sub, Offset(f.width / 2 - sub.width / 2, below));
         below += sub.height;
       }
@@ -182,15 +178,15 @@ extension _WallFragmentParts on LyricsWallNextPainter {
 
   LyricsFragmentRender? _subFragRender(
     int index,
-    LyricGroup group, {
+    BalancedLyric line, {
     required bool roman,
     required double fs,
     required double maxWidth,
   }) {
     if (!f.wordSweep) return null;
-    final frags = roman ? group.romajiFragments : group.translationFragments;
-    final text = roman ? group.romaji : group.translation;
-    if (frags == null || frags.isEmpty || text == null || text.isEmpty) {
+    final frags = line.fragments;
+    final text = line.text;
+    if (frags == null || frags.isEmpty || text.isEmpty) {
       return null;
     }
     final subFs = lyricTranslationFontSize(fs);

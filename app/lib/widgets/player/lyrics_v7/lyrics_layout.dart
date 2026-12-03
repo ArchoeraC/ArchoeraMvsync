@@ -4,7 +4,8 @@
 
 /// 歌词 v7 可变行高布局工具：行高实测 + 自然中心累计。
 ///
-/// 对齐 AMLL：每组主歌词在可用宽度内**自动换行**（不再单行省略号截断），
+/// 每组主歌词在可用宽度内**平衡换行**
+/// （行数不变、优先标点/空格/词边界，见 [buildV7Balance]），
 /// 开启翻译且该组带翻译时，再在主行下方叠一行小字号译文（同样可换行）
 /// 并计入行高；由各组的自然高度推得每行的自然中心
 /// （中心间距 = 前后半高 + 行间隙）。
@@ -17,6 +18,7 @@ import 'dart:math' as math;
 import 'package:flutter/painting.dart';
 
 import '../../../services/lyrics/lyric_line.dart';
+import 'lyrics_balance_cache.dart';
 
 /// 主行与翻译之间的间距（按主字号比例）——**简单引擎 `LyricsView` 专用**。
 const double kMainTranslationGapEm = 0.05; // 主↔译 0.05×
@@ -153,8 +155,17 @@ double _measureGroup(
   final mainFs = g.isBG ? fontSize * kBgFontScale : fontSize;
   // 主行按激活态字重保守测量：长行换行后的行数不会因激活加粗
   // 而变多导致溢出；非激活行即使略窄也只会多留一点行距。
+  final balanced = buildV7Balance(
+    g,
+    fontSize: fontSize,
+    fontFamily: fontFamily,
+    fontWeight: fontWeight,
+    maxWidth: maxWidth,
+    showTranslation: showTranslation,
+    showRomanization: showRomanization,
+  );
   var h = _textHeight(
-    g.original.text,
+    balanced.main.text,
     mainFs,
     fontFamily,
     maxWidth,
@@ -165,18 +176,20 @@ double _measureGroup(
   // 翻译在主行下方、音译（罗马音）在翻译之下（与 painter / AMLL 子行顺序一致）。
   // 背景人声行也可能自带译文/音译（TTML `x-bg` 内嵌），绘制端会画出来，
   // 测量端必须一并计入，否则下一行会压在子行上。
-  if (showTranslation && (g.translation?.isNotEmpty ?? false)) {
+  final tr = balanced.translation;
+  if (tr != null) {
     h += _textHeight(
-      g.translation!,
+      tr.text,
       subFs,
       fontFamily,
       maxWidth,
       lineHeightEm: kLyricTranslationLineHeightEm,
     );
   }
-  if (showRomanization && (g.romaji?.isNotEmpty ?? false)) {
+  final ro = balanced.romaji;
+  if (ro != null) {
     h += _textHeight(
-      g.romaji!,
+      ro.text,
       subFs,
       fontFamily,
       maxWidth,
@@ -187,7 +200,8 @@ double _measureGroup(
 }
 
 /// 单段文本排版实测高。TextPainter 按约定传入 [fontFamily]（可为 null，
-/// 走默认字体）与 ltr 方向；超过 [maxWidth] 时自动换行，返回多行总高。
+/// 走默认字体）与 ltr 方向；文本已按平衡断点预插换行，若仍超过 [maxWidth]
+/// 再由 Flutter 自然折行兜底，返回多行总高。
 ///
 /// [lineHeightEm] 必须与绘制端（`ui.ParagraphStyle` / `ui.TextStyle` 的
 /// `height`）一致，否则行高会与实际渲染不符。

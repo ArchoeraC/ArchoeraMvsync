@@ -4,8 +4,8 @@
 
 /// 歌词墙一帧的只读输入：状态层写入，渲染层消费。
 ///
-/// 位置只传一个 `offset`，行位置一律由 `geometry.centers[i] + offset` 推出；
-/// 这样渲染层无需关心滚动/级联/浏览偏移的实现差异。
+/// 位置按行提供：[y] 是每行当前屏幕中心（逐行弹簧的实时值），渲染层直接
+/// 读取即可；[offset] 只是锚点行相对自然中心的偏移，供诊断/窗口计算用。
 library;
 
 import 'package:material_ui/material_ui.dart';
@@ -13,6 +13,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../services/lyrics/lyric_line.dart';
 import '../lyrics_v7/lyrics_paragraph_cache.dart';
 import '../lyrics_v7/lyrics_fragment_render.dart';
+import '../lyrics_v7/lyrics_balance_cache.dart';
 import 'wall_bake.dart';
 import 'wall_geometry.dart';
 import 'wall_motion.dart';
@@ -31,13 +32,16 @@ class WallFrame {
   int winStart = 0;
   int winEnd = 0;
 
-  /// 整墙滚动偏移：由状态层的 [WallMotion] 实时提供。
+  /// 每行当前屏幕中心（逐行弹簧实时值；长度 = 歌词行数）。
   ///
-  /// 不要在状态层另存一份快照——painter 与滚动动画必须读同一个值，
-  /// 否则换行后整墙会按旧的偏移绘制（表现为歌词区空白）。
-  WallMotion? motion;
+  /// 不要在状态层另存一份快照——painter 与滚动动画必须读同一个列表，
+  /// 否则换行后整墙会按旧位置绘制（表现为歌词区空白）。
+  List<double> y = const [];
 
-  double get offset => motion?.offset ?? 0;
+  /// 锚点行相对自然中心的偏移（诊断 / 窗口计算；不是整墙唯一位置来源）。
+  double offset = 0;
+
+  double yAt(int index) => index >= 0 && index < y.length ? y[index] : 0;
   double width = 0;
   double height = 0;
   double align = 0.5;
@@ -82,6 +86,7 @@ class WallFrame {
   final LyricsFragmentCache fragCache = LyricsFragmentCache();
   final LyricsFragmentCache transFragCache = LyricsFragmentCache();
   final LyricsFragmentCache romaFragCache = LyricsFragmentCache();
+  final LyricsBalanceCache balanceCache = LyricsBalanceCache();
   final WallBake bake = WallBake();
 
   bool get ready => geometry != null && groups.isNotEmpty;
@@ -91,6 +96,7 @@ class WallFrame {
     fragCache.clear();
     transFragCache.clear();
     romaFragCache.clear();
+    balanceCache.clear();
     bake.dispose();
   }
 }
