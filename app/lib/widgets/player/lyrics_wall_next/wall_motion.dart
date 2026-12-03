@@ -2,11 +2,12 @@
 // Copyright (C) 2026 Archoera && BetaStudio2
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-/// 歌词墙运动层：**逐行指数跟随 + 级联延迟**。
+/// 歌词墙运动层：**逐行指数跟随 + 锚点先行级联**。
 ///
-/// 不再让整墙共用一个滚动偏移。每行各自持有一个目标位置，换行时按级联
-/// 规则给每行设置目标与延迟——越靠下的行越晚起步、锚点之后的级联间隔
-/// 逐行收窄，于是观感是「逐行推上去」而不是整块平移。
+/// 不再让整墙共用一个滚动偏移。每行各自持有一个目标位置，换行时
+/// **高亮行最先起步**，其余行按距锚点的远近向外扩散延迟——观感是
+/// 「高亮行先到位，再把上下行带过去」，比自上而下的级联更快、也更有
+/// 被高亮行带动/挤压的感觉。
 ///
 /// 位置逼近使用**无速度、无过冲**的指数衰减：每帧把当前值向目标靠拢
 /// 固定比例（由时间常数决定），到达即吸附，永远不会冲过目标再弹回来。
@@ -62,14 +63,13 @@ class WallLineMotion {
     }
   }
 
-  /// 按逐行级联规则设置目标。
+  /// 按「锚点先行」的级联规则设置目标。
   ///
-  /// [cascade] 为 true 时：从「底边仍在视口内」的第一行开始，每行递增
-  /// [kWallCascadeStepMs]；锚点之后的级联间隔按 1.05 收窄，形成上方先动、
-  /// 越往下越晚的差分运动。窗口外的行直接停驻到目标。
+  /// [cascade] 为 true 时，锚点行延迟 0，其余行的延迟 = 距锚点行数 ×
+  /// [kWallCascadeStepMs]（最多 [kWallCascadeMaxSteps] 步），因此高亮行先
+  /// 到位，上下行同时向外扩散；窗口外的行直接停驻到目标。
   void setTargets({
     required List<double> centers,
-    required List<double> heights,
     required double targetOffset,
     required int anchor,
     required int from,
@@ -79,8 +79,7 @@ class WallLineMotion {
   }) {
     if (length != centers.length) reset(centers: centers, offset: targetOffset);
     _tuning = tuning;
-    var delay = 0.0;
-    var step = cascade ? kWallCascadeStepMs : 0.0;
+    final step = cascade ? kWallCascadeStepMs : 0.0;
     final hi = centers.length;
     for (var i = 0; i < hi; i++) {
       final target = centers[i] + targetOffset;
@@ -90,11 +89,8 @@ class WallLineMotion {
         _delays[i] = 0;
         continue;
       }
-      _delays[i] = delay;
-      if (cascade && target + (i < heights.length ? heights[i] : 0) / 2 >= 0) {
-        delay += step;
-        if (i >= anchor) step /= 1.05;
-      }
+      final distance = (i - anchor).abs();
+      _delays[i] = step * math.min(distance, kWallCascadeMaxSteps);
     }
   }
 
@@ -158,10 +154,26 @@ class WallVisuals {
   double fadeAt(int index) => _fade[index] ?? 0;
   double blurAt(int index) => _blur[index] ?? 0;
 
-  /// 激活行的轻微缩放由淡入进度直接推导，无需单独状态。
+  /// 激活行的轻微放大（以及可选的未激活行缩小）由淡入进度直接推导。
   double scaleAt(int index, {required bool enableScale}) {
-    if (!enableScale) return 1;
-    return 1 - (1 - fadeAt(index)) * 0.03;
+    final fade = fadeAt(index);
+    final idle = enableScale ? 1 - (1 - fade) * 0.03 : 1.0;
+    return idle * (1 + kWallActiveScaleBoost * fade);
+  }
+
+  /// 激活行把相邻行轻轻推开的绘制偏移。
+  ///
+  /// 只有激活 / 正在过渡的行（`fade > 0`）贡献；随距离指数衰减，避免整墙
+  /// 一起挪动。返回值加在行中心 y 上，仅影响绘制与点击命中，不改布局。
+  double pushOffsetAt(int index) {
+    var push = 0.0;
+    _fade.forEach((other, fade) {
+      if (fade <= 0.002 || other == index) return;
+      final d = index - other;
+      final dist = d.abs();
+      push += d.sign * kWallActivePushPx * fade * math.exp(-(dist - 1) / 1.2);
+    });
+    return push;
   }
 
   void clear() {

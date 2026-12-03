@@ -40,23 +40,28 @@ void main() {
         showRomanization: false,
       );
 
-  test('超长主行均分且末行不只剩一个字', () {
-    final result = balance(groupOf('一二三四五六七八九十一二三四五'));
+  test('末行过短时均分且不只剩一个字', () {
+    final result = balance(groupOf('一二三四五六七八九十一二'));
     final rows = result.main.text.split('\n');
     expect(rows, hasLength(2));
-    expect(rows.map((e) => e.length).toList(), [7, 8]);
+    expect(rows.map((e) => e.length).toList(), [6, 6]);
     expect(rows.every((e) => e.length <= 10), isTrue);
   });
 
+  test('末行不算太短时保持自然折行', () {
+    final result = balance(groupOf('一二三四五六七八九十一二三四'));
+    expect(result.main.text, '一二三四五六七八九十一二三四');
+  });
+
   test('逐字行在片段之间插入换行并保留起始时间', () {
-    const text = '一二三四五六七八九十一二三四五';
+    const text = '一二三四五六七八九十一二';
     final fragments = <LyricFragment>[
       for (var i = 0; i < text.length; i++)
         LyricFragment(text: text[i], startMs: i * 200, durationMs: 200),
     ];
     final result = balance(groupOf(text, fragments: fragments));
 
-    expect(result.main.text.split('\n').map((e) => e.length), [7, 8]);
+    expect(result.main.text.split('\n').map((e) => e.length), [6, 6]);
     final out = result.main.fragments!;
     expect(out.where((f) => f.text == '\n'), hasLength(1));
     expect(
@@ -69,11 +74,14 @@ void main() {
   });
 
   test('译文与主行分别平衡，显式关闭时不产出子行', () {
-    const text = '一二三四五六七八九十一二三四五';
-    final group = groupOf(text, translation: text);
+    const text = '一二三四五六七八九十一二';
+    // 译文用小字号，自然折行是 14 + 1，末行过短才会触发平衡。
+    const translation = '一二三四五六七八九十一二三四五';
+    final group = groupOf(text, translation: translation);
     final shown = balance(group, showTranslation: true);
+    expect(shown.main.text.split('\n').map((e) => e.length), [6, 6]);
     expect(shown.translation, isNotNull);
-    expect(shown.translation!.text.split('\n').map((e) => e.length), [7, 8]);
+    expect(shown.translation!.text.split('\n'), hasLength(2));
 
     final hidden = balance(group);
     expect(hidden.translation, isNull);

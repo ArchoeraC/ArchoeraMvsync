@@ -69,7 +69,7 @@ extension _WallGestureParts on LyricsWallNextState {
     var best = 0;
     var bestDist = double.infinity;
     for (var i = 0; i < g.length; i++) {
-      final d = (y - _f.yAt(i)).abs();
+      final d = (y - (_f.yAt(i) + _f.visuals.pushOffsetAt(i))).abs();
       if (d < bestDist) {
         bestDist = d;
         best = i;
