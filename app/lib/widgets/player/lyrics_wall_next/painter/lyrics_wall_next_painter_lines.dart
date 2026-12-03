@@ -58,6 +58,7 @@ extension _WallLineParts on LyricsWallNextPainter {
       fs: fs,
       maxWidth: maxWidth,
     );
+    final h = _lineHeightAt(index);
     final crossfade = fade > 0.005;
     if (crossfade) {
       canvas.saveLayer(
@@ -65,10 +66,12 @@ extension _WallLineParts on LyricsWallNextPainter {
         Paint()..color = const Color(0xFFFFFFFF).withValues(alpha: 1 - fade),
       );
     }
-    final h = _lineHeightAt(index);
+    canvas.save();
+    // 非激活层只做轻微缩小，保持居中缩放；烘焙图与位置无关，不能被
+    // 「朝视口中心」的锚点影响。
+    _scaleAbout(canvas, cy, h, scale, center: true);
     canvas.save();
     canvas.translate(f.width / 2, cy);
-    canvas.scale(scale);
     canvas.translate(-base.width / 2, -h / 2);
     canvas.drawParagraph(base, Offset.zero);
     canvas.restore();
@@ -83,7 +86,7 @@ extension _WallLineParts on LyricsWallNextPainter {
       );
       canvas.save();
       canvas.translate(f.width / 2, cy);
-      canvas.scale(scale * LyricsWallNextPainter._liteGhostScale);
+      canvas.scale(LyricsWallNextPainter._liteGhostScale);
       canvas.translate(-ghost.width / 2, -h / 2);
       canvas.drawParagraph(ghost, Offset.zero);
       canvas.restore();
@@ -98,7 +101,28 @@ extension _WallLineParts on LyricsWallNextPainter {
       fs: fs,
       maxWidth: maxWidth,
     );
+    canvas.restore();
     if (crossfade) canvas.restore();
+  }
+
+  /// 以「朝向视口中心」的方向缩放：上方的行向下长、下方的行向上长，
+  /// 避免放大后从视口边缘被裁掉。
+  double _scaleAnchorY(double cy, double h) {
+    final viewH = f.height > 0 ? f.height : h;
+    return cy <= viewH / 2 ? cy - h / 2 : cy + h / 2;
+  }
+
+  void _scaleAbout(
+    Canvas canvas,
+    double cy,
+    double h,
+    double scale, {
+    bool center = false,
+  }) {
+    final anchorY = center ? cy : _scaleAnchorY(cy, h);
+    canvas.translate(f.width / 2, anchorY);
+    canvas.scale(scale);
+    canvas.translate(-f.width / 2, -anchorY);
   }
 
   void _drawActiveLayer(
@@ -139,11 +163,12 @@ extension _WallLineParts on LyricsWallNextPainter {
     double maxWidth,
   ) {
     final h = _lineHeightAt(index);
+    canvas.save();
+    _scaleAbout(canvas, cy, h, scale);
     final fr = _fragRender(index, group, fs, maxWidth);
     if (fr != null) {
       canvas.save();
       canvas.translate(f.width / 2, cy);
-      canvas.scale(scale);
       canvas.translate(-fr.width / 2, -h / 2);
       _drawFragments(canvas, group, fr, fs, maxWidth);
       canvas.restore();
@@ -157,6 +182,7 @@ extension _WallLineParts on LyricsWallNextPainter {
         fs: fs,
         maxWidth: maxWidth,
       );
+      canvas.restore();
       return;
     }
     final main = _solidParagraph(
@@ -169,7 +195,6 @@ extension _WallLineParts on LyricsWallNextPainter {
     );
     canvas.save();
     canvas.translate(f.width / 2, cy);
-    canvas.scale(scale);
     canvas.translate(-main.width / 2, -h / 2);
     canvas.drawParagraph(main, Offset.zero);
     canvas.restore();
@@ -183,5 +208,6 @@ extension _WallLineParts on LyricsWallNextPainter {
       fs: fs,
       maxWidth: maxWidth,
     );
+    canvas.restore();
   }
 }

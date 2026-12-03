@@ -141,10 +141,11 @@ extension _WallPanelParts on LyricsWallNextPainter {
   Rect _lineBounds(int index, double cy) {
     final h = _lineHeightAt(index);
     final pad = f.fontSize * 0.5;
+    // 左右也留出余量：激活行放大会把行宽略微撑出内容区。
     return Rect.fromLTRB(
-      0,
+      -pad,
       cy - h / 2 - pad,
-      math.max(1.0, f.width),
+      math.max(1.0, f.width) + pad,
       cy + h / 2 + pad,
     );
   }
