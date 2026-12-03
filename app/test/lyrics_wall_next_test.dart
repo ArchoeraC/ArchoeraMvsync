@@ -23,7 +23,6 @@ import 'package:archoera_mvsync/widgets/player/lyrics_wall_next/wall_geometry.da
 import 'package:archoera_mvsync/widgets/player/lyrics_wall_next/wall_motion.dart';
 import 'package:archoera_mvsync/widgets/player/lyrics_wall_next/wall_timeline.dart';
 import 'package:archoera_mvsync/widgets/player/lyrics_wall_next/wall_tuning.dart';
-import 'package:archoera_mvsync/utils/spring.dart';
 
 List<LyricGroup> buildGroups(
   int count, {
@@ -182,7 +181,7 @@ void main() {
   });
 
   group('WallLineMotion', () {
-    test('逐行弹簧收敛到目标且速度连续', () {
+    test('逐行跟随收敛到目标且无过冲', () {
       final motion = WallLineMotion();
       const centers = [0.0, 100.0, 200.0];
       motion.hardSetAll(centers: centers, offset: 0);
@@ -192,7 +191,7 @@ void main() {
         anchor: 1,
         from: 0,
         to: 3,
-        params: const SpringParams(stiffness: 200, damping: 22, mass: 1),
+        tuning: const WallFollowTuning(tau: 0.12),
         cascade: false,
       );
       for (var i = 0; i < 240; i++) {
@@ -203,32 +202,86 @@ void main() {
       expect(motion.y[2], closeTo(150, 0.5));
     });
 
+    test('逐行跟随单调逼近目标（无回弹过冲）', () {
+      final motion = WallLineMotion();
+      const centers = [0.0, 100.0];
+      motion.hardSetAll(centers: centers, offset: 0);
+      motion.setTargets(
+        centers: centers,
+        targetOffset: -50,
+        anchor: 0,
+        from: 0,
+        to: 2,
+        tuning: const WallFollowTuning(tau: 0.16),
+        cascade: false,
+      );
+      var previous = motion.y[0];
+      for (var i = 0; i < 120; i++) {
+        motion.update(1 / 60, from: 0, to: 2);
+        expect(motion.y[0], lessThanOrEqualTo(previous + 1e-9));
+        previous = motion.y[0];
+      }
+      expect(motion.y[0], closeTo(-50, 0.01));
+    });
+
     test('锚点先行，远处行晚起步', () {
       final motion = WallLineMotion();
       const centers = [0.0, 100.0, 200.0, 300.0];
       motion.hardSetAll(centers: centers, offset: 0);
       motion.setTargets(
         centers: centers,
-        targetOffset: -100,
+        targetOffset: -100, // 上移：锚点与上下邻行形成挤压。
         anchor: 1,
         from: 0,
         to: 4,
-        params: const SpringParams(stiffness: 200, damping: 22, mass: 1),
+        tuning: const WallFollowTuning(tau: 0.12),
         cascade: true,
       );
       for (var i = 0; i < 2; i++) {
         motion.update(1 / 60, from: 0, to: 4);
       }
-      // 锚点行（目标 0）比相邻行更接近目标；最远的行还在级联延迟里。
+      // 锚点行比上方邻行更接近目标（挤压），最远的行还在级联延迟里。
       expect((motion.y[1] - 0).abs(), lessThan((motion.y[0] - -100).abs()));
       expect(motion.y[3], closeTo(300, 1e-6));
+    });
+
+    test('级联步长按位移/行距自适应，挤压不压穿行距', () {
+      // 普通单行歌词（位移 ≈ 2.2em）：保留满步长，挤压效果不变。
+      expect(
+        wallCascadeStepMs(shiftPx: 70, visualGapPx: 32, tau: 0.13),
+        closeTo(kWallCascadeStepMs, 1e-9),
+      );
+      // 长行 / 大字号：步长自动缩短，锚点在邻行起步前最多吃掉预算行距。
+      for (final (shift, gap, tau) in [
+        (450.0, 60.0, 0.11),
+        (325.0, 32.0, 0.11),
+        (130.0, 32.0, 0.13),
+      ]) {
+        final step = wallCascadeStepMs(
+          shiftPx: shift,
+          visualGapPx: gap,
+          tau: tau,
+        );
+        expect(step, lessThanOrEqualTo(kWallCascadeStepMs));
+        final shrink = shift * (1 - math.exp(-step / 1000 / tau));
+        expect(
+          shrink,
+          lessThanOrEqualTo(gap * kWallCascadeSqueezeRatio + 1e-6),
+          reason: 'shift=$shift gap=$gap 挤压超出预算',
+        );
+      }
+      // 行距为 0 时不允许挤压，直接同步。
+      expect(wallCascadeStepMs(shiftPx: 1000, visualGapPx: 0, tau: 0.13), 0);
     });
 
     test('激活行放大并把邻行推开，远处衰减', () {
       final v = WallVisuals();
       v.ensureRange(from: 0, to: 6, active: 1, blurTarget: (_) => 0);
+      // 激活行整行放大 6%；开启非激活行缩小时，非激活行缩到 0.97。
       expect(v.scaleAt(1, enableScale: false), closeTo(1.06, 1e-9));
       expect(v.scaleAt(0, enableScale: false), closeTo(1, 1e-9));
+      expect(v.scaleAt(1, enableScale: true), closeTo(1.06, 1e-9));
+      expect(v.scaleAt(0, enableScale: true), closeTo(0.97, 1e-9));
       expect(v.pushOffsetAt(1), 0);
       expect(v.pushOffsetAt(0), lessThan(0));
       expect(v.pushOffsetAt(2), greaterThan(0));
@@ -250,6 +303,36 @@ void main() {
       );
     });
 
+    test('缩放纵向锚点在锚定位置连续，不产生归位跳变', () {
+      double anchor(double cy, {double align = 0.5}) =>
+          wallScaleAnchorY(cy: cy, height: 60, viewHeight: 500, align: align);
+
+      // 锚定位置（默认 0.5 = 视口中心）缩放回到行中心。
+      expect(anchor(250), closeTo(250, 1e-9));
+      // 远离锚定位置时仍朝向视口边缘锚定，避免放大被裁切。
+      expect(anchor(100), closeTo(70, 1e-9));
+      expect(anchor(400), closeTo(430, 1e-9));
+
+      // 跨过锚定位置时不得出现台阶：旧实现按正负硬切，会在一帧内跳 60px。
+      for (var cy = 248.0; cy <= 252.0; cy += 0.25) {
+        expect(
+          (anchor(cy) - anchor(cy - 0.25)).abs(),
+          lessThan(0.5),
+          reason: 'cy=$cy 处锚点出现跳变',
+        );
+      }
+
+      // 非居中锚定时同样连续（旧实现固定以视口中心为翻转点）。
+      expect(anchor(150, align: 0.3), closeTo(150, 1e-9));
+      for (var cy = 148.0; cy <= 152.0; cy += 0.25) {
+        expect(
+          (anchor(cy, align: 0.3) - anchor(cy - 0.25, align: 0.3)).abs(),
+          lessThan(0.5),
+          reason: 'align=0.3 时 cy=$cy 处锚点出现跳变',
+        );
+      }
+    });
+
     test('新进入窗口的行吸附到目标过渡态', () {
       final v = WallVisuals();
       v.ensureRange(from: 3, to: 6, active: 4, blurTarget: (i) => 1.0);
@@ -264,7 +347,7 @@ void main() {
     testWidgets('整墙刚性滚动：任意行间距恒等于几何间距', (tester) async {
       final groups = buildGroups(30);
       await tester.pumpWidget(buildWall(groups, 10000));
-      await settle(tester);
+      await settle(tester, frames: 180);
       final state = tester.state<LyricsWallNextState>(
         find.byType(LyricsWallNext),
       );
@@ -367,6 +450,45 @@ void main() {
       final c2 = state.debugCenters();
       for (var k = 1; k < math.min(y.length, 12); k++) {
         expect(y[k] - y[k - 1], closeTo(c2[k] - c2[k - 1], 1.5));
+      }
+    });
+
+    testWidgets('多行歌词换行时行距不被压到重叠', (tester) async {
+      const long =
+          '这是一个很长很长的歌词行用来验证换行之后在多行高度下滚动时'
+          '相邻歌词不会因为级联挤压而互相叠在一起再补充一点内容';
+      final groups = [
+        for (var i = 0; i < 30; i++)
+          LyricGroup(
+            original: LyricLine(timeMs: i * 500, text: long),
+            endMs: i * 500 + 480,
+          ),
+      ];
+      var pos = 0;
+      await tester.pumpWidget(buildWall(groups, pos, playing: true));
+      // 先让飞入动画收敛，避免入口几帧的窗口外停驻影响断言。
+      await settle(tester, frames: 120);
+      for (var f = 0; f < 240; f++) {
+        pos += 16;
+        await tester.pumpWidget(buildWall(groups, pos, playing: true));
+        await tester.pump(const Duration(milliseconds: 16));
+        final state = tester.state<LyricsWallNextState>(
+          find.byType(LyricsWallNext),
+        );
+        final y = state.debugY();
+        final h = state.debugHeights();
+        for (var i = 1; i < math.min(y.length, 20); i++) {
+          // 只断言两行都至少部分在视口内的情况。
+          final bot0 = y[i - 1] + h[i - 1] / 2;
+          final top1 = y[i] - h[i] / 2;
+          if (bot0 <= 4 || top1 >= 496) continue;
+          final visual = y[i] - y[i - 1] - (h[i] + h[i - 1]) / 2;
+          expect(
+            visual,
+            greaterThanOrEqualTo(-0.5),
+            reason: 'frame=$f pair=$i 行距被压到重叠（$visual）',
+          );
+        }
       }
     });
 

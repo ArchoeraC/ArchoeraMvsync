@@ -7,7 +7,7 @@
 /// 分层：
 /// - [WallTimeline]：预滚 / 间奏 / 高亮 / 锚点；
 /// - [WallGeometry]：按需测量 / 自然中心 / 可见窗口；
-/// - [WallLineMotion]：逐行弹簧 + 级联延迟 + 可见行视觉过渡；
+/// - [WallLineMotion]：逐行指数跟随 + 级联延迟 + 可见行视觉过渡；
 /// - [LyricsWallNextPainter]：逐字扫亮 / 景深 / 上下渐隐。
 ///
 /// 与旧 `AmllPhysicsWall` 并列，通过歌词偏好 `lyrics.engine` 选择
@@ -24,7 +24,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../l10n/l10n.dart';
 import '../../../services/lyrics/lyric_line.dart';
-import '../../../utils/spring.dart';
 import '../lyrics_v7/lyrics_blur_budget.dart';
 import 'lyrics_wall_next_painter.dart';
 import 'wall_clock.dart';
@@ -110,7 +109,9 @@ class LyricsWallNextState extends State<LyricsWallNext>
 
   WallTimeline? _timeline;
   WallGeometry? _geometry;
-  SpringParams _params = const SpringParams();
+  WallFollowTuning _follow = const WallFollowTuning(
+    tau: kWallFollowTauBalanced,
+  );
 
   int _anchorIdx = -1;
   int _winStart = 0;
@@ -154,7 +155,7 @@ class LyricsWallNextState extends State<LyricsWallNext>
     _ticker = createTicker(_tick);
     _clock.reset(widget.positionMs, playing: _wantsClock);
     _preset = wallSpringPresetFrom(widget.springPreset);
-    _params = resolveWallSpring(
+    _follow = resolveWallFollow(
       preset: _preset,
       seeking: false,
       interlude: false,
@@ -310,9 +311,6 @@ class LyricsWallNextState extends State<LyricsWallNext>
 
   @visibleForTesting
   double debugFrameOffset() => _f.offset;
-
-  @visibleForTesting
-  double debugVelocity() => _motion.velocityFor(_anchorIdx);
 
   @visibleForTesting
   bool debugMoving() => _motion.moving;

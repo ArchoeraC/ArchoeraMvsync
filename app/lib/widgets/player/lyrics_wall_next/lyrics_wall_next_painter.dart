@@ -23,7 +23,6 @@ import '../lyrics_edge_fade.dart' show lyricsEdgeFadeAt;
 import '../lyrics_v7/lyrics_balance_cache.dart';
 import '../lyrics_v7/lyrics_fragment_render.dart';
 import '../lyrics_v7/lyrics_layout.dart';
-import '../lyrics_v7/lyrics_word_anim.dart';
 import '../lyrics_view/lyrics_balance.dart';
 import 'wall_bake.dart';
 import 'wall_frame.dart';

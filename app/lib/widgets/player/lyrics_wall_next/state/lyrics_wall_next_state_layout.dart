@@ -29,7 +29,7 @@ extension _WallLayoutParts on LyricsWallNextState {
     );
     _f.timeline = _timeline;
     _f.geometry = _geometry;
-    // 逐行弹簧按自然中心重建；具体目标由 _syncTimeline 下发。
+    // 逐行运动状态按自然中心重建；具体目标由 _syncTimeline 下发。
     _motion.reset(centers: _geometry!.centers, offset: 0);
     _f.y = _motion.y;
     _f.offset = 0;
@@ -46,7 +46,7 @@ extension _WallLayoutParts on LyricsWallNextState {
   double _targetOffsetFor(int anchor) =>
       _geometry!.targetOffset(anchor, _height, _f.align) + _user;
 
-  /// 把目标下发给逐行弹簧。
+  /// 把目标下发给逐行跟随器。
   ///
   /// [cascade] 为 true 时按级联规则逐行延迟；[snap] 为 true
   /// 时全部立即到位（seek / 首帧 / 关闭动画 / 拖拽跟随）。
@@ -54,6 +54,7 @@ extension _WallLayoutParts on LyricsWallNextState {
     required int anchor,
     required bool cascade,
     required bool snap,
+    bool preserveDelays = false,
   }) {
     final g = _geometry;
     if (g == null || anchor < 0 || anchor >= g.length) return;
@@ -61,18 +62,46 @@ extension _WallLayoutParts on LyricsWallNextState {
     if (snap) {
       _motion.hardSetAll(centers: g.centers, offset: target);
     } else {
+      final shift = (target - _motion.offsetFor(g.centers, anchor)).abs();
+      final step = cascade
+          ? wallCascadeStepMs(
+              shiftPx: shift,
+              visualGapPx: _visualGapPx(g),
+              tau: _follow.tau,
+            )
+          : 0.0;
       _motion.setTargets(
         centers: g.centers,
         targetOffset: target,
         anchor: anchor,
         from: _winStart,
         to: _winEnd,
-        params: _params,
+        tuning: _follow,
         cascade: cascade,
+        cascadeStepMs: step,
+        preserveDelays: preserveDelays,
       );
     }
     _f.offset = _motion.offsetFor(g.centers, anchor);
     _f.staticIdle = false;
+  }
+
+  /// 可见窗口内的最小视觉行距（相邻中心距 − 两侧半高）。
+  ///
+  /// 背景人声行的间隙只有 0.4×，用窗口内最小值做级联步长的安全预算，
+  /// 避免只按主行行距估算时把辅词行压到重叠。
+  double _visualGapPx(WallGeometry g) {
+    final lo = math.max(0, _winStart);
+    final hi = math.min(g.length, _winEnd);
+    var minGap = double.infinity;
+    for (var i = math.max(1, lo); i < hi; i++) {
+      final gap =
+          g.centers[i] -
+          g.centers[i - 1] -
+          (g.heights[i] + g.heights[i - 1]) / 2;
+      if (gap < minGap) minGap = gap;
+    }
+    return minGap.isFinite && minGap > 0 ? minGap : widget.fontSize;
   }
 
   /// 同步时间轴状态并重设滚动目标；返回是否改变。
@@ -117,7 +146,7 @@ extension _WallLayoutParts on LyricsWallNextState {
     _anchorIdx = anchor;
     if (!changed) return false;
 
-    _params = resolveWallSpring(
+    _follow = resolveWallFollow(
       preset: _preset,
       seeking: seekSnap,
       interlude: interlude >= 0,
@@ -164,7 +193,7 @@ extension _WallLayoutParts on LyricsWallNextState {
     final margin = math.max(h * kWallWindowMarginRatio, kWallWindowMarginMinPx);
     final anchor = _anchorIdx;
     // 窗口按「目标位置 ∪ 当前位置」取并集：飞入/换行途中当前位姿可能仍在
-    // 屏外，若只看当前 offset 会把整个窗口算空、弹簧被停驻后不再推进。
+    // 屏外，若只看当前 offset 会把整个窗口算空、行被停驻后不再推进。
     final offsets = <double>{};
     if (anchor >= 0 && anchor < g.length) {
       offsets.add(_targetOffsetFor(anchor));
@@ -194,8 +223,14 @@ extension _WallLayoutParts on LyricsWallNextState {
       s = math.min(s, r.$1);
       e = math.max(e, r.$2);
       if (anchor >= 0 && anchor < g.length) {
-        // 行高变化后同步重排：不额外级联，避免测量更新与换行级联叠加。
-        _retarget(anchor: anchor, cascade: false, snap: !widget.animate);
+        // 行高变化后只更新目标，保留换行级联相位；否则测量会清零延迟，
+        // 长行换行时挤压效果整段消失。
+        _retarget(
+          anchor: anchor,
+          cascade: false,
+          snap: !widget.animate,
+          preserveDelays: true,
+        );
       }
     }
     _winStart = s;

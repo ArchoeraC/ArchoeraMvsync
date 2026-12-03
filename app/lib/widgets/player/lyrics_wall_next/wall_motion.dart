@@ -2,39 +2,53 @@
 // Copyright (C) 2026 Archoera && BetaStudio2
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-/// 歌词墙运动层：**逐行弹簧 + 锚点先行级联**。
+/// 歌词墙运动层：**逐行指数跟随 + 锚点先行级联**。
 ///
-/// 与旧实现的差异：不再让整墙共用一个滚动偏移。每行各自持有一条
-/// [Spring1D]，换行时**高亮行最先起步**，其余行按距锚点的远近向外扩散
-/// 延迟——观感是「高亮行先到位，再把上下行带过去」，比自上而下的级联
-/// 更快、也更有被高亮行带动/挤压的感觉。
+/// 不再让整墙共用一个滚动偏移。每行各自持有一个目标位置，换行时
+/// **高亮行最先起步**，其余行按距锚点的远近向外扩散延迟——观感是
+/// 「高亮行先到位，再把上下行带过去」，比自上而下的级联更快、也更有
+/// 被高亮行带动/挤压的感觉。
 ///
+/// 位置逼近使用**无速度、无过冲**的指数衰减：每帧把当前值向目标靠拢
+/// 固定比例（由时间常数决定），到达即吸附，永远不会冲过目标再弹回来。
 /// 可见窗口外的行直接停驻到目标，不参与每帧求解；淡入/失焦/缩放仍由
 /// [WallVisuals] 只在窗口内维护。
 library;
 
 import 'dart:math' as math;
 
-import '../../../utils/spring.dart';
 import 'wall_tuning.dart';
 
 /// 逐行纵向运动。
 class WallLineMotion {
-  final List<Spring1D> _springs = <Spring1D>[];
-
-  /// 每行当前屏幕中心 y（与 [Spring1D.current] 同步）。
+  /// 每行当前屏幕中心 y。
   final List<double> y = <double>[];
+
+  /// 每行目标位置。
+  final List<double> _targets = <double>[];
+
+  /// 每行动画开始前的剩余延迟（毫秒）。
+  final List<double> _delays = <double>[];
+
+  WallFollowTuning _tuning = const WallFollowTuning(
+    tau: kWallFollowTauBalanced,
+  );
+
+  /// 到达吸附阈值（逻辑像素）：小于它就直接落到目标，避免无限逼近。
+  static const double _settleEps = 0.01;
 
   int get length => y.length;
 
   /// 重建为 [centers] 的初始布局（切歌 / 尺寸变化）。
   void reset({required List<double> centers, required double offset}) {
-    _springs.clear();
     y.clear();
+    _targets.clear();
+    _delays.clear();
     for (final c in centers) {
-      final spring = Spring1D(initialPosition: c + offset);
-      _springs.add(spring);
-      y.add(spring.current);
+      final v = c + offset;
+      y.add(v);
+      _targets.add(v);
+      _delays.add(0);
     }
   }
 
@@ -43,53 +57,82 @@ class WallLineMotion {
     if (length != centers.length) reset(centers: centers, offset: offset);
     for (var i = 0; i < centers.length; i++) {
       final target = centers[i] + offset;
-      _springs[i].hardSet(target);
       y[i] = target;
+      _targets[i] = target;
+      _delays[i] = 0;
     }
   }
 
   /// 按「锚点先行」的级联规则设置目标。
   ///
-  /// [cascade] 为 true 时，锚点行延迟 0，其余行的延迟 = 距锚点行数 ×
-  /// [kWallCascadeStepMs]（最多 [kWallCascadeMaxSteps] 步），因此高亮行先
-  /// 到位，上下行同时向外扩散；窗口外的行直接停驻到目标。
+  /// [cascade] 为 true 时，锚点行延迟 0，其余行按距锚点行数 ×
+  /// [cascadeStepMs] 延迟（最多 [kWallCascadeMaxSteps] 步），高亮行先到位、
+  /// 上下行再被带过去，锚点与邻行的行距在过渡中被短暂压小（挤压感）。
+  ///
+  /// [cascadeStepMs] 由状态层按换行位移 / 视觉行距自适应给出
+  /// （见 `wallCascadeStepMs`）：位移大时步长会自动缩短，保证挤压最多
+  /// 吃掉 [kWallCascadeSqueezeRatio] 的行距，不会压到重叠。
+  /// 窗口外的行直接停驻到目标。
   void setTargets({
     required List<double> centers,
     required double targetOffset,
     required int anchor,
     required int from,
     required int to,
-    required SpringParams params,
+    required WallFollowTuning tuning,
     required bool cascade,
+    double cascadeStepMs = kWallCascadeStepMs,
+    bool preserveDelays = false,
   }) {
     if (length != centers.length) reset(centers: centers, offset: targetOffset);
-    final step = cascade ? kWallCascadeStepMs : 0.0;
+    _tuning = tuning;
+    final step = cascade ? cascadeStepMs : 0.0;
     final hi = centers.length;
     for (var i = 0; i < hi; i++) {
       final target = centers[i] + targetOffset;
-      final spring = _springs[i];
+      _targets[i] = target;
       if (i < from || i >= to) {
-        spring.park(target);
-        y[i] = spring.current;
+        y[i] = target;
+        _delays[i] = 0;
         continue;
       }
+      // 仅测量导致的重排不改级联相位：否则换行途中每测一行都会清零延迟，
+      // 长行（窗口一次扩进多行）的挤压效果会被整段抹掉。
+      if (preserveDelays) continue;
       final distance = (i - anchor).abs();
-      final delay = step * math.min(distance, kWallCascadeMaxSteps);
-      spring.params = params;
-      spring.setTarget(target, delayMs: delay);
-      y[i] = spring.current;
+      _delays[i] = step * math.min(distance, kWallCascadeMaxSteps);
     }
   }
 
-  /// 推进窗口内弹簧；返回本帧是否发生位移。
+  /// 推进窗口内的行；返回本帧是否仍有未完成的运动。
   bool update(double dt, {required int from, required int to}) {
     var moved = false;
     final lo = math.max(0, from);
-    final hi = math.min(to, _springs.length);
+    final hi = math.min(to, y.length);
+    final tau = _tuning.tau;
     for (var i = lo; i < hi; i++) {
-      final spring = _springs[i];
-      if (spring.arrived()) continue;
-      y[i] = spring.update(dt);
+      // 本帧实际参与运动的时间：延迟小于一帧时只走延迟之后的部分，
+      // 否则「不足一帧的级联步长」会被整帧吞掉（长行自适应步长会失效）。
+      var moveDt = dt;
+      if (_delays[i] > 0) {
+        final leftMs = _delays[i] - dt * 1000;
+        if (leftMs > 0) {
+          _delays[i] = leftMs;
+          moved = true;
+          continue;
+        }
+        _delays[i] = 0;
+        moveDt = dt + leftMs / 1000;
+      }
+      final target = _targets[i];
+      final diff = target - y[i];
+      if (diff.abs() <= _settleEps) {
+        y[i] = target;
+        continue;
+      }
+      final k = tau <= 0 ? 1.0 : 1 - math.exp(-moveDt / tau);
+      final next = y[i] + diff * k;
+      y[i] = (target - next).abs() <= _settleEps ? target : next;
       moved = true;
     }
     return moved;
@@ -101,17 +144,19 @@ class WallLineMotion {
     return y[anchor] - centers[anchor];
   }
 
-  /// 锚点行的当前速度（诊断用）。
-  double velocityFor(int anchor) {
-    if (anchor < 0 || anchor >= _springs.length) return 0;
-    return _springs[anchor].velocity;
+  bool get moving {
+    for (var i = 0; i < y.length; i++) {
+      if (_delays[i] > 0 || (_targets[i] - y[i]).abs() > _settleEps) {
+        return true;
+      }
+    }
+    return false;
   }
 
-  bool get moving => _springs.any((s) => !s.arrived());
-
   void clear() {
-    _springs.clear();
     y.clear();
+    _targets.clear();
+    _delays.clear();
   }
 }
 
