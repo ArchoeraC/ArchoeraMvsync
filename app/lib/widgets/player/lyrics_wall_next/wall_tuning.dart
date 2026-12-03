@@ -145,8 +145,17 @@ WallSpringPreset wallSpringPresetFrom(String raw) {
   }
 }
 
-/// 级联延迟基准（毫秒）。
-const double kWallCascadeStepMs = 50;
+/// 级联延迟基准（毫秒）——锚点先行、向两侧逐行扩散。
+const double kWallCascadeStepMs = 24;
+
+/// 级联最多累计的行数（防止屏外行拖长总时长）。
+const int kWallCascadeMaxSteps = 6;
+
+/// 激活行的轻微放大比例（1 + 该值），营造「高亮行占位」的挤压感。
+const double kWallActiveScaleBoost = 0.06;
+
+/// 激活行推开相邻行的最大绘制偏移（像素），随距离指数衰减。
+const double kWallActivePushPx = 2.0;
 
 /// 高速换行阈值（逐行弹簧按该间隔提高刚度；仍保留逐行差分）。
 const int kWallFastLineMs = 350;

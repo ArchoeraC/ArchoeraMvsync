@@ -24,7 +24,7 @@ extension _WallPanelParts on LyricsWallNextPainter {
       baked = true;
       for (final i in visible) {
         if (i == f.active) continue;
-        final cy = f.yAt(i);
+        final cy = _lineY(i);
         if ((fades[i] ?? 0) > 0.005) continue;
         final line = f.bake.lookup(f, i);
         if (line == null) {
@@ -54,7 +54,7 @@ extension _WallPanelParts on LyricsWallNextPainter {
       // 无缓存/强度动画中才回退逐行高斯；激活外观始终逐帧重绘。
       final useCache = f.bakeEnabled && f.blurStrengthSettled;
       for (final i in visible) {
-        final cy = f.yAt(i);
+        final cy = _lineY(i);
         final fade = fades[i] ?? 0;
         final line = useCache ? f.bake.lookup(f, i) : null;
         if (line == null) {
@@ -79,7 +79,7 @@ extension _WallPanelParts on LyricsWallNextPainter {
     WallGeometry g,
   ) {
     for (final i in visible) {
-      final cy = f.yAt(i);
+      final cy = _lineY(i);
       _drawActiveLayer(canvas, i, cy, fades[i] ?? 0, edge: _edgeAlphaAt(cy));
     }
   }

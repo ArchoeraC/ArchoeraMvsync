@@ -4,9 +4,10 @@
 
 /// 简单歌词与 v7 物理歌词墙共用的平衡换行。
 ///
-/// 只处理**自然折行 ≥ 2 行**的歌词：在保持行数不变的前提下，
-/// 重新选择断点，让各行长度尽量接近，并优先断在标点 / 空格处，
-/// 避免末行只剩一两个字。
+/// 只处理**自然折行 ≥ 2 行、且末行明显短于平均行宽**的歌词：在保持
+/// 行数不变的前提下重选断点，让各行长度尽量接近，并优先断在标点 / 空格
+/// 处，避免末行只剩一两个字。正常折行已经比较均匀时不改动，避免墙模式
+/// 下几乎每行都重排、断点频繁跳动。
 ///
 /// - 纯文本行按「CJK 逐字、拉丁按词、空白/标点单独成项」切分；
 /// - 逐字行以现有片段为不可再分的项，在片段之间插入换行片段，
@@ -60,6 +61,9 @@ const double _punctuationBreakRewardRatio = 0.6;
 /// 参与平衡换行的节点数上限，防止异常超长文本带来 O(n²) 卡顿。
 const int _maxBalanceItems = 512;
 
+/// 末行短于平均行宽的这个比例时才值得重排（否则保持自然折行）。
+const double _lastLineMaxRatio = 0.5;
+
 /// 不可置于行首的标点。
 final RegExp _punctuationStartRe = RegExp(r'^[,.;:!?，。；：！？、）】》」』’”)\]}>~…]');
 
@@ -107,8 +111,16 @@ BalancedLyric balanceLyricContent({
   if (original.text.length * estimatedFontSize <= maxWidth) return original;
 
   final natural = _layout(original.text, style, textScaler, maxWidth);
-  final rows = natural.computeLineMetrics().length;
+  final metrics = natural.computeLineMetrics();
+  final rows = metrics.length;
   if (rows < 2) {
+    natural.dispose();
+    return original;
+  }
+  // 末行不够短就不重排：墙模式下自然折行往往已经够均匀，频繁改断点
+  // 反而让歌词「跳字」。平均行宽用自然折行自身的数据，不额外估宽。
+  final avgWidth = metrics.fold<double>(0, (sum, m) => sum + m.width) / rows;
+  if (avgWidth <= 0 || metrics.last.width >= avgWidth * _lastLineMaxRatio) {
     natural.dispose();
     return original;
   }

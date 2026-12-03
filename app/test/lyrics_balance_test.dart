@@ -28,16 +28,24 @@ BalancedLyric balance(LyricGroup group) => balanceLyricLine(
 );
 
 void main() {
-  test('自然折行不均衡时重新分配断点，且行数不变', () {
-    // 15 字 / 每行 10 字：自然折行是 10 + 5，平衡后应为 7 + 8（或 8 + 7）。
-    final group = groupOf('一二三四五六七八九十一二三四五');
+  test('末行过短时重新分配断点，且行数不变', () {
+    // 12 字 / 每行 10 字：自然折行是 10 + 2，平衡后应为 6 + 6。
+    final group = groupOf('一二三四五六七八九十一二');
     final result = balance(group);
 
     expect(result.balanced, isTrue);
     final lines = result.text.split('\n');
     expect(lines, hasLength(2));
-    expect(lines.map((e) => e.length).toList(), [7, 8]);
+    expect(lines.map((e) => e.length).toList(), [6, 6]);
     expect(lines.every((e) => e.length <= 10), isTrue);
+  });
+
+  test('末行不算太短时保持自然折行', () {
+    // 14 字：自然折行 10 + 4，末行已超过平均行宽的一半，不再重排。
+    final group = groupOf('一二三四五六七八九十一二三四');
+    final result = balance(group);
+    expect(result.balanced, isFalse);
+    expect(result.text, group.original.text);
   });
 
   test('本来就放得下一行时不改动', () {
@@ -48,7 +56,8 @@ void main() {
   });
 
   test('拉丁按词切分，不在单词内部断行', () {
-    final group = groupOf('hello world archoera music player');
+    // 末行只有一个 "d"，触发平衡；断点只能落在空格处。
+    final group = groupOf('aaaaaaaaa bbbbbbbbb ccccccccc d');
     final result = balance(group);
     expect(result.balanced, isTrue);
     // 断点只发生在单词之间：把换行还原成空格后与原词序列一致。
@@ -63,9 +72,9 @@ void main() {
 
   test('逐字行只在片段之间插入换行，不丢时间轴', () {
     final fragments = <LyricFragment>[
-      for (var i = 0; i < 15; i++)
+      for (var i = 0; i < 12; i++)
         LyricFragment(
-          text: '一二三四五六七八九十一二三四五'[i],
+          text: '一二三四五六七八九十一二'[i],
           startMs: i * 200,
           durationMs: 200,
         ),
@@ -85,8 +94,8 @@ void main() {
       for (final f in out)
         if (f.text != '\n') f.startMs,
     ];
-    expect(starts, [for (var i = 0; i < 15; i++) i * 200]);
-    expect(result.text.split('\n').map((e) => e.length), [7, 8]);
+    expect(starts, [for (var i = 0; i < 12; i++) i * 200]);
+    expect(result.text.split('\n').map((e) => e.length), [6, 6]);
   });
 
   test('显式换行的歌词不参与平衡', () {
