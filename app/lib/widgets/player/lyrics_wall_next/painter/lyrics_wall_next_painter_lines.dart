@@ -69,7 +69,7 @@ extension _WallLineParts on LyricsWallNextPainter {
     canvas.save();
     // 非激活层只做轻微缩小，保持居中缩放；烘焙图与位置无关，不能被
     // 「朝视口中心」的锚点影响。
-    _scaleAbout(canvas, cy, h, scale, center: true);
+    _scaleAbout(canvas, cy, h, scale, centerY: true);
     canvas.save();
     canvas.translate(f.width / 2, cy);
     canvas.translate(-base.width / 2, -h / 2);
@@ -112,17 +112,26 @@ extension _WallLineParts on LyricsWallNextPainter {
     return cy <= viewH / 2 ? cy - h / 2 : cy + h / 2;
   }
 
+  /// 按声明式 [WallFrame.textAlign] 选择水平锚点：左对齐固定左边、
+  /// 右对齐固定右边、居中固定中心，放大时不会把整行推离相邻行。
+  double _scaleAnchorX() => wallScaleAnchorX(
+    align: f.textAlign,
+    width: f.width,
+    contentInset: LyricsWallNextPainter._widthPad,
+  );
+
   void _scaleAbout(
     Canvas canvas,
     double cy,
     double h,
     double scale, {
-    bool center = false,
+    bool centerY = false,
   }) {
-    final anchorY = center ? cy : _scaleAnchorY(cy, h);
-    canvas.translate(f.width / 2, anchorY);
+    final anchorX = _scaleAnchorX();
+    final anchorY = centerY ? cy : _scaleAnchorY(cy, h);
+    canvas.translate(anchorX, anchorY);
     canvas.scale(scale);
-    canvas.translate(-f.width / 2, -anchorY);
+    canvas.translate(-anchorX, -anchorY);
   }
 
   void _drawActiveLayer(

@@ -11,6 +11,7 @@ library;
 
 import 'dart:io' show Platform;
 import 'dart:math' as math;
+import 'dart:ui' show TextAlign;
 
 import '../../../utils/spring.dart';
 
@@ -156,6 +157,30 @@ const double kWallActiveScaleBoost = 0.06;
 
 /// 激活行推开相邻行的最大绘制偏移（像素），随距离指数衰减。
 const double kWallActivePushPx = 2.0;
+
+/// 激活行放大的水平锚点。
+///
+/// 歌词样式是声明式的：左对齐固定内容区左边、右对齐固定右边、居中固定
+/// 视口中心，放大时整行不会相对相邻行左右漂移。
+double wallScaleAnchorX({
+  required TextAlign align,
+  required double width,
+  required double contentInset,
+}) {
+  final maxWidth = math.max(40.0, width - contentInset);
+  final left = (width - maxWidth) / 2;
+  switch (align) {
+    case TextAlign.left:
+    case TextAlign.start:
+    case TextAlign.justify:
+      return left;
+    case TextAlign.right:
+    case TextAlign.end:
+      return left + maxWidth;
+    default:
+      return width / 2;
+  }
+}
 
 /// 高速换行阈值（逐行弹簧按该间隔提高刚度；仍保留逐行差分）。
 const int kWallFastLineMs = 350;
