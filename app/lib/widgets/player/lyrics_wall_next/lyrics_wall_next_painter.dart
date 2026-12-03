@@ -46,6 +46,9 @@ class LyricsWallNextPainter extends CustomPainter {
   static const double _liteGhostAlpha = 0.35;
   static const double _litAlpha = 1.0;
 
+  /// 行中心 y：逐行弹簧位置 + 激活行的挤压偏移（仅绘制层）。
+  double _lineY(int index) => f.yAt(index) + f.visuals.pushOffsetAt(index);
+
   @override
   void paint(Canvas canvas, Size size) {
     final g = f.geometry;
@@ -63,7 +66,7 @@ class LyricsWallNextPainter extends CustomPainter {
     final hideBoundary = f.active >= 0 ? f.active : (f.anchor + 1);
 
     for (var i = start; i < end; i++) {
-      final cy = f.yAt(i);
+      final cy = _lineY(i);
       final half = g.heights[i] / 2;
       if (cy + half < 0 || cy - half > viewH) continue;
       if (f.hidePassed && hideBoundary > 0 && i < hideBoundary) continue;
@@ -93,7 +96,7 @@ class LyricsWallNextPainter extends CustomPainter {
         final blur = mode == WallBlurMode.perLine && i != f.active
             ? f.visuals.blurAt(i)
             : 0.0;
-        _drawLine(canvas, i, f.yAt(i), fades[i]!, blur: blur);
+        _drawLine(canvas, i, _lineY(i), fades[i]!, blur: blur);
       }
     }
 

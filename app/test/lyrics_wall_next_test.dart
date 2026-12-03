@@ -22,6 +22,7 @@ import 'package:archoera_mvsync/widgets/player/lyrics_wall_next/lyrics_wall_next
 import 'package:archoera_mvsync/widgets/player/lyrics_wall_next/wall_geometry.dart';
 import 'package:archoera_mvsync/widgets/player/lyrics_wall_next/wall_motion.dart';
 import 'package:archoera_mvsync/widgets/player/lyrics_wall_next/wall_timeline.dart';
+import 'package:archoera_mvsync/widgets/player/lyrics_wall_next/wall_tuning.dart';
 import 'package:archoera_mvsync/utils/spring.dart';
 
 List<LyricGroup> buildGroups(
@@ -187,7 +188,6 @@ void main() {
       motion.hardSetAll(centers: centers, offset: 0);
       motion.setTargets(
         centers: centers,
-        heights: const [40, 40, 40],
         targetOffset: -50,
         anchor: 1,
         from: 0,
@@ -203,13 +203,12 @@ void main() {
       expect(motion.y[2], closeTo(150, 0.5));
     });
 
-    test('级联延迟让下方行晚起步（差分运动）', () {
+    test('锚点先行，远处行晚起步', () {
       final motion = WallLineMotion();
       const centers = [0.0, 100.0, 200.0, 300.0];
       motion.hardSetAll(centers: centers, offset: 0);
       motion.setTargets(
         centers: centers,
-        heights: const [40, 40, 40, 40],
         targetOffset: -100,
         anchor: 1,
         from: 0,
@@ -217,10 +216,38 @@ void main() {
         params: const SpringParams(stiffness: 200, damping: 22, mass: 1),
         cascade: true,
       );
-      motion.update(0.05, from: 0, to: 4);
-      // 顶部行先动；最下方行还在级联延迟里，几乎没动。
-      expect(motion.y[0], lessThan(0));
-      expect(motion.y[3], closeTo(300, 0.5));
+      for (var i = 0; i < 2; i++) {
+        motion.update(1 / 60, from: 0, to: 4);
+      }
+      // 锚点行（目标 0）比相邻行更接近目标；最远的行还在级联延迟里。
+      expect((motion.y[1] - 0).abs(), lessThan((motion.y[0] - -100).abs()));
+      expect(motion.y[3], closeTo(300, 1e-6));
+    });
+
+    test('激活行放大并把邻行推开，远处衰减', () {
+      final v = WallVisuals();
+      v.ensureRange(from: 0, to: 6, active: 1, blurTarget: (_) => 0);
+      expect(v.scaleAt(1, enableScale: false), closeTo(1.06, 1e-9));
+      expect(v.scaleAt(0, enableScale: false), closeTo(1, 1e-9));
+      expect(v.pushOffsetAt(1), 0);
+      expect(v.pushOffsetAt(0), lessThan(0));
+      expect(v.pushOffsetAt(2), greaterThan(0));
+      expect(v.pushOffsetAt(2).abs(), greaterThan(v.pushOffsetAt(3).abs()));
+    });
+
+    test('缩放水平锚点跟随声明式对齐', () {
+      expect(
+        wallScaleAnchorX(align: TextAlign.left, width: 500, contentInset: 24),
+        closeTo(12, 1e-9),
+      );
+      expect(
+        wallScaleAnchorX(align: TextAlign.right, width: 500, contentInset: 24),
+        closeTo(488, 1e-9),
+      );
+      expect(
+        wallScaleAnchorX(align: TextAlign.center, width: 500, contentInset: 24),
+        closeTo(250, 1e-9),
+      );
     });
 
     test('新进入窗口的行吸附到目标过渡态', () {

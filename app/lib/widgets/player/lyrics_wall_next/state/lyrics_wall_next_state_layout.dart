@@ -63,7 +63,6 @@ extension _WallLayoutParts on LyricsWallNextState {
     } else {
       _motion.setTargets(
         centers: g.centers,
-        heights: g.heights,
         targetOffset: target,
         anchor: anchor,
         from: _winStart,
@@ -145,7 +144,7 @@ extension _WallLayoutParts on LyricsWallNextState {
     } else if (seekSnap || snapNow || !widget.animate || !_ever) {
       _retarget(anchor: anchor, cascade: false, snap: true);
     } else {
-      // 正常播放推进：逐行弹簧 + 级联延迟（差分运动）。
+      // 正常播放推进：高亮行先行，其余行按距锚点向外扩散。
       _retarget(anchor: anchor, cascade: true, snap: false);
     }
     _ever = true;
