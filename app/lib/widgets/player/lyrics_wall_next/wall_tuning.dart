@@ -150,16 +150,42 @@ const double kWallCascadeStepMs = 24;
 /// 级联最多累计的行数（防止屏外行拖长总时长）。
 const int kWallCascadeMaxSteps = 6;
 
+/// 「挤压」允许消耗的视觉行距比例。
+///
+/// 级联延迟期间锚点会先走一段、把相邻行距压小——这是要保留的挤压感；
+/// 但最多只能压掉这一比例，剩余部分留作安全间隙。行高很大（多行歌词 /
+/// 大字号）时位移远超行距，必须缩短步长，否则会压到重叠。
+const double kWallCascadeSqueezeRatio = 0.4;
+
+/// 按换行位移与视觉行距反解安全的级联步长（毫秒）。
+///
+/// 位移为 `shiftPx` 时，延迟 `t` 内锚点最多前进
+/// `shiftPx × (1 - e^(-t/τ))`；令其不超过
+/// `visualGapPx × [kWallCascadeSqueezeRatio]`，即可保留挤压而不压穿行距。
+/// 普通单行歌词（位移 ≈ 2.2em）仍取满 [kWallCascadeStepMs]；多行歌词 /
+/// 大字号会自动缩短，极端情况下为 0（整墙同步，等同无级联）。
+double wallCascadeStepMs({
+  required double shiftPx,
+  required double visualGapPx,
+  required double tau,
+}) {
+  final budget = math.max(0.0, visualGapPx) * kWallCascadeSqueezeRatio;
+  if (shiftPx <= 0 || shiftPx <= budget) return kWallCascadeStepMs;
+  if (budget <= 0 || tau <= 0) return 0;
+  final t = -tau * 1000 * math.log(1 - budget / shiftPx);
+  return t.clamp(0.0, kWallCascadeStepMs);
+}
+
 /// 激活行的轻微放大比例（1 + 该值），营造「高亮行占位」的挤压感。
 const double kWallActiveScaleBoost = 0.06;
 
 /// 激活行推开相邻行的最大绘制偏移（像素），随距离指数衰减。
 const double kWallActivePushPx = 2.0;
 
-/// 激活行放大的水平锚点。
+/// 行缩放（未激活 0.97 ↔ 激活 1.0）的水平锚点。
 ///
 /// 歌词样式是声明式的：左对齐固定内容区左边、右对齐固定右边、居中固定
-/// 视口中心，放大时整行不会相对相邻行左右漂移。
+/// 视口中心，缩放时整行不会相对相邻行左右漂移。
 double wallScaleAnchorX({
   required TextAlign align,
   required double width,
@@ -178,6 +204,30 @@ double wallScaleAnchorX({
     default:
       return width / 2;
   }
+}
+
+/// 行缩放（未激活 0.97 ↔ 激活 1.0）的纵向锚点。
+///
+/// 远离锚定位置（`align × 视口高`）时锚定朝向视口中心的边缘：上半区锚顶
+/// 向下长、下半区锚底向上长，缩放不会伸出视口；接近锚定位置时用一行高度
+/// 的过渡带连续收回到行中心。
+///
+/// **不能按 `cy` 相对锚定位置的正负做二选一硬切**：默认 [align] = 0.5 时
+/// 激活行正好停在视口中心，硬切会让锚点在一帧内从行底翻到行顶，绘制中心
+/// 瞬移 `(scale - 1) × 行高`，表现为「归位后向下顿挫一下」。这里用连续
+/// 函数保证过渡带内没有台阶。
+double wallScaleAnchorY({
+  required double cy,
+  required double height,
+  required double viewHeight,
+  required double align,
+}) {
+  final h = math.max(0.0, height);
+  final vh = viewHeight > 0 ? viewHeight : h;
+  final focus = vh * align.clamp(0.0, 1.0);
+  final band = h > 0 ? h : 1.0;
+  final t = ((cy - focus) / band).clamp(-1.0, 1.0);
+  return cy + h / 2 * t;
 }
 
 /// 高速换行阈值（逐行跟随按该间隔收紧时间常数；仍保留逐行差分）。

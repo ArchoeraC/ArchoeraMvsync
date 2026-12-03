@@ -54,6 +54,7 @@ extension _WallLayoutParts on LyricsWallNextState {
     required int anchor,
     required bool cascade,
     required bool snap,
+    bool preserveDelays = false,
   }) {
     final g = _geometry;
     if (g == null || anchor < 0 || anchor >= g.length) return;
@@ -61,6 +62,14 @@ extension _WallLayoutParts on LyricsWallNextState {
     if (snap) {
       _motion.hardSetAll(centers: g.centers, offset: target);
     } else {
+      final shift = (target - _motion.offsetFor(g.centers, anchor)).abs();
+      final step = cascade
+          ? wallCascadeStepMs(
+              shiftPx: shift,
+              visualGapPx: _visualGapPx(g),
+              tau: _follow.tau,
+            )
+          : 0.0;
       _motion.setTargets(
         centers: g.centers,
         targetOffset: target,
@@ -69,10 +78,30 @@ extension _WallLayoutParts on LyricsWallNextState {
         to: _winEnd,
         tuning: _follow,
         cascade: cascade,
+        cascadeStepMs: step,
+        preserveDelays: preserveDelays,
       );
     }
     _f.offset = _motion.offsetFor(g.centers, anchor);
     _f.staticIdle = false;
+  }
+
+  /// 可见窗口内的最小视觉行距（相邻中心距 − 两侧半高）。
+  ///
+  /// 背景人声行的间隙只有 0.4×，用窗口内最小值做级联步长的安全预算，
+  /// 避免只按主行行距估算时把辅词行压到重叠。
+  double _visualGapPx(WallGeometry g) {
+    final lo = math.max(0, _winStart);
+    final hi = math.min(g.length, _winEnd);
+    var minGap = double.infinity;
+    for (var i = math.max(1, lo); i < hi; i++) {
+      final gap =
+          g.centers[i] -
+          g.centers[i - 1] -
+          (g.heights[i] + g.heights[i - 1]) / 2;
+      if (gap < minGap) minGap = gap;
+    }
+    return minGap.isFinite && minGap > 0 ? minGap : widget.fontSize;
   }
 
   /// 同步时间轴状态并重设滚动目标；返回是否改变。
@@ -194,8 +223,14 @@ extension _WallLayoutParts on LyricsWallNextState {
       s = math.min(s, r.$1);
       e = math.max(e, r.$2);
       if (anchor >= 0 && anchor < g.length) {
-        // 行高变化后同步重排：不额外级联，避免测量更新与换行级联叠加。
-        _retarget(anchor: anchor, cascade: false, snap: !widget.animate);
+        // 行高变化后只更新目标，保留换行级联相位；否则测量会清零延迟，
+        // 长行换行时挤压效果整段消失。
+        _retarget(
+          anchor: anchor,
+          cascade: false,
+          snap: !widget.animate,
+          preserveDelays: true,
+        );
       }
     }
     _winStart = s;

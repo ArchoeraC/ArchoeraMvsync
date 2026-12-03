@@ -105,12 +105,11 @@ extension _WallLineParts on LyricsWallNextPainter {
     if (crossfade) canvas.restore();
   }
 
-  /// 以「朝向视口中心」的方向缩放：上方的行向下长、下方的行向上长，
-  /// 避免放大后从视口边缘被裁掉。
-  double _scaleAnchorY(double cy, double h) {
-    final viewH = f.height > 0 ? f.height : h;
-    return cy <= viewH / 2 ? cy - h / 2 : cy + h / 2;
-  }
+  /// 以「朝向锚定位置」的方向缩放：上方的行向下长、下方的行向上长，
+  /// 避免放大后从视口边缘被裁掉；锚定位置附近连续过渡到行中心，
+  /// 防止激活行归位时锚点翻转造成向下跳变（见 [wallScaleAnchorY]）。
+  double _scaleAnchorY(double cy, double h) =>
+      wallScaleAnchorY(cy: cy, height: h, viewHeight: f.height, align: f.align);
 
   /// 按声明式 [WallFrame.textAlign] 选择水平锚点：左对齐固定左边、
   /// 右对齐固定右边、居中固定中心，放大时不会把整行推离相邻行。

@@ -65,9 +65,14 @@ class WallLineMotion {
 
   /// 按「锚点先行」的级联规则设置目标。
   ///
-  /// [cascade] 为 true 时，锚点行延迟 0，其余行的延迟 = 距锚点行数 ×
-  /// [kWallCascadeStepMs]（最多 [kWallCascadeMaxSteps] 步），因此高亮行先
-  /// 到位，上下行同时向外扩散；窗口外的行直接停驻到目标。
+  /// [cascade] 为 true 时，锚点行延迟 0，其余行按距锚点行数 ×
+  /// [cascadeStepMs] 延迟（最多 [kWallCascadeMaxSteps] 步），高亮行先到位、
+  /// 上下行再被带过去，锚点与邻行的行距在过渡中被短暂压小（挤压感）。
+  ///
+  /// [cascadeStepMs] 由状态层按换行位移 / 视觉行距自适应给出
+  /// （见 `wallCascadeStepMs`）：位移大时步长会自动缩短，保证挤压最多
+  /// 吃掉 [kWallCascadeSqueezeRatio] 的行距，不会压到重叠。
+  /// 窗口外的行直接停驻到目标。
   void setTargets({
     required List<double> centers,
     required double targetOffset,
@@ -76,10 +81,12 @@ class WallLineMotion {
     required int to,
     required WallFollowTuning tuning,
     required bool cascade,
+    double cascadeStepMs = kWallCascadeStepMs,
+    bool preserveDelays = false,
   }) {
     if (length != centers.length) reset(centers: centers, offset: targetOffset);
     _tuning = tuning;
-    final step = cascade ? kWallCascadeStepMs : 0.0;
+    final step = cascade ? cascadeStepMs : 0.0;
     final hi = centers.length;
     for (var i = 0; i < hi; i++) {
       final target = centers[i] + targetOffset;
@@ -89,6 +96,9 @@ class WallLineMotion {
         _delays[i] = 0;
         continue;
       }
+      // 仅测量导致的重排不改级联相位：否则换行途中每测一行都会清零延迟，
+      // 长行（窗口一次扩进多行）的挤压效果会被整段抹掉。
+      if (preserveDelays) continue;
       final distance = (i - anchor).abs();
       _delays[i] = step * math.min(distance, kWallCascadeMaxSteps);
     }
@@ -101,14 +111,18 @@ class WallLineMotion {
     final hi = math.min(to, y.length);
     final tau = _tuning.tau;
     for (var i = lo; i < hi; i++) {
+      // 本帧实际参与运动的时间：延迟小于一帧时只走延迟之后的部分，
+      // 否则「不足一帧的级联步长」会被整帧吞掉（长行自适应步长会失效）。
+      var moveDt = dt;
       if (_delays[i] > 0) {
-        final left = _delays[i] - dt * 1000;
-        if (left > 0) {
-          _delays[i] = left;
+        final leftMs = _delays[i] - dt * 1000;
+        if (leftMs > 0) {
+          _delays[i] = leftMs;
           moved = true;
           continue;
         }
         _delays[i] = 0;
+        moveDt = dt + leftMs / 1000;
       }
       final target = _targets[i];
       final diff = target - y[i];
@@ -116,7 +130,7 @@ class WallLineMotion {
         y[i] = target;
         continue;
       }
-      final k = tau <= 0 ? 1.0 : 1 - math.exp(-dt / tau);
+      final k = tau <= 0 ? 1.0 : 1 - math.exp(-moveDt / tau);
       final next = y[i] + diff * k;
       y[i] = (target - next).abs() <= _settleEps ? target : next;
       moved = true;

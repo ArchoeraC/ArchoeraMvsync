@@ -24,14 +24,13 @@ extension _WallFragmentParts on LyricsWallNextPainter {
       final startAbs = lineStart + fr.startMs[k];
       final dur = fr.durationMs[k];
       final t = pos - startAbs;
-      final anim = _wordAnim(k, fr, dur, pos - lineStart, fs);
+      final dy = _wordFloat(k, fr, dur, pos - lineStart, fs);
 
       canvas.save();
       final cx = box.left + box.width / 2;
       final cy = box.top + box.height / 2;
-      if (anim.dx != 0 || anim.dy != 0 || anim.scale != 1.0) {
-        canvas.translate(cx + anim.dx, cy + anim.dy);
-        canvas.scale(anim.scale);
+      if (dy != 0) {
+        canvas.translate(cx, cy + dy);
         canvas.translate(-cx, -cy);
       }
       if (t >= dur) {
@@ -83,21 +82,23 @@ extension _WallFragmentParts on LyricsWallNextPainter {
     canvas.restore();
   }
 
-  WordAnim _wordAnim(
+  /// 墙引擎的逐词动画：只保留唱完后的基础上浮。
+  ///
+  /// 长音强调（放大 / 推挤 / 额外上浮 / bob）只在 AMLL 引擎保留；
+  /// 墙不做逐词强调，避免行尾长音字「突出」。
+  double _wordFloat(
     int k,
     LyricsFragmentRender fr,
     int dur,
     int lineRelMs,
     double fs,
-  ) => resolveWordAnim(
-    text: fr.texts[k],
-    index: k,
-    count: fr.length,
-    relStartMs: fr.startMs[k],
-    durationMs: dur,
-    lineRelMs: lineRelMs,
-    fontSize: fs,
-  );
+  ) {
+    final t = lineRelMs - fr.startMs[k];
+    final floatDur = math.max(1000, dur);
+    final fp = (t / floatDur).clamp(0.0, 1.0);
+    final eo = 1 - math.pow(1 - fp, 3).toDouble();
+    return -0.05 * fs * eo;
+  }
 
   void _drawSubLines(
     Canvas canvas,
