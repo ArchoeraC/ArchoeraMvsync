@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Archoera && BetaStudio2
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-/// 新一代歌词墙的档位、时间常量与弹簧参数。
+/// 新一代歌词墙的档位、时间常量与逐行跟随参数。
 ///
 /// 与旧 `lyrics_v7` 并行的独立实现：这里不引用旧墙体库，便于验收后整体
 /// 替换。观感目标沿用 docs/lyrics-amll-alignment.md，但内部模型重写为
@@ -10,9 +10,6 @@
 library;
 
 import 'dart:io' show Platform;
-import 'dart:math' as math;
-
-import '../../../utils/spring.dart';
 
 /// 非激活行最大失焦半径（逻辑像素，对应 AMLL `blur(1+distance)` 的 5px 上限）。
 const double kWallMaxBlurPx = 5.0;
@@ -126,7 +123,7 @@ const double kWallBlurTau = 0.22;
 /// 间奏最小空隙（毫秒）。
 const int kWallMinInterludeGapMs = 7000;
 
-/// 弹簧预设：与旧引擎保持同一组手感基线。
+/// 手感档位：与旧引擎保持同一组预设名，但新墙只映射到跟随速度。
 enum WallSpringPreset { balanced, smooth, responsive, jello, heavy }
 
 /// 旧设置项的值到新预设的映射。
@@ -148,11 +145,29 @@ WallSpringPreset wallSpringPresetFrom(String raw) {
 /// 级联延迟基准（毫秒）。
 const double kWallCascadeStepMs = 50;
 
-/// 高速换行阈值（逐行弹簧按该间隔提高刚度；仍保留逐行差分）。
+/// 高速换行阈值（逐行跟随按该间隔收紧时间常数；仍保留逐行差分）。
 const int kWallFastLineMs = 350;
 
-/// 解析弹簧参数：换行越密、位移越大，刚度越高；seek 用临界阻尼直接追上。
-SpringParams resolveWallSpring({
+/// 逐行纵向跟随参数：指数逼近目标，不含速度/过冲。
+class WallFollowTuning {
+  const WallFollowTuning({required this.tau});
+
+  /// 位置逼近时间常数（秒）：越小跟得越紧，越大越柔和。
+  final double tau;
+}
+
+/// 各档位的跟随时间常数（秒）。
+///
+/// 保留原弹簧预设作为「手感档位」，但只映射到逼近速度：`jello` 不会
+/// 再抖动，只是略软的跟随。
+const double kWallFollowTauSmooth = 0.18;
+const double kWallFollowTauResponsive = 0.09;
+const double kWallFollowTauJello = 0.15;
+const double kWallFollowTauHeavy = 0.22;
+const double kWallFollowTauBalanced = 0.13;
+
+/// 解析逐行跟随参数：换行越密跟得越紧；seek 直接快速追上。
+WallFollowTuning resolveWallFollow({
   required WallSpringPreset preset,
   required bool seeking,
   required bool interlude,
@@ -162,54 +177,26 @@ SpringParams resolveWallSpring({
   double viewH = 0,
 }) {
   if (seeking) {
-    return const SpringParams(stiffness: 300, damping: 30, mass: 1);
+    return const WallFollowTuning(tau: 0.1);
   }
   final base = switch (preset) {
-    WallSpringPreset.smooth => const SpringParams(
-      mass: 1.2,
-      damping: 22,
-      stiffness: 80,
-    ),
-    WallSpringPreset.responsive => const SpringParams(
-      mass: 0.5,
-      damping: 18,
-      stiffness: 150,
-    ),
-    WallSpringPreset.jello => const SpringParams(
-      mass: 0.6,
-      damping: 8,
-      stiffness: 120,
-    ),
-    WallSpringPreset.heavy => const SpringParams(
-      mass: 2.0,
-      damping: 25,
-      stiffness: 60,
-    ),
-    WallSpringPreset.balanced => const SpringParams(
-      stiffness: 170,
-      damping: 20,
-      mass: 1,
-    ),
+    WallSpringPreset.smooth => kWallFollowTauSmooth,
+    WallSpringPreset.responsive => kWallFollowTauResponsive,
+    WallSpringPreset.jello => kWallFollowTauJello,
+    WallSpringPreset.heavy => kWallFollowTauHeavy,
+    WallSpringPreset.balanced => kWallFollowTauBalanced,
   };
   if (interlude || endOfSong) {
-    return SpringParams(
-      stiffness: math.max(60, base.stiffness * 0.55),
-      damping: base.damping,
-      mass: base.mass,
-    );
+    return WallFollowTuning(tau: base * 1.4);
   }
   final interval = intervalMs ?? 0;
   if (interval > 0 && interval <= kWallFastLineMs) {
-    // 密集换行：提高刚度缩短追赶时间（仍是逐行弹簧 + 级联）。
-    return SpringParams(
-      stiffness: base.stiffness * 1.35,
-      damping: base.damping * 1.1,
-      mass: base.mass,
-    );
+    // 密集换行：收紧时间常数缩短追赶时间（仍是逐行跟随 + 级联）。
+    return WallFollowTuning(tau: base * 0.75);
   }
-  // 跨屏/远距离跳转：先慢后快容易拖影，这里直接用更硬的基线。
+  // 跨屏/远距离跳转：先慢后快容易拖影，这里直接用更快的跟随。
   if (viewH > 0 && shiftPx.abs() > viewH * 0.4) {
-    return const SpringParams(stiffness: 260, damping: 26, mass: 1);
+    return const WallFollowTuning(tau: 0.11);
   }
-  return base;
+  return WallFollowTuning(tau: base);
 }

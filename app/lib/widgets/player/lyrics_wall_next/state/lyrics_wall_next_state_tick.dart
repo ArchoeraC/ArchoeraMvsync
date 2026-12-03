@@ -4,7 +4,7 @@
 
 part of '../lyrics_wall_next.dart';
 
-/// 帧推进：失焦帧预算记账、ticker 保活、弹簧与过渡态积分。
+/// 帧推进：失焦帧预算记账、ticker 保活、逐行运动与过渡态积分。
 ///
 /// 方法都是同一个 [LyricsWallNextState] 的成员（扩展只为跨 part 拆文件），
 /// 字段仍由 State 持有（同一 library 可见）。

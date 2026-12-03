@@ -22,7 +22,7 @@ import 'package:archoera_mvsync/widgets/player/lyrics_wall_next/lyrics_wall_next
 import 'package:archoera_mvsync/widgets/player/lyrics_wall_next/wall_geometry.dart';
 import 'package:archoera_mvsync/widgets/player/lyrics_wall_next/wall_motion.dart';
 import 'package:archoera_mvsync/widgets/player/lyrics_wall_next/wall_timeline.dart';
-import 'package:archoera_mvsync/utils/spring.dart';
+import 'package:archoera_mvsync/widgets/player/lyrics_wall_next/wall_tuning.dart';
 
 List<LyricGroup> buildGroups(
   int count, {
@@ -181,7 +181,7 @@ void main() {
   });
 
   group('WallLineMotion', () {
-    test('逐行弹簧收敛到目标且速度连续', () {
+    test('逐行跟随收敛到目标且无过冲', () {
       final motion = WallLineMotion();
       const centers = [0.0, 100.0, 200.0];
       motion.hardSetAll(centers: centers, offset: 0);
@@ -192,7 +192,7 @@ void main() {
         anchor: 1,
         from: 0,
         to: 3,
-        params: const SpringParams(stiffness: 200, damping: 22, mass: 1),
+        tuning: const WallFollowTuning(tau: 0.12),
         cascade: false,
       );
       for (var i = 0; i < 240; i++) {
@@ -201,6 +201,29 @@ void main() {
       expect(motion.y[0], closeTo(-50, 0.5));
       expect(motion.y[1], closeTo(50, 0.5));
       expect(motion.y[2], closeTo(150, 0.5));
+    });
+
+    test('逐行跟随单调逼近目标（无回弹过冲）', () {
+      final motion = WallLineMotion();
+      const centers = [0.0, 100.0];
+      motion.hardSetAll(centers: centers, offset: 0);
+      motion.setTargets(
+        centers: centers,
+        heights: const [40, 40],
+        targetOffset: -50,
+        anchor: 0,
+        from: 0,
+        to: 2,
+        tuning: const WallFollowTuning(tau: 0.16),
+        cascade: false,
+      );
+      var previous = motion.y[0];
+      for (var i = 0; i < 120; i++) {
+        motion.update(1 / 60, from: 0, to: 2);
+        expect(motion.y[0], lessThanOrEqualTo(previous + 1e-9));
+        previous = motion.y[0];
+      }
+      expect(motion.y[0], closeTo(-50, 0.01));
     });
 
     test('级联延迟让下方行晚起步（差分运动）', () {
@@ -214,7 +237,7 @@ void main() {
         anchor: 1,
         from: 0,
         to: 4,
-        params: const SpringParams(stiffness: 200, damping: 22, mass: 1),
+        tuning: const WallFollowTuning(tau: 0.12),
         cascade: true,
       );
       motion.update(0.05, from: 0, to: 4);
@@ -237,7 +260,7 @@ void main() {
     testWidgets('整墙刚性滚动：任意行间距恒等于几何间距', (tester) async {
       final groups = buildGroups(30);
       await tester.pumpWidget(buildWall(groups, 10000));
-      await settle(tester);
+      await settle(tester, frames: 180);
       final state = tester.state<LyricsWallNextState>(
         find.byType(LyricsWallNext),
       );

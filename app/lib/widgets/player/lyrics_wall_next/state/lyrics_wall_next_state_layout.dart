@@ -29,7 +29,7 @@ extension _WallLayoutParts on LyricsWallNextState {
     );
     _f.timeline = _timeline;
     _f.geometry = _geometry;
-    // 逐行弹簧按自然中心重建；具体目标由 _syncTimeline 下发。
+    // 逐行运动状态按自然中心重建；具体目标由 _syncTimeline 下发。
     _motion.reset(centers: _geometry!.centers, offset: 0);
     _f.y = _motion.y;
     _f.offset = 0;
@@ -46,7 +46,7 @@ extension _WallLayoutParts on LyricsWallNextState {
   double _targetOffsetFor(int anchor) =>
       _geometry!.targetOffset(anchor, _height, _f.align) + _user;
 
-  /// 把目标下发给逐行弹簧。
+  /// 把目标下发给逐行跟随器。
   ///
   /// [cascade] 为 true 时按级联规则逐行延迟；[snap] 为 true
   /// 时全部立即到位（seek / 首帧 / 关闭动画 / 拖拽跟随）。
@@ -68,7 +68,7 @@ extension _WallLayoutParts on LyricsWallNextState {
         anchor: anchor,
         from: _winStart,
         to: _winEnd,
-        params: _params,
+        tuning: _follow,
         cascade: cascade,
       );
     }
@@ -118,7 +118,7 @@ extension _WallLayoutParts on LyricsWallNextState {
     _anchorIdx = anchor;
     if (!changed) return false;
 
-    _params = resolveWallSpring(
+    _follow = resolveWallFollow(
       preset: _preset,
       seeking: seekSnap,
       interlude: interlude >= 0,
@@ -145,7 +145,7 @@ extension _WallLayoutParts on LyricsWallNextState {
     } else if (seekSnap || snapNow || !widget.animate || !_ever) {
       _retarget(anchor: anchor, cascade: false, snap: true);
     } else {
-      // 正常播放推进：逐行弹簧 + 级联延迟（差分运动）。
+      // 正常播放推进：逐行跟随 + 级联延迟（差分运动）。
       _retarget(anchor: anchor, cascade: true, snap: false);
     }
     _ever = true;
@@ -165,7 +165,7 @@ extension _WallLayoutParts on LyricsWallNextState {
     final margin = math.max(h * kWallWindowMarginRatio, kWallWindowMarginMinPx);
     final anchor = _anchorIdx;
     // 窗口按「目标位置 ∪ 当前位置」取并集：飞入/换行途中当前位姿可能仍在
-    // 屏外，若只看当前 offset 会把整个窗口算空、弹簧被停驻后不再推进。
+    // 屏外，若只看当前 offset 会把整个窗口算空、行被停驻后不再推进。
     final offsets = <double>{};
     if (anchor >= 0 && anchor < g.length) {
       offsets.add(_targetOffsetFor(anchor));
