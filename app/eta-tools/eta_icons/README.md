@@ -48,6 +48,11 @@ python3 4_replace_icons.py
 
 > 说明：svgtofont 默认产 `unitsPerEm=24` 的畸形字体，脚本已显式指定
 > `fontHeight:1000 / ascent:1000 / descent:0`，务必保留。
+>
+> 描边转轮廓前会先把曲线按 `flatten(0.05)` 压成分段线：`paperjs-offset`
+> 对「单段贝塞尔」的开放子路径会少算一半描边宽度（`chart_pie` 等圆弧图标
+> 会缺一块），压平后再偏移才完整。`2_build_font.mjs` 会在打包后校验
+> registry 的每个码位都存在且有非空轮廓，缺字形直接失败，不再静默产出。
 
 ## 许可注意
 

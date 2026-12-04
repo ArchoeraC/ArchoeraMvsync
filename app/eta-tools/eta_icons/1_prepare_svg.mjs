@@ -58,6 +58,10 @@ function expandStrokeToPath({ path: d, sw, cap, join }) {
         if (pt) out.push(ellipsePath(pt.x, pt.y, sw / 2, sw / 2));
         continue;
       }
+      // paperjs-offset 对「单段贝塞尔」的开放子路径会少算一半描边宽度
+      // （例如 chart_pie 的圆弧外缘被裁掉 → 图标缺一块）。先按很小的
+      // 容差把曲线压成分段线，偏移就按折线带计算，外缘完整。
+      p.flatten(0.05);
       const o = PaperOffset.offsetStroke(p, sw / 2, { cap, join, insert: false });
       if (o?.pathData) out.push(o.pathData);
       o?.remove();
@@ -136,8 +140,20 @@ for (const [constName, u] of Object.entries(registry.glyphs)) {
   const geoms = parseGeometry(raw);
   if (!geoms.fills.length && !geoms.strokes.length) { failed.push(constName); continue; }
   const svg = buildSvg(geoms);
+  if (!/<path[^>]*\sd="[^"]+"/.test(svg)) {
+    failed.push(`${constName} (描边转轮廓后为空)`);
+    continue;
+  }
   fs.writeFileSync(path.join(SRC, `${constName}.svg`), svg);
   prepared++;
 }
+const expected = Object.keys(registry.glyphs).length;
 console.log(`prepared ${prepared} glyphs -> app/eta-tools/eta_icons/svg`);
-if (failed.length) console.log('EMPTY:', failed.slice(0, 20), `(${failed.length} total)`);
+if (failed.length || prepared !== expected) {
+  console.error(
+    `eta_icons: 期望 ${expected} 个字形，实际 ${prepared}；未准备 ${failed.length} 个：`,
+    failed.slice(0, 20),
+    failed.length > 20 ? `(${failed.length} total)` : '',
+  );
+  throw new Error('eta_icons: 字形准备不完整，拒绝生成字体');
+}
