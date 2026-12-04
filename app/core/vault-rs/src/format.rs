@@ -9,6 +9,8 @@
 //! 'C'(0x43) LEGACY：reserved(3B) | key_vault(32B 零占位) | backend_len(1B) | backend(utf8)
 //! 'S'(0x53) slots ：vault_id(16B) | created_at_ms(i64 LE) | alg(1B=1) | slot_count(1B)
 //!                   | slots… | entry_count | entries… | trailer(32B HMAC-SHA256(K, 前文))
+//! 'P'(0x50) plain ：reserved(3B) | entry_count | entries…
+//!                   （显式明文；条目 = uid_len | uid | value_len(u32 LE) | value，无加密/MAC）
 //! entry: uid_len(1B) | uid(utf8) | salt(16B) | nonce(12B) | ct_len(u32 LE) | ct(ct‖tag)
 //! slot : kind(1B) | m(u32) | t(u32) | p(u32) | salt(16B) | nonce(12B) | wrapped_len(u16) | wrapped
 //! ```
@@ -21,6 +23,8 @@ use crate::errors::{Result, VaultError};
 pub const MAGIC: u32 = 0x544C_5641; // "AVLT"（小端）
 pub const MODE_CRYPTO: u8 = b'C';
 pub const MODE_SLOTS: u8 = b'S';
+/// 明文模式（显式降级）：不加密条目，仅保留 uid + 原始值；无主密钥/槽位/尾部 MAC。
+pub const MODE_PLAIN: u8 = b'P';
 
 pub const KEY_SIZE: usize = 32;
 pub const SALT_SIZE: usize = 16;
@@ -34,6 +38,8 @@ pub const TRAILER_SIZE: usize = 32;
 pub const MAX_FILE_SIZE: u64 = 16 * 1024 * 1024;
 pub const MAX_ENTRIES: u32 = 100_000;
 pub const MAX_ENTRY_BYTES: u32 = 4 * 1024 * 1024;
+/// 明文条目的最大字节数（与密文条目保持同一明文上限：密文 = 明文 + 16B 标签）。
+pub const MAX_PLAIN_ENTRY_BYTES: usize = MAX_ENTRY_BYTES as usize - TAG_SIZE;
 
 // KDF 参数上下界。
 pub const MIN_KDF_MEMORY_KIB: u32 = 8192;
@@ -47,6 +53,7 @@ pub const MAX_KDF_PARALLELISM: u32 = 8;
 pub enum VaultMode {
     Crypto,
     Slots,
+    Plain,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -279,6 +286,24 @@ fn read_entries(cur: &mut Cur, file: &mut VaultFile, raw_len: usize) -> Result<(
     for _ in 0..count {
         let uid_len = cur.u8()? as usize;
         let uid = String::from_utf8_lossy(cur.take(uid_len)?).into_owned();
+        if file.mode == VaultMode::Plain {
+            let value_len = cur.u32le()? as usize;
+            if value_len > MAX_PLAIN_ENTRY_BYTES
+                || value_len > raw_len.saturating_sub(cur.pos)
+            {
+                return Err(VaultError::invalid_data(
+                    "vault 明文条目长度异常（可能被恶意构造），拒绝加载",
+                ));
+            }
+            let value = cur.take(value_len)?.to_vec();
+            file.entries.push(Entry {
+                uid,
+                salt: Vec::new(),
+                nonce: Vec::new(),
+                ciphertext: value,
+            });
+            continue;
+        }
         let salt = cur.take(SALT_SIZE)?.to_vec();
         let nonce = cur.take(NONCE_SIZE)?.to_vec();
         let ct_len = cur.u32le()?;
@@ -360,6 +385,15 @@ pub fn read_header(path: &str) -> Result<VaultHeader> {
                 kdf,
             })
         }
+        MODE_PLAIN => {
+            cur.take(3)?; // reserved
+            Ok(VaultHeader {
+                mode: VaultMode::Plain,
+                backend: None,
+                slot_kinds: Vec::new(),
+                kdf: None,
+            })
+        }
         _ => Err(VaultError::invalid_data("vault 版本不兼容")),
     }
 }
@@ -406,6 +440,20 @@ pub fn load(path: &str) -> Result<VaultFile> {
                 created_at_ms,
                 alg,
                 slots,
+                entries: Vec::new(),
+                trailer: None,
+                mac_input: None,
+            }
+        }
+        MODE_PLAIN => {
+            cur.take(3)?;
+            VaultFile {
+                mode: VaultMode::Plain,
+                backend: None,
+                vault_id: None,
+                created_at_ms: 0,
+                alg: 0,
+                slots: Vec::new(),
                 entries: Vec::new(),
                 trailer: None,
                 mac_input: None,
@@ -473,10 +521,25 @@ fn write_body_core(file: &VaultFile) -> Result<Vec<u8>> {
             out.push(bytes.len() as u8);
             out.extend_from_slice(bytes);
         }
+        VaultMode::Plain => {
+            out.push(MODE_PLAIN);
+            out.extend_from_slice(&[0u8; 3]); // reserved
+        }
     }
     out.extend_from_slice(&(file.entries.len() as u32).to_le_bytes());
     for e in &file.entries {
         let uid = e.uid.as_bytes();
+        if file.mode == VaultMode::Plain {
+            let value = &e.ciphertext;
+            if value.len() > MAX_PLAIN_ENTRY_BYTES {
+                return Err(VaultError::invalid_data("明文条目过大"));
+            }
+            out.push(uid.len() as u8);
+            out.extend_from_slice(uid);
+            out.extend_from_slice(&(value.len() as u32).to_le_bytes());
+            out.extend_from_slice(value);
+            continue;
+        }
         out.push(uid.len() as u8);
         out.extend_from_slice(uid);
         out.extend_from_slice(&e.salt);
@@ -519,9 +582,9 @@ pub fn save(path: &str, file: &VaultFile, master_key: Option<&[u8]>) -> Result<(
     }
     // 保留上一版为 .bak（best-effort：备份失败不阻断保存）。
     if p.exists() {
-        let _ = crate::safefile::backup_best_effort(p);
+        let _ = crate::safefile::backup_best_effort(p, file.mode == VaultMode::Plain);
     }
-    crate::safefile::write_atomic(p, &content, false)
+    crate::safefile::write_atomic(p, &content, file.mode == VaultMode::Plain)
 }
 
 /// 加密单条凭据（独立 salt/nonce，AES-256-GCM，无 AD）。

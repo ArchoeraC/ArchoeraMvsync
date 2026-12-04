@@ -18,8 +18,11 @@ import 'app_prefs.dart';
 ///     初始化时一次性输出恢复码；丢失 device.key（换机）时用恢复码解锁；
 ///   'm2b'（slots）：仅设备槽——本机免密解锁，无口令、无恢复码；
 ///     device.key 丢失即无法恢复；
+///   'plain'（显式降级）：条目**明文**写入 `credentials.vault`，无主密钥 /
+///     无 OS 钥匙串 / 无 KDF；任何能读数据目录的人都能直接看到凭据。
 ///   'vault'（历史 2-of-2，已移除）：非法值统一回退默认 crypto。
-/// 各方案加密结构不兼容：切换需销毁重建（无迁移），旧凭据会被清空并需重新登录。
+/// 各方案加密结构不兼容：切换需销毁重建（无迁移），旧凭据会被清空并需重新登录；
+/// 切换后须冷重启使新容器生效。
 const credentialSchemeKey = 'security.scheme';
 
 /// 首次启动「加密方案选择」对话框已撤掉（2026-11）。保留常量仅为兼容旧
@@ -47,6 +50,7 @@ extension SecurityPrefs on AppPrefs {
     if (v is String &&
         (v == 'crypto' ||
             v == 'file' ||
+            v == 'plain' ||
             v == 'm1' ||
             v == 'm2a' ||
             v == 'm2b')) {

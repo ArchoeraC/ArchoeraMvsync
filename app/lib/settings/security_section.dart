@@ -114,7 +114,7 @@ class _SecuritySectionState extends ConsumerState<SecuritySection> {
   void _setVaultSliderPending(int? index) =>
       setState(() => _vaultSliderPending = index);
 
-  /// 当前生效方案（crypto/file/m1/m2a/m2b）。
+  /// 当前生效方案（crypto/file/plain/m1/m2a/m2b）。
   /// 已初始化的库按 status 返回的 mode/backend 判定（真实生效值）；
   /// 未初始化（mode=null，如全新数据目录）由 prefs 偏好兜底（默认 crypto）。
   String get _scheme {
@@ -125,12 +125,15 @@ class _SecuritySectionState extends ConsumerState<SecuritySection> {
         return 'm2a';
       case 'm2b':
         return 'm2b';
+      case 'plain':
+        return 'plain';
       case 'crypto':
         return _vaultBackend == 'file' ? 'file' : 'crypto';
     }
     final pref = ref.read(appPrefsProvider).credentialScheme;
     return switch (pref) {
       'file' => 'file',
+      'plain' => 'plain',
       'm1' => 'm1',
       'm2a' => 'm2a',
       'm2b' => 'm2b',

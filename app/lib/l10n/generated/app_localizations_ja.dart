@@ -3161,6 +3161,24 @@ class AppLocalizationsJa extends AppLocalizations {
       'FILK（ファイルキー）方式：マスターキーを secret.key（0600 原子書き込み）に保存。古典的なサーバー側暗号化の形態。OS キーチェーンが無い環境（headless/Docker）でのみ使用してください。';
 
   @override
+  String get settingsSchemePlainTitle => 'PLAIN — 平文';
+
+  @override
+  String get settingsSchemePlainBadge => '非暗号化';
+
+  @override
+  String get settingsSchemePlainDesc =>
+      '資格情報は暗号化もキーチェーンも使わず、credentials.vault に平文で保存されます。データディレクトリを読める人やプロセスはログイン情報をそのまま閲覧できます。リスクを明確に受け入れる場合のみ使用してください。';
+
+  @override
+  String get settingsSchemePlainModeDesc =>
+      'PLAIN（平文）：エントリをそのままディスクへ書き込み、マスターキー・KDF・キーチェーンを使いません。安全性は最低で、漏洩すると全資格情報が露出します。';
+
+  @override
+  String get settingsSchemeSwitchToPlainWarning =>
+      'PLAIN は明示的なダウングレードです。切り替え後はすべてのログイン資格情報が平文で保存され、データディレクトリにアクセスできる人なら誰でも閲覧できます。リスクを承諾した上で続行してください。';
+
+  @override
   String get settingsSchemeVaultTitle => 'Vault';
 
   @override

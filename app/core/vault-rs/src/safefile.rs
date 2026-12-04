@@ -192,13 +192,13 @@ pub fn write_atomic(path: &Path, data: &[u8], private: bool) -> Result<()> {
 ///
 /// 与既往 `fs::copy` 的差别：`fs::copy` 会**跟随**目标符号链接写入任意文件；
 /// 此处走 `write_atomic`（tmp 独占 + rename），符号链接只被替换、不被穿透。
-pub fn backup_best_effort(path: &Path) -> Result<()> {
+pub fn backup_best_effort(path: &Path, private: bool) -> Result<()> {
     let current = match read_regular(path)? {
         Some(v) => v,
         None => return Ok(()),
     };
     let bak = PathBuf::from(format!("{}.bak", path.display()));
-    write_atomic(&bak, &current, false)
+    write_atomic(&bak, &current, private)
 }
 
 // ── 数据目录写锁（跨进程互斥）────────────────────────────────────────

@@ -12,9 +12,9 @@ import '../services/security/vault_process.dart';
 import 'data_dir.dart';
 import '../utils/safe_file.dart';
 
-/// vault 会话存储：凭据加密落盘（`credentials.vault`；crypto 单因子存
-/// OS 安全存储/文件密钥库，或 slots 槽位表封装主密钥），替代原明文
-/// `netease_session.json`。
+/// vault 会话存储：凭据落盘 `credentials.vault`（crypto 单因子存 OS 安全存储/
+/// 文件密钥库，slots 槽位表封装主密钥，或显式 `plain` 明文模式），替代原
+/// 明文 `netease_session.json`。
 ///
 /// 接口约束：[SessionStore] 为同步，vault 进程 I/O 为异步 → 写穿缓存：
 ///   内存缓存即时可见（get/save/clear 同步返回），vault 持久化经串行
@@ -57,8 +57,8 @@ class VaultSessionStore implements SessionStore {
 
   final String _dataDir;
 
-  /// 未初始化时的默认加密方案（`crypto`=LEGACY 单因子推荐 / `file`=文件密钥）。
-  /// 已初始化的库按自身模式解锁，不受本值影响；惰性重建时按本值选择。
+  /// 未初始化时的默认加密方案（`crypto`=LEGACY 单因子推荐 / `file`=文件密钥 /
+  /// `plain`=显式明文降级）。已初始化的库按自身模式解锁，不受本值影响；惰性重建时按本值选择。
   final String defaultScheme;
 
   VaultSessionStore({String? dataDir, this.defaultScheme = 'crypto'})
@@ -71,7 +71,7 @@ class VaultSessionStore implements SessionStore {
   @override
   bool get isLocked => !_vaultOk;
 
-  /// vault 模式：`crypto` | `m1` | `m2a` | `m2b`；未初始化/不可用返回 null。
+  /// vault 模式：`crypto` | `plain` | `m1` | `m2a` | `m2b`；未初始化/不可用返回 null。
   String? get mode => _mode;
 
   /// m1/m2a 模式且本次会话尚未解锁：需 [unlockWithPassword] 输入口令。
@@ -197,10 +197,14 @@ class VaultSessionStore implements SessionStore {
         }
         if (defaultScheme == 'file') {
           await VaultProcess.initFile(_dataDir);
+          _mode = 'crypto'; // 模式恒为 crypto（'C'）；file 只是后端差异（backend=file）
+        } else if (defaultScheme == 'plain') {
+          await VaultProcess.initPlain(_dataDir);
+          _mode = 'plain';
         } else {
           await VaultProcess.initCrypto(_dataDir);
+          _mode = 'crypto';
         }
-        _mode = 'crypto'; // 模式恒为 crypto（'C'）；file 只是后端差异（backend=file）
       } else {
         _mode = await VaultProcess.mode(_dataDir);
       }
@@ -353,6 +357,8 @@ class VaultSessionStore implements SessionStore {
         if (!VaultProcess.isPasswordlessScheme(defaultScheme)) return;
         if (defaultScheme == 'file') {
           await VaultProcess.initFile(_dataDir);
+        } else if (defaultScheme == 'plain') {
+          await VaultProcess.initPlain(_dataDir);
         } else {
           await VaultProcess.initCrypto(_dataDir);
         }

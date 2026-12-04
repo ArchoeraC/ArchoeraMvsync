@@ -5,7 +5,7 @@
 //! 凭据保险库 CLI（Rust 重实现，与 C# Program.cs 字节/协议兼容）。
 //!
 //! 命令：ping / --version / selftest / selftest-seccomp / init-crypto /
-//! init-file / init-m1 / init-m2a / init-m2b / status / set-kdf / serve / destroy。
+//! init-file / init-plain / init-m1 / init-m2a / init-m2b / status / set-kdf / serve / destroy。
 //! 失败：stdout 输出 `err <message>` 且退出码 1。
 
 mod crypto;
@@ -109,6 +109,14 @@ fn run(args: &[String]) -> Result<i32> {
             svc.init_crypto(None)?;
             let master = svc.load_master_key_into(None, None)?;
             let t = svc.get_or_create_auth_anchor(master.as_slice())?;
+            println!("ok {}", b64_encode(&t));
+            Ok(EXIT_OK)
+        }
+        "init-plain" => {
+            require_args(args, 2)?;
+            let svc = VaultService::with_store(&args[1], Box::new(NullSecretStore));
+            svc.init_plain()?;
+            let t = svc.get_or_create_auth_anchor(&[])?;
             println!("ok {}", b64_encode(&t));
             Ok(EXIT_OK)
         }
@@ -276,6 +284,7 @@ fn selftest_seccomp(args: &[String]) -> Result<i32> {
 fn mode_name(svc: &VaultService) -> Result<&'static str> {
     match svc.mode()? {
         format::VaultMode::Crypto => Ok("crypto"),
+        format::VaultMode::Plain => Ok("plain"),
         format::VaultMode::Slots => Ok(match svc.slots_mode()? {
             format::SlotsMode::M2a => "m2a",
             format::SlotsMode::M2b => "m2b",

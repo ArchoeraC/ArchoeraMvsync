@@ -3259,6 +3259,24 @@ class AppLocalizationsEn extends AppLocalizations {
       'FILK (file key): the master key is stored in a local file (secret.key, 0600 atomic write) — the classic service-side encryption layout. Use only when OS secure storage is unavailable (headless/Docker).';
 
   @override
+  String get settingsSchemePlainTitle => 'PLAIN — plaintext';
+
+  @override
+  String get settingsSchemePlainBadge => 'Unencrypted';
+
+  @override
+  String get settingsSchemePlainDesc =>
+      'Credentials are stored as plaintext in credentials.vault with no encryption or keychain; anyone or any process that can read the data directory can read your logins. Use only if you explicitly accept this risk.';
+
+  @override
+  String get settingsSchemePlainModeDesc =>
+      'PLAIN (plaintext): entries are written directly to disk with no master key, KDF, or keychain. Lowest security — a leak exposes every credential.';
+
+  @override
+  String get settingsSchemeSwitchToPlainWarning =>
+      'PLAIN is an explicit downgrade: after switching, every login credential is stored in plaintext and readable by anyone who can access the data directory. Confirm that you accept this risk.';
+
+  @override
   String get settingsSchemeVaultTitle => 'Vault';
 
   @override

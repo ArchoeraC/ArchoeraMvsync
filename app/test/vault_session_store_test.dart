@@ -456,6 +456,36 @@ void main() {
     expect(await VaultProcess.mode(tmp.path), isNull);
   });
 
+  test('plain 方案：惰性初始化明文库 → 模式 plain + 往返 + 磁盘可读明文', () async {
+    final tmp = await makeTmp('vault_plain_store');
+    final store = VaultSessionStore(dataDir: tmp.path, defaultScheme: 'plain');
+    await store.initialize();
+    if (!store.vaultAvailable) {
+      markTestSkipped('vault 不可用（缺二进制），跳过 plain 断言');
+      return;
+    }
+    expect(store.mode, 'plain', reason: 'defaultScheme=plain 应惰性初始化明文库');
+
+    store.save('kugou', {'token': 'plain-tok', 'userid': '7'});
+    await store.flush();
+
+    final reloaded = VaultSessionStore(
+      dataDir: tmp.path,
+      defaultScheme: 'plain',
+    );
+    await reloaded.initialize();
+    expect(reloaded.mode, 'plain');
+    expect(reloaded.get('kugou'), {'token': 'plain-tok', 'userid': '7'});
+
+    // 明文模式的语义就是「磁盘可直接读」——不是故障。
+    final raw = utf8.decode(
+      File('${tmp.path}/credentials.vault').readAsBytesSync(),
+      allowMalformed: true,
+    );
+    expect(raw, contains('plain-tok'));
+    expect(raw, contains('userid'));
+  });
+
   test('测试二进制标记校验：TEST 标记且非 PROD（条件编译与生产校验语义）', () async {
     if (!VaultProcess.available) {
       markTestSkipped('vault 不可用（缺二进制），跳过');

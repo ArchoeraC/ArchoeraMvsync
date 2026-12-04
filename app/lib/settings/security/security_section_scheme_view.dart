@@ -104,6 +104,14 @@ extension _SecuritySectionSchemeView on _SecuritySectionState {
             selectedOverride: null,
           ),
           (
+            value: 'plain',
+            title: l10n.settingsSchemePlainTitle,
+            badge: l10n.settingsSchemePlainBadge,
+            color: scheme.error,
+            desc: l10n.settingsSchemePlainDesc,
+            selectedOverride: null,
+          ),
+          (
             // 组卡：value 取当前变体（不在 M 系时给 M2A 作为进入默认），
             // 选中态由 isVaultScheme(_scheme) 决定（组内任一档都算选中）。
             value: isVaultScheme(_scheme) ? _scheme : 'm2a',
@@ -151,6 +159,8 @@ extension _SecuritySectionSchemeView on _SecuritySectionState {
     switch (scheme) {
       case 'file':
         return l10n.settingsSchemeFileModeDesc;
+      case 'plain':
+        return l10n.settingsSchemePlainModeDesc;
       case 'm1':
         return l10n.settingsSchemeM1ModeDesc;
       case 'm2a':
