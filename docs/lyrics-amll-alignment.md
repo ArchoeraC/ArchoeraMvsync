@@ -25,7 +25,7 @@
 
 ## 1. 为什么做
 
-我们的 v7 引擎骨架与 AMLL 同源（闭式弹簧 `solveSpring`、锚点/高亮分离、级联
+我们的 AMLL 引擎骨架与 AMLL 同源（闭式弹簧 `solveSpring`、锚点/高亮分离、级联
 50ms/1.05 衰减、掩码式高亮思路），但**表现层几乎全缺**。AMLL 是 DOM 结构，每个
 字/词一个 `<span>`，因此可以：
 
@@ -45,12 +45,12 @@ Flutter 的 `ui.Paragraph` 做不到逐 run 变换、也不能给文字直接加
 
 | AMLL | 我们 | 文件 |
 |---|---|---|
-| rAF 每帧驱动 `currentTime` | `LyricClock`：事件位置 + vsync 外推（上限 150ms） | `lyric_clock.dart` |
+| rAF 每帧驱动 `currentTime` | `LyricsClock`：事件位置 + vsync 外推（上限 150ms） | `lyrics_shared/lyrics_clock.dart` |
 | `mask-image` 渐变扫亮（未唱 .4 / 已唱 1.0，羽化 `wordFadeWidth×字高`） | 逐字 `dstIn` 线性渐变遮罩 | `lyrics_fragment_render.dart` + painter |
 | 非激活行 `blur(1+distance)` + `scale .97` + opacity | 指数平滑的 `_blur` / `_scale` / `_fade`（无逐行弹簧对象） | `lyrics_physics_wall_state.dart` |
 | `float` 每词 0→-0.05em（BG ×2） | `resolveWordAnim` 的 `dy` | `lyrics_word_anim.dart` |
 | `emphasize` 长音脉冲（`empEasing` 0→1→0）+ 白辉光 + 缩放 + 推挤 + bob | 同参数；辉光**已停用**（不复用 `ui.TextStyle.shadows`，避免逐帧重建阴影段落），缩放/推挤/bob 保留 | `lyrics_word_anim.dart` + painter |
-| `interlude-dots`（≥7s 空隙） | 仅保留 `computeInterludes`（锚点/高亮）；**三点等待动画已删除** | `interlude_dots.dart` |
+| `interlude-dots`（≥7s 空隙） | 仅保留 `computeLyricsInterludes`（锚点/高亮）；**三点等待动画已删除** | `lyrics_shared/lyrics_interludes.dart` |
 | `isBG` 背景人声（整行括号判定） | `LyricGroup.isBG`（解析期剥离括号） | `services/lyrics/lyric_line.dart` |
 | `cubic-bezier` 手搓缓动 | `cubicBezier` / `empathEasing` | `curves.dart` |
 | `getPosYSpringPolicy` 按行间隔自适应弹簧 | `resolvePosYSpringPolicy` | `spring_policy.dart` |
@@ -67,7 +67,7 @@ Flutter 的 `ui.Paragraph` 做不到逐 run 变换、也不能给文字直接加
 - 羽化宽度：`wordFadeWidth(默认 0.5) × 字号`。
 - 时钟外推上限：**150ms**（上游 `MAX_FRAME_DELTA` 100ms 的同量级取值）。
 - 间奏最小空隙：**7000ms**；间奏期间不点亮任何行、锚点停在间奏前一行
-  （三点等待动画已移除，见 §3.5 与 `interlude_dots.dart`，不再有淡入/退场/
+  （三点等待动画已移除，见 §3.5 与 `lyrics_shared/lyrics_interludes.dart`，不再有淡入/退场/
   错峰/呼吸等参数）。
 - 长音强调门槛：时长 ≥1000ms（CJK 不限字数；拉丁词 2~7 字符）；末词
   `amount×1.6 / blur×1.5 / du×1.2`。
@@ -126,7 +126,7 @@ Flutter 的 `ui.Paragraph` 做不到逐 run 变换、也不能给文字直接加
 
 ### 3.4 时钟
 
-`LyricClock` 以「权威位置 + 本地累加时间」外推，位置/播放状态变化即重新锚定；
+`LyricsClock` 以「权威位置 + 本地累加时间」外推，位置/播放状态变化即重新锚定；
 同一位置的重复上报不清空外推（配合上限，事件停更时停住）。`performanceMode`
 （`animate=false`）下不推开时钟，回到事件驱动 + 直接吸附。
 
@@ -172,7 +172,7 @@ AMLL 的行距不是「行高 + gap」，而是由 `.lyricLineWrapper` 的
 
 > 旧实现是「自然行高 + 0.42em 间距 + 0.05em 主↔译间距」，明显比 AMLL 紧，
 > 且译文与主行几乎贴在一起；本轮统一到上表。注意 `kMainTranslationGapEm` /
-> `kTranslationFontScale` 两个旧常量仍被**简单引擎 `LyricsView`** 使用，
+> `kTranslationFontScale` 两个旧常量仍被**简单引擎 `LyricsLegacy`** 使用，
 > 不要混用。
 
 > **2026-11-08 行距放宽**：`kLyricLineGapEm` 由 0.8 提到 1.0（+25%）。AMLL 的
@@ -286,7 +286,7 @@ AMLL 正常播放**不用固定弹簧**，而是按当前行与上一行的时�
 > `_solverValid` 标记把它挡掉（停驻态初速度按 0 处理）：否则「倒带」后重新
 > 入窗的行会把停驻前的速度注入新运动，冲过目标、叠到当前行上（表现为
 > 「下方展示过的歌词在后方叠层/换行」）。回归测试见
-> `test/lyrics_v7_spring_test.dart`（park 后 setTarget 不继承速度）与
+> `test/lyrics_amll_spring_test.dart`（park 后 setTarget 不继承速度）与
 > `test/lyrics_amll_engine_test.dart`（倒带后继续播放不叠行）。
 
 ### 3.11 交互：悬停/手动浏览取消失焦、拖动进度条高亮跟随
@@ -333,7 +333,7 @@ AMLL 正常播放**不用固定弹簧**，而是按当前行与上一行的时�
 | 弹簧预设 | 保留 `smooth/responsive/jello/heavy` 固定手感供覆盖 | 上游没有预设概念；`default` 已与上游一致 |
 | 轻量档（`lite`） | 用「放大 4% + 低透明重绘」近似散焦，不是高斯模糊 | 零离屏层、成本几乎为零；给连 1 层高斯都吃不住的核显留一个「有景深但不卡」的选项，观感差异在文档与设置文案里写明 |
 | 失焦半径分布（整层档） | `auto`/`fast` 档用**统一** σ=4，而不是上游的逐行梯度（σ 2→5） | 整层一次 = 层数恒定、成本可预测；半径梯度是次要成分（「除高亮行外都糊」才是主要成分）。σ 取中值偏上让悬停「模糊↔清晰」对比更明显。要梯度可在设置里选 `quality`（或 `ARCHOERA_LYRICS_BLUR=perline`） |
-| 换行平衡 / ruby / 对唱 | **换行平衡已实现（2026-12-02）**：v7 墙主行 / 译文 / 音译共用 `lyrics_view/lyrics_balance.dart`；仅在自然折行 ≥2 行且**末行不足平均行宽 35%** 时重排；若重排后各行宽度与自然折行一致（长单词无法移动等），则保持原文、不插硬换行。逐字行只在片段之间插入 `\n`。ruby / 对唱仍待专项 | 属数据模型/排版层，ruby / 对唱另立专项 |
+| 换行平衡 / ruby / 对唱 | **换行平衡已实现（2026-12-02）**：AMLL 墙主行 / 译文 / 音译共用 `lyrics_shared/lyrics_balance.dart`；仅在自然折行 ≥2 行且**末行不足平均行宽 35%** 时重排；若重排后各行宽度与自然折行一致（长单词无法移动等），则保持原文、不插硬换行。逐字行只在片段之间插入 `\n`。ruby / 对唱仍待专项 | 属数据模型/排版层，ruby / 对唱另立专项 |
 
 ---
 
@@ -341,7 +341,7 @@ AMLL 正常播放**不用固定弹簧**，而是按当前行与上一行的时�
 
 | 开关 | 默认 | 作用 |
 |---|---|---|
-| `lyrics.engine` | `simple` | 歌词模式：`simple` 默认列表 / `wall` 四层重写歌词墙 / `amll` 旧 AMLL 实现（设置页「引擎」三段切换） |
+| `lyrics.engine` | `legacy` | 歌词模式：`legacy` 默认列表 / `wall` 四层重写歌词墙 / `amll` 旧 AMLL 实现（设置页「引擎」三段切换） |
 | `lyrics.fontSize` | `18`（14–**60**） | 字号上限提到 60px |
 | `lyrics.adaptiveFontSize` | `true` | 字号随窗口高度缩放（三种模式共用；关闭后严格用 `lyrics.fontSize`） |
 | `lyrics.fontWeight` | `600` | 激活行字重（非激活固定 w400，对齐上游层次） |
@@ -382,7 +382,7 @@ headless 基准：无失焦 **6.3ms**、逐行失焦 **28.5ms**、整层 1/4 重
 - `test/lyrics_bake_test.dart`：整层档稳态烘焙（稳态走贴图、换行/seek/浏览回退、
   换行只烘新进入视口的行、与逐行高斯路径的像素等价）。
 - `test/amll_physics_wall_test.dart`：锚点/高亮分离、seek 与高速换行、左右对齐渲染。
-- `test/lyrics_wall_next_test.dart`：四层重写引擎的时间轴（预滚/间奏/逐字提前/背景行）、
+- `test/lyrics_wall_test.dart`：四层重写引擎的时间轴（预滚/间奏/逐字提前/背景行）、
   几何（中心累计/可见窗口）、运动（逐行指数跟随的收敛、无过冲与刚性行距）、组件行为
   （seek、高速推进、悬停失焦归零、帧预算降级、拖拽有界、点击 seek）、
   稳态烘焙（稳态贴图生效、换行/悬停回退与恢复、开关关闭、销毁释放）。
@@ -396,8 +396,8 @@ headless 基准：无失焦 **6.3ms**、逐行失焦 **28.5ms**、整层 1/4 重
   强制逐行档仍按距离失焦、关闭档恒不失焦、轻量档伪散焦不抛异常、
   连续掉帧自动降级且只降不升、显式档位（流畅/轻量/画质）不吃降级。
 - 既有回归：`test/lyrics_amll_engine_test.dart`（锚点 / seek / 换行弹簧（含高速刚性滚动降级）/
-  滚动预滚 / 视口窗口 / 倒带）、`lyrics_v7_spring_test.dart`（含新度量下的行高断言）、
-  `lyrics_paragraph_cache_test.dart`、`lyrics_view_test.dart`、
+  滚动预滚 / 视口窗口 / 倒带）、`lyrics_amll_spring_test.dart`（含新度量下的行高断言）、
+  `lyrics_paragraph_cache_test.dart`、`lyrics_legacy_test.dart`、
   `lyrics_engine_test.dart`（main 的引擎流水线 / 罗马音）全绿。
 
 ### 6.1 与 main 的合并注意（2026-09-20）
@@ -530,9 +530,9 @@ YRC/KRC/ESLRC → QRC」识别，`normalizeStreamingWordLyric` 再归一化：
 ## 9. 四层重写引擎（2026-11-22）
 
 > 依据 §0 的维护原则：AMLL 仍是**观感参考**，不是实现基准。本轮把墙体
-> 算法整体重写为独立模块 `app/lib/widgets/player/lyrics_wall_next/`，与
-> 旧 `lyrics_v7` 并列。用户可在设置里通过歌词模式选择：
-> `simple`（默认）/ `wall`（新四层引擎）/ `amll`（旧实现，保留作对照）。
+> 算法整体重写为独立模块 `app/lib/widgets/player/lyrics_wall/`，与
+> 旧 `lyrics_amll` 并列。用户可在设置里通过歌词模式选择：
+> `legacy`（默认）/ `wall`（新四层引擎）/ `amll`（旧实现，保留作对照）。
 
 ### 9.1 分层
 
@@ -541,11 +541,28 @@ YRC/KRC/ESLRC → QRC」识别，`normalizeStreamingWordLyric` 再归一化：
 | 时间轴 | `wall_timeline.dart` | 一次构建只读索引：覆盖行、逐字提前换行、预滚起点、间奏、锚点/未来行 |
 | 几何 | `wall_geometry.dart` | 行高估算 + 窗口内实测、自然中心、可见窗口二分、锚点目标偏移 |
 | 运动 | `wall_motion.dart` | **逐行指数跟随 + 锚点先行级联**（无过冲/回弹）、激活行放大/推开邻行 + 可见行淡入/失焦过渡 |
-| 渲染 | `lyrics_wall_next_painter.dart` | 逐字扫亮、景深档位、上下渐隐、段落/片段缓存 |
+| 渲染 | `lyrics_wall_painter.dart` | 逐字扫亮、景深档位、上下渐隐、段落/片段缓存 |
 | 烘焙 | `wall_bake.dart` | 整层档稳态逐行烘焙：1/4 逻辑分辨率贴图，缓存与位置无关 |
 
-状态机 `lyrics_wall_next.dart` 只做三件事：把播放位置喂给时钟、把尺寸/手势
+状态机 `lyrics_wall.dart` 只做三件事：把播放位置喂给时钟、把尺寸/手势
 翻译成滚动目标与用户偏移、把结果写进 `WallFrame` 交给 painter。
+
+### 9.1.1 两墙共用层（`lyrics_shared/`）
+
+AMLL 墙与四层墙只在时间轴/运动/几何模型上分叉；以下组件由两墙共用，
+避免同一套渲染逻辑各写一份：
+
+| 组件 | 文件 | 职责 |
+|---|---|---|
+| 播放时钟 | `lyrics_clock.dart` | 事件位置 + vsync 外推（上限 150ms），暂停严格贴锚点 |
+| 间奏 | `lyrics_interludes.dart` | 7s 空隙识别，支持传入行真实结束时间 |
+| 烘焙缓存 | `lyrics_bake_cache.dart` | 物理分辨率栅格 → 1/4 降采样 → blur(σ·k)，逐行缓存/预取/淘汰 |
+| 文本样式 | `lyrics_text_style.dart` | Paragraph/TextStyle/段落排版 |
+| 行文本 | `lyrics_line_text.dart` | 平衡换行、整行段落、译文/音译小字、逐字渲染缓存 |
+| 逐字绘制 | `lyrics_fragment_paint.dart` | 三态逐字绘制 + 羽化扫亮，位移/缩放由调用方注入 |
+| 布局/换行 | `lyrics_layout.dart` / `lyrics_balance*.dart` | 实测行高、平衡换行与缓存 |
+| 段落/逐字缓存 | `lyrics_paragraph_cache.dart` / `lyrics_fragment_render.dart` | 可见窗口内缓存，内存 O(视口) |
+| 失焦预算 | `lyrics_blur_budget.dart` | 掉帧检测与自动降档 |
 
 ### 9.2 与旧实现的关键差异
 
@@ -567,7 +584,7 @@ YRC/KRC/ESLRC → QRC」识别，`normalizeStreamingWordLyric` 再归一化：
 - **无回弹**：位置用指数衰减逼近目标（`resolveWallFollow` 只给时间常数），
   不引入速度量，因此**永远不会冲过目标再弹回来**；到达阈值即吸附。
   密集换行（≤350ms）、跨屏跳转、间奏、seek、歌末分别选择时间常数，
-  与 v7 墙不同，本引擎**不切整墙刚性滚动**：密集段仍保留逐行级联，
+  与 AMLL 墙不同，本引擎**不切整墙刚性滚动**：密集段仍保留逐行级联，
   只收紧时间常数缩短追赶时间。
 - **预滚只影响锚点**：`scrollAt` 用 `[scrollStart, coverEnd)` 判定，高亮仍按
   原始覆盖窗口；间奏期间锚点停在空隙前一行。
@@ -584,7 +601,7 @@ YRC/KRC/ESLRC → QRC」识别，`normalizeStreamingWordLyric` 再归一化：
 
 ```bash
 cd app
-flutter test test/lyrics_wall_next_test.dart
+flutter test test/lyrics_wall_test.dart
 ```
 
 设置页「歌词 → 引擎」切到「歌词墙」即可在真机 A/B；「默认」和「AMLL」

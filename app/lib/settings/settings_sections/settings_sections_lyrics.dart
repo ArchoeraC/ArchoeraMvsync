@@ -35,7 +35,7 @@ class _LyricsSectionState extends ConsumerState<LyricsSection> {
         _buildPlayerLyricsSection(l10n, prefs),
         const SizedBox(height: 20),
         _buildEngineSection(l10n, prefs),
-        if (prefs.lyricEngine != 'simple') ...[
+        if (prefs.lyricEngine != 'legacy') ...[
           const SizedBox(height: 20),
           _buildAmllWallSection(l10n, scheme, prefs),
         ],

@@ -17,17 +17,17 @@ import '../../../services/playback/playback_notifier.dart';
 import '../../../stores/app_prefs.dart';
 import '../../../stores/lyrics_provider.dart';
 import '../../../theme/cover_color.dart';
-import 'lyrics_v7/lyrics_physics_wall.dart';
-import 'lyrics_wall_next/lyrics_wall_next.dart';
+import 'lyrics_amll/lyrics_physics_wall.dart';
+import 'lyrics_wall/lyrics_wall.dart';
 import 'lyrics_edge_fade.dart';
-import 'lyrics_view.dart';
+import 'lyrics_legacy.dart';
 
 /// 歌词呈现预设。
 enum PlayerLyricsPresentation {
-  /// 跟随偏好：`simple` 默认列表 / `wall` 四层重写歌词墙 / `amll` 旧墙。
+  /// 跟随偏好：`legacy` 默认列表 / `wall` 四层重写歌词墙 / `amll` 旧墙。
   standard,
 
-  /// Vutron 经典布局：字号按 720p=28px 起算；引擎仍跟随偏好——`simple`
+  /// Vutron 经典布局：字号按 720p=28px 起算；引擎仍跟随偏好——`legacy`
   /// 左对齐（原文/译文同为左对齐）、当前行不放大、非当前行 0.95 缩放；
   /// 两种歌词墙同样按 [PlayerLyricsBlock.textAlign] 对齐。颜色统一走
   /// 偏好/跟随逻辑（已唱色、未唱色、跟随主题/封面）。
@@ -95,7 +95,7 @@ class PlayerLyricsBlock extends ConsumerWidget {
     final prefs = ref.watch(appPrefsProvider);
     final vutron = presentation == PlayerLyricsPresentation.vutron;
     // Vutron 经典布局：字号按 720p=28px 起随窗口高度缩放；引擎仍跟随偏好
-    // （simple 列表左对齐 / AMLL 物理墙按其自身居中排版）。
+    // （legacy 列表左对齐 / AMLL 物理墙按其自身居中排版）。
     final engine = prefs.lyricEngine;
     final scale = prefs.lyricAdaptiveFontSize ? lyricScale : 1.0;
     final fontSize = vutron
@@ -131,7 +131,7 @@ class PlayerLyricsBlock extends ConsumerWidget {
     final animate = !prefs.performanceMode;
     final Widget wall;
     if (engine == 'wall') {
-      wall = LyricsWallNext(
+      wall = LyricsWall(
         groups: groups,
         positionMs: effPos,
         playing: effPlaying,
@@ -159,7 +159,7 @@ class PlayerLyricsBlock extends ConsumerWidget {
         groups: groups,
         positionMs: effPos,
         playing: effPlaying, // 播放中时内部时钟按 vsync 插值
-        // 字号与 simple 引擎一致：受「自适应字号」开关控制
+        // 字号与 legacy 引擎一致：受「自适应字号」开关控制
         // （开启则随窗口高度缩放）。
         fontSize: fontSize,
         fontFamily: prefs.fontFamily,
@@ -181,7 +181,7 @@ class PlayerLyricsBlock extends ConsumerWidget {
         onSeek: onSeek ?? (_) {},
       );
     } else {
-      wall = LyricsView(
+      wall = LyricsLegacy(
         groups: groups,
         positionMs: effPos,
         fontSize: fontSize,

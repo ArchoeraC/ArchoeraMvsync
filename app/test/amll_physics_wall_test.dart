@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Archoera && BetaStudio2
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-/// AMLL 物理歌词墙（lyrics_v7）回归测试：锚点/高亮分离、seek 与高速换行。
+/// AMLL 物理歌词墙（lyrics_amll）回归测试：锚点/高亮分离、seek 与高速换行。
 ///
 /// 覆盖以下历史 Bug：
 /// - 播放位置无行覆盖（前奏 / 间隙 / 末尾）时错误回退到首行；
@@ -14,7 +14,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:archoera_mvsync/services/lyrics/lyric_line.dart';
-import 'package:archoera_mvsync/widgets/player/lyrics_v7/lyrics_physics_wall.dart';
+import 'package:archoera_mvsync/widgets/player/lyrics_amll/lyrics_physics_wall.dart';
 import 'package:archoera_mvsync/utils/spring.dart';
 
 /// 100 行、每行 1000ms 的规整歌词。

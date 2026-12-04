@@ -21,7 +21,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:archoera_mvsync/services/lyrics/lyric_line.dart';
-import 'package:archoera_mvsync/widgets/player/lyrics_v7/lyrics_physics_wall.dart';
+import 'package:archoera_mvsync/widgets/player/lyrics_amll/lyrics_physics_wall.dart';
 
 final _wallKey = GlobalKey();
 const _boundaryKey = ValueKey('wall_boundary');

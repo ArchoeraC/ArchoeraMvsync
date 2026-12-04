@@ -17,7 +17,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:archoera_mvsync/services/lyrics/lyric_line.dart';
 import 'package:archoera_mvsync/widgets/player/lyrics_edge_fade.dart';
-import 'package:archoera_mvsync/widgets/player/lyrics_v7/lyrics_physics_wall.dart';
+import 'package:archoera_mvsync/widgets/player/lyrics_amll/lyrics_physics_wall.dart';
 
 const _boundaryKey = ValueKey('edge_fade_boundary');
 
