@@ -35,6 +35,7 @@ import '../services/mcp/mcp_models.dart';
 import '../services/mcp/mcp_service.dart';
 import '../services/downloader/download_controller.dart';
 import '../services/log/log.dart';
+import '../services/platform/linux_backend.dart';
 import '../services/platform/platform_capabilities.dart';
 import '../services/platform/window_decor.dart';
 import '../services/playback/audio_engine_process.dart';

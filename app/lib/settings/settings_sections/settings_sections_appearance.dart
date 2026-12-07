@@ -32,10 +32,14 @@ class _AppearanceSectionState extends ConsumerState<AppearanceSection> {
   /// 手动城市输入框（填写后不再进行 IP 定位）。
   final _cityCtrl = TextEditingController();
 
+  /// Linux「以 X11 启动」偏好（原生 runner 读标记文件，本次运行不可变）。
+  bool _x11Launch = false;
+
   @override
   void initState() {
     super.initState();
     _cityCtrl.text = ref.read(appPrefsProvider).weatherCity ?? '';
+    _x11Launch = linuxBackendPreference() == linuxBackendX11;
   }
 
   @override
@@ -43,6 +47,9 @@ class _AppearanceSectionState extends ConsumerState<AppearanceSection> {
     _cityCtrl.dispose();
     super.dispose();
   }
+
+  /// 供拆分到 part 的扩展方法触发重建（扩展不能直接调用受保护的 `setState`）。
+  void _rebuild(VoidCallback fn) => setState(fn);
 
   @override
   Widget build(BuildContext context) {

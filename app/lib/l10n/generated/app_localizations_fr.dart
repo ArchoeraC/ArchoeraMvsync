@@ -1987,6 +1987,17 @@ class AppLocalizationsFr extends AppLocalizations {
       'Prise en compte immédiate ; redémarrez lapplication si la barre de titre saffiche mal.';
 
   @override
+  String get settingsLinuxX11Launch => 'Démarrer avec X11 (XWayland)';
+
+  @override
+  String get settingsLinuxX11LaunchDesc =>
+      'Prend effet au prochain démarrage : quittez complètement l\'application puis relancez-la. Utile pour contourner des problèmes de rendu en Wayland natif (saccades / blocage au démarrage) ; les sessions sans XWayland reviennent automatiquement au mode par défaut.';
+
+  @override
+  String get settingsLinuxX11LaunchFailed =>
+      'Impossible d\'enregistrer la préférence de démarrage. Vérifiez les permissions du dossier de données.';
+
+  @override
   String get settingsWindowControlsAutoHide =>
       'Masquer automatiquement les boutons de fenêtre';
 

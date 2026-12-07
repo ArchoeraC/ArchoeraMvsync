@@ -3574,6 +3574,24 @@ abstract class AppLocalizations {
   /// **'切换立即生效；若标题栏显示异常，重启应用即可。'**
   String get settingsWindowDecorNote;
 
+  /// No description provided for @settingsLinuxX11Launch.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'以 X11 启动（XWayland）'**
+  String get settingsLinuxX11Launch;
+
+  /// No description provided for @settingsLinuxX11LaunchDesc.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'下次启动生效：完全退出应用后重新打开。用于规避原生 Wayland 的渲染问题（卡顿 / 启动卡死）；没有 XWayland 的会话会自动回退。'**
+  String get settingsLinuxX11LaunchDesc;
+
+  /// No description provided for @settingsLinuxX11LaunchFailed.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'写入启动偏好失败，请检查数据目录权限。'**
+  String get settingsLinuxX11LaunchFailed;
+
   /// No description provided for @settingsWindowControlsAutoHide.
   ///
   /// In zh_CN, this message translates to:
