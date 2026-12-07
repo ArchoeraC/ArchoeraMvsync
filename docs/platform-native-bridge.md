@@ -818,3 +818,33 @@ int32_t apl_system_accent_set_events(int32_t on);
   明示。macOS 的 `dispatch_sync` 读尺寸与 Dart 手动缩放回退仍需真机确认（多显示器 / 无抖动）。
   Linux 侧的真机几何往返（GTK 窗口）在本机无法跑：无 Xvfb，且直接 `gtk_init` 连
   `DISPLAY=:0` 会阻塞（沙箱限制），因此 Linux 只做了编译级 + 纯几何单测验证。
+
+### 2026-12-07 修复：GTK3 没有 `gtk_window_show/hide`（隐藏到托盘失效）
+
+- **症状**：Linux「关闭到后台播放」/托盘隐藏不生效，日志出现
+  `窗口隐藏失败（桥接无控制能力），保持窗口可见`；同一台机器上「最小化」正常。
+- **根因**：`gtk_window_show` / `gtk_window_hide` 是 **GTK4** API，桥接 dlopen 的
+  `libgtk-3.so.0` 不导出（GTK3 只有 `gtk_widget_show` / `gtk_widget_hide`，
+  另加两代通吃的 `gtk_widget_set_visible`）。旧实现只解析 `gtk_window_*`，两个函数
+  指针恒为 null → `apl_window_show/hide` 恒返回 `APL_ERR_UNSUPPORTED`；
+  `gtk_window_iconify` 是 GTK3 真符号，所以只有「隐藏」坏掉。
+- **修复**（`app/native/platform/src/backend_linux_window.cpp`）：三个符号都解析，
+  `canSetVisible()` 只要求「设可见」或「显/隐成对」任一可用；`setVisibleOnMain()`
+  按 `gtk_widget_set_visible` → `gtk_window_*` → `gtk_widget_*` 回落。可见性仍由
+  GTK 的 `show` / `hide` 信号驱动 `g_hidden` 与 Dart 事件，**不依赖具体走哪个符号**，
+  因此事件、降帧与几何落盘语义不变。
+- **Wayland 不降级**：只改符号解析与可见性调用，不触碰后端选择（`detectSession()` /
+  GDK 抽象仍是 X11 + Wayland 双覆盖），不引入 `GDK_BACKEND` 强制、不改 `.desktop`
+  与打包脚本；拖拽 / 缩放 / 位置读取的 Wayland 语义（`gtk_window_move` 被忽略等）保持原样。
+- **验证**（真 GTK3 3.24.52 运行期，非仅编译）：临时 C 程序按真实顺序
+  （runner 先起 `GtkApplication` → `apl_init`）经 C ABI 连调 3 轮 `hide`/`show`：
+  - 修复前：`rc=-1`（`APL_ERR_UNSUPPORTED`），窗口保持可见（与现场日志一致）；
+  - 修复后：`rc=0`，`gtk_widget_get_visible` 如实翻转；
+  - **`GDK_BACKEND=wayland`（wayland-0）与 `GDK_BACKEND=x11`（:0）两套会话均 PASS**。
+  `nm -D libgtk-3.so.0` 复核：`gtk_window_show/hide` 缺失、
+  `gtk_widget_show/hide/set_visible` 存在。桥接 CMake 构建通过，
+  `native_platform_abi_test`（契约符号 + ABI 常量）通过。
+- **已知关联问题**：*启动阶段 Wayland 卡死*（Flutter Linux 嵌入层 subsurface 帧等待
+  与 Mesa `dri_flush` 的互斥锁竞态，2026-12-07 现场报告）**不是本次修复范围**；
+  根因在预编译 `libflutter_linux_gtk.so` + Mesa，本仓库侧延后几何恢复等做法只是缓解，
+  且可能随引擎升级失效，故本次不动启动时序、不改变 Wayland 路径。

@@ -70,8 +70,14 @@ void (*gtk_window_unfullscreen)(void*) = nullptr;
 void (*gtk_window_set_keep_above)(void*, int) = nullptr;
 void (*gtk_window_set_resizable)(void*, int) = nullptr;
 void (*gtk_window_set_decorated)(void*, int) = nullptr;
+// 可见性：GTK4 才有 gtk_window_show / gtk_window_hide；GTK3（本桥接 dlopen 的
+// libgtk-3）只有 gtk_widget_show / gtk_widget_hide，而 gtk_widget_set_visible
+// 两个大版本都有。三者都解析，运行期按可用性回落（见 setVisibleOnMain）。
 void (*gtk_window_show)(void*) = nullptr;
 void (*gtk_window_hide)(void*) = nullptr;
+void (*gtk_widget_show)(void*) = nullptr;
+void (*gtk_widget_hide)(void*) = nullptr;
+void (*gtk_widget_set_visible)(void*, int) = nullptr;
 void (*gtk_window_set_geometry_hints)(void*, void*, void*, int) = nullptr;
 void (*gtk_window_begin_move_drag)(void*, int, int, int, unsigned) = nullptr;
 void (*gtk_window_begin_resize_drag)(void*, int, int, int, int, unsigned) = nullptr;
@@ -212,6 +218,10 @@ bool load() {
         g_gtk, "gtk_window_set_decorated");
     gtk_window_show = sym<decltype(gtk_window_show)>(g_gtk, "gtk_window_show");
     gtk_window_hide = sym<decltype(gtk_window_hide)>(g_gtk, "gtk_window_hide");
+    gtk_widget_show = sym<decltype(gtk_widget_show)>(g_gtk, "gtk_widget_show");
+    gtk_widget_hide = sym<decltype(gtk_widget_hide)>(g_gtk, "gtk_widget_hide");
+    gtk_widget_set_visible =
+        sym<decltype(gtk_widget_set_visible)>(g_gtk, "gtk_widget_set_visible");
     gtk_window_set_geometry_hints = sym<decltype(gtk_window_set_geometry_hints)>(
         g_gtk, "gtk_window_set_geometry_hints");
     gtk_window_begin_move_drag = sym<decltype(gtk_window_begin_move_drag)>(
@@ -254,6 +264,40 @@ bool load() {
 }
 
 bool available() { return load(); }
+
+// 可见性控制的符号能力：只要「设可见」或「显/隐成对」任一可用即可。
+// 不要求 GTK4 的 gtk_window_show/hide（GTK3 没有这两个符号），否则 hide()、
+// show() 会恒报 ERR_UNSUPPORTED，托盘「关闭到后台播放」直接失效。
+bool canSetVisible() {
+    if (gtk_widget_set_visible != nullptr) return true;
+    return (gtk_window_show != nullptr || gtk_widget_show != nullptr) &&
+           (gtk_window_hide != nullptr || gtk_widget_hide != nullptr);
+}
+
+// 显示/隐藏主窗口（仅主循环线程调用，经 applyTask 调度）。
+// 顺序：gtk_widget_set_visible（GTK3.8+ / GTK4 通吃）→ GTK4 窗口 API →
+// GTK3 gtk_widget_*。隐藏/显示信号由 GTK 照常发出，g_hidden 状态与 Dart 侧
+// 的 hidden 事件不依赖具体走哪个符号。
+void setVisibleOnMain(void* win, bool visible) {
+    if (win == nullptr) return;
+    if (gtk_widget_set_visible != nullptr) {
+        gtk_widget_set_visible(win, visible ? 1 : 0);
+        return;
+    }
+    if (visible) {
+        if (gtk_window_show != nullptr) {
+            gtk_window_show(win);
+        } else if (gtk_widget_show != nullptr) {
+            gtk_widget_show(win);
+        }
+        return;
+    }
+    if (gtk_window_hide != nullptr) {
+        gtk_window_hide(win);
+    } else if (gtk_widget_hide != nullptr) {
+        gtk_widget_hide(win);
+    }
+}
 
 // 置前主窗口：GTK 只在主循环线程安全，故经 g_idle_add 调度。
 int activateOnMain(void*) {
@@ -712,11 +756,11 @@ int applyTask(void* p) {
                 }
                 break;
             case kTaskShow:
-                if (gtk_window_show != nullptr) gtk_window_show(win);
+                setVisibleOnMain(win, true);
                 if (gtk_window_present != nullptr) gtk_window_present(win);
                 break;
             case kTaskHide:
-                if (gtk_window_hide != nullptr) gtk_window_hide(win);
+                setVisibleOnMain(win, false);
                 break;
             case kTaskDrag: {
                 int px = 0;
@@ -806,12 +850,12 @@ int32_t center() {
 }
 
 int32_t show() {
-    if (!load() || gtk_window_show == nullptr) return ERR_UNSUPPORTED;
+    if (!load() || !canSetVisible()) return ERR_UNSUPPORTED;
     return schedule(kTaskShow, 0, 0);
 }
 
 int32_t hide() {
-    if (!load() || gtk_window_hide == nullptr) return ERR_UNSUPPORTED;
+    if (!load() || !canSetVisible()) return ERR_UNSUPPORTED;
     return schedule(kTaskHide, 0, 0);
 }
 
