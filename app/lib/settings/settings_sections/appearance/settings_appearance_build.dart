@@ -220,6 +220,30 @@ extension _AppearanceBuildSections on _AppearanceSectionState {
           enabled: prefs.windowDecor == 'borderless',
           onChanged: notifier.setAutoHideWindowControls,
         ),
+        // Linux 专属：原生 Wayland 渲染异常时改走 XWayland（下次启动生效）。
+        // 偏好落在数据目录的标记文件里，由原生 runner 在 GTK 初始化前读取，
+        // 因此本次运行不会立即切换；无 DISPLAY 的会话由 runner 自动回退。
+        if (Platform.isLinux)
+          SettingSwitchTile(
+            icon: EtaIcons.monitorOutline,
+            title: l10n.settingsLinuxX11Launch,
+            subtitle: l10n.settingsLinuxX11LaunchDesc,
+            value: _x11Launch,
+            onChanged: (on) {
+              final ok = setLinuxBackendPreference(
+                on ? linuxBackendX11 : linuxBackendAuto,
+              );
+              if (ok) {
+                _rebuild(() => _x11Launch = on);
+              } else if (mounted) {
+                // 写入失败时不改开关状态：偏好文件才是权威，界面不能谎报。
+                toast(
+                  context.l10n.settingsLinuxX11LaunchFailed,
+                  type: ToastType.error,
+                );
+              }
+            },
+          ),
       ],
     );
   }

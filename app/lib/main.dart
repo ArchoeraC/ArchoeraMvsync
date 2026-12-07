@@ -14,6 +14,7 @@ import 'l10n/generated/app_localizations.dart';
 import 'theme/app_theme.dart';
 import 'services/log/log.dart';
 import 'services/mcp/mcp_key_store.dart';
+import 'services/platform/linux_backend.dart';
 import 'services/platform/platform_capabilities.dart';
 import 'services/platform/window_decor.dart';
 import 'services/platform/window_resize.dart';
@@ -175,6 +176,17 @@ Future<void> main(List<String> args) async {
   await loadAppVersion();
   // 版本一并落日志：崩溃报告里的调用栈偏移要与对应构建的二进制对齐。
   Log.i('startup', '版本 $appVersion');
+  // 显示后端落日志：Linux 下「以 X11 启动」/ `--x11` 生效与否、以及缩放问题
+  // 排查都靠这一行（见 docs/troubleshooting.md）。
+  if (Platform.isLinux) {
+    String env(String key) => Platform.environment[key] ?? '-';
+    Log.i(
+      'startup',
+      'Linux 显示后端：${linuxActiveBackend() ?? '未知'}'
+      '（GDK_BACKEND=${env('GDK_BACKEND')}，DISPLAY=${env('DISPLAY')}，'
+      'WAYLAND_DISPLAY=${env('WAYLAND_DISPLAY')}）',
+    );
+  }
   // NT 封面 CDN 拒绝 Dart 默认 UA（403）；Image.network 经 NetworkImage
   // 以 add 语义追加自定义头，传 UA 会与默认 Dart UA 叠加成双头被拒收。
   // 改全局 HttpClient 默认 UA 为浏览器 UA，天然保证单头（第三方 CDN 需要）。
@@ -249,11 +261,35 @@ Future<void> main(List<String> args) async {
   runApp(
     const ProviderScope(child: TrayIntegration(child: ArchoeraMvsyncApp())),
   );
+  // 缩放排查：首帧后记录引擎实际使用的 DPR 与物理/逻辑尺寸。GTK3 只支持
+  // 整数缩放（Flutter Linux 嵌入层读 gtk_widget_get_scale_factor），合成器
+  // 的分数缩放（如 1.2x）会在这里显现为「DPR=1.0 而物理尺寸变大」。
+  WidgetsBinding.instance.addPostFrameCallback((_) => _logRenderScale());
   // 订阅 deep link 并派发（启动期链接先缓冲，首帧后统一处理）。
   final deepLinkRouter = DeepLinkRouter(platformCaps.deepLink);
   deepLinkRouter.start();
   WidgetsBinding.instance.addPostFrameCallback(
     (_) => deepLinkRouter.markReady(),
+  );
+}
+
+/// 记录引擎侧的缩放与尺寸（首帧后调用一次）。
+///
+/// 用途：Linux 分数缩放（1.25x / 1.2x）下 GTK3 只报整数缩放，Flutter 嵌入层
+/// 用 `gtk_widget_get_scale_factor()` 取 DPR，于是「桌面 1.2x、应用内 1.0x」。
+/// 这条日志把 DPR / 物理尺寸 / 逻辑尺寸并排打出来，便于确认是否命中该边界。
+void _logRenderScale() {
+  final views = WidgetsBinding.instance.platformDispatcher.views;
+  if (views.isEmpty) return;
+  final view = views.first;
+  final physical = view.physicalSize;
+  final dpr = view.devicePixelRatio;
+  final logical = dpr > 0 ? physical / dpr : physical;
+  Log.i(
+    'startup',
+    '渲染尺寸：DPR=${dpr.toStringAsFixed(3)} '
+        '物理=${physical.width.round()}x${physical.height.round()} '
+        '逻辑=${logical.width.round()}x${logical.height.round()}',
   );
 }
 

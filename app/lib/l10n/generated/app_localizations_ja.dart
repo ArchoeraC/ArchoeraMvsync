@@ -1913,6 +1913,17 @@ class AppLocalizationsJa extends AppLocalizations {
       'すぐに反映されます。タイトルバーの表示がおかしい場合はアプリを再起動してください。';
 
   @override
+  String get settingsLinuxX11Launch => 'X11（XWayland）で起動';
+
+  @override
+  String get settingsLinuxX11LaunchDesc =>
+      '次回起動時に反映されます。アプリを完全に終了してから起動し直してください。ネイティブ Wayland の描画問題（カクつき／起動時のフリーズ）の回避用です。XWayland のないセッションでは自動的にフォールバックします。';
+
+  @override
+  String get settingsLinuxX11LaunchFailed =>
+      '起動設定を保存できませんでした。データディレクトリの権限を確認してください。';
+
+  @override
   String get settingsWindowControlsAutoHide => 'ウィンドウボタンを自動的に隠す';
 
   @override

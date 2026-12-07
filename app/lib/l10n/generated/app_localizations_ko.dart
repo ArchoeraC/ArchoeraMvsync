@@ -1915,6 +1915,17 @@ class AppLocalizationsKo extends AppLocalizations {
   String get settingsWindowDecorNote => '즉시 적용됩니다. 제목 표시줄이 이상하면 앱을 다시 시작하세요.';
 
   @override
+  String get settingsLinuxX11Launch => 'X11(XWayland)로 시작';
+
+  @override
+  String get settingsLinuxX11LaunchDesc =>
+      '다음 실행부터 적용됩니다. 앱을 완전히 종료한 뒤 다시 실행하세요. 네이티브 Wayland 렌더링 문제(끊김/시작 시 멈춤)를 우회하기 위한 옵션입니다. XWayland가 없는 세션에서는 자동으로 되돌아갑니다.';
+
+  @override
+  String get settingsLinuxX11LaunchFailed =>
+      '시작 설정을 저장하지 못했습니다. 데이터 디렉터리 권한을 확인하세요.';
+
+  @override
   String get settingsWindowControlsAutoHide => '창 버튼 자동 숨기기';
 
   @override

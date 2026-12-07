@@ -464,6 +464,30 @@ SSL_CERT_DIR=/path/to/certs            # 目录列表，`:` 分隔
 - **深链**：`archoera://` 由系统注册后唤醒应用（如 `archoera://search?q=关键词`）；
   Linux 下需桌面环境正确注册 scheme，否则链接不会交给应用。
 
+### 11.1 Linux：以 X11 启动（XWayland）
+
+原生 Wayland 下遇到**动画卡顿**（#235）或**启动阶段界面卡死**（#306）时，可临时改走 X11：
+
+- 设置 →「外观」→「窗口」→ **以 X11 启动（XWayland）**，**下次启动生效**（勾选后完全退出应用再打开）；
+- 或命令行：`archoera_mvsync --x11`（回到自动：`--wayland` / 去掉开关）；
+- 优先级：命令行 > 设置项 > 环境变量 `GDK_BACKEND`；
+- 会话里没有 `DISPLAY`（无 XWayland）时设置项会被忽略并回退自动后端，不会把应用卡在起不来的状态；
+- 启动日志 `[startup] Linux 显示后端：x11 / wayland（GDK_BACKEND=…）` 可确认本次实际走了哪条路径。
+
+> 这不是「放弃 Wayland」：默认仍是原生 Wayland，只有显式打开该开关或传参才切到 X11。
+
+### 11.2 Linux：分数缩放下应用内仍是 1.0x
+
+GTK3 只支持**整数**缩放，Flutter Linux 嵌入层按 `gtk_widget_get_scale_factor()` 取 DPR，
+所以桌面设 1.25x / 1.2x 时应用内仍是 1.0x（内容偏小、边缘可能出现未填充区域）。
+确认方式：启动日志里的 `[startup] 渲染尺寸：DPR=… 物理=… 逻辑=…`。
+
+这是 GTK3 + Flutter 嵌入层的上游限制，本仓库无法直接改引擎：
+
+- 想内容大小与桌面一致：桌面缩放改 **1x 或 2x**（整数）；
+- 想保持 1.2x 桌面又让应用清晰：`GDK_SCALE=2` 会按 2x 渲染（内容明显变大，需配合桌面缩放使用）；
+- 已跟踪：原生 Wayland 渲染路径的问题见 #235 / #306。
+
 ---
 
 ## 12. 数据、备份与迁移
@@ -512,6 +536,7 @@ SSL_CERT_DIR=/path/to/certs            # 目录列表，`:` 分隔
 | `ARCHOERA_LYRICS_FADE` | 歌词上下渐隐：`wall`（逐行 alpha）/ `shader`（遮罩）/ `off`；覆盖设置页同名选项 |
 | `ARCHOERA_COVER_MASK=off` | 跳过全屏封面右缘渗入遮罩（诊断用，右缘会露出硬边） |
 | `ARCHOERA_EVENT_POLL_FALLBACK=1` | 引擎事件回退到 50ms 轮询（排查推送问题） |
+| `GDK_BACKEND` | Linux 显示后端：`x11` / `wayland`；命令行 `--x11` / `--wayland` 与设置项优先于它 |
 
 > 环境变量是排障 / 开发用的后门，不是正式设置项；优先用设置页。
 

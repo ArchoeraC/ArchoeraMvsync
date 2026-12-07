@@ -1897,6 +1897,16 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsWindowDecorNote => '切换立即生效；若标题栏显示异常，重启应用即可。';
 
   @override
+  String get settingsLinuxX11Launch => '以 X11 启动（XWayland）';
+
+  @override
+  String get settingsLinuxX11LaunchDesc =>
+      '下次启动生效：完全退出应用后重新打开。用于规避原生 Wayland 的渲染问题（卡顿 / 启动卡死）；没有 XWayland 的会话会自动回退。';
+
+  @override
+  String get settingsLinuxX11LaunchFailed => '写入启动偏好失败，请检查数据目录权限。';
+
+  @override
   String get settingsWindowControlsAutoHide => '自动隐藏窗口按钮';
 
   @override
@@ -8247,6 +8257,16 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String get settingsWindowDecorNote => '切换立即生效；若标题栏显示异常，重启应用即可。';
 
   @override
+  String get settingsLinuxX11Launch => '以 X11 启动（XWayland）';
+
+  @override
+  String get settingsLinuxX11LaunchDesc =>
+      '下次启动生效：完全退出应用后重新打开。用于规避原生 Wayland 的渲染问题（卡顿 / 启动卡死）；没有 XWayland 的会话会自动回退。';
+
+  @override
+  String get settingsLinuxX11LaunchFailed => '写入启动偏好失败，请检查数据目录权限。';
+
+  @override
   String get settingsWindowControlsAutoHide => '自动隐藏窗口按钮';
 
   @override
@@ -14595,6 +14615,16 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get settingsWindowDecorNote => '切換立即生效；若標題列顯示異常，重新啟動應用程式即可。';
+
+  @override
+  String get settingsLinuxX11Launch => '以 X11 啟動（XWayland）';
+
+  @override
+  String get settingsLinuxX11LaunchDesc =>
+      '下次啟動生效：完全結束應用程式後重新開啟。用於規避原生 Wayland 的算繪問題（卡頓／啟動卡死）；沒有 XWayland 的工作階段會自動回退。';
+
+  @override
+  String get settingsLinuxX11LaunchFailed => '寫入啟動偏好失敗，請檢查資料目錄權限。';
 
   @override
   String get settingsWindowControlsAutoHide => '自動隱藏視窗按鈕';

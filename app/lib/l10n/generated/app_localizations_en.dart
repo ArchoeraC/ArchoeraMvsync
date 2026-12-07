@@ -1963,6 +1963,17 @@ class AppLocalizationsEn extends AppLocalizations {
       'Takes effect immediately; restart the app if the title bar looks wrong.';
 
   @override
+  String get settingsLinuxX11Launch => 'Launch with X11 (XWayland)';
+
+  @override
+  String get settingsLinuxX11LaunchDesc =>
+      'Takes effect on next launch: quit the app completely, then reopen. Use it to work around native Wayland rendering problems (stutter / freeze on startup); sessions without XWayland fall back automatically.';
+
+  @override
+  String get settingsLinuxX11LaunchFailed =>
+      'Failed to save the launch preference. Check the data directory permissions.';
+
+  @override
   String get settingsWindowControlsAutoHide => 'Auto-hide window buttons';
 
   @override

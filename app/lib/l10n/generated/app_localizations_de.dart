@@ -1985,6 +1985,17 @@ class AppLocalizationsDe extends AppLocalizations {
       'Wirkt sofort; bei fehlerhafter Titelleiste die App neu starten.';
 
   @override
+  String get settingsLinuxX11Launch => 'Mit X11 starten (XWayland)';
+
+  @override
+  String get settingsLinuxX11LaunchDesc =>
+      'Wirkt beim nächsten Start: App vollständig beenden und neu öffnen. Umgeht Rendering-Probleme unter nativem Wayland (Ruckeln / Hänger beim Start); Sitzungen ohne XWayland fallen automatisch zurück.';
+
+  @override
+  String get settingsLinuxX11LaunchFailed =>
+      'Starteinstellung konnte nicht gespeichert werden. Bitte Berechtigungen des Datenverzeichnisses prüfen.';
+
+  @override
   String get settingsWindowControlsAutoHide =>
       'Fensterschaltflächen automatisch ausblenden';
 
