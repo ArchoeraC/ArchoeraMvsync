@@ -86,7 +86,7 @@ extension _LyricsBuildSections on _LyricsSectionState {
           subtitle: l10n.settingsLyricEngineDesc,
           trailing: SSegmented<String>(
             options: [
-              SSegmentedOption('simple', l10n.settingsLyricEngineDefault),
+              SSegmentedOption('legacy', l10n.settingsLyricEngineDefault),
               SSegmentedOption('wall', l10n.settingsLyricEngineWall),
               SSegmentedOption('amll', l10n.settingsLyricEngineAmll),
             ],

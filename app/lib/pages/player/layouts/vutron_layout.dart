@@ -15,7 +15,7 @@
 ///   事件（关闭「频谱可视化」/性能模式时不渲染）。
 ///
 /// 低开销取舍：封面投影用 [BoxShadow]（不再复制一张封面做 blur）；歌词复用
-/// [PlayerLyricsBlock] 的共享取色/引擎入口（Vutron 预设强制 simple 列表），
+/// [PlayerLyricsBlock] 的共享取色/引擎入口（Vutron 预设强制 legacy 列表），
 /// 只增加左对齐/缩放/遮罩参数；没有逐帧滤镜。
 library;
 

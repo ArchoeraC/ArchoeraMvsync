@@ -12,7 +12,7 @@ import 'package:archoera_mvsync/stores/app_prefs.dart';
 void main() {
   group('lyricEngine', () {
     test('三档：默认 / 歌词墙 / AMLL', () {
-      expect(AppPrefs().lyricEngine, 'simple');
+      expect(AppPrefs().lyricEngine, 'legacy');
       expect(
         AppPrefs(initialData: {lyricEngineKey: 'wall'}).lyricEngine,
         'wall',
@@ -26,7 +26,7 @@ void main() {
     test('非法值回落到默认', () {
       expect(
         AppPrefs(initialData: {lyricEngineKey: 'unknown'}).lyricEngine,
-        'simple',
+        'legacy',
       );
     });
   });

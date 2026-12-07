@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Archoera && BetaStudio2
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-/// 歌词 v7 引擎「AMLL 对齐」新增能力的回归测试：
+/// 歌词 AMLL 引擎「AMLL 对齐」新增能力的回归测试：
 /// 播放时钟插值、逐字渲染几何、间奏识别、背景人声行、景深（缩放/失焦）。
 library;
 
@@ -17,14 +17,14 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:archoera_mvsync/services/lyrics/engine/lyric_pipeline.dart';
 import 'package:archoera_mvsync/services/lyrics/lyric_line.dart';
-import 'package:archoera_mvsync/widgets/player/lyrics_v7/curves.dart';
-import 'package:archoera_mvsync/widgets/player/lyrics_v7/interlude_dots.dart';
-import 'package:archoera_mvsync/widgets/player/lyrics_v7/lyric_clock.dart';
-import 'package:archoera_mvsync/widgets/player/lyrics_v7/lyrics_fragment_render.dart';
-import 'package:archoera_mvsync/widgets/player/lyrics_v7/lyrics_layout.dart';
-import 'package:archoera_mvsync/widgets/player/lyrics_v7/lyrics_physics_wall.dart';
-import 'package:archoera_mvsync/widgets/player/lyrics_v7/lyrics_word_anim.dart';
-import 'package:archoera_mvsync/widgets/player/lyrics_v7/spring_policy.dart';
+import 'package:archoera_mvsync/widgets/player/lyrics_amll/curves.dart';
+import 'package:archoera_mvsync/widgets/player/lyrics_shared/lyrics_interludes.dart';
+import 'package:archoera_mvsync/widgets/player/lyrics_shared/lyrics_clock.dart';
+import 'package:archoera_mvsync/widgets/player/lyrics_shared/lyrics_fragment_render.dart';
+import 'package:archoera_mvsync/widgets/player/lyrics_shared/lyrics_layout.dart';
+import 'package:archoera_mvsync/widgets/player/lyrics_amll/lyrics_physics_wall.dart';
+import 'package:archoera_mvsync/widgets/player/lyrics_amll/lyrics_word_anim.dart';
+import 'package:archoera_mvsync/widgets/player/lyrics_amll/spring_policy.dart';
 
 List<LyricGroup> buildGroups(int count) => [
   for (var i = 0; i < count; i++)
@@ -71,25 +71,25 @@ Future<void> settle(WidgetTester tester, {int frames = 90}) async {
 }
 
 void main() {
-  group('LyricClock', () {
+  group('LyricsClock', () {
     test('非播放态严格等于锚点位置', () {
-      final c = LyricClock()..reset(1000, playing: false);
+      final c = LyricsClock()..reset(1000, playing: false);
       c.tick(0.5);
       expect(c.valueMs, 1000);
       expect(c.isRunning, isFalse);
     });
 
     test('播放态按 tick 外推并受上限钳制', () {
-      final c = LyricClock()..reset(1000, playing: true);
+      final c = LyricsClock()..reset(1000, playing: true);
       c.tick(0.05);
       expect(c.valueMs, 1050);
-      // 一次超大 tick 最多外推 kMaxExtrapolateMs。
+      // 一次超大 tick 最多外推 kLyricsClockMaxExtrapolateMs。
       c.tick(5.0);
-      expect(c.valueMs, 1000 + kMaxExtrapolateMs);
+      expect(c.valueMs, 1000 + kLyricsClockMaxExtrapolateMs);
     });
 
     test('锚点位置变化重置外推', () {
-      final c = LyricClock()..reset(1000, playing: true);
+      final c = LyricsClock()..reset(1000, playing: true);
       c.tick(0.1);
       expect(c.valueMs, greaterThan(1000));
       c.anchor(2000, playing: true);
@@ -97,7 +97,7 @@ void main() {
     });
 
     test('同一位置重复上报不清空外推（事件停更时停在上限）', () {
-      final c = LyricClock()..reset(1000, playing: true);
+      final c = LyricsClock()..reset(1000, playing: true);
       c.tick(0.1);
       final v = c.valueMs;
       c.anchor(1000, playing: true);
@@ -105,7 +105,7 @@ void main() {
     });
 
     test('播放状态变化重置外推', () {
-      final c = LyricClock()..reset(1000, playing: true);
+      final c = LyricsClock()..reset(1000, playing: true);
       c.tick(0.1);
       expect(c.valueMs, greaterThan(1000));
       c.anchor(1000, playing: false);
@@ -262,7 +262,7 @@ void main() {
         ),
         LyricGroup(original: const LyricLine(timeMs: 12000, text: '第二句')),
       ];
-      final it = computeInterludes(groups);
+      final it = computeLyricsInterludes(groups);
       expect(it, hasLength(1));
       expect(it.single.startMs, 2000);
       expect(it.single.endMs, 12000);
@@ -271,7 +271,7 @@ void main() {
 
     test('普通 LRC（endMs 即下一行起始）不产生间奏（对齐 AMLL）', () {
       final groups = buildGroups(3);
-      expect(computeInterludes(groups), isEmpty);
+      expect(computeLyricsInterludes(groups), isEmpty);
     });
 
     test('间隔不足 7s 不产生间奏', () {
@@ -285,7 +285,7 @@ void main() {
         ),
         LyricGroup(original: const LyricLine(timeMs: 6000, text: 'B')),
       ];
-      expect(computeInterludes(groups), isEmpty);
+      expect(computeLyricsInterludes(groups), isEmpty);
     });
   });
 
@@ -739,7 +739,7 @@ void main() {
       final s = stateOf(tester);
       final ms = s.debugClockMs() as int;
       expect(ms, greaterThanOrEqualTo(5000));
-      expect(ms, lessThanOrEqualTo(5000 + kMaxExtrapolateMs));
+      expect(ms, lessThanOrEqualTo(5000 + kLyricsClockMaxExtrapolateMs));
     });
 
     testWidgets('暂停时时钟等于权威位置', (tester) async {

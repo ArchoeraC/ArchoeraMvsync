@@ -1,0 +1,147 @@
+// ArchoeraMvsync UI
+// Copyright (C) 2026 Archoera && BetaStudio2
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+part of '../lyrics_wall_painter.dart';
+
+/// 逐字扫亮与译文/音译小字：扫亮羽化、词动画与副行绘制。
+///
+/// 方法都是同一个 [LyricsWallPainter] 的成员（扩展只为跨 part 拆文件），
+/// 只读取 [WallFrame] 状态，不持有额外字段。
+extension _WallFragmentParts on LyricsWallPainter {
+  void _drawFragments(
+    Canvas canvas,
+    LyricGroup group,
+    LyricsFragmentRender fr,
+    double fs,
+    double maxWidth, {
+    double lineHeightEm = kLyricLineHeightEm,
+  }) {
+    paintLyricsFragments(
+      canvas,
+      fr,
+      lineStartMs: group.original.timeMs,
+      positionMs: f.positionMs,
+      featherPx: f.wordFadeWidth * f.fontSize,
+      transform: (k, dur, lineRelMs) => (
+        dx: 0.0,
+        dy: _wordFloat(k, fr, dur, lineRelMs, fs),
+        scale: 1.0,
+      ),
+    );
+  }
+
+  /// 墙引擎的逐词动画：只保留唱完后的基础上浮。
+  ///
+  /// 长音强调（放大 / 推挤 / 额外上浮 / bob）只在 AMLL 引擎保留；
+  /// 墙不做逐词强调，避免行尾长音字「突出」。
+  double _wordFloat(
+    int k,
+    LyricsFragmentRender fr,
+    int dur,
+    int lineRelMs,
+    double fs,
+  ) {
+    final t = lineRelMs - fr.startMs[k];
+    final floatDur = math.max(1000, dur);
+    final fp = (t / floatDur).clamp(0.0, 1.0);
+    final eo = 1 - math.pow(1 - fp, 3).toDouble();
+    return -0.05 * fs * eo;
+  }
+
+  void _drawSubLines(
+    Canvas canvas,
+    int index,
+    LyricGroup group,
+    double mainBottom, {
+    required bool active,
+    required double alpha,
+    required double fs,
+    required double maxWidth,
+  }) {
+    var below = mainBottom;
+    final subFs = lyricTranslationFontSize(fs);
+    final balanced = _balanced(index, group, maxWidth);
+    final tr = balanced.translation;
+    if (tr != null) {
+      final fr = active
+          ? _subFragRender(index, tr, roman: false, fs: fs, maxWidth: maxWidth)
+          : null;
+      if (fr != null) {
+        canvas.save();
+        canvas.translate(f.width / 2 - fr.width / 2, below);
+        _drawFragments(
+          canvas,
+          group,
+          fr,
+          subFs,
+          maxWidth,
+          lineHeightEm: kLyricTranslationLineHeightEm,
+        );
+        canvas.restore();
+        below += fr.height;
+      } else {
+        final sub = _translationParagraph(
+          index,
+          tr.text,
+          active,
+          alpha,
+          fs,
+          maxWidth,
+        );
+        canvas.drawParagraph(sub, Offset(f.width / 2 - sub.width / 2, below));
+        below += sub.height;
+      }
+    }
+    final ro = balanced.romaji;
+    if (ro != null) {
+      final fr = active
+          ? _subFragRender(index, ro, roman: true, fs: fs, maxWidth: maxWidth)
+          : null;
+      if (fr != null) {
+        canvas.save();
+        canvas.translate(f.width / 2 - fr.width / 2, below);
+        _drawFragments(
+          canvas,
+          group,
+          fr,
+          subFs,
+          maxWidth,
+          lineHeightEm: kLyricTranslationLineHeightEm,
+        );
+        canvas.restore();
+        below += fr.height;
+      } else {
+        final sub = _romajiParagraph(
+          index,
+          ro.text,
+          active,
+          alpha,
+          fs,
+          maxWidth,
+        );
+        canvas.drawParagraph(sub, Offset(f.width / 2 - sub.width / 2, below));
+        below += sub.height;
+      }
+    }
+  }
+
+  LyricsFragmentRender? _subFragRender(
+    int index,
+    BalancedLyric line, {
+    required bool roman,
+    required double fs,
+    required double maxWidth,
+  }) => obtainLyricsSubLineFragments(
+    roman ? f.romaFragCache : f.transFragCache,
+    index,
+    line,
+    roman: roman,
+    wordSweep: f.wordSweep,
+    fontSize: fs,
+    fontFamily: f.fontFamily,
+    played: f.played,
+    maxWidth: maxWidth,
+    textAlign: f.textAlign,
+  );
+}

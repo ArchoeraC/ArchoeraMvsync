@@ -54,7 +54,7 @@ part 'player/player_page/overlays.dart';
 ///
 /// 入口：点击底部播放条封面/标题区（`/player` 顶层路由，盖住整个壳）。
 /// 布局：顶部（关闭 + 曲名 + 音质）→ 主体（封面 + 歌词区左右分栏，
-/// §10.2 LyricsView）→ 频谱 → 进度条 → 控制。
+/// §10.2 LyricsLegacy）→ 频谱 → 进度条 → 控制。
 /// `coverLayout: fullscreen` 时封面改铺满左侧整页、曲目信息移到歌词上方；
 /// `coverLayout: vutron` 为 VutronMusic 经典布局（左封面 + 信息/进度/控制，
 /// 右歌词，控制不再使用共享底栏）。具体排版由 `player/layouts/` 的注册表实现。

@@ -146,7 +146,7 @@ abstract class PlayerLayout {
   bool get lyricsToggleable => true;
 
   /// 歌词水平对齐（居中 / 靠左 / 靠右）。布局注册表按需覆盖：
-  /// simple 列表与 AMLL 物理墙都会按此对齐。
+  /// legacy 列表与 AMLL 物理墙都会按此对齐。
   TextAlign get lyricsAlign => TextAlign.center;
 }
 

@@ -5,7 +5,7 @@
 /// Vutron 经典布局冒烟测试：
 /// - 左栏封面/信息/进度/控制/音量与右栏歌词能在 1200×720 内正常排版；
 /// - 歌词复用共享配色：已唱/未唱颜色来自偏好；
-/// - simple 引擎左对齐（含译文对齐），AMLL 引擎按偏好接入。
+/// - legacy 引擎左对齐（含译文对齐），AMLL 引擎按偏好接入。
 library;
 
 import 'package:flutter/gestures.dart' show PointerDeviceKind;
@@ -22,9 +22,9 @@ import 'package:archoera_mvsync/services/playback/playback_state.dart';
 import 'package:archoera_mvsync/stores/app_prefs.dart';
 import 'package:archoera_mvsync/stores/lyrics_provider.dart';
 import 'package:archoera_mvsync/widgets/player/lyrics_edge_fade.dart';
-import 'package:archoera_mvsync/widgets/player/lyrics_view.dart';
-import 'package:archoera_mvsync/widgets/player/lyrics_v7/lyrics_physics_wall.dart';
-import 'package:archoera_mvsync/widgets/player/lyrics_wall_next/lyrics_wall_next.dart';
+import 'package:archoera_mvsync/widgets/player/lyrics_legacy.dart';
+import 'package:archoera_mvsync/widgets/player/lyrics_amll/lyrics_physics_wall.dart';
+import 'package:archoera_mvsync/widgets/player/lyrics_wall/lyrics_wall.dart';
 import 'package:archoera_mvsync/widgets/player/playback_progress_slider.dart';
 import 'package:archoera_mvsync/widgets/player/playback_slider.dart';
 import 'package:archoera_mvsync/widgets/player/player_lyrics_block.dart';
@@ -160,12 +160,12 @@ Future<void> _pumpVutron(
 }
 
 void main() {
-  testWidgets('simple 引擎：左栏控制 + 左对齐歌词 + 共享配色', (tester) async {
-    await _pumpVutron(tester, prefs: _prefsData('simple'));
+  testWidgets('legacy 引擎：左栏控制 + 左对齐歌词 + 共享配色', (tester) async {
+    await _pumpVutron(tester, prefs: _prefsData('legacy'));
     expect(find.byType(PlaybackProgressSlider), findsOneWidget);
-    expect(find.byType(LyricsView), findsOneWidget);
+    expect(find.byType(LyricsLegacy), findsOneWidget);
 
-    final view = tester.widget<LyricsView>(find.byType(LyricsView));
+    final view = tester.widget<LyricsLegacy>(find.byType(LyricsLegacy));
     expect(view.playedColor, const Color(_played));
     expect(view.unplayedColor, const Color(_unplayed));
     expect(view.textAlign, TextAlign.left);
@@ -218,24 +218,24 @@ void main() {
     // 上下渐隐默认走逐行 alpha（零离屏层）→ 墙体自身承担，不再套 ShaderMask。
     expect(wall.edgeFade, isTrue);
     expect(find.byType(LyricsEdgeFade), findsNothing);
-    expect(find.byType(LyricsView), findsNothing);
+    expect(find.byType(LyricsLegacy), findsNothing);
   });
 
   testWidgets('歌词墙引擎：接入四层重写墙并共享配色', (tester) async {
     await _pumpVutron(tester, prefs: _prefsData('wall'));
-    final wall = tester.widget<LyricsWallNext>(find.byType(LyricsWallNext));
+    final wall = tester.widget<LyricsWall>(find.byType(LyricsWall));
     expect(wall.playedColor, const Color(_played));
     expect(wall.unplayedColor, const Color(_unplayed));
     expect(wall.textAlign, TextAlign.left);
     expect(wall.edgeFade, isTrue);
     expect(find.byType(AmllPhysicsWall), findsNothing);
-    expect(find.byType(LyricsView), findsNothing);
+    expect(find.byType(LyricsLegacy), findsNothing);
     expect(find.byType(LyricsEdgeFade), findsNothing);
   });
 
   testWidgets('关闭歌词：经典布局只保留居中的封面/控制区', (tester) async {
-    await _pumpVutron(tester, prefs: _prefsData('simple'), showLyrics: false);
-    expect(find.byType(LyricsView), findsNothing);
+    await _pumpVutron(tester, prefs: _prefsData('legacy'), showLyrics: false);
+    expect(find.byType(LyricsLegacy), findsNothing);
     expect(find.byType(AmllPhysicsWall), findsNothing);
     expect(find.byType(PlaybackProgressSlider), findsOneWidget);
     expect(tester.takeException(), isNull);
@@ -248,7 +248,7 @@ void main() {
     addTearDown(showLyrics.dispose);
     await _pumpVutron(
       tester,
-      prefs: _prefsData('simple'),
+      prefs: _prefsData('legacy'),
       showLyricsListenable: showLyrics,
     );
     final before = tester.getCenter(find.byType(PlayPauseButton)).dx;
@@ -277,13 +277,13 @@ void main() {
     // 关闭频谱时的控件位置作为基线。
     await _pumpVutron(
       tester,
-      prefs: {..._prefsData('simple'), enableSpectrumKey: false},
+      prefs: {..._prefsData('legacy'), enableSpectrumKey: false},
     );
     final yWithout = tester.getCenter(find.byType(PlayPauseButton)).dy;
 
     await _pumpVutron(
       tester,
-      prefs: {..._prefsData('simple'), enableSpectrumKey: true},
+      prefs: {..._prefsData('legacy'), enableSpectrumKey: true},
     );
     expect(find.byType(SpectrumView), findsOneWidget);
     final spectrum = tester.getRect(find.byType(SpectrumView));
@@ -300,14 +300,14 @@ void main() {
   testWidgets('底部细频谱：关闭时零高度（不渲染、不占位）', (tester) async {
     await _pumpVutron(
       tester,
-      prefs: {..._prefsData('simple'), enableSpectrumKey: false},
+      prefs: {..._prefsData('legacy'), enableSpectrumKey: false},
     );
     expect(find.byType(SpectrumView), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
   testWidgets('进度条与音量条：共用滑动条且左右边缘对齐', (tester) async {
-    await _pumpVutron(tester, prefs: _prefsData('simple'));
+    await _pumpVutron(tester, prefs: _prefsData('legacy'));
     final sliders = find.byType(PlaybackSlider);
     expect(sliders, findsNWidgets(2), reason: '进度条与音量条都用 PlaybackSlider');
 
@@ -332,7 +332,7 @@ void main() {
   });
 
   testWidgets('悬停进度条也不展开滑块圆点（纯条）', (tester) async {
-    await _pumpVutron(tester, prefs: _prefsData('simple'));
+    await _pumpVutron(tester, prefs: _prefsData('legacy'));
     final progress = find.byType(PlaybackProgressSlider);
     final center = tester.getCenter(progress);
     final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);

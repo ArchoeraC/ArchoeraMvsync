@@ -63,7 +63,7 @@ const bool defaultRippleDamageClip = false;
 /// 歌词区上下渐隐的实现（默认 `wall`；见 `docs/player-render-optimization.md`
 /// §4.2d）。
 ///
-/// - `wall`：逐行 alpha，零离屏层（最省 GPU；仅 amll 物理墙支持，simple 引擎
+/// - `wall`：逐行 alpha，零离屏层（最省 GPU；仅 amll 物理墙支持，legacy 引擎
 ///   自动回退 `shader`）；
 /// - `shader`：外层 `ShaderMask`，每帧一次歌词列面积的离屏层（最平滑）；
 /// - `off`：不做渐隐。

@@ -58,11 +58,11 @@
      再叠 `14px ImageFiltered` 模糊 + `ColorFiltered` 饱和 + 交叉淡入 `saveLayer` + 3× `drawVertices`。
    - `blur`：全屏 `sigma 45` 模糊 + 1.5 放大（`player_background.dart:99`），**纯填充率成本**，全屏最贵。
    - `gradient`：近乎零成本（若用户实际用默认档，GLSL 背景纯属白做）。
-2. **高级歌词** `app/lib/widgets/player/lyrics_v7/lyrics_physics_wall/lyrics_physics_wall_painter.dart`
+2. **高级歌词** `app/lib/widgets/player/lyrics_amll/lyrics_physics_wall/lyrics_physics_wall_painter.dart`
    - `paint()` 对**每个可见行每帧**新建 `TextPainter` 并 `layout()`（`:51`、`_painterFor` `:96`）；
    - 每行一次 `saveLayer`（`:53`）——离屏渲染目标，iGPU 上尤其贵；
    - 翻译行再建一个 `TextPainter`（`:72`）。
-   - 简单引擎 `LyricsView` 更甚：每次 build 对**全部行**重算高度——**2026-11-09 已重写**
+   - 简单引擎 `LyricsLegacy` 更甚：每次 build 对**全部行**重算高度——**2026-11-09 已重写**
      （自绘视口 + 行高缓存 + 线性滚动，见 §4.2）。
 3. **频谱** `app/lib/widgets/player/spectrum_view/spectrum_view_painter.dart`
    - 20fps 重绘（`pushIntervalMs = 50`），`bars` 模式每根 bar 一次 `drawRRect`（`:125`）；
@@ -90,14 +90,14 @@
 | 引擎 | 文件 | 状态 | 备注 |
 |---|---|---|---|
 | 背景 | `player_background.dart` + `ripple_background.dart` / `fluid_background.dart` | 活跃 | 5 档：gradient/blur/solid/ripple/fluid |
-| 高级歌词（v7） | `lyrics_v7/lyrics_physics_wall.dart` | 活跃 | 自研布局 + 闭式弹簧 + CustomPainter |
-| 简单歌词 | `lyrics_view.dart` | 活跃 | 回退档 |
+| 高级歌词（AMLL） | `lyrics_amll/lyrics_physics_wall.dart` | 活跃 | 自研布局 + 闭式弹簧 + CustomPainter |
+| 简单歌词 | `lyrics_legacy.dart` | 活跃 | 回退档 |
 | 频谱 | `spectrum_view/spectrum_view_painter.dart` | 活跃 | bars/wave/waveUp |
 | ~~`AmllWall`（v5）~~ | ~~`amll_wall_v5.dart`~~ | **已删除** | 无引用 |
 | ~~`AmllLyricWall`（稳定版）~~ | ~~`amll_lyric_wall*.dart`~~ | **已删除** | 仅死测试引用 |
 
-> 说明：v7 引擎已有独立**布局**（`lyrics_v7/lyrics_layout.dart`，`TextPainter` 实测行高/自然中心，缓存）、
-> 独立**物理**（`lyrics_v7/spring.dart`，闭式解 `Spring1D`，廉价）、独立**绘制循环**
+> 说明：AMLL 引擎已有独立**布局**（`lyrics_shared/lyrics_layout.dart`，`TextPainter` 实测行高/自然中心，缓存；新版墙体共用）、
+> 独立**物理**（`lyrics_amll/spring.dart`，闭式解 `Spring1D`，廉价）、独立**绘制循环**
 > （`CustomPainter` + `_Repaint` + `Ticker`，弹簧停即停表）。**残血之处：它把「文字」这件最贵的活
 > 外包给了 Flutter 的 `TextPainter` 每帧现排。**
 
@@ -421,7 +421,7 @@ id<MTLDevice> SelectMetalDevice() {
    - glow / blur / 色散等逐像素效果，对**已合成的歌词图层纹理**做 `FragmentProgram`；
    - 半分辨率、单 pass。
 
-- 简单引擎 `LyricsView` 的 O(N) 每 build 全量测高同样按 1 收敛。
+- 简单引擎 `LyricsLegacy` 的 O(N) 每 build 全量测高同样按 1 收敛。
 - **简单引擎（默认档）2026-11-09 重写：自绘视口 + 线性滚动**：
   - 不再用 `ListView` + 每次换行 `animateTo(easeOutCubic)`；单
     `AnimationController` 驱动滚动偏移，换行按恒定速度（约 0.34 px/ms）
@@ -430,8 +430,8 @@ id<MTLDevice> SelectMetalDevice() {
     （~20Hz）**0 次排版**。
   - 当前行按离视口中心距离连续变化颜色 / 缩放 / 透明度；逐字歌词按片段
     时长连续扫亮（不是「唱到就整字换色」）。
-  - 上下渐隐直接乘进行颜色（零离屏层），`wall` 档对 simple 也生效。
-  - 回归：`lyrics_view_test`（换行 / 居中 / 跳转）；重建计数探针已于
+  - 上下渐隐直接乘进行颜色（零离屏层），`wall` 档对 legacy 也生效。
+  - 回归：`lyrics_legacy_test`（换行 / 居中 / 跳转）；重建计数探针已于
     2026-11-18 随 build/paint 计数一并移除。
 - **歌词上下渐隐 / 全屏封面右缘渗入：保持 `ShaderMask`（dstIn）**。
   2026-11-03 曾尝试「`RepaintBoundary` + dstOut 叠加」免每帧离屏层——软件
@@ -446,12 +446,12 @@ Animations，逐 `<span>` 可独立变换）。本轮把 AMLL 的表现层补齐
 
 | 能力 | 实现 | 成本 |
 |---|---|---|
-| 播放时钟插值 | `lyric_clock.dart`：~20Hz 位置事件外推 + 上限 150ms；播放中 ticker 常开 | 播放中持续重绘（60fps） |
+| 播放时钟插值 | `lyrics_shared/lyrics_clock.dart`：~20Hz 位置事件外推 + 上限 150ms；播放中 ticker 常开 | 播放中持续重绘（60fps） |
 | 逐字渲染 | `lyrics_fragment_render.dart`：整行段落取 `getBoxesForRange` 逐字盒 + 逐字左对齐小段落（缓存） | 每行 1 次整行 layout + 2N 次小段落（换行时一次性） |
 | 羽化扫亮 | 逐字 dstIn 线性渐变遮罩（未唱 α0.4 → 已唱 α1.0），当前扫过字 1 层 `saveLayer` | 每帧 1 层（仅激活行） |
 | 景深 | 非激活行失焦（默认「整层一次 + 1/4 重采样」，可切逐行 σ=`min(5,1+距离)`）+ 弹簧化 `scale 0.97` + 距离透明度；帧预算守卫自动降级 | 默认档每帧 **1** 个离屏层（像素量 1/4）；逐行档 ≈ 可见行数层 |
 | 逐词上浮/长音强调 | `lyrics_word_anim.dart`（AMLL float + emphasize 脉冲：缩放/推挤/bob；辉光已停用） | 复用预渲染段落，0 段/帧（原为 1 个小段落/帧） |
-| 间奏 | `interlude_dots.dart`：仅 `computeInterludes` 识别 ≥7s 空隙（锚点/高亮用）；**三点等待动画已移除** | 无绘制成本 |
+| 间奏 | `lyrics_shared/lyrics_interludes.dart`：仅 `computeLyricsInterludes` 识别 ≥7s 空隙（锚点/高亮用）；**三点等待动画已移除** | 无绘制成本 |
 | 背景人声行 | 解析整行括号 → `isBG`；0.7× 字号、0.4 透明度、以 0.4× 行距挂在上一行下方（占位，不再与下一行重叠） | 无额外成本 |
 | 行距/行高度量 | `kLyricLineHeightEm 1.2` + `kLyricLineGapEm 1.0`（AMLL wrapper 内边距等效 0.8，适度放宽） | 无 |
 | 换行弹簧 | `spring_policy.dart`：按行间隔自适应（170~220，ζ≈1.1 不过冲）；仅播放推进带级联；新歌整墙飞入 | 无（减少过冲反而更省重绘） |
@@ -535,7 +535,7 @@ compose 滤镜链（降采样 → blur → 升采样）」，且非激活行段�
 优先级更高，用于现场 A/B（不改设置、不重编译）：
 
 ```bash
-ARCHOERA_LYRICS_FADE=wall     # 默认：逐行 alpha（amll 与 simple 引擎都支持）
+ARCHOERA_LYRICS_FADE=wall     # 默认：逐行 alpha（amll 与 legacy 引擎都支持）
 ARCHOERA_LYRICS_FADE=shader   # 回退：外层 ShaderMask（任意引擎都正确）
 ARCHOERA_LYRICS_FADE=off      # 不渐隐（仅诊断，会露硬边）
 
@@ -547,7 +547,7 @@ ARCHOERA_COVER_MASK=off       # 跳过全屏封面右缘渗入遮罩（仅诊断
   `Paint.color` alpha，与烘焙的位置无关缓存天然兼容）。
 - 曲线与 `LyricsEdgeFade` 的停点逐段一致（`test/lyrics_edge_fade_test.dart`
   断言停点、夹紧、中段恒 1）。
-- **simple 引擎已接入逐行模式（2026-11-09 重写后）**：每行颜色直接乘
+- **legacy 引擎已接入逐行模式（2026-11-09 重写后）**：每行颜色直接乘
   `lyricsEdgeFadeAt(行中心 / 视口高)`，不再回退 `shader`。
 
 **成本模型（为什么全屏才严重）**：
@@ -689,7 +689,7 @@ ARCHOERA_COVER_MASK=off       # 跳过全屏封面右缘渗入遮罩（仅诊断
   全屏播放页在 60Hz 达帧预算、条件允许时 120Hz；用 Timeline 帧时间而非肉眼。
 - **内存**：歌词相关常驻峰值符合 §3.4 预算（DevTools Memory 实测）。
 - **正确性**：涟漪随机序列/生命周期/速度与上游一致；歌词高亮/锚点/seek 行为不回退（复用
-  `test/amll_physics_wall_test.dart`、`test/lyrics_view_test.dart`）。
+  `test/amll_physics_wall_test.dart`、`test/lyrics_legacy_test.dart`）。
 - **回退**：`FragmentProgram` 不可用 / 软渲染时功能与观感可用。
 - **跨端**：Linux / Windows / macOS 三端视觉一致；Windows 注意 Impeller/ANGLE 后端差异与老 iGPU 驱动。
 - **CI**：`dart analyze lib` 0 issue、`flutter test` 全绿（既有网络/凭据用例除外）。
@@ -703,7 +703,7 @@ ARCHOERA_COVER_MASK=off       # 跳过全屏封面右缘渗入遮罩（仅诊断
    - raster 高 → 填充率/模糊（看 P2/P3 是否够）。
 3. **A/B 对照**（设置 → 播放）：
    - 背景 `ripple`（GPU shader）↔ `blur`/`solid`（无 shader）比 raster；
-   - 开关 `performanceMode`；歌词引擎 `wall` / `amll` / `simple`；频谱开/关。
+   - 开关 `performanceMode`；歌词引擎 `wall` / `amll` / `legacy`；频谱开/关。
 4. GPU 占用：Windows 任务管理器（辅以 PresentMon/GPUView）；Linux 用 `intel_gpu_top`/`radeontop`。
 5. 内存：DevTools **Memory**，看歌词段落缓存常驻是否随视口有界、切歌后回落（§3.4）。
 6. 结论分派：
