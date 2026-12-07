@@ -14,6 +14,7 @@
 | **slots-m1** | 口令模式（`'S'`，kind=1） | KEK = Argon2id(口令, salt, ad=vaultId‖kind) 封装 K；口令不落盘、经 stdin 握手传入；自包含、无 OS 钥匙串 |
 | **slots-m2a** | 口令+设备双因子 + 恢复码（`'S'`，kind=4 + kind=3） | KEK = HKDF(Argon2id(口令)‖deviceSecret)；`deviceSecret` 存本地 `device.key`(0600)；恢复槽由一次性高熵 Crockford-Base32 恢复码解锁 |
 | **slots-m2b** | 设备单因子（**本机级 · 较弱**，本机免密，`'S'`，kind=2） | KEK = HKDF(deviceSecret)；仅需**同用户可读**的 `device.key`，无口令、无恢复槽；读到 `device.key` + vault 即离线全解 |
+| **plain** | 显式明文（opt-in，`'P'`） | 无密钥 / 无 KDF / 无钥匙串；条目直接落盘（0600，`.bak` 同），任何能读数据目录的人或进程都可直接读取 |
 | A | OS 原生钥匙串直存 | macOS Keychain / Windows DPAPI / Linux libsecret 直接存凭据明文 |
 | B | 主密码加密库 | KeePass / Bitwarden 本地库 / LastPass 本地——单一主密码派生 KEK 加密整个库 |
 | C | 云密码管理器 2-factor | 1Password（Secret Key + 主密码）/ Bitwarden（服务器 + 2FA）——服务器侧托管密文 |
@@ -63,6 +64,11 @@
 ### vault slots-m2b（设备单因子，本机级 · 较弱）
 - **优势**：本机零交互免密；无口令面可爆破。
 - **问题**：**无口令、无恢复**——安全级别等同 `device.key` 的存储强度（本地 0600 文件被窃即失守，且**同用户可读**：实测仅凭 `device.key` + vault 文件即可离线解出全部明文）；`device.key` 丢失即重置重建；须显式告警其弱于 m2a（**本机级 · 较弱**），**推荐 m1/m2a**。
+
+### vault plain（显式明文，opt-in）
+- **定位**：给明确需要「数据可被外部工具直接读取/编辑」的场景（自用调试、外部凭据同步等）提供显式降级；**默认不启用**。
+- **优势**：零依赖、零解锁、文件可直接查看；切换与其它方案一样走销毁重建 + 冷重启，状态一致。
+- **问题**：**没有机密性**——任何能读数据目录的用户/进程（含备份、同步盘、恶意软件）都能直接拿到全部凭据；无篡改检测（条目可被任意改写）；只能靠文件系统权限（0600）设一道最低门槛。安全等级低于所有加密方案，UI 必须持续显示警告。
 
 ### F 纯 crypto 库自封装（开发者常见做法：Web Crypto / libsodium / ring / pointycastle 直拼）
 - **优势**：标准原语久经验证（AES-256-GCM / Argon2id / HMAC 与 vault 同级）；跨平台；无外部服务依赖。

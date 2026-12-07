@@ -15,8 +15,8 @@ use crate::crypto::{self, KdfParams};
 use crate::device;
 use crate::errors::{Result, VaultError};
 use crate::format::{
-    self, build_slot_ad, detect_slots_mode, validate_kdf, Slot, SlotKind, SlotsMode, VaultFile,
-    VaultMode, ALG_AES256GCM, KEY_SIZE,
+    self, build_slot_ad, detect_slots_mode, validate_kdf, Entry, Slot, SlotKind, SlotsMode,
+    VaultFile, VaultMode, ALG_AES256GCM, KEY_SIZE,
 };
 use crate::lockout::VaultLockout;
 use crate::memguard::LockedBuffer;
@@ -62,7 +62,7 @@ impl VaultService {
         let path = Path::new(data_dir).join(VAULT_FILE_NAME);
         if path.exists() {
             if let Ok(h) = format::read_header(&path.to_string_lossy()) {
-                if h.mode == VaultMode::Slots {
+                if h.mode == VaultMode::Slots || h.mode == VaultMode::Plain {
                     return Ok(Box::new(NullSecretStore));
                 }
             }
@@ -167,6 +167,34 @@ impl VaultService {
             };
             format::save(&self.vault_path(), &file, None)
         })();
+        if result.is_err() {
+            let _ = std::fs::remove_file(self.vault_path());
+        }
+        result
+    }
+
+    /// 'P' 明文模式（显式降级）：无主密钥 / 无 OS 钥匙串 / 无 KDF，
+    /// 条目以原文直接写入 vault 文件。仅由用户在设置页显式选择。
+    pub fn init_plain(&self) -> Result<()> {
+        if self.initialized() {
+            return Err(VaultError::invalid_operation(
+                "vault 已初始化，请先 destroy",
+            ));
+        }
+        let _lock = DataDirLock::acquire(&self.data_dir)?;
+        self.lockout.clear(self.store());
+        let file = VaultFile {
+            mode: VaultMode::Plain,
+            backend: None,
+            vault_id: None,
+            created_at_ms: 0,
+            alg: 0,
+            slots: Vec::new(),
+            entries: Vec::new(),
+            trailer: None,
+            mac_input: None,
+        };
+        let result = format::save(&self.vault_path(), &file, None);
         if result.is_err() {
             let _ = std::fs::remove_file(self.vault_path());
         }
@@ -500,6 +528,11 @@ impl VaultService {
                 .ok_or_else(|| VaultError::ShareMissing(self.store.backend().to_string()))?;
             return Ok(LockedBuffer::take(k));
         }
+        if vault.mode == VaultMode::Plain {
+            // 明文模式没有主密钥；调用方只在 crypto 分支使用该 key，
+            // 这里返回全零占位以满足统一会话签名。
+            return Ok(LockedBuffer::take(vec![0u8; KEY_SIZE]));
+        }
         Err(VaultError::invalid_data("不支持的 vault 模式，拒绝加载"))
     }
 
@@ -621,6 +654,20 @@ impl VaultService {
         // 跨进程写锁：首次会**写入**锚点条目（读-改-写）。
         let _lock = DataDirLock::acquire(&self.data_dir)?;
         let mut vault = format::load(&self.vault_path())?;
+        if vault.mode == VaultMode::Plain {
+            if let Some(entry) = vault.entries.iter().find(|e| e.uid == AUTH_UID) {
+                return Ok(entry.ciphertext.clone());
+            }
+            let t = Zeroizing::new(crypto::random_vec(16)?);
+            vault.entries.push(Entry {
+                uid: AUTH_UID.to_string(),
+                salt: Vec::new(),
+                nonce: Vec::new(),
+                ciphertext: t.to_vec(),
+            });
+            format::save(&self.vault_path(), &vault, None)?;
+            return Ok(t.to_vec());
+        }
         if let Some(entry) = vault.entries.iter().find(|e| e.uid == AUTH_UID) {
             return format::decrypt_entry(entry, master);
         }
@@ -634,6 +681,7 @@ impl VaultService {
     pub fn get_with(&self, uid: &str, master: &[u8]) -> Result<Option<Vec<u8>>> {
         let vault = format::load(&self.vault_path())?;
         match vault.entries.iter().find(|e| e.uid == uid) {
+            Some(e) if vault.mode == VaultMode::Plain => Ok(Some(e.ciphertext.clone())),
             Some(e) => Ok(Some(format::decrypt_entry(e, master)?)),
             None => Ok(None),
         }
@@ -644,6 +692,22 @@ impl VaultService {
         let _lock = DataDirLock::acquire(&self.data_dir)?;
         let mut vault = format::load(&self.vault_path())?;
         vault.entries.retain(|e| e.uid != uid);
+        if vault.mode == VaultMode::Plain {
+            if plaintext.len() > format::MAX_PLAIN_ENTRY_BYTES {
+                return Err(VaultError::argument(format!(
+                    "单条凭据过大：明文上限 {} B，当前 {} B",
+                    format::MAX_PLAIN_ENTRY_BYTES,
+                    plaintext.len()
+                )));
+            }
+            vault.entries.push(Entry {
+                uid: uid.to_string(),
+                salt: Vec::new(),
+                nonce: Vec::new(),
+                ciphertext: plaintext.to_vec(),
+            });
+            return format::save(&self.vault_path(), &vault, None);
+        }
         let entry = format::encrypt_entry(uid, plaintext, master)?;
         vault.entries.push(entry);
         format::save(&self.vault_path(), &vault, Some(master))
@@ -656,7 +720,12 @@ impl VaultService {
         vault.entries.retain(|e| e.uid != uid);
         let removed = vault.entries.len() < before;
         if removed {
-            format::save(&self.vault_path(), &vault, Some(master))?;
+            let key = if vault.mode == VaultMode::Plain {
+                None
+            } else {
+                Some(master)
+            };
+            format::save(&self.vault_path(), &vault, key)?;
         }
         Ok(removed)
     }

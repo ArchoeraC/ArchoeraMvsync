@@ -50,6 +50,7 @@ extension _SecuritySectionVaultSwitchActions on _SecuritySectionState {
       title: l10n.settingsSchemeSwitchTitle,
       description: [
         if (target == 'file') l10n.settingsSchemeSwitchToFileWarning,
+        if (target == 'plain') l10n.settingsSchemeSwitchToPlainWarning,
         l10n.settingsSchemeSwitchRebuildDesc,
         l10n.settingsSchemeSwitchEraseWarning,
       ].join('\n\n'),
@@ -105,6 +106,8 @@ extension _SecuritySectionVaultSwitchActions on _SecuritySectionState {
       switch (target) {
         case 'file':
           await VaultProcess.initFile(resolveDataDir());
+        case 'plain':
+          await VaultProcess.initPlain(resolveDataDir());
         case 'm1':
           await VaultProcess.initM1(
             resolveDataDir(),

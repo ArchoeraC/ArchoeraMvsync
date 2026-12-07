@@ -3164,6 +3164,24 @@ class AppLocalizationsKo extends AppLocalizations {
       'FILK(파일 키) 방식: 마스터 키를 secret.key(0600 원자 쓰기)에 저장합니다. 전형적인 서버 측 암호화 형태이며, OS 키체인이 없는 환경(headless/Docker)에서만 사용하세요.';
 
   @override
+  String get settingsSchemePlainTitle => 'PLAIN — 평문';
+
+  @override
+  String get settingsSchemePlainBadge => '암호화 안 함';
+
+  @override
+  String get settingsSchemePlainDesc =>
+      '자격 증명은 암호화나 키체인 없이 credentials.vault에 평문으로 저장됩니다. 데이터 디렉터리를 읽을 수 있는 사람이나 프로세스는 로그인 정보를 그대로 볼 수 있습니다. 이 위험을 명확히 수용하는 경우에만 사용하세요.';
+
+  @override
+  String get settingsSchemePlainModeDesc =>
+      'PLAIN(평문): 항목을 마스터 키·KDF·키체인 없이 디스크에 그대로 기록합니다. 보안 수준이 가장 낮으며, 유출 시 모든 자격 증명이 노출됩니다.';
+
+  @override
+  String get settingsSchemeSwitchToPlainWarning =>
+      'PLAIN은 명시적 보안 하향입니다. 전환 후 모든 로그인 자격 증명이 평문으로 저장되어 데이터 디렉터리에 접근할 수 있는 누구나 볼 수 있습니다. 이 위험을 수용하는지 확인하세요.';
+
+  @override
   String get settingsSchemeVaultTitle => 'Vault';
 
   @override

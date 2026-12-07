@@ -2,7 +2,7 @@
 
 > 状态：**已落地 / 定稿（2026-10 重构实施）**。取代此前的多槽 v5 提案。
 > 结论先行：**砍掉 v1（OS 钥匙串）/ v3（设备熵）/ v4（文件密钥）的分层**，只保留
-> **①手动口令模式（m1）** 与 **②增强模式（m2a 双因子 + 恢复码 / m2b 设备单因子）**，另保留 **crypto（默认，OS 存储 / file）**；
+> **①手动口令模式（m1）** 与 **②增强模式（m2a 双因子 + 恢复码 / m2b 设备单因子）**，另保留 **crypto（默认，OS 存储 / file）** 与 **plain（显式明文，opt-in，最低安全）**；
 > 并如实划清"防爆/防替换/防注入"在**无 OS 代码签名、无硬件安全模块**前提下的**可行边界**。关联：[vault-security-notes.md](vault-security-notes.md) ·
 > [archive/credential-vault-plan.md](archive/credential-vault-plan.md) · [security-review-2026-10-11.md](security-review-2026-10-11.md)。
 >
@@ -48,10 +48,11 @@
 
 ## 2. 目标（收敛后的模型）
 
-- **只有两种模式**（外加默认 crypto），级别清晰：
+- **两种加密模式**（外加默认 crypto；另有显式明文 `plain` 供 opt-in 降级），级别清晰：
   - **crypto（默认）**：K 存 OS 安全存储 / `file`；单因子，稳定性最高。
   - **M1 口令（Portable）**：自含；跨端/换机复制 + 口令即可解。
   - **M2 增强（Device-bound）**：本机绑定（m2a 口令+设备+恢复码 / m2b 仅设备，后者**本机级·较弱**）；**m2a** 离线窃取仅得密文无法解；**m2b** 仅凭同用户可读的 `device.key` + vault 文件即可离线解出全部明文（单因子）。
+  - **plain（显式明文，最低安全）**：不加密、无 KDF/钥匙串，条目直接落盘（0600）；仅用于明确接受风险的场景。
 - **同一容器格式（`'S'`）、同一条 AEAD/条目路径**（减少体积与代码面）。
 - **协议加固（✅ 去 env 信任已落地；OS peer-cred IPC 未落地）**：不再信任可伪造的 env / argv；父进程身份由 OS 提供。
 - **应用层完整性（✅ 已落地）**：key1 签名清单（尽力覆盖"仅替换文件"，不承诺防替换主程序）。
@@ -348,7 +349,7 @@ vault = header{magic,ver,vaultId,kdf,salt,alg} + entries(AEAD_K) + trailer(HMAC_
 
 ## 11. 实施路线（已执行状态）
 
-1. **F1 收敛格式与模式（✅ 已落地）**：容器统一为 crypto `'C'` / slots `'S'`（m1 / m2a / m2b）；最小 header + trailer MAC；旧模式**移除**（非读兼容）。
+1. **F1 收敛格式与模式（✅ 已落地）**：容器统一为 crypto `'C'` / slots `'S'`（m1 / m2a / m2b），并新增显式明文 `'P'`（plain，opt-in）；最小 header + trailer MAC（plain 无 MAC）；旧模式**移除**（非读兼容）。
 2. **F2 解锁/恢复（✅ 已落地）**：口令槽 + 设备槽 + 高熵恢复槽；KDF 参数上下限；原子写 + `.bak`。（"重新生成恢复码"未实现。）
 3. **F3 进程协议加固（✅ 部分）**：**去 `ARCHOERA_VAULT_PARENT_OK` env 信任**已落地（OS 提供 pid + exe 路径）；**socketpair/OS peer-cred 与二进制帧 IPC 未落地**。
 4. **F4 沙箱 + 自保护（✅ 部分）**：Linux（`DUMPABLE=0`/`RLIMIT_CORE=0`/`PDEATHSIG` + seccomp-BPF denylist）、Windows（`SetProcessMitigationPolicy` ACG/CIG 等）、macOS（仅 `RLIMIT_CORE=0`）；**namespaces / Job Object / seatbelt 未落地**。

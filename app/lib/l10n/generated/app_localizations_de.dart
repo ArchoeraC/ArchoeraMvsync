@@ -3301,6 +3301,24 @@ class AppLocalizationsDe extends AppLocalizations {
       'FILK (Dateischlüssel)-Verfahren: Der Hauptschlüssel wird in secret.key (0600, atomares Schreiben) abgelegt — die klassische serverseitige Verschlüsselungsform. Nur ohne OS-Schlüsselbund (headless/Docker) verwenden.';
 
   @override
+  String get settingsSchemePlainTitle => 'PLAIN — Klartext';
+
+  @override
+  String get settingsSchemePlainBadge => 'Unverschlüsselt';
+
+  @override
+  String get settingsSchemePlainDesc =>
+      'Anmeldedaten werden ohne Verschlüsselung und ohne Schlüsselbund im Klartext in credentials.vault gespeichert; wer oder was das Datenverzeichnis lesen kann, kann auch die Anmeldungen lesen. Nur verwenden, wenn Sie dieses Risiko ausdrücklich akzeptieren.';
+
+  @override
+  String get settingsSchemePlainModeDesc =>
+      'PLAIN (Klartext): Einträge werden ohne Hauptschlüssel, KDF oder Schlüsselbund direkt auf die Festplatte geschrieben. Geringste Sicherheit — ein Leck legt alle Anmeldedaten offen.';
+
+  @override
+  String get settingsSchemeSwitchToPlainWarning =>
+      'PLAIN ist eine ausdrückliche Herabstufung: Nach dem Wechsel werden alle Anmeldedaten im Klartext gespeichert und sind für jeden lesbar, der auf das Datenverzeichnis zugreifen kann. Bestätigen Sie, dass Sie dieses Risiko akzeptieren.';
+
+  @override
   String get settingsSchemeVaultTitle => 'Vault';
 
   @override

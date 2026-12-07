@@ -211,7 +211,7 @@ class StreamingStore {
     try {
       if (!VaultProcess.available) return;
       if (!await VaultProcess.isInitialized(_dir())) {
-        // 惰性初始化**仅限免密方案**（crypto / file）；m1/m2a/m2b 需要用户因子，
+        // 惰性初始化**仅限免密方案**（crypto / file / plain）；m1/m2a/m2b 需要用户因子，
         // 库缺失时**不静默降级为单因子 crypto**（安全降级 + pref/容器不一致），
         // 交给 UI 初始化门显式选择。
         if (!VaultProcess.isPasswordlessScheme(defaultScheme)) {
@@ -220,6 +220,8 @@ class StreamingStore {
         }
         if (defaultScheme == 'file') {
           await VaultProcess.initFile(_dir());
+        } else if (defaultScheme == 'plain') {
+          await VaultProcess.initPlain(_dir());
         } else {
           await VaultProcess.initCrypto(_dir());
         }
@@ -537,6 +539,8 @@ class StreamingStore {
         if (!VaultProcess.isPasswordlessScheme(defaultScheme)) return false;
         if (defaultScheme == 'file') {
           await VaultProcess.initFile(_dir());
+        } else if (defaultScheme == 'plain') {
+          await VaultProcess.initPlain(_dir());
         } else {
           await VaultProcess.initCrypto(_dir());
         }

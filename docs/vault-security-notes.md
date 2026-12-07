@@ -131,8 +131,13 @@ KDF 参数有**上限与下限**（[VaultLimits.ValidateKdf]：`m∈[8192 KiB, 2
   并断言 `minos` 与 `Security.framework` 链接；**仅编译期覆盖，运行期须真机**。
 - 历史上存在测试专用明文存储开关 `ARCHOERA_VAULT_INSECURE_FILE_STORE`（C# `InsecureFileStore`）——
   **已于 SEC-19（2026-10-12）删除**。`test.sh` 与 CI 的 headless 后端改用**生产 `FileStore`**
-  （`ARCHOERA_VAULT_BACKEND=file`，文件密钥模式），不再有任何明文存储代码路径；`VAULT_TESTING`
+  （`ARCHOERA_VAULT_BACKEND=file`，文件密钥模式），不再有测试专用明文后门；`VAULT_TESTING`
   仅保留用于构建标记。
+- **2026-12 起新增显式明文模式 `'P'`（plain，opt-in）**：设置页第 4 张方案卡、切换前
+  强警告、切换后须冷重启。它不是测试后门（生产二进制可用、不依赖 `VAULT_TESTING`），
+  但语义就是**凭据以明文写入 `credentials.vault`（0600）**：任何能读数据目录的人/进程
+  都能直接读到登录凭据，且 `.bak` 同为明文。默认仍是 `crypto`；上一条「无明文路径」
+  仅指测试构建与隐式降级，不适用于用户显式选择的 plain。
 - 测试产物 `archoera-vault-test` **绝不进入发布产物**（bundle / 安装包 / release artifact 均不含，打包流程无引用）。
 
 ## 构建标记校验（防「误用测试 / 构建」混入）

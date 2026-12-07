@@ -47,8 +47,9 @@ DATA_PKG="$(mktemp -d)"   # 打包布局（父进程绑定）
 DATA_KDF="$(mktemp -d)"   # slots m1：用户可选 KDF 强度 + set-kdf 重键
 DATA_KDF2A="$(mktemp -d)" # slots m2a：KDF 强度 + 重键
 DATA_KDFCR="$(mktemp -d)" # crypto：set-kdf 应不支持
+DATA_PLAIN="$(mktemp -d)" # plain：显式明文模式
 trap 'rm -rf "$DATA" "$DATA_FILE" "$DATA_M1" "$DATA_M2A" "$DATA_M2B" "$DATA_PKG" \
-  "$DATA_KDF" "$DATA_KDF2A" "$DATA_KDFCR"' EXIT
+  "$DATA_KDF" "$DATA_KDF2A" "$DATA_KDFCR" "$DATA_PLAIN"' EXIT
 
 PASS="S3cr3t-P@ssword-酷狗"
 B64=$(printf '%s' "$PASS" | base64 -w0)
@@ -1567,5 +1568,57 @@ print("  ✓ 16b 无丢失更新：重键头部（%d/%d/%d）与并发写入的�
 PY
 rm -rf "$DATA_CONC"
 pass "并发语义：兼容并发（阻塞式跨进程写锁）——无丢失更新、崩溃自动释放、不引入轮询"
+
+# ════════════════════════════════════════════════════════════════════
+# 17. plain（'P'）：显式明文模式 —— init / status / 3 字段 serve / 磁盘明文 / destroy
+# ════════════════════════════════════════════════════════════════════
+OUT=$(run init-plain "$DATA_PLAIN")
+case "$OUT" in
+  ok\ *) [ -n "${OUT#ok }" ] || fail "init-plain 应返回非空锚点";;
+  *) fail "init-plain 失败: $OUT";;
+esac
+[ -f "$DATA_PLAIN/credentials.vault" ] || fail "init-plain 应生成 credentials.vault"
+[ ! -e "$DATA_PLAIN/secret.key" ] || fail "plain 不应生成 secret.key"
+[ ! -e "$DATA_PLAIN/device.key" ] || fail "plain 不应生成 device.key"
+python3 - "$DATA_PLAIN/credentials.vault" <<'PY' || fail "plain 文件头校验失败"
+import sys
+d = open(sys.argv[1], 'rb').read()
+assert d[:4] == b'AVLT', "magic 不符"
+assert d[4] == ord('P'), "应为 'P'（plain），got %d" % d[4]
+print("ok")
+PY
+run status "$DATA_PLAIN" | grep -q '"mode":"plain"' || fail "plain status 应为 mode=plain"
+[ "$(stat -c %a "$DATA_PLAIN/credentials.vault")" = "600" ] || fail "plain vault 权限应为 0600"
+pass "init-plain：'P' 文件头 + status mode=plain + 0600 + 无 secret.key/device.key"
+
+PLAIN_SECRET="plain-secret-明文-$(date +%s)"
+PLAIN_UID="kugou:session"
+python3 - "$VAULT" "$DATA_PLAIN" "$PLAIN_UID" "$PLAIN_SECRET" <<'PY' || fail "plain serve 链路失败"
+import base64, hashlib, hmac, os, subprocess, sys
+vault, data, uid, secret = sys.argv[1:5]
+p = subprocess.Popen([vault, "serve", data], stdin=subprocess.PIPE,
+                     stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+def cmd(line, payload=None):
+    data = line + "\n" + (payload + "\n" if payload else "")
+    p.stdin.write(data.encode()); p.stdin.flush()
+    return p.stdout.readline().decode().rstrip("\n")
+h, c = os.urandom(32), os.urandom(16)
+resp = cmd("handshake %s %s" % (base64.b64encode(h).decode(), base64.b64encode(c).decode()))
+assert resp.startswith("ok handshake"), "握手异常: %r" % resp
+assert base64.b64decode(resp.split(" ")[3]) == hmac.new(h, c, hashlib.sha256).digest()
+payload = base64.b64encode(secret.encode()).decode()
+assert cmd("set %s" % uid, payload) == "ok", "set 失败"
+got = cmd("get %s" % uid)
+assert got.startswith("ok ") and base64.b64decode(got.split(" ", 1)[1]).decode() == secret, "get 不一致: %r" % got
+assert cmd("quit") == "ok"
+p.wait(timeout=5)
+print("ok")
+PY
+grep -aq "$PLAIN_SECRET" "$DATA_PLAIN/credentials.vault" || fail "plain vault 应包含明文（显式降级语义）"
+pass "plain serve 全链路（3 字段握手 + set/get/quit）+ 磁盘可直接读到明文"
+
+run destroy "$DATA_PLAIN" >/dev/null || true
+[ ! -e "$DATA_PLAIN/credentials.vault" ] || fail "destroy 后 plain vault 应删除"
+pass "plain destroy：vault 文件已删除"
 
 echo "全部通过 ✔"

@@ -5800,6 +5800,36 @@ abstract class AppLocalizations {
   /// **'FILK（文件密钥）方案：主密钥落盘 secret.key（0600 原子写），经典的服务端加密形态；仅在无 OS 钥匙串的 headless/Docker 环境使用。'**
   String get settingsSchemeFileModeDesc;
 
+  /// No description provided for @settingsSchemePlainTitle.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'PLAIN — 明文'**
+  String get settingsSchemePlainTitle;
+
+  /// No description provided for @settingsSchemePlainBadge.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'不加密'**
+  String get settingsSchemePlainBadge;
+
+  /// No description provided for @settingsSchemePlainDesc.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'凭据以明文写入 credentials.vault，不加密、不使用钥匙串；任何能读取数据目录的人或程序都能直接看到登录凭据。仅在你明确接受该风险时使用。'**
+  String get settingsSchemePlainDesc;
+
+  /// No description provided for @settingsSchemePlainModeDesc.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'PLAIN（明文）：条目直接落盘，无主密钥、无 KDF、无钥匙串；安全性最低，泄露即全部凭据暴露。'**
+  String get settingsSchemePlainModeDesc;
+
+  /// No description provided for @settingsSchemeSwitchToPlainWarning.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'PLAIN 是显式降级：切换后所有登录凭据将以明文保存，任何能读取数据目录的人或程序都能看到。请确认你接受该风险。'**
+  String get settingsSchemeSwitchToPlainWarning;
+
   /// No description provided for @settingsSchemeVaultTitle.
   ///
   /// In zh_CN, this message translates to:

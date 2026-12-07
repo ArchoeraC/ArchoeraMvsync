@@ -3322,6 +3322,24 @@ class AppLocalizationsEs extends AppLocalizations {
       'Modo FILK (clave de archivo): la clave maestra se guarda en secret.key (0600, escritura atómica) — la forma clásica de cifrado del lado del servidor. Usar solo sin llavero del sistema (headless/Docker).';
 
   @override
+  String get settingsSchemePlainTitle => 'PLAIN — texto plano';
+
+  @override
+  String get settingsSchemePlainBadge => 'Sin cifrar';
+
+  @override
+  String get settingsSchemePlainDesc =>
+      'Las credenciales se guardan en texto plano en credentials.vault, sin cifrado ni llavero; cualquier persona o proceso que pueda leer el directorio de datos podrá ver tus inicios de sesión. Úsalo solo si aceptas explícitamente este riesgo.';
+
+  @override
+  String get settingsSchemePlainModeDesc =>
+      'PLAIN (texto plano): las entradas se escriben directamente en disco sin clave maestra, KDF ni llavero. Seguridad mínima: una filtración expone todas las credenciales.';
+
+  @override
+  String get settingsSchemeSwitchToPlainWarning =>
+      'PLAIN es una degradación explícita: tras el cambio, todas las credenciales de inicio de sesión se guardarán en texto plano y serán legibles por cualquiera que acceda al directorio de datos. Confirma que aceptas este riesgo.';
+
+  @override
   String get settingsSchemeVaultTitle => 'Vault';
 
   @override

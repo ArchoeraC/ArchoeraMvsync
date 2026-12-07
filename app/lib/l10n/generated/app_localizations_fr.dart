@@ -3327,6 +3327,24 @@ class AppLocalizationsFr extends AppLocalizations {
       'Mode FILK (clé fichier) : la clé maîtresse est stockée dans secret.key (0600, écriture atomique) — la forme classique de chiffrement côté serveur. À utiliser uniquement sans trousseau OS (headless/Docker).';
 
   @override
+  String get settingsSchemePlainTitle => 'PLAIN — texte clair';
+
+  @override
+  String get settingsSchemePlainBadge => 'Non chiffré';
+
+  @override
+  String get settingsSchemePlainDesc =>
+      'Les identifiants sont écrits en clair dans credentials.vault, sans chiffrement ni trousseau ; toute personne ou tout processus pouvant lire le dossier de données peut voir vos connexions. À n\'utiliser que si vous acceptez explicitement ce risque.';
+
+  @override
+  String get settingsSchemePlainModeDesc =>
+      'PLAIN (texte clair) : les entrées sont écrites directement sur disque, sans clé maître, KDF ni trousseau. Sécurité minimale — une fuite expose tous les identifiants.';
+
+  @override
+  String get settingsSchemeSwitchToPlainWarning =>
+      'PLAIN est une dégradation explicite : après le changement, tous les identifiants de connexion seront stockés en clair et lisibles par quiconque accède au dossier de données. Confirmez que vous acceptez ce risque.';
+
+  @override
   String get settingsSchemeVaultTitle => 'Vault';
 
   @override

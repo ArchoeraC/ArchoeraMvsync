@@ -3127,6 +3127,24 @@ class AppLocalizationsZh extends AppLocalizations {
       'FILK（文件密钥）方案：主密钥落盘 secret.key（0600 原子写），经典的服务端加密形态；仅在无 OS 钥匙串的 headless/Docker 环境使用。';
 
   @override
+  String get settingsSchemePlainTitle => 'PLAIN — 明文';
+
+  @override
+  String get settingsSchemePlainBadge => '不加密';
+
+  @override
+  String get settingsSchemePlainDesc =>
+      '凭据以明文写入 credentials.vault，不加密、不使用钥匙串；任何能读取数据目录的人或程序都能直接看到登录凭据。仅在你明确接受该风险时使用。';
+
+  @override
+  String get settingsSchemePlainModeDesc =>
+      'PLAIN（明文）：条目直接落盘，无主密钥、无 KDF、无钥匙串；安全性最低，泄露即全部凭据暴露。';
+
+  @override
+  String get settingsSchemeSwitchToPlainWarning =>
+      'PLAIN 是显式降级：切换后所有登录凭据将以明文保存，任何能读取数据目录的人或程序都能看到。请确认你接受该风险。';
+
+  @override
   String get settingsSchemeVaultTitle => 'Vault';
 
   @override
@@ -9477,6 +9495,24 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
       'FILK（文件密钥）方案：主密钥落盘 secret.key（0600 原子写），经典的服务端加密形态；仅在无 OS 钥匙串的 headless/Docker 环境使用。';
 
   @override
+  String get settingsSchemePlainTitle => 'PLAIN — 明文';
+
+  @override
+  String get settingsSchemePlainBadge => '不加密';
+
+  @override
+  String get settingsSchemePlainDesc =>
+      '凭据以明文写入 credentials.vault，不加密、不使用钥匙串；任何能读取数据目录的人或程序都能直接看到登录凭据。仅在你明确接受该风险时使用。';
+
+  @override
+  String get settingsSchemePlainModeDesc =>
+      'PLAIN（明文）：条目直接落盘，无主密钥、无 KDF、无钥匙串；安全性最低，泄露即全部凭据暴露。';
+
+  @override
+  String get settingsSchemeSwitchToPlainWarning =>
+      'PLAIN 是显式降级：切换后所有登录凭据将以明文保存，任何能读取数据目录的人或程序都能看到。请确认你接受该风险。';
+
+  @override
   String get settingsSchemeVaultTitle => 'Vault';
 
   @override
@@ -15825,6 +15861,24 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   @override
   String get settingsSchemeFileModeDesc =>
       'FILK（檔案金鑰）方案：主金鑰落盤 secret.key（0600 原子寫入），經典的服務端加密形態；僅在無 OS 鑰匙圈的 headless/Docker 環境使用。';
+
+  @override
+  String get settingsSchemePlainTitle => 'PLAIN — 明文';
+
+  @override
+  String get settingsSchemePlainBadge => '不加密';
+
+  @override
+  String get settingsSchemePlainDesc =>
+      '憑證以明文寫入 credentials.vault，不加密、不使用鑰匙圈；任何能讀取資料目錄的人或程式都能直接看到登入憑證。僅在你明確接受此風險時使用。';
+
+  @override
+  String get settingsSchemePlainModeDesc =>
+      'PLAIN（明文）：條目直接落盤，無主密鑰、無 KDF、無鑰匙圈；安全性最低，洩露即全部憑證暴露。';
+
+  @override
+  String get settingsSchemeSwitchToPlainWarning =>
+      'PLAIN 是顯式降級：切換後所有登入憑證將以明文保存，任何能讀取資料目錄的人或程式都能看到。請確認你接受此風險。';
 
   @override
   String get settingsSchemeVaultTitle => 'Vault';

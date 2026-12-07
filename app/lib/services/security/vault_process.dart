@@ -161,7 +161,7 @@ class VaultProcess {
   /// 又会造成「pref 说 m2a、容器是 crypto」的不一致。此类方案交给 UI 的初始化/解锁门
   /// 提示用户显式选择并设置因子。
   static bool isPasswordlessScheme(String scheme) =>
-      scheme == 'crypto' || scheme == 'file';
+      scheme == 'crypto' || scheme == 'file' || scheme == 'plain';
 
   /// 初始化后**自验证**：用刚设置的口令（m2b/crypto 传 null=免密）真实走一次解锁握手。
   ///
@@ -221,6 +221,16 @@ class VaultProcess {
         // 锚点保存失败不阻断初始化（后续会话将重新补建）
       }
     }
+    return payload;
+  }
+
+  /// 初始化 vault（'P' 明文模式，显式降级）：条目直接以明文写入
+  /// `credentials.vault`，不创建/读取任何密钥，不使用 OS 钥匙串、device.key
+  /// 或口令。仅由用户在设置页显式选择；调用方必须展示强警告。
+  /// 返回并保存会话锚点 T（`vault.auth`）。
+  static Future<String> initPlain(String dataDir) async {
+    final payload = await _spawnCapture(['init-plain', dataDir]);
+    await _saveAnchor(dataDir, payload);
     return payload;
   }
 
