@@ -86,6 +86,31 @@ static void first_frame_cb(MyApplication* self, FlView* view) {
   }
 }
 
+// 缩放因子变化后强制一次重新分配（GTK3 + Flutter 3.50.x 的兜底）。
+//
+// ⚠ ARCHOERA-TEMP：**临时修复，不是长期方案**。上游 flutter#197763 进入我们
+// 使用的 Flutter stable 后应删除本函数与对应的 g_signal_connect，改为直接依赖
+// 引擎实现（grep `ARCHOERA-TEMP` 可定位所有待清理点）。
+// 触发条件与边界见 docs/troubleshooting.md §11.2；它只修「内容尺寸不匹配」，
+// 不会让应用在分数缩放（1.2x / 1.25x）下真正按比例渲染（那需要 GTK4 / 引擎侧
+// 支持分数缩放，本仓库无法提供）。
+//
+// Flutter 3.50.x 的 Linux 子表面渲染器只在 `size_allocate` 里按当前缩放因子
+// 重建 EGL 缓冲；当缩放因子变化而分配尺寸不变时不会走到那条路径，画面会停在
+// 旧缩放 —— 表现为内容只占窗口一部分、其余露出背景色（flutter#196476）。
+//
+// 上游已修复（flutter#197763，2026-12-03 合入 master，尚未进入 stable）：子表面
+// 监听 GTK 的 `scale-factor` 通知并按新缩放重建。升级引擎前，这里在同一个通知上
+// 触发一次重新分配：GTK 对 `alloc_needed` 的 widget 会重走 `size_allocate`（即使
+// 分配尺寸没变，见 gtk_widget_size_allocate 的 `alloc_needed` 判据），从而让 EGL
+// 缓冲按新 scale 重建。对已修复的引擎，此调用只是多一次无害的分配。
+static void view_scale_factor_changed_cb(GObject* object, GParamSpec* pspec,
+                                         gpointer user_data) {
+  (void)object;
+  (void)pspec;
+  gtk_widget_queue_resize(GTK_WIDGET(user_data));
+}
+
 // Implements GApplication::activate.
 static void my_application_activate(GApplication* application) {
   MyApplication* self = MY_APPLICATION(application);
@@ -176,6 +201,11 @@ static void my_application_activate(GApplication* application) {
   // Requires the view to be realized so we can start rendering.
   g_signal_connect_swapped(view, "first-frame", G_CALLBACK(first_frame_cb),
                            self);
+  // ARCHOERA-TEMP：缩放因子变化（换屏 / 桌面缩放调整）后强制重新分配，
+  // 临时兜底 Flutter 3.50.x 的子表面缩放问题；上游 flutter#197763 进入 stable
+  // 后删除本连接与上面的回调（grep `ARCHOERA-TEMP`）。
+  g_signal_connect(view, "notify::scale-factor",
+                   G_CALLBACK(view_scale_factor_changed_cb), view);
   gtk_widget_realize(GTK_WIDGET(view));
 
   fl_register_plugins(FL_PLUGIN_REGISTRY(view));

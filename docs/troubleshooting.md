@@ -476,17 +476,30 @@ SSL_CERT_DIR=/path/to/certs            # 目录列表，`:` 分隔
 
 > 这不是「放弃 Wayland」：默认仍是原生 Wayland，只有显式打开该开关或传参才切到 X11。
 
-### 11.2 Linux：分数缩放下应用内仍是 1.0x
+### 11.2 Linux：分数缩放（1.25x / 1.2x）为什么应用内仍是 1.0x
 
-GTK3 只支持**整数**缩放，Flutter Linux 嵌入层按 `gtk_widget_get_scale_factor()` 取 DPR，
-所以桌面设 1.25x / 1.2x 时应用内仍是 1.0x（内容偏小、边缘可能出现未填充区域）。
-确认方式：启动日志里的 `[startup] 渲染尺寸：DPR=… 物理=… 逻辑=…`。
+**结论：GTK3 只支持整数缩放，这是上游工具链的限制，应用侧无法真正"跟随 1.2x"。**
+本仓库能做的只有两件事：让"内容尺寸不匹配"的边框缺陷不再出现（见下），以及把现象讲清楚。
 
-这是 GTK3 + Flutter 嵌入层的上游限制，本仓库无法直接改引擎：
+**依据（可自行复核）**
 
-- 想内容大小与桌面一致：桌面缩放改 **1x 或 2x**（整数）；
-- 想保持 1.2x 桌面又让应用清晰：`GDK_SCALE=2` 会按 2x 渲染（内容明显变大，需配合桌面缩放使用）；
-- 已跟踪：原生 Wayland 渲染路径的问题见 #235 / #306。
+- GTK3 没有分数缩放：`GDK_SCALE` 只接受整数（GDK3 X11 后端用 `atol()` 解析，`1.2` 会退化成 `1`），`GDK_DPI_SCALE` 只影响文字；Wayland 下 GTK3 也没有 `wp_fractional_scale_v1`。GTK4 从 4.14 起才在 Wayland 支持分数缩放。
+- Flutter Linux 嵌入层按 `gtk_widget_get_scale_factor()` / `gdk_monitor_get_scale_factor()` 取 DPR（整数），拿不到 1.2 —— 所以 Dart 侧也无法补偿成真实的 1.2 光栅。
+- 合成器侧对"不支持分数缩放"的客户端只有两种做法：按 1x 渲染再放大（模糊但尺寸正确），或按整数倍（如 2x）渲染再降采样（清晰但开销大）。X11/XWayland 下由桌面设置决定（KDE："由系统缩放" = 1x 放大；"应用自行缩放" = 应用必须自己按比例渲染，GTK3 做不到 → 显得小）。
+- 确认当前实际值：启动日志 `[startup] 渲染尺寸：DPR=… 物理=… 逻辑=…`。
+
+**已经修掉的部分：边框 / 内容只占窗口一角（临时兜底）**
+
+Flutter 3.50.x 的 Linux 子表面渲染器只在 `size_allocate` 时按当前缩放因子重建 EGL 缓冲，缩放因子变化而分配尺寸不变时画面会停在旧缩放，表现为内容缩小、四周露出背景（上游 [flutter#196476](https://github.com/flutter/flutter/issues/196476)）。
+上游修复 [flutter#197763](https://github.com/flutter/flutter/pull/197763) 于 2026-12-03 合入 master，但 **3.50.1 / 3.50.2 都不包含**。
+
+> **⚠ 临时修复（`ARCHOERA-TEMP`）**：本仓库在 runner 里加了兜底（缩放因子变化后强制一次重新分配），代码与调用点均带 `ARCHOERA-TEMP` 标记。**上游修复进入我们使用的 Flutter stable 后必须删除**（`grep ARCHOERA-TEMP app/linux/runner` 可定位）。它只解决「内容尺寸不匹配」，**不宣称**能让应用在 1.2x / 1.25x 下按比例渲染。
+
+**用户侧可选做法**
+
+- 想要尺寸与桌面一致：桌面缩放用 **整数**（1x / 2x）；或让合成器负责放大（模糊但正确）。
+- 想看清晰内容：`GDK_SCALE=2` 会按 2x 渲染（内容明显变大，需配合桌面缩放使用）。X11 下它等价于整体 UI 2x，不会给你 1.2x。
+- 已跟踪：[#308](https://github.com/ArchoeraC/ArchoeraMvsync/issues/308)（分数缩放）、[#235](https://github.com/ArchoeraC/ArchoeraMvsync/issues/235)（Wayland 卡顿）、[#306](https://github.com/ArchoeraC/ArchoeraMvsync/issues/306)（启动卡死）。
 
 ---
 

@@ -27,6 +27,11 @@ environment:
   # 全平台统一 Flutter 3.50.1 / Dart 3.14.0（本地与 CI 固定该版本；Nix 源构建用
   # nixpkgs 的 `flutter`，其 stable 已到 3.50.1）。**3.47（Dart 3.13）兼容已删除**，
   # 不再向下兼容——降版本需同时改这里、CI 的 flutter-version 与 flake.lock。
+  #
+  # 升版本时顺手执行：grep -rn ARCHOERA-TEMP app/linux app/lib
+  #   → 目前有一处 Linux 缩放兜底（临时修复 Flutter 3.50.x 子表面缩放，
+  #     上游 flutter#197763）。新版本包含该修复后删除对应代码与注释，
+  #     详见 docs/troubleshooting.md §11.2。
   sdk: ^3.14.0
   flutter: ">=3.50.0"
 
