@@ -12,22 +12,17 @@ extension _TrackListDialogActions on _TrackListDialogState {
     setState(() => _resolving = true);
     try {
       // 分P选择 / 身份补齐（注册表默认原样返回；B 站多P在这里弹窗）。
-      final prepared = await sourcePlatform(track.source)
-          .preparePlay(context, ref, track);
-      if (!mounted || prepared == null) return;
-      track = prepared;
-      final String? url = await sourcePlatform(track.source)
-          .resolvePlayUrl(ref, track, quality: 'hq');
+      final result = await resolveTrackPlay(context, ref, track, prepare: true);
       if (!mounted) return;
-      if (url == null || url.isEmpty) {
-        _toast(context.l10n.trackListNoPlayableSource);
-        return;
+      switch (result) {
+        case TrackPlayNoSource():
+          _toast(context.l10n.trackListNoPlayableSource);
+        case TrackPlayFailed(:final error):
+          _toast(context.l10n.trackListPlaySourceFailed(msg: '$error'));
+        case TrackPlayReady():
+        case TrackPlayCancelled():
+          break;
       }
-      await ref
-          .read(playbackProvider.notifier)
-          .playNow(track, resolvedUrl: url);
-    } catch (e) {
-      if (mounted) _toast(context.l10n.trackListPlaySourceFailed(msg: '$e'));
     } finally {
       if (mounted) setState(() => _resolving = false);
     }
@@ -68,12 +63,12 @@ extension _TrackListDialogActions on _TrackListDialogState {
             .read(userPlaylistsProvider)
             .view(widget.playlistSource)
             .isOwned(listId);
-    showTrackContextMenu(
+    showTrackMenu(
       context,
       ref: ref,
       track: track,
       position: global,
-      onPlay: () => _playTrack(track),
+      onPlay: _playTrack,
       extra: canRemove
           ? [
               SContextMenuItem(

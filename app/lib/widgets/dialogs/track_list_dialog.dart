@@ -9,7 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../services/netease/netease_api.dart';
 import '../../services/netease/track.dart';
 import '../../services/playback/playback_notifier.dart';
-import '../../services/source/source_platform.dart';
+import '../../services/playback/track_play.dart';
 import '../../services/source/media_request_headers.dart';
 import '../../stores/daily_shelf_provider.dart';
 import '../../stores/providers.dart';

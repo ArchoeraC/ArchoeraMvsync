@@ -4,48 +4,48 @@
 
 part of '../album_detail_page.dart';
 
-extension _StreamingAlbumDetailPageView on _StreamingAlbumDetailPageState {
-  Widget _buildAlbumDetailPage(BuildContext context) {
-    final l10n = context.l10n;
-    final scheme = Theme.of(context).colorScheme;
-    final playback = ref.watch(
-      playbackProvider.select((s) => (trackId: s.trackId, playing: s.playing)),
-    );
-    final albums = ref.watch(streamingProvider.select((s) => s.albums));
-    final meta = albums.where((a) => a.id == widget.id).firstOrNull;
-    final songs = _songs;
-    final notifier = ref.read(playbackProvider.notifier);
+/// 专辑页声明：拉歌曲 + 头部元信息 + 歌曲列表主体。
+mixin _AlbumDetailView
+    on
+        ConsumerState<StreamingAlbumDetailPage>,
+        StreamingDetailStateMixin<StreamingAlbumDetailPage, List<Track>> {
+  @override
+  Future<List<Track>> loadDetailData(StreamingClient client) =>
+      client.getAlbumSongs(widget.id);
 
-    return DetailScaffold(
-      header: DetailHeader(
-        cover: meta?.cover,
-        title: meta?.name ?? '',
-        subtitle: [
-          if (meta?.artist?.isNotEmpty == true) meta!.artist!,
-          if (songs != null) l10n.streamingAlbumSongs(count: songs.length),
-        ].join(' · '),
-        onPlayAll: songs == null || songs.isEmpty
-            ? null
-            : () => notifier.playQueue(songs),
-      ),
-      body: DetailBody(
-        loading: _loading,
-        error: _error,
-        l10n: l10n,
-        scheme: scheme,
-        onRetry: _load,
-        child: songs == null
-            ? const SizedBox.shrink()
-            : SongList(
-                key: PageStorageKey('page.streaming.album.${widget.id}'),
-                items: songs,
-                playingId: playback.trackId,
-                isPlaying: playback.playing,
-                showAlbum: true,
-                onPlay: (t) => _playSongFromList(songs, t),
-                onContextMenu: (t, pos) => _showSongMenu(songs, t, pos),
-              ),
-      ),
+  @override
+  List<Track>? get detailSongs => detailData;
+
+  @override
+  StreamingDetailHeading get detailHeading {
+    final meta = ref
+        .watch(streamingProvider.select((s) => s.albums))
+        .where((a) => a.id == widget.id)
+        .firstOrNull;
+    final songs = detailSongs;
+    return StreamingDetailHeading(
+      title: meta?.name ?? '',
+      cover: meta?.cover,
+      subtitle: [
+        if (meta?.artist?.isNotEmpty == true) meta!.artist!,
+        if (songs != null)
+          context.l10n.streamingAlbumSongs(count: songs.length),
+      ].join(' · '),
+    );
+  }
+
+  @override
+  Widget buildDetailBody(
+    BuildContext context,
+    List<Track> songs, {
+    required String? playingId,
+    required bool isPlaying,
+  }) {
+    return detailSongList(
+      songs,
+      key: PageStorageKey('page.streaming.album.${widget.id}'),
+      playingId: playingId,
+      isPlaying: isPlaying,
     );
   }
 }

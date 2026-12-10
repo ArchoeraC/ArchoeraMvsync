@@ -18,84 +18,99 @@ extension _StreamingPageView on _StreamingPageState {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // ── 顶栏 ─────────────────────────────────────────────
-        // 对齐其他页面顶栏（24 左侧 / 20 顶部），避免标题相对偏上偏左
-        Padding(
-          padding: const EdgeInsets.fromLTRB(24, 20, 24, 10),
-          child: Row(
-            children: [
-              Expanded(
-                child: Row(
-                  children: [
-                    Text(
-                      l10n.sidebarStreaming,
-                      style: TextStyle(
-                        fontSize: 26,
-                        fontWeight: FontWeight.w700,
-                        color: scheme.onSurface,
-                      ),
-                    ),
-                    if (state.activeServer != null) ...[
-                      const SizedBox(width: 12),
-                      StreamingCountLabel(
-                        index: _tab.index,
-                        state: state,
-                        l10n: l10n,
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-              if (state.activeServer != null) ...[
-                StreamingStatusDot(state: state, scheme: scheme),
-                const SizedBox(width: 10),
-                StreamingServerDropdown(state: state),
-                const SizedBox(width: 8),
-                SButton(
-                  label: '',
-                  icon: EtaIcons.refresh,
-                  variant: SButtonVariant.secondary,
-                  size: SButtonSize.medium,
-                  circle: true,
-                  loading: state.loading,
-                  onPressed: (state.connected && !state.loading)
-                      ? _refreshCurrent
-                      : null,
-                ),
-                const SizedBox(width: 8),
-                SButton(
-                  label: '',
-                  icon: EtaIcons.settingsOutline,
-                  variant: SButtonVariant.secondary,
-                  size: SButtonSize.medium,
-                  circle: true,
-                  onPressed: _openStreamingSettings,
-                ),
-              ],
-            ],
-          ),
-        ),
-        // ── Tab ──────────────────────────────────────────────
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 24),
-          child: TabBar(
-            controller: _tab,
-            // TabAlignment.start 仅对可滚动 TabBar 有效：必须 isScrollable，
-            // 否则指示条偏移与标签不一致（对「歌单」高亮定位错误）。
-            isScrollable: true,
-            tabAlignment: TabAlignment.start,
-            tabs: [
-              Tab(text: l10n.streamingTabsSongs),
-              Tab(text: l10n.streamingTabsAlbums),
-              Tab(text: l10n.streamingTabsArtists),
-              Tab(text: l10n.streamingTabsPlaylists),
-            ],
-          ),
-        ),
+        _buildTopBar(state, l10n, scheme),
+        _buildTabBar(l10n),
         const Divider(height: 1),
         // ── 内容状态机 ────────────────────────────────────────
         Expanded(child: _buildStreamingContent(state, l10n, scheme)),
       ],
+    );
+  }
+
+  /// 顶栏：标题 + 数量统计；右侧状态点 / 服务器下拉 / 刷新 / 设置。
+  Widget _buildTopBar(
+    StreamingState state,
+    AppLocalizations l10n,
+    ColorScheme scheme,
+  ) {
+    // 对齐其他页面顶栏（24 左侧 / 20 顶部），避免标题相对偏上偏左
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(24, 20, 24, 10),
+      child: Row(
+        children: [
+          Expanded(
+            child: Row(
+              children: [
+                Text(
+                  l10n.sidebarStreaming,
+                  style: TextStyle(
+                    fontSize: 26,
+                    fontWeight: FontWeight.w700,
+                    color: scheme.onSurface,
+                  ),
+                ),
+                if (state.activeServer != null) ...[
+                  const SizedBox(width: 12),
+                  StreamingCountLabel(
+                    index: _tab.index,
+                    state: state,
+                    l10n: l10n,
+                  ),
+                ],
+              ],
+            ),
+          ),
+          if (state.activeServer != null) ...[
+            StreamingStatusDot(state: state, scheme: scheme),
+            const SizedBox(width: 10),
+            StreamingServerDropdown(state: state),
+            const SizedBox(width: 8),
+            SButton(
+              label: '',
+              icon: EtaIcons.refresh,
+              variant: SButtonVariant.secondary,
+              size: SButtonSize.medium,
+              circle: true,
+              loading: state.loading,
+              onPressed: (state.connected && !state.loading)
+                  ? _refreshCurrent
+                  : null,
+            ),
+            const SizedBox(width: 8),
+            SButton(
+              label: '',
+              icon: EtaIcons.settingsOutline,
+              variant: SButtonVariant.secondary,
+              size: SButtonSize.medium,
+              circle: true,
+              onPressed: _openStreamingSettings,
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  /// Tab 栏：歌曲 / 专辑 / 歌手 / 歌单。
+  Widget _buildTabBar(AppLocalizations l10n) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 24),
+      child: TabBar(
+        controller: _tab,
+        // TabAlignment.start 仅对可滚动 TabBar 有效：必须 isScrollable，
+        // 否则指示条偏移与标签不一致（对「歌单」高亮定位错误）。
+        isScrollable: true,
+        tabAlignment: TabAlignment.start,
+        tabs: [
+          for (final label in [
+            l10n.streamingTabsSongs,
+            l10n.streamingTabsAlbums,
+            l10n.streamingTabsArtists,
+            l10n.streamingTabsPlaylists,
+          ])
+            Tab(text: label),
+        ],
+      ),
     );
   }
 

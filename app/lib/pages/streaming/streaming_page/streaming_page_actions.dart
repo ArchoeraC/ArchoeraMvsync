@@ -5,6 +5,16 @@
 part of '../streaming_page.dart';
 
 extension _StreamingPageActions on _StreamingPageState {
+  /// Tab 索引 → 流媒体状态层 tab key（与 TabBar / IndexedStack 顺序一致）。
+  static const List<String> _tabKeys = [
+    'songs',
+    'albums',
+    'artists',
+    'playlists',
+  ];
+
+  String get _currentTabKey => _tabKeys[_tab.index];
+
   void _onTabChanged() {
     // 记住 Tab（跨壳内容卸载/重挂载恢复）。
     ref.read(streamingTabIndexProvider.notifier).set(_tab.index);
@@ -14,31 +24,20 @@ extension _StreamingPageActions on _StreamingPageState {
 
   void _fetchCurrent() {
     final n = ref.read(streamingProvider.notifier);
-    switch (_tab.index) {
-      case 0:
-        n.fetchSongs();
-      case 1:
+    switch (_currentTabKey) {
+      case 'albums':
         n.fetchAlbums();
-      case 2:
+      case 'artists':
         n.fetchArtists();
-      default:
+      case 'playlists':
         n.fetchPlaylists();
+      default:
+        n.fetchSongs();
     }
   }
 
-  void _refreshCurrent() {
-    final n = ref.read(streamingProvider.notifier);
-    switch (_tab.index) {
-      case 0:
-        n.refresh(tab: 'songs');
-      case 1:
-        n.refresh(tab: 'albums');
-      case 2:
-        n.refresh(tab: 'artists');
-      default:
-        n.refresh(tab: 'playlists');
-    }
-  }
+  void _refreshCurrent() =>
+      ref.read(streamingProvider.notifier).refresh(tab: _currentTabKey);
 
   void _openStreamingSettings() {
     showSettingsDialog(context, category: SettingsCategory.mediaSource);
