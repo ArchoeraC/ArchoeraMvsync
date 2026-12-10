@@ -8,6 +8,7 @@
 /// 核实身份后才交给 UI。二维码 key 只保存在内存，不落盘。
 library;
 
+import '../core/parse.dart';
 import '../core/request.dart';
 import '../core/types.dart';
 
@@ -51,7 +52,7 @@ Future<BilibiliQrState> bilibiliQrPoll(
     params: {'qrcode_key': key},
   );
   final data = bilibiliData(root);
-  final code = _asInt(data['code']);
+  final code = bilibiliInt(data['code']);
   switch (code) {
     case 86101:
       return BilibiliQrState.waiting;
@@ -92,18 +93,12 @@ Future<BilibiliAccount> bilibiliNav(BilibiliRequest request) async {
     );
   }
   final avatar = bilibiliHttpsUrl(data['face']) ?? '';
-  final vipStatus = _asInt(data['vipStatus']) ?? 0;
-  final vipType = _asInt(data['vip_type']) ?? 0;
+  final vipStatus = bilibiliInt(data['vipStatus']) ?? 0;
+  final vipType = bilibiliInt(data['vip_type']) ?? 0;
   return BilibiliAccount(
     mid: mid,
     nickname: nickname,
     avatarUrl: avatar,
     isVip: vipStatus == 1 || vipType > 0,
   );
-}
-
-int? _asInt(Object? value) {
-  if (value is num) return value.toInt();
-  if (value is String) return int.tryParse(value);
-  return null;
 }

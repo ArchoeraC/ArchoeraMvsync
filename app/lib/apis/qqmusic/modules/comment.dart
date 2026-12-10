@@ -5,16 +5,17 @@
 /// QM 歌曲评论（对齐 comment.ts）。
 library;
 
+import '../core/params.dart';
 import '../core/request.dart';
 import '../core/types.dart';
 
 QmModule qmComment = (params) async {
-  final id = '${params['id'] ?? ''}';
-  if (id.isEmpty) return {'code': 400, 'message': 'id required'};
+  final id = params.text('id');
+  if (id.isEmpty) return qmMissingParam('id required');
   final type = params['type'] == 'new' ? 'new' : 'hot';
-  final page = (((params['page'] as num?)?.toInt() ?? 1)).clamp(1, 1 << 30);
-  final limit = (((params['limit'] as num?)?.toInt() ?? 20)).clamp(1, 1 << 30);
-  final cursor = '${params['cursor'] ?? ''}';
+  final page = params.number('page', 1).clamp(1, 1 << 30);
+  final limit = params.number('limit', 20).clamp(1, 1 << 30);
+  final cursor = params.text('cursor');
 
   final requestParams = <String, dynamic>{
     'BizType': 1,

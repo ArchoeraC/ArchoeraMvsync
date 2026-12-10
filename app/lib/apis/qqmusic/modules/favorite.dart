@@ -34,62 +34,25 @@ import 'dart:io';
 
 import '../core/config.dart';
 import '../core/credential.dart';
+import '../core/params.dart';
 import '../core/request.dart';
+import '../core/song_map.dart';
 import '../core/types.dart';
 
 /// 我喜欢的歌曲特殊目录 id（全账号固定）。
 const int _kLikeDirId = 201;
 
-int _numOf(dynamic v) =>
-    v is num ? v.toInt() : (v != null ? int.tryParse('$v') ?? 0 : 0);
-
-int _firstOf(dynamic list) =>
-    list is List && list.isNotEmpty ? _numOf(list.first) : 0;
-
-/// 把 dirid=201 列表条目归一为与 search/album/artist 相同的歌曲对象结构
-/// （id/mid/name/artists/artist/album/albumMid/duration/mediaMid/pay/size*），
-/// 便于上层统一走 [Track.fromQqMusicSong]。
-Map<String, dynamic> _mapSong(Map<String, dynamic> song) {
-  final singer = song['singer'] as List?;
-  final album = song['album'];
-  final file = song['file'];
-  final albumMap = album is Map ? Map<String, dynamic>.from(album) : const {};
-  final fileMap = file is Map ? Map<String, dynamic>.from(file) : const {};
-  final pay = song['pay'];
-  final payMap = pay is Map ? Map<String, dynamic>.from(pay) : const {};
-  final priceAlbum = (payMap['price_album'] as num?)?.toInt() ?? 0;
-  final payMonth = (payMap['pay_month'] as num?)?.toInt() ?? 0;
-  final albumMid =
-      albumMap['mid'] ?? song['albummid'] ?? song['albumMid'] ?? '';
-  final pictureMid = albumMid.isNotEmpty ? albumMid : (albumMap['pmid'] ?? '');
-  return <String, dynamic>{
-    'id': '${song['id'] ?? ''}',
-    'mid': song['mid'] ?? song['songmid'] ?? '',
-    'name': song['name'] ?? song['title'] ?? '',
-    'artist': qmFormatSingerName(singer),
-    'artists': singer ?? const [],
-    'album': albumMap['name'] ?? albumMap['title'] ?? '',
-    'albumMid': albumMid,
-    'cover': pictureMid.isEmpty
-        ? ''
-        : 'https://y.gtimg.cn/music/photo_new/T002R300x300M000$pictureMid.jpg',
-    'coverOriginal': pictureMid.isEmpty
-        ? ''
-        : 'https://y.gtimg.cn/music/photo_new/T002R800x800M000$pictureMid.jpg',
-    'duration': ((song['interval'] as num?) ?? 0) * 1000,
-    'mediaMid': fileMap['media_mid'] ?? song['strMediaMid'] ?? '',
-    'pay': {
-      'payalbum': payMonth == 0 && priceAlbum > 0 ? 1 : 0,
-      'payplay': (payMap['pay_play'] as num?)?.toInt() ?? 0,
-    },
-    'size128': _numOf(fileMap['size_128mp3']),
-    'size320': _numOf(fileMap['size_320mp3']),
-    'sizeApe': _numOf(fileMap['size_ape']),
-    'sizeFlac': _numOf(fileMap['size_flac']),
-    'sizeOgg': _numOf(fileMap['size_192ogg']),
-    'sizeHiRes': _firstOf(fileMap['size_new']),
-  };
-}
+/// 红心列表来自 fcgi 的「旧字段」形态：`name`/`songmid`/`albummid`/
+/// `strMediaMid` 需要兜底，且响应不提供 `hires_sample`/`hires_bitdepth`。
+const _songConfig = QmSongMapConfig(
+  nameKeys: ['name', 'title'],
+  albumNameKeys: ['name', 'title'],
+  midKeys: ['mid', 'songmid'],
+  albumMidSongKeys: ['albummid', 'albumMid'],
+  mediaMidSongKeys: ['strMediaMid'],
+  withCover: true,
+  withHiResDetail: false,
+);
 
 /// 解析当前登录账号的 enc_host_uin（euin）。
 ///
@@ -156,8 +119,8 @@ Future<Map<String, dynamic>> _listFavorites(QmParams params) async {
       'hasMore': false,
     };
   }
-  final page = ((params['page'] as num?)?.toInt() ?? 1).clamp(1, 1 << 30);
-  final perPage = ((params['num'] as num?)?.toInt() ?? 50).clamp(1, 100);
+  final page = params.number('page', 1).clamp(1, 1 << 30);
+  final perPage = params.number('num', 50).clamp(1, 100);
   final euin = await _resolveEncHostUin();
   final data = await qmRequest<Map<String, dynamic>>(
     'music.srfDissInfo.DissInfo',
@@ -177,7 +140,7 @@ Future<Map<String, dynamic>> _listFavorites(QmParams params) async {
   final songlist = (data['songlist'] as List?) ?? const [];
   final songs = songlist
       .whereType<Map>()
-      .map((m) => _mapSong(Map<String, dynamic>.from(m)))
+      .map((m) => qmMapSong(Map<String, dynamic>.from(m), config: _songConfig))
       .where((s) => (s['mid'] as String).isNotEmpty)
       .toList();
   final totalNum = data['total_song_num'];
@@ -214,7 +177,7 @@ Future<Map<String, dynamic>> _writeFavorite(
       'message': '未登录 QM 账号',
     };
   }
-  final songId = int.tryParse('${params['songId'] ?? ''}') ?? 0;
+  final songId = int.tryParse(params.text('songId')) ?? 0;
   if (songId <= 0) {
     return <String, dynamic>{
       'code': 400,

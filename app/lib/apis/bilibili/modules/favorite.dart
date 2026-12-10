@@ -12,6 +12,7 @@ library;
 
 import 'package:flutter/foundation.dart' show visibleForTesting;
 
+import '../core/parse.dart';
 import '../core/request.dart';
 import '../core/types.dart';
 
@@ -29,10 +30,7 @@ Future<BilibiliTrackPage<BilibiliFavFolder>> bilibiliFavoriteFolders(
 }) async {
   final uid = int.tryParse(mid);
   if (uid == null || uid <= 0 || page < 1) {
-    throw const BilibiliApiException(
-      'Invalid Bilibili favorite target.',
-      kind: BilibiliErrorKind.invalidRequest,
-    );
+    throw bilibiliInvalidRequest('Invalid Bilibili favorite target.');
   }
   final size = pageSize.clamp(1, 50);
   final root = await request.getJson(
@@ -57,10 +55,7 @@ Future<BilibiliTrackPage<BilibiliSearchItem>> bilibiliFavoriteVideos(
 }) async {
   final id = int.tryParse(mediaId);
   if (id == null || id <= 0 || page < 1) {
-    throw const BilibiliApiException(
-      'Invalid Bilibili favorite folder.',
-      kind: BilibiliErrorKind.invalidRequest,
-    );
+    throw bilibiliInvalidRequest('Invalid Bilibili favorite folder.');
   }
   final size = pageSize.clamp(1, 20);
   final root = await request.getJson(
@@ -85,27 +80,23 @@ BilibiliTrackPage<BilibiliFavFolder> parseBilibiliFavoriteFolders(
   required int page,
   int pageSize = 50,
 }) {
-  final raw = data['list'];
-  final rows = raw is List ? raw : const [];
   final items = <BilibiliFavFolder>[];
-  for (final entry in rows) {
-    if (entry is! Map) continue;
-    final row = Map<String, dynamic>.from(entry);
-    final id = _asInt(row['id']);
-    final title = _cleanText(row['title']);
+  for (final row in bilibiliRows(data['list'])) {
+    final id = bilibiliInt(row['id']);
+    final title = bilibiliHtmlText(row['title']);
     if (id == null || id <= 0 || title.isEmpty) continue;
     items.add(
       BilibiliFavFolder(
         id: '$id',
         title: title,
         cover: bilibiliHttpsUrl(row['cover']),
-        count: _asInt(row['media_count']) ?? 0,
+        count: bilibiliInt(row['media_count']) ?? 0,
       ),
     );
   }
   return BilibiliTrackPage(
     items: items,
-    nextCursor: _nextCursor(
+    nextCursor: bilibiliNextPageCursor(
       data,
       page: page,
       pageSize: pageSize,
@@ -120,70 +111,34 @@ BilibiliTrackPage<BilibiliSearchItem> parseBilibiliFavoriteVideos(
   required int page,
   int pageSize = 20,
 }) {
-  final raw = data['medias'];
-  final rows = raw is List ? raw : const [];
   final items = <BilibiliSearchItem>[];
-  for (final entry in rows) {
-    if (entry is! Map) continue;
-    final row = Map<String, dynamic>.from(entry);
+  for (final row in bilibiliRows(data['medias'])) {
     // 资料库里只收视频（type=2）；失效 / 私密条目的 attr 非 0。
-    if ((_asInt(row['type']) ?? 0) != 2) continue;
-    if ((_asInt(row['attr']) ?? 0) != 0) continue;
+    if ((bilibiliInt(row['type']) ?? 0) != 2) continue;
+    if ((bilibiliInt(row['attr']) ?? 0) != 0) continue;
     final bvid = (row['bvid'] ?? row['bv_id'])?.toString() ?? '';
     if (!isBilibiliBvid(bvid)) continue;
-    final title = _cleanText(row['title']);
+    final title = bilibiliHtmlText(row['title']);
     if (title.isEmpty) continue;
     final upper = row['upper'];
-    final cid = _asInt(row['cid']);
     items.add(
       BilibiliSearchItem(
         bvid: bvid,
         title: title,
-        author: upper is Map ? _cleanText(upper['name']) : '',
+        author: upper is Map ? bilibiliHtmlText(upper['name']) : '',
         cover: bilibiliHttpsUrl(row['cover']),
         durationMs: bilibiliDurationMs(row['duration']),
-        cid: cid != null && cid > 0 ? '$cid' : null,
+        cid: bilibiliIdText(row['cid']),
       ),
     );
   }
   return BilibiliTrackPage(
     items: items,
-    nextCursor: _nextCursor(
+    nextCursor: bilibiliNextPageCursor(
       data,
       page: page,
       pageSize: pageSize,
       count: items.length,
     ),
   );
-}
-
-String? _nextCursor(
-  Map<String, dynamic> data, {
-  required int page,
-  required int pageSize,
-  required int count,
-}) {
-  final hasMore = data['has_more'];
-  final more = hasMore is bool ? hasMore : count >= pageSize;
-  return more ? '${page + 1}' : null;
-}
-
-String _cleanText(Object? raw) {
-  var text = raw?.toString() ?? '';
-  text = text.replaceAll(RegExp(r'<[^>]*>'), '');
-  text = text
-      .replaceAll('&quot;', '"')
-      .replaceAll('&#39;', "'")
-      .replaceAll('&apos;', "'")
-      .replaceAll('&lt;', '<')
-      .replaceAll('&gt;', '>')
-      .replaceAll('&nbsp;', ' ')
-      .replaceAll('&amp;', '&');
-  return text.trim();
-}
-
-int? _asInt(Object? value) {
-  if (value is num) return value.toInt();
-  if (value is String) return int.tryParse(value);
-  return null;
 }

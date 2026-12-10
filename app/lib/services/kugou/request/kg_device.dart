@@ -4,41 +4,6 @@
 
 part of '../kugou_request.dart';
 
-/// register_dev 的设备信息（对齐 module/register_dev.js 默认值）
-const _kgDevice = <String, dynamic>{
-  'availableRamSize': 4983533568,
-  'availableRomSize': 48114719,
-  'availableSDSize': 48114717,
-  'basebandVer': '',
-  'batteryLevel': 100,
-  'batteryStatus': 3,
-  'brand': 'Redmi',
-  'buildSerial': 'unknown',
-  'device': 'marble',
-  'imei': 'unknown',
-  'imsi': '',
-  'manufacturer': 'Xiaomi',
-  'uuid': 'unknown',
-  'accelerometer': false,
-  'accelerometerValue': '',
-  'gravity': false,
-  'gravityValue': '',
-  'gyroscope': false,
-  'gyroscopeValue': '',
-  'light': false,
-  'lightValue': '',
-  'magnetic': false,
-  'magneticValue': '',
-  'orientation': false,
-  'orientationValue': '',
-  'pressure': false,
-  'pressureValue': '',
-  'step_counter': false,
-  'step_counterValue': '',
-  'temperature': false,
-  'temperatureValue': '',
-};
-
 /// 注册设备 → 返回 (dfid)。dfid 用于后续 /v5/url 等请求。
 ///
 /// 对齐 KuGouMusicApi：POST userservice.kugou.com/risk/v3/r_register_dev，
@@ -60,7 +25,7 @@ Future<String> kgRegisterDevice({
   final ts = DateTime.now().millisecondsSinceEpoch ~/ 1000;
 
   // imei/uuid 用同一设备 GUID（对齐 KUGOU_API_GUID = UUID v4）
-  final device = <String, dynamic>{..._kgDevice, 'imei': guid, 'uuid': guid};
+  final device = kgRegisterDeviceInfo(guid);
 
   // AES 加密设备信息（密钥随请求回传，用于解密响应）
   final secretKey = kgRandomString(6).toLowerCase();
@@ -89,17 +54,12 @@ Future<String> kgRegisterDevice({
   final bytes = await kgPost(
     uri,
     body: cipher,
-    headers: {
-      'User-Agent': kgAndroidUa,
-      'dfid': effectiveDfid,
-      'clienttime': '$ts',
-      'mid': mid,
-      'kg-rc': '1',
-      'kg-thash': '5d816a0',
-      'kg-rec': '1',
-      'kg-rf': 'B9EDA08A64250DEFFBCADDEE00F8F25F',
-      'Content-Type': 'text/plain;charset=utf-8',
-    },
+    headers: kgRegisterDeviceHeaders(
+      dfid: effectiveDfid,
+      mid: mid,
+      clienttime: ts,
+      userAgent: kgAndroidUa,
+    ),
   );
 
   final text = kgAesDecryptString(base64.encode(bytes), secretKey);

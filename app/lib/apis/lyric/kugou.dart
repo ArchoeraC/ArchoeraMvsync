@@ -14,10 +14,8 @@ library;
 
 import '../../services/netease/track.dart';
 import '../kugou/api.dart';
-import '../logger.dart';
-import '../runtime.dart';
-import 'format.dart';
 import 'match.dart';
+import 'parse_common.dart';
 import 'types.dart';
 
 /// Kugou lyric 接口强依赖 hash + name + duration 三者：
@@ -27,55 +25,27 @@ Future<LyricMatchResult?> _fetchLyric({
   String? name,
   int? durationMs,
   bool preferRich = true,
-}) async {
-  final cachePlatform = lyricCachePlatform('kugou', preferRich: preferRich);
-  final cached = getRuntime().lyricCache.get(cachePlatform, hash);
-  if (cached != null) return LyricMatchResult.fromJson(cached);
-
-  try {
+}) => fetchLyricOnce(
+  platform: 'kugou',
+  id: hash,
+  preferRich: preferRich,
+  logScope: '[lyric:kugou] fetchLyric($hash)',
+  request: (logScope) async {
     final body = await kgCall('lyric', {
       'hash': hash,
       'name': name ?? '',
       'duration': durationMs != null ? (durationMs / 1000).round() : 0,
     });
-    if (body is! Map) return null;
-    if (body['code'] != 200) {
-      coreLog.warn(
-        '[lyric:kugou] fetchLyric($hash) code=${body['code']}: '
-        '${body['message'] ?? 'no message'}',
-      );
-      return null;
-    }
-
-    final main = pickLyricFormat([
-      LyricFormatCandidate(
-        content: body['krc']?.toString(),
-        format: 'krc',
-        wordByWord: true,
-      ),
-      LyricFormatCandidate(content: body['lrc']?.toString(), format: 'lrc'),
-    ], preferRich: preferRich);
-    if (main == null) return null;
-
-    final trans = body['trans']?.toString().trim();
-    final roma = body['roma']?.toString().trim();
-
-    final result = LyricMatchResult(
-      platform: 'kugou',
-      format: main.format,
-      content: main.content,
-      translation: (trans == null || trans.isEmpty) ? null : trans,
-      translationFormat: (trans == null || trans.isEmpty) ? null : 'lrc',
-      romaji: (roma == null || roma.isEmpty) ? null : roma,
-      romajiFormat: (roma == null || roma.isEmpty) ? null : 'lrc',
+    return parseLyricPayload(
+      body,
+      logScope: logScope,
+      richKey: 'krc',
+      richFormat: 'krc',
+      // KRC 的翻译 / 罗马音同样是标准 LRC 文本（与主歌词格式无关）。
+      romajiFormat: 'lrc',
     );
-    getRuntime().lyricCache.set(cachePlatform, hash, result.toJson());
-    return result;
-  } catch (err) {
-    coreLog.warn('[lyric:kugou] fetchLyric($hash) failed: $err');
-    return null;
-  }
-}
+  },
+);
 
 /// 按 Kugou hash 直取（只有 hash 时用；精度受限）
 Future<LyricMatchResult?> kgGetLyricByPlatformId(
@@ -98,36 +68,19 @@ Future<LyricMatchResult?> kgGetLyricByQuery(
       durationMs: int.tryParse(extra['duration'] ?? '') ?? track.duration,
       preferRich: preferRich,
     ),
-    search: (keyword) async {
-      final candidates = <LyricCandidate<Map<String, String>>>[];
-      try {
-        final body = await kgCall('search', {'keywords': keyword, 'limit': 25});
-        if (body is! Map || body['code'] != 200) return candidates;
-        final songs = body['songs'] as List? ?? const [];
-        for (final item in songs) {
-          final song = (item as Map).cast<String, dynamic>();
-          candidates.add(
-            LyricCandidate<Map<String, String>>(
-              name: song['name']?.toString() ?? '',
-              artist: song['artist']?.toString() ?? '',
-              album: song['album']?.toString(),
-              duration: (song['duration'] as num?)?.toInt(),
-              extra: {
-                'hash': song['hash']?.toString() ?? '',
-                'name': song['name']?.toString() ?? '',
-                'duration': '${song['duration'] ?? ''}',
-              },
-            ),
-          );
-        }
-      } catch (err) {
-        coreLog.warn('[lyric:kugou] search("$keyword") failed: $err');
-      }
-      return candidates;
-    },
-    logMatch: (keyword, hits, best) => coreLog.info(
-      '[lyric:kugou] fuzzy "$keyword" → $hits hits, best=${best ?? 'none'}',
+    search: (keyword) => searchLyricCandidates(
+      platform: 'kugou',
+      keyword: keyword,
+      songsRequest: () async => lyricSongsOf(
+        await kgCall('search', {'keywords': keyword, 'limit': 25}),
+      ),
+      extraOf: (song) => {
+        'hash': song['hash']?.toString() ?? '',
+        'name': song['name']?.toString() ?? '',
+        'duration': '${song['duration'] ?? ''}',
+      },
     ),
+    logMatch: lyricMatchLogger('kugou'),
   );
 }
 

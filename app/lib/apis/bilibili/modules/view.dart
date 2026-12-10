@@ -5,6 +5,7 @@
 /// Bilibili 视频详情 / 分P（`/x/web-interface/view`）。
 library;
 
+import '../core/parse.dart';
 import '../core/request.dart';
 import '../core/types.dart';
 
@@ -13,10 +14,7 @@ Future<BilibiliVideoDetail> bilibiliVideoDetail(
   String bvid,
 ) async {
   if (!isBilibiliBvid(bvid)) {
-    throw const BilibiliApiException(
-      'Invalid Bilibili video id.',
-      kind: BilibiliErrorKind.invalidRequest,
-    );
+    throw bilibiliInvalidRequest('Invalid Bilibili video id.');
   }
   final root = await request.getJson(
     '/x/web-interface/view',
@@ -30,7 +28,7 @@ Future<BilibiliVideoDetail> bilibiliVideoDetail(
       kind: BilibiliErrorKind.invalidResponse,
     );
   }
-  final title = _cleanText(data['title']);
+  final title = bilibiliHtmlText(data['title']);
   if (title.isEmpty) {
     throw const BilibiliApiException(
       'Bilibili video has no title.',
@@ -38,7 +36,7 @@ Future<BilibiliVideoDetail> bilibiliVideoDetail(
     );
   }
   final owner = data['owner'];
-  final author = owner is Map ? _cleanText(owner['name']) : '';
+  final author = owner is Map ? bilibiliHtmlText(owner['name']) : '';
   var parts = _parseParts(data['pages']);
   // 少数接口不返回 pages（旧稿件 / 合集）：改用官方分P列表接口兜底。
   if (parts.isEmpty) {
@@ -46,7 +44,7 @@ Future<BilibiliVideoDetail> bilibiliVideoDetail(
   }
   // 分P列表也拿不到时，用顶层 cid 构造唯一分段。
   if (parts.isEmpty) {
-    final cid = _asInt(data['cid']);
+    final cid = bilibiliInt(data['cid']);
     if (cid != null && cid > 0) {
       parts = [
         BilibiliPart(
@@ -66,7 +64,7 @@ Future<BilibiliVideoDetail> bilibiliVideoDetail(
   }
 
   return BilibiliVideoDetail(
-    aid: _asInt(data['aid']) ?? 0,
+    aid: bilibiliInt(data['aid']) ?? 0,
     bvid: actualBvid,
     title: title,
     owner: author,
@@ -89,7 +87,7 @@ Future<List<BilibiliPart>> _fetchParts(
       '/x/player/pagelist',
       params: {'bvid': bvid},
     );
-    if (_asInt(root['code']) != 0) return const [];
+    if (bilibiliInt(root['code']) != 0) return const [];
     return _parseParts(root['data']);
   } on Exception {
     return const [];
@@ -98,11 +96,9 @@ Future<List<BilibiliPart>> _fetchParts(
 
 /// 把 `pages` / pagelist 的数组统一解析为分P（纯函数）。
 List<BilibiliPart> _parseParts(Object? raw) {
-  if (raw is! List) return const [];
   final parts = <BilibiliPart>[];
-  for (final entry in raw) {
-    if (entry is! Map) continue;
-    final part = _parsePart(Map<String, dynamic>.from(entry), parts.length + 1);
+  for (final row in bilibiliRows(raw)) {
+    final part = _parsePart(row, parts.length + 1);
     if (part != null) parts.add(part);
   }
   return parts;
@@ -110,34 +106,14 @@ List<BilibiliPart> _parseParts(Object? raw) {
 
 /// 单条分P；缺少合法 cid 时返回 null。[fallbackPage] 用于 `page` 缺失。
 BilibiliPart? _parsePart(Map<String, dynamic> row, int fallbackPage) {
-  final cid = _asInt(row['cid']);
+  final cid = bilibiliInt(row['cid']);
   if (cid == null || cid <= 0) return null;
-  final pageNo = _asInt(row['page']) ?? fallbackPage;
-  final partTitle = _cleanText(row['part']);
+  final pageNo = bilibiliInt(row['page']) ?? fallbackPage;
+  final partTitle = bilibiliHtmlText(row['part']);
   return BilibiliPart(
     cid: cid,
     page: pageNo,
     title: partTitle.isEmpty ? 'P$pageNo' : partTitle,
     durationMs: bilibiliDurationMs(row['duration']),
   );
-}
-
-String _cleanText(Object? raw) {
-  var text = raw?.toString() ?? '';
-  text = text.replaceAll(RegExp(r'<[^>]*>'), '');
-  text = text
-      .replaceAll('&quot;', '"')
-      .replaceAll('&#39;', "'")
-      .replaceAll('&apos;', "'")
-      .replaceAll('&lt;', '<')
-      .replaceAll('&gt;', '>')
-      .replaceAll('&nbsp;', ' ')
-      .replaceAll('&amp;', '&');
-  return text.trim();
-}
-
-int? _asInt(Object? value) {
-  if (value is num) return value.toInt();
-  if (value is String) return int.tryParse(value);
-  return null;
 }

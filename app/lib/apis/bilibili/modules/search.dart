@@ -5,6 +5,7 @@
 /// Bilibili 视频搜索（`/x/web-interface/wbi/search/type`）。
 library;
 
+import '../core/parse.dart';
 import '../core/request.dart';
 import '../core/types.dart';
 
@@ -48,19 +49,15 @@ Future<BilibiliSearchPage> bilibiliSearchVideos(
     params: params,
   );
   final data = bilibiliData(root);
-  final raw = data['result'];
-  final rows = raw is List ? raw : const [];
   final items = <BilibiliSearchItem>[];
   final seen = <String>{};
-  for (final entry in rows) {
-    if (entry is! Map) continue;
-    final row = Map<String, dynamic>.from(entry);
+  for (final row in bilibiliRows(data['result'])) {
     // 混排结果（专栏 / 用户 / 番剧等）带 type 且不是 video，直接丢弃。
     final type = row['type']?.toString().trim() ?? '';
     if (type.isNotEmpty && type != 'video') continue;
     final bvid = row['bvid']?.toString() ?? '';
     if (!isBilibiliBvid(bvid)) continue;
-    final title = _cleanText(row['title']);
+    final title = bilibiliHighlightText(row['title']);
     if (title.isEmpty) continue;
     // 同一稿件可能因分区 / 标签重复命中，保留首次出现的条目。
     if (!seen.add(bvid)) continue;
@@ -68,45 +65,20 @@ Future<BilibiliSearchPage> bilibiliSearchVideos(
       BilibiliSearchItem(
         bvid: bvid,
         title: title,
-        author: _cleanText(row['author']),
+        author: bilibiliHighlightText(row['author']),
         cover: bilibiliHttpsUrl(row['pic']),
         durationMs: bilibiliDurationMs(row['duration']),
       ),
     );
   }
 
-  final current = _asInt(data['page']) ?? page;
-  final total = _asInt(data['numResults']) ?? items.length;
-  final pages = _asInt(data['numPages']) ?? current;
+  final current = bilibiliInt(data['page']) ?? page;
+  final total = bilibiliInt(data['numResults']) ?? items.length;
+  final pages = bilibiliInt(data['numPages']) ?? current;
   return BilibiliSearchPage(
     items: items,
     total: total,
     page: current,
     hasMore: items.isNotEmpty && current < pages,
   );
-}
-
-/// 清洗标题 / 作者：只剥 B 站高亮用的 `<em>` 标签（大小写不敏感、允许属性），
-/// 再解码实体并规范化空白；正文里合法的 `<3` 之类字符必须保留。
-String _cleanText(Object? raw) {
-  var text = raw?.toString() ?? '';
-  text = text.replaceAll(
-    RegExp(r'<\s*em(?:\s[^>]*)?>|<\s*/\s*em\s*>', caseSensitive: false),
-    '',
-  );
-  text = text
-      .replaceAll('&quot;', '"')
-      .replaceAll('&#39;', "'")
-      .replaceAll('&apos;', "'")
-      .replaceAll('&lt;', '<')
-      .replaceAll('&gt;', '>')
-      .replaceAll('&nbsp;', ' ')
-      .replaceAll('&amp;', '&');
-  return text.replaceAll(RegExp(r'[ \t\r\n\u00a0]+'), ' ').trim();
-}
-
-int? _asInt(Object? value) {
-  if (value is num) return value.toInt();
-  if (value is String) return int.tryParse(value);
-  return null;
 }

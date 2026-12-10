@@ -27,6 +27,7 @@ import 'dart:typed_data';
 import 'package:crypto/crypto.dart' as crypto;
 import 'package:pointycastle/export.dart';
 
+import '../../../utils/der_rsa.dart';
 import 'device.dart';
 
 /// 上报端点（TRPC 代理，安卓 QIMEI SDK 的同一入口）。
@@ -73,74 +74,29 @@ Future<String> _defaultTransport(
   }
 }
 
-// ─── 基础密码学（pointycastle） ──────────────────────────────────────────
+// ─── 基础密码学（pointycastle；RSA 原语见 utils/der_rsa.dart） ──────────
 
 String _hex(Random rng, int n) {
   const pool = '0123456789abcdef';
   return List<String>.generate(n, (_) => pool[rng.nextInt(16)]).join();
 }
 
-class _DerReader {
-  _DerReader(this._bytes);
-
-  final Uint8List _bytes;
-  int _offset = 0;
-
-  (int, Uint8List) read() {
-    final tag = _bytes[_offset++];
-    var len = _bytes[_offset++];
-    if (len & 0x80 != 0) {
-      final n = len & 0x7f;
-      len = 0;
-      for (var i = 0; i < n; i++) {
-        len = (len << 8) | _bytes[_offset++];
-      }
-    }
-    final content = Uint8List.fromList(_bytes.sublist(_offset, _offset + len));
-    _offset += len;
-    return (tag, content);
-  }
-}
-
-BigInt _toBigInt(List<int> bytes) {
-  var out = BigInt.zero;
-  for (final b in bytes) {
-    out = (out << 8) | BigInt.from(b);
+/// hex 字符串 → 字节数组。
+Uint8List _hexToBytes(String hex) {
+  final out = Uint8List(hex.length ~/ 2);
+  for (var i = 0; i < out.length; i++) {
+    out[i] = int.parse(hex.substring(i * 2, i * 2 + 2), radix: 16);
   }
   return out;
 }
 
-(BigInt, BigInt)? _cachedRsaKey;
-
-/// 从 SPKI PEM 解出 RSA 的 (n, e)。
-(BigInt, BigInt) _rsaPublicKey() {
-  final cached = _cachedRsaKey;
-  if (cached != null) return cached;
-  final b64 = _kPublicKeyPem.replaceAll(
-    RegExp(r'-----BEGIN PUBLIC KEY-----|-----END PUBLIC KEY-----|\s'),
-    '',
-  );
-  final der = _DerReader(base64.decode(b64));
-  final (_, outer) = der.read();
-  final seq = _DerReader(outer);
-  seq.read(); // AlgorithmIdentifier
-  final (_, bitString) = seq.read();
-  final inner = _DerReader(bitString.sublist(1)); // 跳过 unused-bits 字节
-  final (_, rsaKey) = inner.read();
-  final key = _DerReader(rsaKey);
-  final (_, n) = key.read();
-  final (_, e) = key.read();
-  final pair = (_toBigInt(n), _toBigInt(e));
-  _cachedRsaKey = pair;
-  return pair;
-}
-
 /// RSA PKCS#1 v1.5 加密 → base64。
+///
+/// QIMEI 协议的 `key` 字段是 base64（其余平台用 hex），故共享原语输出 hex 后
+/// 转回字节再 base64；填充与模幂与共享实现完全一致，字节布局不变。
 String _rsaEncryptBase64(String text) {
-  final (n, e) = _rsaPublicKey();
-  final cipher = PKCS1Encoding(RSAEngine());
-  cipher.init(true, PublicKeyParameter<RSAPublicKey>(RSAPublicKey(n, e)));
-  return base64.encode(cipher.process(utf8.encode(text)));
+  final hex = rsaPkcs1EncryptHex(text, rsaPublicKeyFromPem(_kPublicKeyPem));
+  return base64.encode(_hexToBytes(hex));
 }
 
 /// AES-128-CBC（key 同时作为 IV，PKCS#7）→ base64。
@@ -384,8 +340,10 @@ Future<QqDevice> qmEnsureQimei({bool force = false}) {
   return future;
 }
 
-/// 测试用：清空注册去重状态与 RSA 公钥缓存。
+/// 测试用：清空注册去重状态。
+///
+/// RSA 公钥解析缓存已统一到 `utils/der_rsa.dart`（按 PEM 缓存，无副作用），
+/// 这里不再单独清理——缓存命中与否不改变加密结果。
 void qmResetQimeiState() {
   _pending = null;
-  _cachedRsaKey = null;
 }

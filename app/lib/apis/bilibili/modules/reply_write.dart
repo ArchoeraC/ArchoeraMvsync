@@ -30,16 +30,10 @@ Future<String?> bilibiliSendReply(
   final oid = _positiveId(aid, 'comment target');
   final text = message.trim();
   if (text.isEmpty) {
-    throw const BilibiliApiException(
-      'Bilibili comment message is empty.',
-      kind: BilibiliErrorKind.invalidRequest,
-    );
+    throw bilibiliInvalidRequest('Bilibili comment message is empty.');
   }
   if (text.runes.length > kBilibiliCommentMaxLength) {
-    throw const BilibiliApiException(
-      'Bilibili comment message is too long.',
-      kind: BilibiliErrorKind.invalidRequest,
-    );
+    throw bilibiliInvalidRequest('Bilibili comment message is too long.');
   }
   final data = bilibiliData(
     await request.postForm(
@@ -121,10 +115,7 @@ String _csrf(BilibiliRequest request) {
 int _positiveId(String raw, String what) {
   final value = int.tryParse(raw.trim());
   if (value == null || value <= 0) {
-    throw BilibiliApiException(
-      'Invalid Bilibili $what.',
-      kind: BilibiliErrorKind.invalidRequest,
-    );
+    throw bilibiliInvalidRequest('Invalid Bilibili $what.');
   }
   return value;
 }
@@ -135,10 +126,7 @@ int _replyId(String raw, String what) {
   if (text.isEmpty) return 0;
   final value = int.tryParse(text);
   if (value == null || value < 0) {
-    throw BilibiliApiException(
-      'Invalid Bilibili $what.',
-      kind: BilibiliErrorKind.invalidRequest,
-    );
+    throw bilibiliInvalidRequest('Invalid Bilibili $what.');
   }
   return value;
 }

@@ -18,6 +18,7 @@ library;
 
 import 'package:flutter/foundation.dart' show visibleForTesting;
 
+import '../core/parse.dart';
 import '../core/request.dart';
 import '../core/types.dart';
 
@@ -39,10 +40,7 @@ Future<BilibiliAudioStream> bilibiliPlayUrl(
   required String quality,
 }) async {
   if (!isBilibiliBvid(bvid) || cid.isEmpty) {
-    throw const BilibiliApiException(
-      'Invalid Bilibili playback identity.',
-      kind: BilibiliErrorKind.invalidRequest,
-    );
+    throw bilibiliInvalidRequest('Invalid Bilibili playback identity.');
   }
   final root = await request.getJson(
     '/x/player/wbi/playurl',
@@ -89,11 +87,7 @@ BilibiliAudioStream? selectBilibiliAudioFromDash(
   final dolby = <_AudioCandidate>[];
 
   void collect(Object? raw, BilibiliAudioKind kind) {
-    if (raw is Map) raw = [raw];
-    if (raw is! List) return;
-    for (final entry in raw) {
-      if (entry is! Map) continue;
-      final row = Map<String, dynamic>.from(entry);
+    for (final row in bilibiliRows(raw is Map ? [raw] : raw)) {
       final codecs = row['codecs']?.toString() ?? '';
       final lower = codecs.toLowerCase();
       final matches = switch (kind) {
@@ -116,11 +110,11 @@ BilibiliAudioStream? selectBilibiliAudioFromDash(
         }
       }
       final candidate = _AudioCandidate(
-        id: _asInt(row['id']) ?? 0,
-        bandwidth: _asInt(row['bandwidth']) ?? 0,
+        id: bilibiliInt(row['id']) ?? 0,
+        bandwidth: bilibiliInt(row['bandwidth']) ?? 0,
         url: url,
         backups: backups,
-        size: _asInt(row['size']),
+        size: bilibiliInt(row['size']),
         kind: kind,
         codec: kind == BilibiliAudioKind.flac
             ? 'flac'
@@ -225,12 +219,6 @@ bool _isDirectUpos(String url) {
 int? _deadlineOf(String url) {
   final raw = Uri.tryParse(url)?.queryParameters['deadline'];
   return raw == null ? null : int.tryParse(raw);
-}
-
-int? _asInt(Object? value) {
-  if (value is num) return value.toInt();
-  if (value is String) return int.tryParse(value);
-  return null;
 }
 
 class _AudioCandidate {
