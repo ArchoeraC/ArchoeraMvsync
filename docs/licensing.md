@@ -65,6 +65,17 @@
 
 贡献者在本项目的个人署名权将被保留（git author / changelog 等），但不影响上述再许可授权。
 
+**正式签署**：本节的签署文本采用 **Project Harmony** 官方模板 v1.0（CC BY 3.0）并选择
+**Section 2.3 Option One**——出站许可只能是提交日项目所用许可（即 AGPL-3.0-or-later）。
+个人版见仓库根 [CLA.md](../CLA.md)，实体版见 [cla-entity.md](cla-entity.md)；在 PR 评论
+`I have read the CLA Document and I hereby sign the CLA` 即完成个人电子签署，机器人按 GitHub
+账号把记录写入 `cla-signatures` 分支。除维护者 / 机器人白名单外，PR 合入前 `cla` 检查必须为绿色。
+操作、存量贡献者与排障见 [cla.md](cla.md)。
+
+**本授权不是著作权转让**：Harmony 模板采用 Copyright License（非 Assignment），贡献者保留
+著作权；维护者仅获得以 AGPL-3.0-or-later 再许可、分发与修改所必需的许可。该许可不可撤回，
+但贡献者仍可在其它项目中使用自己的贡献。
+
 ### 2.2 第三方代码的约束
 
 - 任何**第三方引入代码**（PR 合入的外部代码 / 上游移植）必须携带与 AGPL-3.0 **兼容**的许可证；

@@ -1,0 +1,102 @@
+# =====================================================================
+#  CLA 签署门禁（建议在 ruleset 中把 `cla` 设为必需检查）
+#
+#  目的：把 docs/licensing.md §2.1「贡献者授权」落成可核验的签署流程。
+#  法律文本：CLA.md（个人）与 docs/cla-entity.md（实体），取自 Project Harmony
+#  官方模板 v1.0（CC BY 3.0），选择 Section 2.3 Option One——出站许可只能是
+#  提交日项目所用许可（AGPL-3.0-or-later），不开启闭源/专有再许可。
+#  贡献者在 PR 评论
+#      I have read the CLA Document and I hereby sign the CLA
+#  即可签署；机器人按 GitHub 账号记录，签署结果写入**不受保护的**
+#  `cla-signatures` 分支（signatures/version1/cla.json），不写入 main。
+#
+#  为什么用 pull_request_target：
+#   - fork PR 也必须在**基仓库**的写权限上下文里运行，才能写签名分支/评论/状态；
+#   - 本 workflow **不 checkout、不执行 PR 代码**，只通过 GitHub API 读取 PR 元数据、
+#     评论与提交作者列表，避免 pwn request 类供应链风险；
+#   - issue_comment 只接受 PR 作者/提交者本人按模板发出的签署评论或 `recheck`。
+#
+#  权限最小化：
+#   - contents: write        写 cla-signatures 分支与签名 JSON
+#   - pull-requests: write   在 PR 发/改提示评论
+#   - actions: write         签署后重跑上一次失败的 pull_request_target 检查
+#   - 检查状态由 Actions 作业本身产生（job 名 = `cla`），无需 statuses: write。
+#   - 不需要 PERSONAL_ACCESS_TOKEN：签名保存在**本仓库**分支，用内置 GITHUB_TOKEN 即可。
+#     （若日后改为保存到远程仓库，再按 CLA Assistant 文档加 remote-*-name + PAT。）
+#
+#  签名分支：workflow 首次运行会自动从默认分支创建 `cla-signatures`；该分支
+#   **不能设为受保护分支**，否则机器人无法提交签名文件。
+# =====================================================================
+name: CLA signing
+
+on:
+  issue_comment:
+    types: [created]
+  pull_request_target:
+    types: [opened, synchronize, reopened, closed]
+
+permissions:
+  contents: write
+  pull-requests: write
+  actions: write
+
+# 同一个 PR 串行处理，避免签名 JSON 并发写入互相覆盖；不取消正在进行的运行。
+concurrency:
+  group: cla-${{ github.event.pull_request.number || github.event.issue.number }}
+  cancel-in-progress: false
+
+jobs:
+  cla:
+    name: cla
+    # issue_comment：只处理 PR 上的签署短语或 recheck；
+    # pull_request_target：opened/synchronize/reopened 全量核验，closed 用于合并后锁定对话。
+    # 机器人 PR 靠 allowlist 直接判为已签，不依赖写权限（Dependabot 的 token 可能只读）。
+    if: >
+      github.event_name == 'pull_request_target' ||
+      (github.event.issue.pull_request != null &&
+       (github.event.comment.body == 'recheck' ||
+        contains(github.event.comment.body, 'I have read the CLA Document and I hereby sign the CLA')))
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # GITHUB_TOKEN 默认只能写当前分支；签名单独放 cla-signatures，首次使用前自动创建。
+      - name: Ensure cla-signatures branch
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          set -euo pipefail
+          if gh api "repos/$REPO/branches/cla-signatures" >/dev/null 2>&1; then
+            echo "cla-signatures 已存在"
+            exit 0
+          fi
+          base_sha="$(gh api "repos/$REPO/git/ref/heads/$DEFAULT_BRANCH" --jq .object.sha)"
+          # 并发首次运行可能同时创建；已存在时忽略冲突，后续步骤仍可继续。
+          gh api -X POST "repos/$REPO/git/refs" \
+            -f ref=refs/heads/cla-signatures \
+            -f sha="$base_sha" >/dev/null || true
+          echo "cla-signatures 已从 $DEFAULT_BRANCH@$base_sha 创建"
+
+      - name: CLA Assistant
+        uses: contributor-assistant/github-action@ca4a40a7d1004f18d9960b404b97e5f30a505a08 # v2.6.1
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          path-to-signatures: 'signatures/version1/cla.json'
+          path-to-document: 'https://github.com/ArchoeraC/ArchoeraMvsync/blob/main/CLA.md'
+          branch: 'cla-signatures'
+          # 维护者 / Code Owner / 机器人免签；`bot*` 覆盖 dependabot 等自动 PR。
+          allowlist: 'BetaStudio2,1069137617,wlt743,Wgp1000,dependabot[bot],github-actions[bot],bot*'
+          create-file-commit-message: 'chore(cla): 初始化 CLA 签名文件'
+          signed-commit-message: '$contributorName 签署 CLA（$owner/$repo#$pullRequestNo）'
+          custom-notsigned-prcomment: |
+            > 感谢贡献！本项目要求提交者先签署[贡献者许可协议（CLA）](https://github.com/ArchoeraC/ArchoeraMvsync/blob/main/CLA.md)。<br/>
+            > 请在本 PR 评论下方分隔线中的**原文**（英文短语）完成签署；签署按 GitHub 账号记录，同一账号只需签一次。<br/>
+            > 维护者与机器人白名单无需签署；若检查未刷新，可评论 `recheck`。<br/><br/>
+            > 所有提交者完成签署后，`cla` 检查会变为绿色。
+          custom-allsigned-prcomment: '所有提交者均已签署 CLA ✅'
+          # 合并后锁定 PR 对话，防止签署评论被事后编辑/删除。
+          lock-pullrequest-aftermerge: true
+          suggest-recheck: true
