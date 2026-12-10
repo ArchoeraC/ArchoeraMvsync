@@ -18,6 +18,7 @@ import '../../utils/safe_file.dart';
 
 part 'vault_process/vault_process_errors.dart';
 part 'vault_process/vault_process_io.dart';
+part 'vault_process/vault_process_exec.dart';
 part 'vault_process/vault_process_session.dart';
 part 'vault_process/vault_process_core.dart';
 
@@ -102,8 +103,7 @@ class VaultProcess {
   /// 启动校验失败后的 30s 退避期内返回 false（避免每次调用都重复探测超时）；
   /// 到期后允许重试。真正的 PROD 标记校验由 [prepare] 异步完成。
   static bool get available {
-    final retry = _vaultRetryAfter;
-    if (retry != null && DateTime.now().isBefore(retry)) return false;
+    if (_retryBlocked()) return false;
     try {
       binary;
       return true;
@@ -183,19 +183,8 @@ class VaultProcess {
   }
 
   static Future<String> initCrypto(String dataDir) async {
-    final r = await _runBounded(['init-crypto', dataDir]);
-    final payload = _parseSync(
-      r.exitCode,
-      r.stdout as String,
-      r.stderr as String,
-    );
-    if (payload.isNotEmpty) {
-      try {
-        SafeFile.writeAtomicString(_authFile(dataDir), payload);
-      } catch (_) {
-        // 锚点保存失败不阻断初始化（后续会话将重新补建）
-      }
-    }
+    final payload = await _runBounded(['init-crypto', dataDir]);
+    await _saveAnchor(dataDir, payload);
     return payload;
   }
 
@@ -208,19 +197,8 @@ class VaultProcess {
   /// 选用即显式接受该降级。** 复用 crypto 单因子全部配套（握手/崩溃联动/
   /// 目录隔离/可销毁）。返回并保存会话锚点 T（`vault.auth`）。
   static Future<String> initFile(String dataDir) async {
-    final r = await _runBounded(['init-file', dataDir]);
-    final payload = _parseSync(
-      r.exitCode,
-      r.stdout as String,
-      r.stderr as String,
-    );
-    if (payload.isNotEmpty) {
-      try {
-        SafeFile.writeAtomicString(_authFile(dataDir), payload);
-      } catch (_) {
-        // 锚点保存失败不阻断初始化（后续会话将重新补建）
-      }
-    }
+    final payload = await _runBounded(['init-file', dataDir]);
+    await _saveAnchor(dataDir, payload);
     return payload;
   }
 
@@ -229,7 +207,7 @@ class VaultProcess {
   /// 或口令。仅由用户在设置页显式选择；调用方必须展示强警告。
   /// 返回并保存会话锚点 T（`vault.auth`）。
   static Future<String> initPlain(String dataDir) async {
-    final payload = await _spawnCapture(['init-plain', dataDir]);
+    final payload = await _runBounded(['init-plain', dataDir]);
     await _saveAnchor(dataDir, payload);
     return payload;
   }
@@ -246,7 +224,7 @@ class VaultProcess {
     int? kdfT,
     int? kdfP,
   }) async {
-    final payload = await _spawnCapture([
+    final payload = await _runBounded([
       'init-m1',
       dataDir,
       ..._kdfArgs(kdfM, kdfT, kdfP),
@@ -267,7 +245,7 @@ class VaultProcess {
     int? kdfT,
     int? kdfP,
   }) async {
-    final payload = await _spawnCapture([
+    final payload = await _runBounded([
       'init-m2a',
       dataDir,
       ..._kdfArgs(kdfM, kdfT, kdfP),
@@ -285,7 +263,7 @@ class VaultProcess {
   /// 初始化 vault（'S' slots，m2b = 仅设备槽）：生成 `device.key`（0600），
   /// 本机免密解锁（握手 3 字段）；返回并保存会话锚点 T（`vault.auth`）。
   static Future<String> initM2b(String dataDir) async {
-    final payload = await _spawnCapture(['init-m2b', dataDir]);
+    final payload = await _runBounded(['init-m2b', dataDir]);
     await _saveAnchor(dataDir, payload);
     return payload;
   }
@@ -303,7 +281,7 @@ class VaultProcess {
     required int p,
     String? password,
   }) async {
-    await _spawnCapture([
+    await _runBounded([
       'set-kdf',
       dataDir,
       '--kdf-m',
@@ -318,12 +296,7 @@ class VaultProcess {
   /// 当前口令承载槽的 Argon2id 强度（仅 m1/m2a；status JSON 的 `kdf` 字段）。
   /// crypto/m2b（无口令 KDF）或未初始化返回 null。
   static Future<({int m, int t, int p})?> kdf(String dataDir) async {
-    final r = await _runBounded(['status', dataDir]);
-    final payload = _parseSync(
-      r.exitCode,
-      r.stdout as String,
-      r.stderr as String,
-    );
+    final payload = await _statusPayload(dataDir);
     final match = RegExp(r'"kdf":\{"m":(\d+),"t":(\d+),"p":(\d+)\}')
         .firstMatch(payload);
     if (match == null) return null;
@@ -335,14 +308,8 @@ class VaultProcess {
   }
 
   /// 是否已初始化（解析 status JSON；未初始化时后续会话将被拒）。
-  static Future<bool> isInitialized(String dataDir) async {
-    final r = await _runBounded(['status', dataDir]);
-    return _parseSync(
-      r.exitCode,
-      r.stdout as String,
-      r.stderr as String,
-    ).contains('"initialized":true');
-  }
+  static Future<bool> isInitialized(String dataDir) async =>
+      (await _statusPayload(dataDir)).contains('"initialized":true');
 
   /// 份额锚定模式：`crypto`（LEGACY 单因子：K 存 OS 安全存储或文件密钥库）|
   /// `m1`（slots 仅口令槽）| `m2a`（slots 口令+设备双因子 + 恢复槽）|
@@ -351,12 +318,7 @@ class VaultProcess {
   /// 方案由 prefs 偏好兜底（[SecurityPrefs.credentialScheme]，默认 crypto）；
   /// 仅 status 异常/二进制缺失（解析抛 [VaultException]）同样由调用方兜底为 null。
   static Future<String?> mode(String dataDir) async {
-    final r = await _runBounded(['status', dataDir]);
-    final payload = _parseSync(
-      r.exitCode,
-      r.stdout as String,
-      r.stderr as String,
-    );
+    final payload = await _statusPayload(dataDir);
     final mode = RegExp(r'"mode":"(\w+)"').firstMatch(payload)?.group(1);
     if (mode != null) return mode;
     // 未初始化（无 mode 字段）→ null（不虚构默认：默认方案由 prefs 决定）
@@ -367,19 +329,13 @@ class VaultProcess {
   /// `dpapi`/`keychain`/`libsecret`=OS 安全存储 / `none`=slots 自包含。
   /// crypto 模式由本字段区分「OS 存储」与「文件密钥」两种实现；未初始化返回 null。
   static Future<String?> backend(String dataDir) async {
-    final r = await _runBounded(['status', dataDir]);
-    final payload = _parseSync(
-      r.exitCode,
-      r.stdout as String,
-      r.stderr as String,
-    );
+    final payload = await _statusPayload(dataDir);
     return RegExp(r'"backend":"(\w+)"').firstMatch(payload)?.group(1);
   }
 
   /// 全量销毁：删授权侧份额 + vault 文件 + 本地锚点/标记（密文不可恢复）。
   static Future<void> destroy(String dataDir) async {
-    final r = await _runBounded(['destroy', dataDir]);
-    _parseSync(r.exitCode, r.stdout as String, r.stderr as String);
+    await _runBounded(['destroy', dataDir]);
     for (final f in [_authFile(dataDir), _markerFile(dataDir)]) {
       try {
         final file = File(f);
@@ -398,19 +354,15 @@ class VaultProcess {
     String uid, {
     String? password,
     String? recoveryCode,
-  }) async {
-    final s = await _VaultSession.open(
-      dataDir,
-      password: password,
-      recoveryCode: recoveryCode,
-    );
-    try {
+  }) => _withSession(
+    dataDir,
+    (s) async {
       final payload = await s.send('get $uid');
       return payload == 'null' ? null : payload;
-    } finally {
-      await s.close();
-    }
-  }
+    },
+    password: password,
+    recoveryCode: recoveryCode,
+  );
 
   /// 写入凭据（明文 [plaintext] 经 stdin 传递，不落 argv）。
   /// m1/m2a 须传 [password]；m2a 恢复路径传 [recoveryCode]。
@@ -420,21 +372,14 @@ class VaultProcess {
     String plaintext, {
     String? password,
     String? recoveryCode,
-  }) async {
-    final s = await _VaultSession.open(
-      dataDir,
-      password: password,
-      recoveryCode: recoveryCode,
-    );
-    try {
-      await s.send(
-        'set $uid',
-        payloadLine: base64Encode(utf8.encode(plaintext)),
-      );
-    } finally {
-      await s.close();
-    }
-  }
+  }) => _withSession(
+    dataDir,
+    (s) async {
+      await s.send('set $uid', payloadLine: base64Encode(utf8.encode(plaintext)));
+    },
+    password: password,
+    recoveryCode: recoveryCode,
+  );
 
   /// 删除单条凭据。m1/m2a 须传 [password]；m2a 恢复路径传 [recoveryCode]。
   static Future<void> delete(
@@ -442,18 +387,14 @@ class VaultProcess {
     String uid, {
     String? password,
     String? recoveryCode,
-  }) async {
-    final s = await _VaultSession.open(
-      dataDir,
-      password: password,
-      recoveryCode: recoveryCode,
-    );
-    try {
+  }) => _withSession(
+    dataDir,
+    (s) async {
       await s.send('delete $uid');
-    } finally {
-      await s.close();
-    }
-  }
+    },
+    password: password,
+    recoveryCode: recoveryCode,
+  );
 
   // ── 崩溃联动标记（§3.7）───────────────────────────────────────────
 

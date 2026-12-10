@@ -4,6 +4,30 @@
 
 part of '../vault_process.dart';
 
+/// 打开一次性 `serve` 会话执行 [body]，**无论成功失败都正常收尾**。
+///
+/// 会话模式每次操作 spawn 一个 `serve` 会话（握手 → 命令 → `quit` 即退），
+/// 凭据用后即弃不缓存。收尾统一放 finally：异常路径若漏掉 [close]，
+/// 子进程会成为非预期退出（写 crash 标记并联动终止主进程，fail-closed），
+/// 反而把「一次命令失败」升级成「整个应用被连带退出」。
+Future<T> _withSession<T>(
+  String dataDir,
+  Future<T> Function(_VaultSession session) body, {
+  String? password,
+  String? recoveryCode,
+}) async {
+  final s = await _VaultSession.open(
+    dataDir,
+    password: password,
+    recoveryCode: recoveryCode,
+  );
+  try {
+    return await body(s);
+  } finally {
+    await s.close();
+  }
+}
+
 /// 单个 serve 会话：握手完成后持有，命令经 stdin/stdout 行协议。
 class _VaultSession {
   _VaultSession._(this._p, this._dataDir);
@@ -139,9 +163,7 @@ class _VaultSession {
       // - VaultException = vault 侧健康、主进程主动拒绝 → fail 标记（不联动）
       // - 其余 = 非预期 → crash 标记
       final refusal = e is VaultException;
-      try {
-        p.kill(ProcessSignal.sigkill);
-      } catch (_) {}
+      _killProcess(p);
       await _record(dataDir, refusal ? 1 : -1, normal: refusal);
       if (e is VaultException) rethrow;
       throw VaultException('vault 握手失败：$e');
@@ -214,11 +236,7 @@ class _VaultSession {
       // quit 无响应（vault 挂起/已死）→ 非预期
       normal = false;
     }
-    if (!normal) {
-      try {
-        _p.kill(ProcessSignal.sigkill);
-      } catch (_) {}
-    }
+    if (!normal) _killProcess(_p);
     var code = -1;
     try {
       code = await _p.exitCode.timeout(

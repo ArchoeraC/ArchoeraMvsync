@@ -110,61 +110,34 @@ String _resolveBinary() {
 /// 拖住；把它放在首帧前的同步路径上就是「偶发启动未响应且无日志」的根因。
 Future<void> _verifyProduction(String path) async {
   if (_verifiedBinary == path) return;
-  final Process p;
-  try {
-    p = await Process.start(
-      path,
-      ['--version'],
-      environment: VaultProcess.sanitizedEnvironment(),
-      includeParentEnvironment: false,
-    ).timeout(_probeTimeout);
-  } on TimeoutException {
-    Log.e('vault', '凭据模块版本探测启动超时（超过 ${_probeTimeout.inSeconds}s）：$path');
-    throw VaultException(
-      'vault 版本探测启动超时（超过 ${_probeTimeout.inSeconds}s）：$path',
+  // 版本探测不熔断（探测失败本身已有 30s 退避），且非 VaultException 原样上抛：
+  // 探测阶段的异常属调用方（启动校验）降级范畴，不包装成「vault 进程通信失败」。
+  final r = await _execVault(
+    path,
+    ['--version'],
+    timeout: _probeTimeout,
+    subject: path,
+    logLabel: '凭据模块版本探测',
+    errorLabel: 'vault 版本探测',
+    spawnFailPrefix: 'vault 二进制无法执行',
+    spawnFailLog: (e) => '凭据模块无法执行：$path（${e.message}）',
+  );
+  if (r.code != 0 || !r.out.contains(_prodMarker)) {
+    // fail-closed：删除被替换副本 + 拒绝解密 + versionFatal（UI 全屏仅退出）
+    _failVersion(
+      VaultFatalReason.binaryReplaced,
+      log:
+          'vault binary verification failed at $path: '
+          'not an official production build '
+          '(exit=${r.code}, stderr=${r.err.trim()})',
+      deletePath: path,
     );
-  } on ProcessException catch (e) {
-    Log.e('vault', '凭据模块无法执行：$path（${e.message}）');
-    throw VaultException('vault 二进制无法执行：${e.message}');
-  }
-  try {
-    // 单命令不读 stdin：显式关闭，避免子进程等待 stdin EOF 而迟迟不退出。
-    await p.stdin.close().timeout(_stdinTimeout);
-    // stdout / stderr / exitCode 必须并发收尾：顺序 join 会在子进程向 stderr
-    // 写满管道时互相等待（经典管道死锁），这里统一交给 Future.wait + 超时。
-    final results = await Future.wait<Object?>([
-      p.stdout.transform(const Utf8Decoder(allowMalformed: true)).join(),
-      p.stderr.transform(const Utf8Decoder(allowMalformed: true)).join(),
-      p.exitCode,
-    ]).timeout(_probeTimeout);
-    final out = results[0] as String;
-    final err = results[1] as String;
-    final code = results[2] as int;
-    if (code != 0 || !out.contains(_prodMarker)) {
-      // fail-closed：删除被替换副本 + 拒绝解密 + versionFatal（UI 全屏仅退出）
-      _failVersion(
-        VaultFatalReason.binaryReplaced,
-        log:
-            'vault binary verification failed at $path: '
-            'not an official production build (exit=$code, stderr=${err.trim()})',
-        deletePath: path,
-      );
-      throw VaultVersionException(
-        'vault 二进制校验失败：非官方生产产物（可能被替换或损坏），'
-        '本地凭据可能已暴露。已删除异常副本并拒绝解密，请重新安装应用。',
-      );
-    }
-    _verifiedBinary = path;
-  } on TimeoutException {
-    _killProcess(p);
-    Log.e('vault', '凭据模块版本探测无响应（超过 ${_probeTimeout.inSeconds}s）：$path');
-    throw VaultException(
-      'vault 版本探测无响应（超过 ${_probeTimeout.inSeconds}s）：$path',
+    throw VaultVersionException(
+      'vault 二进制校验失败：非官方生产产物（可能被替换或损坏），'
+      '本地凭据可能已暴露。已删除异常副本并拒绝解密，请重新安装应用。',
     );
-  } catch (e) {
-    _killProcess(p);
-    rethrow;
   }
+  _verifiedBinary = path;
 }
 
 /// 启动校验（幂等、异步、有界）：解析二进制并确认其为官方 PROD 构建。
@@ -172,8 +145,7 @@ Future<void> _verifyProduction(String path) async {
 /// 失败不抛给调用方（返回 false），但会写日志并设置重试退避；调用方按「本
 /// 次启动 vault 不可用」降级，**绝不阻塞首帧**。瞬态失败 30s 后允许重试。
 Future<bool> _prepareVaultBinary() async {
-  final retry = _vaultRetryAfter;
-  if (retry != null && DateTime.now().isBefore(retry)) return false;
+  if (_retryBlocked()) return false;
   try {
     final path = VaultProcess.binary;
     // 显式 ARCHOERA_VAULT_BIN 是测试/CI 信任边界：不做 PROD 标记探测。
@@ -216,12 +188,6 @@ Future<String> _spawnBinary() async {
   return path;
 }
 
-void _killProcess(Process p) {
-  try {
-    p.kill(ProcessSignal.sigkill);
-  } catch (_) {}
-}
-
 /// 熔断：任一 vault 命令超时后，短时间内不再尝试，避免启动链路
 /// （会话加载 → 流媒体预取 → MCP）逐项重复吃满超时，把「不可用」拖成分钟级。
 void _tripVaultBreaker(String reason) {
@@ -232,127 +198,21 @@ void _tripVaultBreaker(String reason) {
   );
 }
 
-/// 有界执行单命令 vault 进程（异步 + 超时 + 超时击杀）。
-///
-/// 背景（2026-10-14 全平台 CI 的 Ubuntu job 实录）：这些调用原先是
-/// `Process.runSync(...)` —— **同步阻塞会冻死整个 isolate**，`package:test`
-/// 的超时定时器根本没机会触发，表现就是「日志停住、几十分钟毫无输出」，
-/// 只能人工取消。生产侧同理：vault 子进程一旦不返回（例如 Linux Secret
-/// Service 无响应），宿主 Dart isolate 会被一起冻死。
-///
-/// 这里用 `Process.start` 而非 `Process.run`：后者在 `.timeout` 后仍无法拿到
-/// 子进程句柄，超时只能报错、不能击杀 → 挂死的 vault 会继续持有
-/// `vault.lock` / 管道，后续调用排队同样挂住（启动期表现为级联未响应）。
-/// 参数**不含凭据**（凭据只经 stdin 传输）。
-Future<ProcessResult> _runBounded(List<String> args) async {
-  final exe = await _spawnBinary();
-  final Process p;
-  try {
-    p = await Process.start(
-      exe,
-      args,
-      environment: VaultProcess.sanitizedEnvironment(),
-      includeParentEnvironment: false,
-    ).timeout(_cmdTimeout);
-  } on TimeoutException {
-    Log.e('vault', 'vault 进程启动超时（超过 ${_cmdTimeout.inSeconds}s）：${args.join(' ')}');
-    _tripVaultBreaker('vault 进程启动超时');
-    throw VaultException(
-      'vault 进程启动超时（超过 ${_cmdTimeout.inSeconds}s）：${args.join(' ')}',
-    );
-  } on ProcessException catch (e) {
-    throw VaultException('vault 进程启动失败：${e.message}');
-  }
-  try {
-    await p.stdin.close().timeout(_stdinTimeout);
-    final results = await Future.wait<Object?>([
-      p.stdout.transform(const Utf8Decoder(allowMalformed: true)).join(),
-      p.stderr.transform(const Utf8Decoder(allowMalformed: true)).join(),
-      p.exitCode,
-    ]).timeout(_cmdTimeout);
-    return ProcessResult(
-      p.pid,
-      results[2] as int,
-      results[0] as String,
-      results[1] as String,
-    );
-  } on TimeoutException {
-    _killProcess(p);
-    Log.e('vault', 'vault 进程无响应（超过 ${_cmdTimeout.inSeconds}s）：${args.join(' ')}');
-    _tripVaultBreaker('vault 进程无响应');
-    throw VaultException(
-      'vault 进程无响应（超过 ${_cmdTimeout.inSeconds}s）：${args.join(' ')}',
-    );
-  } catch (e) {
-    _killProcess(p);
-    if (e is VaultException) rethrow;
-    throw VaultException('vault 进程通信失败：$e');
-  }
-}
-
 String? _verifiedBinary;
 const String _prodMarker = 'ARCHOERA-VAULT-PROD';
 DateTime? _vaultRetryAfter;
+
+/// 是否处于启动校验失败后的退避窗口（窗口内不重复探测，避免 N × 超时）。
+bool _retryBlocked() {
+  final retry = _vaultRetryAfter;
+  return retry != null && DateTime.now().isBefore(retry);
+}
 
 /// 按需追加 `--kdf-m/--kdf-t/--kdf-p`（三者仅当 [m]/[t]/[p] 全部提供时；
 /// 缺省不追加 → vault 取自身默认档，保持既有行为）。
 List<String> _kdfArgs(int? m, int? t, int? p) {
   if (m == null || t == null || p == null) return const [];
   return ['--kdf-m', '$m', '--kdf-t', '$t', '--kdf-p', '$p'];
-}
-
-/// 启动单命令 vault 进程（[stdinLine] 非 null 时作为 stdin 首行写入，
-/// 密文/口令绝不落 argv），返回 `ok` 载荷（`err` 抛 [VaultException]）。
-Future<String> _spawnCapture(List<String> args, {String? stdinLine}) async {
-  final exe = await _spawnBinary();
-  final Process p;
-  try {
-    p = await Process.start(
-      exe,
-      args,
-      environment: VaultProcess.sanitizedEnvironment(),
-      includeParentEnvironment: false,
-    ).timeout(_cmdTimeout);
-  } on TimeoutException {
-    Log.e('vault', 'vault 进程启动超时（超过 ${_cmdTimeout.inSeconds}s）：${args.join(' ')}');
-    _tripVaultBreaker('vault 进程启动超时');
-    throw VaultException(
-      'vault 进程启动超时（超过 ${_cmdTimeout.inSeconds}s）：${args.join(' ')}',
-    );
-  } on ProcessException catch (e) {
-    throw VaultException('vault 进程启动失败：${e.message}');
-  }
-  try {
-    if (stdinLine != null) {
-      p.stdin.write('$stdinLine\n');
-      // 子进程不读 stdin 时 flush 会一直等管道可写；与握手同样必须限时。
-      await p.stdin.flush().timeout(_stdinTimeout);
-    }
-    await p.stdin.close().timeout(_stdinTimeout);
-    // 有界收尾：子进程不退出/流不收尾（外部后端无响应等）不得让宿主无限
-    // 等待——理由同 [_runBounded]。三路并发收尾，避免 stdout/stderr 管道互等。
-    final results = await Future.wait<Object?>([
-      p.stdout.transform(const Utf8Decoder(allowMalformed: true)).join(),
-      p.stderr.transform(const Utf8Decoder(allowMalformed: true)).join(),
-      p.exitCode,
-    ]).timeout(_cmdTimeout);
-    return _parseSync(
-      results[2] as int,
-      results[0] as String,
-      results[1] as String,
-    );
-  } on TimeoutException {
-    _killProcess(p);
-    Log.e('vault', 'vault 进程无响应（超过 ${_cmdTimeout.inSeconds}s）：${args.join(' ')}');
-    _tripVaultBreaker('vault 进程无响应');
-    throw VaultException(
-      'vault 进程无响应（超过 ${_cmdTimeout.inSeconds}s）：${args.join(' ')}',
-    );
-  } catch (e) {
-    _killProcess(p);
-    if (e is VaultException) rethrow;
-    throw VaultException('vault 进程通信失败：$e');
-  }
 }
 
 /// 保存会话锚点 T（`vault.auth`）；写盘失败不阻断初始化
@@ -506,9 +366,7 @@ Future<void> _handleVersionAnomaly(
   String log,
 ) async {
   _failVersion(reason, log: log);
-  try {
-    p.kill(ProcessSignal.sigkill);
-  } catch (_) {}
+  _killProcess(p);
   try {
     await File(_markerFile(dataDir)).writeAsString(VaultProcess.markerFail);
   } catch (_) {}
