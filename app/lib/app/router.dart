@@ -24,105 +24,95 @@ import 'shell.dart';
 /// 根导航器 key（供 MaterialApp 外的组件，如托盘确认弹窗，定位根 Navigator）。
 final rootNavigatorKey = GlobalKey<NavigatorState>();
 
+/// 壳内分支声明：根路径 + 根页面（+ 同分支附加路由）。
+///
+/// 分支顺序即 [StatefulNavigationShell] 的 IndexedStack 索引，与
+/// `widgets/layout/side_bar.dart` 的导航项 index 一一对应——**只能追加，
+/// 不要重排**（重排会让侧边栏跳到别的页面）。
+class _ShellBranchSpec {
+  const _ShellBranchSpec(this.path, this.page, {this.routes = const []});
+
+  /// 分支根路由 path（分支首条路由，亦是深链目标）。
+  final String path;
+
+  /// 根页面；需要 route state 的页面（如搜索页读 `?q=`）在闭包里取。
+  final Widget Function(BuildContext context, GoRouterState state) page;
+
+  /// 同分支附加路由（与该分支根路由**平级**，path 写全）。
+  final List<GoRoute> routes;
+}
+
+/// 流媒体详情页路由：`/streaming/<kind>/:id` 共用一个取参闭包。
+GoRoute _streamingDetailRoute(String path, Widget Function(String id) page) =>
+    GoRoute(
+      path: path,
+      builder: (context, state) =>
+          page(Uri.decodeComponent(state.pathParameters['id'] ?? '')),
+    );
+
+/// 壳内分支数据表：新增页面只需加一行 [_ShellBranchSpec]。
+///
+/// 分支（带侧边栏 + 顶部栏 + 底部播放条）：首页 / 音乐库 / 我喜欢 /
+/// 收藏 / 历史 / 下载 / 搜索（隐藏）/ 流媒体。搜索不进侧边栏（对齐原版：
+/// 搜索不放侧边栏），由顶栏搜索框 / 快捷键 `go('/search?q=…')` 进入。
+/// 设置改为顶栏齿轮弹窗（settings_dialog.dart），不占路由分支。
+final List<_ShellBranchSpec> _shellBranches = [
+  _ShellBranchSpec('/', (_, _) => const HomePage()),
+  _ShellBranchSpec('/library', (_, _) => const LibraryPage()),
+  _ShellBranchSpec('/liked', (_, _) => const LikedPage()),
+  _ShellBranchSpec('/favorites', (_, _) => const FavoritesPage()),
+  _ShellBranchSpec('/history', (_, _) => const HistoryPage()),
+  _ShellBranchSpec('/download', (_, _) => const DownloadPage()),
+  // 隐藏分支：搜索（不在侧边栏，顶栏搜索框 context.go 进入）
+  _ShellBranchSpec(
+    '/search',
+    (_, state) =>
+        SearchPage(initialQuery: state.uri.queryParameters['q'] ?? ''),
+  ),
+  // 流媒体分支：服务器媒体库（歌曲/专辑/歌手/歌单 + 详情页）
+  _ShellBranchSpec(
+    '/streaming',
+    (_, _) => const StreamingPage(),
+    routes: [
+      _streamingDetailRoute(
+        '/streaming/album/:id',
+        (id) => StreamingAlbumDetailPage(id: id),
+      ),
+      _streamingDetailRoute(
+        '/streaming/artist/:id',
+        (id) => StreamingArtistDetailPage(id: id),
+      ),
+      _streamingDetailRoute(
+        '/streaming/playlist/:id',
+        (id) => StreamingPlaylistDetailPage(id: id),
+      ),
+    ],
+  ),
+];
+
+/// 分支声明 → go_router 分支（根路由在前，附加路由平级跟随）。
+StatefulShellBranch _buildBranch(_ShellBranchSpec spec) => StatefulShellBranch(
+  routes: [
+    GoRoute(
+      path: spec.path,
+      builder: (context, state) => spec.page(context, state),
+    ),
+    ...spec.routes,
+  ],
+);
+
 /// 应用路由（对齐原项目 router：壳内分支 + 全屏播放器覆盖层）。
 ///
-/// 壳内分支（带侧边栏 + 顶部栏 + 底部播放条）：首页 / 音乐库 /
-/// 我喜欢 / 收藏 / 历史 / 下载；搜索为隐藏分支（不在侧边栏，
-/// 由顶栏搜索框/快捷键进入——对齐原版：搜索不放侧边栏）。
-/// 设置改为顶栏齿轮弹窗（settings_dialog.dart），不占路由分支。
-/// 顶层 `/player`：全屏播放器覆盖层（点击播放条封面展开，盖住整个壳，
-/// 含播放条——对齐原项目 FullPlayer 的 isPlayerExpanded 语义）。
+/// 壳内分支见 [_shellBranches] 数据表；顶层 `/player`：全屏播放器覆盖层
+/// （点击播放条封面展开，盖住整个壳，含播放条——对齐原项目 FullPlayer 的
+/// isPlayerExpanded 语义）。
 final appRouter = GoRouter(
   navigatorKey: rootNavigatorKey,
   routes: [
     StatefulShellRoute.indexedStack(
       builder: (context, state, navigationShell) =>
           AppShell(navigationShell: navigationShell),
-      branches: [
-        StatefulShellBranch(
-          routes: [
-            GoRoute(path: '/', builder: (context, state) => const HomePage()),
-          ],
-        ),
-        StatefulShellBranch(
-          routes: [
-            GoRoute(
-              path: '/library',
-              builder: (context, state) => const LibraryPage(),
-            ),
-          ],
-        ),
-        StatefulShellBranch(
-          routes: [
-            GoRoute(
-              path: '/liked',
-              builder: (context, state) => const LikedPage(),
-            ),
-          ],
-        ),
-        StatefulShellBranch(
-          routes: [
-            GoRoute(
-              path: '/favorites',
-              builder: (context, state) => const FavoritesPage(),
-            ),
-          ],
-        ),
-        StatefulShellBranch(
-          routes: [
-            GoRoute(
-              path: '/history',
-              builder: (context, state) => const HistoryPage(),
-            ),
-          ],
-        ),
-        StatefulShellBranch(
-          routes: [
-            GoRoute(
-              path: '/download',
-              builder: (context, state) => const DownloadPage(),
-            ),
-          ],
-        ),
-        // 隐藏分支：搜索（不在侧边栏，顶栏搜索框 context.go 进入）
-        StatefulShellBranch(
-          routes: [
-            GoRoute(
-              path: '/search',
-              builder: (context, state) => SearchPage(
-                initialQuery: state.uri.queryParameters['q'] ?? '',
-              ),
-            ),
-          ],
-        ),
-        // 流媒体分支：服务器媒体库（歌曲/专辑/歌手/歌单 + 详情页）
-        StatefulShellBranch(
-          routes: [
-            GoRoute(
-              path: '/streaming',
-              builder: (context, state) => const StreamingPage(),
-            ),
-            GoRoute(
-              path: '/streaming/album/:id',
-              builder: (context, state) => StreamingAlbumDetailPage(
-                id: Uri.decodeComponent(state.pathParameters['id'] ?? ''),
-              ),
-            ),
-            GoRoute(
-              path: '/streaming/artist/:id',
-              builder: (context, state) => StreamingArtistDetailPage(
-                id: Uri.decodeComponent(state.pathParameters['id'] ?? ''),
-              ),
-            ),
-            GoRoute(
-              path: '/streaming/playlist/:id',
-              builder: (context, state) => StreamingPlaylistDetailPage(
-                id: Uri.decodeComponent(state.pathParameters['id'] ?? ''),
-              ),
-            ),
-          ],
-        ),
-      ],
+      branches: _shellBranches.map(_buildBranch).toList(),
     ),
     GoRoute(
       parentNavigatorKey: rootNavigatorKey,
