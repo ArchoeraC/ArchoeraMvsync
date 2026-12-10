@@ -40,7 +40,12 @@
 - 本项目整体以 **AGPL-3.0-or-later** 发布（仓库根 `LICENSE`）。任何 PR / patch / 直接推送均视为
   已接受 [§2.1 贡献者授权](docs/licensing.md#21-贡献者授权contributor-license-grant)：
   授权版权持有者 BetaStudio2 将贡献代码连同项目整体以「AGPL-3.0-or-later」再许可、分发与修改。
-  **PR 合入前需要通过签名或显式确认接受该条款**。
+- **PR 合入前必须完成 CLA 签署**：在 PR 评论
+  `I have read the CLA Document and I hereby sign the CLA`，机器人按 GitHub 账号记录
+  （同一账号签一次；维护者/机器人白名单除外），`cla` 检查变绿后才可合并。
+  法律文本采用 Project Harmony 官方模板 v1.0（**Option One**，出站 AGPL-3.0-or-later）：
+  [CLA.md](CLA.md)（个人）、[docs/cla-entity.md](docs/cla-entity.md)（实体）；
+  签署流程与存量贡献者安排见 [docs/cla.md](docs/cla.md)。
 - 贡献者署名权保留（git author / changelog），署名请使用真实可追溯的身份标识。
 - 对许可证边界有疑问（尤其是第三方代码引入、闭源集成）：**先开 Issue 咨询，再动手**。
 
@@ -168,6 +173,8 @@
   对他人的提交、Issue 或个人进行威胁、施压或报复。
 - **禁止隐性合并要求**：合并标准以本文为准，不得在成文规则之外设置任何「隐性合并要求」
   （未公开的口头门槛、站队要求、私人交换条件等）。
+- **CLA 统一适用**：`cla` 签署要求只按 §1 与 [CLA.md](CLA.md) 执行，不得对个别贡献者
+  豁免或加码；白名单仅限维护者 / 机器人，调整须走 PR 并公开说明。
 - **禁止故意不合并**：满足本规范全部门槛（红线、戒律、测试、文档、许可）的 PR 不得无故搁置或
   故意拒绝；不予合并必须给出可追溯的书面理由（命中红线者除外——红线按「无解释直接关闭」执行，
   见 §2 开头）。
@@ -398,7 +405,8 @@ PR 描述需包含：
 2. **改动范围**：说明触及的模块（Dart / 原生 / 文档 / CI 等，可在改动说明中顺带列出）；
 3. **验收证据**：本地 `flutter analyze` / `flutter test` 全绿结论；原生模块改动附对应构建 / 测试结果；
    **已验证平台**（理想三端全验；未覆盖的端说明原因与风险）；
-4. **许可确认**：显式声明接受 §1 贡献者授权（或 GPG/SSH 签名）；
+4. **许可确认**：完成 [CLA](CLA.md) 签署（`cla` 检查为绿色；维护者 / 机器人白名单除外）。
+   敏感提交（LICENSE、发布、CI 等，见 §11）仍须 GPG / SSH 签名；
 5. **依赖变更**：若引入第三方依赖，附许可兼容性说明与 `THIRD-PARTY-LICENSES.md` 更新（§9）；
 6. **提交者确认**：PR 作者必须在本 PR 评论一条内容仅为 `/confirm` 的评论。`protect-main`
    把 `author-confirm` 设为必需检查，Code Owner 的 approval 不能替代此步；之后如再推送

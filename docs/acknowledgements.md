@@ -51,6 +51,13 @@
 - **dsd2pcm（BSD）** —— DSD→PCM 算法参考（Sebastian Gesemann，经 FFmpeg `dsd.c` 对照）
 - **[OpenCORE / PV-AMR](https://android.googlesource.com/platform/external/opencore)（Apache-2.0）** —— AMR-NB 解码 vendored 源（Android OpenCORE + OSCL shim）
 
+### 法律文本模板
+
+- **[Project Harmony](https://www.harmonyagreements.org/)（模板 CC BY 3.0）** —— 贡献者许可协议
+  个人版 / 实体版模板（v1.0）。本项目 [CLA.md](../CLA.md) 与
+  [docs/cla-entity.md](cla-entity.md) 取自其官方文本，仅填入项目方信息并选择 Section 2.3
+  Option One（出站 AGPL-3.0-or-later）；改动说明见两份文本头部注释，原模板版权归 Project Harmony。
+
 > 特别说明：以上分别表达对相关项目设计思路的认可、采纳与致谢，以及对所依赖/参考第三方组件作者的感谢；完整的许可义务与声明以仓库及各模块的 `LICENSE` / `THIRD-PARTY-LICENSES.md` 为准。
 
 **本地曲库搜索索引（indexer）依赖与设计参考**（许可逐项见 `app/core/indexer/THIRD-PARTY-LICENSES.md`）：
