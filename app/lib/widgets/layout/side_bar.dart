@@ -11,24 +11,17 @@ import '../../easter_egg/mouse_dodge.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../../l10n/l10n.dart';
 import 'app_logo.dart';
+import 'nav_item_row.dart';
 import 'side_bar/nav_styles/sidebar_nav_style.dart';
 import 'side_bar/nav_styles/sidebar_nav_style_registry.dart';
+import 'side_bar/nav_styles/sliding_indicator.dart';
+import 'side_bar/side_bar_item_spec.dart';
 import '../common/anim.dart';
 import '../common/ink_clip.dart';
 
 import 'package:archoera_mvsync/eta/icon/eta_icons.dart';
 
 part 'side_bar/side_bar_view.dart';
-
-/// 侧边导航项（对应一个壳内分支）。
-class _NavItem {
-  const _NavItem(this.index, this.label, this.icon, this.selectedIcon);
-
-  final int index;
-  final String label;
-  final IconData icon;
-  final IconData selectedIcon;
-}
 
 /// 侧边栏折叠 / 展开宽度（逻辑像素）。
 const double kSideBarCollapsedWidth = 64;
@@ -73,13 +66,10 @@ class _SideBarState extends ConsumerState<SideBar>
   /// 导航列表容器锚点（指示条坐标参照系）。
   final GlobalKey _navHostKey = GlobalKey();
 
-  /// 滑动指示条当前位置（相对导航容器）。
+  /// 滑动指示条当前测量结果（null = 尚未测量 / 过渡中待重测）。
   /// left 跟随选中项左缘：ListView 自带 horizontal padding，固定 0 会把
   /// 指示条放在高亮背景（从 x=10 开始）的左侧之外。
-  double _indicatorLeft = 0;
-  double _indicatorTop = 0;
-  double _indicatorHeight = 0;
-  bool _indicatorReady = false;
+  SlidingIndicatorBox? _indicatorBox;
 
   /// 折叠/展开过渡时间轴（总 240ms，≤300ms）：
   ///  - 0–80ms：内容渐隐（同时宽度开始线性推进）；
@@ -192,73 +182,21 @@ class _SideBarState extends ConsumerState<SideBar>
       _targetWidth = collapsed ? kSideBarCollapsedWidth : kSideBarExpandedWidth;
       _startOpacity = fromOpacity;
       // 指示条随内容一起渐隐；到位后按最终布局重新测量，避免补位滑动。
-      _indicatorReady = false;
+      _indicatorBox = null;
     });
     _collapseCtrl.duration = animDuration(context, _collapseTransitionDuration);
     _collapseCtrl.forward(from: 0);
   }
 
-  List<(String, List<_NavItem>)> _navGroups(AppLocalizations l10n) {
+  /// 按偏好（顺序 / 隐藏 / 下载模块）生成分组导航项。
+  List<SideBarGroupSpec> _navGroups(AppLocalizations l10n) {
     final prefs = ref.read(appPrefsProvider);
-    // 下载模块（开发者模式 + 独立开关）关闭时隐藏「下载」入口。
-    final downloadModule = prefs.downloadModuleEnabled;
-    final hidden = prefs.sidebarHiddenKeys;
-    // 稳定 key → （分支 index, 文案, 图标, 选中图标）。
-    final defs = <String, (int, String, IconData, IconData)>{
-      'home': (0, l10n.sidebarHome, EtaIcons.homeOutline, EtaIcons.home),
-      'library': (
-        1,
-        l10n.sidebarLibrary,
-        EtaIcons.music2Outline,
-        EtaIcons.music2,
-      ),
-      'streaming': (
-        7,
-        l10n.sidebarStreaming,
-        EtaIcons.serverOutline,
-        EtaIcons.server,
-      ),
-      'liked': (2, l10n.sidebarLiked, EtaIcons.heartOutline, EtaIcons.heart),
-      'favorites': (
-        3,
-        l10n.sidebarFavorites,
-        EtaIcons.starOutline,
-        EtaIcons.star,
-      ),
-      'history': (4, l10n.sidebarHistory, EtaIcons.history, EtaIcons.history),
-      'download': (
-        5,
-        l10n.sidebarDownload,
-        EtaIcons.downloadOutline,
-        EtaIcons.download,
-      ),
-    };
-    const musicKeys = ['home', 'library', 'streaming'];
-    const personalKeys = ['liked', 'favorites', 'history', 'download'];
-
-    List<_NavItem> itemsOf(List<String> groupKeys) {
-      final out = <_NavItem>[];
-      // 按用户自定义顺序遍历（[AppPrefs.sidebarOrder] 已归一化补齐）。
-      for (final key in prefs.sidebarOrder) {
-        if (!groupKeys.contains(key)) continue;
-        if (hidden.contains(key)) continue;
-        if (key == 'download' && !downloadModule) continue;
-        final d = defs[key];
-        if (d == null) continue;
-        out.add(_NavItem(d.$1, d.$2, d.$3, d.$4));
-      }
-      return out;
-    }
-
-    final groups = <(String, List<_NavItem>)>[
-      (l10n.sidebarGroupMusic, itemsOf(musicKeys)),
-      (l10n.sidebarGroupPersonal, itemsOf(personalKeys)),
-    ];
-    // 分组内项全部隐藏时不渲染空标题。
-    return [
-      for (final g in groups)
-        if (g.$2.isNotEmpty) g,
-    ];
+    return buildSideBarGroups(
+      l10n: l10n,
+      order: prefs.sidebarOrder,
+      hidden: prefs.sidebarHiddenKeys,
+      downloadModuleEnabled: prefs.downloadModuleEnabled,
+    );
   }
 
   int get _currentIndex => widget.navigationShell.currentIndex;
@@ -282,27 +220,13 @@ class _SideBarState extends ConsumerState<SideBar>
       ref.read(appPrefsProvider).sidebarNavStyle,
     );
     if (!style.slidingIndicator) return;
-    final hostCtx = _navHostKey.currentContext;
-    final itemCtx = _navKeys[_currentIndex]?.currentContext;
-    if (hostCtx == null || itemCtx == null || !itemCtx.mounted) return;
-    final hostBox = hostCtx.findRenderObject() as RenderBox?;
-    final itemBox = itemCtx.findRenderObject() as RenderBox?;
-    if (hostBox == null || itemBox == null) return;
-    final pos = itemBox.localToGlobal(Offset.zero, ancestor: hostBox);
-    final left = pos.dx;
-    final top = pos.dy;
-    final height = itemBox.size.height;
-    if (!_indicatorReady ||
-        left != _indicatorLeft ||
-        top != _indicatorTop ||
-        height != _indicatorHeight) {
-      setState(() {
-        _indicatorLeft = left;
-        _indicatorTop = top;
-        _indicatorHeight = height;
-        _indicatorReady = true;
-      });
-    }
+    final box = measureSlidingIndicatorBox(
+      hostKey: _navHostKey,
+      itemKey: _navKeys[_currentIndex],
+      previous: _indicatorBox,
+    );
+    if (box == null) return;
+    setState(() => _indicatorBox = box);
   }
 
   @override

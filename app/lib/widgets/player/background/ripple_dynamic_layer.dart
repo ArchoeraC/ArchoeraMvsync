@@ -430,29 +430,12 @@ class _RipplePainter extends CustomPainter {
         m,
         filterQuality: FilterQuality.low,
       );
-    if (alpha >= 0.999) {
-      canvas.drawVertices(verts, BlendMode.srcOver, paint);
-    } else {
-      canvas.saveLayer(rect, Paint()..color = Color.fromRGBO(0, 0, 0, alpha));
-      canvas.drawVertices(verts, BlendMode.srcOver, paint);
-      canvas.restore();
-    }
-  }
-
-  /// 低分辨率离屏渲染：把内容画进 `Size(w*scale, h*scale)` 的 Picture 并同步
-  /// 光栅化。失败抛异常（调用方捕获后回退全分辨率直绘）。
-  ui.Image? _renderSmall(double w, double h, double scale) {
-    final smallW = math.max(1, (w * scale).round());
-    final smallH = math.max(1, (h * scale).round());
-    final recorder = ui.PictureRecorder();
-    final canvas = Canvas(recorder);
-    _paintContent(canvas, Size(smallW.toDouble(), smallH.toDouble()));
-    final pic = recorder.endRecording();
-    try {
-      return pic.toImageSync(smallW, smallH);
-    } finally {
-      pic.dispose();
-    }
+    drawWithAlpha(
+      canvas,
+      rect,
+      alpha,
+      () => canvas.drawVertices(verts, BlendMode.srcOver, paint),
+    );
   }
 
   @override
@@ -462,35 +445,21 @@ class _RipplePainter extends CustomPainter {
     if (w <= 0 || h <= 0) return;
     final scale = s._renderScale;
     // 默认（scale≈1）：与旧实现逐字节一致，不产生额外分配。
-    if (scale < 0.999) {
-      // flutter test 的 fake-async 环境无法光栅化 Picture.toImageSync（会得
-      // 空白图）；同 RippleStaticLayer.prepare 守卫，回退全分辨率直绘。
-      if (!Platform.environment.containsKey('FLUTTER_TEST')) {
-        ui.Image? small;
-        try {
-          small = _renderSmall(w, h, scale);
-        } catch (_) {
-          small = null;
-        }
-        if (small != null) {
-          final prev = s._smallImage;
-          s._smallImage = small;
-          canvas.drawImageRect(
-            small,
-            Rect.fromLTWH(
-              0,
-              0,
-              small.width.toDouble(),
-              small.height.toDouble(),
-            ),
-            Offset.zero & size,
-            Paint()..filterQuality = FilterQuality.low,
-          );
+    if (scale < 0.999 &&
+        paintScaledOffscreen(
+          canvas: canvas,
+          size: size,
+          smallPixels: (
+            width: math.max(1, (w * scale).round()),
+            height: math.max(1, (h * scale).round()),
+          ),
+          paintContent: _paintContent,
+          previousImage: () => s._smallImage,
+          adoptImage: (img) => s._smallImage = img,
           // 旧图延后一帧释放，避免当前帧仍被引用。
-          if (prev != null) s._static.disposeLater(prev);
-          return;
-        }
-      }
+          disposePrevious: s._static.disposeLater,
+        )) {
+      return;
     }
     _paintContent(canvas, size);
   }

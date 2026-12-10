@@ -407,28 +407,15 @@ extension _LyricsBuildSections on _LyricsSectionState {
             child: InkWell(
               customBorder: const CircleBorder(),
               onTap: () => onChanged(v),
-              child: Container(
-                width: 22,
-                height: 22,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: Color(v),
-                  border: Border.all(
-                    color: current == v
-                        ? scheme.onSurface
-                        : scheme.outline.withValues(alpha: 0.4),
-                    width: 2,
-                  ),
-                ),
-                child: current == v
-                    ? Icon(
-                        EtaIcons.check,
-                        size: 12,
-                        color: Color(v).computeLuminance() > 0.5
-                            ? Colors.black
-                            : Colors.white,
-                      )
-                    : null,
+              child: SettingSwatchCircle(
+                color: Color(v),
+                selected: current == v,
+                size: 22,
+                iconSize: 12,
+                unselectedBorderColor: scheme.outline.withValues(alpha: 0.4),
+                checkColor: Color(v).computeLuminance() > 0.5
+                    ? Colors.black
+                    : Colors.white,
               ),
             ),
           ),

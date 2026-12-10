@@ -38,6 +38,7 @@ import '../common/toast.dart';
 import 'bilibili_login_dialog.dart';
 import 'kugou_login_button.dart';
 import 'netease_login_dialog.dart';
+import 'platform_adapter_registry.dart';
 import 'qqmusic_login_dialog.dart';
 import 'track_list_dialog.dart';
 
@@ -58,6 +59,37 @@ class CollectionTab {
 
   /// 网格最大列宽（NT 歌手用小封面）。
   final double extent;
+}
+
+/// 收藏页分类 Tab 的声明式规格。
+///
+/// 一份规格同时喂给 [CollectionPlatform.tabs]（本地化文案 / 图标 / 列宽）、
+/// [CollectionPlatform.tabIds]（恢复选择时的无 l10n 校验）与
+/// [CollectionPlatform.favTabSubtitle]（登录提示 / 计数），因此适配器不必再
+/// 把同一组 Tab 声明两遍（历史上 `tabs()` 与 `tabIds` 各写一份，易漂移）。
+class CollectionTabSpec {
+  const CollectionTabSpec(
+    this.id,
+    this.label,
+    this.icon, {
+    this.extent = 180,
+    this.loginHint,
+    this.countLabel,
+  });
+
+  final String id;
+  final String Function(AppLocalizations l10n) label;
+  final IconData icon;
+  final double extent;
+
+  /// 未登录时的分类副标题（如「登录后可查看收藏的歌单」）。
+  final String Function(AppLocalizations l10n)? loginHint;
+
+  /// 已登录时的分类副标题，参数为条目数。
+  final String Function(AppLocalizations l10n, int count)? countLabel;
+
+  CollectionTab toTab(AppLocalizations l10n) =>
+      CollectionTab(id, label, icon, extent: extent);
 }
 
 /// 我喜欢页当前平台的数据视图（屏蔽服务端 store / 本机库差异）。
@@ -178,11 +210,30 @@ abstract class CollectionPlatform {
 
   // ── 收藏页 ──────────────────────────────────────────────────────
 
-  /// 该平台的分类 Tab（顺序即展示顺序）。
-  List<CollectionTab> tabs(AppLocalizations l10n);
+  /// 该平台的分类 Tab 声明（顺序即展示顺序）；[tabs] / [tabIds] 由它派生。
+  ///
+  /// 覆写本项即可，两个派生成员不必各自维护。
+  List<CollectionTabSpec> get tabSpecs => const [];
+
+  /// 分类 Tab（由 [tabSpecs] 按当前语言生成）。
+  List<CollectionTab> tabs(AppLocalizations l10n) => [
+    for (final spec in tabSpecs) spec.toTab(l10n),
+  ];
 
   /// 分类 id 列表（无 l10n 依赖；恢复选择时校验用）。
-  List<String> get tabIds;
+  List<String> get tabIds => [for (final spec in tabSpecs) spec.id];
+
+  /// 按 id 取分类规格；未注册返回 null。
+  CollectionTabSpec? tabSpec(String id) {
+    for (final spec in tabSpecs) {
+      if (spec.id == id) return spec;
+    }
+    return null;
+  }
+
+  /// [tabId] 未命中时沿用的副标题来源（对齐各平台历史 switch 的 default 分支）；
+  /// null = 取 [tabSpecs] 首项。
+  CollectionTabSpec? get fallbackTabSpec => null;
 
   /// 该平台在收藏页的分类选择（跨壳内容卸载/重挂载保留）。
   NotifierProvider<ShellPageSelection<String>, String?> get tabSelection;
@@ -204,13 +255,18 @@ abstract class CollectionPlatform {
     CoverItem item,
   );
 
-  /// 分类副标题（登录提示 / 计数）。
+  /// 分类副标题（登录提示 / 计数）；文案声明在 [CollectionTabSpec] 上。
   String favTabSubtitle(
     AppLocalizations l10n,
     String tabId,
     int count,
     bool loggedIn,
-  );
+  ) {
+    final spec = tabSpec(tabId) ?? fallbackTabSpec ?? tabSpecs.first;
+    return loggedIn
+        ? spec.countLabel?.call(l10n, count) ?? ''
+        : spec.loginHint?.call(l10n) ?? '';
+  }
 
   String favLoginDesc(AppLocalizations l10n);
   String favEmptyHint(AppLocalizations l10n);
@@ -333,32 +389,69 @@ abstract class FavoritesOnlyCollectionPlatform extends CollectionPlatform {
   String likedEmptyHint(AppLocalizations l10n) => '';
 }
 
+/// 服务端「我喜欢」库适配器（NT / KG）：共享 `LikedStore` + `LikeController`
+/// 的视图组装。
+///
+/// 这两个源的红心列表/状态都来自服务端库，页面视图、重载、刷新与登录态重置
+/// 完全同构；差异只在 I/O（[fetchLikedIds] / [fetchLikedTracks] / [setLiked]），
+/// 由具体适配器实现。混入后各源无需再重复同一段 `LikedView` 组装。
+mixin StoreBackedLiked on CollectionPlatform {
+  /// 收藏 / 取消成功后维护共享「我喜欢」列表增量。
+  @override
+  bool get likedLocalDelta => true;
+
+  @override
+  LikedView likedView(dynamic ref) {
+    final store = ref.read(likedStoreProvider);
+    return LikedView(
+      tracks: store.tracks(source),
+      total: store.total(source),
+      loaded: store.loaded(source),
+      loading: store.loading(source),
+      error: store.error(source),
+      likeIds: ref.read(likeControllerProvider).idsFor(source),
+    );
+  }
+
+  @override
+  void resetLiked(dynamic ref) => ref.read(likedStoreProvider).reset(source);
+
+  @override
+  void ensureLikedLoaded(dynamic ref) =>
+      ref.read(likedStoreProvider).ensureLoaded(source);
+
+  @override
+  Future<void> likedRefresh(BuildContext context, dynamic ref) =>
+      ref.read(likedStoreProvider).refresh(source, writeCache: true);
+}
+
 /// 按 `Track.source` 取适配器；未注册源回退 NT（与红心默认路由一致）。
 CollectionPlatform collectionPlatform(String source) =>
-    _registry[source] ?? _registry['netease']!;
+    _registry.resolve(source);
 
 /// 该源是否注册了自己的收藏适配器。
 ///
 /// [collectionPlatform] 对未注册源会回退 NT，因此**所有写操作（红心 / 歌单）
 /// 必须先判断本函数**：否则 B 站等无收藏能力的曲目会被写进NT 红心或歌单。
-bool hasCollectionAdapter(String source) => _registry.containsKey(source);
+bool hasCollectionAdapter(String source) => _registry.contains(source);
 
 /// 已启用平台的适配器（顺序即下拉顺序）。
 List<CollectionPlatform> collectionPlatforms(dynamic ref) =>
-    _all.where((p) => p.enabled(ref)).toList(growable: false);
+    _registry.all.where((p) => p.enabled(ref)).toList(growable: false);
 
 /// 参与「我喜欢」页的平台（已启用且有红心能力）。
-List<CollectionPlatform> likedCollectionPlatforms(dynamic ref) => _all
+List<CollectionPlatform> likedCollectionPlatforms(dynamic ref) => _registry.all
     .where((p) => p.supportsLiked && p.enabled(ref))
     .toList(growable: false);
 
 /// 参与「收藏」页的平台（已启用且有收藏能力）。
-List<CollectionPlatform> favoritesCollectionPlatforms(dynamic ref) => _all
+List<CollectionPlatform> favoritesCollectionPlatforms(dynamic ref) => _registry
+    .all
     .where((p) => p.supportsFavorites && p.enabled(ref))
     .toList(growable: false);
 
 /// 全部已注册平台的适配器（红心同步等全量遍历用）。
-List<CollectionPlatform> allCollectionPlatforms() => List.unmodifiable(_all);
+List<CollectionPlatform> allCollectionPlatforms() => _registry.all;
 
 /// 用户显式设置的默认收藏音源；`auto` / 未启用 / 未注册 / 能力不符时返回
 /// [fallback]。
@@ -402,13 +495,14 @@ String defaultLikedPlatform(dynamic ref) {
   return 'netease';
 }
 
-final List<CollectionPlatform> _all = [
-  _NeteaseCollection(),
-  _KugouCollection(),
-  _QqCollection(),
-  _BilibiliCollection(),
-];
-
-final Map<String, CollectionPlatform> _registry = {
-  for (final p in _all) p.source: p,
-};
+final PlatformAdapterRegistry<CollectionPlatform> _registry =
+    PlatformAdapterRegistry<CollectionPlatform>(
+      adapters: [
+        _NeteaseCollection(),
+        _KugouCollection(),
+        _QqCollection(),
+        _BilibiliCollection(),
+      ],
+      keyOf: (p) => p.source,
+      fallbackKey: 'netease',
+    );

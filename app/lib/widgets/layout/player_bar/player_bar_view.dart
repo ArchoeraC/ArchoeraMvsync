@@ -5,23 +5,24 @@
 part of '../player_bar.dart';
 
 extension _PlayerBarView on _PlayerBarState {
+  /// 读取渲染所需的播放状态快照（选择性订阅低频字段）。
+  _PlayerBarData _readBarData() {
+    return _PlayerBarData(
+      notifier: ref.read(playbackProvider.notifier),
+      track: ref.watch(playbackProvider.select((s) => s.track)),
+      title: ref.watch(playbackProvider.select((s) => s.title)),
+      subtitle: ref.watch(playbackProvider.select((s) => s.subtitle)),
+      buffering: ref.watch(playbackProvider.select((s) => s.buffering)),
+      playing: ref.watch(playbackProvider.select((s) => s.playing)),
+      hasSource: ref.watch(playbackProvider.select((s) => s.source != null)),
+      hasQueue: ref.watch(playbackProvider.select((s) => s.hasQueue)),
+    );
+  }
+
   Widget _buildPlayerBar(BuildContext context) {
     final theme = Theme.of(context);
-    final notifier = ref.read(playbackProvider.notifier);
     final prefs = ref.watch(appPrefsProvider);
-    // 选择性订阅低频字段（播放位置/FFT 每 50ms 更新，不重建播放条本体）
-    final hasSource = ref.watch(
-      playbackProvider.select((s) => s.source != null),
-    );
-    final track = ref.watch(playbackProvider.select((s) => s.track));
-    final title = ref.watch(playbackProvider.select((s) => s.title));
-    final subtitle = ref.watch(playbackProvider.select((s) => s.subtitle));
-    final buffering = ref.watch(playbackProvider.select((s) => s.buffering));
-    final playing = ref.watch(playbackProvider.select((s) => s.playing));
-    final hasQueue = ref.watch(playbackProvider.select((s) => s.hasQueue));
-    // 有内容 = 引擎源（在播/加载）或有恢复的现场（会话记忆恢复的暂停队列，
-    // source 为 null 但队列/位置就绪）：此时播放/切歌/打开播放页都应可用。
-    final hasContent = hasSource || hasQueue;
+    final data = _readBarData();
     final floating = prefs.floatingPlayerBar;
     // 图片背景风格（有效时）：播放条恢复毛玻璃——0.7 高不透明底色
     // + BackdropFilter 模糊（对齐原版 footer 播放栏 blur16）；纯色风格
@@ -29,21 +30,9 @@ extension _PlayerBarView on _PlayerBarState {
     final imageMode = appearanceStyleFor(prefs.appearanceStyle)
         .effectiveImageBackground(prefs);
     // 播放条底色走扩展色（image 模式 = surfaceBright/0.7，纯色 = 面板实底）
-    final chrome = Theme.of(context).extension<AppChromeColors>()!;
+    final chrome = theme.extension<AppChromeColors>()!;
 
-    final bar = _buildBarContent(
-      context: context,
-      theme: theme,
-      notifier: notifier,
-      track: track,
-      title: title,
-      subtitle: subtitle,
-      buffering: buffering,
-      playing: playing,
-      hasSource: hasSource,
-      hasQueue: hasQueue,
-      hasContent: hasContent,
-    );
+    final bar = _buildBarContent(context: context, theme: theme, data: data);
 
     final content = floating
         ? _buildFloatingPlayerBar(
@@ -59,7 +48,6 @@ extension _PlayerBarView on _PlayerBarState {
     // translate-y-full 滑入/滑出，enter 300ms ease-out、leave 反向 ease-in）。
     // 可见条件：有引擎源（source）或有恢复的现场（queue 非空，如「会话记忆」
     // 恢复的暂停会话——source 为 null 但队列/位置已就绪，播放条应显示）。
-    final showBar = hasSource || hasQueue;
     return AnimatedSwitcher(
       duration: animDuration(context, const Duration(milliseconds: 300)),
       switchInCurve: Curves.easeOutCubic,
@@ -73,7 +61,7 @@ extension _PlayerBarView on _PlayerBarState {
         ).animate(animation),
         child: FadeTransition(opacity: animation, child: child),
       ),
-      child: showBar
+      child: data.hasContent
           ? KeyedSubtree(key: const ValueKey('player-bar'), child: content)
           : const SizedBox.shrink(key: ValueKey('player-bar-hidden')),
     );

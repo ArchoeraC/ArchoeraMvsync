@@ -6,176 +6,41 @@ part of '../qqmusic_login_dialog.dart';
 
 extension _QqMusicLoginDialogView on _QqMusicLoginDialogState {
   Widget _buildQqMusicLoginDialog(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
     final l10n = context.l10n;
+    final qrBytes = _qrBytes;
     // 全屏毛玻璃 + 居中实体化二维码卡片（对齐 netease/kugou 登录样式）。
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: () => Navigator.of(context).pop(),
-      child: ClipRect(
-        child: GlassBlur(
-          sigma: 16,
-          child: ColoredBox(
-            color: scheme.surfaceContainerHigh.withValues(alpha: 0.8),
-            child: SafeArea(
-              child: Center(
-                child: SingleChildScrollView(
-                  child: GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onTap: () {},
-                    child: SizedBox(
-                      width: 320,
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            l10n.loginQqQrLogin,
-                            style: theme.textTheme.titleMedium?.copyWith(
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                          const SizedBox(height: 12),
-                          Container(
-                            width: 300,
-                            height: 300,
-                            padding: const EdgeInsets.all(20),
-                            decoration: BoxDecoration(
-                              color: Colors.white,
-                              borderRadius: BorderRadius.circular(20),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: Colors.black.withValues(alpha: 0.25),
-                                  blurRadius: 24,
-                                  offset: const Offset(0, 10),
-                                ),
-                              ],
-                            ),
-                            child: Center(
-                              child: _loading
-                                  ? const SizedBox(
-                                      width: 28,
-                                      height: 28,
-                                      child: CircularProgressIndicator(
-                                        strokeWidth: 2.5,
-                                      ),
-                                    )
-                                  : _error.isNotEmpty && _qrBytes == null
-                                  ? _buildQqMusicLoginError(scheme, l10n)
-                                  : _qrBytes != null
-                                  ? Stack(
-                                      alignment: Alignment.center,
-                                      children: [
-                                        Image.memory(
-                                          _qrBytes!,
-                                          width: 260,
-                                          height: 260,
-                                          fit: BoxFit.contain,
-                                        ),
-                                        if (_expired)
-                                          Container(
-                                            width: 260,
-                                            height: 260,
-                                            alignment: Alignment.center,
-                                            decoration: BoxDecoration(
-                                              color: Colors.black.withValues(
-                                                alpha: 0.55,
-                                              ),
-                                              borderRadius:
-                                                  BorderRadius.circular(12),
-                                            ),
-                                            child: FilledButton.icon(
-                                              onPressed: _createQr,
-                                              icon: const Icon(
-                                                EtaIcons.refresh,
-                                                size: 18,
-                                              ),
-                                              label: Text(l10n.loginRefreshQr),
-                                            ),
-                                          ),
-                                        if (_confirmed)
-                                          Container(
-                                            width: 260,
-                                            height: 260,
-                                            alignment: Alignment.center,
-                                            decoration: BoxDecoration(
-                                              color: Colors.black.withValues(
-                                                alpha: 0.55,
-                                              ),
-                                              borderRadius:
-                                                  BorderRadius.circular(12),
-                                            ),
-                                            child: const Icon(
-                                              EtaIcons.checkCircle,
-                                              size: 48,
-                                              color: Colors.white,
-                                            ),
-                                          ),
-                                      ],
-                                    )
-                                  : const SizedBox.shrink(),
-                            ),
-                          ),
-                          const SizedBox(height: 12),
-                          SizedBox(
-                            height: 24,
-                            child: Center(
-                              child: Text(
-                                _statusText(l10n),
-                                style: theme.textTheme.bodySmall?.copyWith(
-                                  color: _expired
-                                      ? scheme.error
-                                      : scheme.onSurfaceVariant,
-                                ),
-                              ),
-                            ),
-                          ),
-                          if (!_loading &&
-                              !_confirmed &&
-                              !_expired &&
-                              _qrBytes != null)
-                            Padding(
-                              padding: const EdgeInsets.only(top: 10),
-                              child: OutlinedButton.icon(
-                                onPressed: _createQr,
-                                icon: const Icon(EtaIcons.refresh, size: 18),
-                                label: Text(l10n.loginRefreshQr),
-                              ),
-                            ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
+    return QrLoginScaffold(
+      onDismiss: () => Navigator.of(context).pop(),
+      child: QrLoginCard(
+        title: l10n.loginQqQrLogin,
+        metrics: qrLoginCardMetrics,
+        phase: _phase,
+        qr: qrBytes == null
+            ? null
+            : Image.memory(
+                qrBytes,
+                width: 260,
+                height: 260,
+                fit: BoxFit.contain,
               ),
-            ),
-          ),
-        ),
+        errorMessage: _error,
+        onRefresh: _createQr,
+        refreshLabel: l10n.loginRefreshQr,
+        retryLabel: l10n.commonRetry,
+        statusText: _statusText(l10n),
+        statusIsError: _expired,
+        showRefresh: !_loading && !_confirmed && !_expired && qrBytes != null,
       ),
     );
   }
 
-  /// 错误状态（实体卡片内部）：图标 + 限行文本 + 重试按钮。
-  Widget _buildQqMusicLoginError(ColorScheme scheme, AppLocalizations l10n) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Icon(EtaIcons.alertOutline, size: 48, color: scheme.error),
-        const SizedBox(height: 12),
-        Text(
-          _error,
-          textAlign: TextAlign.center,
-          style: const TextStyle(color: Colors.black87, fontSize: 13),
-          maxLines: 4,
-          overflow: TextOverflow.ellipsis,
-        ),
-        const SizedBox(height: 16),
-        FilledButton.icon(
-          onPressed: _createQr,
-          icon: const Icon(EtaIcons.refresh, size: 18),
-          label: Text(l10n.commonRetry),
-        ),
-      ],
-    );
+  /// 状态机 → 二维码区展示状态。
+  QrLoginPhase get _phase {
+    if (_loading) return QrLoginPhase.loading;
+    if (_error.isNotEmpty && _qrBytes == null) return QrLoginPhase.error;
+    if (_qrBytes == null) return QrLoginPhase.blank;
+    if (_confirmed) return QrLoginPhase.confirmed;
+    if (_expired) return QrLoginPhase.expired;
+    return QrLoginPhase.waiting;
   }
 }

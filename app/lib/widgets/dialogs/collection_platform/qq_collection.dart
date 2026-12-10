@@ -25,9 +25,6 @@ class _QqCollection extends CollectionPlatform {
       favoritesQqTabProvider;
 
   @override
-  List<String> get tabIds => const ['created', 'collectedPlaylist', 'liked'];
-
-  @override
   bool loggedIn(dynamic ref) => ref.read(qqMusicApiProvider).isLoggedIn;
 
   @override
@@ -175,14 +172,28 @@ class _QqCollection extends CollectionPlatform {
   String likedEmptyHint(AppLocalizations l10n) => l10n.pageLikedQqEmptyHint;
 
   @override
-  List<CollectionTab> tabs(AppLocalizations l10n) => [
-    CollectionTab('created', (l) => l.pageFavKgCreated, EtaIcons.music2Outline),
-    CollectionTab(
+  List<CollectionTabSpec> get tabSpecs => [
+    CollectionTabSpec(
+      'created',
+      (l) => l.pageFavKgCreated,
+      EtaIcons.music2Outline,
+      loginHint: (l) => l.pageFavKgCreatedLoginHint,
+      countLabel: (l, n) => l.pageFavKgCreatedCount(count: n),
+    ),
+    CollectionTabSpec(
       'collectedPlaylist',
       (l) => l.pageFavKgCollectedPlaylist,
       EtaIcons.music2Outline,
+      loginHint: (l) => l.pageFavKgCollectedPlaylistLoginHint,
+      countLabel: (l, n) => l.pageFavKgCollectedPlaylistCount(count: n),
     ),
-    CollectionTab('liked', (l) => l.sidebarLiked, EtaIcons.music2Outline),
+    CollectionTabSpec(
+      'liked',
+      (l) => l.sidebarLiked,
+      EtaIcons.music2Outline,
+      loginHint: (l) => l.pageFavKgCollectedAlbumLoginHint,
+      countLabel: (l, n) => l.pageFavKgCollectedAlbumCount(count: n),
+    ),
   ];
 
   @override
@@ -230,27 +241,6 @@ class _QqCollection extends CollectionPlatform {
       return;
     }
     showQqPlaylistDetailDialog(context, item);
-  }
-
-  @override
-  String favTabSubtitle(
-    AppLocalizations l10n,
-    String tabId,
-    int count,
-    bool loggedIn,
-  ) {
-    if (!loggedIn) {
-      return switch (tabId) {
-        'collectedPlaylist' => l10n.pageFavKgCollectedPlaylistLoginHint,
-        'liked' => l10n.pageFavKgCollectedAlbumLoginHint,
-        _ => l10n.pageFavKgCreatedLoginHint,
-      };
-    }
-    return switch (tabId) {
-      'collectedPlaylist' => l10n.pageFavKgCollectedPlaylistCount(count: count),
-      'liked' => l10n.pageFavKgCollectedAlbumCount(count: count),
-      _ => l10n.pageFavKgCreatedCount(count: count),
-    };
   }
 
   @override

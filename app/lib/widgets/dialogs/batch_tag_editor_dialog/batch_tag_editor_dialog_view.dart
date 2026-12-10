@@ -13,7 +13,7 @@ extension _BatchTagEditorDialogView on _BatchTagEditorDialogState {
     final List<Widget> actions;
     final Widget body;
     if (!editable) {
-      body = _buildNoEditableBody(context, l10n);
+      body = TagDialogNotice(message: l10n.tagEditorBatchNoEditable);
       actions = [
         SButton(
           label: l10n.commonClose,
@@ -50,54 +50,44 @@ extension _BatchTagEditorDialogView on _BatchTagEditorDialogState {
     return SDialog(
       title: l10n.tagEditorBatchTitle,
       description: editable ? l10n.tagEditorBatchHint : null,
-      // 大窗口下按比例放大（避免弹窗相对窗口显得过小）。
-      width: (MediaQuery.sizeOf(context).width * 0.52).clamp(560.0, 820.0),
+      width: tagEditorDialogWidth(context),
       actions: actions,
       child: body,
     );
   }
 
-  Widget _buildNoEditableBody(BuildContext context, AppLocalizations l10n) {
-    final scheme = Theme.of(context).colorScheme;
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 10),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(EtaIcons.warningOutline, size: 18, color: scheme.error),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              l10n.tagEditorBatchNoEditable,
-              style: TextStyle(fontSize: 13.5, color: scheme.onSurfaceVariant),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
   Widget _buildForm(BuildContext context, AppLocalizations l10n) {
     final scheme = Theme.of(context).colorScheme;
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Text(
-          l10n.queueTrackCount(count: widget.tracks.length),
-          style: TextStyle(fontSize: 12.5, color: scheme.onSurfaceVariant),
-        ),
-        const SizedBox(height: 12),
-        if (_applying) ...[
-          LinearProgressIndicator(value: _total == 0 ? null : _done / _total),
-          const SizedBox(height: 8),
+    return TagFormColumn(
+      entries: [
+        TagSectionEntry(
           Text(
-            l10n.tagEditorBatchProgress(done: _done, total: _total),
+            l10n.queueTrackCount(count: widget.tracks.length),
             style: TextStyle(fontSize: 12.5, color: scheme.onSurfaceVariant),
           ),
-          const SizedBox(height: 14),
-        ],
-        _BatchField(
+        ),
+        if (_applying)
+          TagSectionEntry(
+            Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                LinearProgressIndicator(
+                  value: _total == 0 ? null : _done / _total,
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  l10n.tagEditorBatchProgress(done: _done, total: _total),
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
+            gapAfter: 14,
+          ),
+        TagFieldEntry(
           label: l10n.tagEditorBatchRules,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -116,31 +106,16 @@ extension _BatchTagEditorDialogView on _BatchTagEditorDialogState {
             ],
           ),
         ),
-        _BatchField(
-          label: l10n.tagEditorFieldAlbum,
-          child: SInput(controller: _album, clearable: true),
-        ),
-        _BatchField(
-          label: l10n.tagEditorFieldAlbumArtist,
-          child: SInput(controller: _albumArtist, clearable: true),
-        ),
-        _BatchField(
-          label: l10n.tagEditorFieldComposer,
-          child: SInput(controller: _composer, clearable: true),
-        ),
-        _BatchField(
-          label: l10n.tagEditorFieldGenre,
-          child: SInput(controller: _genre, clearable: true),
-        ),
-        _BatchField(
+        ...tagSharedTextFieldEntries(fields: _fields, l10n: l10n),
+        TagFieldEntry(
           label: l10n.tagEditorFieldYear,
           child: SInput(
-            controller: _year,
+            controller: _fields.year,
             keyboardType: TextInputType.number,
             width: 160,
           ),
         ),
-        _BatchField(
+        TagFieldEntry(
           label: l10n.tagEditorFieldCover,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -165,12 +140,21 @@ extension _BatchTagEditorDialogView on _BatchTagEditorDialogState {
               ),
               if (_coverMode == _BatchCoverMode.replace) ...[
                 const SizedBox(height: 10),
-                _buildCoverPicker(context, scheme, l10n),
+                TagCoverEditor(
+                  bytes: _cover.bytes,
+                  changeLabel: l10n.tagEditorCoverChange,
+                  onPickCover: _applying ? null : _pickCover,
+                  metrics: const TagCoverMetrics(
+                    previewSize: 72,
+                    previewIconSize: 28,
+                    actionsTopPadding: 18,
+                  ),
+                ),
               ],
             ],
           ),
         ),
-        _buildPreviewList(context, l10n),
+        TagSectionEntry(_buildPreviewList(context, l10n), gapAfter: 0),
       ],
     );
   }
@@ -313,71 +297,6 @@ extension _BatchTagEditorDialogView on _BatchTagEditorDialogState {
           previewVars: _previewVars(),
         ),
       ],
-    );
-  }
-
-  Widget _buildCoverPicker(
-    BuildContext context,
-    ColorScheme scheme,
-    AppLocalizations l10n,
-  ) {
-    final bytes = _coverBytes;
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        ClipRRect(
-          borderRadius: BorderRadius.circular(10),
-          child: Container(
-            width: 72,
-            height: 72,
-            color: scheme.surfaceContainerHighest,
-            child: bytes != null
-                ? Image.memory(bytes, fit: BoxFit.cover, gaplessPlayback: true)
-                : Icon(
-                    EtaIcons.picOutline,
-                    size: 28,
-                    color: scheme.onSurfaceVariant,
-                  ),
-          ),
-        ),
-        const SizedBox(width: 14),
-        Padding(
-          padding: const EdgeInsets.only(top: 18),
-          child: SButton(
-            label: l10n.tagEditorCoverChange,
-            icon: EtaIcons.picOutline,
-            onPressed: _applying ? null : _pickCover,
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-/// 表单字段行：小号标签 + 控件（纵向排列）。
-class _BatchField extends StatelessWidget {
-  const _BatchField({required this.label, required this.child});
-
-  final String label;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            label,
-            style: TextStyle(fontSize: 12.5, color: scheme.onSurfaceVariant),
-          ),
-          const SizedBox(height: 6),
-          child,
-        ],
-      ),
     );
   }
 }

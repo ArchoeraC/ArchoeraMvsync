@@ -59,6 +59,36 @@ class PlayerBar extends ConsumerStatefulWidget {
   ConsumerState<PlayerBar> createState() => _PlayerBarState();
 }
 
+/// 播放条渲染所需的播放状态快照（只含低频字段）。
+///
+/// 播放位置 / FFT 每 50ms 更新，由进度条与迷你信息区各自选择性订阅，
+/// 不进本快照，避免整条播放条随之重建。
+class _PlayerBarData {
+  const _PlayerBarData({
+    required this.notifier,
+    required this.track,
+    required this.title,
+    required this.subtitle,
+    required this.buffering,
+    required this.playing,
+    required this.hasSource,
+    required this.hasQueue,
+  });
+
+  final PlaybackNotifier notifier;
+  final Track? track;
+  final String? title;
+  final String? subtitle;
+  final bool buffering;
+  final bool playing;
+  final bool hasSource;
+  final bool hasQueue;
+
+  /// 有内容 = 引擎源（在播/加载）或有恢复的现场（会话记忆恢复的暂停队列，
+  /// source 为 null 但队列/位置就绪）：此时播放/切歌/打开播放页都应可用。
+  bool get hasContent => hasSource || hasQueue;
+}
+
 class _PlayerBarState extends ConsumerState<PlayerBar> {
   /// 拖动中的进度（ms）；null = 跟随播放器实时位置。
   double? _dragMs;

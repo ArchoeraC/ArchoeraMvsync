@@ -48,19 +48,13 @@ class _ScrapeSectionState extends ConsumerState<ScrapeSection> {
     final scrape = ref.watch(scrapeControllerProvider);
     final scraper = ref.read(scrapeControllerProvider.notifier);
     final dirs = prefs.scrapeDirs.isNotEmpty ? prefs.scrapeDirs : scanDirs();
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+    return SettingSectionStack(
       children: [
         _buildScrapeDirsSection(l10n, dirs),
-        const SizedBox(height: 20),
         _buildScrapeSourcesSection(l10n, prefs, notifier),
-        const SizedBox(height: 20),
         _buildScrapeWriteSection(l10n, prefs, notifier),
-        const SizedBox(height: 20),
         _buildScrapeAdvancedSection(l10n, prefs, notifier),
-        const SizedBox(height: 20),
-        _buildOrganizeSection(scheme, l10n, prefs, notifier),
-        const SizedBox(height: 20),
+        _buildOrganizeSection(l10n, prefs, notifier),
         // 统一进度区：刮削与「仅整理」共用同一处展示进度/结果与操作
         // （organize 完成或运行时，配置区不被覆盖，仍可改目录后再次整理）
         _buildScrapeProgressSection(
@@ -274,7 +268,6 @@ class _ScrapeSectionState extends ConsumerState<ScrapeSection> {
   }
 
   Widget _buildOrganizeSection(
-    ColorScheme scheme,
     AppLocalizations l10n,
     AppPrefs prefs,
     AppPrefsNotifier notifier,
@@ -283,17 +276,7 @@ class _ScrapeSectionState extends ConsumerState<ScrapeSection> {
       title: l10n.settingsSectionScrapeOrganize,
       note: l10n.settingsScrapeOrganizeNote,
       children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(14, 12, 14, 2),
-          child: Text(
-            l10n.settingsScrapeOrganizeTargetDir,
-            style: TextStyle(
-              fontSize: 12.5,
-              fontWeight: FontWeight.w600,
-              color: scheme.onSurface,
-            ),
-          ),
-        ),
+        SettingFieldLabel(text: l10n.settingsScrapeOrganizeTargetDir),
         SettingPathFieldCard(
           icon: EtaIcons.foldersOutline,
           ctrl: _organizeTargetCtrl,
@@ -301,16 +284,9 @@ class _ScrapeSectionState extends ConsumerState<ScrapeSection> {
           save: (v) => notifier.setScrape(organizeTargetDir: v.trim()),
           restoreDefault: () => '',
         ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(14, 10, 14, 2),
-          child: Text(
-            l10n.settingsScrapeOrganizePattern,
-            style: TextStyle(
-              fontSize: 12.5,
-              fontWeight: FontWeight.w600,
-              color: scheme.onSurface,
-            ),
-          ),
+        SettingFieldLabel(
+          text: l10n.settingsScrapeOrganizePattern,
+          topPadding: 10,
         ),
         SettingPathFieldCard(
           icon: EtaIcons.sitemapOutline,

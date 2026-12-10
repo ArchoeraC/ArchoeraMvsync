@@ -13,17 +13,14 @@
 /// 之类的具体平台分支。入口 [showBatchTagEditorDialog]。
 library;
 
-import 'dart:async';
 import 'dart:typed_data';
 
-import 'package:file_selector/file_selector.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/generated/app_localizations.dart';
 import '../../l10n/l10n.dart';
 import '../../services/netease/track.dart';
-import '../../services/scanner/library_store.dart';
 import '../../services/scraper/tag_text_rule.dart';
 import '../../services/source/metadata_editor.dart';
 import '../../services/source/source_platform.dart';
@@ -31,8 +28,7 @@ import '../common/tag_text_rule_editor.dart';
 import '../common/toast.dart';
 import '../player/s_controls.dart';
 import 's_dialog.dart';
-
-import 'package:archoera_mvsync/eta/icon/eta_icons.dart';
+import 'tag_editor_shared.dart';
 
 part 'batch_tag_editor_dialog/batch_tag_editor_dialog_view.dart';
 
@@ -128,19 +124,16 @@ class _BatchPatch {
 }
 
 class _BatchTagEditorDialogState extends ConsumerState<BatchTagEditorDialog> {
-  final TextEditingController _album = TextEditingController();
-  final TextEditingController _albumArtist = TextEditingController();
-  final TextEditingController _composer = TextEditingController();
-  final TextEditingController _genre = TextEditingController();
-  final TextEditingController _year = TextEditingController();
+  /// 与单曲弹窗共用的字段：专辑 / 专辑艺术家 / 作曲家 / 流派 / 年份。
+  final TagFieldControllers _fields = TagFieldControllers();
 
   /// 标题 / 艺术家逐曲文本规则。
   final TagTextRuleControllers _titleRule = TagTextRuleControllers();
   final TagTextRuleControllers _artistRule = TagTextRuleControllers();
 
+  /// 封面处理方式与封面草稿（二进制 + MIME）。
   _BatchCoverMode _coverMode = _BatchCoverMode.keep;
-  Uint8List? _coverBytes;
-  String _coverMime = '';
+  final TagCoverDraft _cover = TagCoverDraft();
 
   bool _applying = false;
 
@@ -155,11 +148,7 @@ class _BatchTagEditorDialogState extends ConsumerState<BatchTagEditorDialog> {
 
   @override
   void dispose() {
-    _album.dispose();
-    _albumArtist.dispose();
-    _composer.dispose();
-    _genre.dispose();
-    _year.dispose();
+    _fields.dispose();
     _titleRule.dispose();
     _artistRule.dispose();
     super.dispose();
@@ -167,61 +156,26 @@ class _BatchTagEditorDialogState extends ConsumerState<BatchTagEditorDialog> {
 
   /// 选择封面图片（仅在「更换封面」模式下有意义）。
   Future<void> _pickCover() async {
-    XFile? file;
-    try {
-      file = await openFile(
-        acceptedTypeGroups: const [
-          XTypeGroup(
-            label: 'Image',
-            extensions: ['jpg', 'jpeg', 'png', 'webp', 'gif', 'bmp'],
-          ),
-        ],
-      );
-    } catch (_) {
-      return;
-    }
-    if (file == null) return;
-    final bytes = await file.readAsBytes();
-    if (!mounted) return;
-    setState(() {
-      _coverBytes = bytes;
-      _coverMime = _mimeForName(file!.name);
-    });
-  }
-
-  String _mimeForName(String name) {
-    final dot = name.lastIndexOf('.');
-    final ext = dot >= 0 ? name.substring(dot + 1).toLowerCase() : '';
-    return switch (ext) {
-      'jpg' || 'jpeg' => 'image/jpeg',
-      'png' => 'image/png',
-      'webp' => 'image/webp',
-      'gif' => 'image/gif',
-      'bmp' => 'image/bmp',
-      _ => 'application/octet-stream',
-    };
+    final picked = await pickTagCover();
+    if (picked == null || !mounted) return;
+    setState(() => _cover.replace(picked.bytes, picked.mime));
   }
 
   /// 生成补丁快照（应用开始时固定，避免在途被表单改动影响）。
   _BatchPatch _snapshot() {
-    final year = int.tryParse(_year.text.trim());
+    final year = TagFieldControllers.parseOrZero(_fields.year);
     return _BatchPatch(
-      album: _nonEmpty(_album),
-      albumArtist: _nonEmpty(_albumArtist),
-      composer: _nonEmpty(_composer),
-      genre: _nonEmpty(_genre),
-      year: (year != null && year > 0) ? year : null,
+      album: TagFieldControllers.trimmedOrNull(_fields.album),
+      albumArtist: TagFieldControllers.trimmedOrNull(_fields.albumArtist),
+      composer: TagFieldControllers.trimmedOrNull(_fields.composer),
+      genre: TagFieldControllers.trimmedOrNull(_fields.genre),
+      year: year > 0 ? year : null,
       coverMode: _coverMode,
-      coverBytes: _coverBytes,
-      coverMime: _coverMime,
+      coverBytes: _cover.bytes,
+      coverMime: _cover.mime,
       titleRule: TagTextRuleSnapshot.of(_titleRule),
       artistRule: TagTextRuleSnapshot.of(_artistRule),
     );
-  }
-
-  String? _nonEmpty(TextEditingController c) {
-    final v = c.text.trim();
-    return v.isEmpty ? null : v;
   }
 
   /// 切换封面处理方式（应用进行中忽略）。
@@ -325,11 +279,7 @@ class _BatchTagEditorDialogState extends ConsumerState<BatchTagEditorDialog> {
       type: failed > 0 ? ToastType.warning : ToastType.success,
     );
     // 触发一次增量扫描刷新曲库（扫描完成后重载列表）。
-    try {
-      unawaited(
-        ref.read(libraryStoreProvider.notifier).startScan(incremental: true),
-      );
-    } catch (_) {}
+    refreshLibraryAfterTagEdit(ref);
     Navigator.of(context).pop();
   }
 

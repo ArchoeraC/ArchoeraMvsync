@@ -16,18 +16,9 @@ extension _AppearanceWidgetMethods on _AppearanceSectionState {
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
           child: Row(
             children: [
-              Container(
-                width: 34,
-                height: 34,
-                decoration: BoxDecoration(
-                  color: scheme.primary.withValues(alpha: 0.10),
-                  borderRadius: BorderRadius.circular(9),
-                ),
-                child: Icon(
-                  EtaIcons.buildingOutline,
-                  size: 18,
-                  color: scheme.primary,
-                ),
+              SettingIconBadge(
+                icon: EtaIcons.buildingOutline,
+                color: scheme.primary,
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -90,18 +81,9 @@ extension _AppearanceWidgetMethods on _AppearanceSectionState {
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
           child: Row(
             children: [
-              Container(
-                width: 34,
-                height: 34,
-                decoration: BoxDecoration(
-                  color: scheme.primary.withValues(alpha: 0.10),
-                  borderRadius: BorderRadius.circular(9),
-                ),
-                child: Icon(
-                  EtaIcons.picOutline,
-                  size: 18,
-                  color: scheme.primary,
-                ),
+              SettingIconBadge(
+                icon: EtaIcons.picOutline,
+                color: scheme.primary,
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -285,8 +267,7 @@ extension _AppearanceWidgetMethods on _AppearanceSectionState {
               onTap: () {
                 ref.read(appPrefsProvider.notifier).setAccent(v);
               },
-              child: _swatchCircle(
-                scheme,
+              child: SettingSwatchCircle(
                 color: v == null ? scheme.primary : Color(v),
                 selected: accent == v,
                 checkColor: v == null
@@ -303,8 +284,7 @@ extension _AppearanceWidgetMethods on _AppearanceSectionState {
           child: InkWell(
             customBorder: const CircleBorder(),
             onTap: () => _pickAccent(scheme, accent, l10n),
-            child: _swatchCircle(
-              scheme,
+            child: SettingSwatchCircle(
               color: currentColor,
               selected: customSelected,
               icon: EtaIcons.colorPicker,
@@ -317,33 +297,6 @@ extension _AppearanceWidgetMethods on _AppearanceSectionState {
           ),
         ),
       ],
-    );
-  }
-
-  Widget _swatchCircle(
-    ColorScheme scheme, {
-    required Color color,
-    required bool selected,
-    Color? checkColor,
-    IconData? icon,
-    Color? iconColor,
-  }) {
-    return Container(
-      width: 26,
-      height: 26,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        color: color,
-        border: Border.all(
-          color: selected ? scheme.onSurface : Colors.transparent,
-          width: 2,
-        ),
-      ),
-      child: icon != null
-          ? Icon(icon, size: 14, color: iconColor)
-          : (selected
-                ? Icon(EtaIcons.check, size: 14, color: checkColor)
-                : null),
     );
   }
 }

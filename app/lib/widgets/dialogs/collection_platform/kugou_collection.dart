@@ -6,7 +6,7 @@ part of '../collection_platform.dart';
 
 // ── KG ─────────────────────────────────────────────────────────────────
 
-class _KugouCollection extends CollectionPlatform {
+class _KugouCollection extends CollectionPlatform with StoreBackedLiked {
   /// 最近一次 `/v7/get_all_list` 的条目索引（`CoverItem.id` → 条目），
   /// 收藏页打开时据此取 `listid` 做公开接口失败后的个人接口兜底。
   Map<String, KugouLibraryItem> _libraryItems = const {};
@@ -29,13 +29,6 @@ class _KugouCollection extends CollectionPlatform {
       favoritesKugouTabProvider;
 
   @override
-  List<String> get tabIds => const [
-    'created',
-    'collectedPlaylist',
-    'collectedAlbum',
-  ];
-
-  @override
   bool loggedIn(dynamic ref) => ref.read(kugouApiProvider).session != null;
 
   @override
@@ -50,9 +43,6 @@ class _KugouCollection extends CollectionPlatform {
 
   @override
   String likeKey(Track t) => (t.kugou?.hash ?? t.id).toLowerCase();
-
-  @override
-  bool get likedLocalDelta => true;
 
   @override
   String? likedUserKey(dynamic ref) =>
@@ -73,30 +63,6 @@ class _KugouCollection extends CollectionPlatform {
   }
 
   @override
-  LikedView likedView(dynamic ref) {
-    final store = ref.read(likedStoreProvider);
-    return LikedView(
-      tracks: store.tracks(source),
-      total: store.total(source),
-      loaded: store.loaded(source),
-      loading: store.loading(source),
-      error: store.error(source),
-      likeIds: ref.read(likeControllerProvider).idsFor(source),
-    );
-  }
-
-  @override
-  void resetLiked(dynamic ref) => ref.read(likedStoreProvider).reset(source);
-
-  @override
-  void ensureLikedLoaded(dynamic ref) =>
-      ref.read(likedStoreProvider).ensureLoaded(source);
-
-  @override
-  Future<void> likedRefresh(BuildContext context, dynamic ref) =>
-      ref.read(likedStoreProvider).refresh(source, writeCache: true);
-
-  @override
   String likedSubtitle(dynamic ref, AppLocalizations l10n, LikedView view) =>
       likedAvailable(ref)
       ? l10n.commonSongCountHint(count: view.total)
@@ -109,17 +75,27 @@ class _KugouCollection extends CollectionPlatform {
   String likedEmptyHint(AppLocalizations l10n) => l10n.pageLikedKugouEmptyHint;
 
   @override
-  List<CollectionTab> tabs(AppLocalizations l10n) => [
-    CollectionTab('created', (l) => l.pageFavKgCreated, EtaIcons.music2Outline),
-    CollectionTab(
+  List<CollectionTabSpec> get tabSpecs => [
+    CollectionTabSpec(
+      'created',
+      (l) => l.pageFavKgCreated,
+      EtaIcons.music2Outline,
+      loginHint: (l) => l.pageFavKgCreatedLoginHint,
+      countLabel: (l, n) => l.pageFavKgCreatedCount(count: n),
+    ),
+    CollectionTabSpec(
       'collectedPlaylist',
       (l) => l.pageFavKgCollectedPlaylist,
       EtaIcons.music2Outline,
+      loginHint: (l) => l.pageFavKgCollectedPlaylistLoginHint,
+      countLabel: (l, n) => l.pageFavKgCollectedPlaylistCount(count: n),
     ),
-    CollectionTab(
+    CollectionTabSpec(
       'collectedAlbum',
       (l) => l.pageFavKgCollectedAlbum,
       EtaIcons.music2Outline,
+      loginHint: (l) => l.pageFavKgCollectedAlbumLoginHint,
+      countLabel: (l, n) => l.pageFavKgCollectedAlbumCount(count: n),
     ),
   ];
 
@@ -180,27 +156,6 @@ class _KugouCollection extends CollectionPlatform {
       loadTracks: (r) =>
           r.read(kugouApiProvider).userPlaylistTracks(lib?.listid, gid: gid),
     );
-  }
-
-  @override
-  String favTabSubtitle(
-    AppLocalizations l10n,
-    String tabId,
-    int count,
-    bool loggedIn,
-  ) {
-    if (!loggedIn) {
-      return switch (tabId) {
-        'collectedPlaylist' => l10n.pageFavKgCollectedPlaylistLoginHint,
-        'collectedAlbum' => l10n.pageFavKgCollectedAlbumLoginHint,
-        _ => l10n.pageFavKgCreatedLoginHint,
-      };
-    }
-    return switch (tabId) {
-      'collectedPlaylist' => l10n.pageFavKgCollectedPlaylistCount(count: count),
-      'collectedAlbum' => l10n.pageFavKgCollectedAlbumCount(count: count),
-      _ => l10n.pageFavKgCreatedCount(count: count),
-    };
   }
 
   @override

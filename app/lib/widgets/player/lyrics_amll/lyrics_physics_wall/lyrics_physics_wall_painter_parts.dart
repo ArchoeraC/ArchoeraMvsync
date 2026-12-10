@@ -161,17 +161,13 @@ extension _PainterLayerParts on _Painter {
   double _alphaFor(int i) {
     final isBg = i < c.groups.length && c.groups[i].isBG;
     final focus = c.active >= 0 ? c.active : c.anchor;
-    // 用户手动浏览时不按「离播放位置的距离」压暗：对齐 AMLL 的
-    // `isUserScrolling`——此时所有非背景行都保持 1.0，读到哪行都清晰。
-    var a = 1.0;
-    if (!c.userScrolling) {
-      final d = focus < 0 ? 99.0 : (i - focus).abs().toDouble();
-      a = math
-          .max(c.inactiveAlpha, 1 - (math.max(0.0, d - 1) * 0.35))
-          .clamp(0.0, 1.0);
-    }
-    if (isBg) a *= 0.4;
-    return a;
+    return lyricsInactiveRowAlpha(
+      index: i,
+      focus: focus,
+      inactiveAlpha: c.inactiveAlpha,
+      userScrolling: c.userScrolling,
+      isBackground: isBg,
+    );
   }
 
   /// 当前行失焦等级（px，= AMLL 的 `blur()` 参数 = 高斯 σ）。
@@ -193,12 +189,8 @@ extension _PainterLayerParts on _Painter {
   /// 逐行模式把外层 `ShaderMask` 的面积级离屏层换成「绘制时乘 alpha」：
   /// 零离屏层、零额外纹理，代价是阶梯式淡出（行中心取样）。与
   /// [lyricsEdgeFadeAt] 同一曲线，保证两种实现的观感可比。
-  double _edgeAlphaAt(double cy) {
-    if (!c.edgeFade) return 1.0;
-    final viewH = c.h > 0 ? c.h : 0.0;
-    if (viewH <= 0) return 1.0;
-    return lyricsEdgeFadeAt(cy / viewH);
-  }
+  double _edgeAlphaAt(double cy) =>
+      lyricsRowEdgeAlpha(centerY: cy, viewHeight: c.h, edgeFade: c.edgeFade);
 
   /// 离屏层范围：以 [cy] 为行块中心（主行 + 译文/音译同属一个行块），
   /// 上下各取半个完整行高，避免子行底部被裁掉。

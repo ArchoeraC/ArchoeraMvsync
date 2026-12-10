@@ -11,23 +11,12 @@ extension _ScrapeSectionBuild on _ScrapeSectionState {
     ScrapeState scrape,
     bool dirsReady,
   ) {
-    if (scrape.scraping) {
+    if (scrape.scraping || scrape.hasActivity) {
       return scrape.organize
           ? _buildOrganizeStatus(scheme, l10n, scrape)
-          : _buildScrapeStatus(scheme, l10n, scrape, dirsReady);
+          : _buildScrapeStatus(scheme, l10n, scrape);
     }
-    if (scrape.hasActivity) {
-      return scrape.organize
-          ? _buildOrganizeStatus(scheme, l10n, scrape)
-          : _buildScrapeStatus(scheme, l10n, scrape, dirsReady);
-    }
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(14, 12, 14, 4),
-      child: Text(
-        dirsReady ? l10n.settingsScrapeIdle : l10n.settingsScrapeNoDirs,
-        style: TextStyle(fontSize: 12.5, color: scheme.onSurfaceVariant),
-      ),
-    );
+    return _buildIdleStatus(scheme, l10n, dirsReady);
   }
 
   Widget _buildProgressActions(

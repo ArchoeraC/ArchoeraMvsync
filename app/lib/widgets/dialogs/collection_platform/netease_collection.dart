@@ -6,7 +6,7 @@ part of '../collection_platform.dart';
 
 // ── NT ─────────────────────────────────────────────────────────────────
 
-class _NeteaseCollection extends CollectionPlatform {
+class _NeteaseCollection extends CollectionPlatform with StoreBackedLiked {
   @override
   String get source => 'netease';
 
@@ -26,19 +26,13 @@ class _NeteaseCollection extends CollectionPlatform {
       favoritesNeteaseTabProvider;
 
   @override
-  List<String> get tabIds => const ['created', 'playlist', 'album', 'artist'];
+  Future<void> login(BuildContext context) => showNeteaseLoginDialog(context);
 
   @override
   bool loggedIn(dynamic ref) => ref.read(neteaseAuthProvider) != null;
 
   @override
-  Future<void> login(BuildContext context) => showNeteaseLoginDialog(context);
-
-  @override
   String likeKey(Track t) => t.id;
-
-  @override
-  bool get likedLocalDelta => true;
 
   @override
   String? likedUserKey(dynamic ref) => ref.read(neteaseAuthProvider)?.userId;
@@ -63,30 +57,6 @@ class _NeteaseCollection extends CollectionPlatform {
       ref.read(neteaseApiProvider).like(t.id, like: like);
 
   @override
-  LikedView likedView(dynamic ref) {
-    final store = ref.read(likedStoreProvider);
-    return LikedView(
-      tracks: store.tracks(source),
-      total: store.total(source),
-      loaded: store.loaded(source),
-      loading: store.loading(source),
-      error: store.error(source),
-      likeIds: ref.read(likeControllerProvider).idsFor(source),
-    );
-  }
-
-  @override
-  void resetLiked(dynamic ref) => ref.read(likedStoreProvider).reset(source);
-
-  @override
-  void ensureLikedLoaded(dynamic ref) =>
-      ref.read(likedStoreProvider).ensureLoaded(source);
-
-  @override
-  Future<void> likedRefresh(BuildContext context, dynamic ref) =>
-      ref.read(likedStoreProvider).refresh(source, writeCache: true);
-
-  @override
   String likedSubtitle(dynamic ref, AppLocalizations l10n, LikedView view) =>
       likedAvailable(ref)
       ? l10n.commonSongCountHint(count: view.total)
@@ -101,22 +71,42 @@ class _NeteaseCollection extends CollectionPlatform {
       l10n.pageLikedNeteaseEmptyHint;
 
   @override
-  List<CollectionTab> tabs(AppLocalizations l10n) => [
+  List<CollectionTabSpec> get tabSpecs => [
     // 自建歌单（可编辑 / 删除 / 加歌）+ 收藏的歌单（只读收藏视图）。
-    CollectionTab('created', (l) => l.pageFavKgCreated, EtaIcons.music2Outline),
-    CollectionTab(
+    CollectionTabSpec(
+      'created',
+      (l) => l.pageFavKgCreated,
+      EtaIcons.music2Outline,
+      loginHint: (l) => l.pageFavKgCreatedLoginHint,
+      countLabel: (l, n) => l.pageFavKgCreatedCount(count: n),
+    ),
+    CollectionTabSpec(
       'playlist',
       (l) => l.pageFavKgCollectedPlaylist,
       EtaIcons.playlist,
+      loginHint: (l) => l.pageFavPlaylistLoginHint,
+      countLabel: (l, n) => l.pageFavPlaylistCount(count: n),
     ),
-    CollectionTab('album', (l) => l.commonAlbums, EtaIcons.albumOutline),
-    CollectionTab(
+    CollectionTabSpec(
+      'album',
+      (l) => l.commonAlbums,
+      EtaIcons.albumOutline,
+      loginHint: (l) => l.pageFavAlbumLoginHint,
+      countLabel: (l, n) => l.pageFavAlbumCount(count: n),
+    ),
+    CollectionTabSpec(
       'artist',
       (l) => l.commonArtists,
       EtaIcons.userOutline,
       extent: 150,
+      loginHint: (l) => l.pageFavArtistLoginHint,
+      countLabel: (l, n) => l.pageFavArtistCount(count: n),
     ),
   ];
+
+  /// 历史 switch 的 default 分支（未列出的 tabId）走「收藏的歌单」文案。
+  @override
+  CollectionTabSpec? get fallbackTabSpec => tabSpec('playlist');
 
   @override
   String get defaultTabId => 'created';
@@ -174,29 +164,6 @@ class _NeteaseCollection extends CollectionPlatform {
       default:
         showPlaylistDetailDialog(context, item);
     }
-  }
-
-  @override
-  String favTabSubtitle(
-    AppLocalizations l10n,
-    String tabId,
-    int count,
-    bool loggedIn,
-  ) {
-    if (!loggedIn) {
-      return switch (tabId) {
-        'created' => l10n.pageFavKgCreatedLoginHint,
-        'album' => l10n.pageFavAlbumLoginHint,
-        'artist' => l10n.pageFavArtistLoginHint,
-        _ => l10n.pageFavPlaylistLoginHint,
-      };
-    }
-    return switch (tabId) {
-      'created' => l10n.pageFavKgCreatedCount(count: count),
-      'album' => l10n.pageFavAlbumCount(count: count),
-      'artist' => l10n.pageFavArtistCount(count: count),
-      _ => l10n.pageFavPlaylistCount(count: count),
-    };
   }
 
   @override

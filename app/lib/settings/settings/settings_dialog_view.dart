@@ -66,13 +66,11 @@ extension _SettingsDialogView on _SettingsDialogState {
     SidebarNavStyle navStyle,
     ColorScheme scheme,
   ) {
-    if (!(navStyle.slidingIndicator && _catIndicatorReady)) return null;
-    return navStyle.buildContainerIndicator(
+    return buildSlidingIndicator(
       context: context,
+      style: navStyle,
       color: scheme.primary,
-      left: _catIndicatorLeft,
-      top: _catIndicatorTop,
-      height: _catIndicatorHeight,
+      box: _catIndicatorBox,
     );
   }
 
@@ -138,7 +136,7 @@ extension _SettingsDialogView on _SettingsDialogState {
                         children: [
                           for (final cat in SettingsCategory.values)
                             if (cat.visible(devMode, downloadModule))
-                              _buildCategoryItem(scheme, cat, l10n, navStyle),
+                              _buildCategoryItem(cat, l10n, navStyle),
                         ],
                       ),
                     ),

@@ -14,15 +14,12 @@ extension _SideBarView on _SideBarState {
     // 开关动作始终针对最新目标态。
     final collapsed = _layoutCollapsed;
     final navStyle = sidebarNavStyleFor(prefs.sidebarNavStyle);
-    final indicator = navStyle.slidingIndicator && _indicatorReady
-        ? navStyle.buildContainerIndicator(
-            context: context,
-            color: colorScheme.primary,
-            left: _indicatorLeft,
-            top: _indicatorTop,
-            height: _indicatorHeight,
-          )
-        : null;
+    final indicator = buildSlidingIndicator(
+      context: context,
+      style: navStyle,
+      color: colorScheme.primary,
+      box: _indicatorBox,
+    );
     // 布局完成后测量选中项位置（折叠/展开到位后指示条重新定位）
     WidgetsBinding.instance.addPostFrameCallback((_) => _updateIndicator());
 
@@ -103,12 +100,12 @@ extension _SideBarView on _SideBarState {
                       vertical: 8,
                     ),
                     children: [
-                      for (final (groupTitle, items) in _navGroups(l10n)) ...[
+                      for (final group in _navGroups(l10n)) ...[
                         if (!collapsed)
                           Padding(
                             padding: const EdgeInsets.fromLTRB(12, 12, 12, 5),
                             child: Text(
-                              groupTitle,
+                              group.title,
                               style: TextStyle(
                                 fontSize: 12,
                                 fontWeight: FontWeight.w500,
@@ -121,7 +118,7 @@ extension _SideBarView on _SideBarState {
                           )
                         else
                           const SizedBox(height: 12),
-                        for (final item in items)
+                        for (final item in group.items)
                           MouseDodge(
                             child: _buildNavItem(
                               theme,
@@ -173,103 +170,26 @@ extension _SideBarView on _SideBarState {
 
   Widget _buildNavItem(
     ThemeData theme,
-    _NavItem item,
+    SideBarItemSpec item,
     bool collapsed,
     SidebarNavStyle navStyle,
   ) {
-    final colorScheme = theme.colorScheme;
-    final selected = _currentIndex == item.index;
-    final foreground = selected ? colorScheme.primary : colorScheme.onSurface;
     // 位置锚点：滑动样式下容器级指示条据此定位。挂在背景容器
     // （AnimatedContainer）上，使测量结果即选中项背景本身的位置与尺寸，
     // top+10 / height-20 即可与静态模式（Positioned top:10/bottom:10）完全对齐。
-    final anchor = _navKeys[item.index] ??= GlobalKey();
-
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 1.5),
-      child: AnimatedContainer(
-        key: anchor,
-        duration: animDuration(context, const Duration(milliseconds: 180)),
-        curve: Curves.easeOut,
-        decoration: BoxDecoration(
-          color: selected
-              ? colorScheme.primary.withValues(alpha: 0.10)
-              : Colors.transparent,
-          borderRadius: BorderRadius.circular(8),
-        ),
-        child: Material(
-          color: Colors.transparent,
-          child: InkWell(
-            borderRadius: BorderRadius.circular(8),
-            hoverColor: selected
-                ? Colors.transparent
-                : colorScheme.onSurface.withValues(alpha: 0.05),
-            onTap: () => _goBranch(item.index),
-            child: SizedBox(
-              height: 40,
-              // 内容行需垂直居中：Stack 默认 topStart 对齐会把 20px 高的
-              // 内容行顶到 40px 容器顶部（指示条用 Positioned 不受影响）
-              child: Stack(
-                alignment: Alignment.center,
-                children: [
-                  // 左侧选中指示条（对齐 SMenu default 模式；
-                  // 滑动样式交给容器级指示条，此处隐藏）
-                  Positioned(
-                    left: 0,
-                    top: 10,
-                    bottom: 10,
-                    child: AnimatedContainer(
-                      duration: animDuration(
-                        context,
-                        const Duration(milliseconds: 180),
-                      ),
-                      curve: Curves.easeOut,
-                      width: 3,
-                      decoration: BoxDecoration(
-                        color: !navStyle.slidingIndicator && selected
-                            ? colorScheme.primary
-                            : Colors.transparent,
-                        borderRadius: BorderRadius.circular(2),
-                      ),
-                    ),
-                  ),
-                  // 内容行：折叠时只留图标并居中（否则透明文字仍占宽，会把图标挤到边缘）
-                  Row(
-                    mainAxisAlignment: collapsed
-                        ? MainAxisAlignment.center
-                        : MainAxisAlignment.start,
-                    children: [
-                      if (!collapsed) const SizedBox(width: 12),
-                      Icon(
-                        selected ? item.selectedIcon : item.icon,
-                        size: 19,
-                        color: foreground,
-                      ),
-                      if (!collapsed)
-                        Expanded(
-                          child: Padding(
-                            padding: const EdgeInsets.only(left: 12),
-                            child: Text(
-                              item.label,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: theme.textTheme.bodyMedium?.copyWith(
-                                color: foreground,
-                                fontWeight: selected
-                                    ? FontWeight.w600
-                                    : FontWeight.w400,
-                              ),
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
+    final anchor = _navKeys[item.branchIndex] ??= GlobalKey();
+    return NavItemRow(
+      spec: NavItemRowSpec(
+        label: item.label(context.l10n),
+        icon: item.icon,
+        selectedIcon: item.selectedIcon,
+        selected: _currentIndex == item.branchIndex,
+        onTap: () => _goBranch(item.branchIndex),
+        anchorKey: anchor,
       ),
+      indicatorHidden: navStyle.slidingIndicator,
+      collapsed: collapsed,
+      labelStyle: theme.textTheme.bodyMedium,
     );
   }
 }

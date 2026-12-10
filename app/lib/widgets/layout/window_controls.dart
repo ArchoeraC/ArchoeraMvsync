@@ -299,6 +299,54 @@ class WindowControls extends ConsumerStatefulWidget {
   ConsumerState<WindowControls> createState() => _WindowControlsState();
 }
 
+/// 窗口按钮的声明式规格（悬停提示 + 图标 + 动作）。
+class WindowControlSpec {
+  const WindowControlSpec({
+    required this.tooltip,
+    required this.icon,
+    required this.onPressed,
+  });
+
+  /// 悬停提示（同时作为按钮的语义标签）。
+  final String tooltip;
+
+  final IconData icon;
+
+  final VoidCallback onPressed;
+}
+
+/// 圆形幽灵窗口按钮行（同组按钮间距 2px），按 [specs] 顺序渲染。
+///
+/// 最小化 / 最大化 / 关闭只由数据列表决定顺序与增减，不再逐个组装
+/// [SButton]；`Tooltip` + `label` 仍与单按钮版本一致。
+class WindowControlButtons extends StatelessWidget {
+  const WindowControlButtons({super.key, required this.specs});
+
+  final List<WindowControlSpec> specs;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (final (index, spec) in specs.indexed) ...[
+          if (index > 0) const SizedBox(width: 2),
+          Tooltip(
+            message: spec.tooltip,
+            child: SButton(
+              label: spec.tooltip,
+              icon: spec.icon,
+              variant: SButtonVariant.ghost,
+              circle: true,
+              onPressed: spec.onPressed,
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
 class _WindowControlsState extends ConsumerState<WindowControls> {
   SystemWindow? _window;
   StreamSubscription<SystemWindowState>? _windowSub;
@@ -363,62 +411,31 @@ class _WindowControlsState extends ConsumerState<WindowControls> {
     unawaited(quitApplicationWith(ProviderScope.containerOf(context)));
   }
 
-  Widget _button({
-    required String tooltip,
-    required IconData icon,
-    required VoidCallback onPressed,
-  }) {
-    return Tooltip(
-      message: tooltip,
-      child: SButton(
-        label: tooltip,
-        icon: icon,
-        variant: SButtonVariant.ghost,
-        circle: true,
-        onPressed: onPressed,
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     // 桥接无窗口控制：最小化/最大化是纯原生操作（点了没反应），隐藏；关闭按钮
     // 仍走 Dart 的关闭策略（托盘常驻 / 退出），保留可用。
-    if (!windowControlAvailable) {
-      return Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          _button(
-            tooltip: l10n.windowClose,
-            icon: Icons.close,
-            onPressed: _close,
-          ),
-        ],
-      );
-    }
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        _button(
+    final specs = <WindowControlSpec>[
+      if (windowControlAvailable) ...[
+        WindowControlSpec(
           tooltip: l10n.windowMinimize,
           icon: Icons.remove,
           onPressed: _minimize,
         ),
-        const SizedBox(width: 2),
-        _button(
+        WindowControlSpec(
           tooltip: _maximized ? l10n.windowRestore : l10n.windowMaximize,
           icon: _maximized ? Icons.filter_none : Icons.crop_square,
           onPressed: _toggleMaximize,
         ),
-        const SizedBox(width: 2),
-        _button(
-          tooltip: l10n.windowClose,
-          icon: Icons.close,
-          onPressed: _close,
-        ),
       ],
-    );
+      WindowControlSpec(
+        tooltip: l10n.windowClose,
+        icon: Icons.close,
+        onPressed: _close,
+      ),
+    ];
+    return WindowControlButtons(specs: specs);
   }
 }
 

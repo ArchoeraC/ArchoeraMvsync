@@ -89,21 +89,12 @@ extension _SettingsDialogActions on _SettingsDialogState {
       ref.read(appPrefsProvider).sidebarNavStyle,
     );
     if (!style.slidingIndicator) return;
-    final hostCtx = _catHostKey.currentContext;
-    final itemCtx = _catKeys[_category]?.currentContext;
-    if (hostCtx == null || itemCtx == null || !itemCtx.mounted) return;
-    final hostBox = hostCtx.findRenderObject() as RenderBox?;
-    final itemBox = itemCtx.findRenderObject() as RenderBox?;
-    if (hostBox == null || itemBox == null) return;
-    final pos = itemBox.localToGlobal(Offset.zero, ancestor: hostBox);
-    final left = pos.dx;
-    final top = pos.dy;
-    final height = itemBox.size.height;
-    if (!_catIndicatorReady ||
-        left != _catIndicatorLeft ||
-        top != _catIndicatorTop ||
-        height != _catIndicatorHeight) {
-      _setCategoryIndicator(left, top, height);
-    }
+    final box = measureSlidingIndicatorBox(
+      hostKey: _catHostKey,
+      itemKey: _catKeys[_category],
+      previous: _catIndicatorBox,
+    );
+    if (box == null) return;
+    _setCategoryIndicator(box);
   }
 }

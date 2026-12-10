@@ -111,23 +111,20 @@ extension _WallPanelParts on LyricsWallPainter {
   double _alphaFor(int index) {
     final isBg = index < f.groups.length && f.groups[index].isBG;
     final focus = f.active >= 0 ? f.active : f.anchor;
-    var a = 1.0;
-    if (!f.userScrolling) {
-      final d = focus < 0 ? 99.0 : (index - focus).abs().toDouble();
-      a = math
-          .max(f.inactiveAlpha, 1 - (math.max(0.0, d - 1) * 0.35))
-          .clamp(0.0, 1.0);
-    }
-    if (isBg) a *= 0.4;
-    return a;
+    return lyricsInactiveRowAlpha(
+      index: index,
+      focus: focus,
+      inactiveAlpha: f.inactiveAlpha,
+      userScrolling: f.userScrolling,
+      isBackground: isBg,
+    );
   }
 
-  double _edgeAlphaAt(double cy) {
-    if (!f.edgeFade) return 1.0;
-    final viewH = f.height;
-    if (viewH <= 0) return 1.0;
-    return lyricsEdgeFadeAt(cy / viewH);
-  }
+  double _edgeAlphaAt(double cy) => lyricsRowEdgeAlpha(
+    centerY: cy,
+    viewHeight: f.height,
+    edgeFade: f.edgeFade,
+  );
 
   double _lineHeightAt(int index) =>
       index < f.geometry!.heights.length ? f.geometry!.heights[index] : 40.0;

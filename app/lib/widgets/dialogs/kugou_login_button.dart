@@ -18,7 +18,6 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../common/glass_blur.dart';
 import '../common/qr_image_view.dart';
 
 import '../../services/kugou/kugou_api.dart';
@@ -30,6 +29,7 @@ import '../../l10n/l10n.dart';
 import '../common/toast.dart';
 import '../common/anim.dart';
 import 'login_risk_notice.dart';
+import 'qr_login/qr_login.dart';
 
 import 'package:archoera_mvsync/eta/icon/eta_icons.dart';
 

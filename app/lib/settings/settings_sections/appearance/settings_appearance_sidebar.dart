@@ -61,22 +61,12 @@ class _SidebarCustomizeEditorState extends State<_SidebarCustomizeEditor> {
           list: _personalOrder,
         ),
         const SizedBox(height: 16),
-        Row(
-          children: [
-            const Spacer(),
-            SButton(
-              label: context.l10n.commonCancel,
-              variant: SButtonVariant.secondary,
-              onPressed: () => Navigator.of(context).pop(),
-            ),
-            const SizedBox(width: 10),
-            SButton(
-              label: context.l10n.commonSave,
-              onPressed: () =>
-                  Navigator.of(context)
-                      .pop(([..._musicOrder, ..._personalOrder], _hidden)),
-            ),
-          ],
+        SettingDialogActions(
+          cancelLabel: context.l10n.commonCancel,
+          saveLabel: context.l10n.commonSave,
+          onSave: () =>
+              Navigator.of(context)
+                  .pop(([..._musicOrder, ..._personalOrder], _hidden)),
         ),
       ],
     );
@@ -103,83 +93,30 @@ class _SidebarCustomizeEditorState extends State<_SidebarCustomizeEditor> {
             ),
           ),
         ),
-        SizedBox(
-          height: (list.length * 46).clamp(60, 240).toDouble(),
-          child: ReorderableListView.builder(
-            buildDefaultDragHandles: false,
-            padding: EdgeInsets.zero,
-            itemCount: list.length,
-            onReorderItem: (oldIndex, newIndex) {
-              setState(() {
-                final item = list.removeAt(oldIndex);
-                list.insert(newIndex, item);
-              });
-            },
-            itemBuilder: (context, index) {
-              final key = list[index];
-              final shown = !_hidden.contains(key);
-              return Padding(
-                key: ValueKey(key),
-                padding: const EdgeInsets.symmetric(vertical: 3),
-                child: Container(
-                  height: 40,
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                  decoration: BoxDecoration(
-                    color: scheme.surfaceContainerHighest.withValues(
-                      alpha: 0.4,
-                    ),
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(
-                      color: scheme.outline.withValues(alpha: 0.3),
-                    ),
-                  ),
-                  child: Row(
-                    children: [
-                      SizedBox(
-                        width: 22,
-                        child: Text(
-                          '${index + 1}',
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: scheme.onSurfaceVariant,
-                          ),
-                        ),
-                      ),
-                      Expanded(
-                        child: Text(
-                          _label(key, l10n),
-                          style: TextStyle(
-                            fontSize: 13,
-                            color: shown
-                                ? scheme.onSurface
-                                : scheme.onSurface.withValues(alpha: 0.45),
-                          ),
-                        ),
-                      ),
-                      Switch(
-                        value: shown,
-                        onChanged: (v) => setState(() {
-                          if (v) {
-                            _hidden.remove(key);
-                          } else {
-                            _hidden.add(key);
-                          }
-                        }),
-                      ),
-                      ReorderableDragStartListener(
-                        index: index,
-                        child: Icon(
-                          EtaIcons.menu,
-                          size: 18,
-                          color: scheme.onSurfaceVariant.withValues(alpha: 0.5),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              );
-            },
-          ),
+        SettingReorderableList(
+          itemCount: list.length,
+          minHeight: 60,
+          maxHeight: 240,
+          itemKey: (index) => ValueKey(list[index]),
+          labelOf: (index) => _label(list[index], l10n),
+          mutedOf: (index) => _hidden.contains(list[index]),
+          trailingOf: (index) {
+            final key = list[index];
+            return Switch(
+              value: !_hidden.contains(key),
+              onChanged: (v) => setState(() {
+                if (v) {
+                  _hidden.remove(key);
+                } else {
+                  _hidden.add(key);
+                }
+              }),
+            );
+          },
+          onReorderItem: (oldIndex, newIndex) => setState(() {
+            final item = list.removeAt(oldIndex);
+            list.insert(newIndex, item);
+          }),
         ),
       ],
     );

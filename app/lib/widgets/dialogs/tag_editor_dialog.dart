@@ -12,17 +12,12 @@
 /// 入口 [showTagEditorDialog]；保存成功后触发一次增量扫描刷新曲库列表。
 library;
 
-import 'dart:async';
-import 'dart:typed_data';
-
-import 'package:file_selector/file_selector.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/generated/app_localizations.dart';
 import '../../l10n/l10n.dart';
 import '../../services/netease/track.dart';
-import '../../services/scanner/library_store.dart';
 import '../../services/scraper/tag_editor_service.dart';
 import '../../services/scraper/tag_text_rule.dart';
 import '../../stores/app_prefs.dart';
@@ -31,6 +26,7 @@ import '../common/tag_text_rule_editor.dart';
 import '../common/toast.dart';
 import '../player/s_controls.dart';
 import 's_dialog.dart';
+import 'tag_editor_shared.dart';
 
 import 'package:archoera_mvsync/eta/icon/eta_icons.dart';
 
@@ -58,25 +54,18 @@ class TagEditorDialog extends ConsumerStatefulWidget {
 }
 
 class _TagEditorDialogState extends ConsumerState<TagEditorDialog> {
+  /// 单曲独有字段：标题 / 艺术家 / 音轨号 / 碟片号 / 歌词。
   final TextEditingController _title = TextEditingController();
   final TextEditingController _artist = TextEditingController();
-  final TextEditingController _album = TextEditingController();
-  final TextEditingController _albumArtist = TextEditingController();
-  final TextEditingController _composer = TextEditingController();
-  final TextEditingController _genre = TextEditingController();
   final TextEditingController _trackNumber = TextEditingController();
   final TextEditingController _discNumber = TextEditingController();
-  final TextEditingController _year = TextEditingController();
   final TextEditingController _lyrics = TextEditingController();
 
-  /// 当前编辑中的封面二进制（null = 无封面）。
-  Uint8List? _coverBytes;
+  /// 与批量弹窗共用的字段：专辑 / 专辑艺术家 / 作曲家 / 流派 / 年份。
+  final TagFieldControllers _fields = TagFieldControllers();
 
-  /// 当前编辑中的封面 MIME（如 `image/jpeg`）。
-  String _coverMime = '';
-
-  /// 封面是否被改动（决定写入时是否覆盖封面字段）。
-  bool _coverDirty = false;
+  /// 当前编辑中的封面草稿（二进制 + MIME + 是否改动）。
+  final TagCoverDraft _cover = TagCoverDraft();
 
   bool _loading = true;
   bool _saving = false;
@@ -101,14 +90,10 @@ class _TagEditorDialogState extends ConsumerState<TagEditorDialog> {
   void dispose() {
     _title.dispose();
     _artist.dispose();
-    _album.dispose();
-    _albumArtist.dispose();
-    _composer.dispose();
-    _genre.dispose();
     _trackNumber.dispose();
     _discNumber.dispose();
-    _year.dispose();
     _lyrics.dispose();
+    _fields.dispose();
     _rule.dispose();
     super.dispose();
   }
@@ -143,66 +128,27 @@ class _TagEditorDialogState extends ConsumerState<TagEditorDialog> {
   void _applyTags(TrackTags tags) {
     _title.text = tags.title;
     _artist.text = tags.artist;
-    _album.text = tags.album;
-    _albumArtist.text = tags.albumArtist;
-    _composer.text = tags.composer;
-    _genre.text = tags.genre;
+    _fields.album.text = tags.album;
+    _fields.albumArtist.text = tags.albumArtist;
+    _fields.composer.text = tags.composer;
+    _fields.genre.text = tags.genre;
     _lyrics.text = tags.lyrics;
     _trackNumber.text = tags.trackNumber > 0 ? '${tags.trackNumber}' : '';
     _discNumber.text = tags.discNumber > 0 ? '${tags.discNumber}' : '';
-    _year.text = tags.year > 0 ? '${tags.year}' : '';
-    _coverBytes = tags.coverBytes;
-    _coverMime = tags.coverMime;
-    _coverDirty = false;
+    _fields.year.text = tags.year > 0 ? '${tags.year}' : '';
+    _cover.adopt(tags.coverBytes, tags.coverMime);
   }
 
   /// 选择封面图片文件（读取字节并据扩展名推断 MIME）。
   Future<void> _pickCover() async {
-    XFile? file;
-    try {
-      file = await openFile(
-        acceptedTypeGroups: const [
-          XTypeGroup(
-            label: 'Image',
-            extensions: ['jpg', 'jpeg', 'png', 'webp', 'gif', 'bmp'],
-          ),
-        ],
-      );
-    } catch (_) {
-      // 文件选择器不可用时静默忽略。
-      return;
-    }
-    if (file == null) return;
-    final bytes = await file.readAsBytes();
-    if (!mounted) return;
-    setState(() {
-      _coverBytes = bytes;
-      _coverMime = _mimeForName(file!.name);
-      _coverDirty = true;
-    });
+    final picked = await pickTagCover();
+    if (picked == null || !mounted) return;
+    setState(() => _cover.replace(picked.bytes, picked.mime));
   }
 
   /// 移除封面（置空并标记改动；保存后由写入端清除文件封面）。
   void _removeCover() {
-    setState(() {
-      _coverBytes = null;
-      _coverMime = '';
-      _coverDirty = true;
-    });
-  }
-
-  /// 按扩展名推断封面 MIME。
-  String _mimeForName(String name) {
-    final dot = name.lastIndexOf('.');
-    final ext = dot >= 0 ? name.substring(dot + 1).toLowerCase() : '';
-    return switch (ext) {
-      'jpg' || 'jpeg' => 'image/jpeg',
-      'png' => 'image/png',
-      'webp' => 'image/webp',
-      'gif' => 'image/gif',
-      'bmp' => 'image/bmp',
-      _ => 'application/octet-stream',
-    };
+    setState(() => _cover.clear());
   }
 
   /// 切换文本规则操作。
@@ -240,11 +186,11 @@ class _TagEditorDialogState extends ConsumerState<TagEditorDialog> {
     TrackTags(
       title: _title.text,
       artist: _artist.text,
-      album: _album.text,
-      albumArtist: _albumArtist.text,
-      trackNumber: int.tryParse(_trackNumber.text.trim()) ?? 0,
-      discNumber: int.tryParse(_discNumber.text.trim()) ?? 0,
-      year: int.tryParse(_year.text.trim()) ?? 0,
+      album: _fields.album.text,
+      albumArtist: _fields.albumArtist.text,
+      trackNumber: TagFieldControllers.parseOrZero(_trackNumber),
+      discNumber: TagFieldControllers.parseOrZero(_discNumber),
+      year: TagFieldControllers.parseOrZero(_fields.year),
     ),
     1,
   );
@@ -263,11 +209,11 @@ class _TagEditorDialogState extends ConsumerState<TagEditorDialog> {
       TrackTags(
         title: _title.text,
         artist: _artist.text,
-        album: _album.text,
-        albumArtist: _albumArtist.text,
-        trackNumber: int.tryParse(_trackNumber.text.trim()) ?? 0,
-        discNumber: int.tryParse(_discNumber.text.trim()) ?? 0,
-        year: int.tryParse(_year.text.trim()) ?? 0,
+        album: _fields.album.text,
+        albumArtist: _fields.albumArtist.text,
+        trackNumber: TagFieldControllers.parseOrZero(_trackNumber),
+        discNumber: TagFieldControllers.parseOrZero(_discNumber),
+        year: TagFieldControllers.parseOrZero(_fields.year),
       ),
       1,
     );
@@ -304,8 +250,8 @@ class _TagEditorDialogState extends ConsumerState<TagEditorDialog> {
       final result = await scrapeTrackForEdit(
         title: queryTitle,
         artist: queryArtist,
-        album: _album.text.trim(),
-        albumArtist: _albumArtist.text.trim(),
+        album: _fields.album.text.trim(),
+        albumArtist: _fields.albumArtist.text.trim(),
         durationMs: widget.track.duration,
         filePath: widget.track.localPath ?? '',
         options: TrackScrapeOptions(
@@ -346,19 +292,17 @@ class _TagEditorDialogState extends ConsumerState<TagEditorDialog> {
   void _applyScraped(ScrapedTrack r) {
     if (r.title.isNotEmpty) _title.text = r.title;
     if (r.artist.isNotEmpty) _artist.text = r.artist;
-    if (r.album.isNotEmpty) _album.text = r.album;
-    if (r.albumArtist.isNotEmpty) _albumArtist.text = r.albumArtist;
-    if (r.composer.isNotEmpty) _composer.text = r.composer;
-    if (r.genre.isNotEmpty) _genre.text = r.genre;
+    if (r.album.isNotEmpty) _fields.album.text = r.album;
+    if (r.albumArtist.isNotEmpty) _fields.albumArtist.text = r.albumArtist;
+    if (r.composer.isNotEmpty) _fields.composer.text = r.composer;
+    if (r.genre.isNotEmpty) _fields.genre.text = r.genre;
     if (r.trackNumber > 0) _trackNumber.text = '${r.trackNumber}';
     if (r.discNumber > 0) _discNumber.text = '${r.discNumber}';
-    if (r.year > 0) _year.text = '${r.year}';
+    if (r.year > 0) _fields.year.text = '${r.year}';
     if (r.lyrics.isNotEmpty) _lyrics.text = r.lyrics;
     final cover = r.coverBytes;
     if (cover != null) {
-      _coverBytes = cover;
-      _coverMime = r.coverMime;
-      _coverDirty = true;
+      _cover.replace(cover, r.coverMime);
     }
   }
 
@@ -377,30 +321,24 @@ class _TagEditorDialogState extends ConsumerState<TagEditorDialog> {
     final tags = TrackTags(
       title: _title.text.trim(),
       artist: _artist.text.trim(),
-      album: _album.text.trim(),
-      albumArtist: _albumArtist.text.trim(),
-      composer: _composer.text.trim(),
-      genre: _genre.text.trim(),
+      album: _fields.album.text.trim(),
+      albumArtist: _fields.albumArtist.text.trim(),
+      composer: _fields.composer.text.trim(),
+      genre: _fields.genre.text.trim(),
       lyrics: _lyrics.text,
-      coverMime: _coverMime,
-      trackNumber: int.tryParse(_trackNumber.text.trim()) ?? 0,
-      discNumber: int.tryParse(_discNumber.text.trim()) ?? 0,
-      year: int.tryParse(_year.text.trim()) ?? 0,
-      coverBytes: _coverBytes,
-      hasCover: _coverBytes != null,
+      coverMime: _cover.mime,
+      trackNumber: TagFieldControllers.parseOrZero(_trackNumber),
+      discNumber: TagFieldControllers.parseOrZero(_discNumber),
+      year: TagFieldControllers.parseOrZero(_fields.year),
+      coverBytes: _cover.bytes,
+      hasCover: _cover.bytes != null,
     );
     try {
-      await writeTrackTags(path, tags, coverSet: _coverDirty);
+      await writeTrackTags(path, tags, coverSet: _cover.dirty);
       if (!mounted) return;
       toast(l10n.tagEditorSaved, type: ToastType.success);
       // 刷新曲库，使编辑后的行反映新标签（扫描完成后会重载列表）。
-      try {
-        unawaited(
-          ref.read(libraryStoreProvider.notifier).startScan(incremental: true),
-        );
-      } catch (_) {
-        // 刷新失败不影响保存结果。
-      }
+      refreshLibraryAfterTagEdit(ref);
       Navigator.of(context).pop();
     } catch (_) {
       if (!mounted) return;

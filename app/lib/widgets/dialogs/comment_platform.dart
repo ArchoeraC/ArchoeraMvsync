@@ -39,6 +39,7 @@ import '../../stores/providers.dart';
 import '../common/toast.dart';
 import 'bilibili_login_dialog.dart';
 import 'netease_login_dialog.dart';
+import 'platform_adapter_registry.dart';
 import 'qqmusic_login_dialog.dart';
 
 /// 平台操作的可直接展示异常（消息已本地化）。弹窗原样 toast，不再套「发送失败：」。
@@ -134,18 +135,19 @@ abstract class CommentPlatform {
 }
 
 /// 按 `Track.source` 取适配器；未注册源回退 NT（历史行为：异源走 NT 云搜索匹配）。
-CommentPlatform commentPlatformFor(String source) =>
-    _registry[source] ?? _registry['netease']!;
+CommentPlatform commentPlatformFor(String source) => _registry.resolve(source);
 
-final Map<String, CommentPlatform> _registry = {
-  for (final p in <CommentPlatform>[
-    _NeteaseCommentPlatform(),
-    _KugouCommentPlatform(),
-    _QqCommentPlatform(),
-    _BilibiliCommentPlatform(),
-  ])
-    p.source: p,
-};
+final PlatformAdapterRegistry<CommentPlatform> _registry =
+    PlatformAdapterRegistry<CommentPlatform>(
+      adapters: <CommentPlatform>[
+        _NeteaseCommentPlatform(),
+        _KugouCommentPlatform(),
+        _QqCommentPlatform(),
+        _BilibiliCommentPlatform(),
+      ],
+      keyOf: (p) => p.source,
+      fallbackKey: 'netease',
+    );
 
 // ── NT ─────────────────────────────────────────────────────────────────
 
@@ -506,21 +508,18 @@ class _BilibiliCommentPlatform extends CommentPlatform {
     };
   }
 
-  @override
-  Future<bool> send(
+  /// 写操作统一骨架：登录门槛 → 调接口 → 平台错误映射为可展示文案。
+  ///
+  /// 返回 false = 本次未提交（未登录且用户未完成登录），调用方不得改动本地
+  /// 状态；成功返回 true。三个写接口（发表 / 删除 / 点赞）共用本骨架。
+  Future<bool> _write(
     BuildContext context,
     WidgetRef ref,
-    String targetId,
-    String content, {
-    String? parentId,
-  }) async {
+    Future<void> Function() action,
+  ) async {
     if (!await _ensureLogin(context, ref)) return false;
-    final parent = parentId;
-    final root = parent == null ? null : (_replyRoots[parent] ?? parent);
     try {
-      await ref
-          .read(bilibiliApiProvider)
-          .sendComment(targetId, content, root: root, parent: parent);
+      await action();
       return true;
     } on BilibiliApiException catch (e) {
       if (!context.mounted) rethrow;
@@ -528,6 +527,25 @@ class _BilibiliCommentPlatform extends CommentPlatform {
       if (message != null) throw CommentOperationException(message);
       rethrow;
     }
+  }
+
+  @override
+  Future<bool> send(
+    BuildContext context,
+    WidgetRef ref,
+    String targetId,
+    String content, {
+    String? parentId,
+  }) {
+    final parent = parentId;
+    final root = parent == null ? null : (_replyRoots[parent] ?? parent);
+    return _write(
+      context,
+      ref,
+      () => ref
+          .read(bilibiliApiProvider)
+          .sendComment(targetId, content, root: root, parent: parent),
+    );
   }
 
   @override
@@ -536,18 +554,11 @@ class _BilibiliCommentPlatform extends CommentPlatform {
     WidgetRef ref,
     String targetId,
     String commentId,
-  ) async {
-    if (!await _ensureLogin(context, ref)) return false;
-    try {
-      await ref.read(bilibiliApiProvider).deleteComment(targetId, commentId);
-      return true;
-    } on BilibiliApiException catch (e) {
-      if (!context.mounted) rethrow;
-      final message = _writeErrorMessage(context, e);
-      if (message != null) throw CommentOperationException(message);
-      rethrow;
-    }
-  }
+  ) => _write(
+    context,
+    ref,
+    () => ref.read(bilibiliApiProvider).deleteComment(targetId, commentId),
+  );
 
   @override
   Future<bool> like(
@@ -556,18 +567,11 @@ class _BilibiliCommentPlatform extends CommentPlatform {
     String targetId,
     String commentId, {
     required bool liked,
-  }) async {
-    if (!await _ensureLogin(context, ref)) return false;
-    try {
-      await ref
-          .read(bilibiliApiProvider)
-          .setCommentLiked(targetId, commentId, liked: liked);
-      return true;
-    } on BilibiliApiException catch (e) {
-      if (!context.mounted) rethrow;
-      final message = _writeErrorMessage(context, e);
-      if (message != null) throw CommentOperationException(message);
-      rethrow;
-    }
-  }
+  }) => _write(
+    context,
+    ref,
+    () => ref
+        .read(bilibiliApiProvider)
+        .setCommentLiked(targetId, commentId, liked: liked),
+  );
 }

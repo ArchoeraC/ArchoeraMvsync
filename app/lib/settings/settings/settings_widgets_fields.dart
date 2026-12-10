@@ -66,15 +66,7 @@ class SettingPathFieldCard extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
           child: Row(
             children: [
-              Container(
-                width: 34,
-                height: 34,
-                decoration: BoxDecoration(
-                  color: scheme.primary.withValues(alpha: 0.10),
-                  borderRadius: BorderRadius.circular(9),
-                ),
-                child: Icon(icon, size: 18, color: scheme.primary),
-              ),
+              SettingIconBadge(icon: icon, color: scheme.primary),
               const SizedBox(width: 12),
               Expanded(
                 child: TextField(

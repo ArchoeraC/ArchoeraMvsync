@@ -153,16 +153,7 @@ class _SearchDropdown extends ConsumerWidget {
           bottom: 10,
         ),
       );
-      children.add(
-        const Padding(
-          padding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          child: SizedBox(
-            width: 18,
-            height: 18,
-            child: CircularProgressIndicator(strokeWidth: 2),
-          ),
-        ),
-      );
+      children.add(const _SearchLoadingRow());
     } else if (hot.isNotEmpty) {
       children.add(
         _SearchSectionTitle(icon: EtaIcons.fireOutline, title: l10n.searchHot),
@@ -184,16 +175,7 @@ class _SearchDropdown extends ConsumerWidget {
           bottom: 10,
         ),
       );
-      children.add(
-        const Padding(
-          padding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          child: SizedBox(
-            width: 18,
-            height: 18,
-            child: CircularProgressIndicator(strokeWidth: 2),
-          ),
-        ),
-      );
+      children.add(const _SearchLoadingRow());
     } else if (kugouHot.isNotEmpty) {
       children.add(
         _SearchSectionTitle(icon: EtaIcons.fireOutline, title: kugouHotTitle),
