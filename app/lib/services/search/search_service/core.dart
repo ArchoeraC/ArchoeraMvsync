@@ -142,4 +142,34 @@ mixin _SearchServiceCore {
     // 查询句柄由 [SearchIndex.close]（→ `era_search_close`）释放：重建 / 删除 /
     // 关闭前必须显式关闭，否则 Windows 上残留句柄会阻塞 search.db 的替换。
   }
+
+  /// 释放只读连接、清空健康快照并把状态置回未启用。
+  ///
+  /// `deactivate` / `deleteIndex` / `dispose` 都做同一组状态迁移，只是
+  /// 「是否删除派生文件 / 是否标记已释放」不同；抽成单一来源，避免某处漏关
+  /// 句柄（Windows 上残留只读句柄会阻塞索引目录替换）。
+  void _releaseConnectionLocked() {
+    _closeIndexLocked();
+    _healthSnapshot = null;
+    _status = LocalSearchStatus.disabled;
+  }
+
+  /// 当前**源曲库**（`library.db`）路径：测试覆盖优先，其次扫描器真值库。
+  ///
+  /// 构建 / 开库 / 降级检索 / 结果装饰读的都是同一份源库；覆盖解析只此一处，
+  /// 任一入口漏用都会读向用户真实曲库（单测与非预期 IO 的隐患）。
+  String _libraryDbPath() =>
+      SearchService.debugLibraryDbPathOverride ??
+      LibraryScanner.defaultDbPath();
+
+  /// 「已释放 / 总开关断开」早退门：置未启用状态并返回 true。
+  ///
+  /// 只用于需要把 disabled 写回状态的入口（[ensureIndex] 的门外 / 门内两层）；
+  /// `rebuild` / `reindex` 是显式动作，关闭时有意**不改状态**，故不用它。
+  bool _abortIfInactive() {
+    if (_disposed) return true;
+    if (enabled) return false;
+    _status = LocalSearchStatus.disabled;
+    return true;
+  }
 }

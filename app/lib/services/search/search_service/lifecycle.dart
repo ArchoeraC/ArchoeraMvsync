@@ -60,9 +60,7 @@ mixin _SearchLifecycle on _SearchServiceCore, _SearchBuild {
   void deactivate() {
     if (_disposed) return;
     cancel();
-    _closeIndexLocked();
-    _healthSnapshot = null;
-    _status = LocalSearchStatus.disabled;
+    _releaseConnectionLocked();
   }
 
   /// 删除派生索引（`search.db` 及其 WAL 侧车）；总开关仍开启时下次搜索重建。
@@ -71,14 +69,11 @@ mixin _SearchLifecycle on _SearchServiceCore, _SearchBuild {
   Future<void> deleteIndex() async {
     await _serialize(() async {
       if (_disposed) return;
-      _closeIndexLocked();
-      _healthSnapshot = null;
+      _releaseConnectionLocked();
       final path = SearchService.defaultSearchDbPath();
       // T3.13 起索引本体是 search.era/（CURRENT + 世代文件）；旧的 search.db
       // 及其 WAL 侧车只作残留清理，不能只删 search.db。
-      final eraDir = Directory(
-        '${File(path).parent.path}${Platform.pathSeparator}search.era',
-      );
+      final eraDir = Directory(SearchIndex.eraStoreDir(path));
       try {
         if (eraDir.existsSync()) eraDir.deleteSync(recursive: true);
       } catch (_) {
@@ -92,7 +87,6 @@ mixin _SearchLifecycle on _SearchServiceCore, _SearchBuild {
           // 删除失败不阻断（下次构建覆盖 / 交由用户处理）
         }
       }
-      _status = LocalSearchStatus.disabled;
     });
   }
 
@@ -104,13 +98,11 @@ mixin _SearchLifecycle on _SearchServiceCore, _SearchBuild {
     if (_disposed) return;
     _disposed = true;
     cancel();
-    _closeIndexLocked();
-    _healthSnapshot = null;
+    _releaseConnectionLocked();
     if (!_progressDisposed) {
       _progressDisposed = true;
       progress.dispose();
     }
-    _status = LocalSearchStatus.disabled;
   }
 
   /// 测试接缝：直接设置状态（仅单测使用；供 UI 断言错误文案）。
