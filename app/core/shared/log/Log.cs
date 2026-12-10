@@ -5,15 +5,17 @@
 using System.Runtime.InteropServices;
 using System.Text;
 
-namespace Archoera.Indexer;
+namespace Archoera.Shared;
 
 /// <summary>
-/// 索引器统一日志门面（与 scanner 的 <c>Log</c> 同构）。
+/// 统一日志门面（**scanner 与 indexer 共用同一源文件**，各自 csproj 显式
+/// <c>Compile Include</c> + <c>Using Include="Archoera.Shared"</c>）——两个模块的
+/// sink 注入 / 级别过滤 / 回退格式化只此一份，避免实现漂移。
 ///
-/// 宿主（Dart）在载入 indexer-ffi 后，经 <c>era_set_log_sink</c> 注入
-/// <c>libarchoera_log</c> 的 <c>archoera_log_write</c> 指针，索引器日志即走
-/// 统一格式/落盘；未注入时（CLI / 测试）回退 stderr，格式与统一日志核心一致：
-/// <c>[HH:mm:ss LEVEL] [tag] message</c>（本地时间）。
+/// 宿主（Dart）在载入 scanner-ffi / indexer-ffi 后，分别经
+/// <c>scanner_set_log_sink</c> / <c>era_set_log_sink</c> 注入 <c>libarchoera_log</c>
+/// 的 <c>archoera_log_write</c> 指针，日志即走统一格式/落盘；未注入时（CLI / 测试）
+/// 回退 stderr，格式与统一日志核心一致：<c>[HH:mm:ss LEVEL] [tag] message</c>（本地时间）。
 ///
 /// 级别数值对齐 <c>app/native/log/include/archoera_log.h</c>：0=DEBUG..4=FATAL。
 /// sink 调用约定为 C：<c>void (*)(int level, const char *tag, const char *message)</c>。
@@ -30,11 +32,12 @@ public static class Log
     /// <summary>注入的 sink 函数指针（0 = 未注入，回退 stderr）。</summary>
     private static nint _sink;
 
-    /// <summary>最小级别（低于此级别直接丢弃）。</summary>
+    /// <summary>最小级别（低于此级别直接丢弃，与统一核心的二次过滤一致）。</summary>
     private static int _minLevel = Info;
 
     /// <summary>
-    /// 注入/注销统一日志 sink（由 indexer-ffi 的 <c>era_set_log_sink</c> 调用）。
+    /// 注入/注销统一日志 sink（由 scanner-ffi 的 <c>scanner_set_log_sink</c> /
+    /// indexer-ffi 的 <c>era_set_log_sink</c> 调用）。
     /// sink=NULL 注销并回退 stderr；[minLevel] 越界时收敛到 0..4。幂等，可随时调用。
     /// </summary>
     public static unsafe void SetSink(

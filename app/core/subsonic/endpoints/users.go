@@ -17,7 +17,7 @@ import (
 func GetUsers(w http.ResponseWriter, r *http.Request) {
 	users, err := db.ListUsers()
 	if err != nil {
-		xmlutil.Send(w, r, map[string]any{}, &xmlutil.SubError{Code: 0, Message: err.Error()})
+		sendSubError(w, r, 0, err.Error())
 		return
 	}
 	list := make([]any, 0, len(users))
@@ -39,7 +39,7 @@ func GetUser(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 		}
-		xmlutil.Send(w, r, map[string]any{}, &xmlutil.SubError{Code: 70, Message: "User not found"})
+		sendSubError(w, r, 70, "User not found")
 		return
 	}
 	xmlutil.Send(w, r, map[string]any{"user": userToMap(*user)}, nil)

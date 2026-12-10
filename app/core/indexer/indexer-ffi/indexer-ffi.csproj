@@ -37,6 +37,9 @@
     <Compile Include="../EraStore/**/*.cs" Link="EraStore/%(RecursiveDir)%(Filename)%(Extension)" />
     <!-- C ABI v2 的请求 / 响应 JSON（SearchApi）；导出层 Ffi.cs 依赖它。 -->
     <Compile Include="../../shared/lyrics/LrcReader.cs" Link="shared/lyrics/LrcReader.cs" />
+    <!-- 统一日志门面：与 CLI / 测试 **共用同一源文件**。 -->
+    <Compile Include="../../shared/log/Log.cs" Link="shared/log/Log.cs" />
+    <Using Include="Archoera.Shared" />
   </ItemGroup>
 
   <ItemGroup>

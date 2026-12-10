@@ -24,11 +24,12 @@ func isStarredHelper(userID, targetID, targetType string) bool {
 	return ok
 }
 
-// GetIndexes /rest/getIndexes.view
-func GetIndexes(w http.ResponseWriter, r *http.Request) {
+// sendArtistIndex 输出按首字母分组的歌手索引（getIndexes / getArtists 共用，
+// 仅根元素名不同）。
+func sendArtistIndex(w http.ResponseWriter, r *http.Request, rootKey string) {
 	artists, err := db.GetArtistList()
 	if err != nil {
-		xmlutil.Send(w, r, map[string]any{}, &xmlutil.SubError{Code: 0, Message: err.Error()})
+		sendSubError(w, r, 0, err.Error())
 		return
 	}
 
@@ -43,37 +44,21 @@ func GetIndexes(w http.ResponseWriter, r *http.Request) {
 	}
 
 	xmlutil.Send(w, r, map[string]any{
-		"indexes": map[string]any{
+		rootKey: map[string]any{
 			"ignoredArticles": "The El",
 			"index":           index,
 		},
 	}, nil)
 }
 
+// GetIndexes /rest/getIndexes.view
+func GetIndexes(w http.ResponseWriter, r *http.Request) {
+	sendArtistIndex(w, r, "indexes")
+}
+
 // GetArtists /rest/getArtists.view
 func GetArtists(w http.ResponseWriter, r *http.Request) {
-	artists, err := db.GetArtistList()
-	if err != nil {
-		xmlutil.Send(w, r, map[string]any{}, &xmlutil.SubError{Code: 0, Message: err.Error()})
-		return
-	}
-
-	groups := groupByIndex(artists)
-	index := make([]any, 0, len(groups))
-	for _, g := range groups {
-		artistList := make([]any, 0, len(g.list))
-		for _, a := range g.list {
-			artistList = append(artistList, artistSummaryToArtist(a))
-		}
-		index = append(index, map[string]any{"name": g.name, "artist": artistList})
-	}
-
-	xmlutil.Send(w, r, map[string]any{
-		"artists": map[string]any{
-			"ignoredArticles": "The El",
-			"index":           index,
-		},
-	}, nil)
+	sendArtistIndex(w, r, "artists")
 }
 
 // GetArtist /rest/getArtist.view
@@ -81,50 +66,22 @@ func GetArtist(w http.ResponseWriter, r *http.Request) {
 	id := r.URL.Query().Get("id")
 	name := findArtistNameByID(id)
 	if name == "" {
-		xmlutil.Send(w, r, map[string]any{}, &xmlutil.SubError{Code: 70, Message: "Artist not found"})
+		sendSubError(w, r, 70, "Artist not found")
 		return
 	}
 
 	tracks, err := db.GetArtistTracks(name)
 	if err != nil {
-		xmlutil.Send(w, r, map[string]any{}, &xmlutil.SubError{Code: 0, Message: err.Error()})
+		sendSubError(w, r, 0, err.Error())
 		return
 	}
 
-	albumNames := make(map[string]bool)
-	for _, t := range tracks {
-		if t.AlbumJSON.Valid {
-			if album := util.ParseAlbum(t.AlbumJSON.String); album != nil {
-				albumNames[album.Name] = true
-			}
-		}
-	}
-
+	albumNames := albumNamesOf(tracks)
 	albums := make([]any, 0, len(albumNames))
 	for an := range albumNames {
 		at, _ := db.GetAlbumTracks(an)
-		coverID := ""
-		var duration int64
-		for _, t := range at {
-			if t.Cover.Valid && t.Cover.String != "" && coverID == "" {
-				coverID = t.ID
-			}
-			duration += t.Duration / 1000
-		}
-		created := ""
-		if len(at) > 0 && at[0].FileCtime.Valid {
-			created = util.TimestampISO(at[0].FileCtime.Int64)
-		}
-		albums = append(albums, map[string]any{
-			"id":        util.AlbumIDOf(an),
-			"name":      an,
-			"artist":    name,
-			"artistId":  util.ArtistIDOf(name),
-			"coverArt":  coverID,
-			"songCount": len(at),
-			"duration":  duration,
-			"created":   created,
-		})
+		coverID, duration := albumTrackStats(at)
+		albums = append(albums, albumEntry(an, name, util.ArtistIDOf(name), coverID, len(at), duration, albumCreatedOf(at)))
 	}
 
 	coverArt := ""
@@ -151,27 +108,19 @@ func GetAlbum(w http.ResponseWriter, r *http.Request) {
 	id := r.URL.Query().Get("id")
 	name := findAlbumNameByID(id)
 	if name == "" {
-		xmlutil.Send(w, r, map[string]any{}, &xmlutil.SubError{Code: 70, Message: "Album not found"})
+		sendSubError(w, r, 70, "Album not found")
 		return
 	}
 
 	tracks, err := db.GetAlbumTracks(name)
 	if err != nil {
-		xmlutil.Send(w, r, map[string]any{}, &xmlutil.SubError{Code: 0, Message: err.Error()})
+		sendSubError(w, r, 0, err.Error())
 		return
 	}
 
 	user := middleware.GetUser(r)
-	var duration int64
-	coverID := ""
-	songs := make([]any, 0, len(tracks))
-	for _, t := range tracks {
-		if t.Cover.Valid && t.Cover.String != "" && coverID == "" {
-			coverID = t.ID
-		}
-		duration += t.Duration / 1000
-		songs = append(songs, util.TrackToChild(t, user.ID, true, isStarredHelper))
-	}
+	coverID, duration := albumTrackStats(tracks)
+	songs := trackChildren(tracks, user.ID)
 
 	artistName := ""
 	artistID := ""
@@ -187,22 +136,8 @@ func GetAlbum(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	created := ""
-	if len(tracks) > 0 && tracks[0].FileCtime.Valid {
-		created = util.TimestampISO(tracks[0].FileCtime.Int64)
-	}
-
-	albumMap := map[string]any{
-		"id":        util.AlbumIDOf(name),
-		"name":      name,
-		"artist":    artistName,
-		"artistId":  artistID,
-		"coverArt":  coverID,
-		"songCount": len(tracks),
-		"duration":  duration,
-		"created":   created,
-		"song":      songs,
-	}
+	albumMap := albumEntry(name, artistName, artistID, coverID, len(tracks), duration, albumCreatedOf(tracks))
+	albumMap["song"] = songs
 	if year > 0 {
 		albumMap["year"] = year
 	}
@@ -219,21 +154,15 @@ func GetAlbumList(w http.ResponseWriter, r *http.Request, endpoint string) {
 	if listType == "" {
 		listType = "newest"
 	}
-	size := middleware.ParseIntOr(q.Get("size"), 10)
-	if size > 500 {
-		size = 500
-	}
-	offset := middleware.ParseIntOr(q.Get("offset"), 0)
-	if offset < 0 {
-		offset = 0
-	}
+	size, offset := pageParams(q, "size", "offset", 10, 500)
+	offset = clampOffset(offset)
 	genre := strings.TrimSpace(q.Get("genre"))
 	fromYear := middleware.ParseIntOr(q.Get("fromYear"), 0)
 	toYear := middleware.ParseIntOr(q.Get("toYear"), 0)
 
 	all, err := db.GetAlbumList()
 	if err != nil {
-		xmlutil.Send(w, r, map[string]any{}, &xmlutil.SubError{Code: 0, Message: err.Error()})
+		sendSubError(w, r, 0, err.Error())
 		return
 	}
 
@@ -313,7 +242,7 @@ func GetSong(w http.ResponseWriter, r *http.Request) {
 	id := r.URL.Query().Get("id")
 	track, err := db.GetTrackByID(id)
 	if err != nil || track == nil {
-		xmlutil.Send(w, r, map[string]any{}, &xmlutil.SubError{Code: 70, Message: "Song not found"})
+		sendSubError(w, r, 70, "Song not found")
 		return
 	}
 	user := middleware.GetUser(r)
@@ -327,17 +256,10 @@ func GetRandomSongs(w http.ResponseWriter, r *http.Request) {
 	size := middleware.ParseIntOr(r.URL.Query().Get("size"), 10)
 	tracks, err := db.GetRandomTracks(size)
 	if err != nil {
-		xmlutil.Send(w, r, map[string]any{}, &xmlutil.SubError{Code: 0, Message: err.Error()})
+		sendSubError(w, r, 0, err.Error())
 		return
 	}
-	user := middleware.GetUser(r)
-	songs := make([]any, 0, len(tracks))
-	for _, t := range tracks {
-		songs = append(songs, util.TrackToChild(t, user.ID, true, isStarredHelper))
-	}
-	xmlutil.Send(w, r, map[string]any{
-		"randomSongs": map[string]any{"song": songs},
-	}, nil)
+	respondList(w, r, "randomSongs", "song", trackChildren(tracks, middleware.GetUser(r).ID))
 }
 
 // Search2 /rest/search2.view
@@ -370,19 +292,11 @@ func Search(w http.ResponseWriter, r *http.Request, endpoint string) {
 			if countErr == nil && songOffset+songCount < totalCount {
 				// 还有更多歌曲——前端会根据 songOffset 自动翻页
 			}
-			songList := make([]any, 0, len(tracks))
-			for _, t := range tracks {
-				songList = append(songList, util.TrackToChild(t, user.ID, true, isStarredHelper))
-			}
-			key := "searchResult2"
-			if endpoint == "search3" {
-				key = "searchResult3"
-			}
 			xmlutil.Send(w, r, map[string]any{
-				key: map[string]any{
+				searchResultKey(endpoint): map[string]any{
 					"artist": []any{},
 					"album":  []any{},
-					"song":   songList,
+					"song":   trackChildren(tracks, user.ID),
 				},
 			}, nil)
 			return
@@ -391,7 +305,7 @@ func Search(w http.ResponseWriter, r *http.Request, endpoint string) {
 		tracks, err = db.GetAllTracks()
 	}
 	if err != nil {
-		xmlutil.Send(w, r, map[string]any{}, &xmlutil.SubError{Code: 0, Message: err.Error()})
+		sendSubError(w, r, 0, err.Error())
 		return
 	}
 
@@ -434,30 +348,32 @@ func Search(w http.ResponseWriter, r *http.Request, endpoint string) {
 		}
 	}
 
-	artistList := sliceMapArtists(matchedArtists, artistOffset, artistCount)
-	albumList := sliceMapAlbums(matchedAlbums, albumOffset, albumCount)
+	artistList := sliceSorted(matchedArtists, artistOffset, artistCount, artistSummaryToArtist)
+	albumList := sliceSorted(matchedAlbums, albumOffset, albumCount, albumSummaryToAlbum)
 	songList := make([]any, 0)
 	if songOffset < len(tracks) {
 		end := songOffset + songCount
 		if end > len(tracks) {
 			end = len(tracks)
 		}
-		for _, t := range tracks[songOffset:end] {
-			songList = append(songList, util.TrackToChild(t, user.ID, true, isStarredHelper))
-		}
+		songList = trackChildren(tracks[songOffset:end], user.ID)
 	}
 
-	key := "searchResult2"
-	if endpoint == "search3" {
-		key = "searchResult3"
-	}
 	xmlutil.Send(w, r, map[string]any{
-		key: map[string]any{
+		searchResultKey(endpoint): map[string]any{
 			"artist": artistList,
 			"album":  albumList,
 			"song":   songList,
 		},
 	}, nil)
+}
+
+// searchResultKey search2/search3 的响应根元素名。
+func searchResultKey(endpoint string) string {
+	if endpoint == "search3" {
+		return "searchResult3"
+	}
+	return "searchResult2"
 }
 
 /* ------------------------------------------------------------------ */
@@ -496,42 +412,26 @@ func artistSummaryToArtist(row db.ArtistSummary) map[string]any {
 		coverArt = util.ArtistIDOf(row.Name)
 	}
 	tracks, _ := db.GetArtistTracks(row.Name)
-	albumSet := make(map[string]bool)
-	for _, t := range tracks {
-		if t.AlbumJSON.Valid {
-			if album := util.ParseAlbum(t.AlbumJSON.String); album != nil {
-				albumSet[album.Name] = true
-			}
-		}
-	}
 	return map[string]any{
 		"id":         util.ArtistIDOf(row.Name),
 		"name":       row.Name,
 		"coverArt":   coverArt,
-		"albumCount": len(albumSet),
+		"albumCount": len(albumNamesOf(tracks)),
 	}
 }
 
 func albumSummaryToAlbum(row db.AlbumSummary) map[string]any {
 	tracks, _ := db.GetAlbumTracks(row.Name)
-	var duration int64
-	coverID := ""
+	coverID, duration := albumTrackStats(tracks)
 	var year int
 	for _, t := range tracks {
-		if t.Cover.Valid && t.Cover.String != "" && coverID == "" {
-			coverID = t.ID
-		}
-		duration += t.Duration / 1000
 		if year == 0 && t.AlbumJSON.Valid {
 			if alb := util.ParseAlbum(t.AlbumJSON.String); alb != nil {
 				year = alb.Year
 			}
 		}
 	}
-	created := ""
-	if len(tracks) > 0 && tracks[0].FileCtime.Valid {
-		created = util.TimestampISO(tracks[0].FileCtime.Int64)
-	}
+	created := albumCreatedOf(tracks)
 	artistName := row.Artists
 	if artistName != "" {
 		artists := util.ParseArtists(artistName)
@@ -541,16 +441,7 @@ func albumSummaryToAlbum(row db.AlbumSummary) map[string]any {
 	if coverArt == "" {
 		coverArt = util.AlbumIDOf(row.Name)
 	}
-	m := map[string]any{
-		"id":        util.AlbumIDOf(row.Name),
-		"name":      row.Name,
-		"artist":    artistName,
-		"artistId":  util.ArtistIDOf(artistName),
-		"coverArt":  coverArt,
-		"songCount": row.TrackCount,
-		"duration":  duration,
-		"created":   created,
-	}
+	m := albumEntry(row.Name, artistName, util.ArtistIDOf(artistName), coverArt, row.TrackCount, duration, created)
 	if year > 0 {
 		m["year"] = year
 	}
@@ -631,44 +522,4 @@ func nullableString(s string) sql.NullString {
 		return sql.NullString{}
 	}
 	return sql.NullString{String: s, Valid: true}
-}
-
-func sliceMapArtists(m map[string]db.ArtistSummary, offset, count int) []any {
-	keys := make([]string, 0, len(m))
-	for k := range m {
-		keys = append(keys, k)
-	}
-	sort.Strings(keys)
-	result := make([]any, 0)
-	if offset >= len(keys) {
-		return result
-	}
-	end := offset + count
-	if end > len(keys) {
-		end = len(keys)
-	}
-	for _, k := range keys[offset:end] {
-		result = append(result, artistSummaryToArtist(m[k]))
-	}
-	return result
-}
-
-func sliceMapAlbums(m map[string]db.AlbumSummary, offset, count int) []any {
-	keys := make([]string, 0, len(m))
-	for k := range m {
-		keys = append(keys, k)
-	}
-	sort.Strings(keys)
-	result := make([]any, 0)
-	if offset >= len(keys) {
-		return result
-	}
-	end := offset + count
-	if end > len(keys) {
-		end = len(keys)
-	}
-	for _, k := range keys[offset:end] {
-		result = append(result, albumSummaryToAlbum(m[k]))
-	}
-	return result
 }

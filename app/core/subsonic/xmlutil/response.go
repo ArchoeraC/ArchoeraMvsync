@@ -172,106 +172,76 @@ func writeElement(sb *strings.Builder, name string, obj any, indent int) {
 	case map[string]any:
 		// lyrics/line/cue 元素带 value 字段 → chardata
 		if val, hasVal := v["value"]; hasVal && (name == "lyrics" || name == "line" || name == "cue") {
-			var attrs []string
-			var children []string
-			for k, vv := range v {
-				if k == "value" || vv == nil {
-					continue
-				}
-				if isPrimitive(vv) {
-					attrs = append(attrs, fmt.Sprintf(`%s="%s"`, k, escapeXML(fmt.Sprintf("%v", vv))))
-				} else {
-					var c strings.Builder
-					writeElement(&c, k, vv, indent+1)
-					children = append(children, c.String())
-				}
-			}
-			attrStr := ""
-			if len(attrs) > 0 {
-				attrStr = " " + strings.Join(attrs, " ")
-			}
-			text := escapeXML(fmt.Sprintf("%v", val))
-			sb.WriteString(pad)
-			sb.WriteString("<")
-			sb.WriteString(name)
-			sb.WriteString(attrStr)
-			sb.WriteString(">")
-			sb.WriteString(text)
-			if len(children) == 0 {
-				sb.WriteString("</")
-				sb.WriteString(name)
-				sb.WriteString(">\n")
-			} else {
-				sb.WriteString("\n")
-				for _, c := range children {
-					sb.WriteString(c)
-				}
-				sb.WriteString(pad)
-				sb.WriteString("</")
-				sb.WriteString(name)
-				sb.WriteString(">\n")
-			}
+			attrs, children := elementParts(v, indent, "value")
+			writeElementBody(sb, pad, name, attrs, children, escapeXML(fmt.Sprintf("%v", val)), true)
 			return
 		}
 
 		// 普通对象：属性 + 可选文本内容 + 子元素
-		var attrs []string
-		var children []string
-		var textContent string
-		var hasText bool
-		for k, vv := range v {
-			if vv == nil {
-				continue
-			}
-			if k == TextContentKey {
-				textContent = escapeXML(fmt.Sprintf("%v", vv))
-				hasText = true
-				continue
-			}
-			if isPrimitive(vv) {
-				attrs = append(attrs, fmt.Sprintf(`%s="%s"`, k, escapeXML(fmt.Sprintf("%v", vv))))
-			} else {
-				var c strings.Builder
-				writeElement(&c, k, vv, indent+1)
-				children = append(children, c.String())
-			}
+		attrs, children := elementParts(v, indent, TextContentKey)
+		if tv, ok := v[TextContentKey]; ok && tv != nil {
+			writeElementBody(sb, pad, name, attrs, children, escapeXML(fmt.Sprintf("%v", tv)), true)
+			return
 		}
-		attrStr := ""
-		if len(attrs) > 0 {
-			attrStr = " " + strings.Join(attrs, " ")
-		}
-		sb.WriteString(pad)
-		sb.WriteString("<")
-		sb.WriteString(name)
-		sb.WriteString(attrStr)
-		if hasText {
-			sb.WriteString(">")
-			sb.WriteString(textContent)
-			if len(children) == 0 {
-				sb.WriteString("</")
-				sb.WriteString(name)
-				sb.WriteString(">\n")
-			} else {
-				sb.WriteString("\n")
-				for _, c := range children {
-					sb.WriteString(c)
-				}
-				sb.WriteString(pad)
-				sb.WriteString("</")
-				sb.WriteString(name)
-				sb.WriteString(">\n")
-			}
-		} else if len(children) == 0 {
-			sb.WriteString("/>\n")
-		} else {
-			sb.WriteString(">\n")
-			for _, c := range children {
-				sb.WriteString(c)
-			}
-			sb.WriteString(pad)
-			sb.WriteString("</")
-			sb.WriteString(name)
-			sb.WriteString(">\n")
-		}
+		writeElementBody(sb, pad, name, attrs, children, "", false)
 	}
+}
+
+// elementParts 把一个 map 元素拆成属性列表与（已渲染的）子元素列表。
+// skipKey 为不渲染为属性的特殊键（#text / value）；nil 值一律跳过。
+func elementParts(v map[string]any, indent int, skipKey string) (attrs, children []string) {
+	for k, vv := range v {
+		if vv == nil || k == skipKey {
+			continue
+		}
+		if isPrimitive(vv) {
+			attrs = append(attrs, fmt.Sprintf(`%s="%s"`, k, escapeXML(fmt.Sprintf("%v", vv))))
+			continue
+		}
+		var c strings.Builder
+		writeElement(&c, k, vv, indent+1)
+		children = append(children, c.String())
+	}
+	return attrs, children
+}
+
+// writeElementBody 写出「开始标签 + 属性 + 可选文本内容 + 子元素 + 结束标签」。
+func writeElementBody(sb *strings.Builder, pad, name string, attrs, children []string, text string, hasText bool) {
+	sb.WriteString(pad)
+	sb.WriteString("<")
+	sb.WriteString(name)
+	if len(attrs) > 0 {
+		sb.WriteString(" ")
+		sb.WriteString(strings.Join(attrs, " "))
+	}
+	if hasText {
+		sb.WriteString(">")
+		sb.WriteString(text)
+		if len(children) > 0 {
+			sb.WriteString("\n")
+			writeChildren(sb, pad, name, children)
+			return
+		}
+		sb.WriteString("</")
+		sb.WriteString(name)
+		sb.WriteString(">\n")
+		return
+	}
+	if len(children) == 0 {
+		sb.WriteString("/>\n")
+		return
+	}
+	sb.WriteString(">\n")
+	writeChildren(sb, pad, name, children)
+}
+
+// writeChildren 输出子元素并补上收尾缩进与结束标签。
+func writeChildren(sb *strings.Builder, pad, name string, children []string) {
+	for _, c := range children {
+		sb.WriteString(c)
+	}
+	sb.WriteString(pad)
+	sb.WriteString("</")
+	sb.WriteString(name)
+	sb.WriteString(">\n")
 }

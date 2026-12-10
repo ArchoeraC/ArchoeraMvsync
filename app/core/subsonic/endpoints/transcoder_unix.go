@@ -6,9 +6,8 @@
 
 package endpoints
 
-// 转码器动态库加载（非 Windows 平台：dlopen/dlsym）
-// 与 transcoder_windows.go 提供相同的 Go 层 API：
-//   openTranscoder / closeTranscoder / callTranscode
+// 转码器动态库加载（非 Windows 平台：dlopen/dlsym）。公共 Go 层封装见
+// transcoder.go，本文件只保留平台分支的 C 侧解析与窄桥接。
 //
 // Windows 版见 transcoder_windows.go（LoadLibrary/GetProcAddress）。
 
@@ -35,38 +34,23 @@ static int archoera_apply_log_sink(void* h, void* sink, int min) {
 */
 import "C"
 
-import (
-	"unsafe"
+import "unsafe"
 
-	"github.com/betastudio2/archoera-subsonic/logging"
-)
-
-// openTranscoder 打开转码器动态库，失败返回 nil
-func openTranscoder(path string) unsafe.Pointer {
-	cPath := C.CString(path)
-	defer C.free(unsafe.Pointer(cPath))
-	h := C.archoera_dlopen(cPath)
-	if h != nil {
-		// 统一日志：把本进程 Go 侧保存的 sink 指针转发给转码器
-		//（转码器经 dlopen 在同进程内运行，可直接回调 archoera_log_write）。
-		C.archoera_apply_log_sink(h, logging.SinkPtr(), C.int(logging.MinLevel()))
-	}
-	return h
+// transcoderOpenNative 用 dlopen 打开库，路径由 Go 侧 C.CString 提供。
+func transcoderOpenNative(cPath unsafe.Pointer) unsafe.Pointer {
+	return C.archoera_dlopen((*C.char)(cPath))
 }
 
-// closeTranscoder 关闭转码器句柄
-func closeTranscoder(h unsafe.Pointer) {
-	if h != nil {
-		C.archoera_dlclose(h)
-	}
+// transcoderCloseNative 用 dlclose 关闭句柄。
+func transcoderCloseNative(h unsafe.Pointer) { C.archoera_dlclose(h) }
+
+// transcoderApplyLogSinkNative 把统一日志 sink 与最小级别转发给转码器。
+func transcoderApplyLogSinkNative(h, sink unsafe.Pointer, minLevel int) {
+	C.archoera_apply_log_sink(h, sink, C.int(minLevel))
 }
 
-// callTranscode 调用 archoera_transcode_mp3；返回 0 表示成功
-func callTranscode(h unsafe.Pointer, inPath, outPath string, bitrate, sampleRate, channels, skip int) int {
-	cIn := C.CString(inPath)
-	defer C.free(unsafe.Pointer(cIn))
-	cOut := C.CString(outPath)
-	defer C.free(unsafe.Pointer(cOut))
-	return int(C.archoera_call_transcode(h, cIn, cOut,
+// transcoderCallNative 调用 archoera_transcode_mp3。
+func transcoderCallNative(h, cIn, cOut unsafe.Pointer, bitrate, sampleRate, channels, skip int) int {
+	return int(C.archoera_call_transcode(h, (*C.char)(cIn), (*C.char)(cOut),
 		C.int(bitrate), C.int(sampleRate), C.int(channels), C.int(skip)))
 }

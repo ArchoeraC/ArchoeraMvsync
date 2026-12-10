@@ -6,9 +6,12 @@ package main
 
 // 统一日志助手（见 docs/unified-logging.md §4）：tag 提供模块标签，由统一
 // sink 渲染为 `[HH:mm:ss LEVEL] [subsonic] …`。禁止直接使用标准库 log.*。
+// 直接复用 logging 包的实现，避免各包重复四层包装。
 import "github.com/betastudio2/archoera-subsonic/logging"
 
-func logDebug(tag, format string, args ...any) { logging.Debug(tag, format, args...) }
-func logInfo(tag, format string, args ...any)  { logging.Info(tag, format, args...) }
-func logWarn(tag, format string, args ...any)  { logging.Warn(tag, format, args...) }
-func logError(tag, format string, args ...any) { logging.Error(tag, format, args...) }
+var (
+	logDebug = logging.Debug
+	logInfo  = logging.Info
+	logWarn  = logging.Warn
+	logError = logging.Error
+)

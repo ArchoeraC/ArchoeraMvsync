@@ -17,6 +17,8 @@
 
 #include "scraper.h"
 #include "scraper_log.h"
+#include "tag_image_probe.h"
+#include "tag_util.h"
 #include "sanitize.h"
 #include <taglib/tag.h>
 #include <taglib/fileref.h>
@@ -713,10 +715,7 @@ private:
         picFrame->setType(TagLib::ID3v2::AttachedPictureFrame::FrontCover);
         picFrame->setMimeType(TagLib::String(result.coverMime, TagLib::String::Latin1));
         picFrame->setDescription(TagLib::String("Front Cover", TagLib::String::UTF8));
-        picFrame->setPicture(TagLib::ByteVector(
-            reinterpret_cast<const char*>(result.coverData.data()),
-            result.coverData.size()
-        ));
+        picFrame->setPicture(tag_util::toByteVector(result.coverData));
         id3v2->addFrame(picFrame);
     }
 
@@ -731,11 +730,8 @@ private:
         picture->setType(TagLib::FLAC::Picture::FrontCover);
         picture->setMimeType(TagLib::String(result.coverMime, TagLib::String::Latin1));
         picture->setDescription(TagLib::String("Front Cover", TagLib::String::UTF8));
-        applyImageMetadata(picture, result.coverData, result.coverMime);
-        picture->setData(TagLib::ByteVector(
-            reinterpret_cast<const char*>(result.coverData.data()),
-            result.coverData.size()
-        ));
+        tag_util::applyPictureMetadata(picture, result.coverData, result.coverMime);
+        picture->setData(tag_util::toByteVector(result.coverData));
         flacFile->addPicture(picture);
     }
 
@@ -765,11 +761,8 @@ private:
         picture->setType(TagLib::FLAC::Picture::FrontCover);
         picture->setMimeType(TagLib::String(result.coverMime, TagLib::String::Latin1));
         picture->setDescription(TagLib::String("Front Cover", TagLib::String::UTF8));
-        applyImageMetadata(picture, result.coverData, result.coverMime);
-        picture->setData(TagLib::ByteVector(
-            reinterpret_cast<const char*>(result.coverData.data()),
-            result.coverData.size()
-        ));
+        tag_util::applyPictureMetadata(picture, result.coverData, result.coverMime);
+        picture->setData(tag_util::toByteVector(result.coverData));
 
         vc->addPicture(picture);
     }
@@ -783,7 +776,7 @@ private:
         TagLib::MP4::Tag* mp4Tag = mp4File->tag();
         if (!mp4Tag) return false;
 
-        std::string coverMime = normalizedMime(result.coverMime);
+        std::string coverMime = tag_image::normalizedMime(result.coverMime);
 
         if (coverMime != "image/png" && coverMime != "image/jpeg") {
             SCRAPER_LOGW(NULL, "[tag_writer] MP4 不支持 %s 格式封面，跳过封面嵌入（仅 JPEG/PNG 支持）",
@@ -798,161 +791,12 @@ private:
             format = TagLib::MP4::CoverArt::JPEG;
         }
 
-        TagLib::MP4::CoverArt coverArt(format, TagLib::ByteVector(
-            reinterpret_cast<const char*>(result.coverData.data()),
-            result.coverData.size()
-        ));
+        TagLib::MP4::CoverArt coverArt(format, tag_util::toByteVector(result.coverData));
         TagLib::MP4::CoverArtList coverArtList;
         coverArtList.append(coverArt);
         mp4Tag->removeItem("covr");
         mp4Tag->setItem("covr", coverArtList);
         return true;
-    }
-
-    std::string normalizedMime(const std::string& mime) const {
-        std::string normalized = mime;
-        std::transform(normalized.begin(), normalized.end(), normalized.begin(), ::tolower);
-        if (normalized == "image/jpg") return "image/jpeg";
-        return normalized;
-    }
-
-    struct ImageInfo {
-        int width = 0;
-        int height = 0;
-        int depth = 0;
-        int colors = 0;
-    };
-
-    static uint16_t readBe16(const uint8_t* p) {
-        return static_cast<uint16_t>((static_cast<uint16_t>(p[0]) << 8) | p[1]);
-    }
-
-    static uint32_t readBe32(const uint8_t* p) {
-        return (static_cast<uint32_t>(p[0]) << 24) |
-               (static_cast<uint32_t>(p[1]) << 16) |
-               (static_cast<uint32_t>(p[2]) << 8) |
-               static_cast<uint32_t>(p[3]);
-    }
-
-    static uint32_t readLe16(const uint8_t* p) {
-        return static_cast<uint32_t>(p[0]) | (static_cast<uint32_t>(p[1]) << 8);
-    }
-
-    static uint32_t readLe24(const uint8_t* p) {
-        return static_cast<uint32_t>(p[0]) |
-               (static_cast<uint32_t>(p[1]) << 8) |
-               (static_cast<uint32_t>(p[2]) << 16);
-    }
-
-    static uint32_t readLe32(const uint8_t* p) {
-        return static_cast<uint32_t>(p[0]) |
-               (static_cast<uint32_t>(p[1]) << 8) |
-               (static_cast<uint32_t>(p[2]) << 16) |
-               (static_cast<uint32_t>(p[3]) << 24);
-    }
-
-    std::optional<ImageInfo> parseImageInfo(const std::vector<uint8_t>& data, const std::string& mime) const {
-        const auto normalized = normalizedMime(mime);
-        if (normalized == "image/png") {
-            if (data.size() < 29) return std::nullopt;
-            static constexpr uint8_t kPngSig[8] = {0x89, 'P', 'N', 'G', '\r', '\n', 0x1a, '\n'};
-            if (!std::equal(std::begin(kPngSig), std::end(kPngSig), data.begin())) return std::nullopt;
-            if (!(data[12] == 'I' && data[13] == 'H' && data[14] == 'D' && data[15] == 'R')) return std::nullopt;
-            ImageInfo info;
-            info.width = static_cast<int>(readBe32(data.data() + 16));
-            info.height = static_cast<int>(readBe32(data.data() + 20));
-            info.depth = static_cast<int>(data[24]);
-            if (data[25] == 2) info.depth *= 3;
-            else if (data[25] == 4) info.depth *= 2;
-            else if (data[25] == 6) info.depth *= 4;
-            return info;
-        }
-
-        if (normalized == "image/gif") {
-            if (data.size() < 11) return std::nullopt;
-            if (!(data[0] == 'G' && data[1] == 'I' && data[2] == 'F' && data[3] == '8' &&
-                  (data[4] == '7' || data[4] == '9') && data[5] == 'a')) {
-                return std::nullopt;
-            }
-            ImageInfo info;
-            info.width = static_cast<int>(readLe16(data.data() + 6));
-            info.height = static_cast<int>(readLe16(data.data() + 8));
-            const uint8_t packed = data[10];
-            info.depth = (packed & 0x07) + 1;
-            info.colors = (packed & 0x80) ? (1 << info.depth) : 0;
-            return info;
-        }
-
-        if (normalized == "image/webp") {
-            if (data.size() < 30) return std::nullopt;
-            if (!(data[0] == 'R' && data[1] == 'I' && data[2] == 'F' && data[3] == 'F' &&
-                  data[8] == 'W' && data[9] == 'E' && data[10] == 'B' && data[11] == 'P')) {
-                return std::nullopt;
-            }
-            ImageInfo info;
-            if (data[12] == 'V' && data[13] == 'P' && data[14] == '8' && data[15] == 'X' && data.size() >= 30) {
-                info.width = static_cast<int>(1 + readLe24(data.data() + 24));
-                info.height = static_cast<int>(1 + readLe24(data.data() + 27));
-                return info;
-            }
-            if (data[12] == 'V' && data[13] == 'P' && data[14] == '8' && data[15] == ' ' && data.size() >= 30) {
-                info.width = static_cast<int>(readLe16(data.data() + 26) & 0x3FFF);
-                info.height = static_cast<int>(readLe16(data.data() + 28) & 0x3FFF);
-                return info;
-            }
-            if (data[12] == 'V' && data[13] == 'P' && data[14] == '8' && data[15] == 'L' && data.size() >= 25) {
-                const uint32_t bits = readLe32(data.data() + 21);
-                info.width = static_cast<int>((bits & 0x3FFF) + 1);
-                info.height = static_cast<int>(((bits >> 14) & 0x3FFF) + 1);
-                return info;
-            }
-            return std::nullopt;
-        }
-
-        if (normalized == "image/jpeg") {
-            if (data.size() < 4 || data[0] != 0xFF || data[1] != 0xD8) return std::nullopt;
-            size_t i = 2;
-            while (i + 8 < data.size()) {
-                if (data[i] != 0xFF) {
-                    ++i;
-                    continue;
-                }
-                while (i < data.size() && data[i] == 0xFF) ++i;
-                if (i >= data.size()) break;
-                const uint8_t marker = data[i++];
-                if (marker == 0xD8 || marker == 0xD9) continue;
-                if (marker == 0x01 || (marker >= 0xD0 && marker <= 0xD7)) continue;
-                if (i + 2 > data.size()) break;
-                const auto segmentLength = readBe16(data.data() + i);
-                if (segmentLength < 2 || i + segmentLength > data.size()) break;
-                if ((marker >= 0xC0 && marker <= 0xC3) ||
-                    (marker >= 0xC5 && marker <= 0xC7) ||
-                    (marker >= 0xC9 && marker <= 0xCB) ||
-                    (marker >= 0xCD && marker <= 0xCF)) {
-                    ImageInfo info;
-                    info.depth = static_cast<int>(data[i + 2]);
-                    info.height = static_cast<int>(readBe16(data.data() + i + 3));
-                    info.width = static_cast<int>(readBe16(data.data() + i + 5));
-                    const int channels = static_cast<int>(data[i + 7]);
-                    if (channels > 0) info.depth *= channels;
-                    return info;
-                }
-                i += segmentLength;
-            }
-        }
-
-        return std::nullopt;
-    }
-
-    void applyImageMetadata(TagLib::FLAC::Picture* picture, const std::vector<uint8_t>& data,
-                            const std::string& mime) {
-        if (!picture) return;
-        const auto info = parseImageInfo(data, mime);
-        if (!info) return;
-        picture->setWidth(info->width);
-        picture->setHeight(info->height);
-        picture->setColorDepth(info->depth);
-        picture->setNumColors(info->colors);
     }
 
     std::string lastError_;

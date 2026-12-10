@@ -18,7 +18,7 @@ func GetPlaylists(w http.ResponseWriter, r *http.Request) {
 	user := middleware.GetUser(r)
 	pls, err := db.ListPlaylists(user.ID)
 	if err != nil {
-		xmlutil.Send(w, r, map[string]any{}, &xmlutil.SubError{Code: 0, Message: err.Error()})
+		sendSubError(w, r, 0, err.Error())
 		return
 	}
 
@@ -53,7 +53,7 @@ func GetPlaylist(w http.ResponseWriter, r *http.Request) {
 	id := r.URL.Query().Get("id")
 	pl, err := db.GetPlaylist(id, user.ID)
 	if err != nil || pl == nil {
-		xmlutil.Send(w, r, map[string]any{}, &xmlutil.SubError{Code: 70, Message: "Playlist not found"})
+		sendSubError(w, r, 70, "Playlist not found")
 		return
 	}
 

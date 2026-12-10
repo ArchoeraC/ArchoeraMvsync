@@ -37,6 +37,9 @@
     <Compile Include="../../shared/hash/Md5.cs" Link="shared/hash/Md5.cs" />
     <!-- 侧车歌词读取：与 indexer / scanner CLI **共用同一源文件**（§4.4：扫描器解析 .lrc 入库） -->
     <Compile Include="../../shared/lyrics/LrcReader.cs" Link="shared/lyrics/LrcReader.cs" />
+    <!-- 统一日志门面：与 indexer / scanner CLI **共用同一源文件**。 -->
+    <Compile Include="../../shared/log/Log.cs" Link="shared/log/Log.cs" />
+    <Using Include="Archoera.Shared" />
   </ItemGroup>
 
   <ItemGroup>

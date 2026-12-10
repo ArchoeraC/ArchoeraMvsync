@@ -54,7 +54,7 @@ func GetLyrics(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if trackID == "" && artistStr == "" && titleStr == "" {
-		xmlutil.Send(w, r, map[string]any{}, &xmlutil.SubError{Code: 10, Message: "Missing id or artist/title"})
+		sendSubError(w, r, 10, "Missing id or artist/title")
 		return
 	}
 
@@ -92,13 +92,13 @@ func GetLyrics(w http.ResponseWriter, r *http.Request) {
 func GetLyricsBySongId(w http.ResponseWriter, r *http.Request) {
 	id := r.URL.Query().Get("id")
 	if id == "" {
-		xmlutil.Send(w, r, map[string]any{}, &xmlutil.SubError{Code: 10, Message: "Missing id"})
+		sendSubError(w, r, 10, "Missing id")
 		return
 	}
 
 	track, err := db.GetTrackByID(id)
 	if err != nil || track == nil {
-		xmlutil.Send(w, r, map[string]any{}, &xmlutil.SubError{Code: 70, Message: "Song not found"})
+		sendSubError(w, r, 70, "Song not found")
 		return
 	}
 

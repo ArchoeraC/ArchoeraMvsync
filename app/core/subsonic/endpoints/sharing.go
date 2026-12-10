@@ -18,7 +18,7 @@ func GetShares(w http.ResponseWriter, r *http.Request) {
 	user := middleware.GetUser(r)
 	shares, err := db.ListShares(user.ID)
 	if err != nil {
-		xmlutil.Send(w, r, map[string]any{}, &xmlutil.SubError{Code: 0, Message: err.Error()})
+		sendSubError(w, r, 0, err.Error())
 		return
 	}
 
