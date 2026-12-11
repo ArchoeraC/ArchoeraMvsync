@@ -26,6 +26,10 @@
 #
 #  签名分支：workflow 首次运行会自动从默认分支创建 `cla-signatures`；该分支
 #   **不能设为受保护分支**，否则机器人无法提交签名文件。
+#
+#  公开仓库默认禁止 pull_request_target：必须在仓库 Actions 策略中**只为本文件**
+#  允许 `pull_request_target` + `issue_comment`，否则本 workflow 会 startup_failure。
+#  配置命令与排障见 docs/cla.md §3 / §9。
 # =====================================================================
 name: CLA signing
 

@@ -59,23 +59,62 @@
 
 ## 3. 维护者启用清单（首次）
 
-1. **合并本改动**（`CLA.md` + workflow + 文档）；合并后 `main` 上才有可用的
+1. **配置窄 Actions 策略（必须）**：GitHub 对公开仓库**默认禁止** `pull_request_target`。
+   不配置时 workflow 会以 `startup_failure` 结束（0 秒、无 job），日志提示
+   “GitHub restricts `pull_request_target` on public repositories by default”。
+
+   只为本文件放行两个事件（不要全局放开）：
+
+   ```bash
+   gh api -X POST repos/ArchoeraC/ArchoeraMvsync/actions/policies --input - <<'JSON'
+   {
+     "name": "Allow CLA workflow pull_request_target",
+     "enforcement": "active",
+     "conditions": {
+       "workflow_path": {
+         "include": [".github/workflows/cla.yml"],
+         "exclude": []
+       }
+     },
+     "rules": [
+       {
+         "type": "restrict_action_events",
+         "parameters": {
+           "allowed_events": ["pull_request_target", "issue_comment"]
+         }
+       }
+     ]
+   }
+   JSON
+   ```
+
+   UI：Settings → Actions → General → Policies（`/settings/actions/rules`）→ 新建策略，
+   workflow 路径填 `.github/workflows/cla.yml`，仅允许 `pull_request_target` 与
+   `issue_comment`。已配置时跳过；调整用 `PUT /repos/{owner}/{repo}/actions/policies/{id}`。
+2. **合并本改动**（`CLA.md` + workflow + 文档）；合并后 `main` 上才有可用的
    `pull_request_target` workflow。
-2. **确认签名分支**：下一次 PR 事件会自动创建 `cla-signatures`；也可手动创建：
+3. **确认签名分支与签名文件**：下一次 PR 事件会自动创建 `cla-signatures` 与
+   `signatures/version1/cla.json`。注意首次运行会**按设计失败一次**
+   （`Committers of pull request ... have to sign the CLA`），因为它刚创建空账本；
+   在该 PR 评论 `recheck` 后即可通过。也可先手动创建，避免首次失败：
 
    ```bash
    repo=ArchoeraC/ArchoeraMvsync
    sha=$(gh api "repos/$repo/git/ref/heads/main" --jq .object.sha)
    gh api -X POST "repos/$repo/git/refs" \
      -f ref=refs/heads/cla-signatures -f sha="$sha"
+   gh api -X PUT "repos/$repo/contents/signatures/version1/cla.json" \
+     -f branch=cla-signatures \
+     -f message='chore(cla): 初始化 CLA 签名文件' \
+     -f content="$(printf '{"signedContributors":[]}' | base64 | tr -d '\n')"
    ```
 
    `cla-signatures` **不得设为受保护分支**（机器人要直接提交签名文件）。
-3. **设为必需检查**：仓库 Settings → Rules → Rulesets → `protect-main`（或实际 ruleset）
+4. **设为必需检查**：仓库 Settings → Rules → Rulesets → `protect-main`（或实际 ruleset）
    → Require status checks → 添加 **`cla`**。它与 `author-confirm` 相互独立，两者都要绿。
-4. **存量贡献者**：在把 `cla` 设为必需之前，先完成历史贡献的同意征集（见 §4）。
+5. **存量贡献者**：在把 `cla` 设为必需之前，先完成历史贡献的同意征集（见 §4）。
    启用后只对**新 PR** 强制；历史合并记录不会被追溯拦截。
-5. **验证**：新开一个测试 PR（或让机器人对已有 PR 运行一次），确认：
+6. **验证**：新开一个测试 PR（或让机器人对已有 PR 运行一次），确认：
    - 机器人评论出现；
    - 评论签署短语后 `cla-signatures` 出现 JSON 记录；
    - PR 的 `cla` 检查变绿。
@@ -150,6 +189,7 @@ workflow 的 `allowlist` 当前包含：
 
 | 现象 | 处理 |
 |---|---|
+| `CLA signing` 显示 `startup_failure`（0 秒、无 job） | 公开仓库默认拦截 `pull_request_target`：按 §3 步骤 1 配置窄 Actions 策略，或改用 GitHub App 型 CLA |
 | PR 的 `cla` 一直红 | 确认评论作者是该 PR 的提交者；评论内容含签署短语；`git log` 的邮箱已绑定到 GitHub 账号；然后评论 `recheck` |
 | 机器人没有评论 | 确认 workflow 已在默认分支；PR 来自 fork 时也应在**基仓库** Actions 里看到 `pull_request_target` 运行 |
 | 签名分支不存在 / 写入失败 | 按 §3 手动创建 `cla-signatures`；确认它不是受保护分支，且 workflow 有 `contents: write` |
