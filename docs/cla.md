@@ -110,10 +110,12 @@
    ```
 
    `cla-signatures` **不得设为受保护分支**（机器人要直接提交签名文件）。
-4. **设为必需检查**：仓库 Settings → Rules → Rulesets → `protect-main`（或实际 ruleset）
-   → Require status checks → 添加 **`cla`**。它与 `author-confirm` 相互独立，两者都要绿。
-5. **存量贡献者**：在把 `cla` 设为必需之前，先完成历史贡献的同意征集（见 §4）。
-   启用后只对**新 PR** 强制；历史合并记录不会被追溯拦截。
+4. **必需检查（本仓库已配置）**：`protect-main` ruleset 已把 **`cla`** 与 `author-confirm`
+   设为必需检查（2026-12-11）。新建 / 复刻仓库需按本步骤重做：仓库 Settings → Rules →
+   Rulesets → `protect-main`（或实际 ruleset）→ Require status checks → 添加 **`cla`**；
+   它与 `author-confirm` 相互独立，两者都要绿。
+5. **存量贡献者**：`cla` 已生效；请按 §4 征集历史贡献者同意，并让他们在任一自己参与的 PR
+   评论签署短语（或由维护者按 §5 补录）。未签署者的后续 PR 会被 `cla` 阻塞。
 6. **验证**：新开一个测试 PR（或让机器人对已有 PR 运行一次），确认：
    - 机器人评论出现；
    - 评论签署短语后 `cla-signatures` 出现 JSON 记录；

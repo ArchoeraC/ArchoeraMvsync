@@ -41,6 +41,9 @@
 
 ## 提交者确认（必做）
 
+- [ ] 我已阅读并签署 [CLA](../CLA.md)，本 PR 的 `cla` 检查为绿色（维护者 / 机器人白名单除外）
+- [ ] 我已在本 PR 评论 `/confirm`，`author-confirm` 检查为绿色
+
 > Code Owner 的批准不能替代提交者确认。请由 **PR 作者本人** 在本 PR 评论一条内容仅为
 > `/confirm` 的评论；`author-confirm` 检查变绿后才可合并。之后如再推送新提交，需要重新评论。
 > 维护者保留 ruleset bypass，仅用于紧急 / 故障场景。
@@ -52,7 +55,6 @@
 
 - [ ] 本 PR 只包含一个主要功能 / 修复，没有夹带无关改动或调试残留
 - [ ] 接受贡献者授权（[docs/licensing.md §2.1](../docs/licensing.md#21-贡献者授权contributor-license-grant)，AGPL-3.0-or-later）
-- [ ] 已完成 [CLA](../CLA.md) 签署（`cla` 检查为绿色；维护者 / 机器人白名单除外）
 - [ ] 未触碰红线（CONTRIBUTING §2.1–2.6）
 - [ ] 如新增依赖：已登记 `THIRD-PARTY-LICENSES.md` 且许可兼容（§9）
 - [ ] 如新增数据存储：已在描述中注明存储位置与访问方（§2.5）
