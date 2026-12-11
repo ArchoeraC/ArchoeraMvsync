@@ -74,51 +74,37 @@ mixin _SearchQuery on _SearchServiceCore, _SearchBuild {
     if (_disposed) return null;
     final keyword = query.trim();
     if (keyword.isEmpty) return null;
-    final lib = _ensureLib();
-    if (lib == null) return null;
-    final libraryDb =
-        SearchService.debugLibraryDbPathOverride ??
-        LibraryScanner.defaultDbPath();
-    if (!File(libraryDb).existsSync()) return null;
+    final target = _libraryTarget();
+    if (target == null) return null;
+    final (lib, libraryDb) = target;
     try {
-      final request = jsonEncode({
-        'api': IndexerLibrary.apiVersion,
-        'query': keyword,
-        'scope': 'metadata',
-        'limit': limit,
-        'total': 'exact',
-        'explain': false,
-        'highlight': false,
-        'snippet': false,
-      });
+      final request = fallbackSearchRequestJson(query: keyword, limit: limit);
       final (code, text) = lib.fallbackSearch(libraryDb, request);
       if (code != 0) {
         Log.w('search', '降级检索失败（code=$code），回退 Dart LIKE: $text');
         return null;
       }
-      final root = jsonDecode(text) as Map<String, dynamic>;
-      if (root['api'] != IndexerLibrary.apiVersion) return null;
-      final items = root['items'];
-      if (items is! List) return const [];
-      final hits = <LocalSearchHit>[];
-      for (final raw in items) {
-        if (raw is! Map<String, dynamic>) continue;
-        final trackId = raw['trackId'];
-        final score = raw['score'];
-        if (trackId is! String || score is! num) continue;
-        hits.add(
-          LocalSearchHit(
-            trackId: trackId,
-            score: score.toDouble(),
-            pass: LocalSearchPass.fromName(raw['pass']),
-          ),
-        );
-      }
-      return hits;
+      final root = decodeIndexerJson(text);
+      if (!isCurrentApiVersion(root['api'])) return null;
+      return parseSearchHits(root['items']);
     } catch (err) {
       Log.w('search', '降级检索异常，回退 Dart LIKE: $err');
       return null;
     }
+  }
+
+  /// 降级检索 / 结果装饰的公共前置：返回 `(lib, libraryDb)`，任一缺失即 null。
+  ///
+  /// 两者都只读 `library.db`，与索引查询共用同一源库解析
+  /// （[_libraryDbPath]）；库文件不存在时直接放弃，避免让原生侧对着不存在的
+  /// 库拼 LIKE / 触发无意义 FFI。
+  (IndexerLibrary, String)? _libraryTarget() {
+    if (_disposed) return null;
+    final lib = _ensureLib();
+    if (lib == null) return null;
+    final libraryDb = _libraryDbPath();
+    if (!File(libraryDb).existsSync()) return null;
+    return (lib, libraryDb);
   }
 
   /// 记录一次查询（**只在本机、仅日志落盘开启时**；T2-7 助词容错矩阵的数据来源）。
@@ -159,26 +145,21 @@ mixin _SearchQuery on _SearchServiceCore, _SearchBuild {
     if (_disposed) return null;
     final keyword = query.trim();
     if (keyword.isEmpty || trackIds.isEmpty) return null;
-    final lib = _ensureLib();
-    if (lib == null) return null;
-    final libraryDb =
-        SearchService.debugLibraryDbPathOverride ??
-        LibraryScanner.defaultDbPath();
-    if (!File(libraryDb).existsSync()) return null;
+    final target = _libraryTarget();
+    if (target == null) return null;
+    final (lib, libraryDb) = target;
     try {
-      final request = jsonEncode({
-        'api': IndexerLibrary.apiVersion,
-        'query': keyword,
-        'trackIds': trackIds,
-        'snippet': true,
-      });
+      final request = decorateSearchRequestJson(
+        query: keyword,
+        trackIds: trackIds,
+      );
       final (code, text) = lib.decorateSearch(libraryDb, request);
       if (code != 0) {
         Log.w('search', '结果装饰失败（code=$code），保持无高亮: $text');
         return null;
       }
-      final root = jsonDecode(text) as Map<String, dynamic>;
-      if (root['api'] != IndexerLibrary.apiVersion) return null;
+      final root = decodeIndexerJson(text);
+      if (!isCurrentApiVersion(root['api'])) return null;
 
       final highlights = <String, LocalTrackHighlight>{};
       final rawHighlights = root['highlights'];

@@ -29,6 +29,9 @@
     <!-- 纯托管 MD5（曲目 id）：避免 .NET 在 Linux/macOS 运行期 dlopen 系统 libssl。 -->
     <Compile Include="../shared/hash/Md5.cs" Link="shared/hash/Md5.cs" />
     <Compile Include="../shared/lyrics/LrcReader.cs" Link="shared/lyrics/LrcReader.cs" />
+    <!-- 统一日志门面（sink 注入 / 级别过滤 / stderr 回退）：与 indexer **共用同一源文件**。 -->
+    <Compile Include="../shared/log/Log.cs" Link="shared/log/Log.cs" />
+    <Using Include="Archoera.Shared" />
   </ItemGroup>
 
   <ItemGroup>

@@ -18,12 +18,10 @@ import '../../l10n/generated/app_localizations.dart';
 import '../../l10n/l10n.dart';
 import '../../services/log/log.dart';
 import '../../stores/providers.dart';
-import '../common/glass_blur.dart';
 import '../common/qr_image_view.dart';
 import '../common/toast.dart';
 import 'login_risk_notice.dart';
-
-import 'package:archoera_mvsync/eta/icon/eta_icons.dart';
+import 'qr_login/qr_login.dart';
 
 Future<bool?> showBilibiliLoginDialog(BuildContext context) async {
   if (!await showLoginRiskNotice(context)) return false;
@@ -135,166 +133,34 @@ class _BilibiliLoginDialogState extends ConsumerState<_BilibiliLoginDialog> {
     return _hint.isEmpty ? l10n.loginBilibiliScanHint : _hint;
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final l10n = context.l10n;
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: () => Navigator.of(context).pop(),
-      child: ClipRect(
-        child: GlassBlur(
-          sigma: 16,
-          child: ColoredBox(
-            color: scheme.surfaceContainerHigh.withValues(alpha: 0.8),
-            child: SafeArea(
-              child: Center(
-                child: SingleChildScrollView(
-                  child: GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onTap: () {},
-                    child: SizedBox(
-                      width: 320,
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            l10n.loginQrLogin,
-                            style: theme.textTheme.titleMedium?.copyWith(
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                          const SizedBox(height: 12),
-                          Container(
-                            width: 300,
-                            height: 300,
-                            padding: const EdgeInsets.all(20),
-                            decoration: BoxDecoration(
-                              color: Colors.white,
-                              borderRadius: BorderRadius.circular(20),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: Colors.black.withValues(alpha: 0.25),
-                                  blurRadius: 24,
-                                  offset: const Offset(0, 10),
-                                ),
-                              ],
-                            ),
-                            child: Center(
-                              child: _loading
-                                  ? const SizedBox(
-                                      width: 28,
-                                      height: 28,
-                                      child: CircularProgressIndicator(
-                                        strokeWidth: 2.5,
-                                      ),
-                                    )
-                                  : _error.isNotEmpty && _url.isEmpty
-                                  ? _buildError(scheme, l10n)
-                                  : _url.isNotEmpty
-                                  ? Stack(
-                                      alignment: Alignment.center,
-                                      children: [
-                                        QrImageView(
-                                          data: _url,
-                                          size: 260,
-                                          padding: 8,
-                                        ),
-                                        if (_expired)
-                                          _overlay(
-                                            FilledButton.icon(
-                                              onPressed: _createQr,
-                                              icon: const Icon(
-                                                EtaIcons.refresh,
-                                                size: 18,
-                                              ),
-                                              label: Text(l10n.loginRefreshQr),
-                                            ),
-                                          ),
-                                        if (_confirmed)
-                                          _overlay(
-                                            const Icon(
-                                              EtaIcons.checkCircle,
-                                              size: 48,
-                                              color: Colors.white,
-                                            ),
-                                          ),
-                                      ],
-                                    )
-                                  : const SizedBox.shrink(),
-                            ),
-                          ),
-                          const SizedBox(height: 12),
-                          SizedBox(
-                            height: 24,
-                            child: Center(
-                              child: Text(
-                                _statusText(l10n),
-                                style: theme.textTheme.bodySmall?.copyWith(
-                                  color: _expired
-                                      ? scheme.error
-                                      : scheme.onSurfaceVariant,
-                                ),
-                              ),
-                            ),
-                          ),
-                          if (!_loading &&
-                              !_confirmed &&
-                              !_expired &&
-                              _url.isNotEmpty)
-                            Padding(
-                              padding: const EdgeInsets.only(top: 10),
-                              child: OutlinedButton.icon(
-                                onPressed: _createQr,
-                                icon: const Icon(EtaIcons.refresh, size: 18),
-                                label: Text(l10n.loginRefreshQr),
-                              ),
-                            ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
+  /// 状态机 → 二维码区展示状态。
+  QrLoginPhase get _phase {
+    if (_loading) return QrLoginPhase.loading;
+    if (_error.isNotEmpty && _url.isEmpty) return QrLoginPhase.error;
+    if (_url.isEmpty) return QrLoginPhase.blank;
+    if (_confirmed) return QrLoginPhase.confirmed;
+    if (_expired) return QrLoginPhase.expired;
+    return QrLoginPhase.waiting;
   }
 
-  Widget _overlay(Widget child) => Container(
-    width: 260,
-    height: 260,
-    alignment: Alignment.center,
-    decoration: BoxDecoration(
-      color: Colors.black.withValues(alpha: 0.55),
-      borderRadius: BorderRadius.circular(12),
-    ),
-    child: child,
-  );
-
-  Widget _buildError(ColorScheme scheme, AppLocalizations l10n) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Icon(EtaIcons.alertOutline, size: 48, color: scheme.error),
-        const SizedBox(height: 12),
-        Text(
-          _error,
-          textAlign: TextAlign.center,
-          style: const TextStyle(color: Colors.black87, fontSize: 13),
-          maxLines: 4,
-          overflow: TextOverflow.ellipsis,
-        ),
-        const SizedBox(height: 16),
-        FilledButton.icon(
-          onPressed: _createQr,
-          icon: const Icon(EtaIcons.refresh, size: 18),
-          label: Text(l10n.commonRetry),
-        ),
-      ],
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return QrLoginScaffold(
+      onDismiss: () => Navigator.of(context).pop(),
+      child: QrLoginCard(
+        title: l10n.loginQrLogin,
+        metrics: qrLoginCardMetrics,
+        phase: _phase,
+        qr: QrImageView(data: _url, size: 260, padding: 8),
+        errorMessage: _error,
+        onRefresh: _createQr,
+        refreshLabel: l10n.loginRefreshQr,
+        retryLabel: l10n.commonRetry,
+        statusText: _statusText(l10n),
+        statusIsError: _expired,
+        showRefresh: !_loading && !_confirmed && !_expired && _url.isNotEmpty,
+      ),
     );
   }
 }

@@ -10,7 +10,6 @@ import (
 
 	"github.com/betastudio2/archoera-subsonic/db"
 	"github.com/betastudio2/archoera-subsonic/middleware"
-	"github.com/betastudio2/archoera-subsonic/util"
 	"github.com/betastudio2/archoera-subsonic/xmlutil"
 )
 
@@ -42,13 +41,9 @@ func GetOpenSubsonicExtensions(w http.ResponseWriter, r *http.Request) {
 
 // GetMusicFolders /rest/getMusicFolders.view
 func GetMusicFolders(w http.ResponseWriter, r *http.Request) {
-	xmlutil.Send(w, r, map[string]any{
-		"musicFolders": map[string]any{
-			"musicFolder": []any{
-				map[string]any{"id": 0, "name": "Music"},
-			},
-		},
-	}, nil)
+	respondList(w, r, "musicFolders", "musicFolder", []any{
+		map[string]any{"id": 0, "name": "Music"},
+	})
 }
 
 // GetGenres /rest/getGenres.view
@@ -56,7 +51,7 @@ func GetMusicFolders(w http.ResponseWriter, r *http.Request) {
 func GetGenres(w http.ResponseWriter, r *http.Request) {
 	genres, err := db.GetGenres()
 	if err != nil {
-		xmlutil.Send(w, r, map[string]any{}, &xmlutil.SubError{Code: 0, Message: err.Error()})
+		sendSubError(w, r, 0, err.Error())
 		return
 	}
 	list := make([]any, 0, len(genres))
@@ -67,9 +62,7 @@ func GetGenres(w http.ResponseWriter, r *http.Request) {
 			"albumCount": g.AlbumCount,
 		})
 	}
-	xmlutil.Send(w, r, map[string]any{
-		"genres": map[string]any{"genre": list},
-	}, nil)
+	respondList(w, r, "genres", "genre", list)
 }
 
 // GetNowPlaying /rest/getNowPlaying.view
@@ -79,7 +72,7 @@ func GetNowPlaying(w http.ResponseWriter, r *http.Request) {
 
 // GetTopSongs /rest/getTopSongs.view
 func GetTopSongs(w http.ResponseWriter, r *http.Request) {
-	xmlutil.Send(w, r, map[string]any{"topSongs": map[string]any{"song": []any{}}}, nil)
+	respondList(w, r, "topSongs", "song", []any{})
 }
 
 // GetSimilarArtists /rest/getSimilarArtists.view + getSimilarArtists2
@@ -88,9 +81,7 @@ func GetSimilarArtists(w http.ResponseWriter, r *http.Request, endpoint string) 
 	if endpoint == "getsimilarartists2" {
 		key = "similarArtists2"
 	}
-	xmlutil.Send(w, r, map[string]any{
-		key: map[string]any{"artist": []any{}},
-	}, nil)
+	respondList(w, r, key, "artist", []any{})
 }
 
 // GetSongsByGenre /rest/getSongsByGenre.view
@@ -98,24 +89,16 @@ func GetSongsByGenre(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	genre := strings.TrimSpace(q.Get("genre"))
 	if genre == "" {
-		xmlutil.Send(w, r, map[string]any{}, &xmlutil.SubError{Code: 10, Message: "Missing genre"})
+		sendSubError(w, r, 10, "Missing genre")
 		return
 	}
-	count := middleware.ParseIntOr(q.Get("count"), 10)
-	offset := middleware.ParseIntOr(q.Get("offset"), 0)
+	count, offset := pageParams(q, "count", "offset", 10, 0)
 	tracks, err := db.GetTracksByGenre(genre, count, offset)
 	if err != nil {
-		xmlutil.Send(w, r, map[string]any{}, &xmlutil.SubError{Code: 0, Message: err.Error()})
+		sendSubError(w, r, 0, err.Error())
 		return
 	}
-	user := middleware.GetUser(r)
-	songs := make([]any, 0, len(tracks))
-	for _, t := range tracks {
-		songs = append(songs, util.TrackToChild(t, user.ID, true, isStarredHelper))
-	}
-	xmlutil.Send(w, r, map[string]any{
-		"songsByGenre": map[string]any{"song": songs},
-	}, nil)
+	respondList(w, r, "songsByGenre", "song", trackChildren(tracks, middleware.GetUser(r).ID))
 }
 
 // Scrobble /rest/scrobble.view（简化：仅日志）

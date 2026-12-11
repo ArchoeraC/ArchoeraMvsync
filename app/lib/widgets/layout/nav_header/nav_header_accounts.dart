@@ -221,16 +221,10 @@ class _AccountsMenu extends ConsumerWidget {
     return [
       _MenuSectionLabel(title),
       if (!loggedIn)
-        PopupMenuItem(
+        _navMenuAction(
           value: loginValue,
-          height: 36,
-          child: Row(
-            children: [
-              const Icon(EtaIcons.qrcode, size: 17),
-              const SizedBox(width: 10),
-              Text(l10n.navHeaderQrLogin),
-            ],
-          ),
+          icon: EtaIcons.qrcode,
+          label: l10n.navHeaderQrLogin,
         )
       else ...[
         PopupMenuItem(
@@ -262,16 +256,10 @@ class _AccountsMenu extends ConsumerWidget {
             ],
           ),
         ),
-        PopupMenuItem(
+        _navMenuAction(
           value: logoutValue,
-          height: 36,
-          child: Row(
-            children: [
-              const Icon(EtaIcons.exit, size: 17),
-              const SizedBox(width: 10),
-              Text(l10n.navHeaderLogout),
-            ],
-          ),
+          icon: EtaIcons.exit,
+          label: l10n.navHeaderLogout,
         ),
       ],
       const PopupMenuDivider(height: 4),

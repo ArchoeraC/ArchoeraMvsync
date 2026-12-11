@@ -29,23 +29,15 @@ class _LyricsSectionState extends ConsumerState<LyricsSection> {
     final scheme = Theme.of(context).colorScheme;
     final l10n = context.l10n;
     final prefs = ref.watch(appPrefsProvider);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+    return SettingSectionStack(
       children: [
         _buildPlayerLyricsSection(l10n, prefs),
-        const SizedBox(height: 20),
         _buildEngineSection(l10n, prefs),
-        if (prefs.lyricEngine != 'legacy') ...[
-          const SizedBox(height: 20),
+        if (prefs.lyricEngine != 'legacy')
           _buildAmllWallSection(l10n, scheme, prefs),
-        ],
-        const SizedBox(height: 20),
         _buildStyleSection(scheme, l10n, prefs),
-        const SizedBox(height: 20),
         _buildSourceOrderSection(l10n, prefs),
-        const SizedBox(height: 20),
         _buildTtmlSection(l10n, prefs),
-        const SizedBox(height: 20),
         _buildExcludeSection(l10n, prefs),
       ],
     );

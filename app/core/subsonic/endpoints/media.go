@@ -26,7 +26,6 @@ import (
 	"github.com/betastudio2/archoera-subsonic/db"
 	"github.com/betastudio2/archoera-subsonic/model"
 	"github.com/betastudio2/archoera-subsonic/util"
-	"github.com/betastudio2/archoera-subsonic/xmlutil"
 	"golang.org/x/image/draw"
 	_ "golang.org/x/image/webp"
 )
@@ -103,12 +102,12 @@ func ServeStream(w http.ResponseWriter, r *http.Request, asDownload bool) {
 	id := r.URL.Query().Get("id")
 	track, err := db.GetTrackByID(id)
 	if err != nil || track == nil {
-		xmlutil.Send(w, r, map[string]any{}, &xmlutil.SubError{Code: 70, Message: "Song not found"})
+		sendSubError(w, r, 70, "Song not found")
 		return
 	}
 
 	if _, err := os.Stat(track.Path); err != nil {
-		xmlutil.Send(w, r, map[string]any{}, &xmlutil.SubError{Code: 70, Message: "File not found"})
+		sendSubError(w, r, 70, "File not found")
 		return
 	}
 
@@ -211,8 +210,12 @@ func serveDirectFile(w http.ResponseWriter, r *http.Request, path, mime string, 
 	w.Header().Set("Content-Length", strconv.FormatInt(size, 10))
 	w.WriteHeader(200)
 
+	copyStream(w, r, f, size)
+}
+
+// copyStream 从 f 分块写往 w，块间检查客户端是否已断开。
+func copyStream(w http.ResponseWriter, r *http.Request, f *os.File, remaining int64) {
 	buf := make([]byte, 32*1024)
-	remaining := size
 	for remaining > 0 {
 		select {
 		case <-r.Context().Done():
@@ -282,32 +285,7 @@ func serveRangeContent(w http.ResponseWriter, r *http.Request, f *os.File, size 
 	w.Header().Set("Last-Modified", modTime.UTC().Format(http.TimeFormat))
 	w.WriteHeader(206)
 
-	buf := make([]byte, 32*1024)
-	remaining := contentLen
-	for remaining > 0 {
-		select {
-		case <-r.Context().Done():
-			return
-		default:
-		}
-		readSize := int64(len(buf))
-		if readSize > remaining {
-			readSize = remaining
-		}
-		n, rerr := f.Read(buf[:readSize])
-		if n > 0 {
-			if _, werr := w.Write(buf[:n]); werr != nil {
-				return
-			}
-			if flusher, ok := w.(http.Flusher); ok {
-				flusher.Flush()
-			}
-			remaining -= int64(n)
-		}
-		if rerr != nil {
-			break
-		}
-	}
+	copyStream(w, r, f, contentLen)
 }
 
 // serveTranscoded 通过 FFI（dlopen Rust cdylib）转码为 MP3 文件后发送
@@ -373,6 +351,16 @@ func middlewareAtoi(s string) int {
 	return n
 }
 
+// firstTrackWithCover 返回首个带封面的曲目（无则 nil）。
+func firstTrackWithCover(tracks []model.Track) *model.Track {
+	for _, t := range tracks {
+		if t.Cover.Valid && t.Cover.String != "" {
+			return &t
+		}
+	}
+	return nil
+}
+
 // ServeCoverArt /rest/getCoverArt.view
 func ServeCoverArt(w http.ResponseWriter, r *http.Request) {
 	id := r.URL.Query().Get("id")
@@ -389,22 +377,12 @@ func ServeCoverArt(w http.ResponseWriter, r *http.Request) {
 		var track *model.Track
 		if name := findAlbumNameByID(id); name != "" {
 			tracks, _ := db.GetAlbumTracks(name)
-			for _, t := range tracks {
-				if t.Cover.Valid && t.Cover.String != "" {
-					track = &t
-					break
-				}
-			}
+			track = firstTrackWithCover(tracks)
 		}
 		if track == nil {
 			if name := findArtistNameByID(id); name != "" {
 				tracks, _ := db.GetArtistTracks(name)
-				for _, t := range tracks {
-					if t.Cover.Valid && t.Cover.String != "" {
-						track = &t
-						break
-					}
-				}
+				track = firstTrackWithCover(tracks)
 			}
 		}
 		if track != nil {

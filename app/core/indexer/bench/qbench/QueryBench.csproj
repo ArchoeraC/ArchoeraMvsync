@@ -48,6 +48,9 @@
     <Compile Include="../../EraStore/**/*.cs" Link="EraStore/%(RecursiveDir)%(Filename)%(Extension)" />
     <Compile Include="../../../shared/lyrics/LrcReader.cs" Link="shared/lyrics/LrcReader.cs" />
     <Compile Include="../../../shared/text/ScriptRanges.cs" Link="shared/text/ScriptRanges.cs" />
+    <!-- 统一日志门面：与 CLI / FFI 共用同一源文件。 -->
+    <Compile Include="../../../shared/log/Log.cs" Link="shared/log/Log.cs" />
+    <Using Include="Archoera.Shared" />
   </ItemGroup>
 
   <ItemGroup>

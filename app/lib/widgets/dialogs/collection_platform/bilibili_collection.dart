@@ -31,22 +31,23 @@ class _BilibiliCollection extends FavoritesOnlyCollectionPlatform {
       favoritesBilibiliTabProvider;
 
   @override
-  List<String> get tabIds => const ['created', 'collected'];
-
-  @override
   String get defaultTabId => 'created';
 
   @override
-  List<CollectionTab> tabs(AppLocalizations l10n) => [
-    CollectionTab(
+  List<CollectionTabSpec> get tabSpecs => [
+    CollectionTabSpec(
       'created',
       (l) => l.pageFavBiliCreated,
       EtaIcons.music2Outline,
+      loginHint: (l) => l.pageFavBiliLoginHint,
+      countLabel: (l, n) => l.pageFavBiliFolderCount(count: n),
     ),
-    CollectionTab(
+    CollectionTabSpec(
       'collected',
       (l) => l.pageFavBiliCollected,
       EtaIcons.starOutline,
+      loginHint: (l) => l.pageFavBiliLoginHint,
+      countLabel: (l, n) => l.pageFavBiliFolderCount(count: n),
     ),
   ];
 
@@ -133,16 +134,6 @@ class _BilibiliCollection extends FavoritesOnlyCollectionPlatform {
       },
     ).whenComplete(progress.dispose);
   }
-
-  @override
-  String favTabSubtitle(
-    AppLocalizations l10n,
-    String tabId,
-    int count,
-    bool loggedIn,
-  ) => loggedIn
-      ? l10n.pageFavBiliFolderCount(count: count)
-      : l10n.pageFavBiliLoginHint;
 
   @override
   String favLoginDesc(AppLocalizations l10n) => l10n.pageFavBiliLoginDesc;

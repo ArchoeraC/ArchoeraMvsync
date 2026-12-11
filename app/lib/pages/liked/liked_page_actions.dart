@@ -62,18 +62,17 @@ extension _LikedPageActions on _LikedPageState {
     if (_resolving) return;
     setState(() => _resolving = true);
     try {
-      final String? url = await sourcePlatform(track.source)
-          .resolvePlayUrl(ref, track, quality: 'hq');
+      final result = await resolveTrackPlay(context, ref, track);
       if (!mounted) return;
-      if (url == null || url.isEmpty) {
-        _toast(context.l10n.trackListNoPlayableSource);
-        return;
+      switch (result) {
+        case TrackPlayNoSource():
+          _toast(context.l10n.trackListNoPlayableSource);
+        case TrackPlayFailed(:final error):
+          _toast(context.l10n.trackListPlaySourceFailed(msg: '$error'));
+        case TrackPlayReady():
+        case TrackPlayCancelled():
+          break;
       }
-      await ref
-          .read(playbackProvider.notifier)
-          .playNow(track, resolvedUrl: url);
-    } catch (e) {
-      if (mounted) _toast(context.l10n.trackListPlaySourceFailed(msg: '$e'));
     } finally {
       if (mounted) setState(() => _resolving = false);
     }
@@ -86,12 +85,12 @@ extension _LikedPageActions on _LikedPageState {
   }
 
   void _onTrackMenu(Track track, Offset global) {
-    showTrackContextMenu(
+    showTrackMenu(
       context,
       ref: ref,
       track: track,
       position: global,
-      onPlay: () => _playTrack(track),
+      onPlay: _playTrack,
       onToggleLike: (t) async {
         final ok = await ref.read(likeControllerProvider).toggle(t);
         if (!mounted || ok) return;

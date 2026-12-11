@@ -112,6 +112,31 @@ void showTrackContextMenu(
   );
 }
 
+/// 页面曲目菜单的通用组装：把页面内的 `_playTrack` 直接接到 [onPlay]，
+/// 并注入页面专属的 [extra] / [onToggleLike]。
+///
+/// 保留各页差异（历史「从历史移除」、歌单详情「从歌单移除」、我喜欢页的
+/// 失败提示等），只收敛重复的参数拼装。
+void showTrackMenu(
+  BuildContext context, {
+  required WidgetRef ref,
+  required Track track,
+  required Offset position,
+  required Future<void> Function(Track track) onPlay,
+  Future<void> Function(Track track)? onToggleLike,
+  List<SContextMenuItem> extra = const [],
+}) {
+  showTrackContextMenu(
+    context,
+    ref: ref,
+    track: track,
+    position: position,
+    onPlay: () => onPlay(track),
+    onToggleLike: onToggleLike,
+    extra: extra,
+  );
+}
+
 Future<void> _defaultToggleLike(
   BuildContext context,
   WidgetRef ref,

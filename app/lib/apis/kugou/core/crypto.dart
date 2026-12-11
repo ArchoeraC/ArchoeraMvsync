@@ -12,11 +12,11 @@ library;
 
 import 'dart:convert';
 import 'dart:math';
-import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart' as crypto;
 import 'package:pointycastle/export.dart';
 
+import '../../../utils/der_rsa.dart';
 import 'config.dart';
 
 /// android 签名盐值（概念版 lite）
@@ -94,32 +94,23 @@ PaddedBlockCipherImpl _aesCipher(bool forEncryption, String key, String iv) {
   return cipher;
 }
 
+// ─── RSA（PKCS#1 v1.5 / 裸加密） ────────────────────────────────────────
+// 解析（SPKI PEM → n/e，带缓存）与填充在 lib/utils/der_rsa.dart；本层固定用
+// lite 公钥。
+
 /// RSA-PKCS1v1.5 加密 → 小写 hex（register_dev 的 `p`）。
-String kgRsaPkcs1EncryptHex(String jsonStr) {
-  final (n, e) = _rsaPublicKey();
-  final enc = PKCS1Encoding(RSAEngine());
-  enc.init(true, PublicKeyParameter<RSAPublicKey>(RSAPublicKey(n, e)));
-  return enc
-      .process(utf8.encode(jsonStr))
-      .map((b) => b.toRadixString(16).padLeft(2, '0'))
-      .join();
-}
+String kgRsaPkcs1EncryptHex(String jsonStr) =>
+    rsaPkcs1EncryptHex(jsonStr, rsaPublicKeyFromPem(kgLitePublicKeyPem));
 
 /// raw RSA（零填充）加密 → 小写 hex（user_detail 的 `p`，调用方转大写）。
 ///
-/// 数据左对齐补 0 到模长 128 字节后直接 modPow，与 PKCS1 完全不同，
-/// 不可混用。
-String kgRsaRawEncryptHex(String jsonStr) {
-  final (n, e) = _rsaPublicKey();
-  final data = utf8.encode(jsonStr);
-  final padded = Uint8List(128)..setAll(0, data);
-  final enc = RSAEngine();
-  enc.init(true, PublicKeyParameter<RSAPublicKey>(RSAPublicKey(n, e)));
-  return enc
-      .process(padded)
-      .map((b) => b.toRadixString(16).padLeft(2, '0'))
-      .join();
-}
+/// 数据左对齐补 0 到模长 128 字节后直接模幂，与 PKCS1 完全不同，
+/// 不可混用（[RsaRawAlign.high] vs `PKCS1Encoding`）。
+String kgRsaRawEncryptHex(String jsonStr) => rsaRawEncryptHex(
+  jsonStr,
+  rsaPublicKeyFromPem(kgLitePublicKeyPem),
+  align: RsaRawAlign.high,
+);
 
 /// android 签名：md5(salt + 排序后的 key=value 串 + body + salt)。
 String kgSignatureAndroidParams(
@@ -159,60 +150,3 @@ String kgCleanResponse(String text) => text
     .trim()
     .replaceFirst(RegExp(r'^<!--KG_TAG_RES_START-->'), '')
     .replaceFirst(RegExp(r'<!--KG_TAG_RES_END-->$'), '');
-
-// ─── RSA 公钥解析（SPKI PEM → n/e，结果缓存） ─────────────────────
-
-(BigInt, BigInt)? _rsaKey;
-
-(BigInt, BigInt) _rsaPublicKey() {
-  final cached = _rsaKey;
-  if (cached != null) return cached;
-  final b64 = kgLitePublicKeyPem.replaceAll(
-    RegExp(r'-----BEGIN PUBLIC KEY-----|-----END PUBLIC KEY-----|\s'),
-    '',
-  );
-  final outer = _DerReader(base64.decode(b64));
-  final (_, body) = outer.read();
-  final seq = _DerReader(body);
-  seq.read(); // 算法 OID + NULL
-  final (_, bitString) = seq.read();
-  final inner = _DerReader(bitString.sublist(1)); // 跳过未使用位字节
-  final (_, rsaSeq) = inner.read();
-  final fields = _DerReader(rsaSeq);
-  final (_, n) = fields.read();
-  final (_, e) = fields.read();
-  final key = (_bytesToBigInt(n), _bytesToBigInt(e));
-  _rsaKey = key;
-  return key;
-}
-
-BigInt _bytesToBigInt(List<int> bytes) {
-  var result = BigInt.zero;
-  for (final b in bytes) {
-    result = (result << 8) | BigInt.from(b);
-  }
-  return result;
-}
-
-/// 最小 DER 读取器：只处理本文件用到的 SEQUENCE / INTEGER / BIT STRING。
-class _DerReader {
-  _DerReader(this._data);
-
-  final List<int> _data;
-  int _pos = 0;
-
-  (int, List<int>) read() {
-    final tag = _data[_pos++];
-    var len = _data[_pos++];
-    if (len & 0x80 != 0) {
-      final n = len & 0x7f;
-      len = 0;
-      for (var i = 0; i < n; i++) {
-        len = (len << 8) | _data[_pos++];
-      }
-    }
-    final content = Uint8List.fromList(_data.sublist(_pos, _pos + len));
-    _pos += len;
-    return (tag, content);
-  }
-}

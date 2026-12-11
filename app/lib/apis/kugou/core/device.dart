@@ -10,49 +10,14 @@
 library;
 
 import 'dart:convert';
-import 'dart:math';
 
 import 'config.dart';
 import 'crypto.dart';
+import 'device_profile.dart';
 import 'request.dart';
 import 'session.dart';
 
 const _kgRegisterUrl = 'https://userservice.kugou.com/risk/v2/r_register_dev';
-
-/// register_dev 的设备信息（对齐 module/register_dev.js 默认值）
-const _kgDeviceInfo = <String, dynamic>{
-  'availableRamSize': 4983533568,
-  'availableRomSize': 48114719,
-  'availableSDSize': 48114717,
-  'basebandVer': '',
-  'batteryLevel': 100,
-  'batteryStatus': 3,
-  'brand': 'Redmi',
-  'buildSerial': 'unknown',
-  'device': 'marble',
-  'imei': 'unknown',
-  'imsi': '',
-  'manufacturer': 'Xiaomi',
-  'uuid': 'unknown',
-  'accelerometer': false,
-  'accelerometerValue': '',
-  'gravity': false,
-  'gravityValue': '',
-  'gyroscope': false,
-  'gyroscopeValue': '',
-  'light': false,
-  'lightValue': '',
-  'magnetic': false,
-  'magneticValue': '',
-  'orientation': false,
-  'orientationValue': '',
-  'pressure': false,
-  'pressureValue': '',
-  'step_counter': false,
-  'step_counterValue': '',
-  'temperature': false,
-  'temperatureValue': '',
-};
 
 Future<String>? _registering;
 
@@ -78,7 +43,7 @@ Future<String> kgRefreshDfid() {
 Future<String> _registerDevice() async {
   final device = kgDevice();
   final guid = (device['guid'] ?? '').trim().isEmpty
-      ? _uuidV4()
+      ? kgUuidV4()
       : device['guid']!.trim();
   final mid = (device['mid'] ?? '').trim().isEmpty
       ? kgCalcMid(guid)
@@ -87,7 +52,7 @@ Future<String> _registerDevice() async {
 
   final secretKey = kgRandomString(6).toLowerCase();
   final cipher = kgAesEncryptBase64(
-    jsonEncode({..._kgDeviceInfo, 'imei': guid, 'uuid': guid}),
+    jsonEncode(kgRegisterDeviceInfo(guid)),
     secretKey,
   );
   final p = kgRsaPkcs1EncryptHex(
@@ -110,16 +75,7 @@ Future<String> _registerDevice() async {
   final bytes = await kgHttpPostBytes(
     '$_kgRegisterUrl?${kgQueryString(params)}',
     body: cipher,
-    headers: {
-      'dfid': '-',
-      'clienttime': '$ts',
-      'mid': mid,
-      'kg-rc': '1',
-      'kg-thash': '5d816a0',
-      'kg-rec': '1',
-      'kg-rf': 'B9EDA08A64250DEFFBCADDEE00F8F25F',
-      'Content-Type': 'text/plain;charset=utf-8',
-    },
+    headers: kgRegisterDeviceHeaders(dfid: '-', mid: mid, clienttime: ts),
   );
 
   final Map decoded;
@@ -141,15 +97,4 @@ Future<String> _registerDevice() async {
 
   kgSaveDevice({'guid': guid, 'mid': mid, 'dfid': dfid});
   return dfid;
-}
-
-/// 生成 UUID v4（RFC 4122），用于设备 GUID。
-String _uuidV4() {
-  final rng = Random.secure();
-  final bytes = List<int>.generate(16, (_) => rng.nextInt(256));
-  bytes[6] = (bytes[6] & 0x0f) | 0x40;
-  bytes[8] = (bytes[8] & 0x3f) | 0x80;
-  final hex = bytes.map((b) => b.toRadixString(16).padLeft(2, '0')).join();
-  return '${hex.substring(0, 8)}-${hex.substring(8, 12)}-'
-      '${hex.substring(12, 16)}-${hex.substring(16, 20)}-${hex.substring(20)}';
 }

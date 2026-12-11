@@ -43,6 +43,7 @@ import '../lyrics_shared/lyrics_balance_cache.dart';
 import '../lyrics_shared/lyrics_layout.dart';
 import '../lyrics_shared/lyrics_line_text.dart';
 import '../lyrics_shared/lyrics_paragraph_cache.dart';
+import '../lyrics_shared/lyrics_row_visual.dart';
 import 'lyrics_word_anim.dart';
 import '../../../utils/spring.dart';
 import 'spring_policy.dart';

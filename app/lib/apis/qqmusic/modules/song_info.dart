@@ -5,8 +5,8 @@
 /// 单曲详情（对齐 song_info.ts）
 library;
 
-import '../core/config.dart';
 import '../core/request.dart';
+import '../core/song_map.dart';
 import '../core/types.dart';
 
 QmModule qmSongInfo = (params) async {
@@ -20,19 +20,11 @@ QmModule qmSongInfo = (params) async {
   final track = data['track_info'];
   if (track is! Map) return {'code': 404, 'message': 'song not found'};
 
-  final singer = track['singer'] as List?;
-  final album = track['album'];
-  final albumMap = album is Map ? album : const {};
+  // 详情只输出基础字段，另附原始 `file`（音质档位由上层自行判断）。
   return {
     'code': 200,
-    'song': {
-      'id': '${track['id'] ?? ''}',
-      'mid': track['mid'] ?? '',
-      'name': track['title'] ?? '',
-      'artist': qmFormatSingerName(singer),
-      'album': albumMap['name'] ?? '',
-      'albumMid': albumMap['mid'] ?? '',
-      'duration': ((track['interval'] as num?) ?? 0) * 1000,
+    'song': <String, dynamic>{
+      ...qmMapSong(track, config: QmSongMapConfig.brief),
       'file': track['file'],
     },
   };

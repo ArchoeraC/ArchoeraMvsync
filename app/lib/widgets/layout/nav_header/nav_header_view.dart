@@ -104,27 +104,17 @@ class _NavHeaderActionsMenu extends ConsumerWidget {
         }
       },
       itemBuilder: (_) => [
-        PopupMenuItem(
+        _navMenuAction(
           value: 'theme',
+          icon: _themeIcon(mode),
+          label: _themeLabel(l10n, mode),
           height: 40,
-          child: Row(
-            children: [
-              Icon(_themeIcon(mode), size: 17),
-              const SizedBox(width: 10),
-              Text(_themeLabel(l10n, mode)),
-            ],
-          ),
         ),
-        PopupMenuItem(
+        _navMenuAction(
           value: 'settings',
+          icon: EtaIcons.settingsOutline,
+          label: l10n.commonSettings,
           height: 40,
-          child: Row(
-            children: [
-              const Icon(EtaIcons.settingsOutline, size: 17),
-              const SizedBox(width: 10),
-              Text(l10n.commonSettings),
-            ],
-          ),
         ),
       ],
       child: const SizedBox(

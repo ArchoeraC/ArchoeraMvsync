@@ -13,11 +13,10 @@
 library;
 
 import '../core/config.dart';
+import '../core/params.dart';
 import '../core/request.dart';
+import '../core/song_map.dart';
 import '../core/types.dart';
-
-int _intOf(Object? v) =>
-    v is num ? v.toInt() : (v != null ? int.tryParse('$v') ?? 0 : 0);
 
 String _str(Object? v) => v?.toString().trim() ?? '';
 
@@ -76,8 +75,8 @@ Uri _profileOrderUri(String uin, String reqtype, int page, int limit) {
 QmModule qmUserCreatedDiss = (params) async {
   if (!_hasLogin()) return _loggedOut();
   final uin = qmGetQQMusicUin();
-  final page = ((params['page'] as num?)?.toInt() ?? 1).clamp(1, 1 << 30);
-  final limit = ((params['limit'] as num?)?.toInt() ?? 100).clamp(1, 100);
+  final page = params.number('page', 1).clamp(1, 1 << 30);
+  final limit = params.number('limit', 100).clamp(1, 100);
   final uri = Uri.parse(_userCreatedUrl).replace(
     queryParameters: {
       'hostuin': uin,
@@ -89,7 +88,7 @@ QmModule qmUserCreatedDiss = (params) async {
     },
   );
   final json = await qmGetRaw(uri);
-  if (_intOf(json['code']) != 0) {
+  if (qmNumOf(json['code']) != 0) {
     return {
       'code': 500,
       'message': _str(json['message']),
@@ -120,11 +119,11 @@ QmModule qmUserCreatedDiss = (params) async {
     final name = _str(item['diss_name']).isNotEmpty
         ? _str(item['diss_name'])
         : _str(item['title']);
-    final count = _intOf(item['song_count']) != 0
-        ? _intOf(item['song_count'])
-        : (_intOf(item['song_num']) != 0
-              ? _intOf(item['song_num'])
-              : _intOf(item['song_cnt']));
+    final count = qmNumOf(item['song_count']) != 0
+        ? qmNumOf(item['song_count'])
+        : (qmNumOf(item['song_num']) != 0
+              ? qmNumOf(item['song_num'])
+              : qmNumOf(item['song_cnt']));
     addEntry(
       id,
       name,
@@ -141,9 +140,9 @@ QmModule qmUserCreatedDiss = (params) async {
   // 旧接口：list（imgurl）——对齐 music-lib/qq GetUserPlaylists 的双数组兼容。
   for (final item in (data['list'] as List?) ?? const []) {
     if (item is! Map) continue;
-    final count = _intOf(item['song_count']) != 0
-        ? _intOf(item['song_count'])
-        : _intOf(item['song_num']);
+    final count = qmNumOf(item['song_count']) != 0
+        ? qmNumOf(item['song_count'])
+        : qmNumOf(item['song_num']);
     addEntry(
       _str(item['dissid']),
       _str(item['dissname']),
@@ -159,10 +158,10 @@ QmModule qmUserCreatedDiss = (params) async {
 QmModule qmProfileOrderPlaylists = (params) async {
   if (!_hasLogin()) return _loggedOut();
   final uin = qmGetQQMusicUin();
-  final page = ((params['page'] as num?)?.toInt() ?? 1).clamp(1, 1 << 30);
-  final limit = ((params['limit'] as num?)?.toInt() ?? 100).clamp(1, 100);
+  final page = params.number('page', 1).clamp(1, 1 << 30);
+  final limit = params.number('limit', 100).clamp(1, 100);
   final json = await qmGetRaw(_profileOrderUri(uin, '3', page, limit));
-  if (_intOf(json['code']) != 0) {
+  if (qmNumOf(json['code']) != 0) {
     return {'code': 500, 'message': _str(json['msg']), 'playlists': const []};
   }
   final data = json['data'] is Map ? json['data'] as Map : const {};
@@ -176,7 +175,7 @@ QmModule qmProfileOrderPlaylists = (params) async {
       'id': id,
       'name': name,
       'cover': qmNormalizeCover(_str(item['logo'])),
-      'trackCount': _intOf(item['songnum']),
+      'trackCount': qmNumOf(item['songnum']),
       'creator': _str(item['nickname']).isNotEmpty
           ? _str(item['nickname'])
           : _str(item['uin']),
@@ -189,14 +188,14 @@ QmModule qmProfileOrderPlaylists = (params) async {
 QmModule qmProfileOrderSongs = (params) async {
   if (!_hasLogin()) return _loggedOut();
   final uin = qmGetQQMusicUin();
-  final page = ((params['page'] as num?)?.toInt() ?? 1).clamp(1, 1 << 30);
-  final limit = ((params['num'] as num?)?.toInt() ?? 100).clamp(1, 100);
+  final page = params.number('page', 1).clamp(1, 1 << 30);
+  final limit = params.number('num', 100).clamp(1, 100);
   final json = await qmGetRaw(_profileOrderUri(uin, '1', page, limit));
-  if (_intOf(json['code']) != 0) {
+  if (qmNumOf(json['code']) != 0) {
     return {'code': 500, 'message': _str(json['msg']), 'songs': const []};
   }
   final data = json['data'] is Map ? json['data'] as Map : const {};
-  final total = _intOf(data['totalsong']);
+  final total = qmNumOf(data['totalsong']);
   final songs = <Map<String, dynamic>>[];
   for (final item in (data['songlist'] as List?) ?? const []) {
     if (item is! Map) continue;
@@ -213,7 +212,7 @@ QmModule qmProfileOrderSongs = (params) async {
     }
     songs.add({
       'mid': mid,
-      'id': _intOf(d['songid']),
+      'id': qmNumOf(d['songid']),
       'name': name,
       'artists': singers,
       'album': _str(d['albumname']),
@@ -224,10 +223,10 @@ QmModule qmProfileOrderSongs = (params) async {
       'coverOriginal': albumMid.isEmpty
           ? ''
           : 'https://y.gtimg.cn/music/photo_new/T002R800x800M000$albumMid.jpg',
-      'duration': _intOf(d['interval']) * 1000,
-      'size128': _intOf(d['size128']),
-      'size320': _intOf(d['size320']),
-      'sizeFlac': _intOf(d['sizeflac']),
+      'duration': qmNumOf(d['interval']) * 1000,
+      'size128': qmNumOf(d['size128']),
+      'size320': qmNumOf(d['size320']),
+      'sizeFlac': qmNumOf(d['sizeflac']),
     });
   }
   return {

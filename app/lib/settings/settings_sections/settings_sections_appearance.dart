@@ -58,25 +58,16 @@ class _AppearanceSectionState extends ConsumerState<AppearanceSection> {
     final themeMode = ref.watch(themeModeProvider);
     final prefs = ref.watch(appPrefsProvider);
     final notifier = ref.read(appPrefsProvider.notifier);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+    return SettingSectionStack(
       children: [
         _buildThemeSection(l10n, themeMode),
-        const SizedBox(height: 20),
         ..._buildAccentWidgets(scheme, l10n, prefs, notifier),
-        const SizedBox(height: 20),
         ..._buildStyleWidgets(scheme, l10n, prefs, notifier),
-        const SizedBox(height: 20),
         _buildWindowSection(l10n, prefs, notifier),
-        const SizedBox(height: 20),
         _buildLayoutSection(l10n, prefs, notifier),
-        const SizedBox(height: 20),
         _buildFontSection(l10n),
-        const SizedBox(height: 20),
         _buildLanguageSection(scheme, l10n, prefs),
-        const SizedBox(height: 20),
         _buildCoverSection(l10n, prefs, notifier),
-        const SizedBox(height: 20),
         _buildWeatherSection(scheme, l10n, prefs, notifier),
       ],
     );

@@ -14,6 +14,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import '../core/config.dart';
+import '../core/song_map.dart';
 import '../core/types.dart';
 
 /// 歌单详情端点（主 + 回退，对齐 music-lib/qq）。
@@ -87,6 +88,9 @@ QmModule qmSongList = (params) async {
 
     final cd = (data['cdlist'] as List).first as Map;
 
+    // 本接口是 fcgi 旧字段形态（songid/songname/albumname/size128…，`pay`
+    // 直接透传），与 `songInfo` 形态不同，故不套用 core/song_map.dart 的
+    // [qmMapSong]；只复用其数字归一。
     final songs = ((cd['songlist'] as List?) ?? const []).whereType<Map>().map((
       it,
     ) {
@@ -111,11 +115,11 @@ QmModule qmSongList = (params) async {
         'duration': ((it['interval'] as num?) ?? 0) * 1000,
         'mediaMid': it['strMediaMid'] ?? '',
         'pay': payMap,
-        'size128': _numOf(it['size128']),
-        'size320': _numOf(it['size320']),
-        'sizeApe': _numOf(it['sizeape']),
-        'sizeFlac': _numOf(it['sizeflac']),
-        'sizeOgg': _numOf(it['sizeogg']),
+        'size128': qmNumOf(it['size128']),
+        'size320': qmNumOf(it['size320']),
+        'sizeApe': qmNumOf(it['sizeape']),
+        'sizeFlac': qmNumOf(it['sizeflac']),
+        'sizeOgg': qmNumOf(it['sizeogg']),
       };
     }).toList();
 
@@ -134,6 +138,3 @@ QmModule qmSongList = (params) async {
     client.close();
   }
 };
-
-int _numOf(dynamic v) =>
-    v is num ? v.toInt() : (v != null ? int.tryParse('$v') ?? 0 : 0);

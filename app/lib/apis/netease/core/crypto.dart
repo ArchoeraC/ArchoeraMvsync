@@ -19,6 +19,7 @@ import 'dart:typed_data';
 import 'package:crypto/crypto.dart' as crypto;
 import 'package:pointycastle/export.dart';
 
+import '../../../utils/der_rsa.dart';
 import 'config.dart';
 
 /// AES-128 加密（PKCS7 填充）；[cbc] 为 true 时用 CBC + 固定 IV，否则 ECB。
@@ -56,76 +57,14 @@ String nmAesEcbHexUpper(String text, String key) {
 
 // ─── RSA 裸加密（RSA_NO_PADDING，对齐 node:crypto publicEncrypt） ────────
 
-/// 简易 DER 游标（SPKI/RSAPublicKey 结构足够用）
-class _Der {
-  _Der(this._d);
-
-  final List<int> _d;
-  int _p = 0;
-
-  /// 读一个 TLV，返回 (tag, content)
-  (int, Uint8List) read() {
-    final tag = _d[_p++];
-    var len = _d[_p++];
-    if (len & 0x80 != 0) {
-      final n = len & 0x7f;
-      len = 0;
-      for (var k = 0; k < n; k++) {
-        len = (len << 8) | _d[_p++];
-      }
-    }
-    final content = Uint8List.fromList(_d.sublist(_p, _p + len));
-    _p += len;
-    return (tag, content);
-  }
-}
-
-BigInt _bytesToBigInt(List<int> bytes) {
-  var result = BigInt.zero;
-  for (final b in bytes) {
-    result = (result << 8) | BigInt.from(b);
-  }
-  return result;
-}
-
-(BigInt, BigInt)? _rsaKey;
-
-/// 从 SPKI PEM 提取 RSA 模数 n 与指数 e
-(BigInt, BigInt) _parseRsaPublicKey() {
-  final cached = _rsaKey;
-  if (cached != null) return cached;
-  final b64 = nmPublicKey.replaceAll(
-    RegExp(r'-----BEGIN PUBLIC KEY-----|-----END PUBLIC KEY-----|\s'),
-    '',
-  );
-  final der = _Der(base64.decode(b64));
-  final (_, outer) = der.read(); // SEQUENCE（整包）
-  final seq = _Der(outer);
-  seq.read(); // SEQUENCE（算法 OID + NULL）
-  final (_, bitStr) = seq.read(); // BIT STRING
-  final bits = _Der(bitStr.sublist(1)); // 跳过未使用位字节（0x00）
-  final (_, inner) = bits.read(); // SEQUENCE（RSAPublicKey）
-  final iseq = _Der(inner);
-  final (_, nBytes) = iseq.read(); // INTEGER n
-  final (_, eBytes) = iseq.read(); // INTEGER e
-  final key = (_bytesToBigInt(nBytes), _bytesToBigInt(eBytes));
-  _rsaKey = key;
-  return key;
-}
-
-/// RSA 裸加密：明文左侧补 0 到 128 字节，整体模幂，输出 256 位小写 hex
-String nmRsaEncrypt(String str) {
-  final (n, e) = _parseRsaPublicKey();
-  final data = utf8.encode(str);
-  final padded = Uint8List(128)..setAll(128 - data.length, data);
-  var m = BigInt.zero;
-  for (final b in padded) {
-    m = (m << 8) | BigInt.from(b);
-  }
-  final c = m.modPow(e, n);
-  final hex = c.toRadixString(16).padLeft(256, '0');
-  return hex;
-}
+/// RSA 裸加密：明文左侧补 0 到 128 字节，整体模幂，输出 256 位小写 hex。
+///
+/// 解析与模幂见 [rsaRawEncryptHex]（与酷狗共用；本层取 [RsaRawAlign.low]）。
+String nmRsaEncrypt(String str) => rsaRawEncryptHex(
+  str,
+  rsaPublicKeyFromPem(nmPublicKey),
+  align: RsaRawAlign.low,
+);
 
 // ─── weapi / eapi / linuxapi ────────────────────────────────────────────
 

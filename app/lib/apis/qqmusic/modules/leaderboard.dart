@@ -6,14 +6,19 @@
 library;
 
 import '../core/config.dart';
+import '../core/params.dart';
 import '../core/request.dart';
+import '../core/song_map.dart';
 import '../core/types.dart';
+
+/// 榜单只取基础字段（无 `artists` / 音质 / 封面），与历史输出一致。
+const _songConfig = QmSongMapConfig.brief;
 
 QmModule qmLeaderboard = (params) async {
   final topid = params['topid'];
   final period = params['period'] ?? '';
-  final limit = (params['limit'] as num?)?.toInt() ?? 50;
-  final offset = (params['offset'] as num?)?.toInt() ?? 0;
+  final limit = params.number('limit', 50);
+  final offset = params.number('offset');
 
   final data = await qmRequest<Map<String, dynamic>>(
     'musicToplist.ToplistInfoServer',
@@ -26,18 +31,7 @@ QmModule qmLeaderboard = (params) async {
       .map((item) {
         final song = (item as Map)['songInfo'];
         if (song is! Map) return null;
-        final singer = song['singer'] as List?;
-        final album = song['album'];
-        final albumMap = album is Map ? album : const {};
-        return <String, dynamic>{
-          'id': '${song['id'] ?? ''}',
-          'mid': song['mid'] ?? '',
-          'name': song['title'] ?? '',
-          'artist': qmFormatSingerName(singer),
-          'album': albumMap['name'] ?? '',
-          'albumMid': albumMap['mid'] ?? '',
-          'duration': ((song['interval'] as num?) ?? 0) * 1000,
-        };
+        return qmMapSong(song, config: _songConfig);
       })
       .whereType<Map<String, dynamic>>()
       .toList();

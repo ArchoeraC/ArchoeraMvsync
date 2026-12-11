@@ -18,52 +18,21 @@ class _FluidPainter extends CustomPainter {
     if (w <= 0 || h <= 0) return;
     final scale = s._renderScale;
     // 默认（scale≈1）：直绘。scale≠1 时先画进低/高分辨率离屏再缩放贴回。
-    if (scale < 0.999 || scale > 1.001) {
-      // flutter test 的 fake-async 无法光栅化 toImageSync（会得空白图）→ 直绘。
-      if (!Platform.environment.containsKey('FLUTTER_TEST')) {
-        ui.Image? small;
-        try {
-          small = _renderSmall(w, h, scale);
-        } catch (_) {
-          small = null;
-        }
-        if (small != null) {
-          final prev = s._smallImage;
-          s._smallImage = small;
-          canvas.drawImageRect(
-            small,
-            Rect.fromLTWH(
-              0,
-              0,
-              small.width.toDouble(),
-              small.height.toDouble(),
-            ),
-            Offset.zero & size,
-            Paint()..filterQuality = FilterQuality.low,
-          );
-          if (prev != null) {
-            WidgetsBinding.instance.addPostFrameCallback((_) => prev.dispose());
-          }
-          return;
-        }
-      }
+    if ((scale < 0.999 || scale > 1.001) &&
+        paintScaledOffscreen(
+          canvas: canvas,
+          size: size,
+          // 逻辑尺寸 × DPR × renderScale 才是上游的物理像素画布尺寸。
+          smallPixels: fluidRenderSize(w, h, s._devicePixelRatio, scale),
+          paintContent: _paintContent,
+          previousImage: () => s._smallImage,
+          adoptImage: (img) => s._smallImage = img,
+          disposePrevious: (img) => WidgetsBinding.instance
+              .addPostFrameCallback((_) => img.dispose()),
+        )) {
+      return;
     }
     _paintContent(canvas, size);
-  }
-
-  ui.Image? _renderSmall(double w, double h, double scale) {
-    final small = fluidRenderSize(w, h, s._devicePixelRatio, scale);
-    final smallW = small.width;
-    final smallH = small.height;
-    final recorder = ui.PictureRecorder();
-    final canvas = Canvas(recorder);
-    _paintContent(canvas, Size(smallW.toDouble(), smallH.toDouble()));
-    final pic = recorder.endRecording();
-    try {
-      return pic.toImageSync(smallW, smallH);
-    } finally {
-      pic.dispose();
-    }
   }
 
   void _paintContent(Canvas canvas, Size size) {
@@ -123,21 +92,11 @@ class _FluidPainter extends CustomPainter {
 
   void _drawCover(Canvas canvas, Rect rect, ui.Image img, double alpha) {
     final paint = Paint()..filterQuality = FilterQuality.low;
-    if (alpha >= 0.999) {
-      _drawImageRect(canvas, rect, img, paint);
-    } else {
-      canvas.saveLayer(rect, Paint()..color = Color.fromRGBO(0, 0, 0, alpha));
-      _drawImageRect(canvas, rect, img, paint);
-      canvas.restore();
-    }
-  }
-
-  void _drawImageRect(Canvas canvas, Rect rect, ui.Image img, Paint paint) {
-    canvas.drawImageRect(
-      img,
-      Rect.fromLTWH(0, 0, img.width.toDouble(), img.height.toDouble()),
+    drawWithAlpha(
+      canvas,
       rect,
-      paint,
+      alpha,
+      () => drawImageFilling(canvas, rect, img, paint),
     );
   }
 

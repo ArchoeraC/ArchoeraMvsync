@@ -17,6 +17,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import '../../apis/kugou/core/device_profile.dart';
 import 'kugou_crypto.dart';
 
 part 'request/kg_urls.dart';

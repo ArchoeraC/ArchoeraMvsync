@@ -6,6 +6,7 @@
 #define ARCHOERA_SCRAPER_API_CLIENT_ITUNES_H
 
 #include "common.h"
+#include "search_support.h"
 
 namespace archoera::scraper {
 
@@ -30,28 +31,34 @@ public:
                         + "&entity=song&limit=10";
         std::string body;
         long code = 0;
-        if (!httpGet(url, body, &code) || code != 200) return false;
+        if (!search_support::httpGetText(http_, cfg_, url, body, &code, lastError_) || code != 200) {
+            return false;
+        }
 
         try {
             auto j = json::parse(body);
             if (!j.contains("results") || j["results"].empty()) return false;
 
             // 文件名优先匹配：artist 与 title 必须分别达标，任一不匹配则舍弃
-            double bestScore = -1.0;
-            json best;
-            for (auto& item : j["results"]) {
-                std::string itArtist = item.contains("artistName") ? item["artistName"].get<std::string>() : "";
-                std::string itTitle = item.contains("trackName") ? item["trackName"].get<std::string>() : "";
-                double artistSim = similarity(artist, itArtist);
-                double titleSim = similarity(title, itTitle);
-                if (artistSim < 0.5 || titleSim < 0.5) continue;  // 任一不匹配 → 舍弃
-                double s = artistSim + titleSim;
-                if (s > bestScore) {
-                    bestScore = s;
-                    best = item;
-                }
+            std::vector<const json*> candidates;
+            std::vector<std::string> candidatesArtist;
+            std::vector<std::string> candidatesTitle;
+            candidates.reserve(j["results"].size());
+            candidatesArtist.reserve(j["results"].size());
+            candidatesTitle.reserve(j["results"].size());
+            for (const auto& item : j["results"]) {
+                candidates.push_back(&item);
+                candidatesArtist.push_back(item.contains("artistName")
+                                               ? item["artistName"].get<std::string>()
+                                               : "");
+                candidatesTitle.push_back(item.contains("trackName")
+                                              ? item["trackName"].get<std::string>()
+                                              : "");
             }
-            if (bestScore < 0.0) return false;  // 无任何候选通过 artist+title 双门槛
+            const auto bestIndex = search_support::pickBestCandidate(
+                candidatesArtist, candidatesTitle, artist, title);
+            if (!bestIndex) return false;  // 无任何候选通过 artist+title 双门槛
+            const json& best = *candidates[*bestIndex];
 
             if (best.contains("trackName")) result.title = best["trackName"].get<std::string>();
             if (best.contains("artistName")) result.artist = best["artistName"].get<std::string>();
@@ -61,9 +68,9 @@ public:
             if (best.contains("discNumber")) result.discNumber = best["discNumber"].get<int>();
             // 年份（releaseDate 格式："2020-01-15T08:00:00Z"）
             if (best.contains("releaseDate") && best["releaseDate"].is_string()) {
-                std::string rd = best["releaseDate"].get<std::string>();
-                if (rd.length() >= 4) {
-                    try { result.year = std::stoi(rd.substr(0, 4)); } catch (...) {}
+                if (auto year = search_support::yearFromDatePrefix(
+                        best["releaseDate"].get<std::string>())) {
+                    result.year = *year;
                 }
             }
             if (best.contains("artworkUrl600")) {
@@ -80,47 +87,12 @@ public:
     }
 
     bool fetchCover(const std::string& coverUrl, ScrapeResult& result) {
-        if (coverUrl.empty()) return false;
-        std::vector<uint8_t> data;
-        long code = 0;
-        if (httpGetBinary(coverUrl, data, &code) && code == 200 && !data.empty()) {
-            result.coverData = std::move(data);
-            result.coverMime = detectImageMime(result.coverData);
-            SCRAPER_LOGI(NULL, "[scraper]   iTunes 封面下载成功: %zu bytes, mime=%s",
-                         result.coverData.size(), result.coverMime.c_str());
-            return true;
-        }
-        SCRAPER_LOGE(NULL, "[scraper]   iTunes 封面下载失败: HTTP %ld, 数据大小=%zu",
-                     code, data.size());
-        return false;
+        return search_support::downloadCover(http_, cfg_, "iTunes", coverUrl, result, lastError_);
     }
 
     const std::string& lastError() const { return lastError_; }
 
 private:
-    bool httpGet(const std::string& url, std::string& body, long* code) {
-        body.clear();
-        std::string err;
-        const bool ok = http_.perform("GET", url, cfg_.userAgent,
-                                      cfg_.requestTimeoutMs, {}, nullptr, body, code, err);
-        if (!ok) lastError_ = "GET 失败: " + err;
-        return ok;
-    }
-
-    bool httpGetBinary(const std::string& url, std::vector<uint8_t>& data, long* code) {
-        data.clear();
-        std::string text;
-        std::string err;
-        const bool ok = http_.perform("GET", url, cfg_.userAgent,
-                                      cfg_.requestTimeoutMs, {}, nullptr, text, code, err);
-        if (!ok) {
-            lastError_ = "GET 失败: " + err;
-            return false;
-        }
-        data.assign(text.begin(), text.end());
-        return true;
-    }
-
     HttpClient http_;
     const ScraperConfig& cfg_;
     std::string lastError_;

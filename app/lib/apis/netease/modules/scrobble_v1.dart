@@ -3,6 +3,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 /// 听歌打卡 - NCBL 加密版（对齐 scrobble_v1.ts）
+///
+/// 记录构造（PLV / PLD）、cookie 拼接与加密上传全部在 `core/ncbl.dart`；
+/// 这里只负责模块参数解析与结果整形。
 library;
 
 import '../core/ncbl.dart';
@@ -117,97 +120,3 @@ NeteaseModule nmScrobbleV1 = (query, request) async {
     );
   }
 };
-
-/// 对齐 ncbl.ts buildPlv——构造 PLV（开始播放）上报记录数据
-Map<String, dynamic> nmBuildPlv(
-  NcblContext ctx,
-  Map<String, dynamic> song,
-  Map<String, dynamic> source,
-) {
-  final now = DateTime.now().millisecondsSinceEpoch;
-  return {
-    'mode': 'circulation',
-    'download': 0,
-    'alg': '',
-    'status': 'front',
-    'id': '${song['id']}',
-    'bitrate': song['bitrate'],
-    'type': 'song',
-    'is_listentogether': 0,
-    'source': source['name'],
-    'is_heart': 0,
-    'resource_ratio': '',
-    'resource_time': song['time'],
-    'musiceffect_id': '',
-    'app_mode': 2,
-    'bitrate_level': song['level'],
-    '_addrefer':
-        '[F:63][$now#933#${ctx.app['version']}#${ctx.app['versionCode']}#c9156c3][e][2][23][cell_pc_songlist_song:2|page_pc_songlist_songflow|page_mine_like_music][${song['id']}:song:x:x|:::|${source['id']}:list::]',
-    '_multirefers': [
-      '[F:26][s][18][_ai]',
-      '[F:26][s][12][_ai]',
-      '[F:63][$now#933#${ctx.app['version']}#${ctx.app['versionCode']}#c9156c3][e][2][8][cell_pc_main_tab_entrance:6|page_pc_main_tab][我喜欢的音乐:spm::|:::]',
-      '[F:26][s][5][_ai]',
-      '[F:26][s][0][_ai]',
-    ],
-    'vipType': ctx.auth['vipType'],
-    'fee': 1,
-    'file': 4,
-    'rightSource': 0,
-    'sourceId': source['id'],
-    'sourcetype': source['type'],
-    'libra_abt': '',
-    'channel': ctx.app['channel'],
-    'curStartChannel': '',
-  };
-}
-
-/// 对齐 ncbl.ts buildPld——构造 PLD（播放完成）上报记录数据
-Map<String, dynamic> nmBuildPld(
-  NcblContext ctx,
-  Map<String, dynamic> song,
-  Map<String, dynamic> source,
-  int played,
-) {
-  final now = DateTime.now().millisecondsSinceEpoch;
-  return {
-    'mode': 'circulation',
-    'download': 0,
-    'alg': '',
-    'status': 'front',
-    'id': '${song['id']}',
-    'time': played,
-    'type': 'song',
-    'is_listentogether': 0,
-    'source': source['name'],
-    'is_heart': 0,
-    'realtime': played,
-    'resource_ratio': '',
-    'resource_time': song['time'],
-    'musiceffect_id': '1001',
-    'app_mode': 1,
-    'lyriceffect': 'default',
-    'displayMode': 'classic',
-    'bitrate': song['bitrate'],
-    'bitrate_level': song['level'],
-    '_addrefer':
-        '[F:63][$now#616#${ctx.app['version']}#${ctx.app['versionCode']}#c9156c3][e][2][92][btn_pc_cover_play|cell_pc_songlist_song:6|page_pc_songlist_songflow|page_mine_like_music][:::|${song['id']}:song:x:x|:::|${source['id']}:list::]',
-    '_multirefers': [
-      '[F:26][s][87][_ai]',
-      '[F:26][s][81][_ai]',
-      '[F:26][s][75][_ai]',
-      '[F:26][s][69][_ai]',
-      '[F:26][s][63][_ai]',
-    ],
-    'vipType': ctx.auth['vipType'],
-    'fee': 8,
-    'file': 4,
-    'rightSource': 0,
-    'sourceId': source['id'],
-    'sourcetype': source['type'],
-    'end': 'interrupt',
-    'libra_abt': '',
-    'channel': ctx.app['channel'],
-    'curStartChannel': '',
-  };
-}

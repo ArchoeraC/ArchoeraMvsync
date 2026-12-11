@@ -44,199 +44,108 @@ extension _ScrapeSectionWidgets on _ScrapeSectionState {
     );
   }
 
+  /// 「仅整理」状态：进度 / 结果文案 + 移动 / 跳过 / 失败统计。
   Widget _buildOrganizeStatus(
     ColorScheme scheme,
     AppLocalizations l10n,
     ScrapeState scrape,
   ) {
     final running = scrape.scraping;
-    return Padding(
+    return _ScrapeStatusPanel(
       padding: const EdgeInsets.fromLTRB(14, 10, 14, 4),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (running) ...[
-            if (scrape.percent != null) ...[
-              LinearProgressIndicator(
-                value: scrape.percent,
-                minHeight: 4,
-                borderRadius: BorderRadius.circular(2),
-              ),
-              const SizedBox(height: 8),
-            ],
-            Text(
-              scrape.current.isEmpty
-                  ? l10n.settingsOrganizeRunning
-                  : scrape.current,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: 12.5, color: scheme.onSurfaceVariant),
-            ),
-          ] else
-            Text(
-              scrape.error != null
-                  ? scrape.error!
-                  : scrape.canceled
-                  ? l10n.settingsScrapeCanceled
-                  : l10n.settingsOrganizeDone(
-                      moved: scrape.success,
-                      skipped: scrape.skipped,
-                      failed: scrape.failed,
-                    ),
-              style: TextStyle(
-                fontSize: 12.5,
-                color: scrape.error != null
-                    ? scheme.error
-                    : scheme.onSurfaceVariant,
-              ),
-            ),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 14,
-            runSpacing: 4,
-            children: [
-              _statChip(
-                scheme,
-                scheme.primary,
-                l10n.settingsOrganizeMoved,
-                scrape.success,
-              ),
-              _statChip(
-                scheme,
-                scheme.onSurfaceVariant,
-                l10n.settingsOrganizeSkipped,
-                scrape.skipped,
-              ),
-              _statChip(
-                scheme,
-                scheme.error,
-                l10n.settingsOrganizeFailed,
-                scrape.failed,
-              ),
-            ],
-          ),
-        ],
-      ),
+      progressGap: 8,
+      percent: running ? scrape.percent : null,
+      maxLines: running ? 1 : null,
+      message: running
+          ? (scrape.current.isEmpty
+                ? l10n.settingsOrganizeRunning
+                : scrape.current)
+          : scrape.error ??
+                (scrape.canceled
+                    ? l10n.settingsScrapeCanceled
+                    : l10n.settingsOrganizeDone(
+                        moved: scrape.success,
+                        skipped: scrape.skipped,
+                        failed: scrape.failed,
+                      )),
+      messageColor: !running && scrape.error != null
+          ? scheme.error
+          : scheme.onSurfaceVariant,
+      stats: [
+        (
+          label: l10n.settingsOrganizeMoved,
+          color: scheme.primary,
+          value: scrape.success,
+        ),
+        (
+          label: l10n.settingsOrganizeSkipped,
+          color: scheme.onSurfaceVariant,
+          value: scrape.skipped,
+        ),
+        (
+          label: l10n.settingsOrganizeFailed,
+          color: scheme.error,
+          value: scrape.failed,
+        ),
+      ],
     );
   }
 
+  /// 刮削状态：进度 / 结果文案 + 成功 / 失败 / 跳过 / 未找到统计。
   Widget _buildScrapeStatus(
     ColorScheme scheme,
     AppLocalizations l10n,
     ScrapeState scrape,
+  ) {
+    final running = scrape.scraping;
+    return _ScrapeStatusPanel(
+      padding: EdgeInsets.fromLTRB(14, 12, 14, running ? 10 : 4),
+      progressGap: 10,
+      statsGap: running ? 10 : 8,
+      percent: running ? scrape.percent : null,
+      maxLines: running ? 1 : null,
+      message: running
+          ? (scrape.current.isEmpty
+                ? l10n.settingsScrapeScanning
+                : l10n.settingsScrapeCurrent(file: scrape.current))
+          : scrape.error ??
+                (scrape.canceled
+                    ? l10n.settingsScrapeCanceled
+                    : l10n.settingsScrapeDone),
+      messageColor: !running && scrape.error != null
+          ? scheme.error
+          : scheme.onSurfaceVariant,
+      stats: [
+        (
+          label: l10n.settingsScrapeSuccess,
+          color: scheme.primary,
+          value: scrape.success,
+        ),
+        (
+          label: l10n.settingsScrapeFailed,
+          color: scheme.error,
+          value: scrape.failed,
+        ),
+        (
+          label: l10n.settingsScrapeSkipped,
+          color: scheme.onSurfaceVariant,
+          value: scrape.skipped,
+        ),
+        (
+          label: l10n.settingsScrapeNotFound,
+          color: scheme.tertiary,
+          value: scrape.notFound,
+        ),
+      ],
+    );
+  }
+
+  /// 空闲态：提示当前是否已有可刮削目录。
+  Widget _buildIdleStatus(
+    ColorScheme scheme,
+    AppLocalizations l10n,
     bool dirsReady,
   ) {
-    if (scrape.scraping) {
-      return Padding(
-        padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (scrape.percent != null) ...[
-              LinearProgressIndicator(
-                value: scrape.percent,
-                minHeight: 4,
-                borderRadius: BorderRadius.circular(2),
-              ),
-              const SizedBox(height: 10),
-            ],
-            Text(
-              scrape.current.isEmpty
-                  ? l10n.settingsScrapeScanning
-                  : l10n.settingsScrapeCurrent(file: scrape.current),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: 12.5, color: scheme.onSurfaceVariant),
-            ),
-            const SizedBox(height: 10),
-            Wrap(
-              spacing: 14,
-              runSpacing: 4,
-              children: [
-                _statChip(
-                  scheme,
-                  scheme.primary,
-                  l10n.settingsScrapeSuccess,
-                  scrape.success,
-                ),
-                _statChip(
-                  scheme,
-                  scheme.error,
-                  l10n.settingsScrapeFailed,
-                  scrape.failed,
-                ),
-                _statChip(
-                  scheme,
-                  scheme.onSurfaceVariant,
-                  l10n.settingsScrapeSkipped,
-                  scrape.skipped,
-                ),
-                _statChip(
-                  scheme,
-                  scheme.tertiary,
-                  l10n.settingsScrapeNotFound,
-                  scrape.notFound,
-                ),
-              ],
-            ),
-          ],
-        ),
-      );
-    }
-    if (scrape.hasActivity) {
-      return Padding(
-        padding: const EdgeInsets.fromLTRB(14, 12, 14, 4),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              scrape.error != null
-                  ? scrape.error!
-                  : scrape.canceled
-                  ? l10n.settingsScrapeCanceled
-                  : l10n.settingsScrapeDone,
-              style: TextStyle(
-                fontSize: 12.5,
-                color: scrape.error != null
-                    ? scheme.error
-                    : scheme.onSurfaceVariant,
-              ),
-            ),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 14,
-              runSpacing: 4,
-              children: [
-                _statChip(
-                  scheme,
-                  scheme.primary,
-                  l10n.settingsScrapeSuccess,
-                  scrape.success,
-                ),
-                _statChip(
-                  scheme,
-                  scheme.error,
-                  l10n.settingsScrapeFailed,
-                  scrape.failed,
-                ),
-                _statChip(
-                  scheme,
-                  scheme.onSurfaceVariant,
-                  l10n.settingsScrapeSkipped,
-                  scrape.skipped,
-                ),
-                _statChip(
-                  scheme,
-                  scheme.tertiary,
-                  l10n.settingsScrapeNotFound,
-                  scrape.notFound,
-                ),
-              ],
-            ),
-          ],
-        ),
-      );
-    }
     return Padding(
       padding: const EdgeInsets.fromLTRB(14, 12, 14, 4),
       child: Text(
@@ -245,22 +154,65 @@ extension _ScrapeSectionWidgets on _ScrapeSectionState {
       ),
     );
   }
+}
 
-  Widget _statChip(ColorScheme scheme, Color color, String label, int value) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Container(
-          width: 8,
-          height: 8,
-          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-        ),
-        const SizedBox(width: 5),
-        Text(
-          '$label $value',
-          style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
-        ),
-      ],
+/// 刮削 / 仅整理共用的状态面板：进度条（可选）+ 当前项 / 结果文案 + 统计条。
+class _ScrapeStatusPanel extends StatelessWidget {
+  const _ScrapeStatusPanel({
+    required this.padding,
+    required this.message,
+    required this.messageColor,
+    required this.stats,
+    this.percent,
+    this.maxLines,
+    this.progressGap = 10,
+    this.statsGap = 8,
+  });
+
+  final EdgeInsets padding;
+  final String message;
+  final Color messageColor;
+  final List<SettingStat> stats;
+
+  /// 进度（null = 无进度条，只显示文案）。
+  final double? percent;
+
+  /// 文案最大行数（运行中为 1 行 + 省略号，结果文案不截断）。
+  final int? maxLines;
+
+  /// 进度条与文案之间的间距。
+  final double progressGap;
+
+  /// 文案与统计条之间的间距。
+  final double statsGap;
+
+  @override
+  Widget build(BuildContext context) {
+    final percent = this.percent;
+    final maxLines = this.maxLines;
+    return Padding(
+      padding: padding,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (percent != null) ...[
+            LinearProgressIndicator(
+              value: percent,
+              minHeight: 4,
+              borderRadius: BorderRadius.circular(2),
+            ),
+            SizedBox(height: progressGap),
+          ],
+          Text(
+            message,
+            maxLines: maxLines,
+            overflow: maxLines == null ? null : TextOverflow.ellipsis,
+            style: TextStyle(fontSize: 12.5, color: messageColor),
+          ),
+          SizedBox(height: statsGap),
+          SettingStatStrip(stats: stats),
+        ],
+      ),
     );
   }
 }

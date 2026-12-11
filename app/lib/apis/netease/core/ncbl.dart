@@ -15,6 +15,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'config.dart';
+import 'cookie.dart';
 
 /// NCBL 上下文（对齐 NcblContext）
 class NcblContext {
@@ -255,6 +256,32 @@ String nmBuildRecords(List<({int time, String action, Object data})> records) {
   return buf.toString();
 }
 
+/// PLV / PLD 共用的尾部字段：`vipType` 起两条记录完全一致，
+/// 差异只有 [fee]（1 / 8）与 PLD 额外的 `end`。
+///
+/// 用 map 展开接入调用方字面量，键序保持前置字段在前。
+Map<String, dynamic> _ncblPlaybackTail(
+  NcblContext ctx,
+  Map<String, dynamic> song,
+  Map<String, dynamic> source, {
+  required int fee,
+  bool end = false,
+}) => {
+  'vipType': ctx.auth['vipType'],
+  'fee': fee,
+  'file': 4,
+  'rightSource': 0,
+  'sourceId': source['id'],
+  'sourcetype': source['type'],
+  if (end) 'end': 'interrupt',
+  'libra_abt': '',
+  'channel': ctx.app['channel'],
+  'curStartChannel': '',
+};
+
+/// 对齐 ncbl.ts buildPlv——构造 PLV（开始播放）上报记录数据。
+///
+/// 键序即 `jsonEncode` 输出序（线上协议依赖），不要重排。
 Map<String, dynamic> nmBuildPlv(
   NcblContext ctx,
   Map<String, dynamic> song,
@@ -286,18 +313,13 @@ Map<String, dynamic> nmBuildPlv(
       '[F:26][s][5][_ai]',
       '[F:26][s][0][_ai]',
     ],
-    'vipType': ctx.auth['vipType'],
-    'fee': 1,
-    'file': 4,
-    'rightSource': 0,
-    'sourceId': source['id'],
-    'sourcetype': source['type'],
-    'libra_abt': '',
-    'channel': ctx.app['channel'],
-    'curStartChannel': '',
+    ..._ncblPlaybackTail(ctx, song, source, fee: 1),
   };
 }
 
+/// 对齐 ncbl.ts buildPld——构造 PLD（播放完成）上报记录数据。
+///
+/// 键序同 [nmBuildPlv]，不要重排。
 Map<String, dynamic> nmBuildPld(
   NcblContext ctx,
   Map<String, dynamic> song,
@@ -334,33 +356,20 @@ Map<String, dynamic> nmBuildPld(
       '[F:26][s][69][_ai]',
       '[F:26][s][63][_ai]',
     ],
-    'vipType': ctx.auth['vipType'],
-    'fee': 8,
-    'file': 4,
-    'rightSource': 0,
-    'sourceId': source['id'],
-    'sourcetype': source['type'],
-    'end': 'interrupt',
-    'libra_abt': '',
-    'channel': ctx.app['channel'],
-    'curStartChannel': '',
+    ..._ncblPlaybackTail(ctx, song, source, fee: 8, end: true),
   };
 }
 
 // ── Cookie 解析与上下文提取 ────────────────────────────
 
+/// 解析调用方传入的 cookie（字符串或已解析对象）。
+///
+/// 字符串走 [nmCookieToJson]（与请求层同一套解析），额外的空键过滤只为保持
+/// 历史行为：`" =x"` 这类畸形片段在原实现里会被丢弃。
 Map<String, String> nmNcblParseCookie(Object? cookie) {
   if (cookie is Map) return cookie.map((k, v) => MapEntry('$k', '$v'));
   if (cookie is! String) return {};
-  final obj = <String, String>{};
-  for (final part in cookie.split(';')) {
-    final idx = part.indexOf('=');
-    if (idx <= 0) continue;
-    final key = part.substring(0, idx).trim();
-    final val = part.substring(idx + 1).trim();
-    if (key.isNotEmpty) obj[key] = val;
-  }
-  return obj;
+  return nmCookieToJson(cookie)..removeWhere((k, _) => k.isEmpty);
 }
 
 String _randomHexId() {
@@ -439,45 +448,38 @@ NcblContext nmNcblExtractContext(Map<String, String> c) {
   );
 }
 
-String nmNcblBuildCookieStr(NcblContext ctx) => [
-  'JSESSIONID-WYYY=${ctx.auth['sessionId']}',
-  'MUSIC_U=${ctx.auth['token']}',
-  'NMTID=${ctx.device['ti']}',
-  'WEVNSM=${ctx.app['nsm']}',
-  'WNMCID=${ctx.app['cid']}',
-  '__csrf=${ctx.device['csrf']}',
-  '__remember_me=true',
-  '_iuqxldmzr_=33',
-  '_ntes_nnid=${ctx.device['nnid']}',
-  '_ntes_nuid=${ctx.device['nuid']}',
-  'appver=${ctx.app['version']}.${ctx.app['versionCode']}',
-  'channel=${ctx.app['channel']}',
-  'clientSign=${ctx.device['sign']}',
-  'deviceId=${ctx.device['id']}',
-  'mode=${ctx.device['model']}',
-  'ntes_kaola_ad=1',
-  'os=${ctx.device['systemType']}',
-  'osver=${ctx.device['systemVersion']}',
-].join('; ');
+/// NCBL 上报的 cookie 字段表（顺序即线上顺序，不要调整）。
+///
+/// cookie 串与 meta JSON 是同一组字段的两种写法：meta 只比 cookie 串少一个
+/// `__remember_me`。这里保留原始值类型——cookie 串按插值写出、meta 交给
+/// jsonEncode，二者都与历史实现逐字节一致。
+List<(String, Object?)> _ncblCookieFields(NcblContext ctx) => [
+  ('JSESSIONID-WYYY', ctx.auth['sessionId']),
+  ('MUSIC_U', ctx.auth['token']),
+  ('NMTID', ctx.device['ti']),
+  ('WEVNSM', ctx.app['nsm']),
+  ('WNMCID', ctx.app['cid']),
+  ('__csrf', ctx.device['csrf']),
+  ('__remember_me', 'true'),
+  ('_iuqxldmzr_', '33'),
+  ('_ntes_nnid', ctx.device['nnid']),
+  ('_ntes_nuid', ctx.device['nuid']),
+  ('appver', '${ctx.app['version']}.${ctx.app['versionCode']}'),
+  ('channel', ctx.app['channel']),
+  ('clientSign', ctx.device['sign']),
+  ('deviceId', ctx.device['id']),
+  ('mode', ctx.device['model']),
+  ('ntes_kaola_ad', '1'),
+  ('os', ctx.device['systemType']),
+  ('osver', ctx.device['systemVersion']),
+];
+
+String nmNcblBuildCookieStr(NcblContext ctx) =>
+    nmCookiePairsToString(_ncblCookieFields(ctx));
 
 String nmNcblBuildMetaJson(NcblContext ctx) => jsonEncode({
-  'JSESSIONID-WYYY': ctx.auth['sessionId'],
-  'MUSIC_U': ctx.auth['token'],
-  'NMTID': ctx.device['ti'],
-  'WEVNSM': ctx.app['nsm'],
-  'WNMCID': ctx.app['cid'],
-  '__csrf': ctx.device['csrf'],
-  '_iuqxldmzr_': '33',
-  '_ntes_nnid': ctx.device['nnid'],
-  '_ntes_nuid': ctx.device['nuid'],
-  'appver': '${ctx.app['version']}.${ctx.app['versionCode']}',
-  'channel': ctx.app['channel'],
-  'clientSign': ctx.device['sign'],
-  'deviceId': ctx.device['id'],
-  'mode': ctx.device['model'],
-  'ntes_kaola_ad': '1',
-  'os': ctx.device['systemType'],
-  'osver': ctx.device['systemVersion'],
+  for (final (key, value) in _ncblCookieFields(ctx))
+    if (key != '__remember_me') key: value,
 });
 
 /// 上传（对齐 doUpload）

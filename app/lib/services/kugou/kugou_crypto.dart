@@ -18,6 +18,8 @@ import 'dart:typed_data';
 import 'package:crypto/crypto.dart' as crypto;
 import 'package:pointycastle/export.dart';
 
+import '../../utils/der_rsa.dart';
+
 /// android 签名盐值（signatureAndroidParams 标准版）
 const kgSignSalt = 'OIlwieks28dk2k092lksi2UIkp';
 
@@ -239,99 +241,31 @@ String kgAesDecryptHex256(String cipherHex, String tempKey) {
   return utf8.decode(cipher.process(bytes));
 }
 
-// ─── RSA-PKCS1v1.5（rsaEncrypt2） ──────────────────────────────────────
-
-/// 简易 DER 游标（SPKI/RSAPublicKey 结构足够用）
-class _Der {
-  _Der(this._d);
-
-  final List<int> _d;
-  int _p = 0;
-
-  /// 读一个 TLV，返回 (tag, content)
-  (int, Uint8List) read() {
-    final tag = _d[_p++];
-    var len = _d[_p++];
-    if (len & 0x80 != 0) {
-      final n = len & 0x7f;
-      len = 0;
-      for (var k = 0; k < n; k++) {
-        len = (len << 8) | _d[_p++];
-      }
-    }
-    final content = Uint8List.fromList(_d.sublist(_p, _p + len));
-    _p += len;
-    return (tag, content);
-  }
-}
-
-BigInt _bytesToBigInt(List<int> bytes) {
-  var result = BigInt.zero;
-  for (final b in bytes) {
-    result = (result << 8) | BigInt.from(b);
-  }
-  return result;
-}
-
-(BigInt, BigInt)? _kgRsaKey;
-String? _kgRsaKeyPem;
-
-/// 从 SPKI PEM 提取 RSA 模数 n 与指数 e
-(BigInt, BigInt) _parseKgPublicKey(String pem) {
-  if (_kgRsaKey != null && _kgRsaKeyPem == pem) return _kgRsaKey!;
-  final b64 = pem.replaceAll(
-    RegExp(r'-----BEGIN PUBLIC KEY-----|-----END PUBLIC KEY-----|\s'),
-    '',
-  );
-  final der = _Der(base64.decode(b64));
-  final (_, outer) = der.read(); // SEQUENCE（整包）
-  final seq = _Der(outer);
-  seq.read(); // SEQUENCE（算法 OID + NULL）
-  final (_, bitStr) = seq.read(); // BIT STRING
-  final bits = _Der(bitStr.sublist(1)); // 跳过未使用位字节（0x00）
-  final (_, inner) = bits.read(); // SEQUENCE（RSAPublicKey）
-  final iseq = _Der(inner);
-  final (_, nBytes) = iseq.read(); // INTEGER n
-  final (_, eBytes) = iseq.read(); // INTEGER e
-  final key = (_bytesToBigInt(nBytes), _bytesToBigInt(eBytes));
-  _kgRsaKey = key;
-  _kgRsaKeyPem = pem;
-  return key;
-}
+// ─── RSA（PKCS#1 v1.5 / 裸加密 / OAEP） ─────────────────────────────
+// 解析与填充前移到 lib/utils/der_rsa.dart（与 apis/kugou 共用）。
 
 /// RSA-PKCS1v1.5 加密 → 小写 hex。对齐 rsaEncrypt2（node-forge 默认 padding）。
 /// [pem] 可传 lite 公钥。
-String kgRsaPkcs1EncryptHex(String jsonStr, {String pem = kgPublicKeyPem}) {
-  final (n, e) = _parseKgPublicKey(pem);
-  final enc = PKCS1Encoding(RSAEngine());
-  enc.init(true, PublicKeyParameter<RSAPublicKey>(RSAPublicKey(n, e)));
-  final out = enc.process(utf8.encode(jsonStr));
-  return out.map((b) => b.toRadixString(16).padLeft(2, '0')).join();
-}
+String kgRsaPkcs1EncryptHex(String jsonStr, {String pem = kgPublicKeyPem}) =>
+    rsaPkcs1EncryptHex(jsonStr, rsaPublicKeyFromPem(pem));
 
 /// raw RSA 加密（零填充）→ 大写 hex。对齐 cryptoRSAEncrypt + rsaRawEncrypt
 /// （user_detail/get_my_info 用）：数据左对齐补 0 到模长 128 字节，modPow，
 /// hex padStart 256。与 [kgRsaPkcs1EncryptHex]（PKCS1）不同，勿混用。
-String kgRsaRawEncryptHex(String jsonStr, {String pem = kgLitePublicKeyPem}) {
-  final (n, e) = _parseKgPublicKey(pem);
-  final data = utf8.encode(jsonStr);
-  final padded = Uint8List(128);
-  padded.setAll(0, data);
-  final enc = RSAEngine();
-  enc.init(true, PublicKeyParameter<RSAPublicKey>(RSAPublicKey(n, e)));
-  final out = enc.process(padded);
-  return out
-      .map((b) => b.toRadixString(16).padLeft(2, '0'))
-      .join()
-      .toUpperCase();
-}
+String kgRsaRawEncryptHex(String jsonStr, {String pem = kgLitePublicKeyPem}) =>
+    rsaRawEncryptHex(
+      jsonStr,
+      rsaPublicKeyFromPem(pem),
+      align: RsaRawAlign.high,
+      upper: true,
+    );
 
 /// RSA-OAEP-SHA256 加密 → base64。对齐 node-forge
 /// `publicKey.encrypt(data, 'RSA-OAEP', {md: sha256, mgf1: sha256})`。
 ///
 /// 仅用于 SSA `sid`：加密一次性 AES key（16 字节 ASCII）。
 String kgRsaOaepSha256Base64(List<int> data, {String pem = kgSsaPublicKeyPem}) {
-  final (n, e) = _parseKgPublicKey(pem);
+  final (n, e) = rsaPublicKeyFromPem(pem);
   final cipher = OAEPEncoding.withSHA256(RSAEngine());
   cipher.init(true, PublicKeyParameter<RSAPublicKey>(RSAPublicKey(n, e)));
   return base64.encode(cipher.process(Uint8List.fromList(data)));

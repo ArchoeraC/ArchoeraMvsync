@@ -22,17 +22,25 @@ import 'dart:math';
 import '../core/config.dart';
 import '../core/device.dart';
 import '../core/pacing.dart';
+import '../core/params.dart';
 import '../core/request.dart';
 import '../core/sign.dart';
+import '../core/song_map.dart';
 import '../core/types.dart';
+
+/// 搜索响应带封面（`album.mid`/`pmid`），且 `size_hires` 优先于 `size_new`；
+/// 封面字段保持重构前「排在音质字段之后」的键顺序。
+const _songConfig = QmSongMapConfig(
+  albumNameKeys: ['name', 'title'],
+  withCover: true,
+  preferSizeHires: true,
+  coverFieldsLast: true,
+);
 
 String _secureUrl(String? url) => qmNormalizeCover(url);
 
 String _stripHighlight(String? text) =>
     (text ?? '').replaceAll(RegExp(r'</?em>'), '');
-
-int _numOf(dynamic v) =>
-    v is num ? v.toInt() : (v != null ? int.tryParse('$v') ?? 0 : 0);
 
 /// 桌面 comm：`ct=19` 取全量音质。
 ///
@@ -138,8 +146,8 @@ Future<Map<String, dynamic>> _desktopSearch(
       );
       final node = data['music.search.SearchCgiService'];
       final nodeMap = node is Map ? node : const <String, dynamic>{};
-      final outer = _numOf(data['code']);
-      final inner = _numOf(nodeMap['code']);
+      final outer = qmNumOf(data['code']);
+      final inner = qmNumOf(nodeMap['code']);
       if (outer == 0 && inner == 0) {
         final nodeData = nodeMap['data'];
         final dataMap = nodeData is Map
@@ -199,58 +207,6 @@ List<Map<String, dynamic>> _listOf(Object? node) {
       .toList();
 }
 
-Map<String, dynamic> _mapSong(Map song) {
-  final singer = song['singer'] as List?;
-  final album = song['album'];
-  final file = song['file'];
-  final albumMap = album is Map ? album : const <String, dynamic>{};
-  final fileMap = file is Map ? file : const <String, dynamic>{};
-  final pay = song['pay'];
-  final payMap = pay is Map ? pay : const <String, dynamic>{};
-  final payPlay = (payMap['pay_play'] as num?)?.toInt() ?? 0;
-  final priceAlbum = (payMap['price_album'] as num?)?.toInt() ?? 0;
-  final payMonth = (payMap['pay_month'] as num?)?.toInt() ?? 0;
-  final albumMid = albumMap['mid'] ?? '';
-  final albumPmid = albumMap['pmid'] ?? '';
-  final pictureMid = albumMid.isNotEmpty ? albumMid : albumPmid;
-  final sizeNew = fileMap['size_new'];
-  final sizeHires = _numOf(fileMap['size_hires']);
-  final sizeHiRes = sizeHires > 0
-      ? sizeHires
-      : (sizeNew is List && sizeNew.isNotEmpty ? _numOf(sizeNew.first) : 0);
-
-  final artists = singer ?? const [];
-  return <String, dynamic>{
-    'id': '${song['id'] ?? ''}',
-    'mid': song['mid'] ?? '',
-    'name': song['title'] ?? '',
-    'artist': qmFormatSingerName(singer),
-    'artists': artists,
-    'album': albumMap['name'] ?? albumMap['title'] ?? '',
-    'albumMid': albumMid,
-    'duration': ((song['interval'] as num?) ?? 0) * 1000,
-    'mediaMid': fileMap['media_mid'] ?? '',
-    'pay': {
-      'payalbum': payMonth == 0 && priceAlbum > 0 ? 1 : 0,
-      'payplay': payPlay,
-    },
-    'size128': _numOf(fileMap['size_128mp3']),
-    'size320': _numOf(fileMap['size_320mp3']),
-    'sizeApe': _numOf(fileMap['size_ape']),
-    'sizeFlac': _numOf(fileMap['size_flac']),
-    'sizeOgg': _numOf(fileMap['size_192ogg']),
-    'sizeHiRes': sizeHiRes,
-    'hiResSampleRate': _numOf(fileMap['hires_sample']),
-    'hiResBitDepth': _numOf(fileMap['hires_bitdepth']),
-    'cover': pictureMid.isEmpty
-        ? ''
-        : 'https://y.gtimg.cn/music/photo_new/T002R300x300M000$pictureMid.jpg',
-    'coverOriginal': pictureMid.isEmpty
-        ? ''
-        : 'https://y.gtimg.cn/music/photo_new/T002R800x800M000$pictureMid.jpg',
-  };
-}
-
 Map<String, dynamic> _mapAlbum(Map album) {
   final singerList = album['singer_list'] as List?;
   return <String, dynamic>{
@@ -259,7 +215,7 @@ Map<String, dynamic> _mapAlbum(Map album) {
     'cover': _secureUrl(album['albumPic']?.toString()),
     'artist': album['singerName'] ?? qmFormatSingerName(singerList),
     'artistMid': album['singerMID'] ?? '',
-    'trackCount': _numOf(album['song_count']),
+    'trackCount': qmNumOf(album['song_count']),
   };
 }
 
@@ -267,8 +223,8 @@ Map<String, dynamic> _mapArtist(Map artist) => <String, dynamic>{
   'id': artist['singerMID'] ?? '${artist['singerID'] ?? ''}',
   'name': _stripHighlight(artist['singerName']?.toString()),
   'cover': _secureUrl(artist['singerPic']?.toString()),
-  'albumCount': _numOf(artist['albumNum']),
-  'songCount': _numOf(artist['songNum']),
+  'albumCount': qmNumOf(artist['albumNum']),
+  'songCount': qmNumOf(artist['songNum']),
 };
 
 Map<String, dynamic> _mapPlaylist(Map playlist) {
@@ -279,17 +235,17 @@ Map<String, dynamic> _mapPlaylist(Map playlist) {
     'name': _stripHighlight(playlist['dissname']?.toString()),
     'cover': _secureUrl(playlist['imgurl']?.toString()),
     'creator': creatorMap['name'] ?? '',
-    'trackCount': _numOf(playlist['song_count']),
-    'playCount': _numOf(playlist['listennum']),
+    'trackCount': qmNumOf(playlist['song_count']),
+    'playCount': qmNumOf(playlist['listennum']),
   };
 }
 
 /// 类型码（桌面协议）：0 单曲 / 1 歌手 / 2 专辑 / 3 歌单。
 QmModule qmSearch = (params) async {
   final keywords = params['keywords'] as String?;
-  final page = (params['page'] as num?)?.toInt() ?? 1;
-  final limit = (params['limit'] as num?)?.toInt() ?? 30;
-  final type = (params['type'] as num?)?.toInt() ?? 0;
+  final page = params.number('page', 1);
+  final limit = params.number('limit', 30);
+  final type = params.number('type');
 
   if (keywords == null || keywords.isEmpty) {
     return {'code': 400, 'total': 0, 'message': 'keywords required'};
@@ -300,14 +256,16 @@ QmModule qmSearch = (params) async {
   final metaMap = meta is Map ? meta : const <String, dynamic>{};
   final body = data['body'];
   final bodyMap = body is Map ? body : const <String, dynamic>{};
-  final total = _numOf(metaMap['sum'] ?? metaMap['estimate_sum']);
+  final total = qmNumOf(metaMap['sum'] ?? metaMap['estimate_sum']);
 
   switch (type) {
     case 0:
       return {
         'code': 200,
         'total': total,
-        'songs': _listOf(bodyMap['song']).map(_mapSong).toList(),
+        'songs': _listOf(bodyMap['song'])
+            .map((song) => qmMapSong(song, config: _songConfig))
+            .toList(),
       };
     case 1:
       return {

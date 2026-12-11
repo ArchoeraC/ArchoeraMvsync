@@ -32,18 +32,17 @@ extension _HistoryPageActions on _HistoryPageState {
     if (_resolving) return;
     _setResolving(true);
     try {
-      final String? url = await sourcePlatform(track.source)
-          .resolvePlayUrl(ref, track, quality: 'hq');
+      final result = await resolveTrackPlay(context, ref, track);
       if (!mounted) return;
-      if (url == null || url.isEmpty) {
-        _toast(context.l10n.trackListNoPlayableSource);
-        return;
+      switch (result) {
+        case TrackPlayNoSource():
+          _toast(context.l10n.trackListNoPlayableSource);
+        case TrackPlayFailed(:final error):
+          _toast(context.l10n.trackListPlaySourceFailed(msg: '$error'));
+        case TrackPlayReady():
+        case TrackPlayCancelled():
+          break;
       }
-      await ref
-          .read(playbackProvider.notifier)
-          .playNow(track, resolvedUrl: url);
-    } catch (e) {
-      if (mounted) _toast(context.l10n.trackListPlaySourceFailed(msg: '$e'));
     } finally {
       if (mounted) _setResolving(false);
     }
@@ -84,12 +83,12 @@ extension _HistoryPageActions on _HistoryPageState {
 
   /// 行右键菜单（通用在线曲目菜单 + 页内「从历史移除」）。
   void _onRowMenu(Track track, Offset global) {
-    showTrackContextMenu(
+    showTrackMenu(
       context,
       ref: ref,
       track: track,
       position: global,
-      onPlay: () => _playTrack(track),
+      onPlay: _playTrack,
       extra: [
         SContextMenuItem(
           label: context.l10n.pageHistoryRemove,

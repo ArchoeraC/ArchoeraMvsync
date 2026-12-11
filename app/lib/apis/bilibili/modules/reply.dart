@@ -11,6 +11,7 @@
 /// 发表 / 回复 / 点赞 / 删除见 `reply_write.dart`（需登录态 + CSRF）。
 library;
 
+import '../core/parse.dart';
 import '../core/request.dart';
 import '../core/types.dart';
 
@@ -22,10 +23,7 @@ Future<BilibiliCommentPage> bilibiliVideoComments(
 }) async {
   final oid = int.tryParse(aid);
   if (oid == null || oid <= 0 || next < 0) {
-    throw const BilibiliApiException(
-      'Invalid Bilibili comment target.',
-      kind: BilibiliErrorKind.invalidRequest,
-    );
+    throw bilibiliInvalidRequest('Invalid Bilibili comment target.');
   }
   final root = await request.getJson(
     '/x/v2/reply/wbi/main',
@@ -43,31 +41,21 @@ Future<BilibiliCommentPage> bilibiliVideoComments(
 
   final items = <BilibiliComment>[];
   final seen = <String>{};
-  void appendRows(Object? raw) {
-    if (raw is! List) return;
-    for (final entry in raw) {
-      if (entry is! Map) continue;
-      final comment = _parseComment(Map<String, dynamic>.from(entry));
-      if (comment == null) continue;
-      if (seen.add(comment.id)) items.add(comment);
-    }
-  }
-
   // 置顶评论只在第一页返回，先展示。
-  appendRows(data['top_replies']);
-  appendRows(data['replies']);
+  items.addAll(_parseComments(data['top_replies'], seen: seen));
+  items.addAll(_parseComments(data['replies'], seen: seen));
 
   final cursor = data['cursor'];
   final total =
-      _asInt(cursor is Map ? cursor['all_count'] : null) ?? items.length;
+      bilibiliInt(cursor is Map ? cursor['all_count'] : null) ?? items.length;
   int? nextCursor;
   if (cursor is Map && cursor['is_end'] != true) {
-    final value = _asInt(cursor['next']);
+    final value = bilibiliInt(cursor['next']);
     if (value != null && value > 0 && value != next) nextCursor = value;
   }
   return BilibiliCommentPage(
     list: items,
-    total: total < items.length ? items.length : total,
+    total: bilibiliTotalAtLeast(total, items.length),
     next: nextCursor,
   );
 }
@@ -86,10 +74,7 @@ Future<BilibiliReplyPage> bilibiliReplyReplies(
   final oid = int.tryParse(aid);
   final rootId = int.tryParse(root);
   if (oid == null || oid <= 0 || rootId == null || rootId <= 0 || page < 1) {
-    throw const BilibiliApiException(
-      'Invalid Bilibili reply target.',
-      kind: BilibiliErrorKind.invalidRequest,
-    );
+    throw bilibiliInvalidRequest('Invalid Bilibili reply target.');
   }
   final size = pageSize.clamp(1, 49);
   final data = bilibiliData(
@@ -105,30 +90,33 @@ Future<BilibiliReplyPage> bilibiliReplyReplies(
     ),
   );
 
-  final items = <BilibiliComment>[];
-  final seen = <String>{};
-  final rawReplies = data['replies'];
-  if (rawReplies is List) {
-    for (final entry in rawReplies) {
-      if (entry is! Map) continue;
-      final comment = _parseComment(Map<String, dynamic>.from(entry));
-      if (comment == null) continue;
-      if (seen.add(comment.id)) items.add(comment);
-    }
-  }
+  final items = _parseComments(data['replies'], seen: <String>{});
 
   final pageInfo = data['page'];
   final total =
-      _asInt(pageInfo is Map ? pageInfo['count'] : null) ?? items.length;
-  final num = _asInt(pageInfo is Map ? pageInfo['num'] : null) ?? page;
-  final pageLen = _asInt(pageInfo is Map ? pageInfo['size'] : null) ?? size;
+      bilibiliInt(pageInfo is Map ? pageInfo['count'] : null) ?? items.length;
+  final num = bilibiliInt(pageInfo is Map ? pageInfo['num'] : null) ?? page;
+  final pageLen =
+      bilibiliInt(pageInfo is Map ? pageInfo['size'] : null) ?? size;
   final hasMore = items.isNotEmpty && num * pageLen < total;
   return BilibiliReplyPage(
     list: items,
-    total: total < items.length ? items.length : total,
+    total: bilibiliTotalAtLeast(total, items.length),
     page: num,
     hasMore: hasMore,
   );
+}
+
+/// 评论行数组 → 评论列表；[seen] 非空时按 id 去重（保留首次出现）。
+List<BilibiliComment> _parseComments(Object? raw, {Set<String>? seen}) {
+  final comments = <BilibiliComment>[];
+  for (final row in bilibiliRows(raw)) {
+    final comment = _parseComment(row);
+    if (comment == null) continue;
+    if (seen != null && !seen.add(comment.id)) continue;
+    comments.add(comment);
+  }
+  return comments;
 }
 
 BilibiliComment? _parseComment(Map<String, dynamic> row) {
@@ -136,11 +124,11 @@ BilibiliComment? _parseComment(Map<String, dynamic> row) {
   if (id.isEmpty) return null;
 
   final member = row['member'];
-  final userName = member is Map ? _cleanText(member['uname']) : '';
+  final userName = member is Map ? bilibiliPlainText(member['uname']) : '';
   if (userName.isEmpty) return null;
 
   final content = row['content'];
-  final text = content is Map ? _cleanText(content['message']) : '';
+  final text = content is Map ? bilibiliPlainText(content['message']) : '';
   if (text.isEmpty) return null;
   final emotes = content is Map
       ? _parseEmotes(content)
@@ -150,22 +138,12 @@ BilibiliComment? _parseComment(Map<String, dynamic> row) {
       : const <BilibiliCommentImage>[];
 
   final control = row['reply_control'];
-  final rawLocation = control is Map ? _cleanText(control['location']) : '';
+  final rawLocation = control is Map
+      ? bilibiliPlainText(control['location'])
+      : '';
   final location = rawLocation.replaceFirst(RegExp(r'^IP属地[：:]\s*'), '');
-  final ctime = _asInt(row['ctime']);
-  final mid = member is Map ? _asInt(member['mid']) : null;
-  final root = _asInt(row['root']);
-  final parent = _asInt(row['parent']);
-
-  final replies = <BilibiliComment>[];
-  final rawReplies = row['replies'];
-  if (rawReplies is List) {
-    for (final entry in rawReplies) {
-      if (entry is! Map) continue;
-      final reply = _parseComment(Map<String, dynamic>.from(entry));
-      if (reply != null) replies.add(reply);
-    }
-  }
+  final ctime = bilibiliInt(row['ctime']);
+  final replies = _parseComments(row['replies']);
 
   return BilibiliComment(
     id: id,
@@ -174,14 +152,17 @@ BilibiliComment? _parseComment(Map<String, dynamic> row) {
     text: text,
     location: location.isEmpty ? null : location,
     timeMs: ctime == null || ctime <= 0 ? null : ctime * 1000,
-    likedCount: _asInt(row['like']) ?? 0,
-    replyTotal: _asInt(row['rcount']) ?? _asInt(row['count']) ?? replies.length,
+    likedCount: bilibiliInt(row['like']) ?? 0,
+    replyTotal:
+        bilibiliInt(row['rcount']) ??
+        bilibiliInt(row['count']) ??
+        replies.length,
     replies: replies,
-    userId: mid == null || mid <= 0 ? null : '$mid',
-    liked: _asInt(row['action']) == 1,
-    rootId: root == null || root <= 0 ? null : '$root',
-    parentId: parent == null || parent <= 0 ? null : '$parent',
-    level: _asInt(
+    userId: bilibiliIdText(member is Map ? member['mid'] : null),
+    liked: bilibiliInt(row['action']) == 1,
+    rootId: bilibiliIdText(row['root']),
+    parentId: bilibiliIdText(row['parent']),
+    level: bilibiliInt(
       member is Map && member['level_info'] is Map
           ? (member['level_info'] as Map)['current_level']
           : null,
@@ -219,33 +200,10 @@ List<BilibiliCommentImage> _parseImages(Map<dynamic, dynamic> content) {
     images.add(
       BilibiliCommentImage(
         url: url,
-        width: _asInt(entry['img_width']) ?? 0,
-        height: _asInt(entry['img_height']) ?? 0,
+        width: bilibiliInt(entry['img_width']) ?? 0,
+        height: bilibiliInt(entry['img_height']) ?? 0,
       ),
     );
   }
   return images;
-}
-
-/// 实体解码 + 去首尾空白。
-///
-/// B 站评论正文是纯文本（表情靠 `content.emote` 占位符），所以**不剥 HTML 标签**：
-/// 以前用 `<[^>]*>` 全剥会把正文里合法的 `<3`、`<>` 之类文本吃掉。
-String _cleanText(Object? raw) {
-  var text = raw?.toString() ?? '';
-  text = text
-      .replaceAll('&quot;', '"')
-      .replaceAll('&#39;', "'")
-      .replaceAll('&apos;', "'")
-      .replaceAll('&lt;', '<')
-      .replaceAll('&gt;', '>')
-      .replaceAll('&nbsp;', ' ')
-      .replaceAll('&amp;', '&');
-  return text.trim();
-}
-
-int? _asInt(Object? value) {
-  if (value is num) return value.toInt();
-  if (value is String) return int.tryParse(value);
-  return null;
 }

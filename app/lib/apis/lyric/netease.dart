@@ -21,6 +21,7 @@ import '../runtime.dart';
 import 'fingerprint.dart';
 import 'format.dart';
 import 'match.dart';
+import 'parse_common.dart';
 import 'ttml.dart';
 import 'types.dart';
 
@@ -160,51 +161,44 @@ String? _normalizeNeteaseYrc(String? yrc) {
 Future<LyricMatchResult?> nmGetLyricByPlatformId(
   String id, {
   bool preferRich = true,
-}) async {
-  final cachePlatform = lyricCachePlatform('netease', preferRich: preferRich);
+}) {
   // 立刻预热 TTML 抓取
   prefetchTTML('netease', [id], path: 'ncm-lyrics');
-  // 缓存命中直接返回
-  final cached = getRuntime().lyricCache.get(cachePlatform, id);
-  if (cached != null) return LyricMatchResult.fromJson(cached);
-
-  try {
-    final res = await nmCallNetease('lyric_new', {'id': id});
-    if (res.status != 200 || res.body['code'] != 200) return null;
-    // 主歌词：逐字 YRC vs 标准 LRC（按用户格式顺序）
-    final main = pickLyricFormat([
-      LyricFormatCandidate(
-        content: _normalizeNeteaseYrc(_lyricText(res.body['yrc'])),
-        format: 'yrc',
-        wordByWord: true,
-      ),
-      LyricFormatCandidate(content: _lyricText(res.body['lrc']), format: 'lrc'),
-    ], preferRich: preferRich);
-    if (main == null) return null;
-    // 翻译 / 罗马音
-    final trans = _pickSub(
-      _lyricText(res.body['ytlrc']),
-      _lyricText(res.body['tlyric']),
-    );
-    final roma = _pickSub(
-      _lyricText(res.body['yromalrc']),
-      _lyricText(res.body['romalrc']),
-    );
-    final result = LyricMatchResult(
-      platform: 'netease',
-      format: main.format,
-      content: main.content,
-      translation: trans?.content,
-      translationFormat: trans?.format,
-      romaji: roma?.content,
-      romajiFormat: roma?.format,
-    );
-    getRuntime().lyricCache.set(cachePlatform, id, result.toJson());
-    return result;
-  } catch (err) {
-    coreLog.warn('[lyric:netease] getByPlatformId($id) failed: $err');
-    return null;
-  }
+  return fetchLyricOnce(
+    platform: 'netease',
+    id: id,
+    preferRich: preferRich,
+    logScope: '[lyric:netease] getByPlatformId($id)',
+    request: (_) async {
+      final res = await nmCallNetease('lyric_new', {'id': id});
+      if (res.status != 200 || res.body['code'] != 200) return null;
+      // 翻译 / 罗马音
+      final trans = _pickSub(
+        _lyricText(res.body['ytlrc']),
+        _lyricText(res.body['tlyric']),
+      );
+      final roma = _pickSub(
+        _lyricText(res.body['yromalrc']),
+        _lyricText(res.body['romalrc']),
+      );
+      return (
+        // 主歌词：逐字 YRC vs 标准 LRC（按用户格式顺序）
+        rich: LyricFormatCandidate(
+          content: _normalizeNeteaseYrc(_lyricText(res.body['yrc'])),
+          format: 'yrc',
+          wordByWord: true,
+        ),
+        plain: LyricFormatCandidate(
+          content: _lyricText(res.body['lrc']),
+          format: 'lrc',
+        ),
+        translation: trans?.content,
+        romaji: roma?.content,
+        romajiFormat: roma?.format,
+        extra: null,
+      );
+    },
+  );
 }
 
 /// 按 Track 元数据模糊搜索：search → 挑最佳 → 单次请求歌词
@@ -217,43 +211,30 @@ Future<LyricMatchResult?> nmGetLyricByQuery(
     track: track,
     idOf: (extra) => extra['id'] ?? '',
     byId: (id, _) => nmGetLyricByPlatformId(id, preferRich: preferRich),
-    search: (keyword) async {
-      final candidates = <LyricCandidate<Map<String, String>>>[];
-      try {
+    search: (keyword) => searchLyricCandidates(
+      platform: 'netease',
+      keyword: keyword,
+      songsRequest: () async {
         final res = await nmCallNetease('search', {
           'keywords': keyword,
           'type': 1,
           'limit': 20,
         });
-        if (res.status != 200) return candidates;
+        if (res.status != 200) return null;
         final result = res.body['result'];
-        final songs = result is Map
-            ? (result['songs'] as List? ?? const [])
-            : const [];
-        for (final item in songs) {
-          final song = (item as Map).cast<String, dynamic>();
-          final artists = (song['artists'] as List? ?? const [])
-              .whereType<Map<String, dynamic>>()
-              .map((a) => a['name']?.toString() ?? '');
-          final album = song['album'];
-          candidates.add(
-            LyricCandidate<Map<String, String>>(
-              name: song['name']?.toString() ?? '',
-              artist: artists.join(' / '),
-              album: album is Map ? album['name']?.toString() : null,
-              duration: (song['duration'] as num?)?.toInt(),
-              extra: {'id': '${song['id']}'},
-            ),
-          );
-        }
-      } catch (err) {
-        coreLog.warn('[lyric:netease] search("$keyword") failed: $err');
-      }
-      return candidates;
-    },
-    logMatch: (keyword, hits, best) => coreLog.info(
-      '[lyric:netease] fuzzy "$keyword" → $hits hits, best=${best ?? 'none'}',
+        return result is Map ? result['songs'] : const [];
+      },
+      artistOf: (song) => (song['artists'] as List? ?? const [])
+          .whereType<Map<String, dynamic>>()
+          .map((a) => a['name']?.toString() ?? '')
+          .join(' / '),
+      albumOf: (song) {
+        final album = song['album'];
+        return album is Map ? album['name']?.toString() : null;
+      },
+      extraOf: (song) => {'id': '${song['id']}'},
     ),
+    logMatch: lyricMatchLogger('netease'),
   );
 }
 

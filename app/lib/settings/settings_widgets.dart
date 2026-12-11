@@ -12,5 +12,8 @@ import '../widgets/common/toast.dart';
 import '../widgets/player/s_controls.dart';
 import 'settings_anchors.dart';
 
+import 'package:archoera_mvsync/eta/icon/eta_icons.dart';
+
 part 'settings/settings_widgets_tiles.dart';
 part 'settings/settings_widgets_fields.dart';
+part 'settings/settings_widgets_builders.dart';

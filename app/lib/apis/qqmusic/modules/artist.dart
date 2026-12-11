@@ -5,56 +5,19 @@
 /// QM 歌手详情、热门歌曲与专辑（对齐 artist.ts）。
 library;
 
-import '../core/config.dart';
+import '../core/params.dart';
 import '../core/request.dart';
+import '../core/song_map.dart';
 import '../core/types.dart';
 
-Map<String, dynamic> _mapSong(Map song) {
-  final singer = song['singer'] as List?;
-  final album = song['album'];
-  final file = song['file'];
-  final albumMap = album is Map ? album : const <String, dynamic>{};
-  final fileMap = file is Map ? file : const <String, dynamic>{};
-  final pay = song['pay'];
-  final payMap = pay is Map ? pay : const <String, dynamic>{};
-  final priceAlbum = (payMap['price_album'] as num?)?.toInt() ?? 0;
-  final payMonth = (payMap['pay_month'] as num?)?.toInt() ?? 0;
-  return <String, dynamic>{
-    'id': '${song['id'] ?? ''}',
-    'mid': song['mid'] ?? '',
-    'name': song['title'] ?? song['name'] ?? '',
-    'artist': qmFormatSingerName(singer),
-    'artists': singer ?? const [],
-    'album': albumMap['name'] ?? '',
-    'albumMid': albumMap['mid'] ?? '',
-    'duration': ((song['interval'] as num?) ?? 0) * 1000,
-    'mediaMid': fileMap['media_mid'] ?? '',
-    'pay': {
-      'payalbum': payMonth == 0 && priceAlbum > 0 ? 1 : 0,
-      'payplay': (payMap['pay_play'] as num?)?.toInt() ?? 0,
-    },
-    'size128': _numOf(fileMap['size_128mp3']),
-    'size320': _numOf(fileMap['size_320mp3']),
-    'sizeApe': _numOf(fileMap['size_ape']),
-    'sizeFlac': _numOf(fileMap['size_flac']),
-    'sizeOgg': _numOf(fileMap['size_192ogg']),
-    'sizeHiRes': _firstOf(fileMap['size_new']),
-    'hiResSampleRate': _numOf(fileMap['hires_sample']),
-    'hiResBitDepth': _numOf(fileMap['hires_bitdepth']),
-  };
-}
-
-int _numOf(dynamic v) =>
-    v is num ? v.toInt() : (v != null ? int.tryParse('$v') ?? 0 : 0);
-
-int _firstOf(dynamic list) =>
-    list is List && list.isNotEmpty ? _numOf(list.first) : 0;
+/// 歌手 `songInfo` 可能只有 `name`（无 `title`），补一层兜底。
+const _songConfig = QmSongMapConfig(nameKeys: ['title', 'name']);
 
 QmModule qmArtist = (params) async {
-  final mid = '${params['mid'] ?? ''}';
-  if (mid.isEmpty) return {'code': 400, 'message': 'mid required'};
-  final offset = (params['offset'] as num?)?.toInt() ?? 0;
-  final limit = (params['limit'] as num?)?.toInt() ?? 50;
+  final mid = params.text('mid');
+  if (mid.isEmpty) return qmMissingParam('mid required');
+  final offset = params.number('offset');
+  final limit = params.number('limit', 50);
   final includeAlbums = params['includeAlbums'] != false;
 
   final songsFuture = qmRequest<Map<String, dynamic>>(
@@ -82,14 +45,8 @@ QmModule qmArtist = (params) async {
   final songsData = results[0];
   final albumsData = results[1];
 
-  final list = (songsData['songList'] as List?) ?? const [];
-  final songs = <Map<String, dynamic>>[];
-  for (final entry in list.whereType<Map>()) {
-    final song = entry['songInfo'];
-    if (song is! Map) continue;
-    if (song['mid'] == null || '${song['mid']}'.isEmpty) continue;
-    songs.add(_mapSong(song));
-  }
+  // 歌手热门歌曲与专辑列表同构于专辑接口的 `songList`。
+  final songs = qmSongsFromSongList(songsData['songList'], config: _songConfig);
 
   final albumList = (albumsData['list'] as List?) ?? const [];
   final albums = albumList

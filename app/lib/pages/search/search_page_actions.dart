@@ -66,22 +66,27 @@ extension _SearchPageActions on _SearchPageState {
     setState(() => _resolving = true);
     try {
       // 分P选择 / 身份补齐（注册表默认原样返回；B 站多P在这里弹窗）。
-      final prepared = await sourcePlatform(track.source)
-          .preparePlay(context, ref, track);
-      if (!mounted || prepared == null) return;
-      track = prepared;
-      final String? url = await sourcePlatform(track.source)
-          .resolvePlayUrl(ref, track, quality: 'hq');
+      final result = await resolveTrackPlay(
+        context,
+        ref,
+        track,
+        prepare: true,
+        rejectEmptyUrl: false,
+        play: false,
+      );
       if (!mounted) return;
-      if (url == null) {
-        _toast(context.l10n.trackListNoPlayableSource);
-        return;
+      switch (result) {
+        case TrackPlayReady(track: final played, :final url):
+          _toast(context.l10n.pageSearchLoadingTrack(title: played.title));
+          // 完整转码在后台执行，await 会阻塞到转码完成，故不等待
+          unawaited(_loadUrl(url, played));
+        case TrackPlayNoSource():
+          _toast(context.l10n.trackListNoPlayableSource);
+        case TrackPlayFailed(:final error):
+          _toast(context.l10n.trackListPlaySourceFailed(msg: '$error'));
+        case TrackPlayCancelled():
+          break;
       }
-      _toast(context.l10n.pageSearchLoadingTrack(title: track.title));
-      // 完整转码在后台执行，await 会阻塞到转码完成，故不等待
-      unawaited(_loadUrl(url, track));
-    } catch (e) {
-      if (mounted) _toast(context.l10n.trackListPlaySourceFailed(msg: '$e'));
     } finally {
       if (mounted) setState(() => _resolving = false);
     }
@@ -111,12 +116,12 @@ extension _SearchPageActions on _SearchPageState {
 
   /// 歌曲右键菜单（通用在线曲目菜单；「查看歌手」由菜单内置按来源分发）。
   void _onTrackMenu(Track track, Offset global) {
-    showTrackContextMenu(
+    showTrackMenu(
       context,
       ref: ref,
       track: track,
       position: global,
-      onPlay: () => _playTrack(track),
+      onPlay: _playTrack,
     );
   }
 

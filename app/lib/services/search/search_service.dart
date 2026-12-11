@@ -19,6 +19,7 @@ import 'query_log.dart';
 import 'query_log_file.dart';
 import 'search_index.dart';
 import 'search_models.dart';
+import 'search_wire.dart';
 
 part 'search_service/core.dart';
 part 'search_service/build.dart';

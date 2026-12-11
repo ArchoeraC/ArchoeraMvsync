@@ -13,19 +13,11 @@ mixin _SearchBuild on _SearchServiceCore {
   /// 需要构建 / 重开时经构建门串行；门内**再次**检查是否已就绪（可能被前一个
   /// 关键段建好），避免重复构建。
   Future<SearchIndex?> ensureIndex() async {
-    if (_disposed) return null;
-    if (!enabled) {
-      _status = LocalSearchStatus.disabled;
-      return null;
-    }
+    if (_abortIfInactive()) return null;
     final current = _index;
     if (current != null && current.available) return current;
     return _serialize(() async {
-      if (_disposed) return null;
-      if (!enabled) {
-        _status = LocalSearchStatus.disabled;
-        return null;
-      }
+      if (_abortIfInactive()) return null;
       // 门内复查：前一个关键段可能已建好索引，直接复用（不重复构建）。
       final existing = _index;
       if (existing != null && existing.available) return existing;
@@ -39,10 +31,7 @@ mixin _SearchBuild on _SearchServiceCore {
   /// 强制全量重建索引（设置页「重建索引」）。经构建门串行；失败降级 error。
   Future<void> rebuild() async {
     if (_disposed || !enabled) return;
-    await _serialize(() async {
-      if (_disposed || !enabled) return;
-      await _buildAndOpenLocked(full: true, failMessage: '索引重建失败');
-    });
+    await _serialize(() => _rebuildInGate(full: true, failMessage: '索引重建失败'));
   }
 
   /// 增量重建索引（`.lrc` 子开关切换后调用）：只处理脏文档，完成后重开只读连接。
@@ -58,13 +47,9 @@ mixin _SearchBuild on _SearchServiceCore {
     final override = debugReindexOverride;
     if (override != null) return override();
     if (!enabled) return;
-    await _serialize(() async {
-      if (_disposed || !enabled) return;
-      await _buildAndOpenLocked(
-        full: _needsFullBuild(),
-        failMessage: '索引增量更新失败',
-      );
-    });
+    await _serialize(
+      () => _rebuildInGate(full: _needsFullBuild(), failMessage: '索引增量更新失败'),
+    );
   }
 
   /// 请求取消进行中的构建（透传 `era_index_cancel`）。
@@ -103,6 +88,18 @@ mixin _SearchBuild on _SearchServiceCore {
   /// EraStore 缺失 / 未就绪 → 需要全量构建。
   bool _needsFullBuild() =>
       !SearchIndex.isAvailable(SearchService.defaultSearchDbPath());
+
+  /// 构建门内的「重新构建」关键段（调用方已取门，自身不再取门）。
+  ///
+  /// 门内复查 `_disposed` / `enabled`：排队期间总开关被关掉（`deactivate`）时
+  /// 直接早退，**不复活连接**——状态已由 `deactivate` 置为 disabled，这里不再写。
+  Future<void> _rebuildInGate({
+    required bool full,
+    required String failMessage,
+  }) async {
+    if (_disposed || !enabled) return;
+    await _buildAndOpenLocked(full: full, failMessage: failMessage);
+  }
 
   /// 构建 + 开库关键段（**必须**在构建门内调用；自身不取门）。
   ///
@@ -165,13 +162,10 @@ mixin _SearchBuild on _SearchServiceCore {
       return null;
     }
     _closeIndexLocked();
-    final libraryDb =
-        SearchService.debugLibraryDbPathOverride ??
-        LibraryScanner.defaultDbPath();
     final index = SearchIndex.open(
       SearchService.defaultSearchDbPath(),
       lib: lib,
-      libraryDbPath: libraryDb,
+      libraryDbPath: _libraryDbPath(),
     );
     if (index == null) {
       _status = LocalSearchStatus.error('EraStore 索引不可用（缺失或元数据不符）');
@@ -236,9 +230,7 @@ mixin _SearchBuild on _SearchServiceCore {
       return false;
     }
 
-    final libraryDb =
-        SearchService.debugLibraryDbPathOverride ??
-        LibraryScanner.defaultDbPath();
+    final libraryDb = _libraryDbPath();
     final searchDb = SearchService.defaultSearchDbPath();
     File(searchDb).parent.createSync(recursive: true);
     final optionsJson = jsonEncode(
@@ -268,13 +260,11 @@ mixin _SearchBuild on _SearchServiceCore {
       );
       if (_disposed) return false;
       if (code != 0) {
-        _buildFailure = _buildErrorMessage(code, text);
+        _buildFailure = responseErrorMessage(text, 'era_index_run 退出码 $code');
         Log.w('search', '索引构建失败（exit=$code）: $text');
         return false;
       }
-      lastResult = IndexerRunResult.fromJson(
-        jsonDecode(text) as Map<String, dynamic>,
-      );
+      lastResult = IndexerRunResult.fromJson(decodeIndexerJson(text));
       return true;
     } catch (err) {
       _buildFailure = '$err';
@@ -304,28 +294,9 @@ mixin _SearchBuild on _SearchServiceCore {
     } catch (_) {}
     if (text == null || _disposed) return;
     try {
-      _setProgress(
-        IndexerProgress.fromJson(jsonDecode(text) as Map<String, dynamic>),
-      );
+      _setProgress(IndexerProgress.fromJson(decodeIndexerJson(text)));
     } catch (_) {
       // 进度帧解析失败忽略（不中断构建）
     }
   }
-}
-
-/// 构建失败文本：ABI v2 返回错误 JSON 时取 `error.message`，否则用原始文本。
-String _buildErrorMessage(int code, String text) {
-  try {
-    final decoded = jsonDecode(text);
-    if (decoded is Map<String, dynamic>) {
-      final error = decoded['error'];
-      if (error is Map<String, dynamic>) {
-        final message = error['message'];
-        if (message is String && message.isNotEmpty) return message;
-      }
-    }
-  } catch (_) {
-    // 非 JSON：退回原始文本。
-  }
-  return text.isEmpty ? 'era_index_run 退出码 $code' : text;
 }

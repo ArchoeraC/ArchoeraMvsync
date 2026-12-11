@@ -39,15 +39,7 @@ class SettingTile extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       child: Row(
         children: [
-          Container(
-            width: 34,
-            height: 34,
-            decoration: BoxDecoration(
-              color: fg.withValues(alpha: 0.10),
-              borderRadius: BorderRadius.circular(9),
-            ),
-            child: Icon(icon, size: 18, color: fg),
-          ),
+          SettingIconBadge(icon: icon, color: fg),
           const SizedBox(width: 12),
           Expanded(
             child: Column(

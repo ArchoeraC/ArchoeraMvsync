@@ -19,7 +19,6 @@
 library;
 
 import 'dart:async';
-import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
@@ -29,6 +28,7 @@ import 'package:flutter/scheduler.dart' show Ticker;
 
 import '../../../services/render/damage_region.dart';
 import '../../list/cover_image.dart';
+import 'paint_utils.dart';
 import 'ripple_shader.dart';
 import 'ripple_static_layer.dart';
 

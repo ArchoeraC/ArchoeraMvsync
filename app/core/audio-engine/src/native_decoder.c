@@ -174,6 +174,59 @@ static int read_le32_status(const char *eb)
     return (int)b[0] | ((int)b[1] << 8) | ((int)b[2] << 16) | ((int)b[3] << 24);
 }
 
+/* 统一 open 失败上报：status_out 回填 errbuf 状态码，errbuf 输出其后的文本。
+ * 四个 open 入口（path/mem/cb/url）共用，保持错误码/文本契约单点维护。 */
+static void report_open_failure(const char *eb, int *status_out,
+                                char *errbuf, int errbuf_size)
+{
+    if (status_out) *status_out = read_le32_status(eb);
+    if (errbuf && errbuf_size > 0) {
+        snprintf(errbuf, errbuf_size, "%s", eb + 4);
+    }
+}
+
+/* 统一 OOM 上报（ZK_OUT_OF_MEMORY = 7）。 */
+static void report_out_of_memory(int *status_out, char *errbuf, int errbuf_size)
+{
+    if (status_out) *status_out = 7;
+    if (errbuf && errbuf_size > 0) {
+        snprintf(errbuf, errbuf_size, "out of memory");
+    }
+}
+
+/* 统一封装 open 成功句柄：分配 NativeDecoder；OOM 时回收内核句柄并上报，
+ * 成功时回填 info / status。is_http 仅 URL 源置 1（abort 需 shutdown 连接）。 */
+static NativeDecoder *decoder_wrap_open(ZkDecoder *zk, ZkEngineStream *st,
+                                        const ZkInfo *zinfo, int is_http,
+                                        NativeInfo *info, int *status_out,
+                                        char *errbuf, int errbuf_size)
+{
+    NativeDecoder *d = (NativeDecoder *)calloc(1, sizeof(*d));
+    if (!d) {
+        if (zk) zk_decoder_close(zk);
+        if (st) zk_engine_close(st);
+        report_out_of_memory(status_out, errbuf, errbuf_size);
+        return NULL;
+    }
+    d->zk = zk;
+    d->stream = st;
+    d->is_stream = (st != NULL);
+    d->is_http = is_http;
+    d->info = *zinfo;
+
+    if (status_out) *status_out = 0;
+    if (info) {
+        info->sample_rate = zinfo->sample_rate;
+        info->channels = zinfo->channels;
+        info->bits_per_sample = zinfo->bits_per_sample;
+        info->duration_us = zinfo->duration_us;
+        info->duration_known = zinfo->duration_known;
+        info->codec_name = zinfo->codec_name;
+        info->format_name = zinfo->format_name;
+    }
+    return d;
+}
+
 NativeDecoder *native_decoder_open(const char *path, NativeInfo *info,
                                    int *status_out,
                                    char *errbuf, int errbuf_size)
@@ -185,7 +238,6 @@ NativeDecoder *native_decoder_open(const char *path, NativeInfo *info,
     char eb[512];
     ZkDecoder *zk = NULL;
     ZkEngineStream *st = NULL;
-    NativeDecoder *d;
     ZkEngine *pool;
     memset(&zinfo, 0, sizeof(zinfo));
     memset(eb, 0, sizeof(eb));
@@ -198,55 +250,22 @@ NativeDecoder *native_decoder_open(const char *path, NativeInfo *info,
                  ? zk_engine_open_pinned(pool, path, &zinfo, eb, sizeof(eb))
                  : zk_engine_open(pool, path, &zinfo, eb, sizeof(eb));
         if (!st) {
-            int fs = read_le32_status(eb);
-            if (fs == 1) QA_FETCH_ADD_RELAXED(&g_takeover_misses, 1); /* ZK_UNSUPPORTED */
-            if (status_out) *status_out = fs;
-            if (errbuf && errbuf_size > 0) {
-                snprintf(errbuf, errbuf_size, "%s", eb + 4);
-            }
+            if (read_le32_status(eb) == 1) QA_FETCH_ADD_RELAXED(&g_takeover_misses, 1);
+            report_open_failure(eb, status_out, errbuf, errbuf_size);
             return NULL;
         }
         QA_FETCH_ADD_RELAXED(&g_stream_opens, 1);
     } else {
         zk = zk_decoder_open(path, &zinfo, eb, (int)sizeof(eb));
         if (!zk) {
-            int fs = read_le32_status(eb);
-            if (fs == 1) QA_FETCH_ADD_RELAXED(&g_takeover_misses, 1); /* ZK_UNSUPPORTED */
-            if (status_out) *status_out = fs;
-            if (errbuf && errbuf_size > 0) {
-                snprintf(errbuf, errbuf_size, "%s", eb + 4);
-            }
+            if (read_le32_status(eb) == 1) QA_FETCH_ADD_RELAXED(&g_takeover_misses, 1);
+            report_open_failure(eb, status_out, errbuf, errbuf_size);
             return NULL;
         }
     }
     QA_FETCH_ADD_RELAXED(&g_takeover_hits, 1); /* 打开成功 = 接管命中 */
 
-    d = (NativeDecoder *)calloc(1, sizeof(*d));
-    if (!d) {
-        if (zk) zk_decoder_close(zk);
-        if (st) zk_engine_close(st);
-        if (status_out) *status_out = 7; /* ZK_OUT_OF_MEMORY */
-        if (errbuf && errbuf_size > 0) {
-            snprintf(errbuf, errbuf_size, "out of memory");
-        }
-        return NULL;
-    }
-    d->zk = zk;
-    d->stream = st;
-    d->is_stream = (st != NULL);
-    d->info = zinfo;
-
-    if (status_out) *status_out = 0;
-    if (info) {
-        info->sample_rate = zinfo.sample_rate;
-        info->channels = zinfo.channels;
-        info->bits_per_sample = zinfo.bits_per_sample;
-        info->duration_us = zinfo.duration_us;
-        info->duration_known = zinfo.duration_known;
-        info->codec_name = zinfo.codec_name;
-        info->format_name = zinfo.format_name;
-    }
-    return d;
+    return decoder_wrap_open(zk, st, &zinfo, 0, info, status_out, errbuf, errbuf_size);
 }
 
 NativeDecoder *native_decoder_open_mem(const void *data, size_t len, NativeInfo *info,
@@ -257,7 +276,6 @@ NativeDecoder *native_decoder_open_mem(const void *data, size_t len, NativeInfo 
 
     ZkInfo zinfo;
     char eb[512];
-    NativeDecoder *d;
     ZkDecoder *zk = NULL;
     ZkEngineStream *st = NULL;
     ZkEngine *pool;
@@ -270,10 +288,7 @@ NativeDecoder *native_decoder_open_mem(const void *data, size_t len, NativeInfo 
         st = zk_engine_open_mem(pool, (const unsigned char *)data, len,
                                 &zinfo, eb, sizeof(eb));
         if (!st) {
-            if (status_out) *status_out = read_le32_status(eb);
-            if (errbuf && errbuf_size > 0) {
-                snprintf(errbuf, errbuf_size, "%s", eb + 4);
-            }
+            report_open_failure(eb, status_out, errbuf, errbuf_size);
             return NULL;
         }
         QA_FETCH_ADD_RELAXED(&g_stream_opens, 1);
@@ -281,40 +296,12 @@ NativeDecoder *native_decoder_open_mem(const void *data, size_t len, NativeInfo 
         zk = zk_decoder_open_mem((const unsigned char *)data, len,
                                  &zinfo, eb, (int)sizeof(eb));
         if (!zk) {
-            if (status_out) *status_out = read_le32_status(eb);
-            if (errbuf && errbuf_size > 0) {
-                snprintf(errbuf, errbuf_size, "%s", eb + 4);
-            }
+            report_open_failure(eb, status_out, errbuf, errbuf_size);
             return NULL;
         }
     }
 
-    d = (NativeDecoder *)calloc(1, sizeof(*d));
-    if (!d) {
-        if (zk) zk_decoder_close(zk);
-        if (st) zk_engine_close(st);
-        if (status_out) *status_out = 7; /* ZK_OUT_OF_MEMORY */
-        if (errbuf && errbuf_size > 0) {
-            snprintf(errbuf, errbuf_size, "out of memory");
-        }
-        return NULL;
-    }
-    d->zk = zk;
-    d->stream = st;
-    d->is_stream = (st != NULL);
-    d->info = zinfo;
-
-    if (status_out) *status_out = 0;
-    if (info) {
-        info->sample_rate = zinfo.sample_rate;
-        info->channels = zinfo.channels;
-        info->bits_per_sample = zinfo.bits_per_sample;
-        info->duration_us = zinfo.duration_us;
-        info->duration_known = zinfo.duration_known;
-        info->codec_name = zinfo.codec_name;
-        info->format_name = zinfo.format_name;
-    }
-    return d;
+    return decoder_wrap_open(zk, st, &zinfo, 0, info, status_out, errbuf, errbuf_size);
 }
 
 NativeDecoder *native_decoder_open_cb(void *ctx,
@@ -328,7 +315,6 @@ NativeDecoder *native_decoder_open_cb(void *ctx,
 
     ZkInfo zinfo;
     char eb[512];
-    NativeDecoder *d;
     ZkDecoder *zk = NULL;
     ZkEngineStream *st = NULL;
     ZkEngine *pool;
@@ -341,10 +327,7 @@ NativeDecoder *native_decoder_open_cb(void *ctx,
         st = zk_engine_open_cb(pool, ctx, on_read, on_seek, size_hint,
                                &zinfo, eb, sizeof(eb));
         if (!st) {
-            if (status_out) *status_out = read_le32_status(eb);
-            if (errbuf && errbuf_size > 0) {
-                snprintf(errbuf, errbuf_size, "%s", eb + 4);
-            }
+            report_open_failure(eb, status_out, errbuf, errbuf_size);
             return NULL;
         }
         QA_FETCH_ADD_RELAXED(&g_stream_opens, 1);
@@ -352,40 +335,12 @@ NativeDecoder *native_decoder_open_cb(void *ctx,
         zk = zk_decoder_open_cb(ctx, on_read, on_seek, size_hint,
                                 &zinfo, eb, (int)sizeof(eb));
         if (!zk) {
-            if (status_out) *status_out = read_le32_status(eb);
-            if (errbuf && errbuf_size > 0) {
-                snprintf(errbuf, errbuf_size, "%s", eb + 4);
-            }
+            report_open_failure(eb, status_out, errbuf, errbuf_size);
             return NULL;
         }
     }
 
-    d = (NativeDecoder *)calloc(1, sizeof(*d));
-    if (!d) {
-        if (zk) zk_decoder_close(zk);
-        if (st) zk_engine_close(st);
-        if (status_out) *status_out = 7; /* ZK_OUT_OF_MEMORY */
-        if (errbuf && errbuf_size > 0) {
-            snprintf(errbuf, errbuf_size, "out of memory");
-        }
-        return NULL;
-    }
-    d->zk = zk;
-    d->stream = st;
-    d->is_stream = (st != NULL);
-    d->info = zinfo;
-
-    if (status_out) *status_out = 0;
-    if (info) {
-        info->sample_rate = zinfo.sample_rate;
-        info->channels = zinfo.channels;
-        info->bits_per_sample = zinfo.bits_per_sample;
-        info->duration_us = zinfo.duration_us;
-        info->duration_known = zinfo.duration_known;
-        info->codec_name = zinfo.codec_name;
-        info->format_name = zinfo.format_name;
-    }
-    return d;
+    return decoder_wrap_open(zk, st, &zinfo, 0, info, status_out, errbuf, errbuf_size);
 }
 
 /* 从 EraAudio 原生 HTTP(S) 打开（内核自研请求/响应解析，不经宿主 FFmpeg AVIO）。
@@ -400,7 +355,6 @@ NativeDecoder *native_decoder_open_url(const char *url, const char *headers, Nat
 
     ZkInfo zinfo;
     char eb[512];
-    NativeDecoder *d;
     ZkDecoder *zk = NULL;
     ZkEngineStream *st = NULL;
     ZkEngine *pool;
@@ -414,10 +368,7 @@ NativeDecoder *native_decoder_open_url(const char *url, const char *headers, Nat
                  ? zk_engine_open_url_headers(pool, url, headers, &zinfo, eb, sizeof(eb))
                  : zk_engine_open_url(pool, url, &zinfo, eb, sizeof(eb));
         if (!st) {
-            if (status_out) *status_out = read_le32_status(eb);
-            if (errbuf && errbuf_size > 0) {
-                snprintf(errbuf, errbuf_size, "%s", eb + 4);
-            }
+            report_open_failure(eb, status_out, errbuf, errbuf_size);
             return NULL;
         }
         QA_FETCH_ADD_RELAXED(&g_stream_opens, 1);
@@ -427,42 +378,13 @@ NativeDecoder *native_decoder_open_url(const char *url, const char *headers, Nat
                  ? zk_decoder_open_url_headers(url, headers, &zinfo, eb, (int)sizeof(eb))
                  : zk_decoder_open_url(url, &zinfo, eb, (int)sizeof(eb));
         if (!zk) {
-            if (status_out) *status_out = read_le32_status(eb);
-            if (errbuf && errbuf_size > 0) {
-                snprintf(errbuf, errbuf_size, "%s", eb + 4);
-            }
+            report_open_failure(eb, status_out, errbuf, errbuf_size);
             return NULL;
         }
         ERA_LOGD(NULL, "%s 原生 URL 直连 decoder 打开: %s\n", LOG_TAG, url);
     }
 
-    d = (NativeDecoder *)calloc(1, sizeof(*d));
-    if (!d) {
-        if (zk) zk_decoder_close(zk);
-        if (st) zk_engine_close(st);
-        if (status_out) *status_out = 7; /* ZK_OUT_OF_MEMORY */
-        if (errbuf && errbuf_size > 0) {
-            snprintf(errbuf, errbuf_size, "out of memory");
-        }
-        return NULL;
-    }
-    d->zk = zk;
-    d->stream = st;
-    d->is_stream = (st != NULL);
-    d->is_http = 1;
-    d->info = zinfo;
-
-    if (status_out) *status_out = 0;
-    if (info) {
-        info->sample_rate = zinfo.sample_rate;
-        info->channels = zinfo.channels;
-        info->bits_per_sample = zinfo.bits_per_sample;
-        info->duration_us = zinfo.duration_us;
-        info->duration_known = zinfo.duration_known;
-        info->codec_name = zinfo.codec_name;
-        info->format_name = zinfo.format_name;
-    }
-    return d;
+    return decoder_wrap_open(zk, st, &zinfo, 1, info, status_out, errbuf, errbuf_size);
 }
 
 /* 内核单次读取（>=0 帧数 / <0 错误码），不做前导裁剪。 */

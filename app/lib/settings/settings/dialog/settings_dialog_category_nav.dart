@@ -7,90 +7,24 @@ part of '../../settings_dialog.dart';
 /// 左侧分类导航：分类列表项与分类内容体。
 extension _SettingsDialogCategoryNav on _SettingsDialogState {
   Widget _buildCategoryItem(
-    ColorScheme scheme,
     SettingsCategory cat,
     AppLocalizations l10n,
     SidebarNavStyle navStyle,
   ) {
-    final selected = _category == cat;
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 1.5),
-      child: AnimatedContainer(
-        key: _catKeys[cat] ??= GlobalKey(),
-        duration: animDuration(context, const Duration(milliseconds: 150)),
-        curve: Curves.easeOut,
-        decoration: BoxDecoration(
-          color: selected
-              ? scheme.primary.withValues(alpha: 0.10)
-              : Colors.transparent,
-          borderRadius: BorderRadius.circular(8),
-        ),
-        child: Material(
-          color: Colors.transparent,
-          child: InkWell(
-            borderRadius: BorderRadius.circular(8),
-            hoverColor: selected
-                ? Colors.transparent
-                : scheme.onSurface.withValues(alpha: 0.05),
-            onTap: () => _setCategory(cat),
-            child: SizedBox(
-              height: 40,
-              child: Stack(
-                alignment: Alignment.center,
-                children: [
-                  Positioned(
-                    left: 0,
-                    top: 10,
-                    bottom: 10,
-                    child: AnimatedContainer(
-                      duration: animDuration(
-                        context,
-                        const Duration(milliseconds: 150),
-                      ),
-                      width: 3,
-                      decoration: BoxDecoration(
-                        color: !navStyle.slidingIndicator && selected
-                            ? scheme.primary
-                            : Colors.transparent,
-                        borderRadius: BorderRadius.circular(2),
-                      ),
-                    ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.only(left: 16),
-                    child: Row(
-                      children: [
-                        Icon(
-                          cat.icon,
-                          size: 18,
-                          color: selected ? scheme.primary : scheme.onSurface,
-                        ),
-                        const SizedBox(width: 12),
-                        Flexible(
-                          child: Text(
-                            cat.label(l10n),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 13.5,
-                              fontWeight: selected
-                                  ? FontWeight.w600
-                                  : FontWeight.w400,
-                              color: selected
-                                  ? scheme.primary
-                                  : scheme.onSurface,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
+    return NavItemRow(
+      spec: NavItemRowSpec(
+        label: cat.label(l10n),
+        icon: cat.icon,
+        selected: _category == cat,
+        onTap: () => _setCategory(cat),
+        anchorKey: _catKeys[cat] ??= GlobalKey(),
       ),
+      indicatorHidden: navStyle.slidingIndicator,
+      iconSize: 18,
+      leadingPadding: 16,
+      labelStyle: const TextStyle(fontSize: 13.5),
+      duration: const Duration(milliseconds: 150),
+      indicatorCurve: Curves.linear,
     );
   }
 

@@ -38,6 +38,9 @@
     <!-- 文本脚本分类（汉字 / 假名 / 谚文 / 拉丁）：与其它模块共用同一源文件 -->
     <Compile Include="../shared/text/ScriptRanges.cs" Link="shared/text/ScriptRanges.cs" />
     <Compile Include="../shared/lyrics/LrcReader.cs" Link="shared/lyrics/LrcReader.cs" />
+    <!-- 统一日志门面（sink 注入 / 级别过滤 / stderr 回退）：与 scanner **共用同一源文件**。 -->
+    <Compile Include="../shared/log/Log.cs" Link="shared/log/Log.cs" />
+    <Using Include="Archoera.Shared" />
   </ItemGroup>
 
   <ItemGroup>

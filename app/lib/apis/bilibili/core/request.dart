@@ -19,6 +19,7 @@ import 'dart:typed_data';
 
 import '../../runtime.dart';
 import 'config.dart';
+import 'parse.dart';
 import 'wbi.dart';
 
 /// B 站错误分类（供 UI/搜索退避决策）。
@@ -459,7 +460,7 @@ class BilibiliRequest {
 /// 与 KMusic 的语义一致：`-101` 登录、`-352/-412/-403` 风控/验证、
 /// `-509` 限流、其它非零不可用。
 Map<String, dynamic> bilibiliData(Map<String, dynamic> root) {
-  final code = _asInt(root['code']);
+  final code = bilibiliInt(root['code']);
   final data = root['data'];
   if (code == -101) {
     throw const BilibiliApiException(
@@ -501,8 +502,8 @@ Map<String, dynamic> bilibiliData(Map<String, dynamic> root) {
   );
 }
 
-int? _asInt(Object? value) {
-  if (value is num) return value.toInt();
-  if (value is String) return int.tryParse(value);
-  return null;
-}
+/// 请求参数非法的统一异常：调用点 `throw bilibiliInvalidRequest('...')`。
+///
+/// 参数校验在各模块自己的端点语义里，这里只固定 `kind`，保证错误分类一致。
+BilibiliApiException bilibiliInvalidRequest(String message) =>
+    BilibiliApiException(message, kind: BilibiliErrorKind.invalidRequest);

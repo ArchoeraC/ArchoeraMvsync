@@ -10,46 +10,31 @@ import (
 	"github.com/betastudio2/archoera-subsonic/db"
 	"github.com/betastudio2/archoera-subsonic/middleware"
 	"github.com/betastudio2/archoera-subsonic/model"
-	"github.com/betastudio2/archoera-subsonic/util"
 	"github.com/betastudio2/archoera-subsonic/xmlutil"
 )
 
 // Star /rest/star.view
 func Star(w http.ResponseWriter, r *http.Request) {
-	user := middleware.GetUser(r)
-
-	ids := middleware.CollectIds(r, "id")
-	albumIds := middleware.CollectIds(r, "albumId")
-	artistIds := middleware.CollectIds(r, "artistId")
-
-	for _, id := range ids {
-		_ = db.Star(user.ID, id, model.StarTrack)
-	}
-	for _, id := range albumIds {
-		_ = db.Star(user.ID, id, model.StarAlbum)
-	}
-	for _, id := range artistIds {
-		_ = db.Star(user.ID, id, model.StarArtist)
-	}
-	xmlutil.Send(w, r, map[string]any{}, nil)
+	setStarred(w, r, db.Star)
 }
 
 // Unstar /rest/unstar.view
 func Unstar(w http.ResponseWriter, r *http.Request) {
+	setStarred(w, r, db.Unstar)
+}
+
+// setStarred 对 id / albumId / artistId 批量打星或取消（Star / Unstar 共用）。
+func setStarred(w http.ResponseWriter, r *http.Request, apply func(userID, targetID string, kind model.StarTargetType) error) {
 	user := middleware.GetUser(r)
 
-	ids := middleware.CollectIds(r, "id")
-	albumIds := middleware.CollectIds(r, "albumId")
-	artistIds := middleware.CollectIds(r, "artistId")
-
-	for _, id := range ids {
-		_ = db.Unstar(user.ID, id, model.StarTrack)
+	for _, id := range middleware.CollectIds(r, "id") {
+		_ = apply(user.ID, id, model.StarTrack)
 	}
-	for _, id := range albumIds {
-		_ = db.Unstar(user.ID, id, model.StarAlbum)
+	for _, id := range middleware.CollectIds(r, "albumId") {
+		_ = apply(user.ID, id, model.StarAlbum)
 	}
-	for _, id := range artistIds {
-		_ = db.Unstar(user.ID, id, model.StarArtist)
+	for _, id := range middleware.CollectIds(r, "artistId") {
+		_ = apply(user.ID, id, model.StarArtist)
 	}
 	xmlutil.Send(w, r, map[string]any{}, nil)
 }
@@ -59,16 +44,13 @@ func GetStarred(w http.ResponseWriter, r *http.Request, endpoint string) {
 	user := middleware.GetUser(r)
 	starred, err := db.GetStarredIDs(user.ID)
 	if err != nil {
-		xmlutil.Send(w, r, map[string]any{}, &xmlutil.SubError{Code: 0, Message: err.Error()})
+		sendSubError(w, r, 0, err.Error())
 		return
 	}
 
 	// songs
 	songTracks, _ := db.GetTracksByIDs(starred.Tracks)
-	songs := make([]any, 0, len(songTracks))
-	for _, t := range songTracks {
-		songs = append(songs, util.TrackToChild(t, user.ID, true, isStarredHelper))
-	}
+	songs := trackChildren(songTracks, user.ID)
 
 	// albums
 	albums := make([]any, 0)

@@ -47,38 +47,26 @@ class _TtmlServerEditorState extends State<_TtmlServerEditor> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        TextField(
+        SettingEditorField(
           controller: _ctrl,
           autofocus: true,
-          style: const TextStyle(fontSize: 13),
-          decoration: InputDecoration(
-            isDense: true,
-            hintText: defaultAmllDbServer,
-            errorText: _error,
-            border: const OutlineInputBorder(),
-          ),
+          hintText: defaultAmllDbServer,
+          errorText: _error,
           onSubmitted: (_) => _save(),
         ),
         const SizedBox(height: 16),
-        Row(
-          children: [
-            SButton(
-              label: l10n.settingsRestoreDefault,
-              variant: SButtonVariant.secondary,
-              onPressed: () => setState(() {
-                _ctrl.text = defaultAmllDbServer;
-                _error = null;
-              }),
-            ),
-            const Spacer(),
-            SButton(
-              label: l10n.commonCancel,
-              variant: SButtonVariant.secondary,
-              onPressed: () => Navigator.of(context).pop(),
-            ),
-            const SizedBox(width: 10),
-            SButton(label: l10n.commonSave, onPressed: _save),
-          ],
+        SettingDialogActions(
+          cancelLabel: l10n.commonCancel,
+          saveLabel: l10n.commonSave,
+          onSave: _save,
+          leading: SButton(
+            label: l10n.settingsRestoreDefault,
+            variant: SButtonVariant.secondary,
+            onPressed: () => setState(() {
+              _ctrl.text = defaultAmllDbServer;
+              _error = null;
+            }),
+          ),
         ),
       ],
     );
@@ -107,92 +95,29 @@ class _OrderEditorState extends State<_OrderEditor> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final scheme = Theme.of(context).colorScheme;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        SizedBox(
-          height: (widget.ids.length * 46).clamp(90, 320).toDouble(),
-          child: ReorderableListView.builder(
-            buildDefaultDragHandles: false,
-            padding: EdgeInsets.zero,
-            itemCount: _order.length,
-            onReorderItem: (oldIndex, newIndex) {
-              setState(() {
-                final item = _order.removeAt(oldIndex);
-                _order.insert(newIndex, item);
-              });
-            },
-            itemBuilder: (context, index) {
-              final id = _order[index];
-              return Padding(
-                key: ValueKey(id),
-                padding: const EdgeInsets.symmetric(vertical: 3),
-                child: Container(
-                  height: 40,
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                  decoration: BoxDecoration(
-                    color: scheme.surfaceContainerHighest.withValues(
-                      alpha: 0.4,
-                    ),
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(
-                      color: scheme.outline.withValues(alpha: 0.3),
-                    ),
-                  ),
-                  child: Row(
-                    children: [
-                      SizedBox(
-                        width: 22,
-                        child: Text(
-                          '${index + 1}',
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: scheme.onSurfaceVariant,
-                          ),
-                        ),
-                      ),
-                      Expanded(
-                        child: Text(
-                          widget.labelOf(id),
-                          style: const TextStyle(fontSize: 13),
-                        ),
-                      ),
-                      ReorderableDragStartListener(
-                        index: index,
-                        child: Icon(
-                          EtaIcons.menu,
-                          size: 18,
-                          color: scheme.onSurfaceVariant.withValues(alpha: 0.5),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              );
-            },
-          ),
+        SettingReorderableList(
+          itemCount: _order.length,
+          heightCount: widget.ids.length,
+          itemKey: (index) => ValueKey(_order[index]),
+          labelOf: (index) => widget.labelOf(_order[index]),
+          onReorderItem: (oldIndex, newIndex) => setState(() {
+            final item = _order.removeAt(oldIndex);
+            _order.insert(newIndex, item);
+          }),
         ),
         const SizedBox(height: 16),
-        Row(
-          children: [
-            SButton(
-              label: l10n.settingsLyricOrderReset,
-              variant: SButtonVariant.secondary,
-              onPressed: () => setState(() => _order = [...widget.ids]),
-            ),
-            const Spacer(),
-            SButton(
-              label: l10n.commonCancel,
-              variant: SButtonVariant.secondary,
-              onPressed: () => Navigator.of(context).pop(),
-            ),
-            const SizedBox(width: 10),
-            SButton(
-              label: l10n.commonSave,
-              onPressed: () => Navigator.of(context).pop(_order),
-            ),
-          ],
+        SettingDialogActions(
+          cancelLabel: l10n.commonCancel,
+          saveLabel: l10n.commonSave,
+          onSave: () => Navigator.of(context).pop(_order),
+          leading: SButton(
+            label: l10n.settingsLyricOrderReset,
+            variant: SButtonVariant.secondary,
+            onPressed: () => setState(() => _order = [...widget.ids]),
+          ),
         ),
       ],
     );
@@ -294,14 +219,9 @@ class _ExcludeRulesEditorState extends State<_ExcludeRulesEditor> {
         Row(
           children: [
             Expanded(
-              child: TextField(
+              child: SettingEditorField(
                 controller: _ctrl,
-                style: const TextStyle(fontSize: 13),
-                decoration: InputDecoration(
-                  isDense: true,
-                  hintText: l10n.settingsLyricExcludePlaceholder,
-                  border: const OutlineInputBorder(),
-                ),
+                hintText: l10n.settingsLyricExcludePlaceholder,
                 onSubmitted: (_) => _add(),
               ),
             ),
@@ -328,25 +248,15 @@ class _ExcludeRulesEditorState extends State<_ExcludeRulesEditor> {
             ],
           ),
         const SizedBox(height: 18),
-        Row(
-          children: [
-            SButton(
-              label: l10n.settingsLyricExcludeClear,
-              variant: SButtonVariant.secondary,
-              onPressed: _clearActive,
-            ),
-            const Spacer(),
-            SButton(
-              label: l10n.commonCancel,
-              variant: SButtonVariant.secondary,
-              onPressed: () => Navigator.of(context).pop(),
-            ),
-            const SizedBox(width: 10),
-            SButton(
-              label: l10n.commonSave,
-              onPressed: () => Navigator.of(context).pop((_keywords, _regexes)),
-            ),
-          ],
+        SettingDialogActions(
+          cancelLabel: l10n.commonCancel,
+          saveLabel: l10n.commonSave,
+          onSave: () => Navigator.of(context).pop((_keywords, _regexes)),
+          leading: SButton(
+            label: l10n.settingsLyricExcludeClear,
+            variant: SButtonVariant.secondary,
+            onPressed: _clearActive,
+          ),
         ),
       ],
     );

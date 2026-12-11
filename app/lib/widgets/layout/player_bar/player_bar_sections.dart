@@ -8,15 +8,7 @@ extension _PlayerBarSections on _PlayerBarState {
   Widget _buildBarContent({
     required BuildContext context,
     required ThemeData theme,
-    required PlaybackNotifier notifier,
-    required Track? track,
-    required String? title,
-    required String? subtitle,
-    required bool buffering,
-    required bool playing,
-    required bool hasSource,
-    required bool hasQueue,
-    required bool hasContent,
+    required _PlayerBarData data,
   }) {
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -27,8 +19,8 @@ extension _PlayerBarSections on _PlayerBarState {
           child: RepaintBoundary(
             child: PlaybackProgressSlider(
               dragMs: _dragMs,
-              buffering: buffering,
-              enabled: hasSource,
+              buffering: data.buffering,
+              enabled: data.hasSource,
               onDragChanged: _setDragMs,
               onSeekEnd: (_) => _clearDragMs(),
             ),
@@ -40,29 +32,9 @@ extension _PlayerBarSections on _PlayerBarState {
             padding: const EdgeInsets.symmetric(horizontal: 12),
             child: Row(
               children: [
-                _buildLeftSection(
-                  context: context,
-                  theme: theme,
-                  track: track,
-                  title: title,
-                  subtitle: subtitle,
-                  buffering: buffering,
-                  hasContent: hasContent,
-                ),
-                _buildCenterControls(
-                  context: context,
-                  notifier: notifier,
-                  buffering: buffering,
-                  playing: playing,
-                  hasQueue: hasQueue,
-                  hasContent: hasContent,
-                ),
-                _buildRightSection(
-                  context: context,
-                  theme: theme,
-                  track: track,
-                  hasQueue: hasQueue,
-                ),
+                _buildLeftSection(context: context, theme: theme, data: data),
+                _buildCenterControls(context: context, data: data),
+                _buildRightSection(context: context, theme: theme, data: data),
               ],
             ),
           ),
@@ -74,17 +46,13 @@ extension _PlayerBarSections on _PlayerBarState {
   Widget _buildLeftSection({
     required BuildContext context,
     required ThemeData theme,
-    required Track? track,
-    required String? title,
-    required String? subtitle,
-    required bool buffering,
-    required bool hasContent,
+    required _PlayerBarData data,
   }) {
     final l10n = context.l10n;
     final showSource = ref.watch(
       appPrefsProvider.select((p) => p.showPlaybackSource),
     );
-    final sourceLabel = _sourceLabel(context, track?.source);
+    final sourceLabel = _sourceLabel(context, data.track?.source);
     return Expanded(
       child: Row(
         children: [
@@ -93,8 +61,8 @@ extension _PlayerBarSections on _PlayerBarState {
             // 封面异步加载完成/悬停动效：独立重绘层
             child: RepaintBoundary(
               child: _BarCover(
-                cover: track?.cover,
-                onTap: hasContent ? openPlayerPage : null,
+                cover: data.track?.cover,
+                onTap: data.hasContent ? openPlayerPage : null,
               ),
             ),
           ),
@@ -108,7 +76,7 @@ extension _PlayerBarSections on _PlayerBarState {
                   children: [
                     Flexible(
                       child: Text(
-                        title ?? l10n.playerBarUntitled,
+                        data.title ?? l10n.playerBarUntitled,
                         style: theme.textTheme.titleSmall,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
@@ -122,8 +90,10 @@ extension _PlayerBarSections on _PlayerBarState {
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  hasContent
-                      ? (buffering ? l10n.playerBarBuffering : (subtitle ?? ''))
+                  data.hasContent
+                      ? (data.buffering
+                            ? l10n.playerBarBuffering
+                            : (data.subtitle ?? ''))
                       : l10n.playerBarIdleHint,
                   style: theme.textTheme.bodySmall,
                   maxLines: 1,
@@ -146,11 +116,7 @@ extension _PlayerBarSections on _PlayerBarState {
 
   Widget _buildCenterControls({
     required BuildContext context,
-    required PlaybackNotifier notifier,
-    required bool buffering,
-    required bool playing,
-    required bool hasQueue,
-    required bool hasContent,
+    required _PlayerBarData data,
   }) {
     final l10n = context.l10n;
     // 奇怪的特效：上一首 / 下一首按钮互换（仅 UI 处理层，内部自动续播不受影响）。
@@ -160,26 +126,30 @@ extension _PlayerBarSections on _PlayerBarState {
       children: [
         IconButton(
           tooltip: l10n.commonPrevious,
-          onPressed: hasQueue
-              ? (prank ? notifier.playNext : notifier.playPrevious)
+          onPressed: data.hasQueue
+              ? (prank ? data.notifier.playNext : data.notifier.playPrevious)
               : null,
           icon: const Icon(EtaIcons.skipPrevious),
         ),
         IconButton(
-          tooltip: buffering ? l10n.commonLoading : l10n.playerBarPlayPause,
-          onPressed: hasContent && !buffering ? notifier.toggle : null,
-          icon: buffering
+          tooltip: data.buffering
+              ? l10n.commonLoading
+              : l10n.playerBarPlayPause,
+          onPressed: data.hasContent && !data.buffering
+              ? data.notifier.toggle
+              : null,
+          icon: data.buffering
               ? const SizedBox(
                   width: 16,
                   height: 16,
                   child: CircularProgressIndicator(strokeWidth: 2),
                 )
-              : Icon(playing ? EtaIcons.pause : EtaIcons.play),
+              : Icon(data.playing ? EtaIcons.pause : EtaIcons.play),
         ),
         IconButton(
           tooltip: l10n.commonNext,
-          onPressed: hasQueue
-              ? (prank ? notifier.playPrevious : notifier.playNext)
+          onPressed: data.hasQueue
+              ? (prank ? data.notifier.playPrevious : data.notifier.playNext)
               : null,
           icon: const Icon(EtaIcons.skipForward),
         ),
@@ -190,8 +160,7 @@ extension _PlayerBarSections on _PlayerBarState {
   Widget _buildRightSection({
     required BuildContext context,
     required ThemeData theme,
-    required Track? track,
-    required bool hasQueue,
+    required _PlayerBarData data,
   }) {
     final l10n = context.l10n;
     return Expanded(
@@ -243,7 +212,7 @@ extension _PlayerBarSections on _PlayerBarState {
             Builder(
               builder: (btnCtx) => IconButton(
                 tooltip: l10n.playerBarPlaylist,
-                onPressed: hasQueue
+                onPressed: data.hasQueue
                     ? () => QueuePanel.show(
                         context,
                         style: QueuePanelStyle.popup,
@@ -253,10 +222,38 @@ extension _PlayerBarSections on _PlayerBarState {
                 icon: const Icon(EtaIcons.playlist),
               ),
             ),
-            if (track != null && sourceSupportsLike(track.source))
-              _BarLikeButton(track: track),
+            if (data.track != null && sourceSupportsLike(data.track!.source))
+              _BarLikeButton(track: data.track!),
           ],
         ),
+      ),
+    );
+  }
+
+  /// 播放条底板：毛玻璃（图片背景时）+ 面板底色 + SafeArea。
+  ///
+  /// [elevation] / [shape] / [clipBehavior] / [safeAreaTop] 由形态决定：
+  /// 悬浮胶囊自绘圆角边（antiAlias 裁剪、顶部不进安全区），停靠条用
+  /// elevation 8 与整条安全区。
+  Widget _barSurface({
+    required bool imageMode,
+    required AppChromeColors chrome,
+    required Widget bar,
+    bool bakedBlur = false,
+    double elevation = 0,
+    ShapeBorder? shape,
+    Clip clipBehavior = Clip.none,
+    bool safeAreaTop = true,
+  }) {
+    return _glass(
+      imageMode,
+      backdropIsBakedBlur: bakedBlur,
+      child: Material(
+        color: chrome.playerBarBackground,
+        elevation: elevation,
+        shape: shape,
+        clipBehavior: clipBehavior,
+        child: SafeArea(top: safeAreaTop, child: bar),
       ),
     );
   }
@@ -287,18 +284,17 @@ extension _PlayerBarSections on _PlayerBarState {
             ),
             child: ClipRRect(
               borderRadius: BorderRadius.circular(30),
-              child: _glass(
-                imageMode,
-                child: Material(
-                  color: chrome.playerBarBackground,
-                  clipBehavior: Clip.antiAlias,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(30),
-                    side: BorderSide(
-                      color: theme.colorScheme.primary.withValues(alpha: 0.12),
-                    ),
+              child: _barSurface(
+                imageMode: imageMode,
+                chrome: chrome,
+                bar: bar,
+                clipBehavior: Clip.antiAlias,
+                safeAreaTop: false,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(30),
+                  side: BorderSide(
+                    color: theme.colorScheme.primary.withValues(alpha: 0.12),
                   ),
-                  child: SafeArea(top: false, child: bar),
                 ),
               ),
             ),
@@ -316,14 +312,12 @@ extension _PlayerBarSections on _PlayerBarState {
     // 停靠模式：内容层底部已让位（`PlayerBarDockInset`，高度即
     // `kDockedPlayerBarHeight`），条背后只有壳层的预烘焙模糊壁纸，
     // 无动态内容穿过 → 共享背景那次模糊（D3）。
-    return _glass(
-      imageMode,
-      backdropIsBakedBlur: true,
-      child: Material(
-        color: chrome.playerBarBackground,
-        elevation: 8,
-        child: SafeArea(child: bar),
-      ),
+    return _barSurface(
+      imageMode: imageMode,
+      chrome: chrome,
+      bar: bar,
+      bakedBlur: true,
+      elevation: 8,
     );
   }
 }

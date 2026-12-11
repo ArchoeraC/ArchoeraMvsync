@@ -39,6 +39,7 @@ import 'package:archoera_mvsync/eta/icon/eta_icons.dart';
 
 part 'nav_header/nav_header_accounts.dart';
 part 'nav_header/nav_header_build.dart';
+part 'nav_header/nav_header_menu_rows.dart';
 part 'nav_header/nav_header_search_dropdown.dart';
 part 'nav_header/nav_header_search_history.dart';
 part 'nav_header/nav_header_search_panel.dart';

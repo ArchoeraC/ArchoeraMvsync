@@ -5,19 +5,19 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../l10n/l10n.dart';
 import '../../services/netease/track.dart';
-import '../../services/playback/playback_notifier.dart';
 import '../../services/streaming/streaming_client.dart';
 import '../../services/streaming/streaming_provider.dart';
-import '../../l10n/l10n.dart';
-import '../../widgets/dialogs/track_context_menu.dart';
-import '../../widgets/list/song_list.dart';
-import 'detail_scaffold.dart';
+import 'detail_state.dart';
 
-part 'playlist_detail/playlist_detail_page_actions.dart';
 part 'playlist_detail/playlist_detail_page_view.dart';
 
 /// 流媒体歌单详情页。
+///
+/// 页面只在 `_PlaylistDetailView` 里声明：拉歌曲、头部元信息、歌曲列表主体；
+/// 加载 / 错误状态迁移与播放、右键菜单接线由 [StreamingDetailStateMixin]
+/// 统一提供。
 class StreamingPlaylistDetailPage extends ConsumerStatefulWidget {
   const StreamingPlaylistDetailPage({super.key, required this.id});
 
@@ -29,38 +29,10 @@ class StreamingPlaylistDetailPage extends ConsumerStatefulWidget {
 }
 
 class _StreamingPlaylistDetailPageState
-    extends ConsumerState<StreamingPlaylistDetailPage> {
-  List<Track>? _songs;
-  String? _error;
-  bool _loading = true;
-
+    extends ConsumerState<StreamingPlaylistDetailPage>
+    with
+        StreamingDetailStateMixin<StreamingPlaylistDetailPage, List<Track>>,
+        _PlaylistDetailView {
   @override
-  void initState() {
-    super.initState();
-    _load();
-  }
-
-  void _startLoading() {
-    setState(() {
-      _loading = true;
-      _error = null;
-    });
-  }
-
-  void _setSongsLoaded(List<Track> songs) {
-    setState(() {
-      _songs = songs;
-      _loading = false;
-    });
-  }
-
-  void _setLoadError(String error) {
-    setState(() {
-      _error = error;
-      _loading = false;
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) => _buildPlaylistDetailPage(context);
+  Widget build(BuildContext context) => buildStreamingDetailPage(context);
 }

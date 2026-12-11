@@ -35,6 +35,7 @@ import '../../list/cover_image.dart';
 import 'fluid_cover.dart';
 import 'fluid_mesh.dart';
 import 'fluid_shader.dart';
+import 'paint_utils.dart';
 
 part 'fluid_background/fluid_params.dart';
 part 'fluid_background/fluid_spectrum.dart';

@@ -15,7 +15,7 @@ extension _TagEditorDialogView on _TagEditorDialogState {
       body = _buildLoadingBody(l10n);
       actions = [_closeButton(context, l10n)];
     } else if (_error != null) {
-      body = _buildErrorBody(context, l10n);
+      body = TagDialogNotice(message: _error ?? l10n.tagEditorLoadFailed);
       actions = [_closeButton(context, l10n)];
     } else {
       body = _buildForm(context, l10n);
@@ -36,8 +36,7 @@ extension _TagEditorDialogView on _TagEditorDialogState {
 
     return SDialog(
       title: l10n.tagEditorTitle,
-      // 大窗口下按比例放大（避免弹窗相对窗口显得过小）。
-      width: (MediaQuery.sizeOf(context).width * 0.52).clamp(560.0, 820.0),
+      width: tagEditorDialogWidth(context),
       actions: actions,
       child: body,
     );
@@ -69,147 +68,49 @@ extension _TagEditorDialogView on _TagEditorDialogState {
     );
   }
 
-  Widget _buildErrorBody(BuildContext context, AppLocalizations l10n) {
-    final scheme = Theme.of(context).colorScheme;
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 10),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(EtaIcons.warningOutline, size: 18, color: scheme.error),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              _error ?? l10n.tagEditorLoadFailed,
-              style: TextStyle(fontSize: 13.5, color: scheme.onSurfaceVariant),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
   Widget _buildForm(BuildContext context, AppLocalizations l10n) {
     final scheme = Theme.of(context).colorScheme;
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Row(
-          children: [
-            SButton(
-              label: _scraping ? l10n.tagEditorScraping : l10n.tagEditorScrape,
-              icon: EtaIcons.magic3,
-              variant: SButtonVariant.secondary,
-              loading: _scraping,
-              onPressed: (_scraping || _saving) ? null : _scrape,
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Text(
-                l10n.tagEditorScrapeHint,
-                style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 14),
-        _TagEditorField(
+    return TagFormColumn(
+      entries: [
+        TagSectionEntry(_buildScrapeBar(l10n, scheme), gapAfter: 14),
+        TagFieldEntry(
           label: l10n.tagEditorFieldTitle,
           child: SInput(controller: _title, clearable: true),
         ),
-        _TagEditorField(
+        TagFieldEntry(
           label: l10n.tagEditorFieldArtist,
           child: SInput(controller: _artist, clearable: true),
         ),
-        _TagEditorField(
+        TagFieldEntry(
           label: l10n.tagEditorBatchRules,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: SSegmented<int>(
-                  options: [
-                    SSegmentedOption(0, l10n.tagEditorFieldTitle),
-                    SSegmentedOption(1, l10n.tagEditorFieldArtist),
-                    SSegmentedOption(2, l10n.tagEditorRuleTargetBoth),
-                  ],
-                  selected: _ruleTarget,
-                  onChanged: _setRuleTarget,
-                ),
-              ),
-              const SizedBox(height: 10),
-              TagTextRuleEditor(
-                rule: _rule,
-                onOpChanged: _setRuleOp,
-                onRegexChanged: _setRuleRegex,
-                onCaseChanged: _setRuleCase,
-                onPresetSelected: _applyPreset,
-                previewInput: _ruleTarget == 1 ? _artist.text : _title.text,
-                previewVars: _previewVars(),
-              ),
-              const SizedBox(height: 10),
-              SButton(
-                label: l10n.tagEditorRuleApply,
-                icon: EtaIcons.editOutline,
-                variant: SButtonVariant.secondary,
-                onPressed: (_rule.active && !_saving) ? _applyRule : null,
-              ),
-            ],
+          child: _buildRuleEditor(l10n),
+        ),
+        ...tagSharedTextFieldEntries(fields: _fields, l10n: l10n),
+        TagFieldEntry(
+          label: l10n.tagEditorFieldTrackNumber,
+          row: 1,
+          child: SInput(
+            controller: _trackNumber,
+            keyboardType: TextInputType.number,
           ),
         ),
-        _TagEditorField(
-          label: l10n.tagEditorFieldAlbum,
-          child: SInput(controller: _album, clearable: true),
+        TagFieldEntry(
+          label: l10n.tagEditorFieldDiscNumber,
+          row: 1,
+          child: SInput(
+            controller: _discNumber,
+            keyboardType: TextInputType.number,
+          ),
         ),
-        _TagEditorField(
-          label: l10n.tagEditorFieldAlbumArtist,
-          child: SInput(controller: _albumArtist, clearable: true),
+        TagFieldEntry(
+          label: l10n.tagEditorFieldYear,
+          row: 1,
+          child: SInput(
+            controller: _fields.year,
+            keyboardType: TextInputType.number,
+          ),
         ),
-        _TagEditorField(
-          label: l10n.tagEditorFieldComposer,
-          child: SInput(controller: _composer, clearable: true),
-        ),
-        _TagEditorField(
-          label: l10n.tagEditorFieldGenre,
-          child: SInput(controller: _genre, clearable: true),
-        ),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(
-              child: _TagEditorField(
-                label: l10n.tagEditorFieldTrackNumber,
-                child: SInput(
-                  controller: _trackNumber,
-                  keyboardType: TextInputType.number,
-                ),
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: _TagEditorField(
-                label: l10n.tagEditorFieldDiscNumber,
-                child: SInput(
-                  controller: _discNumber,
-                  keyboardType: TextInputType.number,
-                ),
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: _TagEditorField(
-                label: l10n.tagEditorFieldYear,
-                child: SInput(
-                  controller: _year,
-                  keyboardType: TextInputType.number,
-                ),
-              ),
-            ),
-          ],
-        ),
-        _TagEditorField(
+        TagFieldEntry(
           label: l10n.tagEditorFieldLyrics,
           child: TextField(
             controller: _lyrics,
@@ -219,12 +120,18 @@ extension _TagEditorDialogView on _TagEditorDialogState {
             cursorColor: scheme.primary,
           ),
         ),
-        _TagEditorField(
+        TagFieldEntry(
           label: l10n.tagEditorFieldCover,
-          child: _buildCoverEditor(context, scheme, l10n),
+          child: TagCoverEditor(
+            bytes: _cover.bytes,
+            changeLabel: l10n.tagEditorCoverChange,
+            onPickCover: _saving ? null : _pickCover,
+            removeLabel: l10n.tagEditorCoverRemove,
+            onRemoveCover: _saving ? null : _removeCover,
+          ),
         ),
         if (widget.track.duration > 0)
-          _TagEditorField(
+          TagFieldEntry(
             label: l10n.tagEditorDuration,
             child: Text(
               formatMs(widget.track.duration),
@@ -235,79 +142,63 @@ extension _TagEditorDialogView on _TagEditorDialogState {
     );
   }
 
-  Widget _buildCoverEditor(
-    BuildContext context,
-    ColorScheme scheme,
-    AppLocalizations l10n,
-  ) {
-    final bytes = _coverBytes;
+  /// 在线刮削按钮 + 说明文案。
+  Widget _buildScrapeBar(AppLocalizations l10n, ColorScheme scheme) {
     return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        ClipRRect(
-          borderRadius: BorderRadius.circular(10),
-          child: Container(
-            width: 96,
-            height: 96,
-            color: scheme.surfaceContainerHighest,
-            child: bytes != null
-                ? Image.memory(bytes, fit: BoxFit.cover, gaplessPlayback: true)
-                : Icon(
-                    EtaIcons.picOutline,
-                    size: 32,
-                    color: scheme.onSurfaceVariant,
-                  ),
-          ),
+        SButton(
+          label: _scraping ? l10n.tagEditorScraping : l10n.tagEditorScrape,
+          icon: EtaIcons.magic3,
+          variant: SButtonVariant.secondary,
+          loading: _scraping,
+          onPressed: (_scraping || _saving) ? null : _scrape,
         ),
-        const SizedBox(width: 14),
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            SButton(
-              label: l10n.tagEditorCoverChange,
-              icon: EtaIcons.picOutline,
-              onPressed: _saving ? null : _pickCover,
-            ),
-            if (bytes != null) ...[
-              const SizedBox(height: 8),
-              SButton(
-                label: l10n.tagEditorCoverRemove,
-                icon: EtaIcons.deleteOutline,
-                variant: SButtonVariant.ghost,
-                onPressed: _saving ? null : _removeCover,
-              ),
-            ],
-          ],
+        const SizedBox(width: 12),
+        Expanded(
+          child: Text(
+            l10n.tagEditorScrapeHint,
+            style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
+          ),
         ),
       ],
     );
   }
-}
 
-/// 表单字段行：小号标签 + 控件（纵向排列）。
-class _TagEditorField extends StatelessWidget {
-  const _TagEditorField({required this.label, required this.child});
-
-  final String label;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            label,
-            style: TextStyle(fontSize: 12.5, color: scheme.onSurfaceVariant),
+  /// 文本规则区：作用目标分段控件 + 规则编辑器 + 就地应用按钮。
+  Widget _buildRuleEditor(AppLocalizations l10n) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: SSegmented<int>(
+            options: [
+              SSegmentedOption(0, l10n.tagEditorFieldTitle),
+              SSegmentedOption(1, l10n.tagEditorFieldArtist),
+              SSegmentedOption(2, l10n.tagEditorRuleTargetBoth),
+            ],
+            selected: _ruleTarget,
+            onChanged: _setRuleTarget,
           ),
-          const SizedBox(height: 6),
-          child,
-        ],
-      ),
+        ),
+        const SizedBox(height: 10),
+        TagTextRuleEditor(
+          rule: _rule,
+          onOpChanged: _setRuleOp,
+          onRegexChanged: _setRuleRegex,
+          onCaseChanged: _setRuleCase,
+          onPresetSelected: _applyPreset,
+          previewInput: _ruleTarget == 1 ? _artist.text : _title.text,
+          previewVars: _previewVars(),
+        ),
+        const SizedBox(height: 10),
+        SButton(
+          label: l10n.tagEditorRuleApply,
+          icon: EtaIcons.editOutline,
+          variant: SButtonVariant.secondary,
+          onPressed: (_rule.active && !_saving) ? _applyRule : null,
+        ),
+      ],
     );
   }
 }

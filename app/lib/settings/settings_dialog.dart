@@ -28,8 +28,10 @@ import '../widgets/common/glass_surface.dart';
 import '../widgets/common/ink_clip.dart';
 import '../widgets/common/smooth_wheel_scroll_controller.dart';
 import '../widgets/common/toast.dart';
+import '../widgets/layout/nav_item_row.dart';
 import '../widgets/layout/side_bar/nav_styles/sidebar_nav_style.dart';
 import '../widgets/layout/side_bar/nav_styles/sidebar_nav_style_registry.dart';
+import '../widgets/layout/side_bar/nav_styles/sliding_indicator.dart';
 import 'cache_section.dart';
 import 'history_section.dart';
 import 'scans_section.dart';
@@ -91,11 +93,8 @@ class _SettingsDialogState extends ConsumerState<SettingsDialog>
   /// 分类列表容器锚点（指示条坐标参照系）。
   final GlobalKey _catHostKey = GlobalKey();
 
-  /// 滑动指示条当前位置（相对分类列表容器；与侧边栏 animated 模式同语义）。
-  double _catIndicatorLeft = 0;
-  double _catIndicatorTop = 0;
-  double _catIndicatorHeight = 0;
-  bool _catIndicatorReady = false;
+  /// 滑动指示条当前测量结果（null = 尚未测量；与侧边栏 animated 模式同语义）。
+  SlidingIndicatorBox? _catIndicatorBox;
 
   /// 右侧内容区锚点（搜索跳转的高亮框用它做坐标参照系）。
   final GlobalKey _contentHostKey = GlobalKey();
@@ -204,13 +203,8 @@ class _SettingsDialogState extends ConsumerState<SettingsDialog>
     _flashCtrl.forward(from: 0);
   }
 
-  void _setCategoryIndicator(double left, double top, double height) {
-    setState(() {
-      _catIndicatorLeft = left;
-      _catIndicatorTop = top;
-      _catIndicatorHeight = height;
-      _catIndicatorReady = true;
-    });
+  void _setCategoryIndicator(SlidingIndicatorBox box) {
+    setState(() => _catIndicatorBox = box);
   }
 
   @override

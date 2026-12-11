@@ -139,20 +139,33 @@ extension _SearchPageFetch on _SearchPageState {
     await _loadSongsFrom(active, append: append);
   }
 
-  /// 对给定来源集合并行拉一页（各源独立 try/catch），并合并进当前列表。
-  Future<void> _loadSongsFrom(
-    List<String> sources, {
+  /// 聚合单轮抓取：并行请求给定来源，逐源记录成功/失败与退避，再按相关性
+  /// 排序合并本页条目并写回所在 tab。各 tab 的类型差异由声明参数描述：
+  /// [search]（单源分页调用，内部封装游标与 limit）、[score]（相关性评分）、
+  /// [read]/[write]（tab 状态存取）；[states] 为该 tab 的源游标表，[append]
+  /// 决定累加还是重置各源 [loaded]，[coolable] 标记该源失败后是否需要退避。
+  Future<void> _fetchAggPage<T>({
+    required String query,
+    required List<String> sources,
+    required Map<String, _AggState> states,
     required bool append,
+    required Future<SearchResult<T>> Function(String source, int loaded) search,
+    required double Function(T item) score,
+    required bool Function(String source) coolable,
+    required _TabState<T>? Function() read,
+    required void Function(_TabState<T> state) write,
   }) async {
-    final attempts = await fetchSourcesIndependently<Track>(
+    final attempts = await fetchSourcesIndependently<T>(
       sources,
-      (p) => _searchSongsFrom(p, append: append, loaded: _songAgg[p]!.loaded),
+      (source) => search(source, states[source]!.loaded),
     );
     if (!mounted) return;
-    final okGroups = <List<Track>>[];
+    final current = read();
+    if (current == null) return;
+    final okGroups = <List<T>>[];
     var anyOk = false;
     for (final a in attempts) {
-      final st = _songAgg[a.source]!;
+      final st = states[a.source]!;
       if (a.ok) {
         anyOk = true;
         st
@@ -165,42 +178,57 @@ extension _SearchPageFetch on _SearchPageState {
             ? st.loaded + a.result!.items.length
             : a.result!.items.length;
         okGroups.add(a.result!.items);
-        if (_coolable(a.source)) _sourceCooldown.clear(a.source);
+        if (coolable(a.source)) _sourceCooldown.clear(a.source);
       } else {
         st
           ..failed = true
           ..error = a.error
           ..failedAt = DateTime.now()
           ..hasMore = false;
-        if (_coolable(a.source)) _sourceCooldown.markFailed(a.source);
+        if (coolable(a.source)) _sourceCooldown.markFailed(a.source);
       }
     }
-    final ordered = sortByRelevance(
-      _query,
-      interleaveSources(okGroups),
-      (t) =>
-          searchRelevanceScore(_query, t.title, t.artistNames, t.album?.name),
+    final merged = _boundedAppend(
+      current.items,
+      sortByRelevance(query, interleaveSources(okGroups), score),
     );
-    final merged = _boundedAppend(_songs.items, ordered);
     setState(() {
       final showError = !anyOk && merged.isEmpty && !append;
       if (showError) {
-        _error = _aggAllFailedText(_songAgg);
+        _error = _aggAllFailedText(states);
       } else if (anyOk) {
         _error = '';
       }
-      _songs = _songs.copyWith(
-        items: merged,
-        total: _aggTotal(_songAgg),
-        hasMore:
-            _aggAnyMore(_songAgg) &&
-            merged.length < _SearchPageState._maxTabItems,
-        loaded: _songs.loaded || anyOk,
-        loading: false,
-        loadingMore: false,
+      write(
+        _TabState<T>(
+          items: merged,
+          total: _aggTotal(states),
+          hasMore:
+              _aggAnyMore(states) &&
+              merged.length < _SearchPageState._maxTabItems,
+          loaded: current.loaded || anyOk,
+          loading: false,
+          loadingMore: false,
+        ),
       );
     });
   }
+
+  /// 对给定来源集合并行拉一页（各源独立 try/catch），并合并进当前列表。
+  Future<void> _loadSongsFrom(List<String> sources, {required bool append}) =>
+      _fetchAggPage<Track>(
+        query: _query,
+        sources: sources,
+        states: _songAgg,
+        append: append,
+        search: (source, loaded) =>
+            _searchSongsFrom(source, append: append, loaded: loaded),
+        score: (t) =>
+            searchRelevanceScore(_query, t.title, t.artistNames, t.album?.name),
+        coolable: _coolable,
+        read: () => _songs,
+        write: (state) => _songs = state,
+      );
 
   /// 单曲 tab：手动重试某个失败来源（从该源断点续拉，不影响其它来源）。
   Future<void> _retrySongsSource(String source) async {
@@ -304,72 +332,18 @@ extension _SearchPageFetch on _SearchPageState {
     _SearchTab tab,
     List<String> sources, {
     required bool append,
-  }) async {
-    final states = _coverAggFor(tab);
-    final attempts = await fetchSourcesIndependently<CoverItem>(
-      sources,
-      (p) => _searchCoversFrom(
-        p,
-        tab: tab,
-        append: append,
-        loaded: states[p]!.loaded,
-      ),
-    );
-    if (!mounted) return;
-    final current = _coverOf(tab);
-    if (current == null) return;
-    final okGroups = <List<CoverItem>>[];
-    var anyOk = false;
-    for (final a in attempts) {
-      final st = states[a.source]!;
-      if (a.ok) {
-        anyOk = true;
-        st
-          ..failed = false
-          ..error = null
-          ..failedAt = null
-          ..total = a.result!.total
-          ..hasMore = a.result!.hasMore;
-        st.loaded = append
-            ? st.loaded + a.result!.items.length
-            : a.result!.items.length;
-        okGroups.add(a.result!.items);
-        if (_coolable(a.source)) _sourceCooldown.clear(a.source);
-      } else {
-        st
-          ..failed = true
-          ..error = a.error
-          ..failedAt = DateTime.now()
-          ..hasMore = false;
-        if (_coolable(a.source)) _sourceCooldown.markFailed(a.source);
-      }
-    }
-    final ordered = sortByRelevance(
-      _query,
-      interleaveSources(okGroups),
-      (c) => searchRelevanceScore(_query, c.title, c.subtitle),
-    );
-    final merged = _boundedAppend(current.items, ordered);
-    setState(() {
-      final showError = !anyOk && merged.isEmpty && !append;
-      if (showError) {
-        _error = _aggAllFailedText(states);
-      } else if (anyOk) {
-        _error = '';
-      }
-      final next = _TabState<CoverItem>(
-        items: merged,
-        total: _aggTotal(states),
-        hasMore:
-            _aggAnyMore(states) &&
-            merged.length < _SearchPageState._maxTabItems,
-        loaded: current.loaded || anyOk,
-        loading: false,
-        loadingMore: false,
-      );
-      _setCoverState(tab, next);
-    });
-  }
+  }) => _fetchAggPage<CoverItem>(
+    query: _query,
+    sources: sources,
+    states: _coverAggFor(tab),
+    append: append,
+    search: (source, loaded) =>
+        _searchCoversFrom(source, tab: tab, append: append, loaded: loaded),
+    score: (c) => searchRelevanceScore(_query, c.title, c.subtitle),
+    coolable: _coolable,
+    read: () => _coverOf(tab),
+    write: (state) => _setCoverState(tab, state),
+  );
 
   /// cover tab：手动重试某个失败来源（断点续拉，不影响其它来源）。
   Future<void> _retryCoversSource(_SearchTab tab, String source) async {

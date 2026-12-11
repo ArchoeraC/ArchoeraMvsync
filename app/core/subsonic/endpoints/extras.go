@@ -31,7 +31,7 @@ func GetMusicDirectory(w http.ResponseWriter, r *http.Request) {
 		// 顶层：返回全部歌手（视为目录的子项）
 		artists, err := db.GetArtistList()
 		if err != nil {
-			xmlutil.Send(w, r, map[string]any{}, &xmlutil.SubError{Code: 0, Message: err.Error()})
+			sendSubError(w, r, 0, err.Error())
 			return
 		}
 		children := make([]any, 0, len(artists))
@@ -52,14 +52,11 @@ func GetMusicDirectory(w http.ResponseWriter, r *http.Request) {
 	if name := findAlbumNameByID(id); name != "" {
 		tracks, err := db.GetAlbumTracks(name)
 		if err != nil {
-			xmlutil.Send(w, r, map[string]any{}, &xmlutil.SubError{Code: 0, Message: err.Error()})
+			sendSubError(w, r, 0, err.Error())
 			return
 		}
 		user := middleware.GetUser(r)
-		children := make([]any, 0, len(tracks))
-		for _, t := range tracks {
-			children = append(children, util.TrackToChild(t, user.ID, true, isStarredHelper))
-		}
+		children := trackChildren(tracks, user.ID)
 		xmlutil.Send(w, r, map[string]any{
 			"directory": map[string]any{
 				"id":       id,
@@ -74,18 +71,11 @@ func GetMusicDirectory(w http.ResponseWriter, r *http.Request) {
 	if name := findArtistNameByID(id); name != "" {
 		tracks, err := db.GetArtistTracks(name)
 		if err != nil {
-			xmlutil.Send(w, r, map[string]any{}, &xmlutil.SubError{Code: 0, Message: err.Error()})
+			sendSubError(w, r, 0, err.Error())
 			return
 		}
 		// 聚合该歌手的专辑
-		albumSet := make(map[string]bool)
-		for _, t := range tracks {
-			if t.AlbumJSON.Valid {
-				if album := util.ParseAlbum(t.AlbumJSON.String); album != nil {
-					albumSet[album.Name] = true
-				}
-			}
-		}
+		albumSet := albumNamesOf(tracks)
 		children := make([]any, 0, len(albumSet))
 		for an := range albumSet {
 			children = append(children, map[string]any{
@@ -109,7 +99,7 @@ func GetMusicDirectory(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	xmlutil.Send(w, r, map[string]any{}, &xmlutil.SubError{Code: 70, Message: "Directory not found"})
+	sendSubError(w, r, 70, "Directory not found")
 }
 
 func artistSummaryToDirChild(a db.ArtistSummary) map[string]any {
@@ -146,7 +136,7 @@ func CreatePlaylist(w http.ResponseWriter, r *http.Request) {
 		comment := nullableStr(q.Get("comment"))
 		pub := parseBoolPtr(q.Get("public"))
 		if err := db.UpdatePlaylist(playlistID, name, comment, pub, songIDs, nil); err != nil {
-			xmlutil.Send(w, r, map[string]any{}, &xmlutil.SubError{Code: 0, Message: err.Error()})
+			sendSubError(w, r, 0, err.Error())
 			return
 		}
 		xmlutil.Send(w, r, map[string]any{}, nil)
@@ -154,7 +144,7 @@ func CreatePlaylist(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if name == "" {
-		xmlutil.Send(w, r, map[string]any{}, &xmlutil.SubError{Code: 10, Message: "Missing name"})
+		sendSubError(w, r, 10, "Missing name")
 		return
 	}
 
@@ -163,7 +153,7 @@ func CreatePlaylist(w http.ResponseWriter, r *http.Request) {
 	pub := parseBool(q.Get("public"), true)
 
 	if err := db.CreatePlaylist(newID, user.ID, name, comment, pub, songIDs); err != nil {
-		xmlutil.Send(w, r, map[string]any{}, &xmlutil.SubError{Code: 0, Message: err.Error()})
+		sendSubError(w, r, 0, err.Error())
 		return
 	}
 	xmlutil.Send(w, r, map[string]any{}, nil)
@@ -175,7 +165,7 @@ func UpdatePlaylist(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	id := q.Get("playlistId")
 	if id == "" {
-		xmlutil.Send(w, r, map[string]any{}, &xmlutil.SubError{Code: 10, Message: "Missing playlistId"})
+		sendSubError(w, r, 10, "Missing playlistId")
 		return
 	}
 
@@ -196,7 +186,7 @@ func UpdatePlaylist(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err := db.UpdatePlaylist(id, name, comment, pub, addIDs, removeIdx); err != nil {
-		xmlutil.Send(w, r, map[string]any{}, &xmlutil.SubError{Code: 0, Message: err.Error()})
+		sendSubError(w, r, 0, err.Error())
 		return
 	}
 	xmlutil.Send(w, r, map[string]any{}, nil)
@@ -206,11 +196,11 @@ func UpdatePlaylist(w http.ResponseWriter, r *http.Request) {
 func DeletePlaylist(w http.ResponseWriter, r *http.Request) {
 	id := r.URL.Query().Get("id")
 	if id == "" {
-		xmlutil.Send(w, r, map[string]any{}, &xmlutil.SubError{Code: 10, Message: "Missing id"})
+		sendSubError(w, r, 10, "Missing id")
 		return
 	}
 	if err := db.DeletePlaylist(id); err != nil {
-		xmlutil.Send(w, r, map[string]any{}, &xmlutil.SubError{Code: 0, Message: err.Error()})
+		sendSubError(w, r, 0, err.Error())
 		return
 	}
 	xmlutil.Send(w, r, map[string]any{}, nil)
@@ -227,7 +217,7 @@ func CreateShare(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	trackIDs := middleware.CollectIds(r, "id")
 	if len(trackIDs) == 0 {
-		xmlutil.Send(w, r, map[string]any{}, &xmlutil.SubError{Code: 10, Message: "Missing id"})
+		sendSubError(w, r, 10, "Missing id")
 		return
 	}
 
@@ -242,19 +232,14 @@ func CreateShare(w http.ResponseWriter, r *http.Request) {
 	}
 
 	desc := nullableStr(q.Get("description"))
-	var expiresAt sql.NullInt64
-	if exp := q.Get("expires"); exp != "" {
-		if n, err := strconv.ParseInt(exp, 10, 64); err == nil && n > 0 {
-			expiresAt = sql.NullInt64{Int64: n, Valid: true}
-		}
-	}
+	expiresAt := parseExpires(q.Get("expires"))
 
 	newID := uuid.NewString()
 	// 简化：分享 URL 指向 TS 服务的 share 页面
 	shareURL := fmt.Sprintf("/share/%s", newID)
 
 	if err := db.CreateShare(newID, user.ID, name, desc, shareURL, expiresAt, trackIDs); err != nil {
-		xmlutil.Send(w, r, map[string]any{}, &xmlutil.SubError{Code: 0, Message: err.Error()})
+		sendSubError(w, r, 0, err.Error())
 		return
 	}
 
@@ -280,21 +265,16 @@ func UpdateShare(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	id := q.Get("id")
 	if id == "" {
-		xmlutil.Send(w, r, map[string]any{}, &xmlutil.SubError{Code: 10, Message: "Missing id"})
+		sendSubError(w, r, 10, "Missing id")
 		return
 	}
 
 	name := q.Get("name")
 	desc := nullableStr(q.Get("description"))
-	var expiresAt sql.NullInt64
-	if exp := q.Get("expires"); exp != "" {
-		if n, err := strconv.ParseInt(exp, 10, 64); err == nil && n > 0 {
-			expiresAt = sql.NullInt64{Int64: n, Valid: true}
-		}
-	}
+	expiresAt := parseExpires(q.Get("expires"))
 
 	if err := db.UpdateShare(id, name, desc, expiresAt); err != nil {
-		xmlutil.Send(w, r, map[string]any{}, &xmlutil.SubError{Code: 0, Message: err.Error()})
+		sendSubError(w, r, 0, err.Error())
 		return
 	}
 	xmlutil.Send(w, r, map[string]any{}, nil)
@@ -304,11 +284,11 @@ func UpdateShare(w http.ResponseWriter, r *http.Request) {
 func DeleteShare(w http.ResponseWriter, r *http.Request) {
 	id := r.URL.Query().Get("id")
 	if id == "" {
-		xmlutil.Send(w, r, map[string]any{}, &xmlutil.SubError{Code: 10, Message: "Missing id"})
+		sendSubError(w, r, 10, "Missing id")
 		return
 	}
 	if err := db.DeleteShare(id); err != nil {
-		xmlutil.Send(w, r, map[string]any{}, &xmlutil.SubError{Code: 0, Message: err.Error()})
+		sendSubError(w, r, 0, err.Error())
 		return
 	}
 	xmlutil.Send(w, r, map[string]any{}, nil)
@@ -323,7 +303,7 @@ func DeleteShare(w http.ResponseWriter, r *http.Request) {
 func GetScanStatus(w http.ResponseWriter, r *http.Request) {
 	lastScan, err := db.GetLastScanTime()
 	if err != nil {
-		xmlutil.Send(w, r, map[string]any{}, &xmlutil.SubError{Code: 0, Message: err.Error()})
+		sendSubError(w, r, 0, err.Error())
 		return
 	}
 	xmlutil.Send(w, r, map[string]any{
@@ -358,7 +338,7 @@ func GetArtistInfo(w http.ResponseWriter, r *http.Request, endpoint string) {
 	id := r.URL.Query().Get("id")
 	name := findArtistNameByID(id)
 	if name == "" {
-		xmlutil.Send(w, r, map[string]any{}, &xmlutil.SubError{Code: 70, Message: "Artist not found"})
+		sendSubError(w, r, 70, "Artist not found")
 		return
 	}
 
@@ -384,7 +364,7 @@ func GetAlbumInfo(w http.ResponseWriter, r *http.Request, endpoint string) {
 	id := r.URL.Query().Get("id")
 	name := findAlbumNameByID(id)
 	if name == "" {
-		xmlutil.Send(w, r, map[string]any{}, &xmlutil.SubError{Code: 70, Message: "Album not found"})
+		sendSubError(w, r, 70, "Album not found")
 		return
 	}
 
@@ -414,6 +394,15 @@ func nullableStr(s string) sql.NullString {
 		return sql.NullString{}
 	}
 	return sql.NullString{String: s, Valid: true}
+}
+
+// parseExpires 解析分享过期时间（毫秒时间戳；非法或非正数视为未设置）。
+func parseExpires(s string) sql.NullInt64 {
+	n, err := strconv.ParseInt(s, 10, 64)
+	if err != nil || n <= 0 {
+		return sql.NullInt64{}
+	}
+	return sql.NullInt64{Int64: n, Valid: true}
 }
 
 func parseBool(s string, def bool) bool {

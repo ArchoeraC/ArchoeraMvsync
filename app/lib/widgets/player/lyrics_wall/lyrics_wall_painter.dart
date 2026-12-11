@@ -19,7 +19,6 @@ import 'dart:ui' as ui;
 import 'package:material_ui/material_ui.dart';
 
 import '../../../services/lyrics/lyric_line.dart';
-import '../lyrics_edge_fade.dart' show lyricsEdgeFadeAt;
 import '../lyrics_shared/lyrics_balance_cache.dart';
 import '../lyrics_shared/lyrics_bake_cache.dart';
 import '../lyrics_shared/lyrics_fragment_render.dart';
@@ -27,6 +26,7 @@ import '../lyrics_shared/lyrics_fragment_paint.dart';
 import '../lyrics_shared/lyrics_layout.dart';
 import '../lyrics_shared/lyrics_line_text.dart';
 import '../lyrics_shared/lyrics_balance.dart';
+import '../lyrics_shared/lyrics_row_visual.dart';
 import 'wall_bake.dart';
 import 'wall_frame.dart';
 import 'wall_geometry.dart';
