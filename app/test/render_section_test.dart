@@ -208,4 +208,40 @@ void main() {
     expect(container.read(appPrefsProvider).macosGPU, 'auto');
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('以 X11 启动：仅 Linux 显示', (tester) async {
+    final container = ProviderContainer(
+      overrides: [appPrefsProvider.overrideWith(_NoSavePrefs.new)],
+    );
+    addTearDown(container.dispose);
+
+    Widget build({required bool showLinuxX11}) => UncontrolledProviderScope(
+      container: container,
+      child: MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: RenderSection(
+              showMacOSGPU: false,
+              showLinuxX11: showLinuxX11,
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.pumpWidget(build(showLinuxX11: false));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Launch with X11 (XWayland)'),
+      findsNothing,
+      reason: '非 Linux 不展示该开关',
+    );
+
+    await tester.pumpWidget(build(showLinuxX11: true));
+    await tester.pumpAndSettle();
+    expect(find.text('Launch with X11 (XWayland)'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 }

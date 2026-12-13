@@ -7,13 +7,17 @@ part of '../settings_sections.dart';
 // ── 性能 / 渲染 ───────────────────────────────────────────────────────
 
 /// 性能 / 渲染分类：水纹渲染器 / 动态层半分辨率 / 损伤区裁剪 / 歌词边缘渐隐 /
-/// macOS 独立显卡加速。
+/// macOS 独立显卡加速 / Linux「以 X11 启动」。
 class RenderSection extends ConsumerWidget {
-  RenderSection({super.key, bool? showMacOSGPU})
-    : showMacOSGPU = showMacOSGPU ?? Platform.isMacOS;
+  RenderSection({super.key, bool? showMacOSGPU, bool? showLinuxX11})
+    : showMacOSGPU = showMacOSGPU ?? Platform.isMacOS,
+      showLinuxX11 = showLinuxX11 ?? Platform.isLinux;
 
   /// 是否展示「独立显卡加速」（macOS 专属；测试可注入，避免依赖宿主平台）。
   final bool showMacOSGPU;
+
+  /// 是否展示「以 X11 启动」（Linux 专属；测试可注入，避免依赖宿主平台）。
+  final bool showLinuxX11;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -150,6 +154,9 @@ class RenderSection extends ConsumerWidget {
                   ],
                 ),
               ),
+            // Linux 专属：原生 Wayland 渲染异常时改走 XWayland（下次启动生效）。
+            // 与 macOS 独立显卡加速同类（渲染 / 兼容性兜底），故放在本分类。
+            if (showLinuxX11) const _LinuxX11LaunchTile(),
           ],
         ),
         const SizedBox(height: 20),
@@ -182,6 +189,52 @@ class RenderSection extends ConsumerWidget {
           ],
         ),
       ],
+    );
+  }
+}
+
+/// Linux「以 X11 启动（XWayland）」开关。
+///
+/// 该偏好在原生 runner 的 GTK 初始化**之前**由标记文件读取，本次运行不可变；
+/// 切换后需完全退出再启动。放在「性能 / 渲染」：用途是规避原生 Wayland 的
+/// 渲染问题（卡顿 / 启动卡死），与 macOS 独立显卡加速同类。
+class _LinuxX11LaunchTile extends ConsumerStatefulWidget {
+  const _LinuxX11LaunchTile();
+
+  @override
+  ConsumerState<_LinuxX11LaunchTile> createState() =>
+      _LinuxX11LaunchTileState();
+}
+
+class _LinuxX11LaunchTileState extends ConsumerState<_LinuxX11LaunchTile> {
+  bool _x11Launch = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _x11Launch = linuxBackendPreference() == linuxBackendX11;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    // gen-settings-index: skip（仅 Linux 显示，其它平台不参与搜索索引）
+    return SettingSwitchTile(
+      icon: EtaIcons.monitorOutline,
+      title: l10n.settingsLinuxX11Launch,
+      subtitle: l10n.settingsLinuxX11LaunchDesc,
+      value: _x11Launch,
+      onChanged: (on) {
+        final ok = setLinuxBackendPreference(
+          on ? linuxBackendX11 : linuxBackendAuto,
+        );
+        if (ok) {
+          setState(() => _x11Launch = on);
+        } else if (mounted) {
+          // 写入失败时不改开关状态：偏好文件才是权威，界面不能谎报。
+          toast(l10n.settingsLinuxX11LaunchFailed, type: ToastType.error);
+        }
+      },
     );
   }
 }
