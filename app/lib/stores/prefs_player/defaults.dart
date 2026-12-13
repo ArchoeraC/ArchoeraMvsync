@@ -30,6 +30,9 @@ const transitionStyleKey = 'player.transitionStyle';
 
 // ── 进度条 / 播放条细节（强迫症）─────────────
 const showProgressTooltipKey = 'player.showProgressTooltip';
+
+/// 播放条进度样式（`track` 顶部细条 / `fill` 整条背景填充）。
+const barProgressStyleKey = 'player.barProgressStyle';
 const showProgressLyricKey = 'player.showProgressLyric';
 const snapToLyricKey = 'player.snapToLyric';
 const timeFormatKey = 'player.timeFormat';
@@ -202,6 +205,14 @@ const bool defaultPlayerBgBeat = false;
 /// 掉帧时降档（Governor 用 p90 总帧时间 > 20ms 判定，12ms 以下回升），
 /// 正常机器不受影响；用户可在内部偏好里关闭。
 const bool defaultAdaptiveRenderQuality = true;
+
+/// 播放条进度样式（默认 `track`：顶部 22px 细进度条）。
+///
+/// - `track`：现有布局——顶部细进度条（可拖动 seek）+ 主体行；
+/// - `fill`：去掉顶部细条，整条播放条背景从左向右按进度填充，整条可拖动
+///   seek；播放条因此更矮（见 `playerBarContentHeight`）。
+const String defaultBarProgressStyle = 'track';
+const Set<String> barProgressStyles = {'track', 'fill'};
 
 /// 进度条悬停提示（默认开；鼠标悬停显示对应时间）。
 const bool defaultShowProgressTooltip = true;

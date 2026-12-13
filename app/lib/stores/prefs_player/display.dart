@@ -25,6 +25,14 @@ extension PlayerDisplayPrefs on AppPrefs {
   bool get showProgressTooltip =>
       data[showProgressTooltipKey] as bool? ?? defaultShowProgressTooltip;
 
+  /// 播放条进度样式（`track` 顶部细条 / `fill` 整条背景填充）。
+  String get barProgressStyle {
+    final v = data[barProgressStyleKey];
+    return barProgressStyles.contains(v)
+        ? v as String
+        : defaultBarProgressStyle;
+  }
+
   /// 全屏播放器进度条上方显示当前歌词（默认关）。
   bool get showProgressLyric =>
       data[showProgressLyricKey] as bool? ?? defaultShowProgressLyric;
@@ -75,13 +83,15 @@ extension PlayerDisplayPrefs on AppPrefs {
   AppPrefs copyWithShowRomanization(bool value) =>
       AppPrefs(initialData: {...data, showRomanizationKey: value});
 
-  /// 设置进度条 / 播放条细节（悬停提示 / 进度歌词 / 吸附 / 时间格式 / 来源）。
+  /// 设置进度条 / 播放条细节（悬停提示 / 进度歌词 / 吸附 / 时间格式 / 来源 /
+  /// 播放条进度样式）。
   AppPrefs copyWithProgressDisplay({
     bool? showTooltip,
     bool? showLyric,
     bool? snapToLyric,
     String? timeFormat,
     bool? showSource,
+    String? barProgressStyle,
   }) => AppPrefs(
     initialData: {
       ...data,
@@ -90,6 +100,8 @@ extension PlayerDisplayPrefs on AppPrefs {
       snapToLyricKey: ?snapToLyric,
       if (timeFormats.contains(timeFormat)) timeFormatKey: timeFormat,
       showPlaybackSourceKey: ?showSource,
+      if (barProgressStyles.contains(barProgressStyle))
+        barProgressStyleKey: barProgressStyle,
     },
   );
 

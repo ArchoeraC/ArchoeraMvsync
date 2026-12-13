@@ -197,45 +197,10 @@ class _PlaybackSliderState extends State<PlaybackSlider>
         height: info.childSize.height,
         child: IgnorePointer(
           child: CustomSingleChildLayout(
-            delegate: _HoverTipLayout(dx: dx, trackTop: rect.top),
-            child: _buildTipBubble(scheme, text, lyric),
+            delegate: ProgressHoverTipLayout(dx: dx, trackTop: rect.top),
+            child: progressHoverTipBubble(scheme, text, lyric),
           ),
         ),
-      ),
-    );
-  }
-
-  /// 时间 +（可选）歌词的单行气泡。
-  Widget _buildTipBubble(ColorScheme scheme, String text, String? lyric) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-      decoration: BoxDecoration(
-        color: scheme.inverseSurface.withValues(alpha: 0.9),
-        borderRadius: BorderRadius.circular(4),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(
-            text,
-            style: TextStyle(fontSize: 10, color: scheme.onInverseSurface),
-          ),
-          if (lyric != null) ...[
-            const SizedBox(width: 6),
-            ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 200),
-              child: Text(
-                lyric,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 10,
-                  color: scheme.onInverseSurface.withValues(alpha: 0.75),
-                ),
-              ),
-            ),
-          ],
-        ],
       ),
     );
   }
@@ -434,37 +399,3 @@ class _PlaybackSliderState extends State<PlaybackSlider>
     );
   }
 }
-
-/// 悬停时间气泡定位：以指针 x 居中，并夹取在轨道宽度内，避免贴边被裁。
-///
-/// 气泡宽度由内容（时间 + 可能的一行歌词）决定，故不能在外部预设偏移，
-/// 交由布局委托按实际子尺寸回正；垂直方向让气泡底边落在轨道顶边上方
-/// [_tooltipTrackGap] 处（允许为负，气泡落在盒顶之上，由 Overlay 承载）。
-class _HoverTipLayout extends SingleChildLayoutDelegate {
-  const _HoverTipLayout({required this.dx, required this.trackTop});
-
-  /// 指针相对本组件左缘的 x。
-  final double dx;
-
-  /// 轨道顶边相对本组件顶部的 y。
-  final double trackTop;
-
-  @override
-  BoxConstraints getConstraintsForChild(BoxConstraints constraints) =>
-      constraints.loosen();
-
-  @override
-  Offset getPositionForChild(Size size, Size childSize) {
-    final maxLeft = (size.width - childSize.width).clamp(0.0, double.infinity);
-    final left = (dx - childSize.width / 2).clamp(0.0, maxLeft);
-    final top = trackTop - _tooltipTrackGap - childSize.height;
-    return Offset(left, top);
-  }
-
-  @override
-  bool shouldRelayout(_HoverTipLayout oldDelegate) =>
-      oldDelegate.dx != dx || oldDelegate.trackTop != trackTop;
-}
-
-/// 悬停时间气泡底边与轨道顶边之间的间距。
-const double _tooltipTrackGap = 10;

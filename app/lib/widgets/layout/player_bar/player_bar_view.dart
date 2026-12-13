@@ -32,7 +32,13 @@ extension _PlayerBarView on _PlayerBarState {
     // 播放条底色走扩展色（image 模式 = surfaceBright/0.7，纯色 = 面板实底）
     final chrome = theme.extension<AppChromeColors>()!;
 
-    final bar = _buildBarContent(context: context, theme: theme, data: data);
+    final bar = _buildBarContent(
+      context: context,
+      theme: theme,
+      data: data,
+      imageMode: imageMode,
+      progressStyle: prefs.barProgressStyle,
+    );
 
     final content = floating
         ? _buildFloatingPlayerBar(

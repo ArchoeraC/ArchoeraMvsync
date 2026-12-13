@@ -5262,6 +5262,22 @@ class AppLocalizationsDe extends AppLocalizations {
       'Show the time under the cursor when hovering the progress bar';
 
   @override
+  String get settingsSectionProgress => 'Fortschrittsleiste';
+
+  @override
+  String get settingsBarProgressStyle => 'Fortschrittsstil der Player-Leiste';
+
+  @override
+  String get settingsBarProgressStyleDesc =>
+      'Dünner Balken: separate Spur oben; Füllung: Der Hintergrund der Player-Leiste füllt sich von links nach rechts, überall ziehen zum Spulen';
+
+  @override
+  String get settingsBarProgressStyleTrack => 'Dünner Balken';
+
+  @override
+  String get settingsBarProgressStyleFill => 'Gefüllte Leiste';
+
+  @override
   String get settingsShowProgressLyric => 'Show lyric on progress bar';
 
   @override

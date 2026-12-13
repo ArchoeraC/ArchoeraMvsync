@@ -4972,6 +4972,22 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsShowProgressTooltipDesc => '鼠标悬停在进度条上时显示对应时间';
 
   @override
+  String get settingsSectionProgress => '进度条';
+
+  @override
+  String get settingsBarProgressStyle => '播放条进度样式';
+
+  @override
+  String get settingsBarProgressStyleDesc =>
+      '细进度条：顶部独立一条；整条填充：播放条背景按进度从左向右填充，整条可拖动';
+
+  @override
+  String get settingsBarProgressStyleTrack => '细进度条';
+
+  @override
+  String get settingsBarProgressStyleFill => '整条填充';
+
+  @override
   String get settingsShowProgressLyric => '进度条显示歌词';
 
   @override
@@ -11348,6 +11364,22 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
 
   @override
   String get settingsShowProgressTooltipDesc => '鼠标悬停在进度条上时显示对应时间';
+
+  @override
+  String get settingsSectionProgress => '进度条';
+
+  @override
+  String get settingsBarProgressStyle => '播放条进度样式';
+
+  @override
+  String get settingsBarProgressStyleDesc =>
+      '细进度条：顶部独立一条；整条填充：播放条背景按进度从左向右填充，整条可拖动';
+
+  @override
+  String get settingsBarProgressStyleTrack => '细进度条';
+
+  @override
+  String get settingsBarProgressStyleFill => '整条填充';
 
   @override
   String get settingsShowProgressLyric => '进度条显示歌词';
@@ -17727,6 +17759,22 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get settingsShowProgressTooltipDesc => '鼠标悬停在进度条上时显示对应时间';
+
+  @override
+  String get settingsSectionProgress => '進度條';
+
+  @override
+  String get settingsBarProgressStyle => '播放列進度樣式';
+
+  @override
+  String get settingsBarProgressStyleDesc =>
+      '細進度條：頂部獨立一條；整條填充：播放列背景按進度從左向右填充，整條可拖動';
+
+  @override
+  String get settingsBarProgressStyleTrack => '細進度條';
+
+  @override
+  String get settingsBarProgressStyleFill => '整條填充';
 
   @override
   String get settingsShowProgressLyric => '进度条显示歌词';

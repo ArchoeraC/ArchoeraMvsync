@@ -20,6 +20,8 @@ import '../../theme/app_theme.dart';
 import '../../utils/format.dart';
 import '../list/cover_image.dart';
 import '../player/bar_lyric_text.dart';
+import '../player/bar_progress_fill.dart';
+import '../player/bar_seek_area.dart';
 import '../player/hover_volume_control.dart';
 import '../player/playback_progress_slider.dart';
 import '../player/queue_panel.dart';
@@ -40,12 +42,19 @@ const double kPlayerBarProgressHeight = 22;
 /// 停靠播放条主体行高度（封面/控制/频谱）。
 const double kPlayerBarMainRowHeight = 60;
 
-/// 停靠播放条总高度。
+/// 细条样式的停靠播放条总高度。
 ///
-/// 壳层内容层按此值做底部让位（`PlayerBarDockInset`），必须与上面两段
-/// 实际布局高度一致，否则会出现「让位区空着」或「内容被条压住」。
+/// 壳层内容层按 `playerBarContentHeight` 做底部让位（`PlayerBarDockInset`），
+/// 必须与实际布局高度一致，否则会出现「让位区空着」或「内容被条压住」。
 const double kDockedPlayerBarHeight =
     kPlayerBarProgressHeight + kPlayerBarMainRowHeight;
+
+/// 按进度样式取播放条内容高度（不含 SafeArea）。
+///
+/// `track` = 顶部细进度条 + 主体行；`fill` = 去掉细进度条，只保留主体行
+/// （整条背景填充进度）。壳层底部让位必须用同一个值。
+double playerBarContentHeight(String progressStyle) =>
+    progressStyle == 'fill' ? kPlayerBarMainRowHeight : kDockedPlayerBarHeight;
 
 /// 底部播放条（对齐原项目 PlayerBar.vue，应用壳常驻，§10.7）。
 ///

@@ -9,7 +9,44 @@ extension _PlayerBarSections on _PlayerBarState {
     required BuildContext context,
     required ThemeData theme,
     required _PlayerBarData data,
+    required bool imageMode,
+    required String progressStyle,
   }) {
+    final mainRow = SizedBox(
+      height: kPlayerBarMainRowHeight,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        child: Row(
+          children: [
+            _buildLeftSection(context: context, theme: theme, data: data),
+            _buildCenterControls(context: context, data: data),
+            _buildRightSection(context: context, theme: theme, data: data),
+          ],
+        ),
+      ),
+    );
+
+    // 整条填充样式：去掉顶部细进度条，整条播放条背景即进度；seek 由
+    // BarSeekArea 铺到整条（空白处点按/拖动），按钮等控件的手势优先。
+    if (progressStyle == 'fill') {
+      return BarSeekArea(
+        enabled: data.hasSource,
+        onDragChanged: _setDragMs,
+        onSeekEnd: (_) => _clearDragMs(),
+        child: Stack(
+          children: [
+            // 进度每 50ms 更新：填充单独重绘，不带动整条内容重绘。
+            Positioned.fill(
+              child: RepaintBoundary(
+                child: BarProgressFill(dragMs: _dragMs, imageMode: imageMode),
+              ),
+            ),
+            mainRow,
+          ],
+        ),
+      );
+    }
+
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -26,19 +63,7 @@ extension _PlayerBarSections on _PlayerBarState {
             ),
           ),
         ),
-        SizedBox(
-          height: kPlayerBarMainRowHeight,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12),
-            child: Row(
-              children: [
-                _buildLeftSection(context: context, theme: theme, data: data),
-                _buildCenterControls(context: context, data: data),
-                _buildRightSection(context: context, theme: theme, data: data),
-              ],
-            ),
-          ),
-        ),
+        mainRow,
       ],
     );
   }

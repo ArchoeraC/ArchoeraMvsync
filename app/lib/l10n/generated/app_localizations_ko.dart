@@ -5042,6 +5042,22 @@ class AppLocalizationsKo extends AppLocalizations {
       'Show the time under the cursor when hovering the progress bar';
 
   @override
+  String get settingsSectionProgress => '진행 표시줄';
+
+  @override
+  String get settingsBarProgressStyle => '플레이어 바 진행 스타일';
+
+  @override
+  String get settingsBarProgressStyleDesc =>
+      '얇은 바: 상단에 별도 트랙 / 전체 채움: 플레이어 바 배경이 왼쪽에서 오른쪽으로 채워지며 어디서나 드래그하여 탐색';
+
+  @override
+  String get settingsBarProgressStyleTrack => '얇은 바';
+
+  @override
+  String get settingsBarProgressStyleFill => '전체 채움';
+
+  @override
   String get settingsShowProgressLyric => 'Show lyric on progress bar';
 
   @override
