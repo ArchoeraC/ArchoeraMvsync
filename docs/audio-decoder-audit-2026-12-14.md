@@ -377,34 +377,50 @@ scanCore(reader):
 > 24-bit 立体声/5.1 MLP/TrueHD 与 ffmpeg `-f s24le` 逐字节一致（见 §1 第四轮）。
 > 仍未覆盖：MLP 20-bit（无编码器夹具）、非帧对齐 TrueHD 尾块 padding。
 
-### 7.1 长音频 seek：独立重启点稀疏索引（2026-12-14 取证，待实施）
+### 7.1 长音频 seek：独立重启点稀疏索引（2026-12-14 已实施）
 
-现状 `seekMsImpl` 从文件头重解到目标，准确性优先。取证结论：**可用安全
-restart 点做稀疏索引，并保持逐位一致**。
+原 `seekMsImpl` 从文件头重解到目标；现改为**安全 restart 点稀疏索引 +
+最近安全点有界重解**，与顺序解码逐位一致，且失败自动回退。
 
 - **安全点定义**：major sync AU，且 `0..max_decoded_substream` 每个 substream
-  都成功读到 restart header；restart 后第一个 decoding params 块中
-  `FIR order == 0` 且（`IIR order == 0` 或 IIR 显式携带 state）。
+  在本 AU 内都实际读到 restart header；restart 后第一个 decoding params 块中
+  `FIR order == 0` 且（`IIR order == 0` 或 IIR 显式携带 state，新增
+  `FilterParams.state_present` 判定）。`readAccessUnit` 解析完整 AU 后写入
+  `Ctx.au_safe`（`probeSafeRestart` 走同一判定）。
 - **依据**：restart header 不携带 FIR/IIR delay line，只把 order 置 0；
   `noisegen_seed`/matrix/quant/output_shift/ch_assign 都从 restart +
   decoding params 重建。若首块不重新启用 FIR/IIR，delay line 会在 ≤8 样本内
   被当前输出覆盖，后续启用滤波器仍确定。
-- **不安全点**：回退到前一个安全点重解一个 major-sync 间隔（现有夹具约
-  13.3–14.5 ms）；若目标前没有安全点，保持从头重解。
-- **夹具实测**：`m_test/t_test/m51/t51` 与审计 `a.mlp/a.thd`（30 s、36,000 AU、
-  2,250 major sync）**每个 major 都带 restart，首块无 FIR/IIR 事件**。
-- **索引项**：`{offset: u64, sample_pos: u64, flags: u8}`，只记安全 AU 起点；
-  粒度建议 `sample_rate/2`（500 ms）；上限 65,536 项，满后隔项抽稀。
-  2 小时约 346 KB，最坏重解 0.5 s。
-- **构建**：顺序回放增量记录；首次 seek 从 `scan_byte` 惰性前向扫描（只走
-  长度前缀并解析 restart/首个 decoding params，不解码 block）；回调源
-  `random_access == false` 不建索引；可寻址回调加字节预算。
-- **seek**：二分最近安全 entry → 重置 Ctx/reader → `total_samples =
-  entry.sample_pos` → 重解到 target（帧内 skip），`position_samples == target`
-  契约不变；entry 失败回退更早 entry，再回退从头。
-- **风险**：真实 TrueHD 若 restart 首块普遍启用 FIR/IIR 且无 IIR state，
-  安全点会变少（最坏自动回退现有行为）；多 substream 的 `sample_buffer` 跨 AU
-  覆盖需在 5.1/7.1 样本上验证；长度链损坏/截断需要扫描停止与回退。
+- **索引结构**：`IndexEntry { offset: u64, sample_pos: i64, safe: bool }`，只记
+  安全 AU 起点（2 字节长度前缀偏移）与首样本累计位置；默认步长
+  `sample_rate / 2`（500 ms）；上限 `MAX_INDEX_ENTRIES = 65_536`，满后保留偶数
+  项抽稀并步长翻倍（内存/成本有界，禁止无界增长）。2 小时约 346 KB。
+- **流参数指纹**：major sync 的 stream type / access unit size / substream
+  数量与 mask / 采样率 / 声道变化时停用索引，seek 回退从头重解。
+- **构建**：顺序回放增量记录；首次前进 seek 从已覆盖边界按长度前缀惰性扫描
+  （只解析到 restart/首个 decoding params，不完整解码），扫描预算 16 MiB；
+  `random_access == false` 的回调源不建索引、不做回退扫描。
+- **seek**：二分找 `sample_pos <= target` 的最近安全 entry → 重置
+  Ctx/reader/EOF/out → `total_samples = entry.sample_pos` → 解到 target
+  （帧内 skip）；`position_samples == target` 契约不变。候选失败回退更早
+  entry，全部失败/无安全点则走原有从头重解。
+- **夹具统计**：10 个夹具（16/24-bit、2.0/5.1、MLP/TrueHD）major sync **100%
+  安全**（0.1 s：8/8；0.25 s：19/19）；从每个安全点独立重置解码 640 样本与整曲
+  顺序解码逐字节一致。审计 `a.thd`（30 s、36,000 AU、2,250 major sync）实测
+  2,250/2,250 安全。
+- **回归**：新增 8 个用例（Phase 0 统计、反复 seek/EOF 回退、惰性扫描首次
+  seek 与跨目标续扫、损坏候选回退、禁用索引/`random_access=false` 回退、
+  满容量抽稀、截断尾帧不越界）。`zig build test -j1` **807/807 全绿**、
+  ReleaseFast 重建成功、`ctest` **48/48 全绿**。
+- **30 s 长夹具实测**：对 `a.thd` / `a.mlp` 在新会话中依次 seek
+  `{15000, 29000, 1000, 29990, 17, 25000, 0}` ms，每次读 4096 帧与整曲全量
+  解码逐字节一致；首次 15 s seek 含惰性扫描为 17.68 ms（TrueHD）/ 31.11 ms
+  （MLP），后续 seek 为 1.85–12.22 ms（TrueHD）/ 5.62–20.00 ms（MLP），
+  均满足 `position_samples == target`。
+- **仍未覆盖/风险**：惰性扫描按「完整 AU 产出 `access_unit_size` 样本」推进，
+  仅尾部 padding/截断 AU 可能更短；restart header checksum 仍只读取不校验
+  （既有行为）；流内参数域变化选择停用索引而非重建；16 MiB 扫描预算耗尽时
+  重解距离可超过一个步长；7.1/高采样率流无夹具。
 
 ## 8. 第二轮：重测后再选择计算热点
 

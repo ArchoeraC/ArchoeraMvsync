@@ -45,6 +45,9 @@ pub const FilterParams = struct {
     state: [MAX_FIR_ORDER]i32 = @splat(0),
     coeff_bits: i32 = 0,
     coeff_shift: i32 = 0,
+    /// 本次滤波参数更新是否显式携带 state。仅 IIR 可携带；FIR 带 state 会
+    /// 解析失败。索引安全判定用它区分「显式零/非零历史」与「沿用旧历史」。
+    state_present: bool = false,
 };
 
 pub const ChannelParams = struct {
@@ -101,6 +104,13 @@ pub const Ctx = struct {
     noise_buffer: [MAX_BLOCKSIZE_POW2]i8 = @splat(0),
     bypassed_lsbs: [MAX_BLOCKSIZE][MAX_CHANNELS]i8 = @splat(@splat(0)),
     sample_buffer: [MAX_BLOCKSIZE][MAX_CHANNELS]i32 = @splat(@splat(0)),
+
+    /// 最近解析的访问单元是否是**独立安全重启点**：
+    /// major sync + 0..max_decoded_substream 均读到 restart header；
+    /// restart 后首个 decoding params 块中 FIR order==0，
+    /// 且 IIR order==0 或 IIR 显式携带 state。
+    /// 仅由 readAccessUnit 在解析完成后写入，不参与解码。
+    au_safe: bool = false,
 
     // 流信息
     stream_type: u8 = 0, // 0xbb=MLP 0xba=TrueHD
