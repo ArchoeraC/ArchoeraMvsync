@@ -119,8 +119,8 @@ pub const FormatHint = enum(u32) {
 /// 稳定提示数值 → 内核 Format（0=unknown/未知数值 → null，调用方回退 probe）。
 /// **纯函数**，不读源、不分配、不阻塞。
 pub fn hintToFormat(hint: u32) ?Format {
-    if (hint > @intFromEnum(FormatHint.tta)) return null; // 越界/未知数值
-    const h: FormatHint = @enumFromInt(hint); // 0..25 均为已定义标签
+    if (hint > @backingInt(FormatHint.tta)) return null; // 越界/未知数值
+    const h: FormatHint = @fromBackingInt(@intCast(hint)); // 0..25 均为已定义标签
     return switch (h) {
         .unknown => null,
         .wav => .wav,
@@ -321,7 +321,11 @@ pub fn identify(head: []const u8) Format {
     if (mem.eql(u8, head[0..4], "TTA1")) return .tta;
     if (mem.eql(u8, head[0..4], "DSD ")) return .dsd; // DSF 裸头
     if (head.len >= 2 and mem.eql(u8, head[0..2], "\x0b\x77")) return .ac3; // AC-3 / E-AC-3
-    if (head.len >= 8 and (mem.eql(u8, head[0..4], "\xf8\x72\x6f\xba") or mem.eql(u8, head[4..8], "\xf8\x72\x6f\xba"))) return .truehd; // TrueHD 主同步（可位于帧内 buf+4）
+    // MLP（BB）/ TrueHD（BA）主同步：3 字节 sync + stream type，
+    // 可位于 buf+0 或帧内 buf+4（两者共用 mlp 解码器，仅 stream_type 不同）。
+    // 与 mlp.open 一致，优先识别访问单元头之后的主同步。
+    if (mlpMajorSyncAt(head, 4)) |f| return f;
+    if (mlpMajorSyncAt(head, 0)) |f| return f;
     if (head.len >= 16 and mem.eql(u8, head[0..4], "FRM8") and mem.eql(u8, head[12..16], "DSD ")) return .dsd; // DFF
     // AMR-NB：`#!AMR\n` 全等；AMR-WB 为 `#!AMR-WB\n`（先判 WB，避免误标 NB）
     if (head.len >= 9 and mem.eql(u8, head[0..9], "#!AMR-WB\n")) return .amrwb;
@@ -336,6 +340,18 @@ pub fn identify(head: []const u8) Format {
     if (head.len >= 8 and mem.eql(u8, head[0..8], "DTSHDHDR")) return .dts;
 
     return .unknown;
+}
+
+/// MLP / TrueHD 主同步（offset 处）：`f8 72 6f` + stream type。
+/// `BB` = MLP，`BA` = TrueHD；两者共用 mlp 解码器，仅 stream_type 不同。
+fn mlpMajorSyncAt(head: []const u8, off: usize) ?Format {
+    if (head.len < off + 4) return null;
+    if (!std.mem.eql(u8, head[off .. off + 3], "\xf8\x72\x6f")) return null;
+    return switch (head[off + 3]) {
+        0xba => .truehd,
+        0xbb => .mlp,
+        else => null,
+    };
 }
 
 /// DTS core sync 的四种文件形态（dca_syncwords.h）：
@@ -589,7 +605,7 @@ test "probe: tta 开启 → 识别（fmt/tta 已接入）" {
     try testing.expectEqual(@as(u64, 0), r.pos);
 }
 
-test "identify: DTS core sync 四种形态" {    // BE16（验收基准 dca 编码器输出）：7F FE 80 01
+test "identify: DTS core sync 四种形态" { // BE16（验收基准 dca 编码器输出）：7F FE 80 01
     try testing.expectEqual(Format.dts, fmtBytes("\x7F\xFE\x80\x01\xFC\x3C\x00\x00"));
     // LE16（每 16-bit 字内字节交换）：FE 7F 01 80
     try testing.expectEqual(Format.dts, fmtBytes("\xFE\x7F\x01\x80\x3C\xFC\x00\x00"));
@@ -607,6 +623,35 @@ test "probe: DTS 开关已开 → 识别（解码已接入）" {
     // .dtshd 容器（DTSHDHDR 魔数）→ 同一 Format.dts（解码器内按载荷分派 core+XLL）
     var hd = io.Reader.openMem("DTSHDHDR");
     try testing.expectEqual(Format.dts, probe(&hd));
+}
+
+test "identify: MLP / TrueHD 主同步（BB=MLP / BA=TrueHD，偏移 0/4）" {
+    // 主同步 = 3 字节 sync + stream type；两种流共用解码器，仅类型不同。
+    try testing.expectEqual(Format.mlp, fmtBytes("\xf8\x72\x6f\xbb\x00\x00\x00\x00"));
+    try testing.expectEqual(Format.truehd, fmtBytes("\xf8\x72\x6f\xba\x00\x00\x00\x00"));
+    // 帧内主同步（buf+4）
+    try testing.expectEqual(Format.mlp, fmtBytes("ABCD\xf8\x72\x6f\xbb\x00\x00\x00\x00"));
+    try testing.expectEqual(Format.truehd, fmtBytes("ABCD\xf8\x72\x6f\xba\x00\x00\x00\x00"));
+    try testing.expectEqual(Format.mlp, fmtBytes("\xf8\x72\x6f\xba\xf8\x72\x6f\xbb"));
+    // 仅前 3 字节 sync 不足以判定（无 stream type）
+    try testing.expectEqual(Format.unknown, fmtBytes("\xf8\x72\x6f"));
+    // 其它 stream type / 错位不误报
+    try testing.expectEqual(Format.unknown, fmtBytes("\xf8\x72\x6f\xbc\x00\x00\x00\x00"));
+    try testing.expectEqual(Format.unknown, fmtBytes("ABCD\xf8\x72\x6fA\x00\x00\x00\x00"));
+}
+
+test "probe: MLP / TrueHD 开关已开 → 识别 BB/BA（读位置不消耗）" {
+    var bb = io.Reader.openMem("\xf8\x72\x6f\xbb\x00\x00\x00\x00");
+    try testing.expectEqual(Format.mlp, probe(&bb));
+    try testing.expectEqual(@as(u64, 0), bb.pos);
+
+    var ba = io.Reader.openMem("\xf8\x72\x6f\xba\x00\x00\x00\x00");
+    try testing.expectEqual(Format.truehd, probe(&ba));
+    try testing.expectEqual(@as(u64, 0), ba.pos);
+
+    // 帧内主同步（首 4 字节非 sync）
+    var inner = io.Reader.openMem("ABCD\xf8\x72\x6f\xbb\x00\x00\x00\x00");
+    try testing.expectEqual(Format.mlp, probe(&inner));
 }
 
 test "identify: Matroska（.mka）EBML + DocType" {
@@ -688,7 +733,7 @@ test "AS4 format hint: 稳定数值 ↔ Format 双向映射（unknown/越界 →
         if (f == .unknown) continue;
         const h = formatHint(f);
         try testing.expect(h != .unknown);
-        try testing.expectEqual(f, hintToFormat(@intFromEnum(h)).?);
+        try testing.expectEqual(f, hintToFormat(@backingInt(h)).?);
     }
     // unknown / 越界数值 → null（调用方回退 probe）
     try testing.expectEqual(@as(?Format, null), hintToFormat(0));
@@ -698,4 +743,3 @@ test "AS4 format hint: 稳定数值 ↔ Format 双向映射（unknown/越界 →
     try testing.expectEqual(Format.flac, hintToFormat(2).?);
     try testing.expectEqual(Format.tta, hintToFormat(25).?);
 }
-

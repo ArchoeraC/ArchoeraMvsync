@@ -663,9 +663,16 @@ pub fn open(allocator: Allocator, reader: *io.Reader, info: *decoder.Info) Error
                 priming = nsToSamples(track.codec_delay_ns, sample_rate);
                 tail_rate = sample_rate;
             }
-            // 尾丢弃未知 → 延迟窗兜底（EOF 收紧），reserve 初始 = 窗上限
-            ctx.reserve_hold_bytes = @intCast(tail_guard_frames * frame_bytes);
-            ctx.tail_settled = false;
+            // tail_rate == 0（流式 FLAC）不按 DiscardPadding 裁尾：句尾无需保留
+            // 任何待裁样本，直接让 reserve 随读随出（省 1<<16 帧常驻 + 逐块搬移）。
+            // 其余流式 codec 尾丢弃未知 → 延迟窗兜底（EOF 收紧），reserve = 窗上限。
+            if (tail_rate == 0) {
+                ctx.reserve_hold_bytes = 0;
+                ctx.tail_settled = true;
+            } else {
+                ctx.reserve_hold_bytes = @intCast(tail_guard_frames * frame_bytes);
+                ctx.tail_settled = false;
+            }
         } else {
             // 兜底整拼（A_AC3/A_EAC3/A_MP1-3/A_DTS/A_VORBIS/A_AAC）：
             // 流式收集帧合成 codec 流（预算上限内），discard 在 inner 打开后按率换算
@@ -1170,8 +1177,6 @@ fn resetStream(ctx: *Ctx) Error!void {
     var reader: io.Reader = undefined;
     if (ctx.streaming) {
         ctx.feed.resetStream();
-        ctx.tail_settled = false;
-        ctx.reserve_hold_bytes = @intCast(tail_guard_frames * ctx.frame_bytes);
         reader = makeFeedReader(ctx);
     } else {
         reader = io.Reader.openMem(ctx.spool);
@@ -1183,6 +1188,16 @@ fn resetStream(ctx: *Ctx) Error!void {
     ctx.bits_per_sample = inner_info.bits_per_sample;
     ctx.frame_bytes = @as(usize, inner_info.channels) * (@as(usize, inner_info.bits_per_sample) / 8);
     if (ctx.frame_bytes == 0) return error.Corrupt;
+    // 重置时按**新规格**重新确认尾窗策略（tail_rate == 0 不裁尾 → 零延迟窗）。
+    if (ctx.streaming) {
+        if (ctx.tail_discard_rate == 0) {
+            ctx.tail_settled = true;
+            ctx.reserve_hold_bytes = 0;
+        } else {
+            ctx.tail_settled = false;
+            ctx.reserve_hold_bytes = @intCast(tail_guard_frames * ctx.frame_bytes);
+        }
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -1891,6 +1906,40 @@ test "mka: flac 接入（合成 fLaC 头）逐样本对齐 验收基准" {
         .bytes = 220500,
         .md5 = "a14871357e6a0330143e998fdb6bc7d9",
     });
+}
+
+test "mka: 流式 FLAC 不保留无用尾窗（open/reset 均零 hold）" {
+    var r = io.Reader.openMem(s_flac_mka);
+    var info: decoder.Info = undefined;
+    var dec = try open(testing.allocator, &r, &info);
+    defer dec.deinit();
+    const ctx: *Ctx = @ptrCast(@alignCast(dec.ctx));
+    try testing.expect(ctx.streaming);
+    try testing.expectEqual(@as(u32, 0), ctx.tail_discard_rate); // FLAC 不按 DiscardPadding 裁尾
+    try testing.expectEqual(@as(usize, 0), ctx.reserve_hold_bytes);
+    try testing.expect(ctx.tail_settled);
+
+    // 尾部裁量不因复位重新引入尾窗
+    try dec.seekMs(0);
+    try testing.expectEqual(@as(usize, 0), ctx.reserve_hold_bytes);
+    try testing.expect(ctx.tail_settled);
+
+    // 仍能读到完整 PCM（尾窗取消不影响输出长度）
+    var pcm: [4096]u8 = undefined;
+    var ch: u8 = 0;
+    try testing.expect((try dec.read(&pcm, pcm.len / ctx.frame_bytes, &ch)) > 0);
+}
+
+test "mka: 流式 Opus 保留尾窗（DiscardPadding 未知 → EOF 收紧）" {
+    var r = io.Reader.openMem(s_opus_mka);
+    var info: decoder.Info = undefined;
+    var dec = try open(testing.allocator, &r, &info);
+    defer dec.deinit();
+    const ctx: *Ctx = @ptrCast(@alignCast(dec.ctx));
+    try testing.expect(ctx.streaming);
+    try testing.expectEqual(@as(u32, 48000), ctx.tail_discard_rate);
+    try testing.expectEqual(@as(usize, tail_guard_frames * ctx.frame_bytes), ctx.reserve_hold_bytes);
+    try testing.expect(!ctx.tail_settled);
 }
 
 test "mka: pcm_s16le 接入（PCM 直出）逐样本对齐 验收基准" {

@@ -76,6 +76,12 @@ pub const Reader = struct {
     // pread 系统调用（27MB 文件 ≈ 2700 万次 → 解码墙钟大半耗在 sys 侧）。
     // 此处以「已消费字节位置 pos」为逻辑游标，预读块缓存不推进 pos（可见性透明：
     // read 仍严格按消费字节前进、seek/peek 语义不变），见 readFile/peekFile。
+    //
+    // **本地文件一致性契约（IO-01）**：file 源在打开期间假定文件内容与布局稳定；
+    // `seek` 只改变逻辑读取位置，不承担外部文件修改的同步职责。定位落在当前
+    // 有效区间 [file_cache_start, +file_cache_len) 内时保留前瞻缓存（顺序小包
+    // 定位不再反复预读）；区间外才作废。需要读取外部修改后的内容时，应关闭并
+    // 重新打开文件。
     file_cache: [file_cache_size]u8 = undefined,
     /// 缓存块起始的文件偏移（file_cache[0] 对应偏移）
     file_cache_start: u64 = 0,
@@ -241,6 +247,9 @@ pub const Reader = struct {
     }
 
     /// 定位。file/memory 形态纯偏移运算；callback 形态委托回调。
+    ///
+    /// file 形态遵循「本地文件一致性契约」（见 file_cache 字段注释）：只在目标
+    /// 离开当前前瞻缓存有效区间时作废缓存；区间内定位完全本地完成，不触碰底层。
     pub fn seek(self: *Reader, off: i64, whence: SeekOrigin) Error!void {
         if (self.aborted.load(.acquire)) return error.Aborted;
         switch (self.kind) {
@@ -259,7 +268,15 @@ pub const Reader = struct {
                 const new_pos = base + off;
                 if (new_pos < 0) return error.SeekFailed;
                 self.pos = @intCast(new_pos);
-                if (self.kind == .file) self.invalidateFileCache();
+                if (self.kind == .file) {
+                    // 定位落在**已缓存有效区间**内 → 保留前瞻缓存（顺序小包定位
+                    // 不再让 16 KiB 预读反复失效）。区间用差值判断（右端点不命中）；
+                    // 区间外才作废，避免把陈旧缓存当作目标位置的字节。
+                    const p: u64 = @intCast(new_pos);
+                    const inside = p >= self.file_cache_start and
+                        p - self.file_cache_start < self.file_cache_len;
+                    if (!inside) self.invalidateFileCache();
+                }
             },
             // 流式形态：委托回调定位。逻辑目标位置在触碰宿主/缓冲**之前**算好，
             // 任一失败路径都不留「宿主已动、内核游标未同步」或「缓冲已丢」的中间态
@@ -630,6 +647,86 @@ test "openPath: 不存在的文件返回 OpenFailed" {
     try testing.expectError(error.OpenFailed, Reader.openPath("/nonexistent/definitely-missing.bin"));
 }
 
+test "openPath: 区间内 seek 保留前瞻缓存（IO-01），区间外作废" {
+    var tmp = testing.tmpDir(.{});
+    defer tmp.cleanup();
+    const io = std.Io.Threaded.global_single_threaded.io();
+    const len = 40_000;
+    const data = try testing.allocator.alloc(u8, len);
+    defer testing.allocator.free(data);
+    for (data, 0..) |*b, i| b.* = @intCast(i & 0xFF);
+
+    const f = try tmp.dir.createFile(io, "cache.bin", .{});
+    try std.Io.File.writeStreamingAll(f, io, data);
+    std.Io.File.close(f, io);
+    const full = try std.fs.path.join(testing.allocator, &.{ ".zig-cache", "tmp", tmp.sub_path[0..], "cache.bin" });
+    defer testing.allocator.free(full);
+
+    var r = try Reader.openPath(full);
+    defer r.deinit();
+
+    // 小请求 → 预读一整块（16 KiB）进入前瞻缓存
+    var b: [8]u8 = undefined;
+    try testing.expectEqual(@as(usize, 8), try r.read(&b));
+    try testing.expectEqualSlices(u8, data[0..8], &b);
+    try testing.expectEqual(@as(u64, 0), r.file_cache_start);
+    try testing.expectEqual(@as(usize, file_cache_size), r.file_cache_len);
+
+    // 缓存有效区间内定位 → 缓存保留，字节正确
+    try r.seek(1000, .start);
+    try testing.expectEqual(@as(usize, file_cache_size), r.file_cache_len);
+    try testing.expectEqual(@as(usize, 8), try r.read(&b));
+    try testing.expectEqualSlices(u8, data[1000..1008], &b);
+
+    // 右端点（start + len）不命中 → 作废并按需重新预读
+    try r.seek(@intCast(r.file_cache_start + r.file_cache_len), .start);
+    try testing.expectEqual(@as(usize, 0), r.file_cache_len);
+    try testing.expectEqual(@as(usize, 4), try r.read(b[0..4]));
+    try testing.expectEqualSlices(u8, data[file_cache_size .. file_cache_size + 4], b[0..4]);
+
+    // 区间外（回到前面）→ 作废
+    try r.seek(4096, .start);
+    try testing.expectEqual(@as(usize, 0), r.file_cache_len);
+    try testing.expectEqual(@as(usize, 4), try r.read(b[0..4]));
+    try testing.expectEqualSlices(u8, data[4096..4100], b[0..4]);
+    // 新预读块内再定位 → 仍保留
+    try r.seek(4100, .start);
+    try testing.expect(r.file_cache_len > 0);
+    try testing.expectEqual(@as(usize, 4), try r.read(b[0..4]));
+    try testing.expectEqualSlices(u8, data[4100..4104], b[0..4]);
+
+    // 区间起点命中
+    const cs: usize = @intCast(r.file_cache_start);
+    const cl: usize = r.file_cache_len;
+    try r.seek(@intCast(cs), .start);
+    try testing.expectEqual(cl, r.file_cache_len);
+    try testing.expectEqual(@as(usize, 1), try r.read(b[0..1]));
+    try testing.expectEqual(data[cs], b[0]);
+
+    // 区间末字节（右端点前一字节）命中
+    try r.seek(@intCast(cs + cl - 1), .start);
+    try testing.expectEqual(cl, r.file_cache_len);
+    try testing.expectEqual(@as(usize, 1), try r.read(b[0..1]));
+    try testing.expectEqual(data[cs + cl - 1], b[0]);
+
+    // 跨区间读取：从缓存末 4 字节起读 24 字节 → 4 字节缓存 + 20 字节补读
+    var cross: [24]u8 = undefined;
+    try r.seek(@intCast(cs + cl - 4), .start);
+    try testing.expectEqual(@as(usize, 24), try r.read(&cross));
+    try testing.expectEqualSlices(u8, data[cs + cl - 4 ..][0..24], &cross);
+    try testing.expect(r.file_cache_len > 0);
+
+    // EOF 后反向 seek：EOF 读 0，再回起点 / 尾部窗口均正确
+    try r.seek(0, .end);
+    try testing.expectEqual(@as(usize, 0), try r.read(&cross));
+    try r.seek(0, .start);
+    try testing.expectEqual(@as(usize, 4), try r.read(b[0..4]));
+    try testing.expectEqualSlices(u8, data[0..4], b[0..4]);
+    try r.seek(-8, .end);
+    try testing.expectEqual(@as(usize, 8), try r.read(cross[0..8]));
+    try testing.expectEqualSlices(u8, data[len - 8 ..], cross[0..8]);
+}
+
 test "openSource: file:// URI 与裸路径等价（含百分号解码）" {
     var tmp = testing.tmpDir(.{});
     defer tmp.cleanup();
@@ -639,8 +736,7 @@ test "openSource: file:// URI 与裸路径等价（含百分号解码）" {
     try std.Io.File.writeStreamingAll(f, io, data);
     std.Io.File.close(f, io);
 
-    const rel = try std.fs.path.join(testing.allocator,
-        &.{ ".zig-cache", "tmp", tmp.sub_path[0..], "u b.bin" });
+    const rel = try std.fs.path.join(testing.allocator, &.{ ".zig-cache", "tmp", tmp.sub_path[0..], "u b.bin" });
     defer testing.allocator.free(rel);
     const abs = try std.Io.Dir.realPathFileAlloc(.cwd(), io, rel, testing.allocator);
     defer testing.allocator.free(abs);

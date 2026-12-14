@@ -452,7 +452,10 @@ const scan_window: usize = 64 * 1024;
 /// 流式 core 帧读取器：按 sync 定位 + header.frame_size 前进，逐帧读入定长缓冲。
 /// 输出帧字节始终为 BE16（le16 流在读入后原地做 16-bit 字交换）。
 const FrameReader = struct {
-    reader: io2.Reader, // 按值持有（deinit 由所属会话负责）
+    /// 借用调用方/会话持有的 Reader（不按值复制：callback 形态的缓冲游标与宿主
+    /// 流位置必须唯一，复制会让扫描副本与原 Reader 各自持有一份 buf_pos/buf_len，
+    /// 二者交替使用时从旧宿主位置重读或丢字节）。生命周期由所属会话负责。
+    reader: *io2.Reader,
     order: ByteOrder,
     file_size: u64,
     /// 下一待扫描的文件偏移
@@ -463,29 +466,43 @@ const FrameReader = struct {
     frame_len: usize = 0,
 
     /// 定位并读入下一帧。EOF / 截断（帧跨过文件尾）→ false。
+    ///
+    /// 顺序快路径：`next_off` 已是上一帧末尾（正常流即下一帧 sync），只在
+    /// 帧头/帧体读取时必要时定位，帧头无效才走 `findSyncFrom` 重同步。
     fn next(self: *FrameReader) Error!bool {
+        var off: u64 = self.next_off;
         while (true) {
-            const off = (try self.findSyncFrom(self.next_off)) orelse return false;
-            if (off + hdr.header_window > self.file_size) return false;
-            if (!try self.readAt(off, self.frame_buf[0..hdr.header_window])) return false;
-            const header = hdr.parse(self.frame_buf[0..hdr.header_window], self.order) catch {
-                self.next_off = off + 1; // 伪 sync：前进 1 字节重扫
-                continue;
-            };
-            const fs: usize = header.frame_size;
-            if (fs > self.frame_buf.len) {
-                self.next_off = off + 1;
-                continue;
-            }
-            if (off + fs > self.file_size) {
+            if (off >= self.file_size) return false;
+            // 1) 顺序读取帧头窗口（仅当游标不在 off 才定位）
+            if (!try self.readAtSeq(off, self.frame_buf[0..hdr.header_window])) {
                 self.next_off = self.file_size; // 尾部残帧：不产出（原 Iterator 亦不解码）
                 return false;
             }
-            if (fs < hdr.header_window) {
-                self.next_off = off + 1;
+            // 2) 校验帧头；伪 sync → 从 off+1 重同步
+            const header = hdr.parse(self.frame_buf[0..hdr.header_window], self.order) catch {
+                off = (try self.findSyncFrom(off + 1)) orelse {
+                    self.next_off = self.file_size;
+                    return false;
+                };
+                continue;
+            };
+            const fs: usize = header.frame_size;
+            if (fs > self.frame_buf.len or fs < hdr.header_window) {
+                off = (try self.findSyncFrom(off + 1)) orelse {
+                    self.next_off = self.file_size;
+                    return false;
+                };
                 continue;
             }
-            if (!try self.readAt(off + hdr.header_window, self.frame_buf[hdr.header_window..fs])) return false;
+            if (off + fs > self.file_size) {
+                self.next_off = self.file_size; // 尾部残帧
+                return false;
+            }
+            // 3) 帧体顺序补读：读头后底层游标恰在 off + header_window，无需定位
+            if (!try self.readAtSeq(off + hdr.header_window, self.frame_buf[hdr.header_window..fs])) {
+                self.next_off = self.file_size;
+                return false;
+            }
             if (self.order == .le16) {
                 var i: usize = 0;
                 while (i + 1 < fs) : (i += 2) {
@@ -520,9 +537,10 @@ const FrameReader = struct {
         }
     }
 
-    /// 定位读取恰好 buf.len 字节；不足（EOF）→ false。
-    fn readAt(self: *FrameReader, off: u64, buf: []u8) Error!bool {
-        try self.reader.seek(@intCast(off), .start);
+    /// 从 off 读取恰好 buf.len 字节；游标已在 off 时不再定位（顺序读零 seek）。
+    /// 不足（EOF）→ false。
+    fn readAtSeq(self: *FrameReader, off: u64, buf: []u8) Error!bool {
+        if (self.reader.pos != off) try self.reader.seek(@intCast(off), .start);
         var got: usize = 0;
         while (got < buf.len) {
             const n = try self.reader.read(buf[got..]);
@@ -541,6 +559,79 @@ const StreamScan = struct {
     max_interleaved: usize,
 };
 
+/// 仅头部扫描（DTS-01）：首帧完整解码一次验证「头部派生样本数/采样率/声道
+/// 布局 == 实际输出」，随后逐帧只解析帧头累计样本数（不合成 PCM）。
+/// 返回 null = 无法由头部证明等价（扩展声道/X96/流内参数变化/不确定样本数），
+/// 调用方回退完整扫描。I/O / 取消 / 内存错误继续向上传播，不伪装成回退。
+///
+/// **错误时点契约**：本路径不在 open 阶段解码后续帧体，帧体损坏延迟到实际
+/// `read` 时以 `error.Corrupt` 返回——**绝不以 0/EOF 收尾**（streamRead 在
+/// 帧数未达 `total_samples` 时把“帧提前耗尽”也判为 Corrupt）。首个 read 之前
+/// 失败不产生 PCM；已交付 PCM 后不再切换后端。本地文件稳定性契约同 `io.Reader`
+/// 的 file_cache 注释。
+fn scanStreamCoreHeaders(
+    allocator: stdio.mem.Allocator,
+    reader: *io2.Reader,
+    order: ByteOrder,
+    fsize: u64,
+) Error!?StreamScan {
+    const sbuf = try allocator.alloc(u8, scan_window);
+    defer allocator.free(sbuf);
+    const fbuf = try allocator.alloc(u8, max_core_frame);
+    defer allocator.free(fbuf);
+
+    var fr = FrameReader{
+        .reader = reader,
+        .order = order,
+        .file_size = fsize,
+        .scan_buf = sbuf,
+        .frame_buf = fbuf,
+    };
+
+    // 首帧：完整解码一次（隔离状态），校验头部派生值。
+    if (!try fr.next()) return null;
+    const first_h = hdr.parse(fr.frame_buf[0..hdr.header_window], order) catch return null;
+    if (first_h.ext_audio_present) return null;
+    var dec = core.DcaDecoder.init(allocator);
+    defer dec.deinit();
+    var first: core.DecodedFrame = undefined;
+    dec.decode(fr.frame_buf[0..fr.frame_len], &first) catch |e| switch (e) {
+        error.OutOfMemory => return error.OutOfMemory,
+        else => return null, // 交给完整扫描给出真实错误/结果
+    };
+    if (first.sample_rate != first_h.sample_rate) return null;
+    if (first.nsamples != @as(usize, hdr.frameSamples(&first_h))) return null; // X96 等
+    if (first.nch == 0 or first.nch > 8) return null;
+
+    // 逐帧头部扫描：帧体仍完整读取以复用同一失步/截断/尾部规则，但不解码。
+    // 首帧仍在 fr 中，直接计入，避免回调源为重复读首帧而重定位。
+    var total: usize = 0;
+    var maxil: usize = 0;
+    var frames: u64 = 0;
+    while (true) {
+        const h = if (frames == 0) first_h else hdr.parse(fr.frame_buf[0..hdr.header_window], order) catch return null;
+        // 任何不能由头部证明的情形（CSS 扩展、变采样率/布局、核心声道头不一致）
+        // 都回退完整扫描；不能靠估算截断 total_samples。
+        if (h.ext_audio_present) return null;
+        if (h.sample_rate != first_h.sample_rate) return null;
+        if (h.audio_mode != first_h.audio_mode or h.lfe_present != first_h.lfe_present) return null;
+        if (h.nchannels_mismatch) return null;
+        const ns: usize = hdr.frameSamples(&h);
+        const interleaved = std.math.mul(usize, ns, @as(usize, first.nch)) catch return null;
+        total = std.math.add(usize, total, ns) catch return null;
+        if (interleaved > maxil) maxil = interleaved;
+        frames += 1;
+        if (!try fr.next()) break;
+    }
+    if (frames == 0 or total == 0) return null;
+    return .{
+        .sr = first_h.sample_rate,
+        .ch = @intCast(first.nch),
+        .total_samples = total,
+        .max_interleaved = maxil,
+    };
+}
+
 /// 只解不存扫描：逐帧 core 解码，累计采样/声道并记录最大单帧交错样本数。
 /// 输出被丢弃，故内存仅为扫描窗 + 单帧缓冲 + 解码器内部状态。
 fn scanStreamCore(
@@ -554,8 +645,11 @@ fn scanStreamCore(
     const fbuf = try allocator.alloc(u8, max_core_frame);
     defer allocator.free(fbuf);
 
+    // 从流起点扫描（头部扫描失败回退时，宿主/缓冲状态可能已前移，必须复位）。
+    try reader.seek(0, .start);
+
     var fr = FrameReader{
-        .reader = reader.*,
+        .reader = reader,
         .order = order,
         .file_size = fsize,
         .scan_buf = sbuf,
@@ -589,6 +683,9 @@ fn scanStreamCore(
 /// 裸 core 流式解码上下文。
 const StreamCtx = struct {
     allocator: stdio.mem.Allocator,
+    /// 解码源（所有权归本会话；`fr.reader` 只借用本字段，不复制）。
+    /// 本结构体只在堆上创建一次，`&reader` 在生命周期内稳定。
+    reader: io2.Reader,
     fr: FrameReader,
     dec: core.DcaDecoder,
     sample_rate: u32,
@@ -724,7 +821,7 @@ fn streamDeinit(ctx: *anyopaque) void {
     a.free(self.queue);
     a.free(self.fr.scan_buf);
     a.free(self.fr.frame_buf);
-    self.fr.reader.deinit();
+    self.reader.deinit();
     a.destroy(self);
 }
 
@@ -736,7 +833,9 @@ fn openStreamCore(
     order: ByteOrder,
 ) Error!decoder2.Decoder {
     const fsize = reader.size() catch return error.Corrupt;
-    const sc = try scanStreamCore(allocator, reader, order, fsize);
+    // 先试头部扫描（不解码帧体）；不能证明输出规格等价时回退完整扫描。
+    const sc = (try scanStreamCoreHeaders(allocator, reader, order, fsize)) orelse
+        try scanStreamCore(allocator, reader, order, fsize);
     try reader.seek(0, .start);
 
     const ctx = try allocator.create(StreamCtx);
@@ -750,8 +849,9 @@ fn openStreamCore(
 
     ctx.* = .{
         .allocator = allocator,
+        .reader = reader.*, // 接管所有权（deinit 关闭）
         .fr = .{
-            .reader = reader.*, // 接管所有权（deinit 关闭）
+            .reader = undefined, // 初始化完成后指向 &ctx.reader（堆上稳定）
             .order = order,
             .file_size = fsize,
             .scan_buf = sbuf,
@@ -763,6 +863,7 @@ fn openStreamCore(
         .total_samples = sc.total_samples,
         .queue = queue,
     };
+    ctx.fr.reader = &ctx.reader;
 
     info.* = .{
         .sample_rate = sc.sr,
@@ -1153,7 +1254,7 @@ fn decodePayloadToS16(
     for (units) |u| {
         // ---- 纯 EXSS 单元（LBR / DTS Express 流）：无 core 帧 ----
         if (u.core_len == 0 and u.exss_off != null) {
-            const exss_buf = payload[u.exss_off.? .. u.end];
+            const exss_buf = payload[u.exss_off.?..u.end];
             var asset: exss.Asset = .{};
             var lbr_ok = false;
             if (exss.parse(exss_buf, &asset)) |_| {
@@ -1645,6 +1746,178 @@ test "dts 生产: 裸 .dts core 载荷（无容器、无 EXSS）→ 既有路径
     }
     try stdio.testing.expectEqual(@as(usize, 6 * 512), nsamp);
     try stdio.testing.expectEqual(@as(usize, 6 * 512 * 6), list.items.len); // 每声道 3072 × 6 声道交错
+}
+
+test "dts 生产: 裸 core seek 后 PCM 与顺序解码对应位置一致（含回退重解）" {
+    const a = stdio.testing.allocator;
+    // 顺序参考
+    var r0 = io2.Reader.openMem(core51_payload);
+    var info0: decoder2.Info = undefined;
+    var d0 = try open(a, &r0, &info0);
+    defer d0.deinit();
+    var ref = stdio.ArrayList(u8).empty;
+    defer ref.deinit(a);
+    var out: [32768]u8 = undefined;
+    while (true) {
+        var ch: u8 = 0;
+        const n = try d0.read(&out, 1024, &ch);
+        if (n == 0) break;
+        try ref.appendSlice(a, out[0 .. n * @as(usize, ch) * 2]);
+    }
+    const frame_bytes: usize = @as(usize, info0.channels) * 2;
+    try stdio.testing.expectEqual(@as(usize, 6 * 512) * frame_bytes, ref.items.len);
+
+    // 同一会话内连续 seek：10→45 为前进（沿用解码历史），45→20 与 20→5
+    // 为**回退**（必须从头重建解码器再丢弃到目标），5→40 再次前进。
+    // 单实例连续调用才能真正覆盖 restart 路径；每次重开解码器只会测前进。
+    var r = io2.Reader.openMem(core51_payload);
+    var info: decoder2.Info = undefined;
+    var dec = try open(a, &r, &info);
+    defer dec.deinit();
+
+    const targets_ms = [_]i64{ 10, 45, 20, 5, 40 };
+    var prev_cursor: usize = 0;
+    var backward_seeks: usize = 0;
+    for (targets_ms) |ms| {
+        try dec.seekMs(ms);
+        const target: usize = @intCast((@as(u128, @intCast(ms)) * info.sample_rate) / 1000);
+        try stdio.testing.expectEqual(@as(i64, @intCast(target)), dec.positionSamples());
+        if (target < prev_cursor) backward_seeks += 1;
+
+        var got: [4096]u8 = undefined;
+        var ch: u8 = 0;
+        const n = try dec.read(&got, 128, &ch);
+        try stdio.testing.expectEqual(@as(usize, 128), n);
+        try stdio.testing.expectEqualSlices(
+            u8,
+            ref.items[target * frame_bytes ..][0 .. n * frame_bytes],
+            got[0 .. n * frame_bytes],
+        );
+        prev_cursor = target + n;
+    }
+    // 45→20、20→5 两次回退都必须走 restart 重解，否则本用例没覆盖目标路径。
+    try stdio.testing.expectEqual(@as(usize, 2), backward_seeks);
+}
+
+test "dts 生产: 裸 core 中途帧体损坏 → open 成功，read 明确 Corrupt（非 EOF）" {
+    const a = stdio.testing.allocator;
+    const buf = try a.dupe(u8, core51_payload);
+    defer a.free(buf);
+
+    // 定位第 3 个 core 帧并按帧头长度前进；只破坏帧体（保留帧头/长度不变），
+    // 使 open 的头部扫描可通过，而播放解码在帧体内发现损坏。
+    var off: usize = 0;
+    for (0..2) |_| {
+        const h = try hdr.parse(buf[off..][0..hdr.header_window], .be16);
+        off += h.frame_size;
+    }
+    _ = try hdr.parse(buf[off..][0..hdr.header_window], .be16);
+    const body = off + hdr.header_window + 8;
+    @memset(buf[body .. body + 64], 0x00);
+
+    var reader = io2.Reader.openMem(buf);
+    var info: decoder2.Info = undefined;
+    var dec = try open(a, &reader, &info); // 头部可解析 → 仍接管
+    defer dec.deinit();
+    try stdio.testing.expectEqual(@as(u8, 6), info.channels);
+
+    // 损坏帧在产出前被发现：必须返回 Corrupt，不能返回 0（0 = EOF）。
+    var out: [32768]u8 = undefined;
+    var ch: u8 = 0;
+    try stdio.testing.expectError(error.Corrupt, dec.read(&out, 4096, &ch));
+}
+
+/// 回调流夹具（语义与 zk_read_cb / zk_seek_cb 契约一致，current 按
+/// `off - buffered` 前移宿主流）。用于验证 DTS 扫描/解码在可定位回调源上
+/// 不会因 Reader 副本持有独立缓冲游标而错位。
+const DtsCb = struct {
+    data: []const u8,
+    pos: usize = 0,
+    rewinds: usize = 0,
+
+    fn readFn(ctx: *anyopaque, buf: []u8) usize {
+        const self: *@This() = @ptrCast(@alignCast(ctx));
+        if (self.pos >= self.data.len) return 0;
+        const n = @min(buf.len, self.data.len - self.pos);
+        @memcpy(buf[0..n], self.data[self.pos .. self.pos + n]);
+        self.pos += n;
+        return n;
+    }
+
+    fn seekFn(ctx: *anyopaque, off: i64, whence: i32, buffered: usize) bool {
+        const self: *@This() = @ptrCast(@alignCast(ctx));
+        const base: i64 = switch (whence) {
+            0 => 0,
+            1 => @as(i64, @intCast(self.pos)) - @as(i64, @intCast(buffered)),
+            2 => @intCast(self.data.len),
+            else => return false,
+        };
+        const np = base + off;
+        if (np < 0 or np > @as(i64, @intCast(self.data.len))) return false;
+        if (np == 0 and self.pos != 0) self.rewinds += 1;
+        self.pos = @intCast(np);
+        return true;
+    }
+};
+
+fn dtsCbReader(h: *DtsCb, peek: []u8) io2.Reader {
+    return io2.Reader.openCallback(.{
+        .ctx = @ptrCast(h),
+        .on_read = DtsCb.readFn,
+        .on_seek = DtsCb.seekFn,
+        .size_hint = h.data.len,
+    }, peek);
+}
+
+fn decodeDtsAll(a: stdio.mem.Allocator, reader: *io2.Reader, out: *stdio.ArrayList(u8)) !void {
+    var info: decoder2.Info = undefined;
+    var dec = try open(a, reader, &info);
+    defer dec.deinit();
+    var buf: [32768]u8 = undefined;
+    while (true) {
+        var ch: u8 = 0;
+        const n = try dec.read(&buf, 1024, &ch);
+        if (n == 0) break;
+        try out.appendSlice(a, buf[0 .. n * @as(usize, ch) * 2]);
+    }
+}
+
+test "dts 裸 core callback 源: 与内存源 PCM 逐字节一致（Reader 状态唯一）" {
+    const a = stdio.testing.allocator;
+    var mem_ref = stdio.ArrayList(u8).empty;
+    defer mem_ref.deinit(a);
+    var mem_reader = io2.Reader.openMem(core51_payload);
+    try decodeDtsAll(a, &mem_reader, &mem_ref);
+
+    // 夹具仅 6144 B，默认 16 KiB 窗口会让全部 seek 在缓冲区内完成。
+    var peek: [1537]u8 = undefined;
+    var h = DtsCb{ .data = core51_payload };
+    var r = dtsCbReader(&h, &peek);
+    var cb_out = stdio.ArrayList(u8).empty;
+    defer cb_out.deinit(a);
+    try decodeDtsAll(a, &r, &cb_out);
+    try stdio.testing.expect(h.rewinds > 0);
+
+    try stdio.testing.expectEqualSlices(u8, mem_ref.items, cb_out.items);
+    try stdio.testing.expect(cb_out.items.len > 0);
+}
+
+test "dts 扫描复位: callback 源先头部扫描、再回退完整扫描仍从头开始" {
+    const a = stdio.testing.allocator;
+    var peek: [1537]u8 = undefined;
+    var h = DtsCb{ .data = core51_payload };
+    var r = dtsCbReader(&h, &peek);
+
+    // 头部扫描推进宿主流后，完整扫描必须自行复位到 0（否则 callback 源会
+    // 从旧宿主位置重读/漏字节，统计与 PCM 双双错位）。
+    const hs = (try scanStreamCoreHeaders(a, &r, .be16, core51_payload.len)).?;
+    const before = h.rewinds;
+    const full = try scanStreamCore(a, &r, .be16, core51_payload.len);
+    try stdio.testing.expect(h.rewinds > before);
+    try stdio.testing.expectEqual(hs.sr, full.sr);
+    try stdio.testing.expectEqual(hs.ch, full.ch);
+    try stdio.testing.expectEqual(hs.total_samples, full.total_samples);
+    try stdio.testing.expectEqual(hs.max_interleaved, full.max_interleaved);
 }
 
 // ---- X96（96k core 合成）与 192k XLL（2 频带 + 96k core 输入）生产回归 ----

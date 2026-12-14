@@ -227,6 +227,12 @@ fn truehdLayout(chanmap: i32) u64 {
     return layout;
 }
 
+fn isMajorSyncAt(buf: []const u8, off: usize) bool {
+    if (buf.len < off + 4) return false;
+    return buf[off] == 0xf8 and buf[off + 1] == 0x72 and buf[off + 2] == 0x6f and
+        (buf[off + 3] == 0xba or buf[off + 3] == 0xbb);
+}
+
 fn majorSyncSize(buf: []const u8) i32 {
     if (buf.len < 28) return -1;
     if (@as(u32, buf[0]) << 24 | @as(u32, buf[1]) << 16 | @as(u32, buf[2]) << 8 | buf[3] == 0xf8726fba) {
@@ -330,7 +336,14 @@ fn readMajorSync(s: *c.Ctx, br: *BitReader, buf: []const u8) !void {
     }
     if (mh.stream_type == 0xba) {
         s.substream[1].mask = mh.channel_layout_thd_stream1;
+        // 与验收基准 read_major_sync 的 TrueHD 布局选择一致：单/双/多 substream
+        // 的 mask 必须显式落定，否则 restart header 的 ch_assign 映射会把 0 当作
+        // 「无声道」→ thdExtractChannel 失败 → 首帧 Corrupt。
+        if (mh.channels_thd_stream1 == 2 and mh.channels_thd_stream2 == 2)
+            s.substream[0].mask = 0x3; // stereo：FL|FR
         if (mh.num_substreams > 1) s.substream[0].mask = 0x3;
+        if (mh.num_substreams == 1 and mh.channels_thd_stream1 == 1 and mh.channels_thd_stream2 == 1)
+            s.substream[0].mask = 0x4; // mono：FC
         if (mh.num_substreams > 2) {
             if (mh.channel_layout_thd_stream2 != 0) {
                 s.substream[2].mask = mh.channel_layout_thd_stream2;
@@ -338,9 +351,16 @@ fn readMajorSync(s: *c.Ctx, br: *BitReader, buf: []const u8) !void {
                 s.substream[2].mask = mh.channel_layout_thd_stream1;
             }
         }
+        if (mh.num_substreams == 2) s.substream[1].mask = mh.channel_layout_thd_stream2;
     } else {
-        if (mh.num_substreams > 1) s.substream[0].mask = 0x3;
-        s.substream[0].mask = mh.channel_layout_mlp;
+        // MLP：首 substream 为 stereo（多 substream 时），布局由 layout_mlp
+        // 落在最后一个 substream 上（对齐验收基准 substr = num>1）。
+        if (mh.num_substreams > 1) {
+            s.substream[0].mask = 0x3;
+            s.substream[1].mask = mh.channel_layout_mlp;
+        } else {
+            s.substream[0].mask = mh.channel_layout_mlp;
+        }
     }
     s.out_channels = s.channels;
     s.params_valid = 1;
@@ -1021,12 +1041,19 @@ const DecoderCtx = struct {
 };
 
 fn decodeFrame(f: *DecoderCtx) !bool {
+    // 每帧入口先作废上一帧的待发窗口，保证 `false`（EOF/截断）不会让
+    // readImpl 在后续调用中重复投放最后一帧；EOF 由 f.eof 粘滞。
+    f.out_len = 0;
+    f.out_pos = 0;
     // 读 2 字节长度头
     var hdr: [4]u8 = undefined;
     var got: usize = 0;
     while (got < 4) {
         const m = try f.reader.read(hdr[got..]);
-        if (m == 0) return false;
+        if (m == 0) {
+            f.eof = true;
+            return false;
+        }
         got += m;
     }
 
@@ -1039,15 +1066,16 @@ fn decodeFrame(f: *DecoderCtx) !bool {
     f.frame_buf[2] = hdr[2];
     f.frame_buf[3] = hdr[3];
 
-    if (length2 > 4) {
-        const mr = try f.reader.read(f.frame_buf[4..length2]);
-        if (mr < length2 - 4) return false;
+    while (got < length2) {
+        const mr = try f.reader.read(f.frame_buf[got..length2]);
+        if (mr == 0) {
+            f.eof = true; // 截断尾帧：与 EOF 同为终止，绝不重复投放已有帧
+            return false;
+        }
+        got += mr;
     }
 
     var out_pos: usize = 0;
-    f.out_len = 0;
-    f.out_pos = 0;
-
     _ = try readAccessUnit(&f.ctx, f.frame_buf[0..length2], &f.out, &out_pos);
 
     f.out_len = out_pos;
@@ -1058,16 +1086,15 @@ fn decodeFrame(f: *DecoderCtx) !bool {
         f.first = false;
     }
 
-    if (f.out_len == 0) {
-        // 无输出（跳过帧或无效），尝试下一帧
-        return true;
-    }
     return true;
 }
 
+/// 解码输出。`f.eof` 粘滞：EOF 后恒返回 0，绝不重复投放最后一帧
+/// （`decodeFrame` 在入口清空待发窗口并在 EOF/截断时置位）。
 fn readImpl(ctx: *anyopaque, out: []u8, max_samples: usize, out_channels: *u8) !usize {
     const f: *DecoderCtx = @ptrCast(@alignCast(ctx));
     out_channels.* = f.channels;
+    if (f.eof) return 0;
     if (max_samples == 0 or out.len == 0) return 0;
 
     const frame_bytes = @as(usize, f.channels) * 2;
@@ -1077,14 +1104,8 @@ fn readImpl(ctx: *anyopaque, out: []u8, max_samples: usize, out_channels: *u8) !
 
     while (produced < cap) {
         if (f.out_pos * f.channels >= f.out_len) {
-            f.out_pos = 0;
-            const ok = try decodeFrame(f);
-            if (!ok) {
-                if (produced == 0) return 0;
-                break;
-            }
-            if (f.out_len == 0) continue;
-            continue;
+            if (!try decodeFrame(f)) break;
+            continue; // out_len==0（跳过帧）或已解出新帧，回到循环顶部
         }
         const avail = (f.out_len / f.channels) - f.out_pos;
         const take = @min(avail, cap - produced);
@@ -1105,6 +1126,10 @@ fn seekMsImpl(ctx: *anyopaque, ms: i64) !void {
     const sr = f.sample_rate;
     if (sr <= 0) return error.UnsupportedFormat;
     f.reader.seek(0, .start) catch return error.UnsupportedFormat;
+    // 从头重解时，样本位置和预测历史也必须回到起点。
+    f.total_samples = 0;
+    f.ctx = .{};
+    f.first = true;
     f.out_pos = 0;
     f.out_len = 0;
     f.eof = false;
@@ -1112,8 +1137,7 @@ fn seekMsImpl(ctx: *anyopaque, ms: i64) !void {
         0
     else
         @intCast(@divTrunc(@as(u128, @intCast(ms)) * @as(u128, @intCast(sr)), 1000));
-    var n: i64 = 0;
-    while (n < 1_000_000) : (n += 1) {
+    while (f.total_samples < target) {
         const ok = try decodeFrame(f);
         if (!ok) break;
         const frame_samples: i64 = @intCast(f.out_len / f.channels);
@@ -1172,18 +1196,26 @@ pub fn open(allocator: std.mem.Allocator, reader: *io.Reader, info: *decoder.Inf
 
     // 预读首帧，解析主同步获取采样率/声道
     var buf: [256]u8 = undefined;
-    const n = try f.reader.read(&buf);
+    var n: usize = 0;
+    while (n < buf.len) {
+        const count = try f.reader.read(buf[n..]);
+        if (count == 0) break;
+        n += count;
+    }
     var sr: i32 = 0;
     var ch: u8 = 0;
     var aus2: i32 = 0;
+    var stream_type: u8 = 0;
     var ok = false;
     if (n >= 8) {
-        const ms_off: usize = if (n >= 8 and (buf[4] == 0xf8 and buf[5] == 0x72 and buf[6] == 0x6f and buf[7] == 0xba)) 4 else if (n >= 4 and (buf[0] == 0xf8 and buf[1] == 0x72 and buf[2] == 0x6f and buf[3] == 0xba)) 0 else 999;
+        const ms_off: usize = if (isMajorSyncAt(buf[0..n], 4)) 4 else if (isMajorSyncAt(buf[0..n], 0)) 0 else 999;
         if (ms_off != 999 and ms_off + 28 <= n) {
             var mh: MLPHeaderInfo = .{};
-            var br = BitReader.init(buf[ms_off .. ms_off + @as(usize, @intCast(majorSyncSize(buf[ms_off..])))]);
+            // 初始输出规格只需要固定头字段，不读取可选扩展。
+            var br = BitReader.init(buf[ms_off..n]);
             if (readMajorSyncInto(&br, &mh)) {
                 sr = mh.group1_samplerate;
+                stream_type = mh.stream_type;
                 if (mh.stream_type == 0xba) {
                     ch = if (mh.channels_thd_stream2 != 0) @intCast(mh.channels_thd_stream2) else @intCast(mh.channels_thd_stream1);
                 } else {
@@ -1213,8 +1245,8 @@ pub fn open(allocator: std.mem.Allocator, reader: *io.Reader, info: *decoder.Inf
         .is_float = false,
         .duration_us = 0,
         .duration_known = .unknown,
-        .codec_name = "truehd",
-        .format_name = "truehd",
+        .codec_name = if (stream_type == 0xbb) "mlp" else "truehd",
+        .format_name = if (stream_type == 0xbb) "mlp" else "truehd",
         .metadata = .{},
     };
 
@@ -1255,4 +1287,95 @@ fn readMajorSyncInto(br: *BitReader, mh: *MLPHeaderInfo) bool {
         return true;
     }
     return false;
+}
+
+// ---------------------------------------------------------------------------
+// 测试
+// ---------------------------------------------------------------------------
+
+const testing = std.testing;
+
+test "mlp: 主同步识别 BB(MLP) / BA(TrueHD)（偏移 0/4）" {
+    const bb = [_]u8{ 0xf8, 0x72, 0x6f, 0xbb, 0x00, 0x00, 0x00, 0x00 };
+    const ba = [_]u8{ 0xf8, 0x72, 0x6f, 0xba, 0x00, 0x00, 0x00, 0x00 };
+    try testing.expect(isMajorSyncAt(&bb, 0));
+    try testing.expect(isMajorSyncAt(&ba, 0));
+
+    const inner = [_]u8{ 'A', 'B', 'C', 'D', 0xf8, 0x72, 0x6f, 0xbb, 0x00, 0x00, 0x00, 0x00 };
+    try testing.expect(!isMajorSyncAt(&inner, 0));
+    try testing.expect(isMajorSyncAt(&inner, 4));
+
+    try testing.expect(!isMajorSyncAt(bb[0..3], 0)); // 不足 4 字节
+    const bad = [_]u8{ 0xf8, 0x72, 0x6f, 0xbc, 0x00, 0x00, 0x00, 0x00 };
+    try testing.expect(!isMajorSyncAt(&bad, 0));
+}
+
+fn decodeMlpToBytes(file: []const u8, want_codec: []const u8, want_ch: u8) ![]u8 {
+    var reader = io.Reader.openMem(file);
+    var info: decoder.Info = undefined;
+    var dec = try open(testing.allocator, &reader, &info);
+    defer dec.deinit();
+    try testing.expectEqualStrings(want_codec, info.format_name);
+    try testing.expectEqual(@as(u32, 48000), info.sample_rate);
+    try testing.expectEqual(want_ch, info.channels);
+    try testing.expectEqual(@as(u8, 16), info.bits_per_sample);
+
+    var list = std.ArrayList(u8).empty;
+    errdefer list.deinit(testing.allocator);
+    var buf: [16384]u8 = undefined;
+    while (true) {
+        var ch: u8 = 0;
+        const n = try dec.read(&buf, 1024, &ch);
+        if (n == 0) break;
+        try testing.expectEqual(want_ch, ch);
+        try list.appendSlice(testing.allocator, buf[0 .. n * @as(usize, ch) * 2]);
+    }
+    // EOF 粘滞：到达文件尾后继续读必须恒为 0（此前的 bug 会把最后一帧反复投放）。
+    for (0..4) |_| {
+        var ch: u8 = 0;
+        try testing.expectEqual(@as(usize, 0), try dec.read(&buf, 1024, &ch));
+    }
+    // 从 EOF 回退、向前、再回到 0，逐字节验证实际落点而非仅检查位置计数。
+    const stride = @as(usize, want_ch) * 2;
+    for ([_]i64{ 17, 51, 0 }) |ms| {
+        try dec.seekMs(ms);
+        const target: usize = @intCast(ms * 48);
+        try testing.expectEqual(@as(i64, @intCast(target)), dec.positionSamples());
+        var ch: u8 = 0;
+        try testing.expectEqual(@as(usize, 97), try dec.read(&buf, 97, &ch));
+        try testing.expectEqualSlices(u8, list.items[target * stride ..][0 .. 97 * stride], buf[0 .. 97 * stride]);
+    }
+    return list.toOwnedSlice(testing.allocator);
+}
+
+// 夹具：ffmpeg -c:a mlp/truehd -strict -2，48kHz；参考 = ffmpeg -f s16le。
+const m_stereo = @embedFile("samples/m_test.mlp");
+const t_stereo = @embedFile("samples/t_test.thd");
+const m_51 = @embedFile("samples/m51.mlp");
+const t_51 = @embedFile("samples/t51.thd");
+const ref_stereo = @embedFile("samples/ref_stereo.s16");
+const ref_51 = @embedFile("samples/ref_51.s16");
+
+test "mlp: BB 立体声解码 == 参考 s16（首读非 Corrupt / 声道布局）" {
+    const got = try decodeMlpToBytes(m_stereo, "mlp", 2);
+    defer testing.allocator.free(got);
+    try testing.expectEqualSlices(u8, ref_stereo, got);
+}
+
+test "mlp: TrueHD BA 立体声首读不再 Corrupt，PCM == 参考 s16" {
+    const got = try decodeMlpToBytes(t_stereo, "truehd", 2);
+    defer testing.allocator.free(got);
+    try testing.expectEqualSlices(u8, ref_stereo, got);
+}
+
+test "mlp: BB 5.1 解码 == 参考 s16（多声道布局）" {
+    const got = try decodeMlpToBytes(m_51, "mlp", 6);
+    defer testing.allocator.free(got);
+    try testing.expectEqualSlices(u8, ref_51, got);
+}
+
+test "mlp: TrueHD BA 5.1 解码 == 参考 s16（stream mask/多声道）" {
+    const got = try decodeMlpToBytes(t_51, "truehd", 6);
+    defer testing.allocator.free(got);
+    try testing.expectEqualSlices(u8, ref_51, got);
 }
