@@ -375,7 +375,61 @@ scanCore(reader):
 >
 > **高位深已落地：** 同一轮后续实现按 `group1_bits` 输出原生 s16 / 打包 s24；
 > 24-bit 立体声/5.1 MLP/TrueHD 与 ffmpeg `-f s24le` 逐字节一致（见 §1 第四轮）。
-> 仍未覆盖：MLP 20-bit（无编码器夹具）、非帧对齐 TrueHD 尾块 padding。
+> TrueHD 尾块修复见下。
+>
+> **尾块复核：** TrueHD 在最后一块后按 16 位对齐，排除可选校验字后读取
+> `D234` 结束标记及 `shorten_by`，裁剪量不超过当前子流实际样本数。
+> 48 kHz 立体声 4781、4799、4800、4801 帧的 CLI 输出与 FFmpeg 显式指定
+> `-f truehd` 的 f32le 逐字节一致。4801 帧夹具覆盖首次越尾 seek、回退、
+> 最后一帧及 EOF。
+>
+> **校验与覆盖补齐（见 §7.2）：** restart header 校验字改为完整校验并拒绝失配；
+> 新增 96/192 kHz MLP/TrueHD、7.1 多子流 TrueHD、MLP 20-bit 夹具与完整 PCM/seek
+> 回归；本地文件/内存源取消 16 MiB 惰性扫描人为上限，回调源保留并完成预算耗尽
+> 实测。Zig **813/813**、CTest **48/48** 通过。
+
+### 7.2 校验、高采样率、7.1 与 MLP 20-bit 夹具（2026-12-14）
+
+- **Restart Header Checksum：** `readRestartHeader` 原先只读取 8 位校验字。
+  现按上游 `ff_mlp_restart_checksum`（AV_CRC_8_EBU 多项式 0x1D、逐位尾处理，
+  覆盖 restart header 自身与校验字）计算并比对；失配返回 `error.Corrupt`，
+  `probeSafeRestart` 因此不会把损坏头当作安全点，稀疏索引自动跳过/回退。
+  增加截断长度守卫（校验所需字节不足即 `Corrupt`）。新增回归篡改 `m_test`
+  首 AU 校验位（byte 50 bit7）断言首读 `Corrupt`。与 FFmpeg 仅打 warning 不同，
+  本内核选择严格拒绝损坏重启头；所有现有/新增夹具校验均通过。
+- **高采样率 TrueHD/MLP：** 新增 96 kHz、192 kHz 立体声 24-bit 夹具各一对
+  （MLP + TrueHD，0.1 s，`access_unit_size` 80/160，适配
+  `MAX_BLOCKSIZE=160`/`MAX_BLOCKSIZE_POW2=256`）。整曲 PCM 与 ffmpeg
+  `-f s24le` 参考逐字节一致（MLP 与 TrueHD 参考相同），并加入稀疏索引
+  Phase 0 逐安全点重启与反复 seek/EOF 回退矩阵；`open` 正确报告
+  96000/192000 Hz、2ch、24-bit。
+- **7.1 多子流覆盖：** ffmpeg `mlpenc` 布局表最多 5.1，故新增**无压缩 raw PCM
+  TrueHD** 8ch/2-substream 夹具（48 kHz、0.1 s、floating 8 路不同频率/幅度正弦）：
+  major sync 复用合法 TrueHD 头并设 `channel_arrangement=15`、
+  `channel_arrangement8=79`（FL/FR/FC/LFE/BL/BR/SL/SR）、重算 CRC16；
+  sub0=0..1、sub1=2..7（`max_matrix_channel=7`、`noise_type=1` 满足上游
+  >6 声道要求），restart header 写标准校验字，substream 头 parity 精确计算。
+  ffmpeg 识别为 `7.1`/8ch 并解码得到与源逐字节一致的 s24 PCM 且无告警；
+  内核整曲 PCM 与参考一致（独立声道信号验证声道映射），稀疏索引 Phase 0、
+  完整 seek 序列与 8ch 缓冲均覆盖。MLP 格式布局表最大 6ch（5.1），7.1 仅
+  TrueHD。
+- **MLP 20-bit：** ffmpeg `mlpenc` 仍为 `TODO 20 bits`，只能产出 16/24-bit。
+  新增夹具由 20-bit 量化源（24-bit 容器低 4 位清零）经 ffmpeg MLP 编码后，
+  将每个 major sync 的 `group1_bits` 索引由 24 改为 20 并重算 major CRC16；
+  ffprobe 报告 `bits_per_raw_sample=20`，ffmpeg `-f mlp -f s24le` 解码与源
+  WAV payload 逐字节一致（无告警）。内核按 24-bit 打包容器输出
+  （`bits_per_sample=24`、3 字节/样本，满足引擎 `convert` 契约），整曲 PCM
+  与 `ref20_stereo.s24` 逐字节一致且每样本低 4 位保持 0；索引/seek 矩阵覆盖。
+  限制：该夹具是合法头字段改写而非编码器原生 20-bit 编码，验证的是解码器
+  对 20-bit 容器的位深声明、24-bit 容器对齐与低位保真。
+- **扫描预算实测：** 本地文件/内存源 `idx_scan_budget` 设为无界（仍受文件大小
+  与 65,536 索引项上限约束），可寻址回调源保留 16 MiB；新增用例把预算调为
+  4096 字节强制耗尽，验证从最近安全点/从头重解后位置与 PCM 仍逐字节正确。
+  合成 8 分钟流（16× `a.thd` 拼接，33,160,864 字节，480 s）新会话首次 seek：
+  15 s 文件 4.0 ms / 回调 4.3 ms；470 s 文件 90.0 ms（全量头扫描）、内存
+  89.5 ms、回调 1090.9 ms（16 MiB 预算耗尽后重解剩余约 238 s 音频）。
+  结论：本地源避免预算耗尽导致的整段重解；回调源保留网络流量上限，预算耗尽
+  后耗时随目标距离近似线性增长（2 小时级流可能达数十秒），属已知权衡。
 
 ### 7.1 长音频 seek：独立重启点稀疏索引（2026-12-14 已实施）
 
@@ -398,29 +452,35 @@ scanCore(reader):
 - **流参数指纹**：major sync 的 stream type / access unit size / substream
   数量与 mask / 采样率 / 声道变化时停用索引，seek 回退从头重解。
 - **构建**：顺序回放增量记录；首次前进 seek 从已覆盖边界按长度前缀惰性扫描
-  （只解析到 restart/首个 decoding params，不完整解码），扫描预算 16 MiB；
-  `random_access == false` 的回调源不建索引、不做回退扫描。
+  （只解析到 restart/首个 decoding params，不完整解码）。本地文件/内存源
+  不设 16 MiB 人为预算上限（受文件大小与 65,536 项索引上限约束），
+  `random_access == true` 的回调源保留 16 MiB 扫描预算；`random_access ==
+  false` 的回调源不建索引、不做回退扫描。
 - **seek**：二分找 `sample_pos <= target` 的最近安全 entry → 重置
   Ctx/reader/EOF/out → `total_samples = entry.sample_pos` → 解到 target
   （帧内 skip）；`position_samples == target` 契约不变。候选失败回退更早
   entry，全部失败/无安全点则走原有从头重解。
-- **夹具统计**：10 个夹具（16/24-bit、2.0/5.1、MLP/TrueHD）major sync **100%
-  安全**（0.1 s：8/8；0.25 s：19/19）；从每个安全点独立重置解码 640 样本与整曲
-  顺序解码逐字节一致。审计 `a.thd`（30 s、36,000 AU、2,250 major sync）实测
+- **夹具统计**：16 个夹具（16/24-bit、20-bit 容器、2.0/5.1/7.1、96/192 kHz、
+  MLP/TrueHD）在 Phase 0 均有独立安全点，从每个安全点重置解码 640 样本与整曲
+  顺序解码逐字节一致（既有 10 个 0.1 s 流 8/8、0.25 s 流 19/19；新增 6 个
+  0.1 s 流 8/8）。审计 `a.thd`（30 s、36,000 AU、2,250 major sync）实测
   2,250/2,250 安全。
-- **回归**：新增 8 个用例（Phase 0 统计、反复 seek/EOF 回退、惰性扫描首次
-  seek 与跨目标续扫、损坏候选回退、禁用索引/`random_access=false` 回退、
-  满容量抽稀、截断尾帧不越界）。`zig build test -j1` **807/807 全绿**、
-  ReleaseFast 重建成功、`ctest` **48/48 全绿**。
+- **回归**：稀疏索引/校验/夹具相关新增用例覆盖 Phase 0 统计、反复 seek 与
+  EOF 回退、惰性扫描首次 seek 与跨目标续扫、扫描预算耗尽回退、损坏候选回退、
+  禁用索引/`random_access=false` 回退、满容量抽稀、截断尾帧不越界、
+  restart checksum 拒绝、96/192 kHz、7.1 多子流与 20-bit 完整 PCM。
+  `zig build test -j1` **813/813 全绿**、ReleaseFast 重建成功、`ctest`
+  **48/48 全绿**。
 - **30 s 长夹具实测**：对 `a.thd` / `a.mlp` 在新会话中依次 seek
   `{15000, 29000, 1000, 29990, 17, 25000, 0}` ms，每次读 4096 帧与整曲全量
   解码逐字节一致；首次 15 s seek 含惰性扫描为 17.68 ms（TrueHD）/ 31.11 ms
   （MLP），后续 seek 为 1.85–12.22 ms（TrueHD）/ 5.62–20.00 ms（MLP），
   均满足 `position_samples == target`。
-- **仍未覆盖/风险**：惰性扫描按「完整 AU 产出 `access_unit_size` 样本」推进，
-  仅尾部 padding/截断 AU 可能更短；restart header checksum 仍只读取不校验
-  （既有行为）；流内参数域变化选择停用索引而非重建；16 MiB 扫描预算耗尽时
-  重解距离可超过一个步长；7.1/高采样率流无夹具。
+- **尾块与回退**：惰性扫描发现 AU 末尾疑似 TrueHD 裁尾标记时停在该 AU 前，
+  由实际解码推进覆盖位置。扫描中参数变化停用索引后，本次 seek 也从头重解。
+- **仍未覆盖/风险**：流内参数域变化选择停用索引而非重建；回调源 16 MiB
+  扫描预算耗尽后重解距离可超过一个步长（实测与权衡见 §7.2）；截断异常流
+  仍按既有方式在解码时报错，不保证所有截断位置都能定位。
 
 ## 8. 第二轮：重测后再选择计算热点
 

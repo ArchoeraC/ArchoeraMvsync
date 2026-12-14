@@ -129,7 +129,7 @@ fn checksum8(buf: []const u8, size: usize) u8 {
 
 fn restartChecksum(buf: []const u8, bit_size: usize) u8 {
     const num_bytes = (bit_size + 2) / 8;
-    var crc = crc8_1d(buf, num_bytes - 1, buf[0] & 0xC0);
+    var crc: u32 = crc8_1d(buf, num_bytes - 1, buf[0] & 0xC0);
     crc ^= buf[num_bytes - 1];
     var i: usize = 0;
     while (i < ((bit_size + 2) & 7)) : (i += 1) {
@@ -137,7 +137,7 @@ fn restartChecksum(buf: []const u8, bit_size: usize) u8 {
         if ((crc & 0x100) != 0) crc ^= 0x11D;
         crc ^= (buf[num_bytes] >> @intCast(7 - i)) & 1;
     }
-    return crc;
+    return @truncate(crc);
 }
 
 fn xor32To8(v: u32) u8 {
@@ -390,9 +390,9 @@ fn channelIndexInMask(mask: u64, ch: u32) i32 {
 // ---------------------------------------------------------------------------
 
 fn readRestartHeader(s: *c.Ctx, br: *BitReader, buf: []const u8, substr: usize) !void {
-    _ = buf;
     const st = &s.substream[substr];
     const std_max_matrix_channel: u8 = if (s.stream_type == 0xbb) c.MAX_MATRIX_CHANNEL_MLP else c.MAX_MATRIX_CHANNEL_TRUEHD;
+    const start_pos = br.pos;
 
     const sync_word = br.readBits(13);
     if (sync_word != (0x31ea >> 1)) return error.Corrupt;
@@ -442,7 +442,12 @@ fn readRestartHeader(s: *c.Ctx, br: *BitReader, buf: []const u8, substr: usize) 
         st.ch_assign[ch_assign] = @intCast(ch);
     }
 
-    _ = br.readBits(8); // restart header checksum（对照位宽计算略）
+    // restart_checksum 覆盖 restart header 自身（不含前面 2 位块标记），
+    // 再加紧随其后的 8 位校验字；按位（非字节对齐）计算，与 mlpdec.c 一致。
+    const header_bits = br.pos - start_pos;
+    if (br.pos + 8 > buf.len * 8) return error.Corrupt;
+    const stored_checksum: u8 = @intCast(br.readBits(8));
+    if (restartChecksum(buf, header_bits) != stored_checksum) return error.Corrupt;
 
     st.param_presence_flags = 0xff;
     st.num_primitive_matrices = 0;
@@ -905,6 +910,7 @@ fn packOutput(
 
 fn outputData(s: *c.Ctx, substr: usize, out: []u8, out_pos: *usize, sample_bytes: u8) !void {
     const st = &s.substream[substr];
+    if (st.blockpos == 0 and st.end_of_stream != 0) return;
     if (st.blockpos == 0) return error.Corrupt;
 
     var maxchan: usize = st.max_matrix_channel;
@@ -1104,6 +1110,15 @@ fn readAccessUnit(s: *c.Ctx, buf: []const u8, out: []u8, out_pos: *usize, sample
             if ((sbr.readBits(1)) != 0) break;
         }
 
+        // 最后一块后按 16 位对齐；校验字不属于结束标记。仅 TrueHD 有裁尾长度。
+        const tail = ((sbr.bitsCount() + 15) / 16) * 2;
+        const payload_end = sub_len -| @as(usize, substream_parity_present[substr]) * 2;
+        if (s.stream_type == 0xba and substream_ok and tail + 4 == payload_end) {
+            if (trueHdPadding(sbr.data[tail..payload_end])) |padding| {
+                st.end_of_stream = 1;
+                st.blockpos -|= padding;
+            }
+        }
         if (!saw_restart or !substream_ok or !restart_filters_ok) au_restart_ok = false;
 
         substream_buf_pos += sub_len;
@@ -1205,6 +1220,10 @@ const DecoderCtx = struct {
     idx_next_sample: i64 = 0,
     /// 测试可覆盖的容量上限；生产恒为 MAX_INDEX_ENTRIES
     idx_cap: usize = MAX_INDEX_ENTRIES,
+    /// 首次 lazy seek 扫描的字节预算。本地文件/内存源不设人为上限（顺序
+    /// 扫描受文件大小约束且远 cheap 于整段重解）；可寻址回调源保留
+    /// SCAN_BYTE_BUDGET；测试可调小以覆盖预算耗尽回退路径。
+    idx_scan_budget: usize = SCAN_BYTE_BUDGET,
     /// false = 不做索引/回退扫描（前向-only 回调源、参数域变化、分配失败）
     idx_enabled: bool = true,
     /// 命中非零安全 entry 的次数（测试观测用）
@@ -1368,8 +1387,12 @@ fn probeSafeRestart(f: *DecoderCtx, au: []const u8) ?ProbeResult {
         // 必须是 restart header（1,1），随后紧跟首个 decoding params。
         if (sbr.readBits(1) != 1 or sbr.readBits(1) != 1)
             return .{ .major = .{ .safe = false, .aus = probe.access_unit_size } };
-        readRestartHeader(&probe, &sbr, au, substr) catch
-            return .{ .major = .{ .safe = false, .aus = probe.access_unit_size } };
+        readRestartHeader(
+            &probe,
+            &sbr,
+            au[substream_buf_pos .. substream_buf_pos + sub_len],
+            substr,
+        ) catch return .{ .major = .{ .safe = false, .aus = probe.access_unit_size } };
         st.restart_seen = 1;
         readDecodingParams(&probe, &sbr, substr) catch
             return .{ .major = .{ .safe = false, .aus = probe.access_unit_size } };
@@ -1382,6 +1405,11 @@ fn probeSafeRestart(f: *DecoderCtx, au: []const u8) ?ProbeResult {
     return .{ .major = .{ .safe = true, .aus = probe.access_unit_size } };
 }
 
+fn trueHdPadding(word: []const u8) ?u16 {
+    if (word[0] != 0xd2 or word[1] != 0x34 or word[2] & 0x20 == 0) return null;
+    return (@as(u16, word[2] & 0x1f) << 8) | word[3];
+}
+
 /// 首次前进 seek 的惰性扫描：从 coverage 边界按长度前缀前进，只解析到
 /// restart / 首个 decoding params，记录安全点；不做完整解码。
 fn scanIndexTo(f: *DecoderCtx, target: i64) !void {
@@ -1391,8 +1419,8 @@ fn scanIndexTo(f: *DecoderCtx, target: i64) !void {
     try f.reader.seek(@intCast(f.coverage_offset), .start);
     var off = f.coverage_offset;
     var sample = f.coverage_sample;
-    var aus: i32 = if (f.ctx.access_unit_size > 0) f.ctx.access_unit_size else 0;
-    var budget: usize = SCAN_BYTE_BUDGET;
+    var aus: i32 = if (f.sig_valid) f.sig.access_unit_size else f.ctx.access_unit_size;
+    var budget: usize = f.idx_scan_budget;
 
     while (sample < target and budget > 0) {
         var hdr: [4]u8 = undefined;
@@ -1436,6 +1464,13 @@ fn scanIndexTo(f: *DecoderCtx, target: i64) !void {
             },
         }
 
+        // 扫描器不解块，无法确认结束标记的位对齐。疑似裁尾时停在该 AU 前，
+        // 让实际解码确定样本数，避免把填充写进 coverage。校验字可有可无。
+        if (f.sig.stream_type == 0xba) {
+            for ([_]usize{ 4, 6 }) |back| {
+                if (length2 >= back and trueHdPadding(f.frame_buf[length2 - back .. length2]) != null) return;
+            }
+        }
         off += length2;
         if (aus <= 0) return;
         // 完整 AU 的样本数 = major sync access_unit_size（FFmpeg frame_size 语义）；
@@ -1627,6 +1662,7 @@ fn seekMsImpl(ctx: *anyopaque, ms: i64) !void {
         };
 
         // 二分定位最近的安全 entry；候选解码失败时用更早 entry 回退。
+        if (!f.idx_enabled) return seekFromStartToTarget(f, target);
         if (findLastEntryLE(f, target)) |start| {
             var i = start + 1;
             while (i > 0) {
@@ -1732,6 +1768,10 @@ pub fn open(allocator: std.mem.Allocator, reader: *io.Reader, info: *decoder.Inf
     else
         1;
     if (!f.reader.random_access) f.idx_enabled = false;
+    f.idx_scan_budget = if (f.reader.kind == .callback)
+        SCAN_BYTE_BUDGET
+    else
+        std.math.maxInt(usize);
 
     info.* = .{
         .sample_rate = @intCast(f.sample_rate),
@@ -1806,12 +1846,16 @@ test "mlp: 主同步识别 BB(MLP) / BA(TrueHD)（偏移 0/4）" {
 }
 
 fn decodeMlpToBytes(file: []const u8, want_codec: []const u8, want_ch: u8, want_bits: u8) ![]u8 {
+    return decodeMlpToBytesAt(file, want_codec, 48000, want_ch, want_bits);
+}
+
+fn decodeMlpToBytesAt(file: []const u8, want_codec: []const u8, want_sr: u32, want_ch: u8, want_bits: u8) ![]u8 {
     var reader = io.Reader.openMem(file);
     var info: decoder.Info = undefined;
     var dec = try open(testing.allocator, &reader, &info);
     defer dec.deinit();
     try testing.expectEqualStrings(want_codec, info.format_name);
-    try testing.expectEqual(@as(u32, 48000), info.sample_rate);
+    try testing.expectEqual(want_sr, info.sample_rate);
     try testing.expectEqual(want_ch, info.channels);
     try testing.expectEqual(want_bits, info.bits_per_sample);
 
@@ -1834,7 +1878,7 @@ fn decodeMlpToBytes(file: []const u8, want_codec: []const u8, want_ch: u8, want_
     // 从 EOF 回退、向前、再回到 0，逐字节验证实际落点而非仅检查位置计数。
     for ([_]i64{ 17, 51, 0 }) |ms| {
         try dec.seekMs(ms);
-        const target: usize = @intCast(ms * 48);
+        const target: usize = @intCast(@divTrunc(ms * @as(i64, want_sr), 1000));
         try testing.expectEqual(@as(i64, @intCast(target)), dec.positionSamples());
         var ch: u8 = 0;
         try testing.expectEqual(@as(usize, 97), try dec.read(&buf, 97, &ch));
@@ -1878,6 +1922,43 @@ const m24_51 = @embedFile("samples/m24_51.mlp");
 const t24_51 = @embedFile("samples/t24_51.thd");
 const ref24_stereo = @embedFile("samples/ref24_stereo.s24");
 const ref24_51 = @embedFile("samples/ref24_51.s24");
+
+// 高采样率夹具（0.1 s，48 kHz 采样数 ×1/×2/×4，96k/192k access_unit_size
+// 分别 80/160，仍在 MAX_BLOCKSIZE=160 内）：
+//   ffmpeg -f lavfi -i sine=frequency=440:sample_rate=<sr>:duration=0.1
+//     -af "pan=stereo|c0=c0|c1=0.5*c0,aformat=sample_fmts=s32"
+//     -c:a pcm_s24le src24_<sr>.wav
+//   ffmpeg -i src24_<sr>.wav -c:a mlp|truehd -strict -2 m/t24_<sr>.{mlp,thd}
+//   参考：ffmpeg -f mlp|truehd -i <夹具> -f s24le ref24_<sr>.s24
+//         （MLP 与 TrueHD 参考一致，且逐字节 == 源 WAV 24-bit payload）
+const m24_96k = @embedFile("samples/m24_96k.mlp");
+const t24_96k = @embedFile("samples/t24_96k.thd");
+const ref24_96k = @embedFile("samples/ref24_96k.s24");
+const m24_192k = @embedFile("samples/m24_192k.mlp");
+const t24_192k = @embedFile("samples/t24_192k.thd");
+const ref24_192k = @embedFile("samples/ref24_192k.s24");
+
+// 7.1 多子流 TrueHD 夹具（0.1 s，48000 Hz，8 声道，2 substream）：
+//   sub0 = 0..1（stereo），sub1 = 2..7（6 声道，max_matrix_channel=7，
+//   noise_type=1 以满足上游 TrueHD >6 声道要求），major sync 间隔 16 AU。
+//   为规避 ffmpeg mlpenc 仅支持到 5.1 的限制，夹具为**无压缩 raw PCM
+//   TrueHD**（codebook=0/huff_lsbs=24，每样本 24-bit offset binary；无
+//   filter/matrix），由本地脚本按 MLP/TrueHD 语法生成：major sync 复用
+//   ffmpeg t24_51 头并改 channel_arrangement8=79（FL/FR/FC/LFE/BL/BR/SL/SR
+//   8 声道布局）、重算 major CRC16；restart header 写标准校验字。
+//   ref24_71.s24 为 8 声道独立正弦源（每声道频率/幅度不同，专测声道映射），
+//   并已核对 ffmpeg -f truehd 解码输出（8ch 7.1）逐字节一致且无告警。
+const t24_71 = @embedFile("samples/t24_71.thd");
+const ref24_71 = @embedFile("samples/ref24_71.s24");
+
+// MLP 20-bit 夹具（0.1 s，48000 Hz，stereo，group1_bits=20）：
+//   源 PCM 量化到 20-bit（24-bit 小端样本低 4 位清零）→ ffmpeg -c:a mlp
+//   -strict -2 编码 → 把每个 major sync 的 group1_bits 索引 24→20、重算
+//   major CRC16；ffprobe 报告 bits_per_raw_sample=20，ffmpeg -f mlp 解码
+//   -f s24le 与源 WAV payload 逐字节一致。内核按 24-bit 打包容器输出，
+//   低位 4 位保持 0（参考 ref20_stereo.s24）。
+const m20_stereo = @embedFile("samples/m20_stereo.mlp");
+const ref20_stereo = @embedFile("samples/ref20_stereo.s24");
 
 /// 既有 s16 参考是 24-bit 流的 16-bit 视图（高 16 位）：逐样本核对 24-bit
 /// 原生产出的高两字节，低字节留在 24-bit 域（由 m24/t24 夹具逐字节覆盖）。
@@ -1964,6 +2045,55 @@ test "mlp: TrueHD 24-bit 5.1 == 参考 s24（stream mask + 高精度）" {
     try testing.expectEqualSlices(u8, ref24_51, got);
 }
 
+test "mlp: MLP 20-bit（group1_bits=20）24-bit 容器 == 参考 s24，低 4 位保真" {
+    const got = try decodeMlpToBytes(m20_stereo, "mlp", 2, 24);
+    defer testing.allocator.free(got);
+    try testing.expectEqualSlices(u8, ref20_stereo, got);
+    // 20-bit 源在 24-bit 容器中低 4 位恒 0；逐样本确认没有位错位/截断。
+    var i: usize = 0;
+    while (i < got.len) : (i += 3) try testing.expectEqual(@as(u8, 0), got[i] & 0x0f);
+}
+
+test "mlp: 96k/192k MLP/TrueHD 完整 PCM == 参考 s24（高采样率）" {
+    const cases = [_]struct {
+        file: []const u8,
+        codec: []const u8,
+        sr: u32,
+        ref: []const u8,
+    }{
+        .{ .file = m24_96k, .codec = "mlp", .sr = 96000, .ref = ref24_96k },
+        .{ .file = t24_96k, .codec = "truehd", .sr = 96000, .ref = ref24_96k },
+        .{ .file = m24_192k, .codec = "mlp", .sr = 192000, .ref = ref24_192k },
+        .{ .file = t24_192k, .codec = "truehd", .sr = 192000, .ref = ref24_192k },
+    };
+    for (cases) |cs| {
+        const got = try decodeMlpToBytesAt(cs.file, cs.codec, cs.sr, 2, 24);
+        defer testing.allocator.free(got);
+        try testing.expectEqualSlices(u8, cs.ref, got);
+    }
+}
+
+test "TrueHD: 7.1 多子流（8ch、2 substream）完整 PCM == 参考 s24（声道映射）" {
+    const got = try decodeMlpToBytes(t24_71, "truehd", 8, 24);
+    defer testing.allocator.free(got);
+    try testing.expectEqualSlices(u8, ref24_71, got);
+}
+
+test "mlp: restart header checksum 校验（篡改校验位必须 Corrupt）" {
+    // m_test 首 AU（232 字节）restart header 的校验字从 substream 数据起始
+    // 第 399 bit 开始；byte 50 的最高位是校验字第 2 位（原 0→1 即失配）。
+    var bad: [m_stereo.len]u8 = undefined;
+    @memcpy(&bad, m_stereo);
+    bad[50] ^= 0x80;
+    var reader = io.Reader.openMem(&bad);
+    var info: decoder.Info = undefined;
+    var dec = try open(testing.allocator, &reader, &info);
+    defer dec.deinit();
+    var buf: [4096]u8 = undefined;
+    var ch: u8 = 0;
+    try testing.expectError(error.Corrupt, dec.read(&buf, 256, &ch));
+}
+
 // ---------------------------------------------------------------------------
 // 稀疏独立重启点索引（Phase 0 / seek / 抽稀 / 截断）
 // ---------------------------------------------------------------------------
@@ -1987,6 +2117,12 @@ const index_cases = [_]IndexCase{
     .{ .name = "t-test", .file = t_stereo, .codec = "truehd", .channels = 2, .bits = 24 },
     .{ .name = "m51", .file = m_51, .codec = "mlp", .channels = 6, .bits = 24 },
     .{ .name = "t51", .file = t_51, .codec = "truehd", .channels = 6, .bits = 24 },
+    .{ .name = "m20-2.0", .file = m20_stereo, .codec = "mlp", .channels = 2, .bits = 24 },
+    .{ .name = "m24-96k", .file = m24_96k, .codec = "mlp", .channels = 2, .bits = 24 },
+    .{ .name = "t24-96k", .file = t24_96k, .codec = "truehd", .channels = 2, .bits = 24 },
+    .{ .name = "m24-192k", .file = m24_192k, .codec = "mlp", .channels = 2, .bits = 24 },
+    .{ .name = "t24-192k", .file = t24_192k, .codec = "truehd", .channels = 2, .bits = 24 },
+    .{ .name = "t24-7.1", .file = t24_71, .codec = "truehd", .channels = 8, .bits = 24 },
 };
 
 fn openIndexCase(file: []const u8, codec: []const u8, channels: u8, bits: u8) !decoder.Decoder {
@@ -2017,6 +2153,26 @@ fn decodeAll(dec: *decoder.Decoder, channels: u8, sample_bytes: u8) ![]u8 {
         try list.appendSlice(testing.allocator, buf[0 .. n * frame_bytes]);
     }
     return list.toOwnedSlice(testing.allocator);
+}
+
+test "TrueHD: 4801 帧尾块裁掉 39 帧，首次越尾 seek 与顺序解码一致" {
+    // ffmpeg -f lavfi -i sine=r=48000 -af atrim=end_sample=4801 -ac 2 -c:a truehd -strict -2
+    const file = @embedFile("samples/t_tail.thd");
+    var dec = try openIndexCase(file, "truehd", 2, 24);
+    defer dec.deinit();
+    try dec.seekMs(101);
+    try testing.expectEqual(@as(i64, 4801), dec.positionSamples());
+    try testing.expectEqual(@as(i64, 4801), indexCtx(&dec).coverage_sample);
+    try dec.seekMs(0);
+    const pcm = try decodeAll(&dec, 2, 3);
+    defer testing.allocator.free(pcm);
+    try testing.expectEqual(@as(usize, 4801 * 6), pcm.len);
+    try dec.seekMs(100);
+    var buf: [240]u8 = undefined;
+    var ch: u8 = 0;
+    try testing.expectEqual(@as(usize, 1), try dec.read(&buf, 40, &ch));
+    try testing.expectEqualSlices(u8, pcm[4800 * 6 ..], buf[0..6]);
+    try testing.expectEqual(@as(usize, 0), try dec.read(&buf, 40, &ch));
 }
 
 fn countMajorSyncs(file: []const u8) usize {
@@ -2093,7 +2249,7 @@ test "mlp: Phase 0 统计每个 major sync 的独立重启安全性，并逐点�
             const f2 = indexCtx(&dec2);
             try resetTo(f2, e.offset, e.sample_pos);
 
-            var buf: [640 * 6 * 3]u8 = undefined;
+            var buf: [640 * 8 * 3]u8 = undefined;
             var ch: u8 = 0;
             const got = try dec2.read(&buf, window, &ch);
             try testing.expectEqual(window, got);
@@ -2140,7 +2296,7 @@ test "mlp: 稀疏索引 seek 序列（含 EOF 回退）逐字节 == 整曲参考
             try testing.expectEqual(target, dec.positionSamples());
 
             const n: usize = @min(@as(usize, 97), total_samples - @as(usize, @intCast(target)));
-            var buf: [97 * 6 * 3]u8 = undefined;
+            var buf: [97 * 8 * 3]u8 = undefined;
             var ch: u8 = 0;
             const got = try dec.read(&buf, n, &ch);
             try testing.expectEqual(n, got);
@@ -2157,7 +2313,7 @@ test "mlp: 稀疏索引 seek 序列（含 EOF 回退）逐字节 == 整曲参考
         try dec.seekMs(17);
         const target17: i64 = @divTrunc(17 * @as(i64, f.sample_rate), 1000);
         try testing.expectEqual(target17, dec.positionSamples());
-        var buf: [97 * 6 * 3]u8 = undefined;
+        var buf: [97 * 8 * 3]u8 = undefined;
         var ch: u8 = 0;
         const got = try dec.read(&buf, 97, &ch);
         try testing.expectEqual(@as(usize, 97), got);
@@ -2187,7 +2343,7 @@ test "mlp: 候选安全点损坏时回退更早 entry 仍逐字节正确" {
 
     try dec.seekMs(51);
     try testing.expectEqual(target, dec.positionSamples());
-    var buf: [97 * 6 * 3]u8 = undefined;
+    var buf: [97 * 8 * 3]u8 = undefined;
     var ch: u8 = 0;
     const got = try dec.read(&buf, 97, &ch);
     try testing.expectEqual(@as(usize, 97), got);
@@ -2213,7 +2369,7 @@ test "mlp: 无安全点/禁用索引时回退从头重解仍逐字节正确" {
     try dec.seekMs(200);
     const target: i64 = @divTrunc(200 * @as(i64, f.sample_rate), 1000);
     try testing.expectEqual(target, dec.positionSamples());
-    var buf: [97 * 6 * 3]u8 = undefined;
+    var buf: [97 * 8 * 3]u8 = undefined;
     var ch: u8 = 0;
     const got = try dec.read(&buf, 97, &ch);
     try testing.expectEqual(@as(usize, 97), got);
@@ -2275,12 +2431,35 @@ test "mlp: random_access=false 回调源不建索引，seek 回退顺序重解�
     try dec.seekMs(51);
     const target: i64 = @divTrunc(51 * @as(i64, f.sample_rate), 1000);
     try testing.expectEqual(target, dec.positionSamples());
-    var buf: [97 * 6 * 3]u8 = undefined;
+    var buf: [97 * 8 * 3]u8 = undefined;
     var ch: u8 = 0;
     const got = try dec.read(&buf, 97, &ch);
     try testing.expectEqual(@as(usize, 97), got);
     try expectDecodedSamples(ref, buf[0 .. got * @as(usize, cs.channels) * (cs.bits / 8)], @intCast(target), 97, cs.channels, cs.bits);
     try testing.expectEqual(@as(usize, 0), f.index_seek_hits);
+
+    // 可寻址回调源（random_access=true）启用索引并保留 16 MiB 扫描预算。
+    var cb2 = Cb{ .data = cs.file };
+    var reader2 = io.Reader.openCallback(.{
+        .ctx = @ptrCast(&cb2),
+        .on_read = Cb.readFn,
+        .on_seek = Cb.seekFn,
+        .size_hint = cs.file.len,
+        .random_access = true,
+    }, peek_buf);
+    var info2: decoder.Info = undefined;
+    var dec2 = try open(testing.allocator, &reader2, &info2);
+    defer dec2.deinit();
+    const f2 = indexCtx(&dec2);
+    try testing.expect(f2.idx_enabled);
+    try testing.expectEqual(SCAN_BYTE_BUDGET, f2.idx_scan_budget);
+    try dec2.seekMs(51);
+    try testing.expectEqual(target, dec2.positionSamples());
+    var buf2: [97 * 8 * 3]u8 = undefined;
+    var ch2: u8 = 0;
+    const got2 = try dec2.read(&buf2, 97, &ch2);
+    try testing.expectEqual(@as(usize, 97), got2);
+    try expectDecodedSamples(ref, buf2[0 .. got2 * @as(usize, cs.channels) * (cs.bits / 8)], @intCast(target), 97, cs.channels, cs.bits);
 }
 
 test "mlp: 首次 seek 惰性扫描索引并跨目标继续扫描，逐字节 == 整曲参考" {
@@ -2295,6 +2474,8 @@ test "mlp: 首次 seek 惰性扫描索引并跨目标继续扫描，逐字节 ==
     const f = indexCtx(&dec);
     f.idx_stride = @max(1, @divTrunc(@as(i64, f.sample_rate), 150));
     try testing.expectEqual(@as(usize, 0), f.idx.items.len);
+    // 本地内存源不设 16 MiB 人为扫描预算上限。
+    try testing.expectEqual(std.math.maxInt(usize), f.idx_scan_budget);
 
     // 未顺序解码任何样本，直接首次 seek：必须靠惰性扫描建立安全点索引。
     for ([_]i64{ 51, 17, 200, 0, 51 }) |ms| {
@@ -2304,12 +2485,43 @@ test "mlp: 首次 seek 惰性扫描索引并跨目标继续扫描，逐字节 ==
         try testing.expectEqual(target, dec.positionSamples());
         try testing.expect(f.idx.items.len > 0);
         const n: usize = @min(@as(usize, 97), total_samples - @as(usize, @intCast(target)));
-        var buf: [97 * 6 * 3]u8 = undefined;
+        var buf: [97 * 8 * 3]u8 = undefined;
         var ch: u8 = 0;
         const got = try dec.read(&buf, n, &ch);
         try testing.expectEqual(n, got);
         try expectDecodedSamples(ref, buf[0 .. got * frame_bytes], @intCast(target), n, cs.channels, cs.bits);
     }
+    try testing.expect(f.index_seek_hits > 0);
+}
+
+test "mlp: 惰性扫描预算耗尽后回退有界重解仍逐字节正确" {
+    const cs = index_cases[6]; // m-test：0.25 s，含 200 ms 目标
+    const ref = try decodeMlpToBytes(cs.file, cs.codec, cs.channels, cs.bits);
+    defer testing.allocator.free(ref);
+    const frame_bytes = @as(usize, cs.channels) * (cs.bits / 8);
+
+    var dec = try openIndexCase(cs.file, cs.codec, cs.channels, cs.bits);
+    defer dec.deinit();
+    const f = indexCtx(&dec);
+    f.idx_stride = @max(1, @divTrunc(@as(i64, f.sample_rate), 150));
+    f.idx_next_sample = 0;
+    // 调小扫描预算（回调源生产默认 16 MiB），迫使扫描在到达目标前停止。
+    f.idx_scan_budget = 4096;
+
+    const target: i64 = @divTrunc(200 * @as(i64, f.sample_rate), 1000);
+    try scanIndexTo(f, target);
+    try testing.expect(f.coverage_sample > 0);
+    try testing.expect(f.coverage_sample < target);
+    try testing.expect(f.idx.items.len >= 1);
+
+    // 预算停点之后由最近安全点/从头重解接管，位置与 PCM 必须仍然正确。
+    try dec.seekMs(200);
+    try testing.expectEqual(target, dec.positionSamples());
+    var buf: [97 * 8 * 3]u8 = undefined;
+    var ch: u8 = 0;
+    const got = try dec.read(&buf, 97, &ch);
+    try testing.expectEqual(@as(usize, 97), got);
+    try expectDecodedSamples(ref, buf[0 .. got * frame_bytes], @intCast(target), 97, cs.channels, cs.bits);
     try testing.expect(f.index_seek_hits > 0);
 }
 
@@ -2358,7 +2570,7 @@ test "mlp: 截断尾帧不越界，输出为完整参考的前缀" {
 
     // 截断尾部附近的 seek 与越界 seek 都不得读越界/重复投放。
     try dec.seekMs(95);
-    var buf: [97 * 6 * 3]u8 = undefined;
+    var buf: [97 * 8 * 3]u8 = undefined;
     var ch: u8 = 0;
     _ = try dec.read(&buf, 97, &ch);
     try dec.seekMs(1000);
