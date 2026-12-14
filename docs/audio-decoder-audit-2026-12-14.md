@@ -77,6 +77,18 @@
 >   与“EOF 后连续 read 必须为 0”断言；`zig build test` **792 项全绿**、
 >   `ctest` **48 项全绿**。CLI `a.thd`/`a.mlp` 均接管并转码完成；8 s 立体声与
 >   5.1 TrueHD 的 PCM 哈希与 ffmpeg s16→float 参考完全一致。
+>
+> **第四轮复核（MLP / TrueHD 原生 24-bit 输出）：**
+> - 输出宽度由 major sync 的 `group1_bits` 决定：`≤16 → s16`，`>16 → 打包 s24`
+>   （小端、符号扩展）；`DecoderCtx.sample_bytes` 会话内固定，`Info.bits_per_sample`
+>   随之声明 16/24。16-bit 分支保持原 `sample >> 8` 截断次序。
+> - 既有 `m_test/t_test/m51/t51` 实际是 24-bit 容器（`group1_bits=24`，低 8 位
+>   非零）；现按 24-bit 原生产出，旧 `ref_*.s16` 作为高 16 位回归锚点。新增
+>   `m16`（真正 group1_bits=16）与 24-bit 立体声/5.1 夹具，`ref24_*.s24` 与
+>   ffmpeg `-f s24le` 逐字节一致。
+> - 内核 `zig build test` **799 项全绿**；引擎新增 `zk` 24-bit 契约测试
+>   （s24→float 归一化 + EOF 粘滞）。未覆盖：MLP 20-bit（无编码器夹具）、
+>   非帧对齐 TrueHD 的尾块 `shorten_by` padding（既有范围外）。
 > - 补充复核：MLP/TrueHD 从头重解时同步重置样本位置与解码历史，移除百万帧
 >   定位上限；四个夹具均在 EOF 后连续定位至 17、51、0 ms，分别读取 97 帧
 >   与顺序 PCM 对齐。预读和帧体遇到短读继续补齐，读到 0 才判定输入结束。
@@ -360,7 +372,10 @@ scanCore(reader):
 > TrueHD 单 substream 的 `mask` 未赋值，任何 `ch_assign` 都映射失败。修复后
 > 立体声/5.1 TrueHD 与 MLP 均与 ffmpeg 参考 s16 逐字节一致。另修复 EOF 后
 > `readImpl` 重复投放最后一帧的粘滞 EOF 问题（详见 §1 实施记录第三轮）。
-> 高位深输出仍维持 16 bit 声明，未扩大本轮范围。
+>
+> **高位深已落地：** 同一轮后续实现按 `group1_bits` 输出原生 s16 / 打包 s24；
+> 24-bit 立体声/5.1 MLP/TrueHD 与 ffmpeg `-f s24le` 逐字节一致（见 §1 第四轮）。
+> 仍未覆盖：MLP 20-bit（无编码器夹具）、非帧对齐 TrueHD 尾块 padding。
 
 ## 8. 第二轮：重测后再选择计算热点
 

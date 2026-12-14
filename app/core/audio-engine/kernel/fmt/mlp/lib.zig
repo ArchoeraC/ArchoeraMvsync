@@ -835,11 +835,36 @@ fn rematrixChannel(
     }
 }
 
+/// 解码输出样本宽度（字节）：group1_bits ≤ 16 → 原生 s16（高 16 位，沿用
+/// 既有截断次序）；> 16（MLP 20/24、TrueHD 24）→ 原生打包 s24（低 24 位，
+/// 小端）。内部分样本域恒为 24-bit（restart 头默认 huff_lsbs=24，
+/// sign_huff_offset=-(1<<23)），与上游 mlpdec pack_output 的 is32 分支同域：
+/// 上游 s32 左对齐写 `sample << 8`，此处 s24 写同一 24-bit 值（右对齐 3 字节）。
+fn outSampleBytes(group1_bits: u8) u8 {
+    return if (group1_bits <= 16) 2 else 3;
+}
+
+/// 写出给定宽度（comptime）的 PCM 样本，`out_pos` 以**样本**计。
+fn writeSample(comptime sample_bytes: u8, out: []u8, sample_pos: usize, sample: i32) void {
+    const off = sample_pos * sample_bytes;
+    if (sample_bytes == 2) {
+        // 16-bit：保留原 `@truncate(sample >> 8)`（算术右移 + 截断，精度中性）
+        std.mem.writeInt(i16, out[off..][0..2], @truncate(sample >> 8), .little);
+    } else {
+        // 24-bit：低 24 位原样打包（与 lossless_check 的 `sample & 0xffffff` 同域）
+        const v: u32 = @as(u32, @bitCast(sample)) & 0xffffff;
+        out[off] = @truncate(v);
+        out[off + 1] = @truncate(v >> 8);
+        out[off + 2] = @truncate(v >> 16);
+    }
+}
+
 fn packOutput(
+    comptime sample_bytes: u8,
     lossless_check_data: i32,
     blockpos: usize,
     sample_buffer: *[c.MAX_BLOCKSIZE][c.MAX_CHANNELS]i32,
-    out: []i16,
+    out: []u8,
     out_pos: *usize,
     ch_assign: []const u8,
     output_shift: []const i8,
@@ -853,14 +878,14 @@ fn packOutput(
             const mat_ch = ch_assign[out_ch];
             const sample = sample_buffer[i][mat_ch] *% (@as(i32, 1) << @as(u5, @intCast(output_shift[mat_ch])));
             lcd ^= @bitCast((@as(u32, @bitCast(sample)) & 0xffffff) << @as(u5, @intCast(mat_ch)));
-            out[out_pos.*] = @truncate(sample >> 8);
+            writeSample(sample_bytes, out, out_pos.*, sample);
             out_pos.* += 1;
         }
     }
     return lcd;
 }
 
-fn outputData(s: *c.Ctx, substr: usize, out: []i16, out_pos: *usize) !void {
+fn outputData(s: *c.Ctx, substr: usize, out: []u8, out_pos: *usize, sample_bytes: u8) !void {
     const st = &s.substream[substr];
     if (st.blockpos == 0) return error.Corrupt;
 
@@ -891,23 +916,38 @@ fn outputData(s: *c.Ctx, substr: usize, out: []i16, out_pos: *usize) !void {
         );
     }
 
-    st.lossless_check_data = packOutput(
-        st.lossless_check_data,
-        st.blockpos,
-        &s.sample_buffer,
-        out,
-        out_pos,
-        &st.ch_assign,
-        &st.output_shift,
-        st.max_matrix_channel,
-    );
+    switch (sample_bytes) {
+        2 => st.lossless_check_data = packOutput(
+            2,
+            st.lossless_check_data,
+            st.blockpos,
+            &s.sample_buffer,
+            out,
+            out_pos,
+            &st.ch_assign,
+            &st.output_shift,
+            st.max_matrix_channel,
+        ),
+        3 => st.lossless_check_data = packOutput(
+            3,
+            st.lossless_check_data,
+            st.blockpos,
+            &s.sample_buffer,
+            out,
+            out_pos,
+            &st.ch_assign,
+            &st.output_shift,
+            st.max_matrix_channel,
+        ),
+        else => unreachable,
+    }
 }
 
 // ---------------------------------------------------------------------------
 // 访问单元（帧）解码
 // ---------------------------------------------------------------------------
 
-fn readAccessUnit(s: *c.Ctx, buf: []const u8, out: []i16, out_pos: *usize) !usize {
+fn readAccessUnit(s: *c.Ctx, buf: []const u8, out: []u8, out_pos: *usize, sample_bytes: u8) !usize {
     if (buf.len < 4) return error.Corrupt;
 
     const length: usize = (@as(usize, buf[0]) << 8 | buf[1]) & 0xfff;
@@ -1016,7 +1056,7 @@ fn readAccessUnit(s: *c.Ctx, buf: []const u8, out: []i16, out_pos: *usize) !usiz
         substream_buf_pos += sub_len;
     }
 
-    try outputData(s, s.max_decoded_substream, out, out_pos);
+    try outputData(s, s.max_decoded_substream, out, out_pos, sample_bytes);
     return length2;
 }
 
@@ -1029,10 +1069,15 @@ const DecoderCtx = struct {
     reader: io.Reader,
     sample_rate: i32 = 0,
     channels: u8 = 0,
+    /// 输出样本宽度（字节）：2 = s16，3 = 打包 s24；由 open 预解析的
+    /// major sync `group1_bits` 决定，整个解码会话固定（不随流内头变化）。
+    sample_bytes: u8 = 2,
     ctx: c.Ctx = .{},
 
     frame_buf: [65536]u8 = undefined,
-    out: [16384]i16 = undefined,
+    /// 原生交错 PCM 字节缓冲；容量按 24-bit（3 字节/样本）预留。
+    out: [16384 * 3]u8 = undefined,
+    /// 已解出、待发样本数（以**样本**计，非字节）
     out_len: usize = 0,
     out_pos: usize = 0,
     eof: bool = false,
@@ -1076,7 +1121,7 @@ fn decodeFrame(f: *DecoderCtx) !bool {
     }
 
     var out_pos: usize = 0;
-    _ = try readAccessUnit(&f.ctx, f.frame_buf[0..length2], &f.out, &out_pos);
+    _ = try readAccessUnit(&f.ctx, f.frame_buf[0..length2], &f.out, &out_pos, f.sample_bytes);
 
     f.out_len = out_pos;
 
@@ -1097,7 +1142,7 @@ fn readImpl(ctx: *anyopaque, out: []u8, max_samples: usize, out_channels: *u8) !
     if (f.eof) return 0;
     if (max_samples == 0 or out.len == 0) return 0;
 
-    const frame_bytes = @as(usize, f.channels) * 2;
+    const frame_bytes = @as(usize, f.channels) * f.sample_bytes;
     if (frame_bytes == 0) return error.Corrupt;
     const cap = @min(max_samples, out.len / frame_bytes);
     var produced: usize = 0;
@@ -1110,10 +1155,10 @@ fn readImpl(ctx: *anyopaque, out: []u8, max_samples: usize, out_channels: *u8) !
         const avail = (f.out_len / f.channels) - f.out_pos;
         const take = @min(avail, cap - produced);
         f.total_samples += @as(i64, @intCast(take));
-        const src_off = f.out_pos * f.channels;
+        const src_off = f.out_pos * @as(usize, f.channels) * f.sample_bytes;
         @memcpy(
             out[produced * frame_bytes ..][0 .. take * frame_bytes],
-            std.mem.sliceAsBytes(f.out[src_off .. src_off + take * f.channels]),
+            f.out[src_off..][0 .. take * frame_bytes],
         );
         f.out_pos += take;
         produced += take;
@@ -1206,6 +1251,7 @@ pub fn open(allocator: std.mem.Allocator, reader: *io.Reader, info: *decoder.Inf
     var ch: u8 = 0;
     var aus2: i32 = 0;
     var stream_type: u8 = 0;
+    var group1_bits: u8 = 16;
     var ok = false;
     if (n >= 8) {
         const ms_off: usize = if (isMajorSyncAt(buf[0..n], 4)) 4 else if (isMajorSyncAt(buf[0..n], 0)) 0 else 999;
@@ -1216,6 +1262,7 @@ pub fn open(allocator: std.mem.Allocator, reader: *io.Reader, info: *decoder.Inf
             if (readMajorSyncInto(&br, &mh)) {
                 sr = mh.group1_samplerate;
                 stream_type = mh.stream_type;
+                group1_bits = mh.group1_bits;
                 if (mh.stream_type == 0xba) {
                     ch = if (mh.channels_thd_stream2 != 0) @intCast(mh.channels_thd_stream2) else @intCast(mh.channels_thd_stream1);
                 } else {
@@ -1232,6 +1279,7 @@ pub fn open(allocator: std.mem.Allocator, reader: *io.Reader, info: *decoder.Inf
     if (ok) {
         f.sample_rate = sr;
         f.channels = ch;
+        f.sample_bytes = outSampleBytes(group1_bits);
         f.ctx.sample_rate = sr;
         f.ctx.out_channels = ch;
         f.ctx.access_unit_size_pow2 = aus2;
@@ -1241,7 +1289,7 @@ pub fn open(allocator: std.mem.Allocator, reader: *io.Reader, info: *decoder.Inf
     info.* = .{
         .sample_rate = @intCast(f.sample_rate),
         .channels = f.channels,
-        .bits_per_sample = 16,
+        .bits_per_sample = f.sample_bytes * 8,
         .is_float = false,
         .duration_us = 0,
         .duration_known = .unknown,
@@ -1310,7 +1358,7 @@ test "mlp: 主同步识别 BB(MLP) / BA(TrueHD)（偏移 0/4）" {
     try testing.expect(!isMajorSyncAt(&bad, 0));
 }
 
-fn decodeMlpToBytes(file: []const u8, want_codec: []const u8, want_ch: u8) ![]u8 {
+fn decodeMlpToBytes(file: []const u8, want_codec: []const u8, want_ch: u8, want_bits: u8) ![]u8 {
     var reader = io.Reader.openMem(file);
     var info: decoder.Info = undefined;
     var dec = try open(testing.allocator, &reader, &info);
@@ -1318,8 +1366,9 @@ fn decodeMlpToBytes(file: []const u8, want_codec: []const u8, want_ch: u8) ![]u8
     try testing.expectEqualStrings(want_codec, info.format_name);
     try testing.expectEqual(@as(u32, 48000), info.sample_rate);
     try testing.expectEqual(want_ch, info.channels);
-    try testing.expectEqual(@as(u8, 16), info.bits_per_sample);
+    try testing.expectEqual(want_bits, info.bits_per_sample);
 
+    const stride = @as(usize, want_ch) * (want_bits / 8);
     var list = std.ArrayList(u8).empty;
     errdefer list.deinit(testing.allocator);
     var buf: [16384]u8 = undefined;
@@ -1328,7 +1377,7 @@ fn decodeMlpToBytes(file: []const u8, want_codec: []const u8, want_ch: u8) ![]u8
         const n = try dec.read(&buf, 1024, &ch);
         if (n == 0) break;
         try testing.expectEqual(want_ch, ch);
-        try list.appendSlice(testing.allocator, buf[0 .. n * @as(usize, ch) * 2]);
+        try list.appendSlice(testing.allocator, buf[0 .. n * stride]);
     }
     // EOF 粘滞：到达文件尾后继续读必须恒为 0（此前的 bug 会把最后一帧反复投放）。
     for (0..4) |_| {
@@ -1336,7 +1385,6 @@ fn decodeMlpToBytes(file: []const u8, want_codec: []const u8, want_ch: u8) ![]u8
         try testing.expectEqual(@as(usize, 0), try dec.read(&buf, 1024, &ch));
     }
     // 从 EOF 回退、向前、再回到 0，逐字节验证实际落点而非仅检查位置计数。
-    const stride = @as(usize, want_ch) * 2;
     for ([_]i64{ 17, 51, 0 }) |ms| {
         try dec.seekMs(ms);
         const target: usize = @intCast(ms * 48);
@@ -1348,7 +1396,11 @@ fn decodeMlpToBytes(file: []const u8, want_codec: []const u8, want_ch: u8) ![]u8
     return list.toOwnedSlice(testing.allocator);
 }
 
-// 夹具：ffmpeg -c:a mlp/truehd -strict -2，48kHz；参考 = ffmpeg -f s16le。
+// 夹具：ffmpeg -c:a mlp/truehd -strict -2，48kHz。
+// 注意：仓库既有的 m_test/t_test/m51/t51 实际是 24-bit 容器（major sync
+// group1_bits=24，低 8 位并非恒为 0）；因此本内核现按 24-bit 原生产出，
+// 其高 16 位与既有 ref_*.s16（ffmpeg -f s16le）逐字节一致——旧参考保留为
+// 高半区回归锚点。真正的 group1_bits=16 流由 m16 夹具覆盖。
 const m_stereo = @embedFile("samples/m_test.mlp");
 const t_stereo = @embedFile("samples/t_test.thd");
 const m_51 = @embedFile("samples/m51.mlp");
@@ -1356,26 +1408,111 @@ const t_51 = @embedFile("samples/t51.thd");
 const ref_stereo = @embedFile("samples/ref_stereo.s16");
 const ref_51 = @embedFile("samples/ref_51.s16");
 
-test "mlp: BB 立体声解码 == 参考 s16（首读非 Corrupt / 声道布局）" {
-    const got = try decodeMlpToBytes(m_stereo, "mlp", 2);
-    defer testing.allocator.free(got);
-    try testing.expectEqualSlices(u8, ref_stereo, got);
+// 16-bit 源夹具（0.1 s）：
+//   ffmpeg -f lavfi -i sine=... -af "pan=stereo|...,aformat=sample_fmts=s16"
+//     -c:a pcm_s16le src16.wav
+//   ffmpeg -i src16.wav -c:a mlp|truehd -strict -2 m16_stereo.mlp / t16_stereo.thd
+//   参考：ffmpeg -f mlp|truehd -i <夹具> -f s16le ref16_stereo.s16
+//   m16：MLP 头 group1_bits=16（走 16-bit 原生分支）；
+//   t16：TrueHD 头无 group1_bits，恒 24-bit 容器（低 8 位补零）。
+const m16_stereo = @embedFile("samples/m16_stereo.mlp");
+const t16_stereo = @embedFile("samples/t16_stereo.thd");
+const ref16_stereo = @embedFile("samples/ref16_stereo.s16");
+
+// 24-bit 原生输出夹具（group1_bits=24，0.1 s，48kHz 4800 帧）：
+//   src24_stereo.wav / src24_51.wav：ffmpeg -f lavfi sine（pan 分声道）→
+//     -c:a pcm_s24le
+//   m24_*.mlp / t24_*.thd：ffmpeg -i src24_*.wav -c:a mlp|truehd -strict -2
+//   参考：ffmpeg -f mlp|truehd -i <夹具> -f s24le ref24_*.s24
+//         （与内核输出同为 24-bit 小端打包；已核对 = 源 WAV 逐字节，无损）
+const m24_stereo = @embedFile("samples/m24_stereo.mlp");
+const t24_stereo = @embedFile("samples/t24_stereo.thd");
+const m24_51 = @embedFile("samples/m24_51.mlp");
+const t24_51 = @embedFile("samples/t24_51.thd");
+const ref24_stereo = @embedFile("samples/ref24_stereo.s24");
+const ref24_51 = @embedFile("samples/ref24_51.s24");
+
+/// 既有 s16 参考是 24-bit 流的 16-bit 视图（高 16 位）：逐样本核对 24-bit
+/// 原生产出的高两字节，低字节留在 24-bit 域（由 m24/t24 夹具逐字节覆盖）。
+fn expectHigh16Matches(got24: []const u8, want_s16: []const u8) !void {
+    const samples = want_s16.len / 2;
+    try testing.expectEqual(samples * 3, got24.len);
+    var i: usize = 0;
+    while (i < samples) : (i += 1) {
+        try testing.expectEqual(want_s16[i * 2], got24[i * 3 + 1]);
+        try testing.expectEqual(want_s16[i * 2 + 1], got24[i * 3 + 2]);
+    }
 }
 
-test "mlp: TrueHD BA 立体声首读不再 Corrupt，PCM == 参考 s16" {
-    const got = try decodeMlpToBytes(t_stereo, "truehd", 2);
-    defer testing.allocator.free(got);
-    try testing.expectEqualSlices(u8, ref_stereo, got);
+/// TrueHD 头部没有 group1_bits 字段，按上游语义恒为 24-bit 容器；16-bit 素材
+/// 编码后为 24-bit 域（低 8 位为 0）。核对低字节为 0 且高 16 位 == s16 参考。
+fn expect16SourcePaddedTo24(got24: []const u8, want_s16: []const u8) !void {
+    const samples = want_s16.len / 2;
+    try testing.expectEqual(samples * 3, got24.len);
+    var i: usize = 0;
+    while (i < samples) : (i += 1) {
+        try testing.expectEqual(@as(u8, 0), got24[i * 3]);
+        try testing.expectEqual(want_s16[i * 2], got24[i * 3 + 1]);
+        try testing.expectEqual(want_s16[i * 2 + 1], got24[i * 3 + 2]);
+    }
 }
 
-test "mlp: BB 5.1 解码 == 参考 s16（多声道布局）" {
-    const got = try decodeMlpToBytes(m_51, "mlp", 6);
+test "mlp: BB 立体声（24-bit 容器）解码，高 16 位 == 参考 s16" {
+    const got = try decodeMlpToBytes(m_stereo, "mlp", 2, 24);
     defer testing.allocator.free(got);
-    try testing.expectEqualSlices(u8, ref_51, got);
+    try expectHigh16Matches(got, ref_stereo);
 }
 
-test "mlp: TrueHD BA 5.1 解码 == 参考 s16（stream mask/多声道）" {
-    const got = try decodeMlpToBytes(t_51, "truehd", 6);
+test "mlp: TrueHD BA 立体声首读不再 Corrupt，高 16 位 == 参考 s16" {
+    const got = try decodeMlpToBytes(t_stereo, "truehd", 2, 24);
     defer testing.allocator.free(got);
-    try testing.expectEqualSlices(u8, ref_51, got);
+    try expectHigh16Matches(got, ref_stereo);
+}
+
+test "mlp: BB 5.1 解码（24-bit 容器），高 16 位 == 参考 s16" {
+    const got = try decodeMlpToBytes(m_51, "mlp", 6, 24);
+    defer testing.allocator.free(got);
+    try expectHigh16Matches(got, ref_51);
+}
+
+test "mlp: TrueHD BA 5.1 解码（24-bit 容器），高 16 位 == 参考 s16" {
+    const got = try decodeMlpToBytes(t_51, "truehd", 6, 24);
+    defer testing.allocator.free(got);
+    try expectHigh16Matches(got, ref_51);
+}
+
+test "mlp: BB group1_bits=16 立体声 == 参考 s16（16-bit 原生分支）" {
+    const got = try decodeMlpToBytes(m16_stereo, "mlp", 2, 16);
+    defer testing.allocator.free(got);
+    try testing.expectEqualSlices(u8, ref16_stereo, got);
+}
+
+test "mlp: TrueHD 16-bit 源（24-bit 容器）高 16 位 == 参考 s16，低 8 位补零" {
+    const got = try decodeMlpToBytes(t16_stereo, "truehd", 2, 24);
+    defer testing.allocator.free(got);
+    try expect16SourcePaddedTo24(got, ref16_stereo);
+}
+
+test "mlp: BB 24-bit 立体声 == 参考 s24（group1_bits=24 原生 24-bit）" {
+    const got = try decodeMlpToBytes(m24_stereo, "mlp", 2, 24);
+    defer testing.allocator.free(got);
+    try testing.expectEqualSlices(u8, ref24_stereo, got);
+}
+
+test "mlp: TrueHD 24-bit 立体声 == 参考 s24（BA 高精度路径）" {
+    const got = try decodeMlpToBytes(t24_stereo, "truehd", 2, 24);
+    defer testing.allocator.free(got);
+    try testing.expectEqualSlices(u8, ref24_stereo, got);
+}
+
+test "mlp: BB 24-bit 5.1 == 参考 s24（多声道 + 高精度）" {
+    const got = try decodeMlpToBytes(m24_51, "mlp", 6, 24);
+    defer testing.allocator.free(got);
+    try testing.expectEqualSlices(u8, ref24_51, got);
+}
+
+test "mlp: TrueHD 24-bit 5.1 == 参考 s24（stream mask + 高精度）" {
+    const got = try decodeMlpToBytes(t24_51, "truehd", 6, 24);
+    defer testing.allocator.free(got);
+    try testing.expectEqualSlices(u8, ref24_51, got);
 }
