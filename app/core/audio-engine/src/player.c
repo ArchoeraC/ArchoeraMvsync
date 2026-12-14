@@ -128,9 +128,13 @@ struct PlayerCtx {
     double  stream_dev_ratio;   /* 内容秒 → 设备帧 换算 = dev_rate/feed_rate */
     /* 输出设备停摆检测：playing 且有数据待消费、但消费指针长时间不前进
      * （典型：蓝牙 HFP 已连接但不可用 / 耳机充电 / 设备未就绪）。 */
-    volatile long stream_stall_anchor_s; /* 消费指针上次变化的秒级时间戳 */
-    volatile long stream_stall_last_r;   /* 上次消费指针值 */
-    volatile int  stream_stall_warned;   /* 本会话是否已告警（一次性） */
+    ma_timer stall_timer;        /* 只在引擎线程检查，暂停时间不计入 */
+    size_t stall_read;
+    int stall_tracking;
+    int stall_warned;
+    int retry_pending;
+    int write_lost;              /* 写满超时：须从已播放点重建解码管线 */
+    int (*cancel_write)(void *);
 };
 
 /* 播放自然结束回调（设备线程） */
@@ -286,6 +290,14 @@ static void player_probe_free(player_probe_entry *p)
 static int player_context_open(ma_context *pCtx)
 {
     return audio_output_context_open(pCtx);
+}
+
+static const char *player_backend_name(ma_backend backend)
+{
+#if defined(__linux__)
+    if (backend == ma_backend_custom) return "PipeWire";
+#endif
+    return ma_get_backend_name(backend);
 }
 
 const char *player_sink_class_str(int cls)
@@ -478,12 +490,19 @@ PlayerCtx *player_start_opts(const char *ogg_path,
         }
         r = ma_engine_init(&econfig, &p->engine);
         if (r != MA_SUCCESS && ctx_inited) {
-            /* 选中 sink 已消失 / 绑定 context 的引擎 init 失败 → 重试默认路径 */
+            /* 选中 sink 已消失 / 绑定 context 的引擎 init 失败 → 重试默认路径。
+               先在原 context 上走默认设备（保持 PipeWire 优先），再回退平台默认
+               context（PulseAudio/ALSA 兼容路径）。 */
             ERA_LOGW(NULL,
                 "[player] 自建 context + 选中 sink 的 engine init 失败 %d，"
                 "回退默认设备\n", (int)r);
             ma_engine_config fcfg = ma_engine_config_init();
+            fcfg.pContext = &p->context;
             r = ma_engine_init(&fcfg, &p->engine);
+            if (r != MA_SUCCESS) {
+                ma_engine_config dcfg = ma_engine_config_init();
+                r = ma_engine_init(&dcfg, &p->engine);
+            }
         }
         /* 设备已打开：固定运行时插件模块（ALSA→PipeWire 等）。必须在任何
            ma_context_uninit 之前，避免关闭时 unmap 仍有线程在跑的插件代码。 */
@@ -508,7 +527,7 @@ PlayerCtx *player_start_opts(const char *ogg_path,
         ma_uint32 dev_ch = 0;
         if (p->engine.pDevice != NULL && p->engine.pDevice->pContext != NULL) {
             used_backend = p->engine.pDevice->pContext->backend;
-            backend_name = ma_get_backend_name(used_backend);
+            backend_name = player_backend_name(used_backend);
             dev_rate = p->engine.pDevice->sampleRate;
             dev_ch   = p->engine.pDevice->playback.channels;
         }
@@ -807,7 +826,8 @@ static void stream_device_stop(PlayerCtx *p)
 
 static void stream_device_start(PlayerCtx *p)
 {
-    if (!p->stream_dev_inited || QA_LOAD_ACQ(&p->stream_dev_started)) return;
+    if (!p->stream_dev_inited || ma_device_is_started(&p->stream_device)) return;
+    QA_STORE_REL(&p->stream_dev_started, 0);
     if (ma_device_start(&p->stream_device) == MA_SUCCESS) {
         QA_STORE_REL(&p->stream_dev_started, 1);
     }
@@ -1124,20 +1144,28 @@ PlayerCtx *player_stream_open(const char *sink_id,
         }
         r = ma_device_init(ctx_inited ? &p->context : NULL, &dcfg,
                            &p->stream_device);
-        if (r == MA_SUCCESS && ctx_inited && !sink_native_known) {
-            /* 以请求格式开默认设备失败 → 重试（默认 context，等价文件模式回退） */
-        } else if (r != MA_SUCCESS) {
-            /* 回退：无 context 默认路径 */
+        if (r != MA_SUCCESS && ctx_inited) {
+            /* 回退同 context 的默认设备（保持 PipeWire 优先，不丢失自定义后端） */
             ERA_LOGW(NULL,
-                "[player] 流设备 init 失败 %d（自建 context），回退默认设备\n",
-                (int)r);
+                "[player] 流设备 init 失败 %d（自建 context/选中 sink），"
+                "回退默认设备\n", (int)r);
             ma_device_config fcfg = ma_device_config_init(ma_device_type_playback);
             fcfg.playback.format   = ma_format_f32;
             fcfg.playback.channels = dev_ch;
             fcfg.sampleRate        = dev_rate;
             fcfg.dataCallback      = stream_data_cb;
             fcfg.pUserData         = p;
-            r = ma_device_init(NULL, &fcfg, &p->stream_device);
+            r = ma_device_init(&p->context, &fcfg, &p->stream_device);
+            if (r != MA_SUCCESS) {
+                ma_device_config dcfg2 =
+                    ma_device_config_init(ma_device_type_playback);
+                dcfg2.playback.format   = ma_format_f32;
+                dcfg2.playback.channels = dev_ch;
+                dcfg2.sampleRate        = dev_rate;
+                dcfg2.dataCallback      = stream_data_cb;
+                dcfg2.pUserData         = p;
+                r = ma_device_init(NULL, &dcfg2, &p->stream_device);
+            }
         }
         /* 设备已打开（含失败的部分打开）：固定运行时插件模块，再走任何
            ma_context_uninit —— 否则关闭时可能 unmap 仍活着的 data-loop 线程。 */
@@ -1167,7 +1195,7 @@ PlayerCtx *player_stream_open(const char *sink_id,
         ma_uint32 real_ch = p->stream_device.playback.channels;
         if (p->stream_device.pContext != NULL) {
             used_backend = p->stream_device.pContext->backend;
-            backend_name = ma_get_backend_name(used_backend);
+            backend_name = player_backend_name(used_backend);
         }
         ERA_LOGI(NULL,
             "[player:stream] sink=%s backend=%s native=%uhz/%uch "
@@ -1229,11 +1257,20 @@ int player_stream_write(PlayerCtx *p, const float *pcm, int samples)
     const size_t mask = cap - 1;
     const unsigned dch = p->stream_dev_ch;
 
-    /* 环形缓冲满则阻塞等待（背压：解码按设备消费推进） */
+    /* 不能在 PCM 回调里重建正在执行的管线。写满时只做有界等待，
+       交回引擎循环后再从已播放点恢复；destroy 可立即打断背压。 */
+    ma_timer wait;
+    ma_timer_init(&wait);
     for (;;) {
         const size_t w = QA_LOAD_RELAXED(&p->ring_w);
         const size_t r = QA_LOAD_ACQ(&p->ring_r);
         if (cap - (w - r) >= need) break;
+        if (p->cancel_write && p->cancel_write(p->user_data)) return -1;
+        if (need > cap || p->write_lost || !QA_LOAD_ACQ(&p->stream_dev_started) ||
+            ma_timer_get_time_in_seconds(&wait) >= 2.0) {
+            p->write_lost = 1;
+            return -1;
+        }
         ma_sleep(1); /* 1ms 让步（音频回调线程继续消费） */
     }
     {
@@ -1372,9 +1409,7 @@ void player_stream_seek_reset(PlayerCtx *p)
 {
     if (!p || !p->stream_mode) return;
     /* 复位停摆检测基线（seek 后重新计时，允许再次告警）。 */
-    p->stream_stall_anchor_s = 0;
-    p->stream_stall_last_r = 0;
-    p->stream_stall_warned = 0;
+    p->stall_tracking = p->stall_warned = p->write_lost = 0;
     stream_device_stop(p);
     /* 重新分配空 ring（容量随设备率；seek 后解码重新喂入）。先 malloc 成功再
        替换旧 ring：失败时保留旧 ring/容量并继续用（绝不留下 ring==NULL 且
@@ -1431,16 +1466,19 @@ int player_stream_switch_sink(PlayerCtx *p, const char *sink_id)
     int keep_ring;
     int i;
 
-    if (!p || !p->stream_mode || !p->stream_dev_inited) return -1;
+    if (!p || !p->stream_mode) return -1;
 
-    played   = player_stream_played_ms(p);
+    /* 上一次重开失败时只有 ring，没有设备；仍允许重试同一 sink。 */
+    if (p->stream_dev_inited) {
+        stream_device_stop(p);
+        ma_device_uninit(&p->stream_device);
+        p->stream_dev_inited = 0;
+    }
+    played = player_stream_played_ms(p);
     old_rate = p->stream_dev_rate;
-    old_ch   = p->stream_dev_ch;
-
-    /* 旧设备停止并释放（ring / 游标先保留：等新设备格式确定后再决定是否复用） */
-    stream_device_stop(p);
-    ma_device_uninit(&p->stream_device);
-    p->stream_dev_inited = 0;
+    old_ch = p->stream_dev_ch;
+    p->stall_tracking = 0;
+    p->retry_pending = 0;
 
     ctx_inited = p->context_initialized ? 1 : 0;
     if (!ctx_inited) {
@@ -1488,6 +1526,12 @@ int player_stream_switch_sink(PlayerCtx *p, const char *sink_id)
             }
         }
         if (probes) player_probe_free(probes);
+    }
+
+    /* 指定的蓝牙端点还未回来时不能把重连的音频送到外放。 */
+    if (sink_id && sink_id[0] && sel_idx < 0) {
+        if (ctx_opened) ma_context_uninit(&p->context);
+        return -1;
     }
 
     if (sink_native_known &&
@@ -1570,7 +1614,10 @@ int player_stream_switch_sink(PlayerCtx *p, const char *sink_id)
     /* 提交 context 所有权（复用旧 context 时重复置位无副作用）。 */
     p->context_initialized = ctx_inited;
     QA_STORE_REL(&p->stream_dev_started, 0);
-    if (QA_LOAD_ACQ(&p->playing)) {
+    /* 重建失败时保留请求，直至 seek_reset 确认新管线已就绪。 */
+    if (!keep_ring) p->write_lost = 1;
+    if (p->write_lost) keep_ring = 0;
+    if (keep_ring && QA_LOAD_ACQ(&p->playing) && QA_LOAD_ACQ(&p->stream_active)) {
         stream_device_start(p);
     }
     /* 0 = 缓冲连续（无缝，位置基未动）；1 = 缓冲已丢弃，调用方须重建管线到
@@ -1610,7 +1657,11 @@ void player_command(PlayerCtx *p, const char *type,
     if (!p) return;
 
     if (p->stream_mode) {
-        if (!p->stream_dev_inited) return; /* 无声路径：命令无效 */
+        /* 等待设备重连时也要响应暂停、音量和再次播放。 */
+        if (strcmp(type, "play") == 0 || strcmp(type, "pause") == 0 ||
+            strcmp(type, "set_playing") == 0) {
+            p->stall_tracking = p->retry_pending = 0;
+        }
         if (strcmp(type, "play") == 0) {
             QA_STORE_REL(&p->playing, 1);
             if (QA_LOAD_ACQ(&p->stream_active)) stream_device_start(p);
@@ -1708,6 +1759,56 @@ void player_set_position_interval(PlayerCtx *p, int interval_ms)
     p->position_interval_ms = interval_ms;
 }
 
+void player_stream_set_cancel(PlayerCtx *p, int (*cancel)(void *))
+{
+    if (p) p->cancel_write = cancel;
+}
+
+int player_stream_missing(const PlayerCtx *p)
+{
+    return p && p->stream_mode && !p->stream_dev_inited;
+}
+
+/* 仅在两次解码之间调用。设备可能仍报 started，却已不再请求 PCM。 */
+int player_stream_check_output(PlayerCtx *p)
+{
+    if (!p || !p->stream_mode || !QA_LOAD_ACQ(&p->playing)) return 0;
+    if (p->retry_pending) {
+        if (ma_timer_get_time_in_seconds(&p->stall_timer) < 2.0) return -1;
+        p->retry_pending = 0;
+    }
+    if (!p->stream_dev_inited || p->write_lost) return 1;
+    size_t r = QA_LOAD_ACQ(&p->ring_r);
+    if (r == QA_LOAD_ACQ(&p->ring_w) &&
+        !(QA_LOAD_ACQ(&p->stream_eof) && QA_LOAD_ACQ(&p->stream_active) &&
+          !QA_LOAD_ACQ(&p->stream_stop))) {
+        p->stall_tracking = 0;
+        return 0;
+    }
+    if (!ma_device_is_started(&p->stream_device)) return 1;
+    /* 多重奏曲尾仍在消费延迟帧，ring 游标不再前进。 */
+    if (QA_LOAD_ACQ(&p->chorus_tail)) return 0;
+    if (!p->stall_tracking || r != p->stall_read) {
+        if (r != p->stall_read) p->stall_warned = 0;
+        p->stall_read = r;
+        p->stall_tracking = 1;
+        ma_timer_init(&p->stall_timer);
+        return 0;
+    }
+    return ma_timer_get_time_in_seconds(&p->stall_timer) >= 2.0;
+}
+
+void player_stream_retry_later(PlayerCtx *p)
+{
+    p->retry_pending = 1;
+    ma_timer_init(&p->stall_timer);
+    if (!p->stall_warned && p->on_event) {
+        p->stall_warned = 1;
+        p->on_event("{\"type\":\"sink_stall\",\"message\":\"输出设备不可用，正在重试连接\"}",
+                    p->user_data);
+    }
+}
+
 int player_poll(PlayerCtx *p)
 {
     if (!p) return 0;
@@ -1729,38 +1830,6 @@ int player_poll(PlayerCtx *p)
                 snprintf(buf, sizeof(buf),
                          "{\"type\":\"position\",\"position_ms\":%.0f}", cur_ms);
                 p->on_event(buf, p->user_data);
-            }
-        }
-
-        /* 输出设备停摆检测：playing 且有数据待消费，但消费指针超过阈值不前进
-         * → 设备未实际消费（蓝牙 HFP 已连接但不可用 / 耳机充电 / 设备未就绪）。
-         * 一次性告警 + 事件（Dart 侧可据此提示用户切换输出设备）。 */
-        if (QA_LOAD_ACQ(&p->playing) && QA_LOAD_ACQ(&p->stream_dev_started)) {
-            long now_s = (long)time(NULL);
-            size_t r = QA_LOAD_RELAXED(&p->ring_r);
-            size_t w = QA_LOAD_RELAXED(&p->ring_w);
-            if (p->stream_stall_anchor_s == 0) {
-                /* 首次观测：建立基线（否则 anchor=0 会算出巨大的「已 Ns」）。 */
-                p->stream_stall_anchor_s = now_s;
-                p->stream_stall_last_r = (long)r;
-            } else if ((long)r != p->stream_stall_last_r) {
-                p->stream_stall_last_r = (long)r;
-                p->stream_stall_anchor_s = now_s;
-            } else if (w > r && !p->stream_stall_warned &&
-                       now_s - p->stream_stall_anchor_s >= 5) {
-                /* 每会话只告警一次，避免刷屏（消费指针偶发微动不重置告警）。 */
-                p->stream_stall_warned = 1;
-                ERA_LOGE(NULL,
-                         "[player:stream] 输出设备无消费：已 %lds 无进展"
-                         "（设备可能未就绪 / 蓝牙 HFP / 耳机充电等）"
-                         "—— 请切换系统默认输出设备\n",
-                         now_s - p->stream_stall_anchor_s);
-                if (p->on_event) {
-                    p->on_event(
-                        "{\"type\":\"sink_stall\",\"message\":"
-                        "\"输出设备无消费（可能不可用/未就绪），请切换系统默认输出设备\"}",
-                        p->user_data);
-                }
             }
         }
 

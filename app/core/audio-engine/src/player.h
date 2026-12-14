@@ -151,9 +151,16 @@ PlayerCtx *player_stream_open(const char *sink_id,
                               player_event_fn on_event, void *user_data);
 
 /** 喂一块解码后 PCM（content_rate/content_channels，与 open 一致；引擎线程）。
- * 环形缓冲满时阻塞直至有空间（解码按设备消费节奏推进）。
+ * 环形缓冲满时有界等待，取消或超时返回负值。
  * @return 0 成功；<0 未打开/参数错（调用方可忽略，仅转码落盘不出声）。 */
 int player_stream_write(PlayerCtx *p, const float *pcm, int samples);
+
+/** 背压取消回调复用 open 的 user_data。 */
+void player_stream_set_cancel(PlayerCtx *p, int (*cancel)(void *));
+int player_stream_missing(const PlayerCtx *p);
+/** 引擎线程：1 重开设备，0 正常，-1 等待重试（暂停解码，继续收命令）。 */
+int player_stream_check_output(PlayerCtx *p);
+void player_stream_retry_later(PlayerCtx *p);
 
 /** 标记解码流结束（最后一块喂完后调用）；缓冲残余播完即自然结束。 */
 void player_stream_end(PlayerCtx *p);

@@ -45,6 +45,28 @@ pkg_check_modules(FFMPEG REQUIRED
     libswresample
 )
 
+# ── PipeWire 原生输出后端（仅 Linux；运行期 dlopen，不产生链接依赖）──
+# 头文件用于类型/SPA POD 构建（编译期可选）；客户端库在运行期按目录/模式发现并
+# 校验符号（见 audio_output_pipewire.c），不硬编码 soname，也不进 DT_NEEDED。
+set(ARCHOERA_HAVE_PIPEWIRE FALSE)
+set(ARCHOERA_PIPEWIRE_LIBDIR "")
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    pkg_check_modules(PIPEWIRE QUIET libpipewire-0.3)
+    if(PIPEWIRE_FOUND)
+        set(ARCHOERA_HAVE_PIPEWIRE TRUE)
+        set(ARCHOERA_PIPEWIRE_LIBDIR "${PIPEWIRE_LIBDIR}")
+        if(NOT ARCHOERA_PIPEWIRE_LIBDIR)
+            execute_process(
+                COMMAND ${PKG_CONFIG_EXECUTABLE} --variable=libdir libpipewire-0.3
+                OUTPUT_VARIABLE ARCHOERA_PIPEWIRE_LIBDIR
+                OUTPUT_STRIP_TRAILING_WHITESPACE)
+        endif()
+        message(STATUS "PipeWire 后端: 启用（头文件可用；运行期 dlopen 发现客户端库）")
+    else()
+        message(STATUS "PipeWire 后端: 未找到 libpipewire-0.3 头文件 — Linux 回退 PulseAudio/ALSA")
+    endif()
+endif()
+
 # ── FFmpeg 运行库内嵌（Linux 自包含，防系统 FFmpeg major bump 破坏）─
 # FFmpeg 每次 major 升级都 bump soname（如 libavformat.so.62→.63），系统上
 # 所有链接旧 soname 的预编译二进制随即无法加载（官方声明要求下游全部重编）。
@@ -178,6 +200,7 @@ elseif(APPLE)
     list(APPEND AUDIO_ENGINE_SOURCES src/audio_output_macos.c)
 elseif(UNIX)
     list(APPEND AUDIO_ENGINE_SOURCES src/audio_output_linux.c)
+    list(APPEND AUDIO_ENGINE_SOURCES src/audio_output_pipewire.c)
 else()
     list(APPEND AUDIO_ENGINE_SOURCES src/audio_output_stub.c)
 endif()
@@ -204,7 +227,16 @@ target_include_directories(audio_engine_static PUBLIC
 target_link_libraries(audio_engine_static PUBLIC ${FFMPEG_LIBRARIES})
 target_link_directories(audio_engine_static PUBLIC ${FFMPEG_LIBRARY_DIRS})
 target_compile_options(audio_engine_static PUBLIC ${FFMPEG_CFLAGS_OTHER})
-# dlopen（libpulse 运行期加载）在旧 glibc 需 -ldl；新 glibc 已并入 libc（CMAKE_DL_LIBS 为空）
+if(ARCHOERA_HAVE_PIPEWIRE)
+    target_include_directories(audio_engine_static PRIVATE ${PIPEWIRE_INCLUDE_DIRS})
+    target_compile_options(audio_engine_static PRIVATE ${PIPEWIRE_CFLAGS_OTHER})
+    target_compile_definitions(audio_engine_static PRIVATE ERA_HAVE_PIPEWIRE=1)
+    if(ARCHOERA_PIPEWIRE_LIBDIR)
+        target_compile_definitions(audio_engine_static PRIVATE
+            ERA_PIPEWIRE_LIB_DIR="${ARCHOERA_PIPEWIRE_LIBDIR}")
+    endif()
+endif()
+# dlopen（libpulse / libpipewire 运行期加载）在旧 glibc 需 -ldl；新 glibc 已并入 libc
 if(CMAKE_DL_LIBS)
     target_link_libraries(audio_engine_static PUBLIC ${CMAKE_DL_LIBS})
 endif()
