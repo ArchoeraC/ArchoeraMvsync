@@ -5204,6 +5204,22 @@ class AppLocalizationsEn extends AppLocalizations {
       'Show the time under the cursor when hovering the progress bar';
 
   @override
+  String get settingsSectionProgress => 'Progress bar';
+
+  @override
+  String get settingsBarProgressStyle => 'Player bar progress style';
+
+  @override
+  String get settingsBarProgressStyleDesc =>
+      'Thin bar: a separate track on top; Fill: the player bar background fills from left to right, drag anywhere to seek';
+
+  @override
+  String get settingsBarProgressStyleTrack => 'Thin bar';
+
+  @override
+  String get settingsBarProgressStyleFill => 'Fill bar';
+
+  @override
   String get settingsShowProgressLyric => 'Show lyric on progress bar';
 
   @override

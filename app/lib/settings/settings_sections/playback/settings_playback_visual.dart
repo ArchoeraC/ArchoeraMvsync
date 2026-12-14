@@ -332,8 +332,23 @@ extension _PlaybackVisualSections on _PlaybackSectionState {
 
   Widget _buildProgressSection(AppLocalizations l10n, AppPrefs prefs) {
     return SettingSection(
-      title: l10n.settingsShowProgressTooltip,
+      title: l10n.settingsSectionProgress,
       children: [
+        SettingTile(
+          icon: EtaIcons.chartVerticalOutline,
+          title: l10n.settingsBarProgressStyle,
+          subtitle: l10n.settingsBarProgressStyleDesc,
+          trailing: SSegmented<String>(
+            options: [
+              SSegmentedOption('track', l10n.settingsBarProgressStyleTrack),
+              SSegmentedOption('fill', l10n.settingsBarProgressStyleFill),
+            ],
+            selected: prefs.barProgressStyle,
+            onChanged: (v) => ref
+                .read(appPrefsProvider.notifier)
+                .setProgressDisplay(barProgressStyle: v),
+          ),
+        ),
         SettingSwitchTile(
           icon: EtaIcons.informationOutline,
           title: l10n.settingsShowProgressTooltip,

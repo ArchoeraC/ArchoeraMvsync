@@ -9170,6 +9170,36 @@ abstract class AppLocalizations {
   /// **'鼠标悬停在进度条上时显示对应时间'**
   String get settingsShowProgressTooltipDesc;
 
+  /// No description provided for @settingsSectionProgress.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'进度条'**
+  String get settingsSectionProgress;
+
+  /// No description provided for @settingsBarProgressStyle.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'播放条进度样式'**
+  String get settingsBarProgressStyle;
+
+  /// No description provided for @settingsBarProgressStyleDesc.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'细进度条：顶部独立一条；整条填充：播放条背景按进度从左向右填充，整条可拖动'**
+  String get settingsBarProgressStyleDesc;
+
+  /// No description provided for @settingsBarProgressStyleTrack.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'细进度条'**
+  String get settingsBarProgressStyleTrack;
+
+  /// No description provided for @settingsBarProgressStyleFill.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'整条填充'**
+  String get settingsBarProgressStyleFill;
+
   /// No description provided for @settingsShowProgressLyric.
   ///
   /// In zh_CN, this message translates to:

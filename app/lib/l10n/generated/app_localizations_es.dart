@@ -5292,6 +5292,23 @@ class AppLocalizationsEs extends AppLocalizations {
       'Show the time under the cursor when hovering the progress bar';
 
   @override
+  String get settingsSectionProgress => 'Barra de progreso';
+
+  @override
+  String get settingsBarProgressStyle =>
+      'Estilo de progreso de la barra del reproductor';
+
+  @override
+  String get settingsBarProgressStyleDesc =>
+      'Barra fina: pista separada arriba; Relleno: el fondo de la barra se llena de izquierda a derecha, arrastra en cualquier punto para buscar';
+
+  @override
+  String get settingsBarProgressStyleTrack => 'Barra fina';
+
+  @override
+  String get settingsBarProgressStyleFill => 'Barra rellena';
+
+  @override
   String get settingsShowProgressLyric => 'Show lyric on progress bar';
 
   @override

@@ -151,3 +151,28 @@ int lyricIndexAt(List<LyricGroup> groups, int positionMs) {
   }
   return ans;
 }
+
+/// 指针位置对应的非空歌词行文本；无命中 / 空行返回 null。
+///
+/// 进度条悬停提示（播放条 / 全屏播放器）共用。
+String? lyricTextAt(List<LyricGroup> groups, int positionMs) {
+  final i = lyricIndexAt(groups, positionMs);
+  if (i < 0 || i >= groups.length) return null;
+  final text = groups[i].original.text.trim();
+  return text.isEmpty ? null : text;
+}
+
+/// 最近歌词行起始毫秒（拖动进度条松手吸附用）；无歌词返回 null。
+double? nearestLyricMs(List<LyricGroup> groups, double ms) {
+  if (groups.isEmpty) return null;
+  var best = groups.first.original.timeMs.toDouble();
+  var bestDist = (best - ms).abs();
+  for (final g in groups) {
+    final d = (g.original.timeMs - ms).abs();
+    if (d < bestDist) {
+      bestDist = d;
+      best = g.original.timeMs.toDouble();
+    }
+  }
+  return best;
+}

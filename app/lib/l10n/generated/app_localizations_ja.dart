@@ -5038,6 +5038,22 @@ class AppLocalizationsJa extends AppLocalizations {
       'Show the time under the cursor when hovering the progress bar';
 
   @override
+  String get settingsSectionProgress => '進捗バー';
+
+  @override
+  String get settingsBarProgressStyle => 'プレイヤーバーの進捗スタイル';
+
+  @override
+  String get settingsBarProgressStyleDesc =>
+      '細いバー：上部に独立したトラック／全体塗り：プレイヤーバーの背景が左から右へ進捗で塗られ、どこでもドラッグしてシーク';
+
+  @override
+  String get settingsBarProgressStyleTrack => '細いバー';
+
+  @override
+  String get settingsBarProgressStyleFill => '全体塗り';
+
+  @override
   String get settingsShowProgressLyric => 'Show lyric on progress bar';
 
   @override

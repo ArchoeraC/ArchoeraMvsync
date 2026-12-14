@@ -539,7 +539,7 @@ WAL + busy_timeout 并发访问（scanner 直写媒体库、subsonic FFI 直读�
 - 壳：`ui/app_shell.dart` = Row[`SideBar` ｜ Column[NavHeader, 页面区]] + 底部 `PlayerBar`
 - `SideBar`（对齐 SideBar.vue）：240↔64 可折叠（AnimatedContainer），Logo + 分组导航（发现：首页/搜索 · 音乐：音乐库 · 个人：我喜欢/收藏/历史），对应 6 个 StatefulShellBranch
 - `NavHeader`（对齐 NavHeader.vue）：返回 + 全局搜索框（回车跳 `/search?q=`）+ 用户占位 + 主题循环（light→dark→system，`themeModeProvider`）；Linux 窗口控制由系统提供不绘制
-- `PlayerBar`（对齐 PlayerBar.vue）：顶部压缩进度条（拖动 seek）+ 左（封面/曲名/会话，点击 `push('/player')`）+ 播放控制 + 右（时间 + 迷你频谱）
+- `PlayerBar`（对齐 PlayerBar.vue）：进度样式可选——`track` 顶部压缩进度条（拖动 seek）或 `fill` 整条播放条背景按进度从左向右填充（去掉细条、整条可拖动 seek，高度少 22px）；左（封面/曲名/会话，点击 `push('/player')`）+ 播放控制 + 右（时间 + 迷你频谱）
 - `FullPlayer`：`/player` 顶层 GoRoute（parentNavigatorKey 根，盖住整个壳含播放条）= 渐变背景 + 封面大图 + 频谱 + 进度 + 控制；歌词区（§10.2）待接入
 - **播放页开关 = 事件驱动状态机（2026-11-17）**：`app/player_route_controller.dart` 的
   `PlayerRouteController`（进程级单例）是「开没开」的唯一来源。入口（封面/快捷键/深链/关闭按钮）
@@ -568,7 +568,8 @@ WAL + busy_timeout 并发访问（scanner 直写媒体库、subsonic FFI 直读�
   纯渲染侧改动：不新增状态机阶段、不延迟 push/pop、不引入定时器，两条时间线
   共用 `playerRouteAnimationProvider` 的同一条路由动画（同帧同步、可中途反向）。
   内容层底部让位由 `PlayerBarDockInset` 按「播放条真实可见性」逐帧给出
-  （自身显隐 300ms × 播放页让出相位），不再按布尔值瞬间写死 82px——历史实现
+  （自身显隐 300ms × 播放页让出相位），高度由 `playerBarContentHeight` 按
+  进度样式给出（细条 82px / 整条填充 60px），不再按布尔值瞬间写死 82px——历史实现
   会在「拉起播放条」时先空出一条占位、在播放条滑走时留着空条。
 
 **组件重写清单（S* 组件库 → Flutter）**

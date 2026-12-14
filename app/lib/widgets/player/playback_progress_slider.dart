@@ -90,14 +90,14 @@ class PlaybackProgressSlider extends ConsumerWidget {
       showThumb: showThumb,
       // 悬停/拖动：时间提示旁一并显示该位置的歌词行（时间显示的歌词定位）。
       tooltipLyric: prefs.showProgressTooltip
-          ? (ms) => _lyricAt(groups, ms)
+          ? (ms) => lyricTextAt(groups, ms.round())
           : null,
       onChanged: enabled ? onDragChanged : null,
       onChangeEnd: enabled
           ? (v) async {
               onSeekEnd(v);
-              final target = (prefs.snapToLyric && groups.isNotEmpty)
-                  ? _nearestLyricMs(groups, v)
+              final target = prefs.snapToLyric
+                  ? (nearestLyricMs(groups, v) ?? v)
                   : v;
               try {
                 await notifier.seek(Duration(milliseconds: target.round()));
@@ -138,27 +138,4 @@ class PlaybackProgressSlider extends ConsumerWidget {
 
   /// 时间标签与进度条之间的水平留白。
   static const double _timeGap = 12;
-
-  /// 指针/拖动毫秒对应的歌词行文本；无歌词、行首之前或空行返回 null。
-  static String? _lyricAt(List<LyricGroup> groups, double ms) {
-    if (groups.isEmpty) return null;
-    final i = lyricIndexAt(groups, ms.round());
-    if (i < 0 || i >= groups.length) return null;
-    final text = groups[i].original.text.trim();
-    return text.isEmpty ? null : text;
-  }
-
-  /// 最近歌词行起始毫秒（用于拖动松手吸附）。
-  static double _nearestLyricMs(List<LyricGroup> groups, double ms) {
-    var best = groups.first.original.timeMs.toDouble();
-    var bestDist = (best - ms).abs();
-    for (final g in groups) {
-      final d = (g.original.timeMs - ms).abs();
-      if (d < bestDist) {
-        bestDist = d;
-        best = g.original.timeMs.toDouble();
-      }
-    }
-    return best;
-  }
 }

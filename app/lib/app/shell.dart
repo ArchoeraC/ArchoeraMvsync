@@ -105,6 +105,7 @@ class AppShell extends ConsumerWidget {
           child: PlayerBarDockInset(
             visible: showBar && !floating,
             routeAnimation: playerRouteAnim,
+            height: playerBarContentHeight(prefs.barProgressStyle),
             duration: animDuration(context, const Duration(milliseconds: 300)),
             child: ShellExpandTransition(
               animation: playerRouteAnim,

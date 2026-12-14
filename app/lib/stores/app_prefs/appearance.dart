@@ -41,13 +41,15 @@ mixin _AppPrefsAppearanceActions on Notifier<AppPrefs> {
     state.save();
   }
 
-  /// 设置进度条 / 播放条细节（悬停提示 / 进度歌词 / 吸附 / 时间格式 / 来源）。
+  /// 设置进度条 / 播放条细节（悬停提示 / 进度歌词 / 吸附 / 时间格式 / 来源 /
+  /// 播放条进度样式）。
   void setProgressDisplay({
     bool? showTooltip,
     bool? showLyric,
     bool? snapToLyric,
     String? timeFormat,
     bool? showSource,
+    String? barProgressStyle,
   }) {
     state = state.copyWithProgressDisplay(
       showTooltip: showTooltip,
@@ -55,6 +57,7 @@ mixin _AppPrefsAppearanceActions on Notifier<AppPrefs> {
       snapToLyric: snapToLyric,
       timeFormat: timeFormat,
       showSource: showSource,
+      barProgressStyle: barProgressStyle,
     );
     state.save();
   }
