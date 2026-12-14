@@ -1061,29 +1061,20 @@ fn readAccessUnit(s: *c.Ctx, buf: []const u8, out: []u8, out_pos: *usize, sample
         // 只以本 AU 内实际解析到的 restart header 判定安全，不依赖
         // substream.restart_seen 的跨 AU 残留。
         var saw_restart = false;
-        var substream_ok = true;
         var restart_filters_ok = true;
 
         while (true) {
             if ((sbr.readBits(1)) != 0) {
                 var restart_now = false;
                 if ((sbr.readBits(1)) != 0) {
-                    readRestartHeader(s, &sbr, buf[substream_buf_pos .. substream_buf_pos + sub_len], substr) catch {
-                        substream_ok = false;
-                        break;
-                    };
+                    // 各子流共同构成输出，不能用后续子流的成功掩盖当前子流损坏。
+                    try readRestartHeader(s, &sbr, sbr.data, substr);
                     st.restart_seen = 1;
                     saw_restart = true;
                     restart_now = true;
                 }
-                if (st.restart_seen == 0) {
-                    substream_ok = false;
-                    break;
-                }
-                readDecodingParams(s, &sbr, substr) catch {
-                    substream_ok = false;
-                    break;
-                };
+                if (st.restart_seen == 0) return error.Corrupt;
+                try readDecodingParams(s, &sbr, substr);
                 if (restart_now) {
                     // 只检查 restart 后**第一个** decoding params 块：后续块是
                     // 该 AU 内部的顺序变化，重启点本身不依赖它们。
@@ -1092,10 +1083,7 @@ fn readAccessUnit(s: *c.Ctx, buf: []const u8, out: []u8, out_pos: *usize, sample
                 }
             }
 
-            if (st.restart_seen == 0) {
-                substream_ok = false;
-                break;
-            }
+            if (st.restart_seen == 0) return error.Corrupt;
 
             // 声道重叠跳过（简化：仅当 substream 通道不重叠）
             if (substr != s.max_decoded_substream and
@@ -1113,13 +1101,13 @@ fn readAccessUnit(s: *c.Ctx, buf: []const u8, out: []u8, out_pos: *usize, sample
         // 最后一块后按 16 位对齐；校验字不属于结束标记。仅 TrueHD 有裁尾长度。
         const tail = ((sbr.bitsCount() + 15) / 16) * 2;
         const payload_end = sub_len -| @as(usize, substream_parity_present[substr]) * 2;
-        if (s.stream_type == 0xba and substream_ok and tail + 4 == payload_end) {
+        if (s.stream_type == 0xba and tail + 4 == payload_end) {
             if (trueHdPadding(sbr.data[tail..payload_end])) |padding| {
                 st.end_of_stream = 1;
                 st.blockpos -|= padding;
             }
         }
-        if (!saw_restart or !substream_ok or !restart_filters_ok) au_restart_ok = false;
+        if (!saw_restart or !restart_filters_ok) au_restart_ok = false;
 
         substream_buf_pos += sub_len;
     }
@@ -1422,7 +1410,8 @@ fn scanIndexTo(f: *DecoderCtx, target: i64) !void {
     var aus: i32 = if (f.sig_valid) f.sig.access_unit_size else f.ctx.access_unit_size;
     var budget: usize = f.idx_scan_budget;
 
-    while (sample < target and budget > 0) {
+    // 预算只约束本次扫描的逻辑读取；不足一个完整 AU 时不推进覆盖边界。
+    while (sample < target and budget >= 4) {
         var hdr: [4]u8 = undefined;
         var got: usize = 0;
         while (got < 4) {
@@ -1433,11 +1422,11 @@ fn scanIndexTo(f: *DecoderCtx, target: i64) !void {
             if (n == 0) return;
             got += n;
         }
-        budget -|= got;
 
         const length = (@as(usize, hdr[0]) << 8 | hdr[1]) & 0xfff;
         const length2 = length * 2;
-        if (length2 < 4 or length2 > f.frame_buf.len) return;
+        if (length2 < 4 or length2 > f.frame_buf.len or length2 > budget) return;
+        budget -= length2;
 
         f.frame_buf[0] = hdr[0];
         f.frame_buf[1] = hdr[1];
@@ -1445,14 +1434,12 @@ fn scanIndexTo(f: *DecoderCtx, target: i64) !void {
         f.frame_buf[3] = hdr[3];
         var got2: usize = 4;
         while (got2 < length2) {
-            if (budget == 0) return;
             const n = f.reader.read(f.frame_buf[got2..length2]) catch |err| switch (err) {
                 error.Aborted => return err,
                 else => return,
             };
             if (n == 0) return; // 截断尾帧：不推进 coverage
             got2 += n;
-            budget -|= n;
         }
 
         const res = probeSafeRestart(f, f.frame_buf[0..length2]) orelse return;
@@ -2097,6 +2084,37 @@ test "mlp: restart header checksum 校验（篡改校验位必须 Corrupt）" {
 // ---------------------------------------------------------------------------
 // 稀疏独立重启点索引（Phase 0 / seek / 抽稀 / 截断）
 // ---------------------------------------------------------------------------
+
+test "TrueHD 7.1: 首子流校验失败不建索引，解码返回 Corrupt" {
+    const bad = try testing.allocator.dupe(u8, t24_71);
+    defer testing.allocator.free(bad);
+    // 首 AU 的双声道子流从字节 36 开始，校验字跨字节 51、52。
+    bad[52] ^= 0x80;
+    var dec = try openIndexCase(bad, "truehd", 8, 24);
+    defer dec.deinit();
+    const f = indexCtx(&dec);
+    try scanIndexTo(f, 1);
+    try testing.expect(f.coverage_sample > 0);
+    try testing.expectEqual(@as(usize, 0), f.idx.items.len);
+    try dec.seekMs(0);
+    var buf: [40 * 8 * 3]u8 = undefined;
+    var ch: u8 = 0;
+    try testing.expectError(error.Corrupt, dec.read(&buf, 40, &ch));
+    try testing.expectEqual(@as(i64, 0), dec.positionSamples());
+}
+
+test "MLP: 扫描预算不足帧头、差一字节及恰好覆盖首 AU" {
+    var dec = try openIndexCase(m_stereo, "mlp", 2, 24);
+    defer dec.deinit();
+    const f = indexCtx(&dec);
+    const size = ((@as(usize, m_stereo[0]) << 8 | m_stereo[1]) & 0xfff) * 2;
+    for ([_]usize{ 3, size - 1, size }) |limit| {
+        f.idx_scan_budget = limit;
+        try scanIndexTo(f, 1000);
+        try testing.expect(f.reader.pos <= limit);
+        try testing.expectEqual(@as(u64, if (limit == size) size else 0), f.coverage_offset);
+    }
+}
 
 const IndexCase = struct {
     name: []const u8,
