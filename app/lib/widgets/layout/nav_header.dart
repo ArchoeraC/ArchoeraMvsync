@@ -25,6 +25,7 @@ import '../../l10n/generated/app_localizations.dart';
 import '../../l10n/l10n.dart';
 import '../common/smooth_wheel_scroll_controller.dart';
 import '../dialogs/kugou_login_button.dart';
+import '../dialogs/kuwo_login_dialog.dart';
 import '../dialogs/bilibili_login_dialog.dart';
 import '../dialogs/netease_login_dialog.dart';
 import '../dialogs/qqmusic_login_dialog.dart';

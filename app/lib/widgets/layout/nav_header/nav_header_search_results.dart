@@ -5,21 +5,27 @@
 part of '../nav_header.dart';
 
 class _SourceDot extends StatelessWidget {
-  const _SourceDot();
+  const _SourceDot({required this.source});
+
+  final String source;
 
   @override
   Widget build(BuildContext context) {
+    final sp = sourcePlatform(source);
+    final label = sp.badgeLabel;
+    if (label.isEmpty) return const SizedBox.shrink();
+    // 走音源注册表的徽标（label + 底色），避免这里再硬编码某一个平台的字与色。
     return Container(
       width: 16,
       height: 16,
       alignment: Alignment.center,
       decoration: BoxDecoration(
-        color: const Color(0xFF00A7E0),
+        color: sp.badgeColor,
         borderRadius: BorderRadius.circular(4),
       ),
-      child: const Text(
-        '酷',
-        style: TextStyle(
+      child: Text(
+        label,
+        style: const TextStyle(
           fontSize: 9.5,
           fontWeight: FontWeight.w700,
           color: Colors.white,
@@ -155,7 +161,7 @@ class _SuggestSongRow extends StatelessWidget {
                   Row(
                     children: [
                       if (sourcePlatform(song.source).suggestBadge) ...[
-                        const _SourceDot(),
+                        _SourceDot(source: song.source),
                         const SizedBox(width: 6),
                       ],
                       Flexible(
@@ -232,7 +238,7 @@ class _SuggestSimpleRow extends StatelessWidget {
               child: Row(
                 children: [
                   if (sourcePlatform(item.source).suggestBadge) ...[
-                    const _SourceDot(),
+                    _SourceDot(source: item.source),
                     const SizedBox(width: 6),
                   ],
                   Flexible(

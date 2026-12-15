@@ -25,6 +25,7 @@ import '../../apis/bilibili/core/types.dart' show BilibiliFavFolder;
 import '../../l10n/generated/app_localizations.dart';
 import '../../l10n/l10n.dart';
 import '../../services/kugou/kugou_api.dart';
+import '../../services/kuwo/kuwo_api.dart' show KwApiException;
 import '../../services/bilibili/bilibili_api.dart';
 import '../../services/netease/netease_api.dart';
 import '../../services/netease/track.dart';
@@ -37,6 +38,7 @@ import '../../stores/user_playlists.dart';
 import '../common/toast.dart';
 import 'bilibili_login_dialog.dart';
 import 'kugou_login_button.dart';
+import 'kuwo_login_dialog.dart';
 import 'netease_login_dialog.dart';
 import 'platform_adapter_registry.dart';
 import 'qqmusic_login_dialog.dart';
@@ -46,6 +48,7 @@ import 'package:archoera_mvsync/eta/icon/eta_icons.dart';
 
 part 'collection_platform/netease_collection.dart';
 part 'collection_platform/kugou_collection.dart';
+part 'collection_platform/kuwo_collection.dart';
 part 'collection_platform/qq_collection.dart';
 part 'collection_platform/bilibili_collection.dart';
 
@@ -500,6 +503,7 @@ final PlatformAdapterRegistry<CollectionPlatform> _registry =
       adapters: [
         _NeteaseCollection(),
         _KugouCollection(),
+        _KuwoCollection(),
         _QqCollection(),
         _BilibiliCollection(),
       ],

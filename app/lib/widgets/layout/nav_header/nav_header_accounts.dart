@@ -15,29 +15,42 @@ class _AccountsMenu extends ConsumerWidget {
     final kugouApi = ref.read(kugouApiProvider);
     final qqApi = ref.read(qqMusicApiProvider);
     final biliApi = ref.read(bilibiliApiProvider);
+    final kuwoApi = ref.read(kuwoApiProvider);
 
     return ListenableBuilder(
-      listenable: Listenable.merge([kugouApi, qqApi, biliApi]),
+      listenable: Listenable.merge([kugouApi, qqApi, biliApi, kuwoApi]),
       builder: (context, _) {
         final kugou = kugouApi.session;
         final qqProfile = qqApi.profile;
         final qqLogged = qqApi.isLoggedIn;
         final biliProfile = biliApi.profile;
         final biliLogged = biliApi.isLoggedIn;
+        final kuwoLogged = kuwoApi.isLoggedIn;
 
         final primaryNetease = netease != null;
         final primaryKugou = !primaryNetease && kugou != null;
         final primaryQq = !primaryNetease && !primaryKugou && qqLogged;
         final primaryBili =
             !primaryNetease && !primaryKugou && !primaryQq && biliLogged;
+        final primaryKuwo =
+            !primaryNetease &&
+            !primaryKugou &&
+            !primaryQq &&
+            !primaryBili &&
+            kuwoLogged;
         final anyLoggedIn =
-            primaryNetease || primaryKugou || primaryQq || primaryBili;
+            primaryNetease ||
+            primaryKugou ||
+            primaryQq ||
+            primaryBili ||
+            primaryKuwo;
 
         final avatarUrl = netease?.avatarUrl?.trim();
         final neteaseNick = netease?.nickname.trim() ?? '';
         final kugouNick = kugou?.nickname?.trim() ?? '';
         final qqNick = qqProfile?.nickname.trim() ?? '';
         final biliNick = biliProfile?.nickname.trim() ?? '';
+        final kuwoNick = kuwoApi.nickname;
 
         Widget primary;
         if (primaryNetease) {
@@ -56,6 +69,11 @@ class _AccountsMenu extends ConsumerWidget {
           primary = _AccountAvatar(
             avatarUrl: biliProfile?.avatarUrl,
             nickname: biliNick.isEmpty ? 'B' : biliNick,
+          );
+        } else if (primaryKuwo) {
+          primary = _AccountAvatar(
+            avatarUrl: kuwoApi.avatarUrl,
+            nickname: kuwoNick.isEmpty ? kuwoApi.uid : kuwoNick,
           );
         } else {
           primary = Container(
@@ -99,6 +117,15 @@ class _AccountsMenu extends ConsumerWidget {
                 toast(
                   context.l10n.loginLoggedOut(
                     platform: context.l10n.brandQqMusic,
+                  ),
+                );
+              case 'login_kuwo':
+                showKuwoLoginDialog(context);
+              case 'logout_kuwo':
+                ref.read(kuwoApiProvider).logout();
+                toast(
+                  context.l10n.loginLoggedOut(
+                    platform: context.l10n.brandKuwo,
                   ),
                 );
               case 'login_bilibili':
@@ -154,6 +181,19 @@ class _AccountsMenu extends ConsumerWidget {
             ),
             ..._platformSection(
               l10n: l10n,
+              title: l10n.navHeaderKuwoMusic,
+              loggedIn: kuwoLogged,
+              loginValue: 'login_kuwo',
+              logoutValue: 'logout_kuwo',
+              nameValue: 'name_kuwo',
+              avatarUrl: kuwoApi.avatarUrl,
+              avatarName: kuwoNick.isEmpty ? kuwoApi.uid : kuwoNick,
+              displayName: kuwoNick.isEmpty
+                  ? l10n.navHeaderKuwoId(id: kuwoApi.uid)
+                  : kuwoNick,
+            ),
+            ..._platformSection(
+              l10n: l10n,
               title: l10n.brandBilibili,
               loggedIn: biliLogged,
               loginValue: 'login_bilibili',
@@ -183,6 +223,8 @@ class _AccountsMenu extends ConsumerWidget {
                           ? (qqNick.isEmpty ? l10n.brandQqMusic : qqNick)
                           : primaryBili
                           ? (biliNick.isEmpty ? l10n.brandBilibili : biliNick)
+                          : primaryKuwo
+                          ? (kuwoNick.isEmpty ? l10n.brandKuwo : kuwoNick)
                           : '',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,

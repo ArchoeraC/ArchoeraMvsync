@@ -120,6 +120,88 @@ Future<void> showQqArtistDetailDialog(BuildContext context, CoverItem artist) {
   );
 }
 
+/// KW 曲目列表弹窗（歌单 / 专辑 / 歌手 / 榜单复用）。
+Future<void> showKuwoTracksDialog(
+  BuildContext context, {
+  required String title,
+  String? subtitle,
+  String? cover,
+  required Future<List<Track>> Function(WidgetRef ref) loadTracks,
+}) => showKugouTracksDialog(
+  context,
+  title: title,
+  subtitle: subtitle,
+  cover: cover,
+  loadTracks: loadTracks,
+);
+
+/// KW 歌单详情弹窗（公开歌单曲目）。
+Future<void> showKuwoPlaylistDetailDialog(
+  BuildContext context,
+  CoverItem playlist,
+) {
+  return showKuwoTracksDialog(
+    context,
+    title: playlist.title,
+    subtitle: playlist.subtitle,
+    cover: playlist.cover,
+    loadTracks: (ref) async {
+      final detail = await ref
+          .read(kuwoApiProvider)
+          .playlistDetail(playlist.id, limit: 200);
+      return detail.tracks;
+    },
+  );
+}
+
+/// KW 专辑详情弹窗（专辑曲目）。
+Future<void> showKuwoAlbumDialog(BuildContext context, CoverItem album) {
+  return showKuwoTracksDialog(
+    context,
+    title: album.title,
+    subtitle: album.subtitle,
+    cover: album.cover,
+    loadTracks: (ref) async {
+      final detail = await ref
+          .read(kuwoApiProvider)
+          .albumTracks(album.id, limit: 200);
+      return detail.tracks;
+    },
+  );
+}
+
+/// KW 歌手详情弹窗（歌手曲目）。
+Future<void> showKuwoArtistDialog(BuildContext context, CoverItem artist) {
+  return showKuwoTracksDialog(
+    context,
+    title: artist.title,
+    subtitle: context.l10n.trackListArtistSongs,
+    cover: artist.cover,
+    loadTracks: (ref) async {
+      final page = await ref
+          .read(kuwoApiProvider)
+          .artistSongs(artist.id, limit: 100);
+      return page.items;
+    },
+  );
+}
+
+/// KW 榜单详情弹窗（榜单曲目）。
+Future<void> showKuwoRankDialog(BuildContext context, CoverItem rank) {
+  return showKuwoTracksDialog(
+    context,
+    title: rank.title,
+    subtitle: rank.subtitle,
+    cover: rank.cover,
+    loadTracks: (ref) async {
+      final page = await ref
+          .read(kuwoApiProvider)
+          .rankTracks(rank.id, limit: 200);
+      return page.items;
+    },
+  );
+}
+
 /// KG 歌单详情弹窗（公开歌单全量曲目）。
 Future<void> showKugouPlaylistDetailDialog(
   BuildContext context,

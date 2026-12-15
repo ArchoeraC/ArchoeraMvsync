@@ -13,6 +13,7 @@ import 'package:flutter_riverpod/legacy.dart' show ChangeNotifierProvider;
 import '../services/history/history_store.dart';
 import '../services/bilibili/bilibili_api.dart';
 import '../services/kugou/kugou_api.dart';
+import '../services/kuwo/kuwo_api.dart';
 import '../services/liked/liked_cache.dart';
 import '../services/liked/liked_loader.dart';
 import '../services/netease/apis_netease_caller.dart';
@@ -89,6 +90,14 @@ class NeteaseAuthNotifier extends Notifier<NeteaseAccount?> {
 ///
 /// [ChangeNotifierProvider]：登录态（session）变化时通知 UI 重建。
 final kugouApiProvider = ChangeNotifierProvider<KugouApi>((ref) => KugouApi());
+
+// ── 直连 KW API ───────────────────────────────────────────────
+
+/// 直连 KW（apis/kuwo 协议层 + 门面；DES 取流 / 明文旧版搜索）。
+///
+/// [ChangeNotifierProvider]：登录态（落盘到 sessionStore 的 `kuwo` 键）变化
+/// 时通知音源注册表与账号菜单。
+final kuwoApiProvider = ChangeNotifierProvider<KuwoApi>((ref) => KuwoApi());
 
 // ── 直连 QM API ───────────────────────────────────────────────
 
