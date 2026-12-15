@@ -535,12 +535,24 @@ fn readImpl(ctx: *anyopaque, out: []u8, max_samples: usize, out_channels: *u8) E
     }
 
     while (produced < cap) {
-        // 读取下一帧字节
+        // 读取下一帧字节：先读 4B 帧头确定帧长，再只补读本帧剩余字节
+        // （普通码流避免每帧固定请求 8 KiB 的读取放大；free-format / 无效头读满，
+        // 保留原有重同步与截断语义）。
         try f.reader.seek(@intCast(f.next_offset), .start);
-        const n = try f.reader.read(f.frame_buf[0..]);
+        var n = try f.reader.read(f.frame_buf[0..4]);
         if (n < 4) {
             f.eof = true;
             break;
+        }
+        var want: usize = max_frame_bytes;
+        if (header.hdrValid(f.frame_buf[0..4])) {
+            const fb = header.hdrFrameBytes(f.frame_buf[0..4], 0);
+            if (fb >= 4) want = @min(max_frame_bytes, fb + header.hdrPadding(f.frame_buf[0..4]));
+        }
+        while (n < want) {
+            const got = try f.reader.read(f.frame_buf[n..want]);
+            if (got == 0) break;
+            n += got;
         }
         // 顺序回放增量建索引（几乎零成本）：帧头有效且与预期衔接时记录帧起点，
         // 并把 scan_byte 推进到下一帧，使后续 seek 的惰性扫描从此处续接，而不是

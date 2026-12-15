@@ -1822,7 +1822,6 @@ static int mediaengine_switch_sink(ArchoeraMediaEngine *e,
     /* 流式播放：raw 设备直接切 sink（管线解码循环不停） */
     if (e->player_stream_mode) {
         int rc;
-        player_get_state(e->player, &playing, &pos_ms, &vol);
         rc = player_stream_switch_sink(e->player, e->sink_id);
         if (rc < 0) {
             if (errbuf && errcap > 0) {
@@ -1837,6 +1836,7 @@ static int mediaengine_switch_sink(ArchoeraMediaEngine *e,
             player_set_position_interval(e->player, e->pos_interval_ms);
         }
         if (rc == 1) {
+            pos_ms = player_stream_played_ms(e->player);
             /* 新设备格式变化 → ring 里约 1~2.7s 预解码内容已丢弃。此时解码
                游标仍领先播放位置，若不回退就会**静默跳过这截音频**（起播即
                0:01~0:04、进度条永远落后声音）。把管线重建到已播放位置即
@@ -1846,8 +1846,8 @@ static int mediaengine_switch_sink(ArchoeraMediaEngine *e,
             double abs_ms = (double)e->session_offset_ms + pos_ms;
             if (dur_ms > 0 && abs_ms > dur_ms) abs_ms = dur_ms;
             if (mediaengine_stream_rebuild(e, (int64_t)abs_ms, pos_ms) != 0) {
-                ERA_LOGW(NULL, "[mediaengine] 切 sink 后重建管线失败，"
-                        "接受 %.0fms 内容跳段（位置基已对齐）\n", pos_ms);
+                ERA_LOGW(NULL, "[mediaengine] 切 sink 后重建管线失败\n");
+                return -1;
             }
         }
         return 0;
@@ -1943,7 +1943,7 @@ static void handle_set_sink(ArchoeraMediaEngine *e, const char *id)
     ERA_LOGI(NULL, "[mediaengine] set_sink id=\"%s\" (playing=%s)\n",
             req, e->player ? "yes" : "no");
 
-    if (strcmp(req, old) == 0) {
+    if (strcmp(req, old) == 0 && !player_stream_missing(e->player)) {
         /* 幂等：与当前应用一致，不重启（新会话已按记忆 sink 直接打开） */
         ok = 1;
     } else {
@@ -2390,6 +2390,12 @@ static void mediaengine_spectrum_stop(ArchoeraMediaEngine *e)
     if (e->spectrum) era_spectrum_service_stop(e->spectrum);
 }
 
+static int stream_cancel_write(void *user)
+{
+    ArchoeraMediaEngine *e = user;
+    return QA_LOAD_ACQ(&e->stop_requested) != 0;
+}
+
 /* 会话开始时（已有管线/输出文件）尝试启动流式播放器。返回 1=流式已启动。 */
 static int mediaengine_stream_begin(ArchoeraMediaEngine *e)
 {
@@ -2409,6 +2415,7 @@ static int mediaengine_stream_begin(ArchoeraMediaEngine *e)
         return 0; /* 无声/设备不可用：回退旧路径（全速解码 → 文件播放器） */
     }
     e->player_stream_mode = 1;
+    player_stream_set_cancel(e->player, stream_cancel_write);
     pipeline_set_playback_streaming(e->p, true);
     player_stream_set_chorus(e->player, e->chorus_enabled, e->chorus_voices,
                              e->chorus_step_ms);
@@ -2449,6 +2456,18 @@ static void mediaengine_stream_seek(ArchoeraMediaEngine *e, double rel_ms)
     }
 }
 
+/* 重开可能更换解码管线，只能在 pipeline_process/run 之外执行。 */
+static int stream_output_ready(ArchoeraMediaEngine *e)
+{
+    int state = player_stream_check_output(e->player);
+    if (state <= 0) return state == 0;
+    ERA_LOGW(NULL, "[mediaengine] 输出中断，重开当前设备\n");
+    if (mediaengine_switch_sink(e, NULL, 0) == 0 &&
+        player_stream_check_output(e->player) == 0) return 1;
+    player_stream_retry_later(e->player);
+    return 0;
+}
+
 /* 流式主循环：解码（背压≈实时）→ 喂设备，穿插处理命令/位置事件；
  * EOF+flush 后喂完剩余即自然结束；缓冲排空期间若收到 seek（重建出新管线），
  * 回到解码循环续播新段（seek 永不因「已在曲尾排空」而静默失效/挂死）。
@@ -2463,7 +2482,7 @@ static int mediaengine_stream_run(ArchoeraMediaEngine *e)
 
         /* 暂停（设备停）时不解码：ring 满会自阻塞，且无需超前解码 */
         if (e->player) player_get_state(e->player, &playing, NULL, NULL);
-        if (!playing) {
+        if (!playing || !stream_output_ready(e)) {
             while (cmd_dequeue(e, line, sizeof(line))) {
                 handle_command(e, line);
             }
@@ -2533,6 +2552,9 @@ static int mediaengine_stream_run(ArchoeraMediaEngine *e)
                     if (QA_LOAD_ACQ(&e->stop_requested)) break;
                     while (cmd_dequeue(e, line, sizeof(line))) {
                         handle_command(e, line);
+                    }
+                    if (e->p == eof_pipe && !QA_LOAD_ACQ(&e->stop_requested)) {
+                        stream_output_ready(e);
                     }
                     if (e->p != eof_pipe) break; /* 已重建：新段解码 */
                     if (e->player && player_poll(e->player)) break; /* 自然结束 */

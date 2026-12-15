@@ -7548,6 +7548,7 @@ struct ma_context
             ma_proc pa_context_get_sink_info_by_name;
             ma_proc pa_context_get_source_info_by_name;
             ma_proc pa_operation_unref;
+            ma_proc pa_operation_cancel;
             ma_proc pa_operation_get_state;
             ma_proc pa_channel_map_init_extend;
             ma_proc pa_channel_map_valid;
@@ -30913,6 +30914,7 @@ typedef ma_pa_operation*         (* ma_pa_context_get_source_info_list_proc)   (
 typedef ma_pa_operation*         (* ma_pa_context_get_sink_info_by_name_proc)  (ma_pa_context* c, const char* name, ma_pa_sink_info_cb_t cb, void* userdata);
 typedef ma_pa_operation*         (* ma_pa_context_get_source_info_by_name_proc)(ma_pa_context* c, const char* name, ma_pa_source_info_cb_t cb, void* userdata);
 typedef void                     (* ma_pa_operation_unref_proc)                (ma_pa_operation* o);
+typedef void                     (* ma_pa_operation_cancel_proc)               (ma_pa_operation* o);
 typedef ma_pa_operation_state_t  (* ma_pa_operation_get_state_proc)            (const ma_pa_operation* o);
 typedef ma_pa_channel_map*       (* ma_pa_channel_map_init_extend_proc)        (ma_pa_channel_map* m, unsigned channels, ma_pa_channel_map_def_t def);
 typedef int                      (* ma_pa_channel_map_valid_proc)              (const ma_pa_channel_map* m);
@@ -31126,23 +31128,40 @@ static ma_pa_channel_position_t ma_channel_position_to_pulse(ma_channel position
 }
 #endif
 
+/* Archoera: a disappearing route must not block device setup, startEvent or
+   stopEvent forever. Only control operations use this deadline; the running
+   audio loop still blocks normally and is interrupted via mainloop_wakeup. */
+static ma_result era_pulse_control_step(ma_context* ctx, ma_ptr loop, ma_timer* timer)
+{
+    int n;
+    if (ma_timer_get_time_in_seconds(timer) >= 1.0) return MA_TIMEOUT;
+    n = ((ma_pa_mainloop_iterate_proc)ctx->pulse.pa_mainloop_iterate)((ma_pa_mainloop*)loop, 0, NULL);
+    if (n < 0) return ma_result_from_pulse(n);
+    if (n == 0) ma_sleep(1);
+    return MA_SUCCESS;
+}
+
 static ma_result ma_wait_for_operation__pulse(ma_context* pContext, ma_ptr pMainLoop, ma_pa_operation* pOP)
 {
-    int resultPA;
+    ma_timer timer;
+    ma_result result;
     ma_pa_operation_state_t state;
 
     MA_ASSERT(pContext != NULL);
     MA_ASSERT(pOP != NULL);
 
+    ma_timer_init(&timer);
     for (;;) {
         state = ((ma_pa_operation_get_state_proc)pContext->pulse.pa_operation_get_state)(pOP);
         if (state != MA_PA_OPERATION_RUNNING) {
             break;  /* Done. */
         }
 
-        resultPA = ((ma_pa_mainloop_iterate_proc)pContext->pulse.pa_mainloop_iterate)((ma_pa_mainloop*)pMainLoop, 1, NULL);
-        if (resultPA < 0) {
-            return ma_result_from_pulse(resultPA);
+        result = era_pulse_control_step(pContext, pMainLoop, &timer);
+        if (result != MA_SUCCESS) {
+            /* Completion callbacks reference the caller's stack. */
+            ((ma_pa_operation_cancel_proc)pContext->pulse.pa_operation_cancel)(pOP);
+            return result;
         }
     }
 
@@ -31165,9 +31184,11 @@ static ma_result ma_wait_for_operation_and_unref__pulse(ma_context* pContext, ma
 
 static ma_result ma_wait_for_pa_context_to_connect__pulse(ma_context* pContext, ma_ptr pMainLoop, ma_ptr pPulseContext)
 {
-    int resultPA;
+    ma_timer timer;
+    ma_result result;
     ma_pa_context_state_t state;
 
+    ma_timer_init(&timer);
     for (;;) {
         state = ((ma_pa_context_get_state_proc)pContext->pulse.pa_context_get_state)((ma_pa_context*)pPulseContext);
         if (state == MA_PA_CONTEXT_READY) {
@@ -31179,10 +31200,8 @@ static ma_result ma_wait_for_pa_context_to_connect__pulse(ma_context* pContext, 
             return MA_ERROR;
         }
 
-        resultPA = ((ma_pa_mainloop_iterate_proc)pContext->pulse.pa_mainloop_iterate)((ma_pa_mainloop*)pMainLoop, 1, NULL);
-        if (resultPA < 0) {
-            return ma_result_from_pulse(resultPA);
-        }
+        result = era_pulse_control_step(pContext, pMainLoop, &timer);
+        if (result != MA_SUCCESS) return result;
     }
 
     /* Should never get here. */
@@ -31191,9 +31210,11 @@ static ma_result ma_wait_for_pa_context_to_connect__pulse(ma_context* pContext, 
 
 static ma_result ma_wait_for_pa_stream_to_connect__pulse(ma_context* pContext, ma_ptr pMainLoop, ma_ptr pStream)
 {
-    int resultPA;
+    ma_timer timer;
+    ma_result result;
     ma_pa_stream_state_t state;
 
+    ma_timer_init(&timer);
     for (;;) {
         state = ((ma_pa_stream_get_state_proc)pContext->pulse.pa_stream_get_state)((ma_pa_stream*)pStream);
         if (state == MA_PA_STREAM_READY) {
@@ -31205,10 +31226,8 @@ static ma_result ma_wait_for_pa_stream_to_connect__pulse(ma_context* pContext, m
             return MA_ERROR;
         }
 
-        resultPA = ((ma_pa_mainloop_iterate_proc)pContext->pulse.pa_mainloop_iterate)((ma_pa_mainloop*)pMainLoop, 1, NULL);
-        if (resultPA < 0) {
-            return ma_result_from_pulse(resultPA);
-        }
+        result = era_pulse_control_step(pContext, pMainLoop, &timer);
+        if (result != MA_SUCCESS) return result;
     }
 
     return MA_SUCCESS;
@@ -31878,7 +31897,9 @@ static void ma_device_on_write__pulse(ma_pa_stream* pStream, size_t byteCount, v
         }
 
         result = ma_device_write_to_stream__pulse(pDevice, pStream, &framesProcessedThisIteration);
-        if (result != MA_SUCCESS) {
+        /* Archoera: a suspended sink can report success with no writable frames.
+           Return to the mainloop so it can dispatch the pending cork/stop. */
+        if (result != MA_SUCCESS || framesProcessedThisIteration == 0) {
             break;
         }
 
@@ -32375,6 +32396,10 @@ on_error1:
         ((ma_pa_stream_unref_proc)pDevice->pContext->pulse.pa_stream_unref)((ma_pa_stream*)pDevice->pulse.pStreamCapture);
     }
 on_error0:
+    /* Archoera: each failed reconnect owns a separate PA connection. */
+    ((ma_pa_context_disconnect_proc)pDevice->pContext->pulse.pa_context_disconnect)((ma_pa_context*)pDevice->pulse.pPulseContext);
+    ((ma_pa_context_unref_proc)pDevice->pContext->pulse.pa_context_unref)((ma_pa_context*)pDevice->pulse.pPulseContext);
+    ((ma_pa_mainloop_free_proc)pDevice->pContext->pulse.pa_mainloop_free)((ma_pa_mainloop*)pDevice->pulse.pMainLoop);
     return result;
 }
 
@@ -32593,6 +32618,11 @@ static ma_result ma_context_init__pulse(ma_context* pContext, const ma_context_c
     pContext->pulse.pa_context_get_sink_info_by_name   = (ma_proc)ma_dlsym(ma_context_get_log(pContext), pContext->pulse.pulseSO, "pa_context_get_sink_info_by_name");
     pContext->pulse.pa_context_get_source_info_by_name = (ma_proc)ma_dlsym(ma_context_get_log(pContext), pContext->pulse.pulseSO, "pa_context_get_source_info_by_name");
     pContext->pulse.pa_operation_unref                 = (ma_proc)ma_dlsym(ma_context_get_log(pContext), pContext->pulse.pulseSO, "pa_operation_unref");
+    pContext->pulse.pa_operation_cancel                = (ma_proc)ma_dlsym(ma_context_get_log(pContext), pContext->pulse.pulseSO, "pa_operation_cancel");
+    if (pContext->pulse.pa_operation_cancel == NULL) {
+        ma_dlclose(ma_context_get_log(pContext), pContext->pulse.pulseSO);
+        return MA_NO_BACKEND;
+    }
     pContext->pulse.pa_operation_get_state             = (ma_proc)ma_dlsym(ma_context_get_log(pContext), pContext->pulse.pulseSO, "pa_operation_get_state");
     pContext->pulse.pa_channel_map_init_extend         = (ma_proc)ma_dlsym(ma_context_get_log(pContext), pContext->pulse.pulseSO, "pa_channel_map_init_extend");
     pContext->pulse.pa_channel_map_valid               = (ma_proc)ma_dlsym(ma_context_get_log(pContext), pContext->pulse.pulseSO, "pa_channel_map_valid");
@@ -32718,6 +32748,7 @@ static ma_result ma_context_init__pulse(ma_context* pContext, const ma_context_c
     pContext->pulse.pa_context_get_sink_info_by_name   = (ma_proc)_pa_context_get_sink_info_by_name;
     pContext->pulse.pa_context_get_source_info_by_name = (ma_proc)_pa_context_get_source_info_by_name;
     pContext->pulse.pa_operation_unref                 = (ma_proc)_pa_operation_unref;
+    pContext->pulse.pa_operation_cancel                = (ma_proc)pa_operation_cancel;
     pContext->pulse.pa_operation_get_state             = (ma_proc)_pa_operation_get_state;
     pContext->pulse.pa_channel_map_init_extend         = (ma_proc)_pa_channel_map_init_extend;
     pContext->pulse.pa_channel_map_valid               = (ma_proc)_pa_channel_map_valid;

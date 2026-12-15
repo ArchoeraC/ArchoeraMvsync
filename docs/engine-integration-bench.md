@@ -393,3 +393,49 @@ headless 驱动：引擎内存模式 `ARCHOERA_MEMORY_HEADLESS=1` 走「无设�
 - `tests/bench/run_bench.py`（CLI/pipeline 解码基准）不涉及 player 落盘/内存形态，无需改动；
 - 需要回放路径内存形态的指标（会话 RSS / 长播内存有界性）见 `docs/audio-memory-playback.md` §8
   验收：auto 模式 RSS 增量 ≈ cap + 池（不整曲驻留、≤40 MiB），`cap=-1` 用户显式知悉（含警告）。
+
+
+## 21. 2026-12-14 Linux 原生 PipeWire 输出（PulseAudio 兼容回退保留）
+
+> 目标：Linux 优先走 PipeWire 原生流，PulseAudio/ALSA 保持完整回退；不新增硬链接
+> 依赖，不硬编码 `libpipewire-0.3.so.0`（发行版 soname/路径不一致会直接失效）。
+
+- 接入形态：miniaudio **custom backend**（`src/audio_output_pipewire.{h,c}`），
+  枚举 / `ma_engine` / `ma_device` / 流式环形缓冲 / 文件播放全部复用既有路径；
+  `audio_output_platform` 的后端顺序改为 `custom → pulseaudio → alsa`
+  （`audio_output_pipewire_compiled()` 为 0 时保持 `pulse → alsa` 不变）。
+- 运行期发现客户端库（不链接、不进 `DT_NEEDED`）：`ARCHOERA_PIPEWIRE_LIB`（显式
+  路径/库名，`off` 关闭）→ pkg-config 构建期 libdir → `LD_LIBRARY_PATH` →
+  可执行文件同目录/`lib`/`native` → 标准库目录（含 multiarch）。候选按
+  `libpipewire-<abi>.so[.version]` 模式筛选，并对每个候选 `dlsym` 校验必需符号
+  （`pw_init`/thread-loop/context/core/registry/node/metadata/stream）；
+  首个通过者常驻句柄（不 dlclose）。全部失败 → context 初始化失败，
+  miniaudio 自动尝试 PulseAudio → ALSA。
+- 枚举富化：registry 发现 `Audio/Sink` 后绑定 `pw_node` 读完整属性
+  （`audio.channels`/`device.form-factor`/`device.bus`/`device.class`/
+  `api.bluez5.codec`/`api.bluez5.profile`/`device.api`），绑定 default metadata
+  读默认 sink（`default.audio.sink`，回退 `default.configured.audio.sink`）；
+  分类/flags/description 与 PulseAudio 路径对等（HFP 16k/1ch、A2DP codec、
+  HDMI/USB/internal/virtual/monitor）。设备 id 用 sink `node.name`，与 Pulse
+  sink 名同源，既有 `audio.sink` 偏好可跨后端沿用。
+- 播放：每设备一条 `pw_stream`（F32LE 交错、请求 rate/channels），
+  `PW_STREAM_FLAG_AUTOCONNECT|INACTIVE|MAP_BUFFERS`；显式 sink 用
+  `target.object=<node.name>` 且 `node.dont-reconnect=true`（设备消失不偷偷
+  改道），默认 stream 不设 target（跟随系统默认）。`onDeviceStart/Stop` 走
+  `pw_stream_set_active`；process 回调从环形缓冲经
+  `ma_device_handle_backend_data_callback` 取 PCM（无自建数据线程）。
+- 构建：CMake `pkg_check_modules(PIPEWIRE QUIET libpipewire-0.3)` 仅决定是否
+  编译（`ERA_HAVE_PIPEWIRE`）；头文件缺失/非 Linux 编 stub，行为回退原路径。
+  CI 依赖：Ubuntu `libpipewire-0.3-dev`、Fedora `pipewire-devel`、Arch
+  `pipewire`；Deepin 可选安装（缺失也能构建、只回退 PulseAudio）。Nix 的
+  audio-engine 用 `pipewire` 头文件，桌面 app 的 `buildInputs` 含 `pipewire`
+  供 autoPatchelf 写 RUNPATH（dlopen 搜索）。Flatpak 仅授权
+  `--socket=pulseaudio`：原生 context 连接失败 → 自动回退 PulseAudio
+  （经 pipewire-pulse 仍落到 PipeWire），不阻断启动。
+- 验证（本机 PipeWire 1.6.12 + wireplumber，蓝牙 AAC 耳机 + 内置模拟双 sink）：
+  `list_sinks` 2 项、默认=耳机、codec 显示 `aac`；显式选内置 sink/`set_sink`
+  切换、暂停冻结、seek 重建、15 次开合、WAV 文件播放均正常；`ARCHOERA_AUDIO_BACKEND=pulse`
+  与 `ARCHOERA_PIPEWIRE_LIB=off` 均回退 PulseAudio 且播放/进度正常；
+  `ctest` 49/49（含新增库名候选单测：`libpipewire-*.so` 跨版本通过，
+  module/spa/非 .so 拒绝）；`readelf -d libarchoera_mediaengine.so` 无
+  PipeWire NEEDED。

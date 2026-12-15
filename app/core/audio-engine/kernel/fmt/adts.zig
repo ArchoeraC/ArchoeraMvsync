@@ -334,7 +334,6 @@ pub fn open(allocator: std.mem.Allocator, reader: *io.Reader, info: *decoder.Inf
     if (hdr0.object_type != 2 and hdr0.object_type != 1 and hdr0.object_type != 4) return error.UnsupportedFormat; // LC/Main/LTP
     if (hdr0.num_aac_frames != 1) return error.UnsupportedFormat;
 
-
     const ctx = try allocator.create(AdtsCtx);
     errdefer allocator.destroy(ctx);
     ctx.* = .{
@@ -424,76 +423,104 @@ pub fn open(allocator: std.mem.Allocator, reader: *io.Reader, info: *decoder.Inf
 /// ADTS 跳帧计数（chunked 顺序扫描；伪同步/垃圾重同步，重同步窗口内找不到
 /// 合法帧头 → null）。完整帧计数（截断尾帧不计，与解码路径一致）。
 /// 成功/失败均恢复读位置到 start_pos。
+///
+/// 双游标扫描：`base + begin` 是当前帧的绝对文件偏移，未消费区间为
+/// `buf[begin..end]`。正常顺序路径只前进 `begin`（不搬移）；仅在窗口不足
+/// 需要补读时压实一次（`begin != 0`）。底层游标恒为 `base + end`，
+/// 连续补读不逐次 seek。
 fn countFrames(reader: *io.Reader, start_pos: u64, file_size: u64) ?u64 {
+    const result: Error!u64 = countFramesInner(reader, start_pos, file_size);
+    const restored = reader.seek(@intCast(start_pos), .start);
+    const frames = result catch return null;
+    restored catch return null;
+    return frames;
+}
+
+fn countFramesInner(reader: *io.Reader, start_pos: u64, file_size: u64) Error!u64 {
     var buf: [64 * 1024]u8 = undefined;
-    var have: usize = 0; // buf[0..have] = 文件偏移 scan_pos 起的未消费字节
-    var scan_pos: u64 = start_pos;
+    var base: u64 = start_pos; // buf[0] 的绝对文件偏移
+    var begin: usize = 0; // 未消费区间起点
+    var end: usize = 0; // 未消费区间终点（底层游标 = base + end）
     var frames: u64 = 0;
+
+    try reader.seek(@intCast(start_pos), .start);
+
     while (true) {
-        if (have == 0) {
-            if (scan_pos >= file_size) break;
-            reader.seek(@intCast(scan_pos), .start) catch return null;
-            have = reader.read(&buf) catch return null;
-            if (have == 0) break; // EOF
+        // 保证至少有完整帧头可解析（不足才压实 + 补读）
+        if (end - begin < header_size) {
+            if (begin != 0) {
+                const rem = end - begin;
+                std.mem.copyForwards(u8, buf[0..rem], buf[begin..end]);
+                base += begin;
+                begin = 0;
+                end = rem;
+            }
+            while (end < header_size) {
+                if (base + end >= file_size) break;
+                const n = try reader.read(buf[end..]);
+                if (n == 0) break; // EOF
+                end += n;
+            }
+            if (end - begin < header_size) break; // 尾部残头不计
         }
-        if (have < header_size) {
-            // 补读一次；仍不足 → 尾部残头不计
-            reader.seek(@intCast(scan_pos + have), .start) catch return null;
-            const n = reader.read(buf[have..]) catch return null;
-            if (n == 0) break;
-            have += n;
-            continue;
-        }
+
         // 帧头合法性（sync + 13 位 aac_frame_length 含头/CRC）
-        const ok_sync = buf[0] == 0xFF and (buf[1] & 0xF6) == 0xF0;
+        const ok_sync = buf[begin] == 0xFF and (buf[begin + 1] & 0xF6) == 0xF0;
         var flen: usize = 0;
         if (ok_sync) {
-            const size: usize = (@as(usize, buf[3] & 0x03) << 11) | (@as(usize, buf[4]) << 3) | (buf[5] >> 5);
+            const size: usize = (@as(usize, buf[begin + 3] & 0x03) << 11) |
+                (@as(usize, buf[begin + 4]) << 3) | (buf[begin + 5] >> 5);
             if (size >= header_size and size <= 8191) flen = size;
         }
         if (flen == 0) {
-            // 重同步：窗口内找下一 sync
+            // 重同步：仅在已有窗口内找下一 sync（不搬移命中帧之前的数据）
             var found: ?usize = null;
-            var i: usize = 1;
-            while (i + 1 < have) : (i += 1) {
+            var i = begin + 1;
+            while (i + 1 < end) : (i += 1) {
                 if (buf[i] == 0xFF and (buf[i + 1] & 0xF6) == 0xF0) {
                     found = i;
                     break;
                 }
             }
             if (found) |off| {
-                scan_pos += off;
-                std.mem.copyForwards(u8, buf[0 .. have - off], buf[off..have]);
-                have -= off;
+                begin = off; // 绝对位置 base + off
                 continue;
             }
-            if (have >= resync_window) return null; // 垃圾段过长 → 放弃扫描
-            // 窗口未到上限：滑动保留最后 2 字节（跨块 sync），继续读
+            if (end - begin >= resync_window) return error.Corrupt; // 垃圾段过长 → 放弃扫描
+            // 窗口未到上限：滑动保留最后 1 字节（跨块 sync），继续读
             const keep: usize = 1;
-            scan_pos += have - keep;
-            std.mem.copyForwards(u8, buf[0..keep], buf[have - keep .. have]);
-            have = keep;
-            reader.seek(@intCast(scan_pos + have), .start) catch return null;
-            const n = reader.read(buf[have..]) catch return null;
+            base += end - keep;
+            std.mem.copyForwards(u8, buf[0..keep], buf[end - keep .. end]);
+            begin = 0;
+            end = keep;
+            const n = try reader.read(buf[end..]);
             if (n == 0) break;
-            have += n;
+            end += n;
             continue;
         }
-        // 完整帧（载荷在文件内）才计数；跨块 → 补读一次，仍不完整（EOF）→
+
+        // 完整帧（载荷在文件内）才计数；跨块 → 压实后补读，仍不完整（EOF）→
         // 截断帧不计（与解码路径一致：载荷不完整的帧不解码）
-        if (@as(u64, flen) > @as(u64, have)) {
-            reader.seek(@intCast(scan_pos + have), .start) catch return null;
-            const n = reader.read(buf[have..]) catch return null;
-            if (n == 0) break;
-            have += n;
-            if (@as(u64, flen) > @as(u64, have)) break;
+        if (flen > end - begin) {
+            if (begin != 0) {
+                const rem = end - begin;
+                std.mem.copyForwards(u8, buf[0..rem], buf[begin..end]);
+                base += begin;
+                begin = 0;
+                end = rem;
+            }
+            while (end < flen) {
+                if (base + end >= file_size) break;
+                const n = try reader.read(buf[end..]);
+                if (n == 0) break;
+                end += n;
+            }
+            if (flen > end - begin) break; // 截断尾帧
         }
+
         frames += 1;
-        scan_pos += flen;
-        std.mem.copyForwards(u8, buf[0 .. have - flen], buf[flen..have]);
-        have -= flen;
+        begin += flen;
     }
-    reader.seek(@intCast(start_pos), .start) catch return null;
     return frames;
 }
 
@@ -557,4 +584,61 @@ test "adts: 尾部截断帧不计入时长（与解码路径一致）" {
     defer dec.deinit();
     try testing.expectEqual(decoder.DurationKnown.exact, info.duration_known);
     try testing.expectEqual(@as(i64, 192_000), info.duration_us); // 3 帧 × 1024 / 16k
+}
+
+// ---------------------------------------------------------------------------
+// 双游标扫描回归（AAC-01）
+// ---------------------------------------------------------------------------
+
+fn synthAdtsHeader(buf: []u8, off: usize, flen: usize) void {
+    std.debug.assert(flen >= header_size and flen <= 8191);
+    buf[off] = 0xFF;
+    buf[off + 1] = 0xF1; // MPEG-4 / layer 0 / protection_absent
+    buf[off + 2] = 0x60;
+    buf[off + 3] = @intCast((flen >> 11) & 0x03);
+    buf[off + 4] = @intCast((flen >> 3) & 0xFF);
+    buf[off + 5] = @intCast(((flen & 0x07) << 5) | 0x1F);
+    buf[off + 6] = 0xFC;
+}
+
+fn synthAdtsFrame(buf: []u8, off: usize, flen: usize, fill: u8) void {
+    synthAdtsHeader(buf, off, flen);
+    @memset(buf[off + 7 .. off + flen], fill);
+}
+
+test "adts: 跨 64 KiB 扫描窗口计帧 + 垃圾段重同步 + 截断尾帧（双游标）" {
+    const flen = 4093;
+    const n1 = 12;
+    const n2 = 25;
+    const garbage = 300;
+    const tail = 9; // 合法头 + 2B 载荷（声称 4093 → 截断）
+    const lead = 37; // 前置垃圾（模拟 ID3 之后的起始偏移）
+
+    const total = lead + n1 * flen + garbage + n2 * flen + tail;
+    const buf = try testing.allocator.alloc(u8, total);
+    defer testing.allocator.free(buf);
+    @memset(buf, 0x00);
+
+    var off: usize = lead;
+    for (0..n1) |i| {
+        synthAdtsFrame(buf, off, flen, @intCast(0x10 + (i & 0x0F)));
+        off += flen;
+    }
+    @memset(buf[off .. off + garbage], 0x5A); // 非 sync 垃圾（< resync_window）
+    off += garbage;
+    for (0..n2) |i| {
+        synthAdtsFrame(buf, off, flen, @intCast(0x80 + (i & 0x0F)));
+        off += flen;
+    }
+    synthAdtsHeader(buf, off, flen); // 头合法但只有 2 字节载荷
+    @memset(buf[off + 7 .. off + tail], 0xEE);
+
+    // 起始偏移 lead：扫描前先定位，扫描后恢复该位置
+    var reader = io.Reader.openMem(buf);
+    try testing.expectEqual(@as(usize, n1 + n2), countFrames(&reader, lead, buf.len).?);
+    try testing.expectEqual(@as(u64, lead), reader.pos);
+
+    // 从 0 起（前导垃圾重同步到第一个 sync）
+    try testing.expectEqual(@as(usize, n1 + n2), countFrames(&reader, 0, buf.len).?);
+    try testing.expectEqual(@as(u64, 0), reader.pos);
 }

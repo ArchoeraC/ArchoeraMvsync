@@ -222,6 +222,9 @@ NUGETCFG
           ffmpegMinimal
           libopus
           zlib
+          # 仅提供 PipeWire 客户端头文件/pkg-config：运行期 dlopen，不链接。
+          # 缺失时 CMake 自动关闭原生后端并回退 PulseAudio/ALSA。
+          pipewire
         ];
         strictDeps = false;
         dontConfigure = true;
@@ -544,6 +547,9 @@ NUGETCFG
           libcloudproviders
           alsa-lib
           libpulseaudio
+          # 原生 PipeWire 客户端库经 dlopen 发现；加入 buildInputs 让
+          # autoPatchelf 把它的 lib 目录写进 RUNPATH（dlopen 搜索路径）。
+          pipewire
           libGL
           xz
           libunwind
@@ -635,7 +641,12 @@ HOOKPC
             $out/share/metainfo
           cp -r app/build/linux/x64/release/bundle/. $out/lib/archoera-mvsync/
           chmod +x $out/lib/archoera-mvsync/archoera_mvsync
-          makeWrapper $out/lib/archoera-mvsync/archoera_mvsync $out/bin/archoera-mvsync
+          # NixOS 的 PipeWire 客户端库在 store 内（RPATH 已由 autoPatchelf 写入），
+          # 但引擎按目录扫描/环境变量发现运行期库，故显式给出包内实际文件；
+          # 不写死 soname（glob 取 pipewire 输出里的 libpipewire-*.so*）。
+          PW_LIB="$(echo ${lib.getLib pkgs.pipewire}/lib/libpipewire-*.so* | tr ' ' '\n' | head -n1)"
+          makeWrapper $out/lib/archoera-mvsync/archoera_mvsync $out/bin/archoera-mvsync \
+            --set-default ARCHOERA_PIPEWIRE_LIB "$PW_LIB"
 
           sed "s|@EXEC@|archoera-mvsync %U|g" \
             packaging/linux/archoera-mvsync.desktop.in \

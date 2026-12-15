@@ -89,6 +89,8 @@ set_tests_properties(test_spectrum_fft PROPERTIES
 
 # 输出设备枚举：名称启发式分类 / ALSA 虚拟设备标记（纯函数，headless，无设备依赖）
 add_engine_test(test_audio_output test_audio_output.c)
+add_engine_test(test_output_reconnect test_output_reconnect.c)
+set_tests_properties(test_output_reconnect PROPERTIES TIMEOUT 10)
 set_tests_properties(test_audio_output PROPERTIES
     PASS_REGULAR_EXPRESSION "ALL PASS")
 

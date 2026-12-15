@@ -9,6 +9,7 @@
  * 平台原生富化（pulse/WASAPI/CoreAudio）需真实系统，不在本测试范围。
  */
 #include "audio_output_platform.h"
+#include "audio_output_pipewire.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -93,6 +94,19 @@ int main(void)
             printf("FAIL virtual marked when allow=0\n");
             g_fails++;
         }
+    }
+
+    /* PipeWire 动态库名候选：不硬编码某个 soname，兼容不同发行版命名 */
+    if (!audio_output_pipewire_is_library_name("libpipewire-0.3.so.0") ||
+        !audio_output_pipewire_is_library_name("libpipewire-0.3.so.0.1612.0") ||
+        !audio_output_pipewire_is_library_name("libpipewire-1.0.so.7") ||
+        !audio_output_pipewire_is_library_name("libpipewire-0.3.so") ||
+        audio_output_pipewire_is_library_name("libpipewire-module-rt.so") ||
+        audio_output_pipewire_is_library_name("libpipewire-0.3.so0") ||
+        audio_output_pipewire_is_library_name("libspa-0.2.so.0") ||
+        audio_output_pipewire_is_library_name("libpipewire-0.3.a")) {
+        printf("FAIL pipewire lib name discovery\n");
+        g_fails++;
     }
 
     /* class 枚举 → 稳定字符串 */

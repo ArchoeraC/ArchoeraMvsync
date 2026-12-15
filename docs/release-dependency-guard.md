@@ -38,6 +38,12 @@ Linux 二进制通过「运行时按 soname 查找共享库」加载依赖。发
    链接；`archoera_scraper` 的 CMake 在链接后调用
    `cmake/check_http_deps.cmake`，一旦重新引入 `libcurl/libssl/libcrypto`
    会在构建期直接失败。
+5. **可选加速库只允许运行期 dlopen**：PipeWire（Linux 原生输出，优先于
+   PulseAudio）与 libpulse 一样按运行期发现加载，**不进 `DT_NEEDED`**、不硬编码
+   `libpipewire-0.3.so.0`（不同发行版 soname/路径不一致）。缺库/缺服务/沙箱未授权
+   时自动回退 PulseAudio → ALSA，不影响启动与打包依赖清单；因此守卫无需登记
+   PipeWire soname，也不要在 deb/rpm 等 `Depends` 中声明它。发现逻辑与回退验证见
+   `docs/engine-integration-bench.md` §21。
 
 ## 3. 两道门禁
 

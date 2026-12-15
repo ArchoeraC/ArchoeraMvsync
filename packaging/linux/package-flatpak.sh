@@ -67,6 +67,9 @@ done
 # 4) finish：网络（媒体服务）、音频、图形（X11/Wayland/DRI）、home（本地曲库）、
 #    系统托盘（StatusNotifierItem over D-Bus：以对象路径形式向 Watcher 注册，
 #    由面板按调用者唯一连接名定位，无需 --own-name=org.kde.*）
+#    音频：只授权 pulseaudio socket。原生 PipeWire 后端在沙箱内连接失败会自动
+#    回退 PulseAudio（宿主 pipewire-pulse 仍走 PipeWire），故无需 pipewire socket
+#    （旧 Flatpak 也不支持该 socket，避免 build-finish 失败）。
 flatpak build-finish \
   --command=$BIN \
   --share=ipc --share=network \

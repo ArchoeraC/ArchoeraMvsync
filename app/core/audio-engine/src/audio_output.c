@@ -19,6 +19,10 @@
 #include <windows.h>
 #endif
 
+#if defined(__linux__)
+#include "audio_output_pipewire.h"
+#endif
+
 /* 本地安全字符串拷贝：miniaudio 的 ma_strncpy_s / MA_ZERO_OBJECT 只在实现段
    （player.c 的 MINIAUDIO_IMPLEMENTATION）内可见，本 TU 只有声明。 */
 static void ao_strcpy(char *dst, size_t cap, const char *src)
@@ -51,6 +55,13 @@ static void audio_output_id_from_device(const ma_context *ctx,
     case ma_backend_coreaudio:
         ao_strcpy(out, cap, id->coreaudio);
         break;
+#if defined(__linux__)
+    case ma_backend_custom:
+        /* Linux custom backend = native PipeWire node.name（与 Pulse sink 名同源，
+           便于既有 audio.sink 偏好跨后端迁移）。 */
+        ao_strcpy(out, cap, id->custom.s);
+        break;
+#endif
 #ifdef _WIN32
     case ma_backend_wasapi: {
         /* WASAPI 用宽字符 endpoint id；转 UTF-8 供 UI/选择使用 */
@@ -77,17 +88,26 @@ int audio_output_context_open(ma_context *ctx)
 {
     const audio_output_provider *prov = audio_output_provider_get();
     const ma_backend *order = NULL;
+    ma_context_config cfg;
+    const ma_context_config *pcfg = NULL;
     int count = 0;
 
     if (!ctx) return -1;
 
+#if defined(__linux__)
+    cfg = ma_context_config_init();
+    if (audio_output_pipewire_prepare_config(&cfg)) pcfg = &cfg;
+#else
+    (void)cfg;
+#endif
+
     if (prov && prov->backend_order) order = prov->backend_order(&count);
     if (order && count > 0) {
-        if (ma_context_init(order, (ma_uint32)count, NULL, ctx) != MA_SUCCESS)
+        if (ma_context_init(order, (ma_uint32)count, pcfg, ctx) != MA_SUCCESS)
             return -1;
     } else {
         /* 平台默认后端顺序（Windows→WASAPI / macOS→CoreAudio / 其它默认） */
-        if (ma_context_init(NULL, 0, NULL, ctx) != MA_SUCCESS) return -1;
+        if (ma_context_init(NULL, 0, pcfg, ctx) != MA_SUCCESS) return -1;
     }
     return 0;
 }

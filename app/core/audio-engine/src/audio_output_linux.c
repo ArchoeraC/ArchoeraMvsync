@@ -5,11 +5,13 @@
 /**
  * audio_output_linux.c — Linux 平台 provider
  *
- * - 后端优先级：pulse → alsa（与 miniaudio 默认 Linux 优先级一致）。
- * - 原生富化：dlopen libpulse（不新增链接依赖），读 sink 的 proplist
- *   （device.form-factor / device.bus / device.class / bluetooth.codec）与
- *   active_port 可用性，做精确分类与插拔判定；结果 3s 缓存。
- * - libpulse 缺失时回退名称启发式（ao_classify_by_name）。
+ * - 后端优先级：PipeWire（原生 pw_stream，custom backend）→ pulse → alsa。
+ *   PulseAudio 兼容路径完整保留；PipeWire 客户端库缺失/无服务/Flatpak 未授权时
+ *   自动回退 PulseAudio/ALSA。可用 ARCHOERA_AUDIO_BACKEND=pipewire|pulse|alsa
+ *   强制测试/回退。
+ * - 原生富化：PipeWire 走 registry + pw_node 属性（蓝牙 codec/profile、总线、
+ *   form-factor、声道数等）；PulseAudio 走 dlopen libpulse 读 sink proplist
+ *   （不新增链接依赖），结果 3s 缓存。缺失/未命中回退名称启发式。
  */
 /* dl_iterate_phdr / struct dl_phdr_info 需 _GNU_SOURCE（glibc）；必须早于系统头。 */
 #ifndef _GNU_SOURCE
@@ -18,6 +20,7 @@
 #define _POSIX_C_SOURCE 200809L
 
 #include "audio_output_platform.h"
+#include "audio_output_pipewire.h"
 #include "era_log.h"
 
 #include <dlfcn.h>
@@ -38,11 +41,31 @@
 static const ma_backend kLinuxBackends[] = {
     ma_backend_pulseaudio, ma_backend_alsa
 };
+static const ma_backend kLinuxBackendsPw[] = {
+    ma_backend_custom, ma_backend_pulseaudio, ma_backend_alsa
+};
+static const ma_backend kLinuxBackendsAlsa[] = {
+    ma_backend_alsa
+};
 
 static const ma_backend *linux_backend_order(int *count)
 {
-    if (count) *count = (int)(sizeof(kLinuxBackends) / sizeof(kLinuxBackends[0]));
-    return kLinuxBackends;
+    const char *sel = getenv("ARCHOERA_AUDIO_BACKEND");
+    const ma_backend *order = kLinuxBackends;
+    int n = (int)(sizeof(kLinuxBackends) / sizeof(kLinuxBackends[0]));
+
+    if (sel && strcmp(sel, "alsa") == 0) {
+        order = kLinuxBackendsAlsa;
+        n = (int)(sizeof(kLinuxBackendsAlsa) / sizeof(kLinuxBackendsAlsa[0]));
+    } else if (sel && strcmp(sel, "pulse") == 0) {
+        order = kLinuxBackends;
+        n = (int)(sizeof(kLinuxBackends) / sizeof(kLinuxBackends[0]));
+    } else if (audio_output_pipewire_compiled()) {
+        order = kLinuxBackendsPw;
+        n = (int)(sizeof(kLinuxBackendsPw) / sizeof(kLinuxBackendsPw[0]));
+    }
+    if (count) *count = n;
+    return order;
 }
 
 #ifdef AO_HAVE_PULSE
@@ -277,6 +300,13 @@ static const ao_pulse_sink *ao_pulse_find(const char *id)
 static void linux_classify(const ma_context *ctx, audio_output *io)
 {
     int is_pulse = (ctx && ctx->backend == ma_backend_pulseaudio);
+    int is_pw = (ctx && ctx->backend == ma_backend_custom);
+
+    if (is_pw) {
+        if (audio_output_pipewire_classify(io)) return;
+        ao_classify_by_name(io, 0);
+        return;
+    }
 
 #ifdef AO_HAVE_PULSE
     if (is_pulse) {

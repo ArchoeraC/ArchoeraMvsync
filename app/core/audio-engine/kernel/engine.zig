@@ -419,7 +419,7 @@ pub fn zkRead(d: *Engine, out: [*]f32, max_frames: usize, out_channels: *c_int) 
     // 不让任何 codec 契约外位深触达 pcm/convert 的 else 分支）
     switch (d.info.bits_per_sample) {
         8, 16, 24, 32, 64 => {},
-        else => return -@as(isize, @intFromEnum(err.Status.corrupt)),
+        else => return -@as(isize, @backingInt(err.Status.corrupt)),
     }
     const channels = d.info.channels;
     const bytes_per = @as(usize, d.info.bits_per_sample) / 8;
@@ -432,18 +432,18 @@ pub fn zkRead(d: *Engine, out: [*]f32, max_frames: usize, out_channels: *c_int) 
     const frames_cap: usize = 1 << 20;
     const frames = @min(max_frames, frames_cap);
     const want = std.math.mul(usize, frames, frame_bytes) catch
-        return -@as(isize, @intFromEnum(err.Status.io_error));
+        return -@as(isize, @backingInt(err.Status.io_error));
 
     if (d.raw.len < want) {
         d.raw = d.allocator.realloc(d.raw, want) catch {
-            return -@as(isize, @intFromEnum(err.Status.out_of_memory));
+            return -@as(isize, @backingInt(err.Status.out_of_memory));
         };
     }
     var ch: u8 = 0;
     const n = d.dec.read(d.raw[0..want], frames, &ch) catch |e| {
         // 解码错误必须与 EOF 区分：错误经负状态码上报（EOF 是 read 返回 0 帧）。
         // 此前把错误吞成 0 = EOF，导致坏帧/损坏文件被静默截断输出。
-        return -@as(isize, @intFromEnum(err.statusOf(e)));
+        return -@as(isize, @backingInt(err.statusOf(e)));
     };
     out_channels.* = @intCast(ch);
     if (n == 0) return 0;
@@ -460,7 +460,7 @@ pub fn zkRead(d: *Engine, out: [*]f32, max_frames: usize, out_channels: *c_int) 
 
 /// 跳转到指定毫秒位置；返回 0 = 成功，非 0 = 稳定状态码（err.Status）
 pub fn zkSeekMs(d: *Engine, ms: i64) c_int {
-    d.dec.seekMs(ms) catch |e| return @intFromEnum(err.statusOf(e));
+    d.dec.seekMs(ms) catch |e| return @backingInt(err.statusOf(e));
     return 0;
 }
 
@@ -506,7 +506,7 @@ fn endianOf(info: decoder.Info) std.builtin.Endian {
 pub fn fillErrBuf(buf: [*]u8, buf_size: c_int, e: anyerror) void {
     if (buf_size <= 0) return;
     const size: usize = @intCast(buf_size);
-    const status: c_int = @intFromEnum(err.statusOf(e));
+    const status: c_int = @backingInt(err.statusOf(e));
     const msg = err.messageOf(e);
 
     if (size >= errbuf_status_size + 1) {
@@ -659,6 +659,47 @@ test "zk: read 输出 float32 交错" {
     try testing.expectEqual(@as(isize, 0), zkRead(eng, &out, 8, &ch));
 }
 
+test "zk: MLP 24-bit 原生 s24 经 convert 归一化（bits_per_sample=24 契约）" {
+    // 解码器输出打包 s24（3 字节/样本，小端），引擎按 info.bits_per_sample=24
+    // 取 frame_bytes 并走 pcm/convert 的 24-bit 分支（/2^23）。逐样本对照
+    // 独立参考 ref24_stereo.s24（ffmpeg -f s24le），验证整条契约无 16-bit 夹断。
+    const mlp24 = @embedFile("fmt/mlp/samples/m24_stereo.mlp");
+    const ref24 = @embedFile("fmt/mlp/samples/ref24_stereo.s24");
+
+    var info: ZkInfo = undefined;
+    var errbuf: [64]u8 = undefined;
+    const eng = zkOpenMem(mlp24.ptr, mlp24.len, &info, &errbuf, errbuf.len) orelse
+        return error.TestUnexpectedResult;
+    defer zkClose(eng);
+    try testing.expectEqual(@as(c_int, 48000), info.sample_rate);
+    try testing.expectEqual(@as(c_int, 2), info.channels);
+    try testing.expectEqual(@as(c_int, 24), info.bits_per_sample);
+
+    var out: [2048]f32 = undefined;
+    var pos: usize = 0;
+    var ch: c_int = 0;
+    while (true) {
+        const n = zkRead(eng, &out, 1024, &ch);
+        try testing.expect(n >= 0);
+        if (n == 0) break;
+        try testing.expectEqual(@as(c_int, 2), ch);
+        const samples: usize = @as(usize, @intCast(n)) * 2;
+        for (0..samples) |i| {
+            const off = (pos + i) * 3;
+            var v: u32 = @as(u32, ref24[off]) |
+                (@as(u32, ref24[off + 1]) << 8) |
+                (@as(u32, ref24[off + 2]) << 16);
+            if (v & 0x800000 != 0) v |= 0xFF00_0000;
+            const sv: i32 = @bitCast(v);
+            const expect = @as(f32, @floatFromInt(sv)) * (1.0 / 8388608.0);
+            try testing.expectEqual(expect, out[i]);
+        }
+        pos += samples;
+    }
+    try testing.expectEqual(ref24.len / (2 * 3), pos / 2); // 全部帧，无重复/截断
+    try testing.expectEqual(@as(isize, 0), zkRead(eng, &out, 1024, &ch)); // EOF 粘滞
+}
+
 test "zk: openCallback（宿主回调流）read/seek 与文件路径一致" {
     var tmp = testing.tmpDir(.{});
     defer tmp.cleanup();
@@ -763,7 +804,7 @@ test "zk: 不存在的文件 → null + 状态码 open_failed(2)" {
     var info: ZkInfo = undefined;
     try testing.expect(zkOpen("/nonexistent/definitely-missing.wav", &info, &errbuf, errbuf.len) == null);
     const status = std.mem.readInt(c_int, @ptrCast(errbuf[0..4]), .little);
-    try testing.expectEqual(@as(c_int, @intFromEnum(err.Status.open_failed)), status);
+    try testing.expectEqual(@as(c_int, @backingInt(err.Status.open_failed)), status);
 }
 
 test "zk: 非 WAV 文件 → null + 状态码 unsupported(1)" {
@@ -782,7 +823,7 @@ test "zk: 非 WAV 文件 → null + 状态码 unsupported(1)" {
     var info: ZkInfo = undefined;
     try testing.expect(zkOpen(full.ptr, &info, &errbuf, errbuf.len) == null);
     const status = std.mem.readInt(c_int, @ptrCast(errbuf[0..4]), .little);
-    try testing.expectEqual(@as(c_int, @intFromEnum(err.Status.unsupported_format)), status);
+    try testing.expectEqual(@as(c_int, @backingInt(err.Status.unsupported_format)), status);
 }
 
 test "zk: errbuf 尺寸边界（0 / 2 / 4 / 5 字节）" {
@@ -796,7 +837,7 @@ test "zk: errbuf 尺寸边界（0 / 2 / 4 / 5 字节）" {
 
     var b4: [4]u8 = undefined;
     _ = zkOpen("/nonexistent/x.wav", &info, &b4, 4);
-    try testing.expectEqual(@as(c_int, @intFromEnum(err.Status.open_failed)), std.mem.readInt(c_int, @ptrCast(b4[0..4]), .little));
+    try testing.expectEqual(@as(c_int, @backingInt(err.Status.open_failed)), std.mem.readInt(c_int, @ptrCast(b4[0..4]), .little));
 
     var b5: [5]u8 = undefined;
     _ = zkOpen("/nonexistent/x.wav", &info, &b5, 5);
