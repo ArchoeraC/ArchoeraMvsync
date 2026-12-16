@@ -19,6 +19,7 @@ import 'package:archoera_mvsync/services/playback/playback_state.dart';
 import 'package:archoera_mvsync/stores/app_prefs.dart';
 import 'package:archoera_mvsync/stores/lyrics_provider.dart';
 import 'package:archoera_mvsync/widgets/player/player_cover.dart';
+import 'package:archoera_mvsync/widgets/player/player_lyrics_block.dart';
 import 'package:archoera_mvsync/widgets/player/player_shared_elements.dart';
 
 class _StubPrefs extends AppPrefsNotifier {
@@ -41,6 +42,7 @@ PlayerLayoutContext _ctx({
   required AnimationController pulse,
   required bool showLyrics,
   required bool hasLyrics,
+  Size size = const Size(1200, 720),
 }) => PlayerLayoutContext(
   current: null,
   coverKey: 'local:test',
@@ -57,8 +59,8 @@ PlayerLayoutContext _ctx({
   slideNext: true,
   coverPulse: pulse,
   beatStrength: 1,
-  pageWidth: 1200,
-  pageHeight: 720,
+  pageWidth: size.width,
+  pageHeight: size.height,
   fullscreenCoverWidth: 0,
   chromeOpacity: 1,
   buffering: false,
@@ -76,9 +78,10 @@ Future<void> _pump(
   required double ratio,
   required bool showLyrics,
   required bool hasLyrics,
+  Size size = const Size(1200, 720),
 }) async {
   tester.view.devicePixelRatio = 1;
-  tester.view.physicalSize = const Size(1200, 720);
+  tester.view.physicalSize = size;
   addTearDown(tester.view.resetDevicePixelRatio);
   addTearDown(tester.view.resetPhysicalSize);
   final pulse = AnimationController(
@@ -98,8 +101,8 @@ Future<void> _pump(
         supportedLocales: AppLocalizations.supportedLocales,
         home: Scaffold(
           body: SizedBox(
-            width: 1200,
-            height: 720,
+            width: size.width,
+            height: size.height,
             child: Builder(
               builder: (context) => const SplitPlayerLayout().buildBody(
                 context,
@@ -108,6 +111,7 @@ Future<void> _pump(
                   pulse: pulse,
                   showLyrics: showLyrics,
                   hasLyrics: hasLyrics,
+                  size: size,
                 ),
               ),
             ),
@@ -135,5 +139,36 @@ void main() {
     final cover = tester.getRect(find.byType(PlayerCoverBlock));
     // 左栏宽度 = 1200 * 0.6，封面在栏内居中。
     expect(cover.center.dx, closeTo(360, 1));
+  });
+
+  testWidgets('竖向页面：封面在上居中，无歌词时整体居中', (tester) async {
+    await _pump(
+      tester,
+      ratio: 0.45,
+      showLyrics: false,
+      hasLyrics: false,
+      size: const Size(640, 960),
+    );
+    expect(tester.takeException(), isNull);
+    final cover = tester.getRect(find.byType(PlayerCoverBlock));
+    expect(cover.center.dx, closeTo(320, 1));
+    expect(cover.center.dy, closeTo(480, 2));
+  });
+
+  testWidgets('竖向页面：有歌词时封面在上、歌词在下', (tester) async {
+    await _pump(
+      tester,
+      ratio: 0.45,
+      showLyrics: true,
+      hasLyrics: true,
+      size: const Size(640, 960),
+    );
+    expect(tester.takeException(), isNull);
+    final cover = tester.getRect(find.byType(PlayerCoverBlock));
+    final lyrics = tester.getRect(find.byType(PlayerLyricsBlock));
+    expect(cover.center.dx, closeTo(320, 1));
+    expect(cover.center.dy, lessThan(480));
+    expect(lyrics.top, greaterThanOrEqualTo(cover.bottom));
+    expect(lyrics.bottom, closeTo(960, 1));
   });
 }

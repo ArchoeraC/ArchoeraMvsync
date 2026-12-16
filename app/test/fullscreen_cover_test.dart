@@ -11,13 +11,13 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:archoera_mvsync/widgets/player/player_cover.dart';
 
-Widget _wrap(String? cover) => MaterialApp(
+Widget _wrap(String? cover, {bool vertical = false}) => MaterialApp(
   home: Scaffold(
     body: Center(
       child: SizedBox(
         width: 240,
         height: 320,
-        child: PlayerFullscreenCover(cover: cover),
+        child: PlayerFullscreenCover(cover: cover, vertical: vertical),
       ),
     ),
   ),
@@ -32,6 +32,16 @@ void main() {
       const Size(240, 320),
     );
     // 遮罩保持 ShaderMask（dstIn）：dstOut 免离屏方案在真机会擦穿背景，已回退。
+    expect(find.byType(ShaderMask), findsOneWidget);
+  });
+
+  testWidgets('竖向布局同样铺满面板并挂载纵向渐隐遮罩', (tester) async {
+    await tester.pumpWidget(_wrap(null, vertical: true));
+    expect(tester.takeException(), isNull);
+    expect(
+      tester.getSize(find.byType(PlayerFullscreenCover)),
+      const Size(240, 320),
+    );
     expect(find.byType(ShaderMask), findsOneWidget);
   });
 }

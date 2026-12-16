@@ -20,6 +20,7 @@
 library;
 
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -83,6 +84,7 @@ class VutronPlayerLayout extends PlayerLayout {
         Positioned.fill(
           child: LayoutBuilder(
             builder: (context, box) {
+              if (c.isVertical) return _buildVerticalBody(context, c, box);
               final maxByWidth = (box.maxWidth * coverWidthFraction).clamp(
                 180.0,
                 460.0,
@@ -159,6 +161,105 @@ class VutronPlayerLayout extends PlayerLayout {
       ],
     );
   }
+
+  /// 竖向经典布局：封面/信息在上，歌词居中，进度/控制/音量固定底部。
+  ///
+  /// 左栏内容保持左对齐（标题/副标题约束到封面宽度内），歌词槽仍由
+  /// [PlayerLyricsSlot] 管理滑入滑出；无歌词且开启自动居中时，封面与
+  /// 信息整体在歌词区域垂直居中，控制区不跟着跳动。
+  Widget _buildVerticalBody(
+    BuildContext context,
+    PlayerLayoutContext c,
+    BoxConstraints box,
+  ) {
+    final maxByWidth = (box.maxWidth * 0.62).clamp(140.0, 380.0);
+    final maxByHeight = (box.maxHeight * 0.30).clamp(140.0, 380.0);
+    final coverSize = math.min(maxByWidth, maxByHeight);
+    final transportWidth = math.min(box.maxWidth, math.max(coverSize, 360.0));
+    final showLyrics = c.showLyrics && c.hasLyrics;
+    final centered = !showLyrics && c.autoCenterCover;
+    final topColumn = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        _VutronCover(size: coverSize, ctx: c),
+        const SizedBox(height: 22),
+        ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: coverSize),
+          child: PlayerSharedElementBoundary(
+            kind: PlayerSharedElement.info,
+            boundaryKey: c.sharedKeys[PlayerSharedElement.info],
+            child: _VutronInfo(ctx: c),
+          ),
+        ),
+      ],
+    );
+    return RepaintBoundary(
+      child: Column(
+        children: [
+          Expanded(
+            child: LayoutBuilder(
+              builder: (context, area) {
+                // 封面 → 信息约 22 gap + 44 文本高度；留 64 给信息块，
+                // 避免标题/副标题换字体高度不同时与歌词重叠。
+                final lyricsTop = math.min(
+                  coverSize + 22 + 64,
+                  math.max(0.0, area.maxHeight * 0.70),
+                );
+                return Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    Positioned.fill(
+                      child: AnimatedAlign(
+                        alignment: centered
+                            ? Alignment.center
+                            : Alignment.topCenter,
+                        duration: animDuration(
+                          context,
+                          const Duration(milliseconds: 600),
+                        ),
+                        curve: kPlayerLayoutTransitionCurve,
+                        child: topColumn,
+                      ),
+                    ),
+                    Positioned(
+                      left: 0,
+                      right: 0,
+                      top: lyricsTop,
+                      bottom: 0,
+                      child: PlayerLyricsSlot(
+                        visible: c.showLyrics,
+                        enabled: c.contentMounted && c.hasLyrics,
+                        builder: (_) => PlayerSharedElementBoundary(
+                          kind: PlayerSharedElement.lyrics,
+                          boundaryKey: c.sharedKeys[PlayerSharedElement.lyrics],
+                          child: PlayerLyricsBlock(
+                            hasLyrics: c.hasLyrics,
+                            // 字号由 vutron 预设接管（720p=28px 起随高度缩放）。
+                            lyricScale: 1,
+                            presentation: PlayerLyricsPresentation.vutron,
+                            textAlign: lyricsAlign,
+                            fadeEdges: true,
+                            onSeek: c.onSeekLyric,
+                            dragMs: c.dragMs,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                );
+              },
+            ),
+          ),
+          const SizedBox(height: 12),
+          SizedBox(
+            width: transportWidth,
+            child: _VutronTransport(size: coverSize, ctx: c),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 /// vutron 布局底部的频谱层（叠加、不占布局）。
@@ -193,17 +294,76 @@ class _VutronLeftColumn extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _VutronCover(size: size, ctx: ctx),
+        const SizedBox(height: 22),
+        PlayerSharedElementBoundary(
+          kind: PlayerSharedElement.info,
+          boundaryKey: ctx.sharedKeys[PlayerSharedElement.info],
+          child: _VutronInfo(ctx: ctx),
+        ),
+        const SizedBox(height: 18),
+        _VutronTransport(size: size, ctx: ctx),
+      ],
+    );
+  }
+}
+
+/// 封面（圆角 12；投影用 BoxShadow，不复制图片做模糊）。
+class _VutronCover extends StatelessWidget {
+  const _VutronCover({required this.size, required this.ctx});
+
+  final double size;
+  final PlayerLayoutContext ctx;
+
+  @override
+  Widget build(BuildContext context) {
+    return PlayerSharedElementBoundary(
+      kind: PlayerSharedElement.cover,
+      boundaryKey: ctx.sharedKeys[PlayerSharedElement.cover],
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(12),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.35),
+              blurRadius: 28,
+              offset: const Offset(0, 12),
+            ),
+          ],
+        ),
+        child: CoverImage(
+          cover: ctx.current?.cover,
+          width: size,
+          height: size,
+          radius: 12,
+          iconSize: (size * 0.28).clamp(48.0, 120.0),
+        ),
+      ),
+    );
+  }
+}
+
+/// 标题 / 副标题（左对齐；配色对齐 `.top-part`：20/600/.88、14/.70）。
+class _VutronInfo extends StatelessWidget {
+  const _VutronInfo({required this.ctx});
+
+  final PlayerLayoutContext ctx;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     final title = ctx.hasContent
         ? (ctx.title.isEmpty ? ctx.l10n.playerBarUntitled : ctx.title)
         : ctx.l10n.playerPageNotPlaying;
     final subtitle = ctx.hasContent ? ctx.subtitle : '';
-    final info = Column(
+    return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // 标题 / 副标题（对齐 .top-part：20/600/.88、14/.70）。
         Text(
           title,
           maxLines: 1,
@@ -228,41 +388,23 @@ class _VutronLeftColumn extends StatelessWidget {
         ],
       ],
     );
+  }
+}
+
+/// 进度条 + 播放控制 + 音量（横向左栏与竖向布局共用的底部控制组）。
+class _VutronTransport extends StatelessWidget {
+  const _VutronTransport({required this.size, required this.ctx});
+
+  final double size;
+  final PlayerLayoutContext ctx;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // 封面（圆角 12；投影用 BoxShadow，不复制图片做模糊）。
-        PlayerSharedElementBoundary(
-          kind: PlayerSharedElement.cover,
-          boundaryKey: ctx.sharedKeys[PlayerSharedElement.cover],
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(12),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.35),
-                  blurRadius: 28,
-                  offset: const Offset(0, 12),
-                ),
-              ],
-            ),
-            child: CoverImage(
-              cover: ctx.current?.cover,
-              width: size,
-              height: size,
-              radius: 12,
-              iconSize: (size * 0.28).clamp(48.0, 120.0),
-            ),
-          ),
-        ),
-        const SizedBox(height: 22),
-        PlayerSharedElementBoundary(
-          kind: PlayerSharedElement.info,
-          boundaryKey: ctx.sharedKeys[PlayerSharedElement.info],
-          child: info,
-        ),
-        const SizedBox(height: 18),
         // 进度条（细轨道 / 时间 15px，对齐 .progress-bar）。
         PlaybackProgressSlider(
           showTimes: true,

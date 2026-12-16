@@ -12,6 +12,30 @@ extension _PlayerBarSections on _PlayerBarState {
     required bool imageMode,
     required String progressStyle,
   }) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        // 窄窗 / 竖向受限窗口：先收起迷你歌词/频谱并收窄时间槽，避免右侧
+        // 区块在左右等分的 Expanded 里溢出；播放/切歌保持完整。
+        return _buildBarContentWithWidth(
+          context: context,
+          theme: theme,
+          data: data,
+          imageMode: imageMode,
+          progressStyle: progressStyle,
+          compact: constraints.maxWidth < 760,
+        );
+      },
+    );
+  }
+
+  Widget _buildBarContentWithWidth({
+    required BuildContext context,
+    required ThemeData theme,
+    required _PlayerBarData data,
+    required bool imageMode,
+    required String progressStyle,
+    required bool compact,
+  }) {
     final mainRow = SizedBox(
       height: kPlayerBarMainRowHeight,
       child: Padding(
@@ -20,7 +44,12 @@ extension _PlayerBarSections on _PlayerBarState {
           children: [
             _buildLeftSection(context: context, theme: theme, data: data),
             _buildCenterControls(context: context, data: data),
-            _buildRightSection(context: context, theme: theme, data: data),
+            _buildRightSection(
+              context: context,
+              theme: theme,
+              data: data,
+              compact: compact,
+            ),
           ],
         ),
       ),
@@ -186,6 +215,7 @@ extension _PlayerBarSections on _PlayerBarState {
     required BuildContext context,
     required ThemeData theme,
     required _PlayerBarData data,
+    required bool compact,
   }) {
     final l10n = context.l10n;
     return Expanded(
@@ -195,7 +225,7 @@ extension _PlayerBarSections on _PlayerBarState {
           mainAxisSize: MainAxisSize.min,
           children: [
             SizedBox(
-              width: 150,
+              width: compact ? 84 : 150,
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 crossAxisAlignment: CrossAxisAlignment.end,
@@ -221,15 +251,16 @@ extension _PlayerBarSections on _PlayerBarState {
                   ),
                   // 迷你歌词/频谱逐帧刷新：独立重绘层。两者都不可用时收起为
                   // 零高度，让上方「时间」在播放条内垂直居中（AnimatedSize 过渡）。
-                  AnimatedSize(
-                    duration: animDuration(
-                      context,
-                      const Duration(milliseconds: 300),
+                  if (!compact)
+                    AnimatedSize(
+                      duration: animDuration(
+                        context,
+                        const Duration(milliseconds: 300),
+                      ),
+                      curve: Curves.easeOutCubic,
+                      alignment: Alignment.topCenter,
+                      child: const _BarInfoSlot(),
                     ),
-                    curve: Curves.easeOutCubic,
-                    alignment: Alignment.topCenter,
-                    child: const _BarInfoSlot(),
-                  ),
                 ],
               ),
             ),

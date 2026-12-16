@@ -10,6 +10,7 @@
 /// - 动画结束后旧布局卸载，新布局元素落在自身位置。
 library;
 
+import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -181,5 +182,53 @@ void main() {
     expect(live.right, closeTo(nearEnd.right, 2));
     expect(live.bottom, closeTo(nearEnd.bottom, 2));
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('竖向窗口：播放页切为单列竖向布局且不溢出', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(640, 960));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final container = _container();
+    addTearDown(container.dispose);
+    await _pumpPage(tester, container);
+    expect(tester.takeException(), isNull);
+    final cover = tester.getRect(find.byType(PlayerCoverBlock));
+    expect(cover.center.dx, closeTo(320, 1));
+    // 顶栏布局切换按钮在竖向窗口下仍可打开。
+    expect(find.byIcon(EtaIcons.columnsOutline), findsOneWidget);
+    // 窄窗底栏悬停展开音量滑条也不能把右侧组挤溢出。
+    final volume = find.byIcon(EtaIcons.volume);
+    expect(volume, findsOneWidget);
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: tester.getCenter(volume));
+    await mouse.moveTo(tester.getCenter(volume));
+    await tester.pump(const Duration(milliseconds: 900));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(tester.takeException(), isNull);
+    await mouse.removePointer();
+    await tester.pump(const Duration(seconds: 6));
+    await tester.pump(const Duration(milliseconds: 500));
+  });
+
+  testWidgets('竖向窗口下三套布局切换共享元素仍正常', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(640, 960));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final container = _container();
+    addTearDown(container.dispose);
+    await _pumpPage(tester, container);
+
+    await _selectLayout(tester, 'Fullscreen cover');
+    // 先让弹出菜单收起并触发选中回调，再推进布局切换过渡到结束。
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 900));
+    expect(tester.takeException(), isNull);
+    expect(find.byType(PlayerFullscreenCover), findsOneWidget);
+
+    await _selectLayout(tester, 'Vutron classic');
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 900));
+    expect(tester.takeException(), isNull);
+    // 经典布局使用自己的封面块，不应再出现默认布局的 PlayerCoverBlock。
+    expect(find.byType(PlayerCoverBlock), findsNothing);
+    expect(find.byType(PlayerFullscreenCover), findsNothing);
   });
 }
