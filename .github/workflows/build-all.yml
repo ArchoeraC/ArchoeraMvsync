@@ -589,6 +589,13 @@ jobs:
       - uses: dtolnay/rust-toolchain@686976e191b89faba57d3206551f0f330d8cb249 # stable
         with:
           toolchain: stable
+          # 预装 rust-src：依赖树里的 dtolnay crate（quote/syn/proc-macro2 等）
+          # 发布了带 `components = ["rust-src"]` 的 rust-toolchain.toml，其
+          # build.rs 若调用 rustc（rustup 代理）就会触发 rust-src 安装；cargo
+          # 并行编译多个此类 crate 时会并发安装同一组件，在 macOS x86_64 上
+          # 撞出 `failed to install component: 'rust-src', detected conflict`。
+          # 提前装好即可让代理直接命中已装组件，避免构建期竞态下载。
+          components: rust-src
       - name: Add macOS Rust targets
         if: matrix.os == 'macos'
         # 每次构建只产单架构；vault 按 matrix.rid 选一个 target，archoerashell

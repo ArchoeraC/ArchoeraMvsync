@@ -62,6 +62,15 @@ esac
 # 14.0（与 C 侧一致），cargo（tempo/downloader/transcoder）全部生效。
 export MACOSX_DEPLOYMENT_TARGET=14.0
 
+# 预装 rust-src（幂等兜底）：依赖树里的 dtolnay crate（quote/syn/proc-macro2 等）
+# 带 `components = ["rust-src"]` 的 rust-toolchain.toml，其 build.rs 调用 rustc
+# 代理时会在 cargo 并行编译期间并发触发 rust-src 安装，撞出
+# `detected conflict: 'lib/rustlib/src/rust/library/.cargo/config.toml'`。
+# 提前装好可避免构建期竞态；失败不拦截（无 rustup 时沿用系统工具链）。
+if command -v rustup >/dev/null 2>&1; then
+  rustup component add rust-src >/dev/null 2>&1 || true
+fi
+
 # Homebrew 前缀随架构变化：Apple Silicon 在 /opt/homebrew，Intel 在 /usr/local。
 # opus 的 pkg-config 路径用于 FFmpeg --enable-libopus（本地构建时 CI 已预置最小
 # FFmpeg 时也保留）。
