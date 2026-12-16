@@ -35,38 +35,71 @@ class SettingTile extends StatelessWidget {
     final subFg = enabled
         ? scheme.onSurfaceVariant.withValues(alpha: 0.75)
         : scheme.onSurfaceVariant.withValues(alpha: 0.35);
-    final Widget tile = Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-      child: Row(
-        children: [
-          SettingIconBadge(icon: icon, color: fg),
-          const SizedBox(width: 12),
-          Expanded(
+    final textBlock = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          title,
+          style: TextStyle(
+            fontSize: 13.5,
+            fontWeight: FontWeight.w600,
+            color: textFg,
+          ),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          subtitle,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(fontSize: 11.5, color: subFg),
+        ),
+      ],
+    );
+    final Widget tile = LayoutBuilder(
+      builder: (context, constraints) {
+        // 手机竖屏 / 窄内容：滑块、分段、下拉等宽控件换行到标题下方；
+        // 开关 / 图标按钮 / 短按钮仍留在行尾，避免无谓拉高行高。
+        final narrow = constraints.maxWidth < 420;
+        final trailingInline =
+            trailing is Switch ||
+            trailing is IconButton ||
+            trailing is SettingCopyButton ||
+            trailing is SButton ||
+            trailing is TextButton ||
+            (trailing is SizedBox && (trailing as SizedBox).child == null);
+        final stacked = narrow && !trailingInline;
+        if (stacked) {
+          return Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text(
-                  title,
-                  style: TextStyle(
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.w600,
-                    color: textFg,
-                  ),
+                Row(
+                  children: [
+                    SettingIconBadge(icon: icon, color: fg),
+                    const SizedBox(width: 12),
+                    Expanded(child: textBlock),
+                  ],
                 ),
-                const SizedBox(height: 2),
-                Text(
-                  subtitle,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 11.5, color: subFg),
-                ),
+                const SizedBox(height: 8),
+                trailing,
               ],
             ),
+          );
+        }
+        return Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          child: Row(
+            children: [
+              SettingIconBadge(icon: icon, color: fg),
+              const SizedBox(width: 12),
+              Expanded(child: textBlock),
+              const SizedBox(width: 12),
+              trailing,
+            ],
           ),
-          const SizedBox(width: 12),
-          trailing,
-        ],
-      ),
+        );
+      },
     );
     return SettingsAnchor(
       label: title,
@@ -217,14 +250,25 @@ class SettingSliderTile extends StatelessWidget {
         child: slider,
       );
     }
-    return SettingTile(
-      icon: icon,
-      title: title,
-      subtitle: subtitle,
-      trailing: Opacity(
-        opacity: enabled ? 1 : 0.45,
-        child: SizedBox(width: width, child: slider),
-      ),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        // 窄宽下 SettingTile 会把滑块折到下一行，此时让滑块撑满卡片内宽
+        // （卡片宽度减左右 14 内边距），避免固定 140 宽在手机上太短。
+        final sliderWidth = constraints.maxWidth < 420
+            ? (constraints.maxWidth - 28)
+                  .clamp(120.0, double.infinity)
+                  .toDouble()
+            : width;
+        return SettingTile(
+          icon: icon,
+          title: title,
+          subtitle: subtitle,
+          trailing: Opacity(
+            opacity: enabled ? 1 : 0.45,
+            child: SizedBox(width: sliderWidth, child: slider),
+          ),
+        );
+      },
     );
   }
 }

@@ -66,7 +66,8 @@ class QueuePanel extends ConsumerWidget {
     final overlaySize =
         (Overlay.of(context).context.findRenderObject() as RenderBox?)?.size ??
         MediaQuery.sizeOf(context);
-    const width = 400.0;
+    // 窄宽/竖屏：面板宽度收敛到窗口内（两侧各留 12px 边距）。
+    final width = (overlaySize.width - 24).clamp(240.0, 400.0).toDouble();
     const gap = 8.0; // popup：面板底边到触发按钮顶边的间距
     const margin = 12.0;
 
@@ -78,7 +79,13 @@ class QueuePanel extends ConsumerWidget {
         : a == null
         ? overlaySize.width - width - margin
         : (a.right - width)
-              .clamp(margin, overlaySize.width - width - margin)
+              .clamp(
+                margin,
+                (overlaySize.width - width - margin).clamp(
+                  margin,
+                  double.infinity,
+                ),
+              )
               .toDouble();
     // slide：全高留上下边距；popup：从按钮顶部向上展开
     final bottom = slide
@@ -86,7 +93,10 @@ class QueuePanel extends ConsumerWidget {
         : a == null
         ? 96.0
         : (overlaySize.height - a.top + gap)
-              .clamp(margin, overlaySize.height - width)
+              .clamp(
+                margin,
+                (overlaySize.height - width).clamp(margin, double.infinity),
+              )
               .toDouble();
     final maxHeight = (overlaySize.height - margin - bottom)
         .clamp(240.0, 560.0)

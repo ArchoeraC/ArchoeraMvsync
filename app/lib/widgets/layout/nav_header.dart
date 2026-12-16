@@ -34,6 +34,7 @@ import '../player/s_controls.dart';
 import '../common/anim.dart';
 import '../common/glass_blur.dart';
 import '../common/toast.dart';
+import 'adaptive_layout.dart';
 import 'window_controls.dart';
 
 import 'package:archoera_mvsync/eta/icon/eta_icons.dart';
@@ -121,75 +122,93 @@ class _NavHeaderState extends ConsumerState<NavHeader>
         borderless &&
         ref.watch(appPrefsProvider.select((p) => p.autoHideWindowControls));
     final controlsHidden = autoHideControls && !_windowControlsShown;
-    final row = Row(
-      children: [
-        // 返回（pop 栈内页面优先，否则回主页；恒可点，不随
-        // go_router 分支历史禁用）
-        IconButton(
-          tooltip: l10n.commonBack,
-          onPressed: () => _handleBack(context),
-          icon: const Icon(EtaIcons.leftSmall, size: 22),
+    final searchField = KeyedSubtree(
+      key: _searchFieldKey,
+      child: TapRegion(
+        groupId: _searchTapGroup,
+        onTapOutside: (_) => _searchFocus.unfocus(),
+        child: _NavHeaderSearchField(
+          layerLink: _searchLayerLink,
+          widthAnimation: _widthCtrl,
+          collapsedWidth: _searchCollapsedWidth,
+          expandedWidth: _searchExpandedWidth,
+          searchFocus: _searchFocus,
+          searchCtrl: _searchCtrl,
+          hintText: l10n.navHeaderSearchHint,
+          onChanged: _onSearchChanged,
+          onSubmitted: _submitSearch,
+          onTapOutside: (_) {},
         ),
-        const SizedBox(width: 8),
-        TapRegion(
-          groupId: _searchTapGroup,
-          onTapOutside: (_) => _searchFocus.unfocus(),
-          child: _NavHeaderSearchField(
-            layerLink: _searchLayerLink,
-            widthAnimation: _widthCtrl,
-            collapsedWidth: _searchCollapsedWidth,
-            expandedWidth: _searchExpandedWidth,
-            searchFocus: _searchFocus,
-            searchCtrl: _searchCtrl,
-            hintText: l10n.navHeaderSearchHint,
-            onChanged: _onSearchChanged,
-            onSubmitted: _submitSearch,
-            onTapOutside: (_) {},
-          ),
-        ),
-        const Spacer(),
-        // 天气 + 账号头像 + 菜单：自动隐藏窗口按钮时**整组**右移，填补按钮
-        // 让出的空间（按钮仍保留占位，只做透明度/平移，不触发重新布局）。
-        _NavHeaderRightCluster(
-          shift: controlsHidden ? _windowControlsSlotWidth : 0,
-        ),
-        if (borderless)
-          _NavHeaderWindowControlsSlot(
-            controlsHidden: controlsHidden,
-            autoHideControls: autoHideControls,
-            onShow: _showWindowControls,
-            onHide: _scheduleHideWindowControls,
-          ),
-      ],
+      ),
     );
-    return SizedBox(
-      height: 64,
-      child: Stack(
-        children: [
-          Positioned.fill(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              child: borderless ? WindowDragArea(child: row) : row,
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final compact = isNarrowContentWidth(constraints.maxWidth);
+        final phone = isPhoneWidth(constraints.maxWidth);
+        final row = Row(
+          children: [
+            // 返回（pop 栈内页面优先，否则回主页；恒可点，不随
+            // go_router 分支历史禁用）
+            IconButton(
+              tooltip: l10n.commonBack,
+              onPressed: () => _handleBack(context),
+              icon: const Icon(EtaIcons.leftSmall, size: 22),
             ),
-          ),
-          // 右上角热区：覆盖顶栏顶部窄边（含手势条）。悬停或向下拖动
-          // 都可唤出按钮；手势唤出后会额外保留一段时间供点击。
-          if (autoHideControls)
-            Positioned(
-              top: 0,
-              right: 0,
-              width: _windowControlsTriggerWidth,
-              height: _windowControlsTriggerHeight,
-              child: _NavHeaderWindowControlsTrigger(
+            if (compact) ...[
+              const SizedBox(width: 4),
+              // 窄宽：搜索框吃掉剩余宽度，避免固定宽与右侧工具组互相挤压。
+              Expanded(child: searchField),
+              const SizedBox(width: 4),
+            ] else ...[
+              const SizedBox(width: 8),
+              searchField,
+              const Spacer(),
+            ],
+            // 天气 + 账号头像 + 菜单：自动隐藏窗口按钮时**整组**右移，填补按钮
+            // 让出的空间（按钮仍保留占位，只做透明度/平移，不触发重新布局）。
+            _NavHeaderRightCluster(
+              shift: controlsHidden ? _windowControlsSlotWidth : 0,
+              compact: compact,
+            ),
+            if (borderless)
+              _NavHeaderWindowControlsSlot(
                 controlsHidden: controlsHidden,
+                autoHideControls: autoHideControls,
                 onShow: _showWindowControls,
                 onHide: _scheduleHideWindowControls,
-                onDragUpdate: _onWindowControlsDragUpdate,
-                onDragEnd: _onWindowControlsDragEnd,
               ),
-            ),
-        ],
-      ),
+          ],
+        );
+        return SizedBox(
+          height: phone ? 56 : 64,
+          child: Stack(
+            children: [
+              Positioned.fill(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  child: borderless ? WindowDragArea(child: row) : row,
+                ),
+              ),
+              // 右上角热区：覆盖顶栏顶部窄边（含手势条）。悬停或向下拖动
+              // 都可唤出按钮；手势唤出后会额外保留一段时间供点击。
+              if (autoHideControls)
+                Positioned(
+                  top: 0,
+                  right: 0,
+                  width: _windowControlsTriggerWidth,
+                  height: _windowControlsTriggerHeight,
+                  child: _NavHeaderWindowControlsTrigger(
+                    controlsHidden: controlsHidden,
+                    onShow: _showWindowControls,
+                    onHide: _scheduleHideWindowControls,
+                    onDragUpdate: _onWindowControlsDragUpdate,
+                    onDragEnd: _onWindowControlsDragEnd,
+                  ),
+                ),
+            ],
+          ),
+        );
+      },
     );
   }
 }

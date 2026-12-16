@@ -21,6 +21,7 @@ import '../widgets/dialogs/track_list_dialog.dart';
 import '../widgets/home/action_card.dart';
 import '../widgets/home/spotlight_card.dart';
 import '../widgets/home/section_title.dart';
+import '../widgets/layout/adaptive_layout.dart';
 
 import 'package:archoera_mvsync/eta/icon/eta_icons.dart';
 

@@ -183,57 +183,69 @@ class _SearchPageHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final l10n = context.l10n;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(24, 20, 24, 0),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final width = constraints.maxWidth;
+        final narrow = isNarrowContentWidth(width);
+        final pad = narrow ? kCompactPagePadding : kRegularPagePadding;
+        return Padding(
+          padding: EdgeInsets.fromLTRB(
+            pad,
+            pageHeaderTopPadding(width),
+            pad,
+            0,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Expanded(
-                child: Text(
-                  query.isEmpty ? l10n.commonSearch : query,
-                  style: TextStyle(
-                    fontSize: 26,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 0.5,
-                    color: theme.colorScheme.onSurface,
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  Expanded(
+                    child: Text(
+                      query.isEmpty ? l10n.commonSearch : query,
+                      style: TextStyle(
+                        fontSize: pageTitleFontSize(width),
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 0.5,
+                        color: theme.colorScheme.onSurface,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-              const SizedBox(width: 16),
-              SDropdown<String>(
-                options: [
-                  for (final p in platforms)
-                    SDropdownOption(p.source, p.label(l10n)),
-                  SDropdownOption('all', l10n.platformAll),
+                  SizedBox(width: isPhoneWidth(width) ? 12 : 16),
+                  SDropdown<String>(
+                    options: [
+                      for (final p in platforms)
+                        SDropdownOption(p.source, p.label(l10n)),
+                      SDropdownOption('all', l10n.platformAll),
+                    ],
+                    selected: platform,
+                    onChanged: onPlatformChanged,
+                  ),
                 ],
-                selected: platform,
-                onChanged: onPlatformChanged,
               ),
+              if (showTabs) ...[
+                const SizedBox(height: 12),
+                TabBar(
+                  controller: tabs,
+                  // TabAlignment.start 仅对可滚动 TabBar 有效：必须 isScrollable，
+                  // 否则指示条偏移与标签不一致。
+                  isScrollable: true,
+                  tabAlignment: TabAlignment.start,
+                  tabs: [
+                    Tab(text: l10n.commonSongs),
+                    Tab(text: l10n.commonAlbums),
+                    Tab(text: l10n.commonArtists),
+                    Tab(text: l10n.commonPlaylists),
+                  ],
+                ),
+              ],
             ],
           ),
-          if (showTabs) ...[
-            const SizedBox(height: 12),
-            TabBar(
-              controller: tabs,
-              // TabAlignment.start 仅对可滚动 TabBar 有效：必须 isScrollable，
-              // 否则指示条偏移与标签不一致。
-              isScrollable: true,
-              tabAlignment: TabAlignment.start,
-              tabs: [
-                Tab(text: l10n.commonSongs),
-                Tab(text: l10n.commonAlbums),
-                Tab(text: l10n.commonArtists),
-                Tab(text: l10n.commonPlaylists),
-              ],
-            ),
-          ],
-        ],
-      ),
+        );
+      },
     );
   }
 }

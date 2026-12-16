@@ -16,13 +16,17 @@ extension _PlayerBarSections on _PlayerBarState {
       builder: (context, constraints) {
         // 窄窗 / 竖向受限窗口：先收起迷你歌词/频谱并收窄时间槽，避免右侧
         // 区块在左右等分的 Expanded 里溢出；播放/切歌保持完整。
+        // 极窄（手机竖屏）再进一步收敛为单行迷你播放器：仅保留封面/曲目信息、
+        // 播放/暂停、下一首与播放列表。
+        final width = constraints.maxWidth;
         return _buildBarContentWithWidth(
           context: context,
           theme: theme,
           data: data,
           imageMode: imageMode,
           progressStyle: progressStyle,
-          compact: constraints.maxWidth < 760,
+          compact: width < 760,
+          narrow: width < 560,
         );
       },
     );
@@ -35,23 +39,26 @@ extension _PlayerBarSections on _PlayerBarState {
     required bool imageMode,
     required String progressStyle,
     required bool compact,
+    required bool narrow,
   }) {
     final mainRow = SizedBox(
       height: kPlayerBarMainRowHeight,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 12),
-        child: Row(
-          children: [
-            _buildLeftSection(context: context, theme: theme, data: data),
-            _buildCenterControls(context: context, data: data),
-            _buildRightSection(
-              context: context,
-              theme: theme,
-              data: data,
-              compact: compact,
-            ),
-          ],
-        ),
+        child: narrow
+            ? _buildNarrowRow(context: context, theme: theme, data: data)
+            : Row(
+                children: [
+                  _buildLeftSection(context: context, theme: theme, data: data),
+                  _buildCenterControls(context: context, data: data),
+                  _buildRightSection(
+                    context: context,
+                    theme: theme,
+                    data: data,
+                    compact: compact,
+                  ),
+                ],
+              ),
       ),
     );
 
@@ -102,62 +109,122 @@ extension _PlayerBarSections on _PlayerBarState {
     required ThemeData theme,
     required _PlayerBarData data,
   }) {
+    return Expanded(
+      child: _buildLeftContent(context: context, theme: theme, data: data),
+    );
+  }
+
+  /// 极窄播放条：左侧封面/曲目信息 + 播放/下一首/队列。
+  Widget _buildNarrowRow({
+    required BuildContext context,
+    required ThemeData theme,
+    required _PlayerBarData data,
+  }) {
+    final l10n = context.l10n;
+    final prank = aprilFoolsActiveNotifier.value;
+    return Row(
+      children: [
+        Expanded(
+          child: _buildLeftContent(context: context, theme: theme, data: data),
+        ),
+        IconButton(
+          tooltip: data.buffering
+              ? l10n.commonLoading
+              : l10n.playerBarPlayPause,
+          onPressed: data.hasContent && !data.buffering
+              ? data.notifier.toggle
+              : null,
+          icon: data.buffering
+              ? const SizedBox(
+                  width: 16,
+                  height: 16,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : Icon(data.playing ? EtaIcons.pause : EtaIcons.play),
+        ),
+        IconButton(
+          tooltip: l10n.commonNext,
+          onPressed: data.hasQueue
+              ? (prank ? data.notifier.playPrevious : data.notifier.playNext)
+              : null,
+          icon: const Icon(EtaIcons.skipForward),
+        ),
+        Builder(
+          builder: (btnCtx) => IconButton(
+            tooltip: l10n.playerBarPlaylist,
+            onPressed: data.hasQueue
+                ? () => QueuePanel.show(
+                    context,
+                    style: QueuePanelStyle.popup,
+                    anchor: _anchorOf(btnCtx),
+                  )
+                : null,
+            icon: const Icon(EtaIcons.playlist),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildLeftContent({
+    required BuildContext context,
+    required ThemeData theme,
+    required _PlayerBarData data,
+  }) {
     final l10n = context.l10n;
     final showSource = ref.watch(
       appPrefsProvider.select((p) => p.showPlaybackSource),
     );
     final sourceLabel = _sourceLabel(context, data.track?.source);
-    return Expanded(
-      child: Row(
-        children: [
-          Tooltip(
-            message: l10n.playerBarOpenPlayer,
-            // 封面异步加载完成/悬停动效：独立重绘层
-            child: RepaintBoundary(
-              child: _BarCover(
-                cover: data.track?.cover,
-                onTap: data.hasContent ? openPlayerPage : null,
-              ),
+    return Row(
+      children: [
+        Tooltip(
+          message: l10n.playerBarOpenPlayer,
+          // 封面异步加载完成/悬停动效：独立重绘层
+          child: RepaintBoundary(
+            child: _BarCover(
+              cover: data.track?.cover,
+              onTap: data.hasContent ? openPlayerPage : null,
             ),
           ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Flexible(
-                      child: Text(
-                        data.title ?? l10n.playerBarUntitled,
-                        style: theme.textTheme.titleSmall,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Flexible(
+                    child: Text(
+                      data.title ?? l10n.playerBarUntitled,
+                      style: theme.textTheme.titleSmall,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                     ),
-                    if (showSource && sourceLabel != null) ...[
-                      const SizedBox(width: 6),
-                      _SourceBadge(label: sourceLabel),
-                    ],
+                  ),
+                  if (showSource && sourceLabel != null) ...[
+                    const SizedBox(width: 6),
+                    _SourceBadge(label: sourceLabel),
                   ],
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  data.hasContent
-                      ? (data.buffering
-                            ? l10n.playerBarBuffering
-                            : (data.subtitle ?? ''))
-                      : l10n.playerBarIdleHint,
-                  style: theme.textTheme.bodySmall,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ],
-            ),
+                ],
+              ),
+              const SizedBox(height: 2),
+              Text(
+                data.hasContent
+                    ? (data.buffering
+                          ? l10n.playerBarBuffering
+                          : (data.subtitle ?? ''))
+                    : l10n.playerBarIdleHint,
+                style: theme.textTheme.bodySmall,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ],
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 
@@ -300,6 +367,7 @@ extension _PlayerBarSections on _PlayerBarState {
     ShapeBorder? shape,
     Clip clipBehavior = Clip.none,
     bool safeAreaTop = true,
+    bool safeAreaBottom = true,
   }) {
     return _glass(
       imageMode,
@@ -309,7 +377,7 @@ extension _PlayerBarSections on _PlayerBarState {
         elevation: elevation,
         shape: shape,
         clipBehavior: clipBehavior,
-        child: SafeArea(top: safeAreaTop, child: bar),
+        child: SafeArea(top: safeAreaTop, bottom: safeAreaBottom, child: bar),
       ),
     );
   }
@@ -364,6 +432,7 @@ extension _PlayerBarSections on _PlayerBarState {
     required AppChromeColors chrome,
     required bool imageMode,
     required Widget bar,
+    bool safeAreaBottom = true,
   }) {
     // 停靠模式：内容层底部已让位（`PlayerBarDockInset`，高度即
     // `kDockedPlayerBarHeight`），条背后只有壳层的预烘焙模糊壁纸，
@@ -374,6 +443,7 @@ extension _PlayerBarSections on _PlayerBarState {
       bar: bar,
       bakedBlur: true,
       elevation: 8,
+      safeAreaBottom: safeAreaBottom,
     );
   }
 }

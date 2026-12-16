@@ -16,6 +16,7 @@ import '../../stores/providers.dart';
 import '../../stores/user_playlists.dart';
 import '../../l10n/l10n.dart';
 import '../common/glass_surface.dart';
+import '../layout/adaptive_layout.dart';
 import '../player/s_controls.dart';
 import '../list/song_list.dart';
 import '../list/cover_grid.dart';

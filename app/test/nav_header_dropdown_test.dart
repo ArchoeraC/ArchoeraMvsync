@@ -75,6 +75,60 @@ void main() {
     _expectAligned(tester, textField, panel);
   });
 
+  testWidgets('竖屏/紧凑顶栏：下拉面板宽度同步为搜索框实测宽度且不溢出', (tester) async {
+    tester.view.physicalSize = const Size(360, 720);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          appPrefsProvider.overrideWith(_NoSideEffectsPrefsNotifier.new),
+        ],
+        child: MaterialApp.router(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          routerConfig: GoRouter(
+            initialLocation: '/',
+            routes: [
+              GoRoute(
+                path: '/',
+                builder: (_, _) => const Scaffold(
+                  body: Column(
+                    children: [
+                      NavHeader(),
+                      Expanded(child: SizedBox.expand()),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    final textField = find.byType(TextField);
+    final compactWidth = tester.getSize(textField).width;
+    // 紧凑顶栏搜索框由 Expanded 吃剩余宽度（不再是固定 280）。
+    expect(compactWidth, lessThan(260));
+
+    await tester.tap(textField);
+    await tester.pump();
+    final panel = find.byType(SingleChildScrollView);
+    expect(panel, findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 130));
+    _expectAligned(tester, textField, panel);
+    await tester.pumpAndSettle();
+    _expectAligned(tester, textField, panel);
+    expect(tester.getTopRight(panel).dx, lessThanOrEqualTo(360.0));
+
+    // 失去焦点收起后，搜索框保持紧凑实测宽度（不回到桌面 280）。
+    await tester.tapAt(const Offset(10, 400));
+    await tester.pumpAndSettle();
+    expect(find.byType(SingleChildScrollView), findsNothing);
+    expect(tester.getSize(textField).width, closeTo(compactWidth, 0.5));
+  });
+
   testWidgets('聚焦后搜索框宽度伸展至 420，失焦后收回 280', (tester) async {
     await tester.pumpWidget(
       ProviderScope(

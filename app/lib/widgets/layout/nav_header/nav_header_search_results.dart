@@ -56,12 +56,16 @@ class _SearchSectionTitle extends StatelessWidget {
         children: [
           Icon(icon, size: 14, color: scheme.onSurfaceVariant),
           const SizedBox(width: 6),
-          Text(
-            title,
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-              color: scheme.onSurfaceVariant,
+          Expanded(
+            child: Text(
+              title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: scheme.onSurfaceVariant,
+              ),
             ),
           ),
         ],
@@ -213,6 +217,28 @@ class _SuggestSimpleRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final subtitle = item.subtitle?.trim() ?? '';
+    final hasBadge = sourcePlatform(item.source).suggestBadge;
+    final nameRow = Row(
+      children: [
+        if (hasBadge) ...[
+          _SourceDot(source: item.source),
+          const SizedBox(width: 6),
+        ],
+        Flexible(
+          child: Text(
+            item.name,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: 13),
+          ),
+        ),
+      ],
+    );
+    final subtitleStyle = TextStyle(
+      fontSize: 11.5,
+      color: scheme.onSurfaceVariant.withValues(alpha: 0.7),
+    );
     return InkWell(
       onTap: () {
         switch (icon) {
@@ -226,43 +252,62 @@ class _SuggestSimpleRow extends StatelessWidget {
       },
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-        child: Row(
-          children: [
-            Icon(
-              icon,
-              size: 14,
-              color: scheme.onSurfaceVariant.withValues(alpha: 0.5),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Row(
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            // 窄面板：副标题折到名称下方并省略，避免右侧长副标题把行撑破。
+            final narrow = constraints.maxWidth < 260;
+            if (narrow) {
+              return Row(
                 children: [
-                  if (sourcePlatform(item.source).suggestBadge) ...[
-                    _SourceDot(source: item.source),
-                    const SizedBox(width: 6),
-                  ],
-                  Flexible(
-                    child: Text(
-                      item.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontSize: 13),
+                  Icon(
+                    icon,
+                    size: 14,
+                    color: scheme.onSurfaceVariant.withValues(alpha: 0.5),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        nameRow,
+                        if (subtitle.isNotEmpty)
+                          Text(
+                            subtitle,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: subtitleStyle,
+                          ),
+                      ],
                     ),
                   ),
                 ],
-              ),
-            ),
-            if (item.subtitle != null && item.subtitle!.isNotEmpty)
-              Text(
-                item.subtitle!,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 11.5,
-                  color: scheme.onSurfaceVariant.withValues(alpha: 0.7),
+              );
+            }
+            return Row(
+              children: [
+                Icon(
+                  icon,
+                  size: 14,
+                  color: scheme.onSurfaceVariant.withValues(alpha: 0.5),
                 ),
-              ),
-          ],
+                const SizedBox(width: 8),
+                Expanded(child: nameRow),
+                if (subtitle.isNotEmpty) ...[
+                  const SizedBox(width: 8),
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 96),
+                    child: Text(
+                      subtitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: subtitleStyle,
+                    ),
+                  ),
+                ],
+              ],
+            );
+          },
         ),
       ),
     );

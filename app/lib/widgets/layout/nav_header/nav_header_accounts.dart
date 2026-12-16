@@ -5,7 +5,10 @@
 part of '../nav_header.dart';
 
 class _AccountsMenu extends ConsumerWidget {
-  const _AccountsMenu();
+  const _AccountsMenu({this.compact = false});
+
+  /// 窄宽/竖屏：只保留头像入口（昵称与箭头收进菜单），给搜索框让宽度。
+  final bool compact;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -124,9 +127,7 @@ class _AccountsMenu extends ConsumerWidget {
               case 'logout_kuwo':
                 ref.read(kuwoApiProvider).logout();
                 toast(
-                  context.l10n.loginLoggedOut(
-                    platform: context.l10n.brandKuwo,
-                  ),
+                  context.l10n.loginLoggedOut(platform: context.l10n.brandKuwo),
                 );
               case 'login_bilibili':
                 showBilibiliLoginDialog(context);
@@ -210,7 +211,7 @@ class _AccountsMenu extends ConsumerWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 primary,
-                if (anyLoggedIn) ...[
+                if (anyLoggedIn && !compact) ...[
                   const SizedBox(width: 6),
                   ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 100),

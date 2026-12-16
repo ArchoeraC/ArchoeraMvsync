@@ -12,6 +12,9 @@ extension _DownloadTaskTileView on DownloadTaskTile {
     final done = task.isDone;
     final progress = task.progress;
     final l10n = context.l10n;
+    // 手机竖屏：行内只保留主操作（暂停/继续），其余操作收进「更多」菜单，
+    // 避免任务名被一排图标按钮挤没。
+    final phone = isPhoneWidth(MediaQuery.sizeOf(context).width);
     return InkWell(
       onTap: onToggle,
       borderRadius: BorderRadius.circular(12),
@@ -115,16 +118,17 @@ extension _DownloadTaskTileView on DownloadTaskTile {
                   },
                 ),
                 // 取消 = 直接删除任务项并清空 .tmp 缓存
-                _iconAction(
-                  tooltip: l10n.downloadCancelTooltip,
-                  icon: EtaIcons.close,
-                  onTap: () {
-                    ref
-                        .read(downloadControllerProvider.notifier)
-                        .removeTask(task.taskId);
-                    toast(l10n.toastCanceledTask);
-                  },
-                ),
+                if (!phone)
+                  _iconAction(
+                    tooltip: l10n.downloadCancelTooltip,
+                    icon: EtaIcons.close,
+                    onTap: () {
+                      ref
+                          .read(downloadControllerProvider.notifier)
+                          .removeTask(task.taskId);
+                      toast(l10n.toastCanceledTask);
+                    },
+                  ),
               ],
               if (paused)
                 _iconAction(
@@ -148,7 +152,7 @@ extension _DownloadTaskTileView on DownloadTaskTile {
                     toast(l10n.toastRequeued);
                   },
                 ),
-              if (done && task.filePath != null)
+              if (done && task.filePath != null && !phone)
                 _iconAction(
                   tooltip: l10n.downloadOpenDirTask,
                   icon: EtaIcons.folderOpenOutline,

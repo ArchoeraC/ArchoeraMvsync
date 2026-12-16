@@ -22,19 +22,27 @@ extension _TrackListDialogView on _TrackListDialogState {
     final playingId = ref.watch(playbackProvider.select((s) => s.trackId));
     final isPlaying = ref.watch(playbackProvider.select((s) => s.playing));
     final window = MediaQuery.sizeOf(context);
-    final listHeight = (window.height * 0.6).clamp(300.0, 560.0);
+    final compact = usesCompactShell(window);
+    final listHeight = (window.height * (compact ? 0.56 : 0.6)).clamp(
+      300.0,
+      560.0,
+    );
 
     return Dialog(
       backgroundColor: Colors.transparent,
       surfaceTintColor: Colors.transparent,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      insetPadding: const EdgeInsets.symmetric(horizontal: 80, vertical: 48),
+      insetPadding: compact
+          ? const EdgeInsets.symmetric(horizontal: 12, vertical: 24)
+          : const EdgeInsets.symmetric(horizontal: 80, vertical: 48),
       clipBehavior: Clip.antiAlias,
       child: GlassDialogSurface(
         radius: BorderRadius.circular(16),
         color: theme.colorScheme.surfaceContainerHigh,
         child: SizedBox(
-          width: (MediaQuery.sizeOf(context).width * 0.68).clamp(560.0, 780.0),
+          width: compact
+              ? (window.width - 24).clamp(0.0, double.infinity)
+              : (MediaQuery.sizeOf(context).width * 0.68).clamp(560.0, 780.0),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -116,21 +124,26 @@ extension _BrowseDialogView on _KugouBrowseDialogState {
   Widget _buildBrowseDialog(BuildContext context) {
     final theme = Theme.of(context);
     final l10n = context.l10n;
+    final window = MediaQuery.sizeOf(context);
+    final compact = usesCompactShell(window);
     return Dialog(
       backgroundColor: Colors.transparent,
       surfaceTintColor: Colors.transparent,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      insetPadding: const EdgeInsets.symmetric(horizontal: 80, vertical: 48),
+      insetPadding: compact
+          ? const EdgeInsets.symmetric(horizontal: 12, vertical: 24)
+          : const EdgeInsets.symmetric(horizontal: 80, vertical: 48),
       clipBehavior: Clip.antiAlias,
       child: GlassDialogSurface(
         radius: BorderRadius.circular(16),
         color: theme.colorScheme.surfaceContainerHigh,
         child: SizedBox(
-          width: (MediaQuery.sizeOf(context).width * 0.72).clamp(600.0, 860.0),
-          height: (MediaQuery.sizeOf(context).height * 0.84).clamp(
-            460.0,
-            660.0,
-          ),
+          width: compact
+              ? (window.width - 24).clamp(0.0, double.infinity)
+              : (window.width * 0.72).clamp(600.0, 860.0),
+          height: compact
+              ? (window.height - 48).clamp(0.0, double.infinity)
+              : (window.height * 0.84).clamp(460.0, 660.0),
           child: Column(
             children: [
               Padding(

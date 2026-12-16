@@ -13,6 +13,7 @@ import '../../services/downloader/download_controller.dart';
 import '../../services/platform/platform_capabilities.dart';
 import '../common/toast.dart';
 import '../common/anim.dart';
+import '../layout/adaptive_layout.dart';
 
 import 'package:archoera_mvsync/eta/icon/eta_icons.dart';
 

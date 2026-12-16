@@ -18,6 +18,7 @@ import '../widgets/player/s_controls.dart';
 import '../widgets/streaming/empty_state.dart';
 import '../widgets/list/song_list.dart';
 import '../widgets/common/cross_fade_switcher.dart';
+import '../widgets/layout/adaptive_layout.dart';
 import '../widgets/common/toast.dart';
 import '../widgets/dialogs/track_context_menu.dart';
 

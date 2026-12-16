@@ -196,11 +196,15 @@ class _SearchDropdown extends ConsumerWidget {
             children: [
               Icon(EtaIcons.history, size: 15, color: scheme.onSurfaceVariant),
               const SizedBox(width: 6),
-              Text(
-                l10n.searchHistoryEmpty,
-                style: TextStyle(
-                  fontSize: 12.5,
-                  color: scheme.onSurfaceVariant,
+              Expanded(
+                child: Text(
+                  l10n.searchHistoryEmpty,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    color: scheme.onSurfaceVariant,
+                  ),
                 ),
               ),
             ],
@@ -259,11 +263,15 @@ class _SearchDropdown extends ConsumerWidget {
                 child: CircularProgressIndicator(strokeWidth: 2),
               ),
               const SizedBox(width: 10),
-              Text(
-                l10n.pageSearching,
-                style: TextStyle(
-                  fontSize: 12.5,
-                  color: scheme.onSurfaceVariant,
+              Expanded(
+                child: Text(
+                  l10n.pageSearching,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    color: scheme.onSurfaceVariant,
+                  ),
                 ),
               ),
             ],

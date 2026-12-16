@@ -12,94 +12,111 @@ extension _LibraryHeaderView on LibraryHeader {
     final l10n = context.l10n;
     final notifier = ref.read(libraryStoreProvider.notifier);
 
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(24, 18, 24, 10),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // 标题 + 统计 / 扫描进度
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.baseline,
-            textBaseline: TextBaseline.alphabetic,
-            children: [
-              Text(
-                l10n.sidebarLibrary,
-                style: TextStyle(
-                  fontSize: 26,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: 0.5,
-                  color: scheme.onSurface,
-                ),
-              ),
-              const SizedBox(width: 14),
-              _buildStatus(context, state, scheme, l10n),
-            ],
-          ),
-          const SizedBox(height: 14),
-          // 操作行 + 搜索
-          Row(
-            children: [
-              SButton(
-                label: l10n.commonPlayAll,
-                icon: EtaIcons.play,
-                variant: SButtonVariant.primary,
-                onPressed: state.totalCount == 0
-                    ? null
-                    : () => _playAll(context, ref),
-              ),
-              const SizedBox(width: 8),
-              // 扫描（旋转动画）
-              SizedBox(
-                width: 36,
-                height: 36,
-                child: AnimatedRotation(
-                  turns: state.scanning ? 1 : 0,
-                  duration: animDuration(
-                    context,
-                    const Duration(milliseconds: 400),
-                  ),
-                  curve: Curves.linear,
-                  child: SButton(
-                    label: '',
-                    circle: true,
-                    icon: EtaIcons.refresh,
-                    variant: SButtonVariant.secondary,
-                    onPressed: state.scanning
-                        ? notifier.cancelScan
-                        : (state.scanDirs.isEmpty
-                              ? null
-                              : () => notifier.startScan()),
-                    loading: state.scanning,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 8),
-              // 刮削（简化入口：运行中变停止按钮可取消；详细参数见设置 → 刮削）
-              SizedBox(
-                width: 36,
-                height: 36,
-                child: SButton(
-                  label: '',
-                  circle: true,
-                  icon: scrape.scraping ? EtaIcons.stop : EtaIcons.magic3,
-                  variant: scrape.scraping
-                      ? SButtonVariant.error
-                      : SButtonVariant.secondary,
-                  onPressed: () => _toggleScrape(context, ref),
-                ),
-              ),
-              const SizedBox(width: 8),
-              _buildMoreMenu(context, ref, state, scrape.scraping, l10n),
-              const Spacer(),
-              LibrarySearchField(
-                query: state.searchQuery,
-                hintText: l10n.librarySearchHint,
-                onChanged: notifier.setSearchQuery,
-              ),
-            ],
-          ),
-        ],
+    final actionButtons = <Widget>[
+      SButton(
+        label: l10n.commonPlayAll,
+        icon: EtaIcons.play,
+        variant: SButtonVariant.primary,
+        onPressed: state.totalCount == 0 ? null : () => _playAll(context, ref),
       ),
+      const SizedBox(width: 8),
+      // 扫描（旋转动画）
+      SizedBox(
+        width: 36,
+        height: 36,
+        child: AnimatedRotation(
+          turns: state.scanning ? 1 : 0,
+          duration: animDuration(context, const Duration(milliseconds: 400)),
+          curve: Curves.linear,
+          child: SButton(
+            label: '',
+            circle: true,
+            icon: EtaIcons.refresh,
+            variant: SButtonVariant.secondary,
+            onPressed: state.scanning
+                ? notifier.cancelScan
+                : (state.scanDirs.isEmpty ? null : () => notifier.startScan()),
+            loading: state.scanning,
+          ),
+        ),
+      ),
+      const SizedBox(width: 8),
+      // 刮削（简化入口：运行中变停止按钮可取消；详细参数见设置 → 刮削）
+      SizedBox(
+        width: 36,
+        height: 36,
+        child: SButton(
+          label: '',
+          circle: true,
+          icon: scrape.scraping ? EtaIcons.stop : EtaIcons.magic3,
+          variant: scrape.scraping
+              ? SButtonVariant.error
+              : SButtonVariant.secondary,
+          onPressed: () => _toggleScrape(context, ref),
+        ),
+      ),
+      const SizedBox(width: 8),
+      _buildMoreMenu(context, ref, state, scrape.scraping, l10n),
+    ];
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final width = constraints.maxWidth;
+        final narrow = isNarrowContentWidth(width);
+        final phone = isPhoneWidth(width);
+        final pad = narrow ? kCompactPagePadding : kRegularPagePadding;
+        final contentWidth = width - pad * 2;
+        final titleRow = Row(
+          crossAxisAlignment: CrossAxisAlignment.baseline,
+          textBaseline: TextBaseline.alphabetic,
+          children: [
+            Text(
+              l10n.sidebarLibrary,
+              style: TextStyle(
+                fontSize: pageTitleFontSize(width),
+                fontWeight: FontWeight.w700,
+                letterSpacing: 0.5,
+                color: scheme.onSurface,
+              ),
+            ),
+            SizedBox(width: phone ? 10 : 14),
+            Flexible(child: _buildStatus(context, state, scheme, l10n)),
+          ],
+        );
+        return Padding(
+          padding: EdgeInsets.fromLTRB(pad, phone ? 14 : 18, pad, 10),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              titleRow,
+              SizedBox(height: phone ? 10 : 14),
+              if (narrow) ...[
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(children: actionButtons),
+                ),
+                const SizedBox(height: 10),
+                LibrarySearchField(
+                  query: state.searchQuery,
+                  hintText: l10n.librarySearchHint,
+                  onChanged: notifier.setSearchQuery,
+                  width: contentWidth,
+                ),
+              ] else
+                Row(
+                  children: [
+                    ...actionButtons,
+                    const Spacer(),
+                    LibrarySearchField(
+                      query: state.searchQuery,
+                      hintText: l10n.librarySearchHint,
+                      onChanged: notifier.setSearchQuery,
+                    ),
+                  ],
+                ),
+            ],
+          ),
+        );
+      },
     );
   }
 

@@ -25,6 +25,7 @@ import '../../widgets/streaming/playlists_tab.dart';
 import '../../widgets/streaming/server_dropdown.dart';
 import '../../widgets/streaming/songs_tab.dart';
 import '../../widgets/streaming/status_dot.dart';
+import '../../widgets/layout/adaptive_layout.dart';
 import '../../services/streaming/streaming_provider.dart';
 import '../../stores/shell_page_state.dart';
 

@@ -62,7 +62,17 @@ double playerBarContentHeight(String progressStyle) =>
 /// 主体行 = 左「封面 + 曲名/副标题」（点击展开全屏播放器）+ 播放控制
 /// + 右「时间 + 迷你频谱」。
 class PlayerBar extends ConsumerStatefulWidget {
-  const PlayerBar({super.key});
+  const PlayerBar({
+    super.key,
+    this.forceDocked = false,
+    this.safeAreaBottom = true,
+  });
+
+  /// 强制停靠形态（竖屏/紧凑壳把播放条放在页面与底部导航之间，不使用悬浮胶囊）。
+  final bool forceDocked;
+
+  /// 是否应用底部安全区；紧凑壳中底部安全区由底部导航栏统一消费，传 false。
+  final bool safeAreaBottom;
 
   @override
   ConsumerState<PlayerBar> createState() => _PlayerBarState();

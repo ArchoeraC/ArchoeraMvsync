@@ -11,6 +11,8 @@ extension _SongRowView on _SongRowState {
     final item = widget.item;
     final isPlaying = widget.isPlaying;
     final primary = theme.colorScheme.primary;
+    // 手机竖屏：收紧行内边距、序号列与尾部间距，把宽度让给歌名/歌手。
+    final phone = isPhoneWidth(MediaQuery.sizeOf(context).width);
     // 强迫症预设：列表标签与副标题显示开关（对齐原项目 preset）
     final prefs = ref.watch(appPrefsProvider);
     // 音质角标：同步源（KG/QQ/NT）由元数据推断；异步源经注册表
@@ -65,9 +67,12 @@ extension _SongRowView on _SongRowState {
         onEnter: (_) => _setHover(true),
         onExit: (_) => _setHover(false),
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+          padding: EdgeInsets.symmetric(
+            horizontal: phone ? 8 : 12,
+            vertical: 4,
+          ),
           child: InkWell(
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(phone ? 10 : 12),
             // 批量模式：行点击切换选择（不做播放）
             onTap: () {
               // 长按已弹上下文菜单：吞掉这次松手 tap。
@@ -84,10 +89,10 @@ extension _SongRowView on _SongRowState {
                 const Duration(milliseconds: 150),
               ),
               height: _rowHeight,
-              padding: const EdgeInsets.symmetric(horizontal: 12),
+              padding: EdgeInsets.symmetric(horizontal: phone ? 10 : 12),
               decoration: BoxDecoration(
                 color: _rowColor(primary),
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(phone ? 10 : 12),
                 border: Border.all(color: _rowBorder(primary)),
               ),
               child: Row(
@@ -95,7 +100,7 @@ extension _SongRowView on _SongRowState {
                   // 批量模式：序号列变勾选框；否则保留原序号/播放态
                   if (widget.batchActive)
                     SizedBox(
-                      width: 32,
+                      width: phone ? 28 : 32,
                       child: _SelectCell(
                         selected: widget.selected,
                         onTap: widget.onToggleSelect ?? () {},
@@ -103,7 +108,7 @@ extension _SongRowView on _SongRowState {
                     )
                   else if (widget.showIndex)
                     SizedBox(
-                      width: 32,
+                      width: phone ? 28 : 32,
                       child: _IndexCell(
                         index: widget.index,
                         isPlaying: isPlaying,
@@ -117,7 +122,7 @@ extension _SongRowView on _SongRowState {
                     child: Row(
                       children: [
                         CoverImage(cover: item.cover),
-                        const SizedBox(width: 12),
+                        SizedBox(width: phone ? 10 : 12),
                         Expanded(
                           child: Column(
                             mainAxisAlignment: MainAxisAlignment.center,
@@ -250,7 +255,7 @@ extension _SongRowView on _SongRowState {
                   // 专辑（信息列与专辑列之间留 16px，避免歌手/音质标
                   // 过长时过度贴近专辑列）
                   if (widget.showAlbum) ...[
-                    const SizedBox(width: 16),
+                    SizedBox(width: phone ? 12 : 16),
                     Expanded(
                       child: _highlightedText(
                         context,
@@ -266,7 +271,12 @@ extension _SongRowView on _SongRowState {
                       ),
                     ),
                   ],
-                  const SizedBox(width: 28),
+                  if (widget.showDuration || widget.onToggleLike != null)
+                    SizedBox(
+                      width: !widget.showAlbum && !widget.showDuration
+                          ? (phone ? 4 : 28)
+                          : (phone ? 14 : 28),
+                    ),
                   // 时长
                   if (widget.showDuration)
                     SizedBox(
@@ -284,7 +294,7 @@ extension _SongRowView on _SongRowState {
                   // 红心（可选：喜欢页 / 收藏场景展示）
                   if (widget.onToggleLike != null)
                     Padding(
-                      padding: const EdgeInsets.only(left: 4),
+                      padding: EdgeInsets.only(left: phone ? 2 : 4),
                       child: _LikeButton(
                         liked: widget.liked,
                         onTap: () => widget.onToggleLike!(item),

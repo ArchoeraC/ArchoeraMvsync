@@ -59,85 +59,122 @@ extension _FavoritesPageView on _FavoritesPageState {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           // ── 标题 + 平台切换 ────────────────────────────────────
-          Padding(
-            padding: const EdgeInsets.fromLTRB(24, 20, 24, 0),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        l10n.sidebarFavorites,
-                        style: TextStyle(
-                          fontSize: 26,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: 0.5,
-                          color: scheme.onSurface,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        subtitle,
-                        style: TextStyle(
-                          fontSize: 13,
-                          color: scheme.onSurfaceVariant.withValues(
-                            alpha: 0.75,
-                          ),
-                        ),
-                      ),
-                    ],
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final width = constraints.maxWidth;
+              final narrow = isNarrowContentWidth(width);
+              final pad = narrow ? kCompactPagePadding : kRegularPagePadding;
+              final titleBlock = Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    l10n.sidebarFavorites,
+                    style: TextStyle(
+                      fontSize: pageTitleFontSize(width),
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 0.5,
+                      color: scheme.onSurface,
+                    ),
                   ),
+                  const SizedBox(height: 4),
+                  Text(
+                    subtitle,
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: scheme.onSurfaceVariant.withValues(alpha: 0.75),
+                    ),
+                  ),
+                ],
+              );
+              final controls = Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  SDropdown<String>(
+                    options: [
+                      for (final p in favoritesCollectionPlatforms(ref))
+                        SDropdownOption(p.source, p.label(l10n)),
+                    ],
+                    selected: _platform,
+                    onChanged: _switchPlatform,
+                  ),
+                  const SizedBox(width: 4),
+                  // 手动刷新：收藏夹信息 / 数量可能变化，清缓存后重拉当前分类。
+                  IconButton(
+                    tooltip: l10n.commonRefresh,
+                    icon: const Icon(EtaIcons.refresh, size: 18),
+                    onPressed: _loading.contains(_cacheKey)
+                        ? null
+                        : _refreshFavorites,
+                  ),
+                ],
+              );
+              return Padding(
+                padding: EdgeInsets.fromLTRB(
+                  pad,
+                  pageHeaderTopPadding(width),
+                  pad,
+                  0,
                 ),
-                const SizedBox(width: 12),
-                SDropdown<String>(
-                  options: [
-                    for (final p in favoritesCollectionPlatforms(ref))
-                      SDropdownOption(p.source, p.label(l10n)),
-                  ],
-                  selected: _platform,
-                  onChanged: _switchPlatform,
-                ),
-                const SizedBox(width: 4),
-                // 手动刷新：收藏夹信息 / 数量可能变化，清缓存后重拉当前分类。
-                IconButton(
-                  tooltip: l10n.commonRefresh,
-                  icon: const Icon(EtaIcons.refresh, size: 18),
-                  onPressed: _loading.contains(_cacheKey)
-                      ? null
-                      : _refreshFavorites,
-                ),
-              ],
-            ),
+                child: narrow
+                    ? Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          titleBlock,
+                          const SizedBox(height: 8),
+                          controls,
+                        ],
+                      )
+                    : Row(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          Expanded(child: titleBlock),
+                          const SizedBox(width: 12),
+                          controls,
+                        ],
+                      ),
+              );
+            },
           ),
           const SizedBox(height: 12),
           // ── 分类 tab ────────────────────────────────────────────
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 24),
-            child: Row(
-              children: [
-                SSegmented<String>(
-                  options: [
-                    for (final t in tabs) SSegmentedOption(t.id, t.label(l10n)),
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final narrow = isNarrowContentWidth(constraints.maxWidth);
+              final pad = narrow ? kCompactPagePadding : kRegularPagePadding;
+              return Padding(
+                padding: EdgeInsets.symmetric(horizontal: pad),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        child: SSegmented<String>(
+                          options: [
+                            for (final t in tabs)
+                              SSegmentedOption(t.id, t.label(l10n)),
+                          ],
+                          selected: _tab,
+                          onChanged: _switchTab,
+                        ),
+                      ),
+                    ),
+                    // 新建歌单：由适配器声明是否支持歌单管理（NT）。
+                    if (loggedIn &&
+                        _adapter.playlistManageSupported(ref) &&
+                        _tab == 'created') ...[
+                      const SizedBox(width: 8),
+                      SButton(
+                        label: l10n.playlistCreateTitle,
+                        icon: EtaIcons.add,
+                        variant: SButtonVariant.secondary,
+                        size: SButtonSize.small,
+                        onPressed: _createPlaylist,
+                      ),
+                    ],
                   ],
-                  selected: _tab,
-                  onChanged: _switchTab,
                 ),
-                const Spacer(),
-                // 新建歌单：由适配器声明是否支持歌单管理（NT）。
-                if (loggedIn &&
-                    _adapter.playlistManageSupported(ref) &&
-                    _tab == 'created')
-                  SButton(
-                    label: l10n.playlistCreateTitle,
-                    icon: EtaIcons.add,
-                    variant: SButtonVariant.secondary,
-                    size: SButtonSize.small,
-                    onPressed: _createPlaylist,
-                  ),
-              ],
-            ),
+              );
+            },
           ),
           const SizedBox(height: 12),
           const Divider(height: 1),

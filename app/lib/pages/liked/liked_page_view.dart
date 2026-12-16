@@ -177,64 +177,92 @@ class _LikedHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final l10n = context.l10n;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(24, 20, 24, 0),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.end,
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  l10n.sidebarLiked,
-                  style: TextStyle(
-                    fontSize: 26,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 0.5,
-                    color: scheme.onSurface,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  subtitle,
-                  style: TextStyle(
-                    fontSize: 13,
-                    color: scheme.onSurfaceVariant.withValues(alpha: 0.75),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 12),
-          if (showPlayAll) ...[
-            SButton(
-              label: l10n.commonPlayAll,
-              icon: EtaIcons.play,
-              variant: SButtonVariant.primary,
-              loading: resolving,
-              onPressed: onPlayAll,
-            ),
-            const SizedBox(width: 12),
-          ],
-          SDropdown<String>(
-            options: [
-              for (final p in platforms)
-                SDropdownOption(p.source, p.label(l10n)),
-            ],
-            selected: platform,
-            onChanged: onSwitchPlatform,
-          ),
-          const SizedBox(width: 12),
-          if (showRefresh)
-            SButton(
-              label: refreshLabel,
-              icon: EtaIcons.refresh,
-              variant: SButtonVariant.secondary,
-              onPressed: onRefresh,
-            ),
+
+    final actions = <Widget>[
+      if (showPlayAll) ...[
+        SButton(
+          label: l10n.commonPlayAll,
+          icon: EtaIcons.play,
+          variant: SButtonVariant.primary,
+          loading: resolving,
+          onPressed: onPlayAll,
+        ),
+        const SizedBox(width: 12),
+      ],
+      SDropdown<String>(
+        options: [
+          for (final p in platforms) SDropdownOption(p.source, p.label(l10n)),
         ],
+        selected: platform,
+        onChanged: onSwitchPlatform,
       ),
+      const SizedBox(width: 12),
+      if (showRefresh)
+        SButton(
+          label: refreshLabel,
+          icon: EtaIcons.refresh,
+          variant: SButtonVariant.secondary,
+          onPressed: onRefresh,
+        ),
+    ];
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final width = constraints.maxWidth;
+        final narrow = isNarrowContentWidth(width);
+        final pad = narrow ? kCompactPagePadding : kRegularPagePadding;
+        final titleBlock = Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              l10n.sidebarLiked,
+              style: TextStyle(
+                fontSize: pageTitleFontSize(width),
+                fontWeight: FontWeight.w700,
+                letterSpacing: 0.5,
+                color: scheme.onSurface,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              subtitle,
+              style: TextStyle(
+                fontSize: 13,
+                color: scheme.onSurfaceVariant.withValues(alpha: 0.75),
+              ),
+            ),
+          ],
+        );
+        return Padding(
+          padding: EdgeInsets.fromLTRB(
+            pad,
+            pageHeaderTopPadding(width),
+            pad,
+            0,
+          ),
+          child: narrow
+              ? Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    titleBlock,
+                    const SizedBox(height: 10),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: actions,
+                    ),
+                  ],
+                )
+              : Row(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Expanded(child: titleBlock),
+                    const SizedBox(width: 12),
+                    ...actions,
+                  ],
+                ),
+        );
+      },
     );
   }
 }

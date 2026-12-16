@@ -35,6 +35,10 @@ mixin _NavHeaderSearchPanel on ConsumerState<NavHeader>, TickerProvider {
   final _searchLayerLink = LayerLink();
   OverlayEntry? _searchOverlayEntry;
 
+  /// 搜索框锚点：紧凑/竖屏下搜索框由 Expanded 吃掉剩余宽度（不再按
+  /// 280→420 固定宽伸展），下拉面板需实测搜索框真实宽度并同步跟随。
+  final GlobalKey _searchFieldKey = GlobalKey();
+
   /// 当前全屏播放页的路由动画（0 = 折叠，1 = 完全展开；由 `PlayerPage`
   /// 经 [playerRouteAnimationProvider] 写入）。展开开始即收起搜索下拉：浮层挂在
   /// 根 Overlay 上，**不会**随壳内容一起停绘。
@@ -208,27 +212,53 @@ mixin _NavHeaderSearchPanel on ConsumerState<NavHeader>, TickerProvider {
             offset: Offset.zero,
             child: ListenableBuilder(
               listenable: _searchListenable,
-              builder: (_, _) => _SearchDropdown(
-                width: _searchWidth,
-                query: _searchCtrl.text.trim(),
-                panelCtrl: _panelCtrl,
-                hot: _hot,
-                hotLoading: _hotLoading,
-                kugouHot: _kugouHot,
-                kugouHotLoading: _kugouHotLoading,
-                suggest: _suggest,
-                suggestLoading: _suggestLoading,
-                onSearch: _submitSearch,
-                onRemove: (word) => ref
-                    .read(appPrefsProvider.notifier)
-                    .removeSearchHistory(word),
-                onClear: () =>
-                    ref.read(appPrefsProvider.notifier).clearSearchHistory(),
-                onPickSong: _playSuggestSong,
-                onPickAlbum: _openSuggestAlbum,
-                onPickArtist: _openSuggestArtist,
-                onPickPlaylist: _openSuggestPlaylist,
-              ),
+              builder: (_, _) {
+                final media = MediaQuery.of(context);
+                final compact = isNarrowContentWidth(media.size.width);
+                final double panelWidth;
+                if (compact) {
+                  // 竖屏/紧凑：宽度与实测搜索框一致（左对齐内嵌），窗口缩放
+                  // 时随 MediaQuery 重建；未测到尺寸时按剩余宽度兜底。
+                  final ro = _searchFieldKey.currentContext?.findRenderObject();
+                  final measured = ro is RenderBox && ro.hasSize
+                      ? ro.size.width
+                      : null;
+                  panelWidth = (measured ?? (media.size.width - 140))
+                      .clamp(
+                        140.0,
+                        (media.size.width - 24).clamp(140.0, double.infinity),
+                      )
+                      .toDouble();
+                } else {
+                  panelWidth = _searchWidth
+                      .clamp(
+                        0.0,
+                        (media.size.width - 76).clamp(160.0, double.infinity),
+                      )
+                      .toDouble();
+                }
+                return _SearchDropdown(
+                  width: panelWidth,
+                  query: _searchCtrl.text.trim(),
+                  panelCtrl: _panelCtrl,
+                  hot: _hot,
+                  hotLoading: _hotLoading,
+                  kugouHot: _kugouHot,
+                  kugouHotLoading: _kugouHotLoading,
+                  suggest: _suggest,
+                  suggestLoading: _suggestLoading,
+                  onSearch: _submitSearch,
+                  onRemove: (word) => ref
+                      .read(appPrefsProvider.notifier)
+                      .removeSearchHistory(word),
+                  onClear: () =>
+                      ref.read(appPrefsProvider.notifier).clearSearchHistory(),
+                  onPickSong: _playSuggestSong,
+                  onPickAlbum: _openSuggestAlbum,
+                  onPickArtist: _openSuggestArtist,
+                  onPickPlaylist: _openSuggestPlaylist,
+                );
+              },
             ),
           ),
         ],
