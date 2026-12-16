@@ -143,11 +143,44 @@ final PlatformAdapterRegistry<CommentPlatform> _registry =
         _NeteaseCommentPlatform(),
         _KugouCommentPlatform(),
         _QqCommentPlatform(),
+        _KuwoCommentPlatform(),
         _BilibiliCommentPlatform(),
       ],
       keyOf: (p) => p.source,
       fallbackKey: 'netease',
     );
+
+// ── KW ─────────────────────────────────────────────────────────────────
+
+/// 酷我评论适配器：只有「读取」（官方只开放了 `ncomment.com.s` 的拉取，
+/// 发表 / 回复 / 点赞 / 删除都没有可用入口），因此写能力位保持默认关闭。
+class _KuwoCommentPlatform extends CommentPlatform {
+  @override
+  String get source => 'kuwo';
+
+  @override
+  String label(AppLocalizations l10n) => l10n.brandKuwo;
+
+  @override
+  Future<String?> resolveTarget(
+    BuildContext context,
+    WidgetRef ref,
+    Track track,
+  ) async {
+    final rid = track.kuwo?.rid ?? (track.source == 'kuwo' ? track.id : '');
+    return rid.isEmpty ? null : rid;
+  }
+
+  @override
+  Future<NeteaseCommentPage> fetchPage(
+    WidgetRef ref,
+    String targetId, {
+    required bool hot,
+    required int page,
+  }) => ref
+      .read(kuwoApiProvider)
+      .commentPage(targetId, hot: hot, page: page);
+}
 
 // ── NT ─────────────────────────────────────────────────────────────────
 

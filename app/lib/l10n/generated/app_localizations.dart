@@ -914,6 +914,12 @@ abstract class AppLocalizations {
   /// **'KG'**
   String get brandKugou;
 
+  /// No description provided for @brandKuwo.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'KW'**
+  String get brandKuwo;
+
   /// No description provided for @commonBack.
   ///
   /// In zh_CN, this message translates to:
@@ -1111,6 +1117,18 @@ abstract class AppLocalizations {
   /// In zh_CN, this message translates to:
   /// **'KG'**
   String get navHeaderKugouMusic;
+
+  /// No description provided for @navHeaderKuwoMusic.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'KW'**
+  String get navHeaderKuwoMusic;
+
+  /// No description provided for @navHeaderKuwoId.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'KW {id}'**
+  String navHeaderKuwoId({required Object id});
 
   /// No description provided for @navHeaderLoginAccount.
   ///
@@ -2490,6 +2508,36 @@ abstract class AppLocalizations {
   /// **'收藏的歌单'**
   String get pageFavKgCollectedPlaylist;
 
+  /// No description provided for @pageFavKwCollectedPlaylist.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'收藏的歌单'**
+  String get pageFavKwCollectedPlaylist;
+
+  /// No description provided for @pageFavKwCollectedPlaylistCount.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'共 {count} 个收藏歌单'**
+  String pageFavKwCollectedPlaylistCount({required Object count});
+
+  /// No description provided for @pageFavKwCollectedPlaylistLoginHint.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'登录后可查看收藏的歌单'**
+  String get pageFavKwCollectedPlaylistLoginHint;
+
+  /// No description provided for @pageFavKwLoginDesc.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'扫码登录 KW，同步收藏的歌单'**
+  String get pageFavKwLoginDesc;
+
+  /// No description provided for @pageFavKwEmptyHint.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'在 KW App 收藏后自动同步'**
+  String get pageFavKwEmptyHint;
+
   /// No description provided for @pageFavKgCollectedAlbum.
   ///
   /// In zh_CN, this message translates to:
@@ -2621,6 +2669,18 @@ abstract class AppLocalizations {
   /// In zh_CN, this message translates to:
   /// **'在KG App 收藏后自动同步'**
   String get pageLikedKugouEmptyHint;
+
+  /// No description provided for @pageLikedKwLoginHint.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'登录后可同步 KW「我喜欢」'**
+  String get pageLikedKwLoginHint;
+
+  /// No description provided for @pageLikedKwEmptyHint.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'在 KW App 收藏后自动同步'**
+  String get pageLikedKwEmptyHint;
 
   /// No description provided for @pageLikedNeteaseEmptyHint.
   ///
@@ -7894,6 +7954,12 @@ abstract class AppLocalizations {
   /// **'BL'**
   String get platformBilibili;
 
+  /// No description provided for @platformKuwo.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'KW'**
+  String get platformKuwo;
+
   /// No description provided for @loginBilibiliScanHint.
   ///
   /// In zh_CN, this message translates to:
@@ -7959,6 +8025,12 @@ abstract class AppLocalizations {
   /// In zh_CN, this message translates to:
   /// **'QM扫码登录'**
   String get loginQqQrLogin;
+
+  /// No description provided for @loginKuwoQrLogin.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'KW扫码登录'**
+  String get loginKuwoQrLogin;
 
   /// No description provided for @loginQqScanHint.
   ///

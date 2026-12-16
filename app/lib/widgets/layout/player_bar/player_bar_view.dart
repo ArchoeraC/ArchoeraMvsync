@@ -23,7 +23,7 @@ extension _PlayerBarView on _PlayerBarState {
     final theme = Theme.of(context);
     final prefs = ref.watch(appPrefsProvider);
     final data = _readBarData();
-    final floating = prefs.floatingPlayerBar;
+    final floating = prefs.floatingPlayerBar && !widget.forceDocked;
     // 图片背景风格（有效时）：播放条恢复毛玻璃——0.7 高不透明底色
     // + BackdropFilter 模糊（对齐原版 footer 播放栏 blur16）；纯色风格
     // 走实底，不包模糊层
@@ -47,7 +47,12 @@ extension _PlayerBarView on _PlayerBarState {
             imageMode: imageMode,
             bar: bar,
           )
-        : _buildDockedPlayerBar(chrome: chrome, imageMode: imageMode, bar: bar);
+        : _buildDockedPlayerBar(
+            chrome: chrome,
+            imageMode: imageMode,
+            bar: bar,
+            safeAreaBottom: widget.safeAreaBottom,
+          );
 
     // 未播放时隐藏播放条（不占底部空间）；用 AnimatedSwitcher 做
     // 进入/退出动效（对齐原版 MainLayout.vue 的 PlayerBar 过渡：底部

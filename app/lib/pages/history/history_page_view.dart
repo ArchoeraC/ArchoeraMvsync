@@ -19,40 +19,36 @@ extension _HistoryPageView on _HistoryPageState {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           // ── 标题 ─────────────────────────────────────────────
-          Padding(
-            padding: const EdgeInsets.fromLTRB(24, 20, 24, 0),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        l10n.sidebarHistory,
-                        style: TextStyle(
-                          fontSize: 26,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: 0.5,
-                          color: scheme.onSurface,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        hasHistory
-                            ? l10n.commonSongCountHint(count: _entries.length)
-                            : l10n.pageHistorySubtitleEmpty,
-                        style: TextStyle(
-                          fontSize: 13,
-                          color: scheme.onSurfaceVariant.withValues(
-                            alpha: 0.75,
-                          ),
-                        ),
-                      ),
-                    ],
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final width = constraints.maxWidth;
+              final narrow = isNarrowContentWidth(width);
+              final pad = narrow ? kCompactPagePadding : kRegularPagePadding;
+              final titleBlock = Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    l10n.sidebarHistory,
+                    style: TextStyle(
+                      fontSize: pageTitleFontSize(width),
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 0.5,
+                      color: scheme.onSurface,
+                    ),
                   ),
-                ),
-                const SizedBox(width: 12),
+                  const SizedBox(height: 4),
+                  Text(
+                    hasHistory
+                        ? l10n.commonSongCountHint(count: _entries.length)
+                        : l10n.pageHistorySubtitleEmpty,
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: scheme.onSurfaceVariant.withValues(alpha: 0.75),
+                    ),
+                  ),
+                ],
+              );
+              final actions = <Widget>[
                 if (hasHistory) ...[
                   SButton(
                     label: l10n.commonPlayAll,
@@ -68,8 +64,35 @@ extension _HistoryPageView on _HistoryPageState {
                     onPressed: _confirmClear,
                   ),
                 ],
-              ],
-            ),
+              ];
+              return Padding(
+                padding: EdgeInsets.fromLTRB(
+                  pad,
+                  pageHeaderTopPadding(width),
+                  pad,
+                  0,
+                ),
+                child: narrow
+                    ? Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          titleBlock,
+                          if (actions.isNotEmpty) ...[
+                            const SizedBox(height: 10),
+                            Wrap(spacing: 8, runSpacing: 8, children: actions),
+                          ],
+                        ],
+                      )
+                    : Row(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          Expanded(child: titleBlock),
+                          const SizedBox(width: 12),
+                          ...actions,
+                        ],
+                      ),
+              );
+            },
           ),
           const SizedBox(height: 12),
           const Divider(height: 1),

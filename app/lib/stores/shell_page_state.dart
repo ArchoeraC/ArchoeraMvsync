@@ -76,6 +76,12 @@ final favoritesQqTabProvider =
       ShellPageSelection<String>.new,
     );
 
+/// 「收藏」页 KW 分类 Tab（目前只有收藏的歌单）。
+final favoritesKuwoTabProvider =
+    NotifierProvider<ShellPageSelection<String>, String?>(
+      ShellPageSelection<String>.new,
+    );
+
 /// 「收藏」页 BL 分类 Tab（目前只有收藏夹）。
 final favoritesBilibiliTabProvider =
     NotifierProvider<ShellPageSelection<String>, String?>(

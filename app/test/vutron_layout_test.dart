@@ -76,6 +76,7 @@ PlayerLayoutContext _ctx({
   required bool showLyrics,
   required AnimationController pulse,
   bool autoCenterCover = true,
+  Size size = const Size(1200, 720),
 }) => PlayerLayoutContext(
   current: null,
   coverKey: 'local:test',
@@ -92,8 +93,8 @@ PlayerLayoutContext _ctx({
   slideNext: true,
   coverPulse: pulse,
   beatStrength: 1,
-  pageWidth: 1200,
-  pageHeight: 720,
+  pageWidth: size.width,
+  pageHeight: size.height,
   fullscreenCoverWidth: 0,
   chromeOpacity: 1,
   buffering: false,
@@ -112,6 +113,7 @@ Future<void> _pumpVutron(
   bool showLyrics = true,
   bool autoCenterCover = true,
   ValueNotifier<bool>? showLyricsListenable,
+  Size size = const Size(1200, 720),
 }) async {
   final pulse = AnimationController(
     vsync: const TestVSync(),
@@ -122,6 +124,7 @@ Future<void> _pumpVutron(
     showLyrics: showLyrics,
     pulse: pulse,
     autoCenterCover: autoCenterCover,
+    size: size,
   );
   final body = showLyricsListenable == null
       ? Builder(
@@ -136,6 +139,7 @@ Future<void> _pumpVutron(
               showLyrics: value,
               pulse: pulse,
               autoCenterCover: autoCenterCover,
+              size: size,
             ),
           ),
         );
@@ -150,7 +154,9 @@ Future<void> _pumpVutron(
       child: MaterialApp(
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
-        home: Scaffold(body: SizedBox(width: 1200, height: 720, child: body)),
+        home: Scaffold(
+          body: SizedBox(width: size.width, height: size.height, child: body),
+        ),
       ),
     ),
   );
@@ -304,6 +310,39 @@ void main() {
     );
     expect(find.byType(SpectrumView), findsNothing);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('竖向页面：封面/信息在上，歌词居中，控制区固定底部', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(640, 960));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await _pumpVutron(
+      tester,
+      prefs: _prefsData('legacy'),
+      size: const Size(640, 960),
+    );
+    expect(find.byType(PlaybackProgressSlider), findsOneWidget);
+    expect(find.byType(LyricsLegacy), findsOneWidget);
+    final above = tester.getRect(find.byType(LyricsLegacy));
+    final play = tester.getRect(find.byType(PlayPauseButton));
+    // 控制区在歌词下方（竖向布局把经典控制组钉到底部）。
+    expect(above.bottom, lessThanOrEqualTo(play.top));
+    expect(play.center.dy, greaterThan(600));
+    final view = tester.widget<LyricsLegacy>(find.byType(LyricsLegacy));
+    expect(view.textAlign, TextAlign.left);
+  });
+
+  testWidgets('竖向页面关闭歌词：封面/控制区居中而控制区不丢', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(640, 960));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await _pumpVutron(
+      tester,
+      prefs: _prefsData('legacy'),
+      showLyrics: false,
+      size: const Size(640, 960),
+    );
+    expect(find.byType(LyricsLegacy), findsNothing);
+    expect(find.byType(PlaybackProgressSlider), findsOneWidget);
+    expect(find.byType(PlayPauseButton), findsOneWidget);
   });
 
   testWidgets('进度条与音量条：共用滑动条且左右边缘对齐', (tester) async {

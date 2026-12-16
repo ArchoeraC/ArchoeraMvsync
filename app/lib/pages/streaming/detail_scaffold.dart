@@ -15,6 +15,7 @@ import 'package:go_router/go_router.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../../l10n/l10n.dart';
 import '../../widgets/common/cross_fade_switcher.dart';
+import '../../widgets/layout/adaptive_layout.dart';
 import '../../widgets/list/cover_image.dart';
 import '../../widgets/player/s_controls.dart';
 
@@ -30,30 +31,36 @@ class DetailScaffold extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        // 返回栏
-        Align(
-          alignment: Alignment.centerLeft,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
-            child: IconButton(
-              tooltip: context.l10n.commonBack,
-              iconSize: 20,
-              visualDensity: VisualDensity.compact,
-              onPressed: () => context.pop(),
-              icon: Icon(EtaIcons.arrowLeft, color: scheme.onSurface),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final phone = isPhoneWidth(constraints.maxWidth);
+        final hPad = phone ? kCompactPagePadding : 20.0;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            // 返回栏
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
+                child: IconButton(
+                  tooltip: context.l10n.commonBack,
+                  iconSize: 20,
+                  visualDensity: VisualDensity.compact,
+                  onPressed: () => context.pop(),
+                  icon: Icon(EtaIcons.arrowLeft, color: scheme.onSurface),
+                ),
+              ),
             ),
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(20, 4, 20, 12),
-          child: header,
-        ),
-        const Divider(height: 1),
-        Expanded(child: body),
-      ],
+            Padding(
+              padding: EdgeInsets.fromLTRB(hPad, 4, hPad, phone ? 10 : 12),
+              child: header,
+            ),
+            const Divider(height: 1),
+            Expanded(child: body),
+          ],
+        );
+      },
     );
   }
 }
@@ -79,63 +86,71 @@ class DetailHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final l10n = context.l10n;
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.center,
-      children: [
-        if (circle)
-          ClipOval(
-            child: CoverImage(
-              cover: cover,
-              width: 108,
-              height: 108,
-              radius: 54,
-            ),
-          )
-        else
-          CoverImage(cover: cover, width: 108, height: 108),
-        const SizedBox(width: 18),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                title.isEmpty ? l10n.commonUnknownAlbum : title,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 19,
-                  fontWeight: FontWeight.w700,
-                  color: scheme.onSurface,
-                  height: 1.3,
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        // 窄宽/竖屏：缩小封面与间距，给标题与播放按钮留出空间。
+        final narrow = constraints.maxWidth < 480;
+        final coverSize = narrow ? 84.0 : 108.0;
+        final gap = narrow ? 14.0 : 18.0;
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            if (circle)
+              ClipOval(
+                child: CoverImage(
+                  cover: cover,
+                  width: coverSize,
+                  height: coverSize,
+                  radius: coverSize / 2,
                 ),
-              ),
-              if (subtitle.isNotEmpty) ...[
-                const SizedBox(height: 6),
-                Text(
-                  subtitle,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 12.5,
-                    color: scheme.onSurfaceVariant.withValues(alpha: 0.7),
-                    height: 1.4,
+              )
+            else
+              CoverImage(cover: cover, width: coverSize, height: coverSize),
+            SizedBox(width: gap),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title.isEmpty ? l10n.commonUnknownAlbum : title,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: narrow ? 17 : 19,
+                      fontWeight: FontWeight.w700,
+                      color: scheme.onSurface,
+                      height: 1.3,
+                    ),
                   ),
-                ),
-              ],
-              if (onPlayAll != null) ...[
-                const SizedBox(height: 12),
-                SButton(
-                  label: l10n.commonPlayAll,
-                  icon: EtaIcons.play,
-                  variant: SButtonVariant.primary,
-                  size: SButtonSize.small,
-                  onPressed: onPlayAll,
-                ),
-              ],
-            ],
-          ),
-        ),
-      ],
+                  if (subtitle.isNotEmpty) ...[
+                    const SizedBox(height: 6),
+                    Text(
+                      subtitle,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        color: scheme.onSurfaceVariant.withValues(alpha: 0.7),
+                        height: 1.4,
+                      ),
+                    ),
+                  ],
+                  if (onPlayAll != null) ...[
+                    const SizedBox(height: 12),
+                    SButton(
+                      label: l10n.commonPlayAll,
+                      icon: EtaIcons.play,
+                      variant: SButtonVariant.primary,
+                      size: SButtonSize.small,
+                      onPressed: onPlayAll,
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ],
+        );
+      },
     );
   }
 }
@@ -213,8 +228,11 @@ class DetailSectionTitle extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final hPad = isPhoneWidth(MediaQuery.sizeOf(context).width)
+        ? kCompactPagePadding
+        : 20.0;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 16, 20, 4),
+      padding: EdgeInsets.fromLTRB(hPad, 16, hPad, 4),
       child: Text(
         title,
         style: TextStyle(

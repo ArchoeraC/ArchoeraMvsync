@@ -20,6 +20,7 @@ import '../../l10n/l10n.dart';
 import '../../utils/format.dart';
 import 'cover_image.dart';
 import '../common/anim.dart';
+import '../layout/adaptive_layout.dart';
 
 import 'package:archoera_mvsync/eta/icon/eta_icons.dart';
 

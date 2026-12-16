@@ -13,6 +13,7 @@ library;
 import 'dart:async' show Timer, unawaited;
 import 'dart:math' as math;
 
+import 'package:flutter/gestures.dart' show PointerScrollEvent;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -28,6 +29,7 @@ import '../widgets/common/glass_surface.dart';
 import '../widgets/common/ink_clip.dart';
 import '../widgets/common/smooth_wheel_scroll_controller.dart';
 import '../widgets/common/toast.dart';
+import '../widgets/layout/adaptive_layout.dart';
 import '../widgets/layout/nav_item_row.dart';
 import '../widgets/layout/side_bar/nav_styles/sidebar_nav_style.dart';
 import '../widgets/layout/side_bar/nav_styles/sidebar_nav_style_registry.dart';

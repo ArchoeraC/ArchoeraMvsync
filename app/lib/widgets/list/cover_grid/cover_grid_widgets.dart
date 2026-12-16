@@ -49,35 +49,44 @@ class CoverGrid extends ConsumerWidget {
     final double r =
         radius ?? ref.watch(appPrefsProvider.select((p) => p.coverRadius));
     final grid = InkClip(
-      child: GridView.builder(
-        shrinkWrap: shrinkWrap,
-        physics: physics,
-        padding: const EdgeInsets.all(20),
-        gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
-          maxCrossAxisExtent: maxCrossAxisExtent,
-          mainAxisSpacing: 16,
-          crossAxisSpacing: 16,
-          childAspectRatio: childAspectRatio,
-        ),
-        itemCount: items.length + (loading || hasMore ? 1 : 0),
-        itemBuilder: (context, index) {
-          if (index == items.length) {
-            return const Center(
-              child: SizedBox(
-                width: 20,
-                height: 20,
-                child: CircularProgressIndicator(strokeWidth: 2),
-              ),
-            );
-          }
-          final item = items[index];
-          return CoverCard(
-            item: item,
-            radius: r,
-            artist: artist,
-            showSource: showSource,
-            onTap: () => onTap(item),
-            onPlay: onPlay == null ? null : () => onPlay!(item),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          // 手机竖屏：收窄网格外边距与间距，让两列封面在 320–430dp 宽下
+          // 仍能完整展示并保持与页头对齐。
+          final phone = isPhoneWidth(constraints.maxWidth);
+          final edge = phone ? kCompactPagePadding : 20.0;
+          final spacing = phone ? 12.0 : 16.0;
+          return GridView.builder(
+            shrinkWrap: shrinkWrap,
+            physics: physics,
+            padding: EdgeInsets.all(edge),
+            gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
+              maxCrossAxisExtent: maxCrossAxisExtent,
+              mainAxisSpacing: spacing,
+              crossAxisSpacing: spacing,
+              childAspectRatio: childAspectRatio,
+            ),
+            itemCount: items.length + (loading || hasMore ? 1 : 0),
+            itemBuilder: (context, index) {
+              if (index == items.length) {
+                return const Center(
+                  child: SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  ),
+                );
+              }
+              final item = items[index];
+              return CoverCard(
+                item: item,
+                radius: r,
+                artist: artist,
+                showSource: showSource,
+                onTap: () => onTap(item),
+                onPlay: onPlay == null ? null : () => onPlay!(item),
+              );
+            },
           );
         },
       ),
@@ -105,6 +114,8 @@ class CoverRail extends ConsumerStatefulWidget {
     this.loading = false,
     this.radius,
     this.artist = false,
+    this.horizontalPadding = 20,
+    this.gap = 14,
   });
 
   final List<CoverItem> items;
@@ -113,6 +124,12 @@ class CoverRail extends ConsumerStatefulWidget {
   final double cardWidth;
   final double height;
   final bool loading;
+
+  /// 走带左右内边距（首页在手机上与页面内边距对齐，实现贴边横向滚动）。
+  final double horizontalPadding;
+
+  /// 卡片间距。
+  final double gap;
 
   /// null = 跟随外观设置里的「封面圆角」。
   final double? radius;
@@ -149,16 +166,16 @@ class _CoverRailState extends ConsumerState<CoverRail> {
         child: ListView.builder(
           controller: _scroll,
           scrollDirection: Axis.horizontal,
-          padding: const EdgeInsets.symmetric(horizontal: 20),
+          padding: EdgeInsets.symmetric(horizontal: widget.horizontalPadding),
           itemCount: items.length + (loading ? 1 : 0),
-          // 固定宽度虚拟化：卡片槽宽恒为 cardWidth + 14（尾项无间隔），
+          // 固定宽度虚拟化：卡片槽宽恒为 cardWidth + gap（尾项无间隔），
           // 走带按 O(index) 定位，仅构建可见卡片；间隔并入槽内右侧留白，
-          // 与原先 separated 的 14 间隔几何一致。
+          // 与原先 separated 的间隔几何一致。
           itemExtentBuilder: (index, _) {
             if (index == items.length) return 40;
             return index == items.length - 1 && !loading
                 ? widget.cardWidth
-                : widget.cardWidth + 14;
+                : widget.cardWidth + widget.gap;
           },
           itemBuilder: (context, index) {
             if (index == items.length) {
@@ -188,7 +205,7 @@ class _CoverRailState extends ConsumerState<CoverRail> {
             );
             if (index == items.length - 1 && !loading) return card;
             return Padding(
-              padding: const EdgeInsets.only(right: 14),
+              padding: EdgeInsets.only(right: widget.gap),
               child: card,
             );
           },

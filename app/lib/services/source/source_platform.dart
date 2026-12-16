@@ -15,8 +15,8 @@
 /// 详情弹窗，以及组合能力访问器；**新增音源 = 实现一个 [SourcePlatform] 并放进
 /// [_all]**，各调用点无需改动。
 ///
-/// 说明：注册表按 [Track.source] 取值（`netease` / `kugou` / `qqmusic` /
-/// `local` / `streaming`；不含 subsonic）。
+/// 说明：注册表按 [Track.source] 取值（`netease` / `kugou` / `kuwo` /
+/// `qqmusic` / `bilibili` / `local` / `streaming`；不含 subsonic）。
 library;
 
 import 'dart:typed_data';
@@ -34,6 +34,7 @@ import '../../widgets/dialogs/bilibili_parts_dialog.dart';
 import '../../widgets/dialogs/collection_platform.dart';
 import '../../widgets/dialogs/comment_platform.dart';
 import '../../widgets/dialogs/kugou_login_button.dart';
+import '../../widgets/dialogs/kuwo_login_dialog.dart';
 import '../../widgets/dialogs/netease_login_dialog.dart';
 import '../../widgets/dialogs/qqmusic_login_dialog.dart';
 import '../../widgets/dialogs/track_list_dialog.dart';
@@ -45,9 +46,11 @@ import '../../apis/bilibili/modules/playurl.dart'
     show kBilibiliNoAudioMessage, kBilibiliPreviewOnlyMessage;
 import '../../apis/qqmusic/core/request.dart' show QmErrorKind;
 import '../kugou/kugou_api.dart' show KugouApi;
+import '../kuwo/kuwo_api.dart' show KuwoApi, KwApiException;
 import '../lyrics/engine/lyric_source.dart';
 import '../qqmusic/qqmusic_api.dart' show QqApiException;
 import '../lyrics/sources/kugou_lyric_source.dart';
+import '../lyrics/sources/kuwo_lyric_source.dart';
 import '../lyrics/sources/local_lyric_source.dart';
 import '../lyrics/sources/netease_lyric_source.dart';
 import '../lyrics/sources/qqmusic_lyric_source.dart';
@@ -65,6 +68,7 @@ import '../streaming/streaming_session.dart';
 part 'platforms/unknown_source.dart';
 part 'platforms/netease_source.dart';
 part 'platforms/kugou_source.dart';
+part 'platforms/kuwo_source.dart';
 part 'platforms/qq_source.dart';
 part 'platforms/bilibili_source.dart';
 part 'platforms/local_source.dart';
@@ -467,6 +471,7 @@ bool sourceSupportsComment(String source) =>
 final List<SourcePlatform> _all = [
   _NeteaseSource(),
   _KugouSource(),
+  _KuwoSource(),
   _QqSource(),
   _BilibiliSource(),
   _LocalSource(),

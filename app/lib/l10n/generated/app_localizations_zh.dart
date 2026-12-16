@@ -425,6 +425,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get brandKugou => 'KG';
 
   @override
+  String get brandKuwo => 'KW';
+
+  @override
   String get commonBack => '返回';
 
   @override
@@ -527,6 +530,14 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get navHeaderKugouMusic => 'KG';
+
+  @override
+  String get navHeaderKuwoMusic => 'KW';
+
+  @override
+  String navHeaderKuwoId({required Object id}) {
+    return 'KW $id';
+  }
 
   @override
   String get navHeaderLoginAccount => '登录账号（NT / KG）';
@@ -1301,6 +1312,23 @@ class AppLocalizationsZh extends AppLocalizations {
   String get pageFavKgCollectedPlaylist => '收藏的歌单';
 
   @override
+  String get pageFavKwCollectedPlaylist => '收藏的歌單';
+
+  @override
+  String pageFavKwCollectedPlaylistCount({required Object count}) {
+    return '共 $count 個收藏歌單';
+  }
+
+  @override
+  String get pageFavKwCollectedPlaylistLoginHint => '登入後可查看收藏的歌單';
+
+  @override
+  String get pageFavKwLoginDesc => '掃碼登入 KW，同步收藏的歌單';
+
+  @override
+  String get pageFavKwEmptyHint => '在 KW App 收藏後自動同步';
+
+  @override
   String get pageFavKgCollectedAlbum => '收藏的专辑';
 
   @override
@@ -1373,6 +1401,12 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get pageLikedKugouEmptyHint => '在KG App 收藏后自动同步';
+
+  @override
+  String get pageLikedKwLoginHint => '登入後可同步 KW「我喜歡」';
+
+  @override
+  String get pageLikedKwEmptyHint => '在 KW App 收藏後自動同步';
 
   @override
   String get pageLikedNeteaseEmptyHint => '在NT App 点亮红心后自动同步';
@@ -4264,6 +4298,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get platformBilibili => 'BL';
 
   @override
+  String get platformKuwo => 'KW';
+
+  @override
   String get loginBilibiliScanHint => '请使用BL手机客户端扫码登录';
 
   @override
@@ -4299,6 +4336,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get loginQqQrLogin => 'QQ 音樂掃碼登入';
+
+  @override
+  String get loginKuwoQrLogin => 'KW 掃碼登入';
 
   @override
   String get loginQqScanHint => '請使用手機 QQ 掃一掃登入';
@@ -6819,6 +6859,9 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String get brandKugou => 'KG';
 
   @override
+  String get brandKuwo => 'KW';
+
+  @override
   String get commonBack => '返回';
 
   @override
@@ -6921,6 +6964,14 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
 
   @override
   String get navHeaderKugouMusic => 'KG';
+
+  @override
+  String get navHeaderKuwoMusic => 'KW';
+
+  @override
+  String navHeaderKuwoId({required Object id}) {
+    return 'KW $id';
+  }
 
   @override
   String get navHeaderLoginAccount => '登录账号（NT / KG）';
@@ -7695,6 +7746,23 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String get pageFavKgCollectedPlaylist => '收藏的歌单';
 
   @override
+  String get pageFavKwCollectedPlaylist => '收藏的歌单';
+
+  @override
+  String pageFavKwCollectedPlaylistCount({required Object count}) {
+    return '共 $count 个收藏歌单';
+  }
+
+  @override
+  String get pageFavKwCollectedPlaylistLoginHint => '登录后可查看收藏的歌单';
+
+  @override
+  String get pageFavKwLoginDesc => '扫码登录 KW，同步收藏的歌单';
+
+  @override
+  String get pageFavKwEmptyHint => '在 KW App 收藏后自动同步';
+
+  @override
   String get pageFavKgCollectedAlbum => '收藏的专辑';
 
   @override
@@ -7767,6 +7835,12 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
 
   @override
   String get pageLikedKugouEmptyHint => '在KG App 收藏后自动同步';
+
+  @override
+  String get pageLikedKwLoginHint => '登录后可同步 KW「我喜欢」';
+
+  @override
+  String get pageLikedKwEmptyHint => '在 KW App 收藏后自动同步';
 
   @override
   String get pageLikedNeteaseEmptyHint => '在NT App 点亮红心后自动同步';
@@ -10658,6 +10732,9 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String get platformBilibili => 'BL';
 
   @override
+  String get platformKuwo => 'KW';
+
+  @override
   String get loginBilibiliScanHint => '请使用BL手机客户端扫码登录';
 
   @override
@@ -10693,6 +10770,9 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
 
   @override
   String get loginQqQrLogin => 'QM扫码登录';
+
+  @override
+  String get loginKuwoQrLogin => 'KW扫码登录';
 
   @override
   String get loginQqScanHint => '请使用手机 QQ 扫一扫登录';
@@ -13213,6 +13293,9 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get brandKugou => 'KG';
 
   @override
+  String get brandKuwo => 'KW';
+
+  @override
   String get commonBack => '返回';
 
   @override
@@ -13315,6 +13398,14 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get navHeaderKugouMusic => 'KG音樂';
+
+  @override
+  String get navHeaderKuwoMusic => 'KW';
+
+  @override
+  String navHeaderKuwoId({required Object id}) {
+    return 'KW $id';
+  }
 
   @override
   String get navHeaderLoginAccount => '登入帳號（網易雲 / KG）';
@@ -14089,6 +14180,23 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get pageFavKgCollectedPlaylist => '收藏的歌單';
 
   @override
+  String get pageFavKwCollectedPlaylist => '收藏的歌曲清單';
+
+  @override
+  String pageFavKwCollectedPlaylistCount({required Object count}) {
+    return '共 $count 個收藏的歌單';
+  }
+
+  @override
+  String get pageFavKwCollectedPlaylistLoginHint => '登入後可查看收藏的歌單';
+
+  @override
+  String get pageFavKwLoginDesc => '掃碼登入 KW，同步收藏的歌單';
+
+  @override
+  String get pageFavKwEmptyHint => '在 KW App 收藏後自動同步';
+
+  @override
   String get pageFavKgCollectedAlbum => '收藏的專輯';
 
   @override
@@ -14161,6 +14269,12 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get pageLikedKugouEmptyHint => '在KG App 收藏後自動同步';
+
+  @override
+  String get pageLikedKwLoginHint => '登入後可同步 KW「我喜歡」';
+
+  @override
+  String get pageLikedKwEmptyHint => '在 KW App 收藏後自動同步';
 
   @override
   String get pageLikedNeteaseEmptyHint => '在網易雲 App 點亮紅心後自動同步';
@@ -17052,6 +17166,9 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get platformBilibili => 'BL';
 
   @override
+  String get platformKuwo => 'KW';
+
+  @override
   String get loginBilibiliScanHint => '請使用BL手機客戶端掃碼登入';
 
   @override
@@ -17087,6 +17204,9 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get loginQqQrLogin => 'QQ 音樂掃碼登入';
+
+  @override
+  String get loginKuwoQrLogin => 'KW 掃碼登入';
 
   @override
   String get loginQqScanHint => '請使用手機 QQ 掃一掃登入';

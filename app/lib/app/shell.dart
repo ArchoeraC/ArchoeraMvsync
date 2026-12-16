@@ -16,6 +16,8 @@ import '../widgets/layout/nav_header.dart';
 import '../widgets/layout/player_bar.dart';
 import '../widgets/layout/side_bar.dart';
 import '../widgets/common/offstage_when_complete.dart';
+import '../widgets/layout/adaptive_layout.dart';
+import '../widgets/layout/bottom_nav_bar.dart';
 import 'appearance_styles/appearance_style_registry.dart';
 import 'player_bar_dock_inset.dart';
 import 'player_bar_exit_transition.dart';
@@ -67,6 +69,11 @@ class AppShell extends ConsumerWidget {
         ref.read(libraryStoreProvider.notifier).maybeAutoRefresh();
       });
     }
+    final branch = _BranchTransition(
+      index: navigationShell.currentIndex,
+      transition: prefs.routeTransition,
+      child: navigationShell,
+    );
     final content = Row(
       children: [
         SideBar(navigationShell: navigationShell),
@@ -76,13 +83,7 @@ class AppShell extends ConsumerWidget {
             children: [
               const NavHeader(),
               const Divider(height: 1),
-              Expanded(
-                child: _BranchTransition(
-                  index: navigationShell.currentIndex,
-                  transition: prefs.routeTransition,
-                  child: navigationShell,
-                ),
-              ),
+              Expanded(child: branch),
             ],
           ),
         ),
@@ -94,7 +95,133 @@ class AppShell extends ConsumerWidget {
     // 播放条（遮挡显式隐藏，见 docs/rendering-reference-research.md D6）。
     Widget occludedWhenPlayerOpen(Widget child) =>
         OffstageWhenComplete(animation: playerRouteAnim, child: child);
-    final body = Stack(
+    // 后台节能（最小化/托盘/熄屏）只停帧/降频，不再卸载 UI 子树：
+    // 卸载/重建会 churn 渲染资源（表面/图层/驱动缓存只涨不缩），且恢复时
+    // 重建成本高于保持挂载。详见 `PowerSaverService`。
+    return Scaffold(
+      body: LayoutBuilder(
+        builder: (context, constraints) {
+          if (usesCompactShell(constraints.biggest)) {
+            return _buildCompactBody(
+              context,
+              background: background,
+              occludedWhenPlayerOpen: occludedWhenPlayerOpen,
+              branch: branch,
+              playerRouteAnim: playerRouteAnim,
+            );
+          }
+          return _buildDesktopBody(
+            context,
+            background: background,
+            occludedWhenPlayerOpen: occludedWhenPlayerOpen,
+            content: content,
+            floating: floating,
+            collapsed: collapsed,
+            showBar: showBar,
+            barProgressStyle: prefs.barProgressStyle,
+            playerRouteAnim: playerRouteAnim,
+          );
+        },
+      ),
+    );
+  }
+
+  /// 竖屏 / 紧凑壳：无侧边栏，页面 + 停靠播放条 + 底部导航纵向排列。
+  Widget _buildCompactBody(
+    BuildContext context, {
+    required Widget? background,
+    required Widget Function(Widget) occludedWhenPlayerOpen,
+    required Widget branch,
+    required Animation<double> playerRouteAnim,
+  }) {
+    return Stack(
+      children: [
+        if (background != null)
+          Positioned.fill(child: occludedWhenPlayerOpen(background)),
+        Positioned.fill(
+          child: Column(
+            children: [
+              Expanded(
+                child: occludedWhenPlayerOpen(
+                  ShellExpandTransition(
+                    animation: playerRouteAnim,
+                    disableAnimations: noAnim(context),
+                    curve: const Interval(
+                      kPlayerBarPhase,
+                      1.0,
+                      curve: kPlayerRouteOpenCurve,
+                    ),
+                    reverseCurve: const Interval(
+                      kPlayerBarPhase,
+                      1.0,
+                      curve: kPlayerRouteCloseCurve,
+                    ),
+                    child: Column(
+                      children: [
+                        const NavHeader(),
+                        const Divider(height: 1),
+                        Expanded(child: branch),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              // 停靠播放条放在页面与底部导航之间（不使用悬浮胶囊）。
+              occludedWhenPlayerOpen(
+                PlayerBarExitTransition(
+                  animation: playerRouteAnim,
+                  disableAnimations: noAnim(context),
+                  child: const PlayerBar(
+                    forceDocked: true,
+                    safeAreaBottom: false,
+                  ),
+                ),
+              ),
+              occludedWhenPlayerOpen(
+                ShellExpandTransition(
+                  animation: playerRouteAnim,
+                  disableAnimations: noAnim(context),
+                  curve: const Interval(
+                    kPlayerBarPhase,
+                    1.0,
+                    curve: kPlayerRouteOpenCurve,
+                  ),
+                  reverseCurve: const Interval(
+                    kPlayerBarPhase,
+                    1.0,
+                    curve: kPlayerRouteCloseCurve,
+                  ),
+                  child: BottomNavBar(
+                    currentIndex: navigationShell.currentIndex,
+                    onSelect: (index) => navigationShell.goBranch(
+                      index,
+                      initialLocation: index == navigationShell.currentIndex,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        // Dev 模式性能监控（右上角小窗；默认 SizedBox.shrink 零开销）
+        const Positioned(top: 10, right: 10, child: FpsMonitorHost()),
+      ],
+    );
+  }
+
+  /// 桌面横向壳：左侧边栏 + 顶部导航 + 页面区 + 悬浮/停靠播放条。
+  Widget _buildDesktopBody(
+    BuildContext context, {
+    required Widget? background,
+    required Widget Function(Widget) occludedWhenPlayerOpen,
+    required Widget content,
+    required bool floating,
+    required bool collapsed,
+    required bool showBar,
+    required String barProgressStyle,
+    required Animation<double> playerRouteAnim,
+  }) {
+    return Stack(
       children: [
         if (background != null)
           Positioned.fill(child: occludedWhenPlayerOpen(background)),
@@ -105,7 +232,7 @@ class AppShell extends ConsumerWidget {
           child: PlayerBarDockInset(
             visible: showBar && !floating,
             routeAnimation: playerRouteAnim,
-            height: playerBarContentHeight(prefs.barProgressStyle),
+            height: playerBarContentHeight(barProgressStyle),
             duration: animDuration(context, const Duration(milliseconds: 300)),
             child: ShellExpandTransition(
               animation: playerRouteAnim,
@@ -156,10 +283,6 @@ class AppShell extends ConsumerWidget {
         const Positioned(top: 10, right: 10, child: FpsMonitorHost()),
       ],
     );
-    // 后台节能（最小化/托盘/熄屏）只停帧/降频，不再卸载 UI 子树：
-    // 卸载/重建会 churn 渲染资源（表面/图层/驱动缓存只涨不缩），且恢复时
-    // 重建成本高于保持挂载。详见 `PowerSaverService`。
-    return Scaffold(body: body);
   }
 }
 

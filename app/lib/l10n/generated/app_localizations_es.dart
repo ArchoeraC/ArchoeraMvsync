@@ -442,6 +442,9 @@ class AppLocalizationsEs extends AppLocalizations {
   String get brandKugou => 'KG';
 
   @override
+  String get brandKuwo => 'KW';
+
+  @override
   String get commonBack => 'Atrás';
 
   @override
@@ -546,6 +549,14 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get navHeaderKugouMusic => 'KG';
+
+  @override
+  String get navHeaderKuwoMusic => 'KW';
+
+  @override
+  String navHeaderKuwoId({required Object id}) {
+    return 'KW $id';
+  }
 
   @override
   String get navHeaderLoginAccount => 'Iniciar sesión (NT / KG)';
@@ -1353,6 +1364,26 @@ class AppLocalizationsEs extends AppLocalizations {
   String get pageFavKgCollectedPlaylist => 'Listas guardadas';
 
   @override
+  String get pageFavKwCollectedPlaylist => 'Listas guardadas';
+
+  @override
+  String pageFavKwCollectedPlaylistCount({required Object count}) {
+    return '$count listas guardadas';
+  }
+
+  @override
+  String get pageFavKwCollectedPlaylistLoginHint =>
+      'Inicia sesión para ver tus listas guardadas';
+
+  @override
+  String get pageFavKwLoginDesc =>
+      'Inicia sesión con KW para sincronizar las listas guardadas';
+
+  @override
+  String get pageFavKwEmptyHint =>
+      'Las listas que guardes en la app KW se sincronizan aquí';
+
+  @override
   String get pageFavKgCollectedAlbum => 'Álbumes guardados';
 
   @override
@@ -1434,6 +1465,14 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get pageLikedKugouEmptyHint =>
       'Los \'Me gusta\' en la app KG se sincronizan automáticamente';
+
+  @override
+  String get pageLikedKwLoginHint =>
+      'Inicia sesión para sincronizar los favoritos de KW';
+
+  @override
+  String get pageLikedKwEmptyHint =>
+      'Las canciones que marques en la app KW se sincronizan aquí';
 
   @override
   String get pageLikedNeteaseEmptyHint =>
@@ -4546,6 +4585,9 @@ class AppLocalizationsEs extends AppLocalizations {
   String get platformBilibili => 'BL';
 
   @override
+  String get platformKuwo => 'KW';
+
+  @override
   String get loginBilibiliScanHint => 'Scan with the BL mobile app';
 
   @override
@@ -4585,6 +4627,9 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get loginQqQrLogin => 'Iniciar sesión con el código QR de QM';
+
+  @override
+  String get loginKuwoQrLogin => 'Iniciar sesión con código QR de KW';
 
   @override
   String get loginQqScanHint => 'Escanea con la app de QQ para iniciar sesión';

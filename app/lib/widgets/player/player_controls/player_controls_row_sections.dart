@@ -149,18 +149,22 @@ class _PlayerControlsRightGroup extends StatelessWidget {
     required this.hasQueue,
     required this.l10n,
     required this.onShowQueue,
+    this.compact = false,
   });
 
   final bool hasQueue;
   final dynamic l10n;
   final VoidCallback onShowQueue;
 
+  /// 窄窗 / 竖向播放页：缩短音量滑条展开宽度，避免挤占队列按钮。
+  final bool compact;
+
   @override
   Widget build(BuildContext context) {
     return Row(
       mainAxisAlignment: MainAxisAlignment.end,
       children: [
-        const HoverVolumeSlider(sliderWidth: 104),
+        HoverVolumeSlider(sliderWidth: compact ? 72 : 104),
         CtrlIcon(
           tooltip: l10n.playerBarPlaylist,
           icon: EtaIcons.playlist,

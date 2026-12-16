@@ -13,25 +13,31 @@ extension _DownloadPageView on _DownloadPageState {
         if (mounted && state.tasks.isEmpty) _exitSelectMode();
       });
     }
-    return Scaffold(
-      body: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            _buildHeader(context, state),
-            const SizedBox(height: 16),
-            // 初始化 / 错误 / 空态 / 列表 四态交叉淡化：任务清空、初始化完成
-            // 不再是整块瞬切（列表本身仍按任务事件增量刷新）。
-            Expanded(
-              child: CrossFadeSwitcher(
-                switchKey: _bodyPhase(state),
-                child: _buildBody(context, state),
-              ),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final narrow = isNarrowContentWidth(constraints.maxWidth);
+        final pad = narrow ? kCompactPagePadding : kRegularPagePadding;
+        return Scaffold(
+          body: Padding(
+            padding: EdgeInsets.all(pad),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _buildHeader(context, state),
+                const SizedBox(height: 16),
+                // 初始化 / 错误 / 空态 / 列表 四态交叉淡化：任务清空、初始化完成
+                // 不再是整块瞬切（列表本身仍按任务事件增量刷新）。
+                Expanded(
+                  child: CrossFadeSwitcher(
+                    switchKey: _bodyPhase(state),
+                    child: _buildBody(context, state),
+                  ),
+                ),
+              ],
             ),
-          ],
-        ),
-      ),
+          ),
+        );
+      },
     );
   }
 
@@ -39,50 +45,19 @@ extension _DownloadPageView on _DownloadPageState {
   Widget _buildHeader(BuildContext context, DownloadState state) {
     final scheme = Theme.of(context).colorScheme;
     final l10n = context.l10n;
-    if (_selectMode) {
-      return Row(
-        children: [
-          Text(
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final narrow = isNarrowContentWidth(constraints.maxWidth);
+        if (_selectMode) {
+          final countText = Text(
             l10n.downloadSelectedCount(count: _selected.length),
             style: TextStyle(
               fontSize: 20,
               fontWeight: FontWeight.w700,
               color: scheme.onSurface,
             ),
-          ),
-          const Spacer(),
-          TextButton.icon(
-            onPressed: () => _toggleSelectAll(state),
-            icon: Icon(
-              _allSelected ? EtaIcons.deselectOutline : EtaIcons.multiselect,
-              size: 16,
-            ),
-            label: Text(
-              _allSelected ? l10n.downloadDeselectAll : l10n.downloadSelectAll,
-            ),
-          ),
-          _headerIcon(
-            scheme,
-            icon: EtaIcons.pauseCircleOutline,
-            tooltip: l10n.downloadPauseAll,
-            onPressed: state.activeCount > 0 ? _pauseAll : null,
-          ),
-          _headerIcon(
-            scheme,
-            icon: EtaIcons.playCircleOutline,
-            tooltip: l10n.downloadResumeAll,
-            onPressed: state.tasks.any((t) => t.isPaused || t.isFailed)
-                ? _resumeAll
-                : null,
-          ),
-          _headerIcon(
-            scheme,
-            icon: EtaIcons.deleteOutline,
-            tooltip: l10n.downloadDeleteSelected,
-            color: scheme.error,
-            onPressed: _selected.isEmpty ? null : _confirmBatchDelete,
-          ),
-          IconButton(
+          );
+          final closeButton = IconButton(
             tooltip: l10n.downloadExitSelect,
             visualDensity: VisualDensity.compact,
             onPressed: _exitSelectMode,
@@ -91,68 +66,144 @@ extension _DownloadPageView on _DownloadPageState {
               size: 18,
               color: scheme.onSurfaceVariant,
             ),
-          ),
-        ],
-      );
-    }
-    return Row(
-      children: [
-        Text(
+          );
+          final actions = <Widget>[
+            TextButton.icon(
+              onPressed: () => _toggleSelectAll(state),
+              icon: Icon(
+                _allSelected ? EtaIcons.deselectOutline : EtaIcons.multiselect,
+                size: 16,
+              ),
+              label: Text(
+                _allSelected
+                    ? l10n.downloadDeselectAll
+                    : l10n.downloadSelectAll,
+              ),
+            ),
+            _headerIcon(
+              scheme,
+              icon: EtaIcons.pauseCircleOutline,
+              tooltip: l10n.downloadPauseAll,
+              onPressed: state.activeCount > 0 ? _pauseAll : null,
+            ),
+            _headerIcon(
+              scheme,
+              icon: EtaIcons.playCircleOutline,
+              tooltip: l10n.downloadResumeAll,
+              onPressed: state.tasks.any((t) => t.isPaused || t.isFailed)
+                  ? _resumeAll
+                  : null,
+            ),
+            _headerIcon(
+              scheme,
+              icon: EtaIcons.deleteOutline,
+              tooltip: l10n.downloadDeleteSelected,
+              color: scheme.error,
+              onPressed: _selected.isEmpty ? null : _confirmBatchDelete,
+            ),
+          ];
+          if (narrow) {
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    Expanded(child: countText),
+                    closeButton,
+                  ],
+                ),
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(children: actions),
+                ),
+              ],
+            );
+          }
+          return Row(
+            children: [countText, const Spacer(), ...actions, closeButton],
+          );
+        }
+        final title = Text(
           l10n.sidebarDownload,
           style: TextStyle(
-            fontSize: 26,
+            fontSize: pageTitleFontSize(constraints.maxWidth),
             fontWeight: FontWeight.w700,
             letterSpacing: 0.5,
             color: scheme.onSurface,
           ),
-        ),
-        const SizedBox(width: 16),
-        _statChip(
-          scheme,
-          EtaIcons.download,
-          l10n.downloadActiveCount(count: state.activeCount),
-        ),
-        const SizedBox(width: 8),
-        _statChip(
-          scheme,
-          EtaIcons.checkCircleOutline,
-          l10n.downloadDoneCount(count: state.doneCount),
-        ),
-        const Spacer(),
-        if (state.tasks.isNotEmpty)
-          TextButton.icon(
-            onPressed: () => _openRoot(context),
-            icon: const Icon(EtaIcons.folderOpenOutline, size: 16),
-            label: Text(l10n.downloadOpenDir),
+        );
+        final chips = <Widget>[
+          _statChip(
+            scheme,
+            EtaIcons.download,
+            l10n.downloadActiveCount(count: state.activeCount),
           ),
-        TextButton.icon(
-          onPressed: state.tasks.isEmpty ? null : _enterSelectMode,
-          icon: const Icon(EtaIcons.listCheck2, size: 16),
-          label: Text(l10n.downloadSelectMode),
-        ),
-        if (state.tasks.any((t) => t.isActive))
-          TextButton.icon(
-            onPressed: _pauseAll,
-            icon: const Icon(EtaIcons.pause, size: 16),
-            label: Text(l10n.downloadPauseAll),
+          _statChip(
+            scheme,
+            EtaIcons.checkCircleOutline,
+            l10n.downloadDoneCount(count: state.doneCount),
           ),
-        if (state.tasks.any((t) => t.isPaused || t.isFailed))
-          TextButton.icon(
-            onPressed: _resumeAll,
-            icon: const Icon(EtaIcons.play, size: 16),
-            label: Text(l10n.downloadResumeAll),
-          ),
-        if (state.tasks.isNotEmpty)
-          TextButton.icon(
-            onPressed: () => _confirmClearAll(context),
-            style: TextButton.styleFrom(foregroundColor: scheme.error),
-            icon: Icon(EtaIcons.deleteOutline, size: 16, color: scheme.error),
-            label: Text(
-              l10n.commonClear,
-              style: TextStyle(color: scheme.error),
+        ];
+        final actions = <Widget>[
+          if (state.tasks.isNotEmpty)
+            TextButton.icon(
+              onPressed: () => _openRoot(context),
+              icon: const Icon(EtaIcons.folderOpenOutline, size: 16),
+              label: Text(l10n.downloadOpenDir),
             ),
+          TextButton.icon(
+            onPressed: state.tasks.isEmpty ? null : _enterSelectMode,
+            icon: const Icon(EtaIcons.listCheck2, size: 16),
+            label: Text(l10n.downloadSelectMode),
           ),
-      ],
+          if (state.tasks.any((t) => t.isActive))
+            TextButton.icon(
+              onPressed: _pauseAll,
+              icon: const Icon(EtaIcons.pause, size: 16),
+              label: Text(l10n.downloadPauseAll),
+            ),
+          if (state.tasks.any((t) => t.isPaused || t.isFailed))
+            TextButton.icon(
+              onPressed: _resumeAll,
+              icon: const Icon(EtaIcons.play, size: 16),
+              label: Text(l10n.downloadResumeAll),
+            ),
+          if (state.tasks.isNotEmpty)
+            TextButton.icon(
+              onPressed: () => _confirmClearAll(context),
+              style: TextButton.styleFrom(foregroundColor: scheme.error),
+              icon: Icon(EtaIcons.deleteOutline, size: 16, color: scheme.error),
+              label: Text(
+                l10n.commonClear,
+                style: TextStyle(color: scheme.error),
+              ),
+            ),
+        ];
+        if (narrow) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              title,
+              const SizedBox(height: 8),
+              Wrap(spacing: 8, runSpacing: 6, children: chips),
+              const SizedBox(height: 4),
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(children: actions),
+              ),
+            ],
+          );
+        }
+        return Row(
+          children: [
+            title,
+            const SizedBox(width: 16),
+            ...chips.expand((c) => [c, const SizedBox(width: 8)]),
+            const Spacer(),
+            ...actions,
+          ],
+        );
+      },
     );
   }
 

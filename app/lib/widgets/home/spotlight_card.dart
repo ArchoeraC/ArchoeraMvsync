@@ -13,6 +13,7 @@ import '../../services/spotlight/spotlight.dart';
 import '../../stores/providers.dart';
 import '../../stores/spotlight_provider.dart';
 import '../common/toast.dart';
+import '../layout/adaptive_layout.dart';
 import '../list/cover_image.dart';
 import '../player/s_controls.dart';
 
@@ -65,96 +66,126 @@ class _HomeSpotlightCardState extends ConsumerState<HomeSpotlightCard> {
     final state = ref.watch(spotlightProvider);
     final l10n = context.l10n;
     final pick = state.pick;
-    if (pick == null) {
-      return _SpotlightShell(
-        child: _SpotlightPlaceholder(
-          loading: state.loading || !state.ready,
-          loggedIn: ref.watch(neteaseAuthProvider) != null,
-          l10n: l10n,
-          onAction: widget.onOpenDaily,
-        ),
-      );
-    }
-    final lead = pick.lead;
-    return _SpotlightShell(
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          CoverImage(cover: lead?.cover, width: 96, height: 96, iconSize: 32),
-          const SizedBox(width: 18),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Text(
-                  l10n.pageHomeSpotlightTitle(song: lead?.title ?? ''),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.titleMedium
-                      ?.copyWith(fontWeight: FontWeight.w800),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  (lead?.artistNames.isNotEmpty ?? false)
-                      ? lead!.artistNames
-                      : l10n.pageHomeSpotlightSubtitle(
-                          count: pick.tracks.length,
-                        ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
-                  ),
-                ),
-                const SizedBox(height: 10),
-                Row(
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        // 手机竖屏：压缩卡片高度/内边距与封面，按钮自动换行，保证 320dp
+        // 宽下主信息与操作都完整可见。
+        final dense = isPhoneWidth(constraints.maxWidth);
+        if (pick == null) {
+          return _SpotlightShell(
+            dense: dense,
+            child: _SpotlightPlaceholder(
+              loading: state.loading || !state.ready,
+              loggedIn: ref.watch(neteaseAuthProvider) != null,
+              l10n: l10n,
+              onAction: widget.onOpenDaily,
+              dense: dense,
+            ),
+          );
+        }
+        final lead = pick.lead;
+        final coverSize = dense ? 72.0 : 96.0;
+        return _SpotlightShell(
+          dense: dense,
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              CoverImage(
+                cover: lead?.cover,
+                width: coverSize,
+                height: coverSize,
+                iconSize: dense ? 26 : 32,
+              ),
+              SizedBox(width: dense ? 12 : 18),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    SButton(
-                      label: l10n.pageHomeDailyPlay,
-                      icon: EtaIcons.play,
-                      variant: SButtonVariant.primary,
-                      size: SButtonSize.small,
-                      onPressed: () => _play(pick),
+                    Text(
+                      l10n.pageHomeSpotlightTitle(song: lead?.title ?? ''),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style:
+                          (dense
+                                  ? Theme.of(context).textTheme.titleSmall
+                                  : Theme.of(context).textTheme.titleMedium)
+                              ?.copyWith(fontWeight: FontWeight.w800),
                     ),
-                    const SizedBox(width: 10),
-                    SButton(
-                      label: l10n.pageHomeSpotlightShuffle,
-                      icon: EtaIcons.refresh,
-                      variant: SButtonVariant.secondary,
-                      size: SButtonSize.small,
-                      onPressed: state.loading
-                          ? null
-                          : () => ref.read(spotlightProvider.notifier).reroll(),
+                    const SizedBox(height: 4),
+                    Text(
+                      (lead?.artistNames.isNotEmpty ?? false)
+                          ? lead!.artistNames
+                          : l10n.pageHomeSpotlightSubtitle(
+                              count: pick.tracks.length,
+                            ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                    SizedBox(height: dense ? 8 : 10),
+                    Wrap(
+                      spacing: dense ? 8 : 10,
+                      runSpacing: dense ? 6 : 8,
+                      children: [
+                        SButton(
+                          label: l10n.pageHomeDailyPlay,
+                          icon: EtaIcons.play,
+                          variant: SButtonVariant.primary,
+                          size: SButtonSize.small,
+                          onPressed: () => _play(pick),
+                        ),
+                        SButton(
+                          label: l10n.pageHomeSpotlightShuffle,
+                          icon: EtaIcons.refresh,
+                          variant: SButtonVariant.secondary,
+                          size: SButtonSize.small,
+                          onPressed: state.loading
+                              ? null
+                              : () => ref
+                                    .read(spotlightProvider.notifier)
+                                    .reroll(),
+                        ),
+                      ],
                     ),
                   ],
                 ),
-              ],
-            ),
+              ),
+              const SizedBox(width: 28),
+              // 预览队列（窄屏隐藏，避免挤压主信息）。
+              if (MediaQuery.sizeOf(context).width >= 760)
+                _SpotlightPreview(
+                  pick: pick,
+                  onPlayAt: (i) => _playAt(pick, i),
+                ),
+            ],
           ),
-          const SizedBox(width: 28),
-          // 预览队列（窄屏隐藏，避免挤压主信息）。
-          if (MediaQuery.sizeOf(context).width >= 760)
-            _SpotlightPreview(pick: pick, onPlayAt: (i) => _playAt(pick, i)),
-        ],
-      ),
+        );
+      },
     );
   }
 }
 
 /// 卡片外壳：渐变 + 边框 + 内边距（与首页其它卡片一致）。
 class _SpotlightShell extends StatelessWidget {
-  const _SpotlightShell({required this.child});
+  const _SpotlightShell({required this.child, this.dense = false});
   final Widget child;
+  final bool dense;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return Container(
-      constraints: const BoxConstraints(minHeight: 172),
-      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+      constraints: dense
+          ? const BoxConstraints()
+          : const BoxConstraints(minHeight: 172),
+      padding: dense
+          ? const EdgeInsets.all(14)
+          : const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(dense ? 14 : 16),
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
@@ -280,12 +311,14 @@ class _SpotlightPlaceholder extends StatelessWidget {
     required this.loggedIn,
     required this.l10n,
     required this.onAction,
+    this.dense = false,
   });
 
   final bool loading;
   final bool loggedIn;
   final AppLocalizations l10n;
   final VoidCallback onAction;
+  final bool dense;
 
   @override
   Widget build(BuildContext context) {
@@ -301,8 +334,8 @@ class _SpotlightPlaceholder extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     return Row(
       children: [
-        Icon(EtaIcons.sunOutline, size: 56, color: scheme.primary),
-        const SizedBox(width: 18),
+        Icon(EtaIcons.sunOutline, size: dense ? 44 : 56, color: scheme.primary),
+        SizedBox(width: dense ? 12 : 18),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -310,8 +343,11 @@ class _SpotlightPlaceholder extends StatelessWidget {
             children: [
               Text(
                 l10n.pageHomeDaily,
-                style: Theme.of(context).textTheme.titleLarge
-                    ?.copyWith(fontWeight: FontWeight.w800),
+                style:
+                    (dense
+                            ? Theme.of(context).textTheme.titleMedium
+                            : Theme.of(context).textTheme.titleLarge)
+                        ?.copyWith(fontWeight: FontWeight.w800),
               ),
               const SizedBox(height: 6),
               Text(

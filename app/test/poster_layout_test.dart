@@ -29,6 +29,7 @@ PlayerLayoutContext _ctx({
   required bool hasLyrics,
   bool showLyrics = false,
   required AnimationController pulse,
+  Size size = const Size(1200, 720),
 }) => PlayerLayoutContext(
   current: null,
   coverKey: 'local:test',
@@ -45,9 +46,9 @@ PlayerLayoutContext _ctx({
   slideNext: true,
   coverPulse: pulse,
   beatStrength: 1,
-  pageWidth: 1200,
-  pageHeight: 720,
-  fullscreenCoverWidth: 720,
+  pageWidth: size.width,
+  pageHeight: size.height,
+  fullscreenCoverWidth: size.width,
   chromeOpacity: 1,
   buffering: false,
   hasSource: true,
@@ -63,21 +64,27 @@ Future<void> _pump(
   WidgetTester tester, {
   required bool hasLyrics,
   bool showLyrics = false,
+  Size size = const Size(1200, 720),
 }) async {
   final pulse = AnimationController(
     vsync: const TestVSync(),
     duration: const Duration(milliseconds: 100),
   );
   addTearDown(pulse.dispose);
-  final ctx = _ctx(hasLyrics: hasLyrics, showLyrics: showLyrics, pulse: pulse);
+  final ctx = _ctx(
+    hasLyrics: hasLyrics,
+    showLyrics: showLyrics,
+    pulse: pulse,
+    size: size,
+  );
   await tester.pumpWidget(
     MaterialApp(
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
       home: Scaffold(
         body: SizedBox(
-          width: 1200,
-          height: 720,
+          width: size.width,
+          height: size.height,
           child: Builder(
             builder: (context) =>
                 const PosterPlayerLayout().buildBody(context, ctx),
@@ -134,6 +141,22 @@ void main() {
     // 信息保持在顶部（无歌词时不再垂直居中）。
     final center = tester.getCenter(find.text('测试曲目'));
     expect(center.dy, lessThan(180));
+  });
+
+  testWidgets('竖向页面：顶部全幅封面 + 下方信息/占位', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(640, 960));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await _pump(tester, hasLyrics: false, size: const Size(640, 960));
+    expect(find.text('暂无歌词'), findsOneWidget);
+    expect(find.text('测试曲目'), findsOneWidget);
+    // 信息列从顶部封面面板下方开始，而不是横向的 50% 起点。
+    final title = tester.getTopLeft(find.text('测试曲目'));
+    expect(title.dx, lessThan(40));
+    expect(title.dy, greaterThan(300));
+    expect(
+      PosterPlayerLayout.verticalCoverHeight(640, 960),
+      closeTo(441.6, 0.01),
+    );
   });
 
   testWidgets('歌词槽滑出期间不会叠加第二处「暂无歌词」', (tester) async {

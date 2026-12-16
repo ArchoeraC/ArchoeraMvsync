@@ -42,7 +42,11 @@ Finder _timeText() => find.byWidgetPredicate(
       RegExp(r'^\d{1,3}:\d{2}').hasMatch(w.data!.trim()),
 );
 
-Future<void> _pumpBar(WidgetTester tester, Map<String, dynamic> data) async {
+Future<void> _pumpBar(
+  WidgetTester tester,
+  Map<String, dynamic> data, {
+  double width = 1200,
+}) async {
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
@@ -62,9 +66,9 @@ Future<void> _pumpBar(WidgetTester tester, Map<String, dynamic> data) async {
             ),
           ],
         ),
-        home: const Scaffold(
+        home: Scaffold(
           body: Center(
-            child: SizedBox(width: 1200, height: 82, child: PlayerBar()),
+            child: SizedBox(width: width, height: 82, child: const PlayerBar()),
           ),
         ),
       ),
@@ -111,5 +115,20 @@ void main() {
 
     await tester.pumpWidget(const SizedBox.shrink());
     tester.takeException();
+  });
+
+  testWidgets('窄窗下播放条收起迷你信息块且不溢出', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(640, 400));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await _pumpBar(tester, {
+      'player.barLyrics': false,
+      'player.barSpectrum': true,
+    }, width: 640);
+    expect(tester.takeException(), isNull);
+    expect(_timeText(), findsOneWidget);
+    // 迷你信息收起后时间在主体行居中。
+    final bar = tester.getRect(find.byType(PlayerBar));
+    final time = tester.getRect(_timeText());
+    expect(time.center.dy, closeTo(bar.top + 22 + 30, 2));
   });
 }

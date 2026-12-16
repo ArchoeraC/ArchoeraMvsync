@@ -11,6 +11,8 @@
 /// 文件，本文件保留 [Track] 主体。
 library;
 
+import '../kuwo/kuwo_types.dart' show KuwoTrackInfo;
+
 part 'track/track_models.dart';
 part 'track/track_quality.dart';
 part 'track/track_source_info.dart';
@@ -30,6 +32,7 @@ class Track {
     this.kugou,
     this.qqmusic,
     this.bilibili,
+    this.kuwo,
     this.localPath,
     this.lyrics,
     this.serverId,
@@ -71,6 +74,9 @@ class Track {
 
   /// B 站视频信息（source == 'bilibili' 时存在；bvid/cid 解析用）。
   final BilibiliTrackInfo? bilibili;
+
+  /// KW 曲目信息（source == 'kuwo' 时存在；取流 rid + `MINFO` 档位串）。
+  final KuwoTrackInfo? kuwo;
 
   /// 本地曲目文件路径（source == 'local' 时存在，直接作播放源）。
   final String? localPath;
@@ -119,6 +125,7 @@ class Track {
     kugou: kugou,
     qqmusic: qqmusic,
     bilibili: bilibili,
+    kuwo: kuwo,
     localPath: localPath,
     lyrics: lyrics,
     serverId: serverId,
@@ -148,6 +155,7 @@ class Track {
     kugou: kugou,
     qqmusic: qqmusic,
     bilibili: bilibili,
+    kuwo: kuwo,
     localPath: localPath,
     lyrics: lyrics,
     serverId: serverId,
@@ -474,6 +482,7 @@ class Track {
     'kugou': kugou?.toJson(),
     'qqmusic': qqmusic?.toJson(),
     'bilibili': bilibili?.toJson(),
+    'kuwo': kuwo?.toJson(),
     'localPath': localPath,
     'lyrics': lyrics,
     'serverId': serverId,
@@ -489,6 +498,7 @@ class Track {
     final kugou = json['kugou'];
     final qqmusic = json['qqmusic'];
     final bilibili = json['bilibili'];
+    final kuwo = json['kuwo'];
     final quality = json['quality'];
     return Track(
       id: json['id']?.toString() ?? '',
@@ -515,6 +525,9 @@ class Track {
           : null,
       bilibili: bilibili is Map
           ? BilibiliTrackInfo.fromJson(Map<String, dynamic>.from(bilibili))
+          : null,
+      kuwo: kuwo is Map
+          ? KuwoTrackInfo.fromJson(Map<String, dynamic>.from(kuwo))
           : null,
       localPath: json['localPath']?.toString(),
       lyrics: json['lyrics']?.toString(),

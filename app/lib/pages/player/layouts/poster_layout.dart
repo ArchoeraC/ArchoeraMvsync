@@ -18,6 +18,8 @@
 /// 控制互相挤压。
 library;
 
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../../l10n/generated/app_localizations.dart';
@@ -57,8 +59,43 @@ class PosterPlayerLayout extends PlayerLayout {
   @override
   TextAlign get lyricsAlign => TextAlign.left;
 
+  /// 竖向排版时顶部封面面板的高度（整页坐标）。
+  ///
+  /// 全宽封面从页面顶部铺开，下方经纵向遮罩溶入背景；高度取页面宽与
+  /// 页面高度的 46% 较小值，避免在窄高窗口里把歌词挤出屏幕。
+  static double verticalCoverHeight(double pageWidth, double pageHeight) =>
+      math.min(pageWidth, pageHeight * 0.46);
+
   @override
   Widget? buildBackdrop(BuildContext context, PlayerLayoutContext c) {
+    if (c.isVertical) {
+      final coverHeight = verticalCoverHeight(c.pageWidth, c.pageHeight);
+      if (coverHeight <= 0) return null;
+      return Stack(
+        clipBehavior: Clip.none,
+        children: [
+          Positioned(
+            left: 0,
+            right: 0,
+            top: 0,
+            height: coverHeight,
+            child: PlayerSharedElementBoundary(
+              kind: PlayerSharedElement.cover,
+              boundaryKey: c.sharedKeys[PlayerSharedElement.cover],
+              child: CoverSwitcher(
+                coverKey: c.coverKey,
+                style: c.transitionStyle,
+                next: c.slideNext,
+                child: PlayerFullscreenCover(
+                  cover: c.current?.cover,
+                  vertical: true,
+                ),
+              ),
+            ),
+          ),
+        ],
+      );
+    }
     if (c.fullscreenCoverWidth <= 0) return null;
     return Stack(
       clipBehavior: Clip.none,
@@ -91,6 +128,7 @@ class PosterPlayerLayout extends PlayerLayout {
   Widget buildBody(BuildContext context, PlayerLayoutContext c) {
     return LayoutBuilder(
       builder: (context, box) {
+        if (c.isVertical) return _buildVerticalBody(context, c, box);
         final lyricScale = (MediaQuery.sizeOf(context).height / 1080).clamp(
           0.85,
           1.6,
@@ -162,6 +200,77 @@ class PosterPlayerLayout extends PlayerLayout {
           ),
         );
       },
+    );
+  }
+
+  /// 竖向整幅封面：顶部全幅封面 + 下方左对齐信息与歌词。
+  Widget _buildVerticalBody(
+    BuildContext context,
+    PlayerLayoutContext c,
+    BoxConstraints box,
+  ) {
+    final lyricScale = (MediaQuery.sizeOf(context).height / 1080).clamp(
+      0.85,
+      1.6,
+    );
+    // 封面在页面层绘制，主体起点按「封面下缘 - 顶栏」换算；少量偏移由
+    // 封面纵向渐隐的尾部吸收，正文不会压在完全不透明的封面上。
+    final coverHeight = verticalCoverHeight(c.pageWidth, c.pageHeight);
+    final topReveal = MediaQuery.paddingOf(context).top + kPlayerTopBarHeight;
+    final coverInset = (coverHeight - topReveal).clamp(
+      0.0,
+      box.maxHeight * 0.58,
+    );
+    final info = PlayerSharedElementBoundary(
+      kind: PlayerSharedElement.info,
+      boundaryKey: c.sharedKeys[PlayerSharedElement.info],
+      child: _PosterTrackInfo(
+        hasContent: c.hasContent,
+        title: c.title,
+        subtitle: c.subtitle,
+        l10n: c.l10n,
+      ),
+    );
+    return RepaintBoundary(
+      child: Padding(
+        padding: EdgeInsets.only(top: coverInset),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const SizedBox(height: 2),
+            info,
+            const SizedBox(height: 22),
+            Expanded(
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  if (c.contentMounted && !c.hasLyrics)
+                    _NoLyricsHint(l10n: c.l10n),
+                  PlayerLyricsSlot(
+                    visible: true,
+                    enabled: c.contentMounted && c.hasLyrics,
+                    builder: (context) => Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: PlayerSharedElementBoundary(
+                        kind: PlayerSharedElement.lyrics,
+                        boundaryKey: c.sharedKeys[PlayerSharedElement.lyrics],
+                        child: PlayerLyricsBlock(
+                          hasLyrics: c.hasLyrics,
+                          lyricScale: lyricScale,
+                          textAlign: lyricsAlign,
+                          fadeEdges: true,
+                          onSeek: c.onSeekLyric,
+                          dragMs: c.dragMs,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

@@ -429,6 +429,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get brandKugou => 'KG';
 
   @override
+  String get brandKuwo => 'KW';
+
+  @override
   String get commonBack => '뒤로';
 
   @override
@@ -531,6 +534,14 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get navHeaderKugouMusic => 'KG';
+
+  @override
+  String get navHeaderKuwoMusic => 'KW';
+
+  @override
+  String navHeaderKuwoId({required Object id}) {
+    return 'KW $id';
+  }
 
   @override
   String get navHeaderLoginAccount => '로그인(NT / KG)';
@@ -1311,6 +1322,23 @@ class AppLocalizationsKo extends AppLocalizations {
   String get pageFavKgCollectedPlaylist => '저장한 플레이리스트';
 
   @override
+  String get pageFavKwCollectedPlaylist => '저장한 재생목록';
+
+  @override
+  String pageFavKwCollectedPlaylistCount({required Object count}) {
+    return '저장한 재생목록 $count개';
+  }
+
+  @override
+  String get pageFavKwCollectedPlaylistLoginHint => '로그인하면 저장한 재생목록을 볼 수 있습니다';
+
+  @override
+  String get pageFavKwLoginDesc => 'KW 로그인으로 저장한 재생목록 동기화';
+
+  @override
+  String get pageFavKwEmptyHint => 'KW 앱에서 저장한 재생목록이 자동으로 동기화됩니다';
+
+  @override
   String get pageFavKgCollectedAlbum => '저장한 앨범';
 
   @override
@@ -1384,6 +1412,12 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get pageLikedKugouEmptyHint => 'KG 앱에서 \'좋아요\'에 추가하면 여기에 자동 동기화됩니다';
+
+  @override
+  String get pageLikedKwLoginHint => '로그인하면 KW ‘좋아하는 곡’을 동기화할 수 있습니다';
+
+  @override
+  String get pageLikedKwEmptyHint => 'KW 앱에서 좋아요한 곡이 자동으로 동기화됩니다';
 
   @override
   String get pageLikedNeteaseEmptyHint => 'NT 앱에서 하트를 누르면 여기에 자동 동기화됩니다';
@@ -4319,6 +4353,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get platformBilibili => 'BL';
 
   @override
+  String get platformKuwo => 'KW';
+
+  @override
   String get loginBilibiliScanHint => 'Scan with the BL mobile app';
 
   @override
@@ -4357,6 +4394,9 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get loginQqQrLogin => 'QQ 뮤직 QR 코드로 로그인';
+
+  @override
+  String get loginKuwoQrLogin => 'KW QR 코드로 로그인';
 
   @override
   String get loginQqScanHint => 'QQ 앱으로 스캔하여 로그인하세요';

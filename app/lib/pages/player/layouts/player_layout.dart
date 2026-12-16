@@ -30,6 +30,9 @@ import 'vutron_layout.dart';
 /// 播放页横向内边距（顶栏 / 主体 / 底栏共用；布局坐标换算也依赖它）。
 const double kPlayerPageHorizontalPadding = 32;
 
+/// 播放页顶栏高度（竖向海报布局据此把内容起点对齐到封面下缘）。
+const double kPlayerTopBarHeight = 56;
+
 /// 布局构建所需的共享状态（只读快照，布局不应修改）。
 class PlayerLayoutContext {
   const PlayerLayoutContext({
@@ -91,6 +94,12 @@ class PlayerLayoutContext {
   /// 整页尺寸（逻辑像素；含内边距，布局自行换算）。
   final double pageWidth;
   final double pageHeight;
+
+  /// 是否为竖向排版（竖屏扩展屏或纵向受限窗口）。
+  ///
+  /// 以页面可用区域高大于宽为唯一判据：三套布局在同一套共享元素边界下
+  /// 切换为单列竖向排版，窗口恢复横向后自动回到左右分栏。
+  bool get isVertical => pageHeight > pageWidth;
 
   /// 整幅封面布局的封面面板宽度（整页坐标；其余布局为 0）。
   final double fullscreenCoverWidth;

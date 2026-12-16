@@ -148,6 +148,7 @@ List<DownloadPlatform> downloadPlatforms() =>
 final List<DownloadPlatform> _all = [
   _NeteaseDownloadPlatform(),
   _KugouDownloadPlatform(),
+  _KuwoDownloadPlatform(),
   _QqMusicDownloadPlatform(),
   _BilibiliDownloadPlatform(),
   _StreamingDownloadPlatform(),
@@ -208,6 +209,31 @@ class _KugouDownloadPlatform extends DownloadPlatform {
   }
 
   // KG 回退请求不带额外 headers（沿用改动前行为；CDN 鉴权由 Rust/直链承担）。
+}
+
+// ── KW ─────────────────────────────────────────────────────────────────
+
+/// KW：Rust 侧没有解析器，取流（DES 账号链路 → 免登录明文）由 Dart 播放
+/// 管线完成，`retry_with_url` 注入直链下载。
+///
+/// 直链是 CDN 签名地址，不带 UA / Referer 也能下，但部分节点会按来源限速；
+/// 这里只补 UA（与取流请求同一套），不塞账号态 Cookie。
+class _KuwoDownloadPlatform extends DownloadPlatform {
+  @override
+  String get source => 'kuwo';
+
+  @override
+  bool get nativeResolver => false;
+
+  @override
+  List<List<String>> requestHeaders(Track track, String quality) => const [
+    [
+      'User-Agent',
+      'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
+          '(KHTML, like Gecko) Chrome/134.0.0.0 Safari/537.36',
+    ],
+    ['Referer', 'https://www.kuwo.cn/'],
+  ];
 }
 
 // ── QM ─────────────────────────────────────────────────────────────────

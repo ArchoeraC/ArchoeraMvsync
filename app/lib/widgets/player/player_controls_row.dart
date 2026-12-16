@@ -72,44 +72,53 @@ class PlayerControlsRow extends ConsumerWidget {
         final colorScheme = Theme.of(context).colorScheme;
         final l10n = context.l10n;
         final notifier = ref.read(playbackProvider.notifier);
-        return Row(
-          children: [
-            Expanded(
-              child: _PlayerControlsLeftGroup(
-                canLike: canLike,
-                canComment: canComment,
-                liked: liked,
-                current: current,
-                l10n: l10n,
-                colorScheme: colorScheme,
-                onToggleLike: onToggleLike,
-                onShowComments: onShowComments,
-              ),
-            ),
-            SizedBox(
-              width: 380,
-              child: _PlayerControlsCenterGroup(
-                hasContent: hasContent,
-                hasQueue: hasQueue,
-                shuffle: shuffle,
-                repeatMode: repeatMode,
-                playing: playing,
-                buffering: buffering,
-                l10n: l10n,
-                colorScheme: colorScheme,
-                notifier: notifier,
-                prank: prank,
-              ),
-            ),
-            Expanded(
-              child: _PlayerControlsRightGroup(
-                hasQueue: hasQueue,
-                l10n: l10n,
-                onShowQueue: () =>
-                    QueuePanel.show(context, style: QueuePanelStyle.slide),
-              ),
-            ),
-          ],
+        return LayoutBuilder(
+          builder: (context, constraints) {
+            // 窄窗 / 竖向播放页：中组不再固定 380，给左右两组留出足够空间；
+            // 否则两侧只剩不足 100px，悬停展开音量滑条会溢出。
+            final compact = constraints.maxWidth < 720;
+            final centerWidth = compact ? 248.0 : 380.0;
+            return Row(
+              children: [
+                Expanded(
+                  child: _PlayerControlsLeftGroup(
+                    canLike: canLike,
+                    canComment: canComment,
+                    liked: liked,
+                    current: current,
+                    l10n: l10n,
+                    colorScheme: colorScheme,
+                    onToggleLike: onToggleLike,
+                    onShowComments: onShowComments,
+                  ),
+                ),
+                SizedBox(
+                  width: centerWidth,
+                  child: _PlayerControlsCenterGroup(
+                    hasContent: hasContent,
+                    hasQueue: hasQueue,
+                    shuffle: shuffle,
+                    repeatMode: repeatMode,
+                    playing: playing,
+                    buffering: buffering,
+                    l10n: l10n,
+                    colorScheme: colorScheme,
+                    notifier: notifier,
+                    prank: prank,
+                  ),
+                ),
+                Expanded(
+                  child: _PlayerControlsRightGroup(
+                    hasQueue: hasQueue,
+                    l10n: l10n,
+                    compact: compact,
+                    onShowQueue: () =>
+                        QueuePanel.show(context, style: QueuePanelStyle.slide),
+                  ),
+                ),
+              ],
+            );
+          },
         );
       },
     );

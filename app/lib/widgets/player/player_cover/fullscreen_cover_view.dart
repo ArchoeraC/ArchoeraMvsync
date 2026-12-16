@@ -16,10 +16,17 @@ part of '../player_cover.dart';
 /// dstOut 未被边界隔离、把该区域下层背景擦成深色块——已回退，不要再改。
 /// 诊断开关：`ARCHOERA_COVER_MASK=off` 跳过遮罩（见 [coverMaskEnabled]）。
 class PlayerFullscreenCover extends StatelessWidget {
-  const PlayerFullscreenCover({super.key, required this.cover});
+  const PlayerFullscreenCover({
+    super.key,
+    required this.cover,
+    this.vertical = false,
+  });
 
   /// 封面地址（同 [CoverImage]：URL / file:// / 磁盘路径；空则占位）。
   final String? cover;
+
+  /// 竖向播放页：渐隐方向改为从上到下（用于顶部封面面板向背景溶解）。
+  final bool vertical;
 
   /// SPlayer `.full-cover` 的 mask 渐变：alpha 逐段非线性下降，避免暗色
   /// 封面上出现色阶/硬边（线性 0.5→0 的两段渐变会看到台阶）。
@@ -40,6 +47,18 @@ class PlayerFullscreenCover extends StatelessWidget {
     stops: _maskStops,
   );
 
+  /// 竖向布局的底缘渗入遮罩：上段保持不透明，下段渐隐到透明。
+  static const List<double> _verticalStops = [0.0, 0.55, 0.72, 0.86, 1.0];
+  static const List<double> _verticalAlphas = [1.0, 1.0, 0.82, 0.35, 0.0];
+  static final LinearGradient _verticalMask = LinearGradient(
+    begin: Alignment.topCenter,
+    end: Alignment.bottomCenter,
+    colors: [
+      for (final a in _verticalAlphas) Colors.white.withValues(alpha: a),
+    ],
+    stops: _verticalStops,
+  );
+
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(
@@ -57,7 +76,8 @@ class PlayerFullscreenCover extends StatelessWidget {
         if (!coverMaskEnabled) return image;
         return ShaderMask(
           blendMode: BlendMode.dstIn,
-          shaderCallback: (rect) => _mask.createShader(rect),
+          shaderCallback: (rect) =>
+              (vertical ? _verticalMask : _mask).createShader(rect),
           child: image,
         );
       },

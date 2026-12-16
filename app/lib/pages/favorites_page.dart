@@ -16,6 +16,7 @@ import '../widgets/dialogs/collection_platform.dart';
 import '../widgets/dialogs/playlist_create_dialog.dart';
 import '../widgets/player/s_controls.dart';
 import '../widgets/common/cross_fade_switcher.dart';
+import '../widgets/layout/adaptive_layout.dart';
 import '../widgets/streaming/empty_state.dart';
 
 import 'package:archoera_mvsync/eta/icon/eta_icons.dart';

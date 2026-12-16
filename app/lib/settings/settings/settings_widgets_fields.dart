@@ -60,35 +60,68 @@ class SettingPathFieldCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final l10n = context.l10n;
+    final field = Row(
+      children: [
+        SettingIconBadge(icon: icon, color: scheme.primary),
+        const SizedBox(width: 12),
+        Expanded(
+          child: TextField(
+            controller: ctrl,
+            style: const TextStyle(fontSize: 13),
+            decoration: InputDecoration(
+              hintText: hint,
+              isDense: true,
+              border: InputBorder.none,
+            ),
+            onSubmitted: (v) => save(v),
+          ),
+        ),
+      ],
+    );
+    final restore = TextButton(
+      onPressed: () {
+        final def = restoreDefault();
+        ctrl.text = def;
+        save(def);
+      },
+      child: Text(l10n.settingsRestoreDefault),
+    );
     return SettingCard(
       children: [
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-          child: Row(
-            children: [
-              SettingIconBadge(icon: icon, color: scheme.primary),
-              const SizedBox(width: 12),
-              Expanded(
-                child: TextField(
-                  controller: ctrl,
-                  style: const TextStyle(fontSize: 13),
-                  decoration: InputDecoration(
-                    hintText: hint,
-                    isDense: true,
-                    border: InputBorder.none,
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              // 窄宽/竖屏：恢复默认按钮换到输入框下方，路径输入获得整行宽度。
+              if (constraints.maxWidth < 420) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    field,
+                    Align(alignment: Alignment.centerRight, child: restore),
+                  ],
+                );
+              }
+              return Row(
+                children: [
+                  SettingIconBadge(icon: icon, color: scheme.primary),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: TextField(
+                      controller: ctrl,
+                      style: const TextStyle(fontSize: 13),
+                      decoration: InputDecoration(
+                        hintText: hint,
+                        isDense: true,
+                        border: InputBorder.none,
+                      ),
+                      onSubmitted: (v) => save(v),
+                    ),
                   ),
-                  onSubmitted: (v) => save(v),
-                ),
-              ),
-              TextButton(
-                onPressed: () {
-                  final def = restoreDefault();
-                  ctrl.text = def;
-                  save(def);
-                },
-                child: Text(l10n.settingsRestoreDefault),
-              ),
-            ],
+                  restore,
+                ],
+              );
+            },
           ),
         ),
       ],

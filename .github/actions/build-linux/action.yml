@@ -26,6 +26,9 @@ runs:
         # vault-rs 静态保险库：装 musl target 后 build.sh 自动走 musl 静态链接
         # （不依赖静态 glibc，Fedora 等未装 glibc-static 的发行版亦可；见 link-mode.sh）。
         targets: x86_64-unknown-linux-musl
+        # 预装 rust-src：第三方 crate 自带的 rust-toolchain.toml 会要求该组件，
+        # cargo 并行编译时多个 rustup 代理并发安装会互相冲突（见 build-all.yml 同处注释）。
+        components: rust-src
 
     - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6
       with:
