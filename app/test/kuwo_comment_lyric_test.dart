@@ -19,6 +19,7 @@ import 'package:archoera_mvsync/services/kuwo/kuwo_api.dart'
         KwCloudList,
         KwCloudResponse,
         KuwoTrackInfo,
+        kwCloudFavoriteBody,
         kwCloudUrl,
         kwSongFromCloudSong;
 import 'package:archoera_mvsync/services/netease/track.dart' show Track;
@@ -71,9 +72,9 @@ void main() {
       expect(platform.likedAvailable(scoped()), isFalse, reason: '未登录不可用');
     });
 
-    test('不写本地增量、参与对账、红心键用 rid', () {
+    test('红心可写（维护本地增量）、参与对账、键用 rid', () {
       final platform = collectionPlatform('kuwo');
-      expect(platform.likedLocalDelta, isFalse);
+      expect(platform.likedLocalDelta, isTrue);
       expect(platform.reconcileLiked, isTrue);
       expect(platform.localLikedStore, isFalse);
       expect(
@@ -129,7 +130,7 @@ void main() {
       );
     });
 
-    test('写红心未闭环 → 明确抛错（不假成功）', () async {
+    test('未登录写红心 → 明确抛错（不假成功）', () async {
       final c = scoped();
       final platform = collectionPlatform('kuwo');
       await expectLater(
@@ -138,6 +139,38 @@ void main() {
           Track(id: '228908', title: '晴天', source: 'kuwo'),
           true,
         ),
+        throwsA(isA<KwApiException>()),
+      );
+    });
+
+    test('红心请求体按客户端 FastWriter 精确复刻', () {
+      // pl3_add：data → pid → pos（字典序），紧凑无空格，末尾 LF。
+      expect(
+        kwCloudFavoriteBody(like: true, rids: ['156328818'], pid: '3746652488'),
+        '{"data":[156328818],"pid":3746652488,"pos":0}\n',
+      );
+      // pl3_delete：没有 pos。
+      expect(
+        kwCloudFavoriteBody(like: false, rids: ['156328818'], pid: '3746652488'),
+        '{"data":[156328818],"pid":3746652488}\n',
+      );
+      // 多个 rid + 前缀剥离（MUSIC_ / MP3_）。
+      expect(
+        kwCloudFavoriteBody(
+          like: true,
+          rids: ['MUSIC_1', 'MP3_2', '3'],
+          pid: '9',
+        ),
+        '{"data":[1,2,3],"pid":9,"pos":0}\n',
+      );
+      // 无效 rid 全部丢弃后为空 → 抛错（客户端此时会发 "data":null，这里直接拒绝）。
+      expect(
+        () => kwCloudFavoriteBody(like: true, rids: ['0', ''], pid: '9'),
+        throwsA(isA<KwApiException>()),
+      );
+      // pid==0 与客户端一致：不发请求。
+      expect(
+        () => kwCloudFavoriteBody(like: true, rids: ['1'], pid: '0'),
         throwsA(isA<KwApiException>()),
       );
     });
@@ -219,10 +252,11 @@ void main() {
         errcode: 603,
         body: {},
         reason: 'param error',
+        ok: false,
       );
       expect(r.ok, isFalse);
       expect(r.sessionInvalid, isTrue);
-      const ok = KwCloudResponse(errcode: 0, body: {});
+      const ok = KwCloudResponse(errcode: 0, body: {}, ok: true);
       expect(ok.ok, isTrue);
       expect(ok.sessionInvalid, isFalse);
     });

@@ -112,22 +112,11 @@ mixin _KuwoPlaybackMixin on _KuwoApiBase {
     }
   }
 
-  /// 「我喜欢」云列表同步（`pl3_getuserlists` → `pl3_getlist`）。
+  /// 取云端「我喜欢」列表（`type == MYFAVORITE`）；不存在返回 null。
   ///
-  /// 「我喜欢」不是独立接口，而是云列表里 `type == MYFAVORITE` 的特殊歌单：
-  ///
-  /// 1. `pl3_getuserlists` 拉用户全部列表，找 `MYFAVORITE` 的 `pid` / `sig`；
-  /// 2. `pl3_getlist&pid=<mt>&sig=<sig>&pn=1..n` 逐页拉歌曲（`pagenum` 为总页数）。
-  ///
-  /// 失败语义：未登录直接抛 [KwApiException]（`confirmation` 提示重新登录）；
-  /// 新云未开通（`errcode != 0`）同样抛错，**不静默返回空列表**——否则会被当成
-  /// 「我没有收藏过任何歌」。
-  /// 拉取云端「我喜欢」全部歌曲（只读）。
-  ///
-  /// 不带 `pn` 的 `pl3_getlist` 一次返回整张列表（实测），只有 `pagenum > 1`
-  /// 才说明服务端分了页，此时按 `pn=1..pagenum` 补拉。注意带 `pn=1` 时首次
-  /// 请求会返回空（页码语义不是「从 1 开始」），所以首页必须不带 `pn`。
-  Future<List<Track>> likedTracks() async {
+  /// `pl3_add` / `pl3_delete` 的 `pid` 只能来自这里——它与旧接口
+  /// `getlikeinfo` 的 `abslist[].id`（公开歌单）不是一回事。
+  Future<KwCloudList?> myFavoriteList() async {
     if (!kwLoggedIn) throw KwApiException('未登录 KW，无法同步「我喜欢」');
     final lists = await kwCloudUserLists();
     if (!lists.response.ok) {
@@ -137,13 +126,50 @@ mixin _KuwoPlaybackMixin on _KuwoApiBase {
         path: 'cloud/pl3_getuserlists',
       );
     }
-    KwCloudList? favorite;
     for (final list in lists.lists) {
-      if (list.isMyFavorite) {
-        favorite = list;
-        continue;
-      }
+      if (list.isMyFavorite) return list;
     }
+    return null;
+  }
+
+  /// 红心 / 取消红心（`pl3_add` / `pl3_delete`）。
+  ///
+  /// 请求体按客户端 `Json::FastWriter` 复刻：`{"data":[rid],"pid":<pid>,"pos":0}\n`
+  /// （删除无 `pos`）。`pid` 由 [myFavoriteList] 现取——客户端本地 `pid==0`
+  /// 时根本不发请求，这里同样先解析再写。
+  ///
+  /// [rid] 接受 `123` / `MUSIC_123` / `MP3_123`（前缀会被剥掉）。
+  Future<void> setFavorite(String rid, {required bool like}) async {
+    final favorite = await myFavoriteList();
+    if (favorite == null) {
+      throw KwApiException('云端没有「我喜欢」列表，无法写入', path: 'cloud/pl3_add');
+    }
+    final response = await kwCloudSetFavorite(
+      like: like,
+      rids: [rid],
+      pid: favorite.pid,
+    );
+    if (!response.ok) {
+      throw KwApiException(
+        '「我喜欢」${like ? '收藏' : '取消'}失败（errcode=${response.errcode}'
+        '${response.reason.isEmpty ? '' : ' ${response.reason}'}）',
+        path: like ? 'cloud/pl3_add' : 'cloud/pl3_delete',
+      );
+    }
+  }
+
+  /// 「我喜欢」云列表同步（`pl3_getuserlists` → `pl3_getlist`）。
+  ///
+  /// 「我喜欢」不是独立接口，而是云列表里 `type == MYFAVORITE` 的特殊歌单：
+  ///
+  /// 1. `pl3_getuserlists` 拉用户全部列表，找 `MYFAVORITE` 的 `pid` / `sig`；
+  /// 2. `pl3_getlist&pid=…&sig=…` 拉歌曲（不带 `pn` 一次返回整张列表）。
+  ///
+  /// 失败语义：未登录直接抛 [KwApiException]；新云未开通（`errcode != 0`）同样
+  /// 抛错，**不静默返回空列表**——否则会被当成「我没有收藏过任何歌」。
+  Future<List<Track>> likedTracks() async {
+    if (!kwLoggedIn) throw KwApiException('未登录 KW，无法同步「我喜欢」');
+    final favorite = await myFavoriteList();
     if (favorite == null) {
       // 新账号 / 未使用过「我喜欢」：服务端不返回该列表，视为空但不是错误。
       return const [];

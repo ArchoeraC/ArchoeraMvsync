@@ -36,7 +36,12 @@ import '../netease/track.dart';
 import 'kuwo_types.dart';
 
 export '../../apis/kuwo/core/cloud_sync.dart'
-    show KwCloudList, KwCloudListPage, KwCloudResponse, kwCloudUrl;
+    show
+        KwCloudList,
+        KwCloudListPage,
+        KwCloudResponse,
+        kwCloudFavoriteBody,
+        kwCloudUrl;
 export '../../apis/kuwo/core/lyric.dart' show KwLyricResult;
 export '../../apis/kuwo/core/request.dart' show KwApiException, KwAudioInfo;
 export '../../apis/kuwo/modules/library.dart'

@@ -71,7 +71,8 @@ http://nmobi.kuwo.cn/mobi.s
 | 歌词 | `newlyric.kuwo.cn/newlyric.lrc` | 异或 + zlib + GBK |
 | 评论 | `ncomment.kuwo.cn/com.s` | 标准 JSON，页号 1 起 |
 | 收藏的歌单 | `nplserver.kuwo.cn/pl.svc?op=getlikeinfo` | 明文 `uid`/`sid`，`result=="ok"` |
-| 「我喜欢」 | `nplserver.kuwo.cn/pl.svc?op=pl3_getuserlists` → `pl3_getlist` | **POST** + JSON，`errcode==0` |
+| 「我喜欢」 | `pl.svc?op=pl3_getuserlists` / `pl3_getlist` | **GET** 无 body，`errcode=="0"` |
+| 红心写入 | `pl.svc?op=pl3_add` / `pl3_delete` | **POST** + 紧凑 JSON |
 
 ## 3.1 收藏的歌单（`getlikeinfo`）
 
@@ -164,13 +165,37 @@ body: JSON（{} 与带 data 的形态都见过）
 > 返回 `errcode:0` 但 `musiclist` 为空（`total` 也是错的），不要用它读别人的歌单；
 > 公开歌单继续走 §3.2 的 `getlistinfo`。
 
+### 红心写入（`pl3_add` / `pl3_delete`）
+
+静态分析依据：`KwMusicDLL` 的 `webapi_DoFavSong`（`0x10121d30`）→ `InsertSong1`
+（`0x10219c80`）/ `DeleteSong2`（`0x10214970`）→ 任务投递 `0x10238bd0` →
+`KwModNewCloudSync` 打包 `0x1000eac0`。详细链路见拆包文档
+`work/kuwo-nsis-20261212/analysis-heart-write.md`。
+
+请求体按客户端 `Json::FastWriter` 精确复刻（键按字典序、紧凑无空格、末尾 LF）：
+
+```
+pl3_add    {"data":[<rid>],"pid":<我喜欢列表 pid>,"pos":0}\n
+pl3_delete {"data":[<rid>],"pid":<我喜欢列表 pid>}\n        ← 没有 pos
+```
+
+- `pid` 只能来自 `pl3_getuserlists` 里 `type == MYFAVORITE` 的列表 `id`，**不是**
+  旧接口 `getlikeinfo` 的 `abslist[].id`（那是公开歌单）；
+- 客户端本地 `pid == 0` 时 packer 返回 4、**根本不发请求**，实现里同样提前拒绝；
+- `data` 是数字数组，`MUSIC_123` / `MP3_123` 前缀会被剥掉后转数字；
+- 成功判定是 `errcode` 转字符串小写后恰为 `"0"`（不是 `result == "ok"`）；
+- `pl3_add` 成功时客户端只检查 `errcode`，不读其它字段；`pl3_delete` 成功后
+  客户端会再排一个 `pl3_getuserlists` 刷新任务。
+
+**实测（2026-12-15，真实账号）**：`1 首 → pl3_add(228908) → 2 首（含新曲）→ pl3_delete → 1 首`，
+往返正确。
+
 ### 实现边界
 
-- **只读**：`pl3_add` / `pl3_delete` / `pl3_addlist` 等写 op 的 body 形态未闭环
-  （文档 §9.1：`Json::Value` 的字段顺序与 `data` 嵌套层级未逐字节还原），
-  所以红心按钮的写入会明确报「只读同步」，不伪造成功；
-- `sig` 由服务端在 `pl3_getuserlists` 里下发、`pl3_getlist` 响应里回写，
-  客户端不需要自己算（`CSongListBase::GetListSign` 只用于本地增量判断）。
+- **读操作是 GET**：`pl3_getuserlists` / `pl3_getlist` 无 body；只有写操作是
+  POST + JSON（客户端按 `enWerb` 切换）；
+- 歌单管理写操作（`pl3_addlist` / `pl3_editlist` / `pl3_deletelist` /
+  `pl3_sortlist` / `pl3_sort`）报文尚未逐项复核，仍按「不支持」处理。
 
 ## 4. 歌词（`newlyric.lrc`）
 
@@ -196,8 +221,9 @@ Dart 标准库没有 GBK，码位表由 `app/tool/gen_gbk_table.dart` 在开发�
 
 ## 6. 已知限制
 
-- 「我喜欢」走新云同步且**只读**（写 op 的 body 未闭环，见 §3.3）；
-  收藏页只有「收藏的歌单」（旧 `getlikeinfo`）；
+- 「我喜欢」读写都走新云同步（读 GET / 写 POST），见 §3.3；收藏页的
+  「收藏的歌单」仍用旧 `getlikeinfo`；
+- 歌单管理写操作（新建 / 改名 / 加删歌）未实现（报文未复核）；
 - 没有歌单管理写接口（新建 / 改名 / 加删歌）：字符串表里 `pl.svc` 只出现
   `getlistinfo` / `getlikeinfo` / `verifykeyword`，且 `verifykeyword` 的查询参数是
   运行时拼接（模板以 `&` 结尾），参数名不在证据里，暂不实现；

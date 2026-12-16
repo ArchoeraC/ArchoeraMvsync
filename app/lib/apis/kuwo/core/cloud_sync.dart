@@ -5,26 +5,28 @@
 /// KW 新云同步协议（`KwModNewCloudSync.dll` 的 `pl3_*`）。
 ///
 /// 「我喜欢」（`MYFAVORITE`）不是独立接口，而是云列表里的一个特殊歌单，
-/// 只能经新云同步取：
+/// 经新云同步读写：
 ///
 /// ```
-/// POST http://nplserver.kuwo.cn/pl.svc
+/// {GET|POST} http://nplserver.kuwo.cn/pl.svc
 ///     ?op=%s&encode=utf-8&plat=pc&corp=kuwo&uid=%u&sid=%u
 ///     &devid=%d&prod=%s&ttime=%u&source=%s
 /// Cookie: kwreqinfo=…
-/// body: JSON（与业务相关，见各调用点）
+/// body: 仅 POST 业务操作有（JSON）
 /// ```
 ///
 /// 与旧接口的区别：
 /// - 旧接口（`getlikeinfo` / `getlistinfo`）是 GET + 明文参数，只能拿**收藏的
 ///   歌单**与公开歌单；
-/// - 新云是 POST + JSON，`pl3_getuserlists` 拉用户全部列表（含 `MYFAVORITE`），
-///   `pl3_getlist` 拉某个列表的歌曲（带 `sig` 增量签名）。
+/// - 新云里 `pl3_getuserlists` / `pl3_getlist` 是 **GET、无 body**，
+///   `pl3_add` / `pl3_delete` 等写操作是 **POST + JSON**（客户端 `enWerb`：
+///   1=POST / 0=GET）。
 ///
-/// 响应一律以**顶层 `errcode`** 判定：`0` 成功，其余为业务失败（`reason` 可读）。
+/// 响应一律以**顶层 `errcode`** 判定：`asString()` 转小写后用带引号的字符串
+/// 即 `"0"` 为成功（注意**不是**旧接口的 `result == "ok"`）。
 ///
-/// 本文事实来自对 `KwModNewCloudSync.dll` 的静态分析（操作分发 `0x1000ea80`、
-/// URL 模板 `0x1001e040`、响应键 `info`/`musiclist`/`pagenum`/`songchange`）。
+/// 事实来自对 `KwModNewCloudSync.dll` 的静态分析（操作分发 `0x1000eac0`、
+/// URL 模板 `0x1001e040`、体序列化 `Json::FastWriter`、响应解析 `0x1000d8b0`）。
 library;
 
 import 'dart:convert';
@@ -45,6 +47,7 @@ class KwCloudResponse {
     required this.errcode,
     required this.body,
     this.reason = '',
+    this.ok = false,
   });
 
   /// 业务码（`0` = 成功）。
@@ -56,7 +59,8 @@ class KwCloudResponse {
   /// 失败原因（`reason` 字段；成功为空串）。
   final String reason;
 
-  bool get ok => errcode == 0;
+  /// 客户端口径的成功判定：`errcode` 转字符串小写后恰为 `"0"`。
+  final bool ok;
 
   /// 登录态失效：新云未登录 / sid 过期统一回 `603`（`param error`）。
   bool get sessionInvalid => errcode == 603 || errcode == 601;
@@ -168,22 +172,32 @@ String kwCloudUrl(String op, {String? uid, String? sid, String? devid}) {
 /// 服务端实测不校验该值是否与 `prod` 匹配。
 const kwCloudSource = 'mbox';
 
-/// 新云 POST（`body` 为 JSON；无 body 时发 `{}`）。
-Future<KwCloudResponse> kwCloudPost(
+/// 新云请求（`post` 为假时发 GET、不带 body）。
+///
+/// 客户端按 `enWerb` 选方法：读操作（`pl3_getuserlists` / `pl3_getlist`）
+/// 是 **GET 且无 body**，写操作（`pl3_add` / `pl3_delete`）是 POST + JSON。
+Future<KwCloudResponse> kwCloudRequest(
   String url, {
-  Object? body,
+  bool post = true,
+  String? body,
   String op = '',
   Duration timeout = const Duration(seconds: 15),
 }) async {
-  final text = await kwHttpPost(
-    url,
-    body: jsonEncode(body ?? const <String, dynamic>{}),
-    headers: {
-      'Content-Type': 'application/json',
-      ...kwFetchHeaders(reqsrc: op.isEmpty ? 'cloudsync' : op),
-    },
-    timeout: timeout,
-  );
+  final text = post
+      ? await kwHttpPost(
+          url,
+          body: body ?? '{}\n',
+          headers: {
+            'Content-Type': 'application/json',
+            ...kwFetchHeaders(reqsrc: op.isEmpty ? 'cloudsync' : op),
+          },
+          timeout: timeout,
+        )
+      : await kwHttpGet(
+          url,
+          headers: kwFetchHeaders(reqsrc: op.isEmpty ? 'cloudsync' : op),
+          timeout: timeout,
+        );
   final dynamic decoded;
   try {
     decoded = decodeKwLegacyJson(text);
@@ -194,14 +208,33 @@ Future<KwCloudResponse> kwCloudPost(
     throw KwApiException('新云响应结构异常（${decoded.runtimeType}）', path: 'cloud/$op');
   }
   final map = Map<String, dynamic>.from(decoded);
+  // 成功判定：`errcode.asString()` 转小写后恰为 `"0"`（客户端 `0x1000da60`）。
+  final rawCode = map['errcode'];
+  final codeText = (rawCode?.toString() ?? '').trim().toLowerCase();
+  final ok = codeText == '0' || (rawCode is num && rawCode == 0);
   return KwCloudResponse(
-    errcode: kwInt(map['errcode']),
+    errcode: kwInt(rawCode),
     body: map,
-    reason: (map['reason'] ?? '').toString(),
+    reason: (map['reason'] ?? map['message'] ?? '').toString(),
+    ok: ok,
   );
 }
 
-/// 拉用户全部云列表（`pl3_getuserlists`，无附加参数）。
+/// 新云 POST（保留旧入口；写操作走这里）。
+Future<KwCloudResponse> kwCloudPost(
+  String url, {
+  Object? body,
+  String op = '',
+  Duration timeout = const Duration(seconds: 15),
+}) => kwCloudRequest(
+  url,
+  post: true,
+  body: body == null ? null : jsonEncode(body),
+  op: op,
+  timeout: timeout,
+);
+
+/// 拉用户全部云列表（`pl3_getuserlists`，GET 无 body）。
 ///
 /// 返回结果里含 `type == MYFAVORITE` 的「我喜欢」列表。
 Future<({KwCloudResponse response, List<KwCloudList> lists})>
@@ -210,8 +243,9 @@ kwCloudUserLists({
   String? sid,
   String? devid,
 }) async {
-  final response = await kwCloudPost(
+  final response = await kwCloudRequest(
     kwCloudUrl('pl3_getuserlists', uid: uid, sid: sid, devid: devid),
+    post: false,
     op: 'pl3_getuserlists',
   );
   final raw = response.body['plist'] ?? response.body['lists'];
@@ -224,6 +258,79 @@ kwCloudUserLists({
     }
   }
   return (response: response, lists: lists);
+}
+
+/// 红心写入 / 取消（`pl3_add` / `pl3_delete`，POST + JSON）。
+///
+/// 请求体按客户端 `Json::FastWriter` 精确复刻：紧凑无空格、键按字典序、
+/// 末尾带 `\n`：
+///
+/// - `pl3_add`：`{"data":[rid,...],"pid":<pid>,"pos":0}\n`
+/// - `pl3_delete`：`{"data":[rid,...],"pid":<pid>}\n`（**无 `pos`**）
+///
+/// [rids] 为纯数字 rid（`MUSIC_` / `MP3_` 前缀会被客户端在投递前剥掉，
+/// 这里同样只接受数字）；[pid] 必须是 `pl3_getuserlists` 里
+/// `type == MYFAVORITE` 的列表 `id`——客户端本地 `pid == 0` 时**根本不发请求**。
+/// 构造 `pl3_add` / `pl3_delete` 的请求体（客户端 `Json::FastWriter` 格式）。
+///
+/// 键按字典序（`data` < `pid` < `pos`）、紧凑无空格、末尾带换行符：
+///
+/// - 红心：`{"data":[rid,...],"pid":<pid>,"pos":0}\n`
+/// - 取消：`{"data":[rid,...],"pid":<pid>}\n`（**无 `pos`**）
+///
+/// [rids] 接受纯数字或 `MUSIC_123` / `MP3_123`（前缀剥掉后转数字）。空串与
+/// `"0"` 丢弃；全部无效时抛错——客户端此时会发出 `"data":null`，由服务端
+/// 拒绝，这里提前拦下。`pid <= 0` 同样抛错（客户端 `packer` 返回 4 且不发
+/// 请求）。
+String kwCloudFavoriteBody({
+  required bool like,
+  required List<String> rids,
+  required String pid,
+}) {
+  final numbers = <int>[];
+  for (final raw in rids) {
+    final text = raw.contains('_')
+        ? raw.substring(raw.lastIndexOf('_') + 1)
+        : raw;
+    final value = int.tryParse(text.trim());
+    if (value != null && value > 0) numbers.add(value);
+  }
+  if (numbers.isEmpty) {
+    throw KwApiException('红心写入缺少有效 rid', path: 'cloud/pl3_add');
+  }
+  final pidValue = int.tryParse(pid.trim()) ?? 0;
+  if (pidValue <= 0) {
+    throw KwApiException('「我喜欢」列表 pid 无效，无法写入', path: 'cloud/pl3_add');
+  }
+  final buffer = StringBuffer('{"data":[');
+  buffer
+    ..write(numbers.join(','))
+    ..write('],"pid":')
+    ..write(pidValue);
+  if (like) buffer.write(',"pos":0');
+  buffer.write('}\n');
+  return buffer.toString();
+}
+
+/// 红心写入 / 取消（`pl3_add` / `pl3_delete`，POST + JSON）。
+///
+/// [pid] 必须来自 `pl3_getuserlists` 里 `type == MYFAVORITE` 的列表 `id`。
+Future<KwCloudResponse> kwCloudSetFavorite({
+  required bool like,
+  required List<String> rids,
+  required String pid,
+  String? uid,
+  String? sid,
+  String? devid,
+}) async {
+  final payload = kwCloudFavoriteBody(like: like, rids: rids, pid: pid);
+  final op = like ? 'pl3_add' : 'pl3_delete';
+  return kwCloudRequest(
+    kwCloudUrl(op, uid: uid, sid: sid, devid: devid),
+    post: true,
+    body: payload,
+    op: op,
+  );
 }
 
 /// 拉某个列表的歌曲（`pl3_getlist&pid=&sig=&pn=`）。

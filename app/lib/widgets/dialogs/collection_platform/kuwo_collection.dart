@@ -14,9 +14,9 @@ part of '../collection_platform.dart';
 /// - 收藏的歌单：旧接口 `pl.svc?op=getlikeinfo`（明文 `uid`/`sid`）；
 /// - 歌单曲目：`pl.svc?op=getlistinfo`（`pid` 即上两处拿到的 id）。
 ///
-/// 写操作（红心增删 / 歌单增删改）走 `pl3_add` / `pl3_delete` /
-/// `pl3_addlist` 等 POST op，报文形态尚未闭环，因此 `setLiked` 按
-/// 「不支持」处理：红心按钮隐藏、同步只读。
+/// 红心写入：`pl3_add` / `pl3_delete`（POST + 紧凑 JSON，`pos` 仅新增时携带）。
+/// 歌单管理写操作（`pl3_addlist` / `pl3_editlist` 等）报文尚未逐项复核，
+/// 仍按「不支持」处理。
 class _KuwoCollection extends CollectionPlatform {
   @override
   String get source => 'kuwo';
@@ -45,12 +45,10 @@ class _KuwoCollection extends CollectionPlatform {
   @override
   bool get supportsLiked => true;
 
-  /// 读云端「我喜欢」，但**不写**：`pl3_add` / `pl3_delete` 的 body 形态未闭环。
-  ///
-  /// `supportsLiked` 为真让「我喜欢」页展示云端列表；写入口由红心控制器按
-  /// [setLiked] 抛错兜底，UI 侧走「操作失败」提示而不是假装成功。
+  /// 红心读写都走新云同步：读 `pl3_getuserlists` + `pl3_getlist`，
+  /// 写 `pl3_add` / `pl3_delete`（POST + 紧凑 JSON，见 `analysis-heart-write.md`）。
   @override
-  bool get likedLocalDelta => false;
+  bool get likedLocalDelta => true;
 
   @override
   bool get reconcileLiked => true;
@@ -76,12 +74,14 @@ class _KuwoCollection extends CollectionPlatform {
 
   @override
   Future<void> setLiked(dynamic ref, Track t, bool like) async {
-    // 异步抛（而非 `=> throw`）：与 `Future<void>` 契约一致，调用方的
-    // `await` / `expectLater` 才能接住，不会变成未捕获的同步异常。
-    throw KwApiException(
-      'KW 的「我喜欢」目前只读同步（写接口未闭环）',
-      path: 'cloud/pl3_add',
-    );
+    if (!loggedIn(ref)) {
+      throw KwApiException('未登录 KW，无法修改「我喜欢」', path: 'cloud/pl3_add');
+    }
+    final rid = t.kuwo?.rid ?? (t.source == 'kuwo' ? t.id : '');
+    if (rid.isEmpty) {
+      throw KwApiException('缺少 KW 曲目 rid，无法写入', path: 'cloud/pl3_add');
+    }
+    await ref.read(kuwoApiProvider).setFavorite(rid, like: like);
   }
 
   @override
