@@ -30,6 +30,9 @@ class VaultSessionStore implements SessionStore {
     // KG 安装级设备身份（GUID/MID/DEV/dfid）。与登录会话分离：
     // 退出登录不能丢设备，否则重登会被平台当作新设备（风控信号）。
     'kugou_device',
+    // KW 登录会话与安装级设备身份分离；登出保留设备身份以维持服务端设备连续性。
+    'kuwo',
+    'kuwo_device',
     'qqmusic',
     // QM 安装级设备身份（GUID/UDID/AndroidID/IMEI/QIMEI）。与登录会话分离：
     // 退出登录不能丢设备，否则每次重登都被当作新设备（风控信号）。
