@@ -14,7 +14,7 @@
 
 part of '../settings_dialog.dart';
 
-/// 由设置源码生成的搜索索引（294 条）。
+/// 由设置源码生成的搜索索引（301 条）。
 List<_SearchEntry> _generatedSettingsSearchIndex(AppLocalizations l10n) => [
   // 设置行与小节标题（按分类顺序）。
   _SearchEntry(
@@ -583,6 +583,36 @@ List<_SearchEntry> _generatedSettingsSearchIndex(AppLocalizations l10n) => [
   ),
   _SearchEntry(
     SettingsCategory.audioEffects,
+    l10n.settingsSectionReverb,
+    '',
+    SettingsCategory.audioEffects.icon,
+  ),
+  _SearchEntry(
+    SettingsCategory.audioEffects,
+    l10n.settingsReverbEnabled,
+    '',
+    SettingsCategory.audioEffects.icon,
+  ),
+  _SearchEntry(
+    SettingsCategory.audioEffects,
+    l10n.settingsReverbPreset,
+    '',
+    SettingsCategory.audioEffects.icon,
+  ),
+  _SearchEntry(
+    SettingsCategory.audioEffects,
+    l10n.settingsReverbImport,
+    '',
+    SettingsCategory.audioEffects.icon,
+  ),
+  _SearchEntry(
+    SettingsCategory.audioEffects,
+    l10n.settingsReverbReset,
+    l10n.settingsReverbPresetHall,
+    SettingsCategory.audioEffects.icon,
+  ),
+  _SearchEntry(
+    SettingsCategory.audioEffects,
     l10n.settingsSectionChannels,
     '',
     SettingsCategory.audioEffects.icon,
@@ -668,6 +698,18 @@ List<_SearchEntry> _generatedSettingsSearchIndex(AppLocalizations l10n) => [
   _SearchEntry(
     SettingsCategory.audioEffects,
     l10n.settingsLowfreqBassFreq,
+    '',
+    SettingsCategory.audioEffects.icon,
+  ),
+  _SearchEntry(
+    SettingsCategory.audioEffects,
+    l10n.settingsReverbWet,
+    '',
+    SettingsCategory.audioEffects.icon,
+  ),
+  _SearchEntry(
+    SettingsCategory.audioEffects,
+    l10n.settingsReverbPredelay,
     '',
     SettingsCategory.audioEffects.icon,
   ),

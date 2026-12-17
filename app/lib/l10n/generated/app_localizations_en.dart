@@ -6734,4 +6734,51 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get elevationGateContinue => 'I understand the risk — continue';
+
+  @override
+  String get settingsSectionReverb => 'Convolution reverb';
+
+  @override
+  String get settingsSectionReverbDesc =>
+      'Partitioned convolution reverb using impulse responses; higher wet mix or long IRs use more CPU and memory.';
+
+  @override
+  String get settingsReverbEnabled => 'Enable convolution reverb';
+
+  @override
+  String get settingsReverbPreset => 'Impulse response preset';
+
+  @override
+  String get settingsReverbPresetRoom => 'Room';
+
+  @override
+  String get settingsReverbPresetHall => 'Hall';
+
+  @override
+  String get settingsReverbPresetPlate => 'Plate';
+
+  @override
+  String get settingsReverbPresetCustom => 'Imported IR';
+
+  @override
+  String get settingsReverbWet => 'Wet mix';
+
+  @override
+  String get settingsReverbPredelay => 'Pre-delay';
+
+  @override
+  String get settingsReverbImport => 'User impulse response';
+
+  @override
+  String get settingsReverbImportHint => 'No custom IR (using built-in preset)';
+
+  @override
+  String get settingsReverbImportButton => 'Import IR';
+
+  @override
+  String get settingsReverbWarning =>
+      'High wet mix increases CPU usage and may make the output louder; the limiter still protects against clipping.';
+
+  @override
+  String get settingsReverbReset => 'Reset reverb';
 }

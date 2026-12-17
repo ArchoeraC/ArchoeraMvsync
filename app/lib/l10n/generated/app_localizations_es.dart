@@ -6840,4 +6840,52 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get elevationGateContinue => 'Entiendo el riesgo; continuar';
+
+  @override
+  String get settingsSectionReverb => 'Reverberación por convolución';
+
+  @override
+  String get settingsSectionReverbDesc =>
+      'Reverberación por convolución particionada con respuestas de impulso; una mezcla húmeda alta o IR largas consumen más CPU y memoria.';
+
+  @override
+  String get settingsReverbEnabled => 'Activar reverberación por convolución';
+
+  @override
+  String get settingsReverbPreset => 'Preajuste de respuesta de impulso';
+
+  @override
+  String get settingsReverbPresetRoom => 'Sala';
+
+  @override
+  String get settingsReverbPresetHall => 'Salón';
+
+  @override
+  String get settingsReverbPresetPlate => 'Placa';
+
+  @override
+  String get settingsReverbPresetCustom => 'IR importada';
+
+  @override
+  String get settingsReverbWet => 'Mezcla húmeda';
+
+  @override
+  String get settingsReverbPredelay => 'Pre-retardo';
+
+  @override
+  String get settingsReverbImport => 'Respuesta de impulso del usuario';
+
+  @override
+  String get settingsReverbImportHint =>
+      'Sin IR personalizada (usando preajuste integrado)';
+
+  @override
+  String get settingsReverbImportButton => 'Importar IR';
+
+  @override
+  String get settingsReverbWarning =>
+      'Una mezcla húmeda alta aumenta el uso de CPU y puede subir el volumen de salida; el limitador sigue protegiendo contra recortes.';
+
+  @override
+  String get settingsReverbReset => 'Restablecer reverberación';
 }

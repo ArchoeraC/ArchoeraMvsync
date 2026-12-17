@@ -6846,4 +6846,52 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get elevationGateContinue => 'Je comprends le risque — continuer';
+
+  @override
+  String get settingsSectionReverb => 'Réverbération à convolution';
+
+  @override
+  String get settingsSectionReverbDesc =>
+      'Réverbération à convolution partitionnée avec réponses impulsionnelles ; un mix humide élevé ou des IR longues consomment plus de CPU et de mémoire.';
+
+  @override
+  String get settingsReverbEnabled => 'Activer la réverbération à convolution';
+
+  @override
+  String get settingsReverbPreset => 'Préréglage de réponse impulsionnelle';
+
+  @override
+  String get settingsReverbPresetRoom => 'Pièce';
+
+  @override
+  String get settingsReverbPresetHall => 'Hall';
+
+  @override
+  String get settingsReverbPresetPlate => 'Plaque';
+
+  @override
+  String get settingsReverbPresetCustom => 'IR importée';
+
+  @override
+  String get settingsReverbWet => 'Mix humide';
+
+  @override
+  String get settingsReverbPredelay => 'Pré-délai';
+
+  @override
+  String get settingsReverbImport => 'Réponse impulsionnelle utilisateur';
+
+  @override
+  String get settingsReverbImportHint =>
+      'Aucune IR personnalisée (préréglage intégré)';
+
+  @override
+  String get settingsReverbImportButton => 'Importer une IR';
+
+  @override
+  String get settingsReverbWarning =>
+      'Un mix humide élevé augmente la charge CPU et peut rendre la sortie plus forte ; le limiteur protège toujours contre l’écrêtage.';
+
+  @override
+  String get settingsReverbReset => 'Réinitialiser la réverbération';
 }

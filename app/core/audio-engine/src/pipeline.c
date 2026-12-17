@@ -27,6 +27,7 @@
 #include "parametric_eq.h"
 #include "lowfreq.h"
 #include "channel_merge.h"
+#include "reverb.h"
 #include "loudness.h"
 #include "limiter.h"
 #include "tempo.h"
@@ -116,6 +117,7 @@ struct AudioPipeline {
     ParametricEq *peq;          /* 方向① D1：参数化 EQ（默认旁通） */
     LowFreq     *lowfreq;       /* 方向① D2：次声/低频管理（默认旁通） */
     ChannelMerge *channel_merge; /* 多声道合并（默认旁通；单侧设备兜底） */
+    Reverb      *reverb;        /* 卷积混响（默认旁通；方向①/卷积混响） */
     Loudness    *loudness;
     Limiter     *limiter;
     Tempo       *tempo;
@@ -150,6 +152,8 @@ struct AudioPipeline {
     int            max_frames_per_call;
 
     bool         eof;        /* 解码器已到 EOF */
+    bool         input_flushed; /* resampler/tempo 残留已 flush */
+    bool         in_reverb_tail; /* 正在排空混响尾音（进度钳制语义） */
     bool         flushed;    /* 编码器已 flush */
 };
 
@@ -614,6 +618,11 @@ static AudioPipeline* pipeline_create_impl(const char *source,
         ERA_LOGE(NULL, "%s 多声道合并创建失败\n", LOG_TAG);
         goto fail;
     }
+    p->reverb = reverb_create(out_rate, out_channels);
+    if (!p->reverb) {
+        ERA_LOGE(NULL, "%s 卷积混响创建失败\n", LOG_TAG);
+        goto fail;
+    }
     p->peq = parametric_eq_create(out_rate, out_channels, PEQ_MAX_BANDS);
     if (!p->peq) {
         ERA_LOGE(NULL, "%s 参数化 EQ 创建失败\n", LOG_TAG);
@@ -805,15 +814,23 @@ AudioPipeline* pipeline_create_store(SegStore *store,
 }
 
 /* 处理链前段（不含 tempo）：低频管理 → 参数化 EQ → 固定 EQ → 响度 →
- * 多声道合并 → 限幅（合并放在限幅前，等功率求和后的峰值由限幅器兜住）。 */
-static void process_pre_tempo(AudioPipeline *p, float *pcm, int samples)
+ * 多声道合并 → 卷积混响 → 限幅（混响在合并后、限幅前，湿声峰值由限幅
+ * 兜底；docs/audio-convolution-reverb.md §2）。 */
+static void process_pre_tempo_ex(AudioPipeline *p, float *pcm, int samples,
+                                 bool skip_reverb)
 {
     lowfreq_process(p->lowfreq, pcm, samples);
     parametric_eq_process(p->peq, pcm, samples);
     equalizer_process(p->equalizer, pcm, samples);
     loudness_process(p->loudness, pcm, samples);
     channel_merge_process(p->channel_merge, pcm, samples);
+    if (!skip_reverb) reverb_process(p->reverb, pcm, samples);
     limiter_process(p->limiter, pcm, samples);
+}
+
+static void process_pre_tempo(AudioPipeline *p, float *pcm, int samples)
+{
+    process_pre_tempo_ex(p, pcm, samples, false);
 }
 
 /* DSP 处理链：重采样后的 float 交错 PCM → lowfreq → peq → eq → loudness →
@@ -1035,6 +1052,86 @@ ssize_t pipeline_process(AudioPipeline *p)
     return frames_this_call;
 }
 
+/* 一次性 flush 重采样/变速残留（进入混响尾音前的正常输出）。 */
+static void pipeline_flush_inputs(AudioPipeline *p)
+{
+    if (!p || p->input_flushed) return;
+    p->input_flushed = true;
+
+    int out = resampler_flush(p->resampler, p->pcm_temp, p->pcm_temp_capacity);
+    if (out > 0) {
+        const int in_samples = out; /* 重采样 flush 输出（原速时间基准） */
+        process_pre_tempo(p, p->pcm_temp, out);
+
+        if (!tempo_is_bypass(p->tempo)) {
+            int t_samples = out;
+            tempo_process(p->tempo, p->pcm_temp, &t_samples);
+            out = t_samples;
+        }
+
+        if (p->pcm_out_cb) {
+            double pos_ms = (double)(resampler_get_output_samples(p->resampler) - in_samples)
+                            / (double)p->cfg.output_sample_rate * 1000.0
+                            + (double)p->cfg.start_offset_ms;
+            p->pcm_out_cb(p->pcm_temp, out, p->cfg.output_channels, pos_ms, p->pcm_out_user);
+        }
+        if (p->encoder) {
+            encoder_write_pcm(p->encoder, p->pcm_temp, out);
+        }
+    }
+}
+
+int pipeline_reverb_flush_step(AudioPipeline *p, int max_frames)
+{
+    if (!p || !p->reverb || !p->pcm_temp || max_frames <= 0) return 0;
+    if (max_frames > p->pcm_temp_capacity) max_frames = p->pcm_temp_capacity;
+    if (max_frames <= 0) return 0;
+
+    int frames = reverb_flush(p->reverb, p->pcm_temp, max_frames);
+    if (frames <= 0) {
+        p->in_reverb_tail = false;
+        return 0;
+    }
+    p->in_reverb_tail = true;
+
+    /* 尾音零输入块同样经过 process_pre_tempo → tempo 的同一通路
+       （跳过混响自身，避免把湿尾音再次卷回混响形成无穷反馈）。 */
+    process_pre_tempo_ex(p, p->pcm_temp, frames, true);
+
+    int out_frames = frames;
+    if (!tempo_is_bypass(p->tempo)) {
+        int t_samples = frames;
+        int tr = tempo_process(p->tempo, p->pcm_temp, &t_samples);
+        if (tr < 0) return 0;
+        out_frames = t_samples;
+    }
+
+    if (out_frames > 0 && p->pcm_out_cb) {
+        /* 尾音不计入曲目时长：位置钳制在曲末（不产生进度回退/超长）。 */
+        double end_ms = pipeline_get_duration(p) * 1000.0;
+        if (end_ms < 0.0) end_ms = 0.0;
+        p->pcm_out_cb(p->pcm_temp, out_frames, p->cfg.output_channels,
+                      end_ms, p->pcm_out_user);
+    }
+    if (out_frames > 0 && p->encoder) {
+        encoder_write_pcm(p->encoder, p->pcm_temp, out_frames);
+    }
+    return frames;
+}
+
+int pipeline_flush_step(AudioPipeline *p, int max_frames)
+{
+    if (!p) return -1;
+    if (p->flushed) return 0;
+    pipeline_flush_inputs(p);
+    int w = pipeline_reverb_flush_step(p, max_frames > 0 ? max_frames : 512);
+    if (w > 0) return 1;
+    if (p->encoder) encoder_flush(p->encoder);
+    p->flushed = true;
+    p->in_reverb_tail = false;
+    return 0;
+}
+
 int pipeline_run(AudioPipeline *p)
 {
     if (!p) return -1;
@@ -1049,33 +1146,20 @@ int pipeline_run(AudioPipeline *p)
 
     /* flush */
     if (!p->flushed) {
-        int out = resampler_flush(p->resampler, p->pcm_temp, p->pcm_temp_capacity);
-        if (out > 0) {
-            const int in_samples = out; /* 重采样 flush 输出（原速时间基准） */
-            process_pre_tempo(p, p->pcm_temp, out);
-
-            if (!tempo_is_bypass(p->tempo)) {
-                int t_samples = out;
-                tempo_process(p->tempo, p->pcm_temp, &t_samples);
-                out = t_samples;
-            }
-
-            if (p->pcm_out_cb) {
-                double pos_ms = (double)(resampler_get_output_samples(p->resampler) - in_samples)
-                                / (double)p->cfg.output_sample_rate * 1000.0
-                                + (double)p->cfg.start_offset_ms;
-                p->pcm_out_cb(p->pcm_temp, out, p->cfg.output_channels, pos_ms, p->pcm_out_user);
-            }
-            if (p->encoder) {
-                encoder_write_pcm(p->encoder, p->pcm_temp, out);
-            }
-        }
+        pipeline_flush_inputs(p);
+        while (pipeline_reverb_flush_step(p, 512) > 0) {}
         if (p->encoder) {
             encoder_flush(p->encoder);
         }
         p->flushed = true;
+        p->in_reverb_tail = false;
     }
     return 0;
+}
+
+bool pipeline_in_reverb_tail(const AudioPipeline *p)
+{
+    return p && p->in_reverb_tail;
 }
 
 double pipeline_get_position(const AudioPipeline *p)
@@ -1140,6 +1224,44 @@ void pipeline_set_channel_merge_enabled(AudioPipeline *p, bool enabled)
 {
     if (!p || !p->channel_merge) return;
     channel_merge_set_enabled(p->channel_merge, enabled);
+}
+
+/* ---- 卷积混响（docs/audio-convolution-reverb.md §5.2） ---- */
+
+bool pipeline_reverb_available(const AudioPipeline *p)
+{
+    return p && reverb_available(p->reverb);
+}
+
+void pipeline_set_reverb_enabled(AudioPipeline *p, bool enabled)
+{
+    if (!p || !p->reverb) return;
+    reverb_set_enabled(p->reverb, enabled);
+}
+
+void pipeline_set_reverb_wet(AudioPipeline *p, float wet)
+{
+    if (!p || !p->reverb) return;
+    reverb_set_wet(p->reverb, wet);
+}
+
+void pipeline_set_reverb_predelay_ms(AudioPipeline *p, float ms)
+{
+    if (!p || !p->reverb) return;
+    reverb_set_predelay_ms(p->reverb, ms);
+}
+
+int pipeline_set_reverb_ir(AudioPipeline *p, const ReverbIr *ir)
+{
+    if (!p || !p->reverb) return -1;
+    return reverb_set_ir(p->reverb, ir);
+}
+
+void pipeline_reset_reverb(AudioPipeline *p)
+{
+    if (!p) return;
+    if (p->reverb) reverb_reset(p->reverb);
+    p->in_reverb_tail = false;
 }
 
 void pipeline_set_volume(AudioPipeline *p, float volume)
@@ -1300,6 +1422,7 @@ void pipeline_destroy(AudioPipeline *p)
     if (p->peq) parametric_eq_destroy(p->peq);
     if (p->lowfreq) lowfreq_destroy(p->lowfreq);
     if (p->channel_merge) channel_merge_destroy(p->channel_merge);
+    if (p->reverb) reverb_destroy(p->reverb);
     if (p->loudness) loudness_destroy(p->loudness);
     if (p->limiter) limiter_destroy(p->limiter);
     if (p->tempo) tempo_destroy(p->tempo);

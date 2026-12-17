@@ -6437,6 +6437,52 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get elevationGateContinue => '我已知晓风险，仍要继续';
+
+  @override
+  String get settingsSectionReverb => '卷积混响';
+
+  @override
+  String get settingsSectionReverbDesc =>
+      '基于脉冲响应的分区卷积混响；高湿比或长脉冲响应会增加 CPU 与内存占用。';
+
+  @override
+  String get settingsReverbEnabled => '启用卷积混响';
+
+  @override
+  String get settingsReverbPreset => '脉冲响应预设';
+
+  @override
+  String get settingsReverbPresetRoom => '房间';
+
+  @override
+  String get settingsReverbPresetHall => '大厅';
+
+  @override
+  String get settingsReverbPresetPlate => '板式';
+
+  @override
+  String get settingsReverbPresetCustom => '已导入 IR';
+
+  @override
+  String get settingsReverbWet => '湿声比例';
+
+  @override
+  String get settingsReverbPredelay => '预延迟';
+
+  @override
+  String get settingsReverbImport => '用户脉冲响应';
+
+  @override
+  String get settingsReverbImportHint => '未导入（使用内置预设）';
+
+  @override
+  String get settingsReverbImportButton => '导入 IR';
+
+  @override
+  String get settingsReverbWarning => '高湿比会增加 CPU 占用并可能抬高输出电平；限幅器仍会兜底防削波。';
+
+  @override
+  String get settingsReverbReset => '重置混响';
 }
 
 /// The translations for Chinese, as used in China (`zh_CN`).
@@ -12871,6 +12917,52 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
 
   @override
   String get elevationGateContinue => '我已知晓风险，仍要继续';
+
+  @override
+  String get settingsSectionReverb => '卷积混响';
+
+  @override
+  String get settingsSectionReverbDesc =>
+      '基于脉冲响应的分区卷积混响；高湿比或长脉冲响应会增加 CPU 与内存占用。';
+
+  @override
+  String get settingsReverbEnabled => '启用卷积混响';
+
+  @override
+  String get settingsReverbPreset => '脉冲响应预设';
+
+  @override
+  String get settingsReverbPresetRoom => '房间';
+
+  @override
+  String get settingsReverbPresetHall => '大厅';
+
+  @override
+  String get settingsReverbPresetPlate => '板式';
+
+  @override
+  String get settingsReverbPresetCustom => '已导入 IR';
+
+  @override
+  String get settingsReverbWet => '湿声比例';
+
+  @override
+  String get settingsReverbPredelay => '预延迟';
+
+  @override
+  String get settingsReverbImport => '用户脉冲响应';
+
+  @override
+  String get settingsReverbImportHint => '未导入（使用内置预设）';
+
+  @override
+  String get settingsReverbImportButton => '导入 IR';
+
+  @override
+  String get settingsReverbWarning => '高湿比会增加 CPU 占用并可能抬高输出电平；限幅器仍会兜底防削波。';
+
+  @override
+  String get settingsReverbReset => '重置混响';
 }
 
 /// The translations for Chinese, as used in Taiwan (`zh_TW`).
@@ -19306,4 +19398,50 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get elevationGateContinue => '我已了解風險，仍要繼續';
+
+  @override
+  String get settingsSectionReverb => '卷積殘響';
+
+  @override
+  String get settingsSectionReverbDesc =>
+      '以脈衝響應為基礎的分區卷積殘響；濕聲比例越高或脈衝響應越長，CPU 與記憶體佔用越大。';
+
+  @override
+  String get settingsReverbEnabled => '啟用卷積殘響';
+
+  @override
+  String get settingsReverbPreset => '脈衝響應預設';
+
+  @override
+  String get settingsReverbPresetRoom => '房間';
+
+  @override
+  String get settingsReverbPresetHall => '大廳';
+
+  @override
+  String get settingsReverbPresetPlate => '板式';
+
+  @override
+  String get settingsReverbPresetCustom => '已匯入 IR';
+
+  @override
+  String get settingsReverbWet => '濕聲比例';
+
+  @override
+  String get settingsReverbPredelay => '預延遲';
+
+  @override
+  String get settingsReverbImport => '使用者脈衝響應';
+
+  @override
+  String get settingsReverbImportHint => '未匯入（使用內建預設）';
+
+  @override
+  String get settingsReverbImportButton => '匯入 IR';
+
+  @override
+  String get settingsReverbWarning => '高濕聲比例會增加 CPU 佔用並可能提高輸出音量；限幅器仍會防止削波。';
+
+  @override
+  String get settingsReverbReset => '重設殘響';
 }

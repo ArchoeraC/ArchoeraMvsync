@@ -442,3 +442,124 @@ pub export fn zk_dsp_channel_merge_destroy(cm: ?*dsp.channel_merge.EraChannelMer
     const x = cm orelse return;
     dsp.channel_merge.era_channel_merge_destroy(x);
 }
+
+// ---------------------------------------------------------------------------
+// 卷积混响（kernel/dsp/fft.zig / reverb.zig；docs/audio-convolution-reverb.md §5.1）
+//
+// 均匀分区 FDL 卷积混响 + 引用计数预编译 IR；C 壳 `reverb.c` 负责 IR 预处理/预设/
+// 缓存并在内核缺失时旁通。非法参数返回 NULL / 空操作。
+// ---------------------------------------------------------------------------
+
+/// 混响实例句柄（C 侧 `ZkDspReverb`）；sample_rate>0、channels 1..64。
+pub export fn zk_dsp_reverb_create(
+    sample_rate: c_int,
+    channels: c_int,
+) ?*dsp.reverb.EraReverb {
+    if (sample_rate <= 0 or channels <= 0 or channels > 64) return null;
+    return dsp.reverb.era_reverb_create(
+        std.heap.c_allocator,
+        @intCast(sample_rate),
+        @intCast(channels),
+    ) catch null;
+}
+
+/// 预编译 IR：frames 帧 × channels 声道交错 float32；创建时完成分区 FFT。
+pub export fn zk_dsp_reverb_ir_create(
+    sample_rate: c_int,
+    channels: c_int,
+    partition_frames: c_int,
+    frames: c_int,
+    ir_interleaved: ?[*]const f32,
+) ?*dsp.reverb.EraReverbIr {
+    if (sample_rate <= 0 or channels <= 0 or channels > 64) return null;
+    if (partition_frames <= 0 or frames <= 0) return null;
+    const p = ir_interleaved orelse return null;
+    const chn: usize = @intCast(channels);
+    const fr: usize = @intCast(frames);
+    const total = fr * chn;
+    return dsp.reverb.era_reverb_ir_create(
+        std.heap.c_allocator,
+        @intCast(sample_rate),
+        @intCast(channels),
+        @intCast(partition_frames),
+        fr,
+        p[0..total],
+    ) catch null;
+}
+
+pub export fn zk_dsp_reverb_ir_retain(ir: ?*const dsp.reverb.EraReverbIr) void {
+    const x = ir orelse return;
+    dsp.reverb.era_reverb_ir_retain(@constCast(x));
+}
+
+pub export fn zk_dsp_reverb_ir_release(ir: ?*const dsp.reverb.EraReverbIr) void {
+    const x = ir orelse return;
+    dsp.reverb.era_reverb_ir_release(@constCast(x));
+}
+
+/// 绑定 IR（内部 retain；采样率/声道/分区长度不匹配返回 -1）。
+pub export fn zk_dsp_reverb_set_ir(
+    rv: ?*dsp.reverb.EraReverb,
+    ir: ?*const dsp.reverb.EraReverbIr,
+) c_int {
+    const x = rv orelse return -1;
+    const target: ?*dsp.reverb.EraReverbIr = if (ir) |p| @constCast(p) else null;
+    dsp.reverb.era_reverb_set_ir(x, target) catch return -1;
+    return 0;
+}
+
+pub export fn zk_dsp_reverb_set_enabled(rv: ?*dsp.reverb.EraReverb, enabled: c_int) void {
+    const x = rv orelse return;
+    dsp.reverb.era_reverb_set_enabled(x, enabled != 0);
+}
+
+pub export fn zk_dsp_reverb_set_wet(rv: ?*dsp.reverb.EraReverb, wet: f32) void {
+    const x = rv orelse return;
+    dsp.reverb.era_reverb_set_wet(x, wet);
+}
+
+pub export fn zk_dsp_reverb_set_predelay(rv: ?*dsp.reverb.EraReverb, predelay_ms: f32) void {
+    const x = rv orelse return;
+    dsp.reverb.era_reverb_set_predelay_ms(x, predelay_ms);
+}
+
+pub export fn zk_dsp_reverb_reset(rv: ?*dsp.reverb.EraReverb) void {
+    const x = rv orelse return;
+    dsp.reverb.era_reverb_reset(x);
+}
+
+pub export fn zk_dsp_reverb_process(
+    rv: ?*dsp.reverb.EraReverb,
+    pcm: ?[*]f32,
+    samples: c_int,
+) void {
+    const x = rv orelse return;
+    const p = pcm orelse return;
+    if (samples <= 0) return;
+    const frames: usize = @intCast(samples);
+    dsp.reverb.era_reverb_process(x, p[0 .. frames * @as(usize, x.channels)], frames);
+}
+
+pub export fn zk_dsp_reverb_flush(
+    rv: ?*dsp.reverb.EraReverb,
+    out: ?[*]f32,
+    max_frames: c_int,
+) c_int {
+    const x = rv orelse return 0;
+    const p = out orelse return 0;
+    if (max_frames <= 0) return 0;
+    const cap: usize = @intCast(max_frames);
+    const n = dsp.reverb.era_reverb_flush(x, p[0 .. cap * @as(usize, x.channels)], cap);
+    return std.math.cast(c_int, n) orelse 0;
+}
+
+pub export fn zk_dsp_reverb_tail_frames(rv: ?*const dsp.reverb.EraReverb) c_int {
+    const x = rv orelse return 0;
+    const n = dsp.reverb.era_reverb_tail_frames(x);
+    return std.math.cast(c_int, n) orelse std.math.maxInt(c_int);
+}
+
+pub export fn zk_dsp_reverb_destroy(rv: ?*dsp.reverb.EraReverb) void {
+    const x = rv orelse return;
+    dsp.reverb.era_reverb_destroy(x);
+}

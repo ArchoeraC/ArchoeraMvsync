@@ -1977,5 +1977,20 @@
   "elevationGateKindRoot": "root (superutilisateur)",
   "elevationGateKindAdministrator": "administrateur",
   "elevationGateExit": "Quitter",
-  "elevationGateContinue": "Je comprends le risque — continuer"
+  "elevationGateContinue": "Je comprends le risque — continuer",
+  "settingsSectionReverb": "Réverbération à convolution",
+  "settingsSectionReverbDesc": "Réverbération à convolution partitionnée avec réponses impulsionnelles ; un mix humide élevé ou des IR longues consomment plus de CPU et de mémoire.",
+  "settingsReverbEnabled": "Activer la réverbération à convolution",
+  "settingsReverbPreset": "Préréglage de réponse impulsionnelle",
+  "settingsReverbPresetRoom": "Pièce",
+  "settingsReverbPresetHall": "Hall",
+  "settingsReverbPresetPlate": "Plaque",
+  "settingsReverbPresetCustom": "IR importée",
+  "settingsReverbWet": "Mix humide",
+  "settingsReverbPredelay": "Pré-délai",
+  "settingsReverbImport": "Réponse impulsionnelle utilisateur",
+  "settingsReverbImportHint": "Aucune IR personnalisée (préréglage intégré)",
+  "settingsReverbImportButton": "Importer une IR",
+  "settingsReverbWarning": "Un mix humide élevé augmente la charge CPU et peut rendre la sortie plus forte ; le limiteur protège toujours contre l’écrêtage.",
+  "settingsReverbReset": "Réinitialiser la réverbération"
 }

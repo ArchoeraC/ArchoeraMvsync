@@ -6813,4 +6813,52 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get elevationGateContinue => 'Risiko verstanden – trotzdem fortfahren';
+
+  @override
+  String get settingsSectionReverb => 'Faltungs-Nachhall';
+
+  @override
+  String get settingsSectionReverbDesc =>
+      'Partitionierter Faltungs-Nachhall mit Impulsantworten; höherer Nassanteil oder lange IRs erhöhen CPU- und Speicherlast.';
+
+  @override
+  String get settingsReverbEnabled => 'Faltungs-Nachhall aktivieren';
+
+  @override
+  String get settingsReverbPreset => 'Impulsantwort-Voreinstellung';
+
+  @override
+  String get settingsReverbPresetRoom => 'Raum';
+
+  @override
+  String get settingsReverbPresetHall => 'Halle';
+
+  @override
+  String get settingsReverbPresetPlate => 'Platte';
+
+  @override
+  String get settingsReverbPresetCustom => 'Importierte IR';
+
+  @override
+  String get settingsReverbWet => 'Nassanteil';
+
+  @override
+  String get settingsReverbPredelay => 'Vorverzögerung';
+
+  @override
+  String get settingsReverbImport => 'Benutzer-Impulsantwort';
+
+  @override
+  String get settingsReverbImportHint =>
+      'Keine eigene IR (integrierte Voreinstellung)';
+
+  @override
+  String get settingsReverbImportButton => 'IR importieren';
+
+  @override
+  String get settingsReverbWarning =>
+      'Hoher Nassanteil erhöht die CPU-Last und kann die Ausgabe lauter machen; der Limiter schützt weiterhin vor Übersteuerung.';
+
+  @override
+  String get settingsReverbReset => 'Nachhall zurücksetzen';
 }

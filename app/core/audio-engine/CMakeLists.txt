@@ -183,6 +183,8 @@ set(AUDIO_ENGINE_SOURCES
     src/lowfreq.c
     # 多声道合并（单侧设备兜底；默认旁通）
     src/channel_merge.c
+    # 卷积混响（IR 预处理/预设/导入/缓存；内核缺失时旁通降级）
+    src/reverb.c
     src/pipeline.c
     src/pcm_uds.c
     src/player.c

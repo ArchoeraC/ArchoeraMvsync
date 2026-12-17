@@ -1989,5 +1989,20 @@
   "elevationGateKindRoot": "root (superuser)",
   "elevationGateKindAdministrator": "administrator",
   "elevationGateExit": "Exit",
-  "elevationGateContinue": "I understand the risk — continue"
+  "elevationGateContinue": "I understand the risk — continue",
+  "settingsSectionReverb": "Convolution reverb",
+  "settingsSectionReverbDesc": "Partitioned convolution reverb using impulse responses; higher wet mix or long IRs use more CPU and memory.",
+  "settingsReverbEnabled": "Enable convolution reverb",
+  "settingsReverbPreset": "Impulse response preset",
+  "settingsReverbPresetRoom": "Room",
+  "settingsReverbPresetHall": "Hall",
+  "settingsReverbPresetPlate": "Plate",
+  "settingsReverbPresetCustom": "Imported IR",
+  "settingsReverbWet": "Wet mix",
+  "settingsReverbPredelay": "Pre-delay",
+  "settingsReverbImport": "User impulse response",
+  "settingsReverbImportHint": "No custom IR (using built-in preset)",
+  "settingsReverbImportButton": "Import IR",
+  "settingsReverbWarning": "High wet mix increases CPU usage and may make the output louder; the limiter still protects against clipping.",
+  "settingsReverbReset": "Reset reverb"
 }

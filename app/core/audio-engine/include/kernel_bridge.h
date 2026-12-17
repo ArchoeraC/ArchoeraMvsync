@@ -698,6 +698,40 @@ void zk_dsp_channel_merge_process(ZkDspChannelMerge *cm, float *pcm, int samples
 /** 释放多声道合并块；NULL 空操作。 */
 void zk_dsp_channel_merge_destroy(ZkDspChannelMerge *cm);
 
+/* ---- 卷积混响（kernel/dsp/reverb.zig + fft.zig；docs/audio-convolution-reverb.md §5.1）----
+ *
+ * 均匀分区 overlap-save + 频域延迟线（FDL）。纯计算核心，不含文件 I/O / FFmpeg：
+ *   - `zk_dsp_reverb_create`：sample_rate>0，channels 1..64；默认分区 512 帧
+ *     （FFT 1024）；非法参数/OOM 返回 NULL（调用方旁通）。
+ *   - `zk_dsp_reverb_ir_create`：输入交错 float32（frames 帧 × channels 声道），
+ *     创建时完成全部分区 FFT；partition_frames 须为 2 的幂且 64..2048，
+ *     并与混响实例默认分区 512 匹配；失败返回 NULL。
+ *   - `retain/release`：`ZkReverbIr` 不可变、引用计数，可跨实例/管线共享。
+ *   - `set_ir`：内部 retain 一份；采样率/声道/分区长度不匹配返回 <0 且保留原 IR。
+ *   - `process`：就地交错 float32，samples = 每声道帧数；任意长度合法。
+ *     旁路（禁用 / 无 IR / wet=0）逐位不改输入；`flush` 输出纯湿声尾音，返回
+ *     实际写入帧数（0 = 已排空/旁通）。所有 process/flush/reset 与 setter 须在
+ *     同一线程串行调用（引擎线程）。
+ */
+typedef struct ZkDspReverb ZkDspReverb;
+typedef struct ZkReverbIr ZkReverbIr;
+
+ZkDspReverb *zk_dsp_reverb_create(int sample_rate, int channels);
+ZkReverbIr *zk_dsp_reverb_ir_create(int sample_rate, int channels,
+                                    int partition_frames, int frames,
+                                    const float *ir_interleaved);
+void zk_dsp_reverb_ir_retain(const ZkReverbIr *ir);
+void zk_dsp_reverb_ir_release(const ZkReverbIr *ir);
+int  zk_dsp_reverb_set_ir(ZkDspReverb *rv, const ZkReverbIr *ir);
+void zk_dsp_reverb_set_enabled(ZkDspReverb *rv, int enabled);
+void zk_dsp_reverb_set_wet(ZkDspReverb *rv, float wet);
+void zk_dsp_reverb_set_predelay(ZkDspReverb *rv, float predelay_ms);
+void zk_dsp_reverb_reset(ZkDspReverb *rv);
+void zk_dsp_reverb_process(ZkDspReverb *rv, float *pcm, int samples);
+int  zk_dsp_reverb_flush(ZkDspReverb *rv, float *out, int max_frames);
+int  zk_dsp_reverb_tail_frames(const ZkDspReverb *rv);
+void zk_dsp_reverb_destroy(ZkDspReverb *rv);
+
 /* ---- N4 流式 Reader 缓冲预算（__BRIDGE_STREAM_BUDGET__）----
  *
  * 每路 callback Reader 自持一个 peek 缓冲；内核按进程预算记账。

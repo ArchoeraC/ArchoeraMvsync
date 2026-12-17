@@ -6542,4 +6542,51 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get elevationGateContinue => 'リスクを理解して続行';
+
+  @override
+  String get settingsSectionReverb => 'コンボリューションリバーブ';
+
+  @override
+  String get settingsSectionReverbDesc =>
+      'インパルス応答による分割コンボリューションリバーブ。ウェットミックスが高いほど、また IR が長いほど CPU とメモリを消費します。';
+
+  @override
+  String get settingsReverbEnabled => 'コンボリューションリバーブを有効化';
+
+  @override
+  String get settingsReverbPreset => 'インパルス応答プリセット';
+
+  @override
+  String get settingsReverbPresetRoom => 'ルーム';
+
+  @override
+  String get settingsReverbPresetHall => 'ホール';
+
+  @override
+  String get settingsReverbPresetPlate => 'プレート';
+
+  @override
+  String get settingsReverbPresetCustom => 'インポートした IR';
+
+  @override
+  String get settingsReverbWet => 'ウェットミックス';
+
+  @override
+  String get settingsReverbPredelay => 'プリディレイ';
+
+  @override
+  String get settingsReverbImport => 'ユーザーインパルス応答';
+
+  @override
+  String get settingsReverbImportHint => 'カスタム IR なし（内蔵プリセットを使用）';
+
+  @override
+  String get settingsReverbImportButton => 'IR をインポート';
+
+  @override
+  String get settingsReverbWarning =>
+      'ウェットミックスが高いと CPU 負荷が増し、出力が大きくなることがあります。リミッターは引き続きクリッピングを防ぎます。';
+
+  @override
+  String get settingsReverbReset => 'リバーブをリセット';
 }

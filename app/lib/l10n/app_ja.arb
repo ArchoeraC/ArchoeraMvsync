@@ -1977,5 +1977,20 @@
   "elevationGateKindRoot": "root（スーパーユーザー）",
   "elevationGateKindAdministrator": "管理者",
   "elevationGateExit": "終了",
-  "elevationGateContinue": "リスクを理解して続行"
+  "elevationGateContinue": "リスクを理解して続行",
+  "settingsSectionReverb": "コンボリューションリバーブ",
+  "settingsSectionReverbDesc": "インパルス応答による分割コンボリューションリバーブ。ウェットミックスが高いほど、また IR が長いほど CPU とメモリを消費します。",
+  "settingsReverbEnabled": "コンボリューションリバーブを有効化",
+  "settingsReverbPreset": "インパルス応答プリセット",
+  "settingsReverbPresetRoom": "ルーム",
+  "settingsReverbPresetHall": "ホール",
+  "settingsReverbPresetPlate": "プレート",
+  "settingsReverbPresetCustom": "インポートした IR",
+  "settingsReverbWet": "ウェットミックス",
+  "settingsReverbPredelay": "プリディレイ",
+  "settingsReverbImport": "ユーザーインパルス応答",
+  "settingsReverbImportHint": "カスタム IR なし（内蔵プリセットを使用）",
+  "settingsReverbImportButton": "IR をインポート",
+  "settingsReverbWarning": "ウェットミックスが高いと CPU 負荷が増し、出力が大きくなることがあります。リミッターは引き続きクリッピングを防ぎます。",
+  "settingsReverbReset": "リバーブをリセット"
 }

@@ -1977,5 +1977,20 @@
   "elevationGateKindRoot": "root(슈퍼유저)",
   "elevationGateKindAdministrator": "관리자",
   "elevationGateExit": "종료",
-  "elevationGateContinue": "위험을 이해했으며 계속"
+  "elevationGateContinue": "위험을 이해했으며 계속",
+  "settingsSectionReverb": "컨볼루션 리버브",
+  "settingsSectionReverbDesc": "임펄스 응답 기반 분할 컨볼루션 리버브입니다. 웻 믹스가 높거나 IR이 길면 CPU와 메모리 사용량이 증가합니다.",
+  "settingsReverbEnabled": "컨볼루션 리버브 켜기",
+  "settingsReverbPreset": "임펄스 응답 프리셋",
+  "settingsReverbPresetRoom": "룸",
+  "settingsReverbPresetHall": "홀",
+  "settingsReverbPresetPlate": "플레이트",
+  "settingsReverbPresetCustom": "가져온 IR",
+  "settingsReverbWet": "웻 믹스",
+  "settingsReverbPredelay": "프리딜레이",
+  "settingsReverbImport": "사용자 임펄스 응답",
+  "settingsReverbImportHint": "사용자 IR 없음(내장 프리셋 사용)",
+  "settingsReverbImportButton": "IR 가져오기",
+  "settingsReverbWarning": "웻 믹스가 높으면 CPU 사용량이 늘고 출력이 커질 수 있습니다. 리미터는 계속 클리핑을 방지합니다.",
+  "settingsReverbReset": "리버브 초기화"
 }

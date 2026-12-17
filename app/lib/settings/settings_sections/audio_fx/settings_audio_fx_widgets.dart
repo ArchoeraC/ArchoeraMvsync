@@ -7,6 +7,159 @@ part of '../../settings_sections.dart';
 // ── 音频效果：滑块/参数化段组件与剩余小分组 ───────────────────────────
 
 extension _AudioEffectsWidgets on _AudioEffectsSectionState {
+  Widget _buildReverbSection(AppLocalizations l10n, AppPrefs prefs) {
+    final notifier = ref.read(appPrefsProvider.notifier);
+    final hasCustom = prefs.reverbIrPath.isNotEmpty ||
+        prefs.reverbPreset == 'custom';
+    final presetValue = prefs.reverbPreset == 'custom' && !hasCustom
+        ? 'hall'
+        : prefs.reverbPreset;
+    return SettingSection(
+      title: l10n.settingsSectionReverb,
+      note: l10n.settingsSectionReverbDesc,
+      children: [
+        SettingSwitchTile(
+          icon: EtaIcons.soundLine,
+          title: l10n.settingsReverbEnabled,
+          subtitle: prefs.reverbEnabled
+              ? l10n.settingsEqEnabledOn
+              : l10n.settingsEqEnabledOff,
+          value: prefs.reverbEnabled,
+          onChanged: (v) {
+            notifier.setReverb(enabled: v);
+            _apply();
+          },
+        ),
+        SettingTile(
+          icon: EtaIcons.magic2Outline,
+          title: l10n.settingsReverbPreset,
+          subtitle: _reverbPresetLabel(l10n, presetValue),
+          enabled: prefs.reverbEnabled,
+          trailing: DropdownButton<String>(
+            value: presetValue,
+            underline: const SizedBox.shrink(),
+            isDense: true,
+            items: [
+              for (final id in reverbBuiltinPresets)
+                DropdownMenuItem(
+                  value: id,
+                  child: Text(_reverbPresetLabel(l10n, id)),
+                ),
+              if (hasCustom)
+                DropdownMenuItem(
+                  value: 'custom',
+                  child: Text(_reverbPresetLabel(l10n, 'custom')),
+                ),
+            ],
+            onChanged: prefs.reverbEnabled
+                ? (v) {
+                    if (v == null) return;
+                    if (v == 'custom') return;
+                    notifier.setReverb(preset: v);
+                    _apply();
+                  }
+                : null,
+          ),
+        ),
+        _bandTile(
+          l10n,
+          enabled: prefs.reverbEnabled,
+          label: l10n.settingsReverbWet,
+          sub: '${(_reverbWet * 100).round()} %',
+          value: _reverbWet,
+          min: reverbWetMin,
+          max: reverbWetMax,
+          divisions: 100,
+          onChanged: (v) => _rebuild(() => _draftReverbWet = v),
+          onChangeEnd: (v) {
+            _rebuild(() => _draftReverbWet = v);
+            notifier.setReverb(wet: v);
+            _apply();
+          },
+        ),
+        _bandTile(
+          l10n,
+          enabled: prefs.reverbEnabled,
+          label: l10n.settingsReverbPredelay,
+          sub: '${_reverbPredelay.round()} ms',
+          value: _reverbPredelay,
+          min: reverbPredelayMinMs,
+          max: reverbPredelayMaxMs,
+          divisions: 40,
+          onChanged: (v) => _rebuild(() => _draftReverbPredelay = v),
+          onChangeEnd: (v) {
+            _rebuild(() => _draftReverbPredelay = v);
+            notifier.setReverb(predelayMs: v);
+            _apply();
+          },
+        ),
+        SettingTile(
+          icon: EtaIcons.albumOutline,
+          title: l10n.settingsReverbImport,
+          subtitle: prefs.reverbIrPath.isEmpty
+              ? l10n.settingsReverbImportHint
+              : _reverbIrName(prefs.reverbIrPath),
+          enabled: prefs.reverbEnabled,
+          trailing: SButton(
+            label: l10n.settingsReverbImportButton,
+            variant: SButtonVariant.secondary,
+            size: SButtonSize.small,
+            onPressed: prefs.reverbEnabled ? _pickReverbIr : null,
+          ),
+        ),
+        if (prefs.reverbEnabled && _reverbWarning)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(
+                  EtaIcons.alertOutline,
+                  size: 16,
+                  color: Theme.of(context).colorScheme.error,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    l10n.settingsReverbWarning,
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      height: 1.35,
+                      color: Theme.of(context).colorScheme.error,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        SettingTile(
+          icon: EtaIcons.refresh,
+          title: l10n.settingsReverbReset,
+          subtitle: l10n.settingsReverbPresetHall,
+          trailing: SButton(
+            label: l10n.commonReset,
+            variant: SButtonVariant.secondary,
+            size: SButtonSize.small,
+            onPressed: () {
+              _rebuild(() {
+                _draftReverbWet = null;
+                _draftReverbPredelay = null;
+              });
+              notifier.setReverb(
+                enabled: false,
+                preset: 'hall',
+                wet: reverbWetDefault,
+                predelayMs: reverbPredelayDefaultMs,
+                irPath: '',
+              );
+              _apply();
+            },
+          ),
+        ),
+      ],
+    );
+  }
+
   Widget _buildChannelsSection(AppLocalizations l10n, AppPrefs prefs) {
     final notifier = ref.read(appPrefsProvider.notifier);
     return SettingSection(

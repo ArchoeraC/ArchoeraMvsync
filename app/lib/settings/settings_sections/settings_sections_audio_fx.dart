@@ -48,6 +48,10 @@ class _AudioEffectsSectionState extends ConsumerState<AudioEffectsSection> {
   double? _draftBassGain;
   double? _draftBassFreq;
 
+  /// 拖动中的卷积混响草稿（湿比 / 预延迟）。
+  double? _draftReverbWet;
+  double? _draftReverbPredelay;
+
   List<double> get _gains => _draftGains ?? ref.read(appPrefsProvider).eqGains;
 
   double get _preamp => _draftPreamp ?? ref.read(appPrefsProvider).eqPreampDb;
@@ -93,6 +97,15 @@ class _AudioEffectsSectionState extends ConsumerState<AudioEffectsSection> {
   double get _bassFreq =>
       _draftBassFreq ?? ref.read(appPrefsProvider).lowfreqBassFreq;
 
+  double get _reverbWet =>
+      _draftReverbWet ?? ref.read(appPrefsProvider).reverbWet;
+
+  double get _reverbPredelay =>
+      _draftReverbPredelay ?? ref.read(appPrefsProvider).reverbPredelayMs;
+
+  /// 高湿比资源提示（对齐多重奏的高负载提示做法）。
+  bool get _reverbWarning => _reverbWet >= 0.7;
+
   /// 供拆分到 part 的扩展方法触发重建（扩展不能直接调用受保护的 `setState`）。
   void _rebuild(VoidCallback fn) => setState(fn);
 
@@ -111,6 +124,9 @@ class _AudioEffectsSectionState extends ConsumerState<AudioEffectsSection> {
         const SizedBox(height: 20),
         // 1.6) 次声 / 低频管理（方向① D2）
         _buildLowfreqSection(l10n, prefs),
+        const SizedBox(height: 20),
+        // 1.65) 卷积混响（脉冲响应卷积；默认旁通）
+        _buildReverbSection(l10n, prefs),
         const SizedBox(height: 20),
         // 1.7) 多声道合并（单侧设备兜底）
         _buildChannelsSection(l10n, prefs),

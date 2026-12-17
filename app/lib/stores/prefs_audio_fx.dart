@@ -91,6 +91,26 @@ const double chorusStepMaxMs = 3000;
 const double chorusDefaultStepMs = 20;
 const int chorusMaxSpanMs = 60000;
 
+// ── 卷积混响（docs/audio-convolution-reverb.md §10.1）────────────────
+const reverbEnabledKey = 'audio.reverb.enabled';
+const reverbPresetKey = 'audio.reverb.preset';
+const reverbWetKey = 'audio.reverb.wet';
+const reverbPredelayKey = 'audio.reverb.predelay_ms';
+const reverbIrPathKey = 'audio.reverb.ir_path';
+
+/// 内置程序化 IR 预设（与引擎 `reverb.c` 的 preset id 一致）。
+const List<String> reverbBuiltinPresets = ['room', 'hall', 'plate'];
+
+/// 全部预设 id（含用户导入 `custom`）。
+const List<String> reverbPresetIds = ['room', 'hall', 'plate', 'custom'];
+
+const double reverbWetMin = 0;
+const double reverbWetMax = 1;
+const double reverbWetDefault = 0.25;
+const double reverbPredelayMinMs = 0;
+const double reverbPredelayMaxMs = 200;
+const double reverbPredelayDefaultMs = 20;
+
 /// 高倍数/大跨度资源警告阈值（与引擎历史环内存增长挂钩）。
 const int chorusWarnVoices = 64;
 const int chorusWarnSpanMs = 30000;
@@ -136,6 +156,13 @@ List<double> _normalizeEqGains(Object? value) {
           ? (list[i] as num).toDouble().clamp(eqGainMinDb, eqGainMaxDb)
           : 0.0,
   ];
+}
+
+double _clampFinite(Object? value, double fallback, double lo, double hi) {
+  if (value is! num) return fallback;
+  final v = value.toDouble();
+  if (!v.isFinite) return fallback;
+  return v.clamp(lo, hi);
 }
 
 /// 音频效果偏好：10 段均衡器 / 预增益 / 限幅器 / 响度归一化 / 播放速度 / 变调。
@@ -331,6 +358,72 @@ extension AudioFxPrefs on AppPrefs {
   double get chorusStepMs =>
       ((data[chorusStepMsKey] as num?)?.toDouble() ?? chorusDefaultStepMs)
           .clamp(chorusStepMinMs, chorusMaxStepMsFor(chorusVoices));
+
+  // ── 卷积混响（docs/audio-convolution-reverb.md §10.1）────────────
+
+  /// 卷积混响总开关（默认关）。
+  bool get reverbEnabled => data[reverbEnabledKey] as bool? ?? false;
+
+  /// 当前 IR 预设（'room'/'hall'/'plate'/'custom'；默认 'hall'）。
+  String get reverbPreset {
+    final v = data[reverbPresetKey];
+    if (v is String && reverbPresetIds.contains(v)) return v;
+    return 'hall';
+  }
+
+  /// 用户导入的 IR 文件路径（空 = 使用内置预设）。
+  String get reverbIrPath => data[reverbIrPathKey] is String
+      ? data[reverbIrPathKey] as String
+      : '';
+
+  /// 湿声比例（0~1，默认 0.25）。
+  double get reverbWet =>
+      _clampFinite(data[reverbWetKey], reverbWetDefault, reverbWetMin, reverbWetMax);
+
+  /// 预延迟（ms，0~200，默认 20）。
+  double get reverbPredelayMs => _clampFinite(
+    data[reverbPredelayKey],
+    reverbPredelayDefaultMs,
+    reverbPredelayMinMs,
+    reverbPredelayMaxMs,
+  );
+
+  /// 设置混响（开关 / 预设 / 湿比 / 预延迟 / 用户 IR 路径）。
+  ///
+  /// 选择内置预设时自动清空用户 IR 路径；"custom" 保留已有导入路径。
+  AppPrefs copyWithReverb({
+    bool? enabled,
+    String? preset,
+    double? wet,
+    double? predelayMs,
+    String? irPath,
+  }) {
+    final nextPreset =
+        (preset != null && reverbPresetIds.contains(preset)) ? preset : null;
+    final clearPath = nextPreset != null && nextPreset != 'custom';
+    final nextPath = irPath ?? (clearPath ? '' : null);
+    final nextWet = wet == null
+        ? null
+        : _clampFinite(wet, reverbWetDefault, reverbWetMin, reverbWetMax);
+    final nextPredelay = predelayMs == null
+        ? null
+        : _clampFinite(
+            predelayMs,
+            reverbPredelayDefaultMs,
+            reverbPredelayMinMs,
+            reverbPredelayMaxMs,
+          );
+    return AppPrefs(
+      initialData: {
+        ...data,
+        reverbEnabledKey: ?enabled,
+        reverbPresetKey: ?nextPreset,
+        reverbWetKey: ?nextWet,
+        reverbPredelayKey: ?nextPredelay,
+        reverbIrPathKey: ?nextPath,
+      },
+    );
+  }
 
   /// 设置多重奏（开关 / 份数 / 每份错开）。
   AppPrefs copyWithChorus({bool? enabled, int? voices, double? stepMs}) {

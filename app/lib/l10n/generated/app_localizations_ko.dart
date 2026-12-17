@@ -6545,4 +6545,51 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get elevationGateContinue => '위험을 이해했으며 계속';
+
+  @override
+  String get settingsSectionReverb => '컨볼루션 리버브';
+
+  @override
+  String get settingsSectionReverbDesc =>
+      '임펄스 응답 기반 분할 컨볼루션 리버브입니다. 웻 믹스가 높거나 IR이 길면 CPU와 메모리 사용량이 증가합니다.';
+
+  @override
+  String get settingsReverbEnabled => '컨볼루션 리버브 켜기';
+
+  @override
+  String get settingsReverbPreset => '임펄스 응답 프리셋';
+
+  @override
+  String get settingsReverbPresetRoom => '룸';
+
+  @override
+  String get settingsReverbPresetHall => '홀';
+
+  @override
+  String get settingsReverbPresetPlate => '플레이트';
+
+  @override
+  String get settingsReverbPresetCustom => '가져온 IR';
+
+  @override
+  String get settingsReverbWet => '웻 믹스';
+
+  @override
+  String get settingsReverbPredelay => '프리딜레이';
+
+  @override
+  String get settingsReverbImport => '사용자 임펄스 응답';
+
+  @override
+  String get settingsReverbImportHint => '사용자 IR 없음(내장 프리셋 사용)';
+
+  @override
+  String get settingsReverbImportButton => 'IR 가져오기';
+
+  @override
+  String get settingsReverbWarning =>
+      '웻 믹스가 높으면 CPU 사용량이 늘고 출력이 커질 수 있습니다. 리미터는 계속 클리핑을 방지합니다.';
+
+  @override
+  String get settingsReverbReset => '리버브 초기화';
 }

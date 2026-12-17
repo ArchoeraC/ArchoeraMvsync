@@ -11896,6 +11896,96 @@ abstract class AppLocalizations {
   /// In zh_CN, this message translates to:
   /// **'我已知晓风险，仍要继续'**
   String get elevationGateContinue;
+
+  /// No description provided for @settingsSectionReverb.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'卷积混响'**
+  String get settingsSectionReverb;
+
+  /// No description provided for @settingsSectionReverbDesc.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'基于脉冲响应的分区卷积混响；高湿比或长脉冲响应会增加 CPU 与内存占用。'**
+  String get settingsSectionReverbDesc;
+
+  /// No description provided for @settingsReverbEnabled.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'启用卷积混响'**
+  String get settingsReverbEnabled;
+
+  /// No description provided for @settingsReverbPreset.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'脉冲响应预设'**
+  String get settingsReverbPreset;
+
+  /// No description provided for @settingsReverbPresetRoom.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'房间'**
+  String get settingsReverbPresetRoom;
+
+  /// No description provided for @settingsReverbPresetHall.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'大厅'**
+  String get settingsReverbPresetHall;
+
+  /// No description provided for @settingsReverbPresetPlate.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'板式'**
+  String get settingsReverbPresetPlate;
+
+  /// No description provided for @settingsReverbPresetCustom.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'已导入 IR'**
+  String get settingsReverbPresetCustom;
+
+  /// No description provided for @settingsReverbWet.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'湿声比例'**
+  String get settingsReverbWet;
+
+  /// No description provided for @settingsReverbPredelay.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'预延迟'**
+  String get settingsReverbPredelay;
+
+  /// No description provided for @settingsReverbImport.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'用户脉冲响应'**
+  String get settingsReverbImport;
+
+  /// No description provided for @settingsReverbImportHint.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'未导入（使用内置预设）'**
+  String get settingsReverbImportHint;
+
+  /// No description provided for @settingsReverbImportButton.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'导入 IR'**
+  String get settingsReverbImportButton;
+
+  /// No description provided for @settingsReverbWarning.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'高湿比会增加 CPU 占用并可能抬高输出电平；限幅器仍会兜底防削波。'**
+  String get settingsReverbWarning;
+
+  /// No description provided for @settingsReverbReset.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'重置混响'**
+  String get settingsReverbReset;
 }
 
 class _AppLocalizationsDelegate

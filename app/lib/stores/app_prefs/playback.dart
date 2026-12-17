@@ -156,6 +156,24 @@ mixin _AppPrefsPlaybackActions on Notifier<AppPrefs> {
     state.save();
   }
 
+  /// 设置卷积混响（开关 / 预设 / 湿比 / 预延迟 / 用户 IR 路径）。
+  void setReverb({
+    bool? enabled,
+    String? preset,
+    double? wet,
+    double? predelayMs,
+    String? irPath,
+  }) {
+    state = state.copyWithReverb(
+      enabled: enabled,
+      preset: preset,
+      wet: wet,
+      predelayMs: predelayMs,
+      irPath: irPath,
+    );
+    state.save();
+  }
+
   /// 设置播放速度（0.5~2.0；变速不变调）。
   void setPlaybackSpeed(double value) {
     state = state.copyWithPlaybackSpeed(value);

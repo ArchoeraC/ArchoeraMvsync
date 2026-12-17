@@ -1977,5 +1977,20 @@
   "elevationGateKindRoot": "root (Superuser)",
   "elevationGateKindAdministrator": "Administrator",
   "elevationGateExit": "Beenden",
-  "elevationGateContinue": "Risiko verstanden – trotzdem fortfahren"
+  "elevationGateContinue": "Risiko verstanden – trotzdem fortfahren",
+  "settingsSectionReverb": "Faltungs-Nachhall",
+  "settingsSectionReverbDesc": "Partitionierter Faltungs-Nachhall mit Impulsantworten; höherer Nassanteil oder lange IRs erhöhen CPU- und Speicherlast.",
+  "settingsReverbEnabled": "Faltungs-Nachhall aktivieren",
+  "settingsReverbPreset": "Impulsantwort-Voreinstellung",
+  "settingsReverbPresetRoom": "Raum",
+  "settingsReverbPresetHall": "Halle",
+  "settingsReverbPresetPlate": "Platte",
+  "settingsReverbPresetCustom": "Importierte IR",
+  "settingsReverbWet": "Nassanteil",
+  "settingsReverbPredelay": "Vorverzögerung",
+  "settingsReverbImport": "Benutzer-Impulsantwort",
+  "settingsReverbImportHint": "Keine eigene IR (integrierte Voreinstellung)",
+  "settingsReverbImportButton": "IR importieren",
+  "settingsReverbWarning": "Hoher Nassanteil erhöht die CPU-Last und kann die Ausgabe lauter machen; der Limiter schützt weiterhin vor Übersteuerung.",
+  "settingsReverbReset": "Nachhall zurücksetzen"
 }

@@ -336,6 +336,17 @@ abstract class _PlaybackNotifierBase extends Notifier<PlaybackState> {
         'bass_freq': p.lowfreqBassFreq,
       });
       await engine.sendCommand('set_limiter', {'enabled': p.limiterEnabled});
+      // 卷积混响（docs/audio-convolution-reverb.md §10.2）：开关/预设/湿比/预延迟；
+      // 用户导入 IR 路径非空时由引擎解码、重采样并缓存（失败保留原 IR 并回报事件）。
+      final reverbIrPath = p.reverbIrPath;
+      await engine.sendCommand('set_reverb', {
+        'enabled': p.reverbEnabled,
+        'preset': p.reverbPreset,
+        'wet': p.reverbEnabled ? p.reverbWet : 0.0,
+        'pre_delay_ms': p.reverbPredelayMs,
+        if (reverbIrPath.isNotEmpty && p.reverbPreset == 'custom')
+          'ir_path': reverbIrPath,
+      });
       // 多声道合并：设备只有单侧发声时的兜底（默认关 = 逐位旁通）
       await engine.sendCommand('set_channel_merge', {
         'enabled': p.channelMergeEnabled,

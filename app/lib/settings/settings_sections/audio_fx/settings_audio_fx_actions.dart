@@ -69,6 +69,42 @@ extension _AudioEffectsActions on _AudioEffectsSectionState {
     _ => l10n.settingsEqPresetCustom,
   };
 
+  /// 混响预设下拉标签（内置 room/hall/plate + 用户导入 custom）。
+  String _reverbPresetLabel(AppLocalizations l10n, String id) => switch (id) {
+    'room' => l10n.settingsReverbPresetRoom,
+    'plate' => l10n.settingsReverbPresetPlate,
+    'custom' => l10n.settingsReverbPresetCustom,
+    _ => l10n.settingsReverbPresetHall,
+  };
+
+  /// 用户 IR 文件显示名（仅取文件名，兼容 / 与 \）。
+  String _reverbIrName(String path) {
+    final normalized = path.replaceAll('\\', '/');
+    final i = normalized.lastIndexOf('/');
+    return i >= 0 ? normalized.substring(i + 1) : path;
+  }
+
+  /// 选择用户 IR 文件并落盘为 custom 预设（失败由文件选择器静默处理）。
+  Future<void> _pickReverbIr() async {
+    final typeGroup = XTypeGroup(
+      label: context.l10n.settingsReverbImport,
+      extensions: const ['wav', 'flac', 'ogg', 'opus', 'mp3', 'm4a', 'aac', 'aif', 'aiff'],
+    );
+    String? path;
+    try {
+      final file = await openFile(acceptedTypeGroups: [typeGroup]);
+      path = file?.path;
+    } catch (_) {
+      // 文件选择器不可用（headless/无桌面）：忽略
+    }
+    if (path == null || path.isEmpty || !mounted) return;
+    ref.read(appPrefsProvider.notifier).setReverb(
+      preset: 'custom',
+      irPath: path,
+    );
+    _apply();
+  }
+
   /// 变调值标签（带正负号 + 本地化单位）。
   String _pitchLabel(AppLocalizations l10n) {
     final v = _pitch;
