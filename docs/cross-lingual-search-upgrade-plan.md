@@ -204,7 +204,7 @@ KB~MB 级，与 GB 词库无关：
 
 ### 4.3 零大运行时约束（硬性）
 
-**现状澄清**：运行时**不依赖 Python**。索引器是 .NET 10 NativeAOT 的
+**现状澄清**：运行时**不依赖 Python**。索引器是 .NET 11 NativeAOT 的
 `indexer-ffi.so`，数据表以 `EmbeddedResource` 编入程序集，拼音/繁简由
 ToolGood.Words（NuGet，静态编入）提供，SQLite 由 `libe_sqlite3` 随包分发。
 **2026-11-12 起构建期也已去掉 Python**：表生成统一走纯 .NET 的 `tools/gen_tables`，

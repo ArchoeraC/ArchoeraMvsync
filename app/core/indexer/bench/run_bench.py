@@ -12,7 +12,7 @@
 #   - 查询延迟 P50 / P95（同一进程内循环，排除 dotnet 启动；A/B 两组各一次）；
 # 并对照设计文档 §2.2 预算，判定 P5（§5.5 自研段引擎）是否触发，产出 bench/REPORT.md。
 #
-# 依赖：Python 标准库 + 本机 .NET 10 SDK。不新增第三方依赖。
+# 依赖：Python 标准库 + 本机 .NET 11 SDK。不新增第三方依赖。
 # 生成物（library.db / search.era / qbench bin/obj）落 bench/.work（已 gitignore），不入库。
 #
 # 模块划分（同目录）：

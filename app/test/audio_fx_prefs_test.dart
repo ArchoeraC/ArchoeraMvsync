@@ -117,6 +117,93 @@ void main() {
     });
   });
 
+  group('卷积混响偏好', () {
+    test('默认关闭 / hall / 湿比 0.25 / 预延迟 20ms', () {
+      final prefs = AppPrefs();
+      expect(prefs.reverbEnabled, isFalse);
+      expect(prefs.reverbPreset, 'hall');
+      expect(prefs.reverbWet, reverbWetDefault);
+      expect(prefs.reverbPredelayMs, reverbPredelayDefaultMs);
+      expect(prefs.reverbQuality, reverbQualityDefault);
+      expect(prefs.reverbIrPath, isEmpty);
+    });
+
+    test('copyWithReverb 读写并夹取范围 / 非法值回退', () {
+      final prefs = AppPrefs().copyWithReverb(
+        enabled: true,
+        preset: 'plate',
+        wet: 0.8,
+        predelayMs: 35,
+        quality: 'low_latency',
+      );
+      expect(prefs.reverbEnabled, isTrue);
+      expect(prefs.reverbPreset, 'plate');
+      expect(prefs.reverbWet, 0.8);
+      expect(prefs.reverbPredelayMs, 35.0);
+      expect(prefs.reverbQuality, 'low_latency');
+      expect(prefs.reverbIrPath, isEmpty);
+
+      expect(
+        AppPrefs().copyWithReverb(wet: 9).reverbWet,
+        reverbWetMax,
+      );
+      expect(
+        AppPrefs().copyWithReverb(wet: -2).reverbWet,
+        reverbWetMin,
+      );
+      expect(
+        AppPrefs().copyWithReverb(predelayMs: 999).reverbPredelayMs,
+        reverbPredelayMaxMs,
+      );
+      expect(
+        AppPrefs().copyWithReverb(predelayMs: -5).reverbPredelayMs,
+        reverbPredelayMinMs,
+      );
+      final bad = AppPrefs(
+        initialData: {
+          reverbWetKey: double.nan,
+          reverbPredelayKey: double.infinity,
+          reverbPresetKey: 'unknown',
+          reverbQualityKey: 'turbo',
+        },
+      );
+      expect(bad.reverbWet, reverbWetDefault);
+      expect(bad.reverbPredelayMs, reverbPredelayDefaultMs);
+      expect(bad.reverbPreset, 'hall');
+      expect(bad.reverbQuality, reverbQualityDefault);
+
+      // 非法档位写入被忽略（保留当前值）
+      expect(
+        AppPrefs().copyWithReverb(quality: 'turbo').reverbQuality,
+        reverbQualityDefault,
+      );
+      expect(
+        AppPrefs().copyWithReverb(quality: 'eco').reverbQuality,
+        'eco',
+      );
+    });
+
+    test('内置预设清空用户 IR 路径；custom 保留/写入路径', () {
+      final custom = AppPrefs().copyWithReverb(
+        preset: 'custom',
+        irPath: '/tmp/my_ir.wav',
+      );
+      expect(custom.reverbPreset, 'custom');
+      expect(custom.reverbIrPath, '/tmp/my_ir.wav');
+
+      final kept = custom.copyWithReverb(wet: 0.5);
+      expect(kept.reverbPreset, 'custom');
+      expect(kept.reverbIrPath, '/tmp/my_ir.wav');
+
+      final builtin = custom.copyWithReverb(preset: 'room');
+      expect(builtin.reverbPreset, 'room');
+      expect(builtin.reverbIrPath, isEmpty);
+
+      final cleared = custom.copyWithReverb(irPath: '');
+      expect(cleared.reverbIrPath, isEmpty);
+    });
+  });
+
   group('归一化兜底增益', () {
     test('无分析结果 / 非有限值 → 0', () {
       expect(normalizationGainDb(), 0.0);

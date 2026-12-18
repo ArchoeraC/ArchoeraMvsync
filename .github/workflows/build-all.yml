@@ -462,7 +462,8 @@ jobs:
       # runner 的 downloads 缓存里没有这份 distfile，而 GitHub codeload 在 runner 上
       # 会中途断流（curl 56 / 504），vcpkg 判为「非瞬时错误」直接不重试 →
       # BUILD_FAILED（本仓库代码没有任何问题；2026-11-27 的 CI 失败即此）。
-      # 这里按**镜像自带 portfile** 的 REPO / REF / SHA512 预取同一份 distfile
+      # 这里按 app/vcpkg.json 的 **builtin-baseline 对应 portfile** 的
+      # REPO / REF / SHA512 预取同一份 distfile
       # （文件名规则同 vcpkg_from_github：<org>-<repo>-<ref>.tar.gz，ref 里的 "/" → "_-"），
       # 用 vcpkg 自己的 SHA512 校验后落到 downloads —— ffmpeg 与 ffmpeg-bin2c 两个
       # 端口引用的是同一个 n<ver> 归档，取一份即可。失败不致命，vcpkg 仍按原逻辑直连。
@@ -471,15 +472,23 @@ jobs:
         shell: pwsh
         continue-on-error: true
         run: |
+          # 按 app/vcpkg.json 的 builtin-baseline 从 C:\vcpkg 读取端口定义，与
+          # vcpkg install 实际使用的端口树保持一致（未钉基线时退回工作树 HEAD）。
+          $manifest = Get-Content "app/vcpkg.json" -Raw | ConvertFrom-Json
+          $baseline = $manifest.'builtin-baseline'
+          if (-not $baseline) { $baseline = "HEAD" }
+          Write-Host "vcpkg baseline: $baseline"
           $ok = $true
           foreach ($port in @('ffmpeg-bin2c', 'ffmpeg')) {
-            $portFile = "C:\vcpkg\ports\$port\portfile.cmake"
-            $portJson = "C:\vcpkg\ports\$port\vcpkg.json"
-            if (-not (Test-Path $portFile) -or -not (Test-Path $portJson)) {
-              Write-Host "镜像端口树无 $port（旧基线），跳过"; continue
+            $portJsonText = git -C C:\vcpkg show "${baseline}:ports/$port/vcpkg.json" 2>$null
+            $portFileText = git -C C:\vcpkg show "${baseline}:ports/$port/portfile.cmake" 2>$null
+            if (-not $portJsonText -or -not $portFileText) {
+              Write-Host "vcpkg 基线无 $port（旧基线），跳过"; continue
             }
-            $ver  = (Get-Content $portJson -Raw | ConvertFrom-Json).version
-            $c    = Get-Content $portFile -Raw
+            $portJsonText = $portJsonText -join "`n"
+            $portFileText = $portFileText -join "`n"
+            $ver  = ($portJsonText | ConvertFrom-Json).version
+            $c    = $portFileText
             $repo = [regex]::Match($c, 'vcpkg_from_github\([\s\S]{0,200}?REPO\s+([^\s\)]+)').Groups[1].Value
             $sha  = [regex]::Match($c, 'vcpkg_from_github\([\s\S]{0,400}?SHA512\s+([0-9a-fA-F]{128})').Groups[1].Value
             if (-not $repo -or -not $sha -or -not $ver) {
@@ -541,9 +550,9 @@ jobs:
           for attempt in 1 2; do
             if vcpkg install --triplet x64-windows-release > vcpkg-install.log 2>&1; then
               echo "vcpkg install 完成"; tail -20 vcpkg-install.log
-              # 三端 FFmpeg 统一目标 9.0.2（Linux/macOS 由 build-ffmpeg-minimal.sh 钉定）；
-              # Windows 跟随 runner 镜像端口树，漂移在这里显式告警（不致命）。
-              expected="9.0.2"
+              # 三端 FFmpeg 统一目标 9.1（Linux/macOS 由 build-ffmpeg-minimal.sh 钉定；
+              # Windows 由 app/vcpkg.json 的 builtin-baseline 钉定）；解析不一致时告警。
+              expected="9.1"
               line="$(vcpkg list ffmpeg 2>/dev/null | grep -m1 '^ffmpeg:' || true)"
               echo "vcpkg ffmpeg: ${line:-<未解析到>}"
               ver="$(printf '%s' "$line" | awk '{print $2}' | cut -d'#' -f1)"
@@ -607,7 +616,7 @@ jobs:
           cache-dependency-path: app/core/subsonic/go.sum
       - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
         with:
-          dotnet-version: '10.0.x'
+          dotnet-version: '11.0.x'
       - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
         with:
           # 固定 Flutter 版本（与本地开发/`pubspec.lock` 对齐），不要用 channel: stable：
@@ -661,7 +670,7 @@ jobs:
         with:
           path: ~/.local/ffmpeg-minimal
           # tls 段：自包含 mbedTLS 引入后旧缓存（无 .mbedtls-tls 标记）必须失效重建。
-          key: ffmpeg-minimal-9.0.2-tls-${{ runner.os }}-${{ matrix.arch }}
+          key: ffmpeg-minimal-9.1-tls-${{ runner.os }}-${{ matrix.arch }}
 
       - name: Build minimal FFmpeg (macOS, LGPL)
         if: matrix.os == 'macos' && steps.ffmpeg-cache-macos.outputs.cache-hit != 'true'
@@ -942,7 +951,7 @@ jobs:
     if: needs.preflight.outputs.linux_rpm == 'true'
     runs-on: ubuntu-24.04
     # 固定 Fedora 43（OpenSSL 3.5）：fedora:latest 已升到 OpenSSL 4.x，
-    # .NET 10 NativeAOT 目前不识别 4.x，会报 "No usable version of libssl was found"。
+    # .NET 11 NativeAOT 目前不识别 4.x，会报 "No usable version of libssl was found"。
     container: fedora:43
     env:
       BUILD_BASE: fedora

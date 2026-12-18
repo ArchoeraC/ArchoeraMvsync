@@ -6542,4 +6542,94 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get elevationGateContinue => 'リスクを理解して続行';
+
+  @override
+  String get settingsSectionReverb => 'コンボリューションリバーブ';
+
+  @override
+  String get settingsSectionReverbDesc =>
+      'インパルス応答による分割コンボリューションリバーブ。ウェットミックスが高いほど、また IR が長いほど CPU とメモリを消費します。';
+
+  @override
+  String get settingsReverbEnabled => 'コンボリューションリバーブを有効化';
+
+  @override
+  String get settingsReverbPreset => 'インパルス応答プリセット';
+
+  @override
+  String get settingsReverbPresetRoom => 'ルーム';
+
+  @override
+  String get settingsReverbPresetHall => 'ホール';
+
+  @override
+  String get settingsReverbPresetPlate => 'プレート';
+
+  @override
+  String get settingsReverbPresetCustom => 'インポートした IR';
+
+  @override
+  String get settingsReverbWet => 'ウェットミックス';
+
+  @override
+  String get settingsReverbPredelay => 'プリディレイ';
+
+  @override
+  String get settingsReverbImport => 'ユーザーインパルス応答';
+
+  @override
+  String get settingsReverbImportHint => 'カスタム IR なし（内蔵プリセットを使用）';
+
+  @override
+  String get settingsReverbImportButton => 'IR をインポート';
+
+  @override
+  String get settingsReverbWarning =>
+      'ウェットミックスが高いと CPU 負荷が増し、出力が大きくなることがあります。リミッターは引き続きクリッピングを防ぎます。';
+
+  @override
+  String get settingsReverbReset => 'リバーブをリセット';
+
+  @override
+  String get settingsReverbQuality => '品質モード';
+
+  @override
+  String get settingsReverbQualityDesc =>
+      'エコは CPU 負荷を抑え、バランスが既定、低遅延は不均等な先頭パーティションで約 3ms の遅延にします。';
+
+  @override
+  String get settingsReverbQualityEco => 'エコ';
+
+  @override
+  String get settingsReverbQualityBalanced => 'バランス';
+
+  @override
+  String get settingsReverbQualityLowLatency => '低遅延';
+
+  @override
+  String get settingsReverbPresetBooth => 'ボーカルブース';
+
+  @override
+  String get settingsReverbPresetStudio => 'スタジオ';
+
+  @override
+  String get settingsReverbPresetChamber => 'チェンバー';
+
+  @override
+  String get settingsReverbPresetClub => 'クラブ';
+
+  @override
+  String get settingsReverbPresetStage => 'ステージ';
+
+  @override
+  String get settingsReverbPresetCathedral => '大聖堂';
+
+  @override
+  String get settingsReverbPresetCave => '洞窟';
+
+  @override
+  String get settingsReverbPresetPlateBright => 'ブライトプレート';
+
+  @override
+  String get settingsReverbPresetArena => 'アリーナ';
 }

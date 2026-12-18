@@ -6734,4 +6734,94 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get elevationGateContinue => 'I understand the risk — continue';
+
+  @override
+  String get settingsSectionReverb => 'Convolution reverb';
+
+  @override
+  String get settingsSectionReverbDesc =>
+      'Partitioned convolution reverb using impulse responses; higher wet mix or long IRs use more CPU and memory.';
+
+  @override
+  String get settingsReverbEnabled => 'Enable convolution reverb';
+
+  @override
+  String get settingsReverbPreset => 'Impulse response preset';
+
+  @override
+  String get settingsReverbPresetRoom => 'Room';
+
+  @override
+  String get settingsReverbPresetHall => 'Hall';
+
+  @override
+  String get settingsReverbPresetPlate => 'Plate';
+
+  @override
+  String get settingsReverbPresetCustom => 'Imported IR';
+
+  @override
+  String get settingsReverbWet => 'Wet mix';
+
+  @override
+  String get settingsReverbPredelay => 'Pre-delay';
+
+  @override
+  String get settingsReverbImport => 'User impulse response';
+
+  @override
+  String get settingsReverbImportHint => 'No custom IR (using built-in preset)';
+
+  @override
+  String get settingsReverbImportButton => 'Import IR';
+
+  @override
+  String get settingsReverbWarning =>
+      'High wet mix increases CPU usage and may make the output louder; the limiter still protects against clipping.';
+
+  @override
+  String get settingsReverbReset => 'Reset reverb';
+
+  @override
+  String get settingsReverbQuality => 'Quality mode';
+
+  @override
+  String get settingsReverbQualityDesc =>
+      'Eco saves CPU; Balanced is the default; Low latency uses short head partitions for ~3 ms delay.';
+
+  @override
+  String get settingsReverbQualityEco => 'Eco';
+
+  @override
+  String get settingsReverbQualityBalanced => 'Balanced';
+
+  @override
+  String get settingsReverbQualityLowLatency => 'Low latency';
+
+  @override
+  String get settingsReverbPresetBooth => 'Vocal booth';
+
+  @override
+  String get settingsReverbPresetStudio => 'Studio';
+
+  @override
+  String get settingsReverbPresetChamber => 'Chamber';
+
+  @override
+  String get settingsReverbPresetClub => 'Club';
+
+  @override
+  String get settingsReverbPresetStage => 'Stage';
+
+  @override
+  String get settingsReverbPresetCathedral => 'Cathedral';
+
+  @override
+  String get settingsReverbPresetCave => 'Cave';
+
+  @override
+  String get settingsReverbPresetPlateBright => 'Bright plate';
+
+  @override
+  String get settingsReverbPresetArena => 'Arena';
 }

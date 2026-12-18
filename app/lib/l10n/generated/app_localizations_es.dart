@@ -6840,4 +6840,95 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get elevationGateContinue => 'Entiendo el riesgo; continuar';
+
+  @override
+  String get settingsSectionReverb => 'Reverberación por convolución';
+
+  @override
+  String get settingsSectionReverbDesc =>
+      'Reverberación por convolución particionada con respuestas de impulso; una mezcla húmeda alta o IR largas consumen más CPU y memoria.';
+
+  @override
+  String get settingsReverbEnabled => 'Activar reverberación por convolución';
+
+  @override
+  String get settingsReverbPreset => 'Preajuste de respuesta de impulso';
+
+  @override
+  String get settingsReverbPresetRoom => 'Sala';
+
+  @override
+  String get settingsReverbPresetHall => 'Salón';
+
+  @override
+  String get settingsReverbPresetPlate => 'Placa';
+
+  @override
+  String get settingsReverbPresetCustom => 'IR importada';
+
+  @override
+  String get settingsReverbWet => 'Mezcla húmeda';
+
+  @override
+  String get settingsReverbPredelay => 'Pre-retardo';
+
+  @override
+  String get settingsReverbImport => 'Respuesta de impulso del usuario';
+
+  @override
+  String get settingsReverbImportHint =>
+      'Sin IR personalizada (usando preajuste integrado)';
+
+  @override
+  String get settingsReverbImportButton => 'Importar IR';
+
+  @override
+  String get settingsReverbWarning =>
+      'Una mezcla húmeda alta aumenta el uso de CPU y puede subir el volumen de salida; el limitador sigue protegiendo contra recortes.';
+
+  @override
+  String get settingsReverbReset => 'Restablecer reverberación';
+
+  @override
+  String get settingsReverbQuality => 'Modo de calidad';
+
+  @override
+  String get settingsReverbQualityDesc =>
+      'Eco reduce el uso de CPU; Equilibrado es el predeterminado; Baja latencia usa particiones iniciales cortas (~3 ms).';
+
+  @override
+  String get settingsReverbQualityEco => 'Eco';
+
+  @override
+  String get settingsReverbQualityBalanced => 'Equilibrado';
+
+  @override
+  String get settingsReverbQualityLowLatency => 'Baja latencia';
+
+  @override
+  String get settingsReverbPresetBooth => 'Cabina';
+
+  @override
+  String get settingsReverbPresetStudio => 'Estudio';
+
+  @override
+  String get settingsReverbPresetChamber => 'Cámara';
+
+  @override
+  String get settingsReverbPresetClub => 'Club';
+
+  @override
+  String get settingsReverbPresetStage => 'Escenario';
+
+  @override
+  String get settingsReverbPresetCathedral => 'Catedral';
+
+  @override
+  String get settingsReverbPresetCave => 'Cueva';
+
+  @override
+  String get settingsReverbPresetPlateBright => 'Placa brillante';
+
+  @override
+  String get settingsReverbPresetArena => 'Arena';
 }

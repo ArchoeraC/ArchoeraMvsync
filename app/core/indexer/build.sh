@@ -2,7 +2,7 @@
 # ArchoeraMvsync 本地曲库搜索索引器构建脚本（幂等）。
 #
 # 产物：indexer/build/{indexer-ffi.{so,dll,dylib}, libe_sqlite3.{so,dylib}, e_sqlite3.dll}
-#   - indexer-ffi  ：.NET 10 NativeAOT 共享库，导出 C ABI v2：
+#   - indexer-ffi  ：.NET 11 NativeAOT 共享库，导出 C ABI v2：
 #                     era_search_api_version / era_search_open / era_search_run /
 #                     era_search_fallback / era_search_decorate / era_search_free /
 #                     era_search_close / era_search_health / era_index_run /
@@ -13,12 +13,12 @@
 #                     （era_index_run 阻塞到整库写完）。最终任务句柄
 #                     era_index_start / era_index_wait / era_index_cancel / era_index_free
 #                     由 S3 落地；在那之前调用方须在子 isolate / 后台线程里调 era_index_run。
-#   - libe_sqlite3 ：SQLitePCLRaw 原生依赖（含 FTS5；FFI 库运行所需，随包分发）
+#   - libe_sqlite3 ：SQLite 原生依赖（含 FTS5；FFI 库运行所需，随包分发）
 #     Windows 上无 lib 前缀（e_sqlite3.dll），与其他平台命名不同
 #
 # 依赖：
-#   - .NET 10 SDK（dotnet --version）
-#   - NuGet 首次还原需网络（Microsoft.Data.Sqlite / SQLitePCLRaw，与 scanner 同版本）
+#   - .NET 11 SDK（dotnet --version）
+#   - NuGet 首次还原需网络（Microsoft.Data.Sqlite / SQLitePCLRaw / SQLite，与 scanner 同版本）
 #   - **不依赖 Python**：所有数据表由纯 .NET 的 tools/gen_tables 生成
 #     （跨语言计划 §4.3 硬性门禁：构建期工具链收敛到 .NET 一套）
 # 使用：./build.sh [RID]     # RID 默认 linux-x64；三端：linux-x64 / win-x64 / osx-x64（或 osx-arm64）

@@ -39,6 +39,25 @@ class _FakePrefsNotifier extends AppPrefsNotifier {
       stepMs: stepMs,
     );
   }
+
+  @override
+  void setReverb({
+    bool? enabled,
+    String? preset,
+    double? wet,
+    double? predelayMs,
+    String? quality,
+    String? irPath,
+  }) {
+    state = state.copyWithReverb(
+      enabled: enabled,
+      preset: preset,
+      wet: wet,
+      predelayMs: predelayMs,
+      quality: quality,
+      irPath: irPath,
+    );
+  }
 }
 
 /// 带初始偏好的假控制器（验证历史数据/越界组合的收敛显示）。
@@ -224,6 +243,45 @@ void main() {
       find.descendant(of: tile, matching: find.byType(Slider)),
     );
     expect(slider.max, 472.0);
+  });
+
+  testWidgets('卷积混响开关：默认关、点击后写偏好并下发', (tester) async {
+    final playback = _FakePlaybackNotifier();
+    final container = ProviderContainer(
+      overrides: [
+        appPrefsProvider.overrideWith(_FakePrefsNotifier.new),
+        playbackProvider.overrideWith(() => playback),
+      ],
+    );
+    addTearDown(container.dispose);
+
+    await tester.pumpWidget(_wrap(container, const Locale('zh', 'CN')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('卷积混响'), findsOneWidget);
+    expect(find.text('启用卷积混响'), findsOneWidget);
+    expect(find.text('质量档位'), findsOneWidget);
+    expect(find.text('未导入（使用内置预设）'), findsOneWidget);
+
+    final tile = find.ancestor(
+      of: find.text('启用卷积混响'),
+      matching: find.byType(SettingSwitchTile),
+    );
+    final switchFinder = find.descendant(
+      of: tile,
+      matching: find.byType(Switch),
+    );
+    expect(tester.widget<Switch>(switchFinder).value, isFalse);
+
+    await tester.ensureVisible(switchFinder);
+    await tester.pumpAndSettle();
+    await tester.tap(switchFinder);
+    await tester.pumpAndSettle();
+
+    expect(tester.widget<Switch>(switchFinder).value, isTrue);
+    expect(container.read(appPrefsProvider).reverbEnabled, isTrue);
+    expect(container.read(appPrefsProvider).reverbPreset, 'hall');
+    expect(playback.applyCount, 1);
   });
 
   testWidgets('参数化均衡器 / 低频管理文案走 l10n', (tester) async {

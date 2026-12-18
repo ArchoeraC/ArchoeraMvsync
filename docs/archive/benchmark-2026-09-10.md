@@ -206,7 +206,7 @@ build/tests/bench_era_pool -latency /tmp/corpus/a.flac
 
 # 4) scanner 元数据高压
 SCANNER_MAX_PARALLELISM=8 ARCHOERA_DB_PATH=/tmp/s.db ARCHOERA_DATA_DIR=/tmp/sd \
-  dotnet app/core/scanner/bin/Debug/net10.0/archoera-scanner.dll scan --dirs /tmp/scan_corpus --full
+  dotnet app/core/scanner/bin/Debug/net11.0/archoera-scanner.dll scan --dirs /tmp/scan_corpus --full
 ```
 
 ---

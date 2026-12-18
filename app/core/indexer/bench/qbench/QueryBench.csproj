@@ -15,7 +15,7 @@
 
   <PropertyGroup>
     <OutputType>Exe</OutputType>
-    <TargetFramework>net10.0</TargetFramework>
+    <TargetFramework>net11.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>archoera-indexer-qbench</AssemblyName>
@@ -88,8 +88,8 @@
 
   <ItemGroup>
     <!-- 与 CLI 同栈同版本（复用既有包，不新增依赖）。 -->
-    <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.12" />
-    <PackageReference Include="SQLitePCLRaw.lib.e_sqlite3" Version="3.53.3" />
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="11.0.1" />
+    <PackageReference Include="SQLite" Version="3.53.4" />
     <!-- 拼音（含词级多音字消歧）/ 繁简 / 全角半角：ToolGood.Words（Apache-2.0）。 -->
     <PackageReference Include="ToolGood.Words" Version="3.1.0.3" />
     <TrimmerRootAssembly Include="ToolGood.Words" />

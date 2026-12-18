@@ -49,6 +49,7 @@
 #include "decoder.h"
 #include "pcm_uds.h"
 #include "player.h"
+#include "reverb.h"
 #include "era_log.h"
 
 #include <stdio.h>
@@ -463,6 +464,46 @@ static void handle_command(AudioPipeline *p, const char *line) {
         bool enabled = false;
         if (json_get_bool(line, "enabled", &enabled) == 0) {
             pipeline_set_channel_merge_enabled(p, enabled);
+        }
+    } else if (strcmp(type, "set_reverb") == 0) {
+        /* 卷积混响（CLI 纯兼容路径；桌面端走 mediaengine_lib 缓存/复放） */
+        bool enabled = false;
+        if (json_get_bool(line, "enabled", &enabled) == 0) {
+            pipeline_set_reverb_enabled(p, enabled);
+        }
+        double wet = 0.25;
+        if (json_get_number(line, "wet", &wet) == 0) {
+            pipeline_set_reverb_wet(p, (float)wet);
+        }
+        double pd = 20.0;
+        if (json_get_number(line, "pre_delay_ms", &pd) == 0) {
+            pipeline_set_reverb_predelay_ms(p, (float)pd);
+        }
+        char ir_path[768] = {0};
+        if (json_get_string(line, "ir_path", ir_path, sizeof(ir_path)) > 0 &&
+            ir_path[0]) {
+            char err[256] = {0};
+            int sr = pipeline_get_output_sample_rate(p);
+            int ch = pipeline_get_output_channels(p);
+            ReverbIr *ir = reverb_ir_import_file(ir_path, sr, ch, err, sizeof(err));
+            if (ir) {
+                pipeline_set_reverb_ir(p, ir);
+                reverb_ir_release(ir);
+            } else {
+                fprintf(stderr, "[reverb] IR 导入失败: %s\n", err);
+            }
+        } else {
+            char preset[64] = {0};
+            if (json_get_string(line, "preset", preset, sizeof(preset)) > 0 &&
+                preset[0] && reverb_is_builtin_preset(preset)) {
+                int sr = pipeline_get_output_sample_rate(p);
+                int ch = pipeline_get_output_channels(p);
+                ReverbIr *ir = reverb_ir_get_preset(preset, sr, ch);
+                if (ir) {
+                    pipeline_set_reverb_ir(p, ir);
+                    reverb_ir_release(ir);
+                }
+            }
         }
     } else if (strcmp(type, "set_chorus") == 0) {
         /* 多重奏（仅流式播放）：CLI 为即时命令，无持久偏好。 */

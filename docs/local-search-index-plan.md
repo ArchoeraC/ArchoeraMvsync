@@ -828,7 +828,7 @@ app/core/
   shared/lyrics/LrcReader.cs # .lrc 解码（BOM→UTF-8→GB18030）+ 三层拆分 + 目录清单缓存
                              #   **scanner 与 indexer 共用同一源文件**（各自 csproj Compile Include）
   indexer/
-    indexer.csproj           # net10.0 / NativeAOT / AllowUnsafeBlocks
+    indexer.csproj           # net11.0 / NativeAOT / AllowUnsafeBlocks
     Program.cs               # CLI: indexer build [--full] [--index-lrc]
     IndexerEngine.cs         # 增量调度 + 分层分析 + 写 FTS5（侧车只从 library.db 读）
     Analyzer.cs              # 归一化 / bigram / 繁简 / 分层（核心）

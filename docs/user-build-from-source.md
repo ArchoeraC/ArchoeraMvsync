@@ -1,6 +1,6 @@
 # 用户自编译手册（太长不看版 · 附详细步骤）
 
-> **太长不看版**：装好 Flutter SDK + Zig 0.17 + Rust + Go + .NET 10 + CMake/Clang + FFmpeg 开发库后，
+> **太长不看版**：装好 Flutter SDK + Zig 0.17 + Rust + Go + .NET 11 + CMake/Clang + FFmpeg 开发库后，
 > 依次执行两行命令即可（Linux 为例）：
 >
 > ```bash
@@ -43,7 +43,7 @@
 - **CMake ≥ 3.16 + C 工具链**（GCC/Clang），用于 audio-engine / scraper
 - **Rust 工具链**：tempo-rs（静态链接）、subsonic transcoder
 - **Go 1.23+**：subsonic 服务端
-- **.NET SDK 10**：scanner / vault 的 NativeAOT publish
+- **.NET SDK 11**：scanner / vault 的 NativeAOT publish
 - **FFmpeg 开发库**（`libavcodec`/`libavformat`/`libavutil`/`libswresample`）：
   - 本地开发可直接用系统 FFmpeg：
     - Debian/Ubuntu：`sudo apt install ffmpeg libavcodec-dev libavformat-dev libavutil-dev libswresample-dev`
@@ -56,14 +56,14 @@
     `https,tls`（mbedTLS 被 FFmpeg 列为 version3 依赖，故产物许可为 **LGPL-3.0-or-later**），
     使 FFmpeg 能直连 https（首次运行会联网下载并编译 mbedTLS/FFmpeg；旧的无 TLS 前缀会被
     自动重建，判定标记 `$HOME/.local/ffmpeg-minimal/.mbedtls-system-ca`，其**内容为版本号**，
-    换 FFmpeg 版本（如 9.0.1 → 9.0.2）会自动重建，不会复用旧前缀）。
+    换 FFmpeg 版本（如 9.0.2 → 9.1）会自动重建，不会复用旧前缀）。
     脚本会应用固定版本补丁 `app/core/ffmpeg-patches/ffmpeg-<版本>-mbedtls-system-ca.patch`：
     mbedTLS 后端在未显式给 `ca_file` 时按 `SSL_CERT_FILE` → `SSL_CERT_DIR` → 发行版标准
     位置回退系统信任库（与 OpenSSL/GnuTLS 语义一致；升级 FFmpeg 版本时需同步该补丁）。
     Windows 侧走 vcpkg（`app/vcpkg.json`）：FFmpeg 未启用 `openssl` 特性时由端口自动
     `--enable-schannel`，用 **Windows 原生 Schannel** 提供 https，无额外 DLL。
-    三端 FFmpeg 目标版本统一为 **9.0.2**（Linux/macOS 由脚本钉定；Windows 跟随 runner 镜像的
-    端口树，CI 会打印实际解析到的版本，漂移时看得到）。
+    三端 FFmpeg 目标版本统一为 **9.1**（Linux/macOS 由脚本钉定；Windows 经 `app/vcpkg.json` 的
+    `builtin-baseline` 钉定；CI 会打印实际解析到的版本，漂移时告警）。
     引擎只链自建库（内嵌后仅依赖 libc/libm/libz），跨发行版可运行，且满足 LGPL 合规。
     ⚠️ **不要用 Homebrew 的 ffmpeg**（默认 `--enable-gpl`，违反 `THIRD-PARTY-LICENSES.md` 的 GPL 防火墙）。
   - Windows：依赖由 `app/vcpkg.json` 经 vcpkg（manifest 模式）安装，`build_windows.bat` 里缺头文件会自动
@@ -124,7 +124,7 @@ cd app && flutter run -d linux
 
 ## 3. Windows 自编译（详细）
 
-前置：Visual Studio（含 C++ 桌面负载，提供 MSVC 与 `vcvars64`）、CMake、Rust、Go、.NET 10、Flutter，
+前置：Visual Studio（含 C++ 桌面负载，提供 MSVC 与 `vcvars64`）、CMake、Rust、Go、.NET 11、Flutter，
 并在 `app/` 目录准备 vcpkg（默认 `C:\vcpkg`，可设 `VCPKG_ROOT`）。
 
 ```cmd

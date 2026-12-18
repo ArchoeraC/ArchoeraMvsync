@@ -6437,6 +6437,95 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get elevationGateContinue => '我已知晓风险，仍要继续';
+
+  @override
+  String get settingsSectionReverb => '卷积混响';
+
+  @override
+  String get settingsSectionReverbDesc =>
+      '基于脉冲响应的分区卷积混响；高湿比或长脉冲响应会增加 CPU 与内存占用。';
+
+  @override
+  String get settingsReverbEnabled => '启用卷积混响';
+
+  @override
+  String get settingsReverbPreset => '脉冲响应预设';
+
+  @override
+  String get settingsReverbPresetRoom => '房间';
+
+  @override
+  String get settingsReverbPresetHall => '大厅';
+
+  @override
+  String get settingsReverbPresetPlate => '板式';
+
+  @override
+  String get settingsReverbPresetCustom => '已导入 IR';
+
+  @override
+  String get settingsReverbWet => '湿声比例';
+
+  @override
+  String get settingsReverbPredelay => '预延迟';
+
+  @override
+  String get settingsReverbImport => '用户脉冲响应';
+
+  @override
+  String get settingsReverbImportHint => '未导入（使用内置预设）';
+
+  @override
+  String get settingsReverbImportButton => '导入 IR';
+
+  @override
+  String get settingsReverbWarning => '高湿比会增加 CPU 占用并可能抬高输出电平；限幅器仍会兜底防削波。';
+
+  @override
+  String get settingsReverbReset => '重置混响';
+
+  @override
+  String get settingsReverbQuality => '质量档位';
+
+  @override
+  String get settingsReverbQualityDesc =>
+      '省电档降低 CPU 占用；均衡档为默认；低延迟档采用非均匀短首分区，延迟约 3 ms。';
+
+  @override
+  String get settingsReverbQualityEco => '省电';
+
+  @override
+  String get settingsReverbQualityBalanced => '均衡';
+
+  @override
+  String get settingsReverbQualityLowLatency => '低延迟';
+
+  @override
+  String get settingsReverbPresetBooth => '隔音间';
+
+  @override
+  String get settingsReverbPresetStudio => '录音棚';
+
+  @override
+  String get settingsReverbPresetChamber => '室内乐厅';
+
+  @override
+  String get settingsReverbPresetClub => '俱乐部';
+
+  @override
+  String get settingsReverbPresetStage => '舞台';
+
+  @override
+  String get settingsReverbPresetCathedral => '教堂';
+
+  @override
+  String get settingsReverbPresetCave => '洞穴';
+
+  @override
+  String get settingsReverbPresetPlateBright => '亮板';
+
+  @override
+  String get settingsReverbPresetArena => '体育馆';
 }
 
 /// The translations for Chinese, as used in China (`zh_CN`).
@@ -12871,6 +12960,95 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
 
   @override
   String get elevationGateContinue => '我已知晓风险，仍要继续';
+
+  @override
+  String get settingsSectionReverb => '卷积混响';
+
+  @override
+  String get settingsSectionReverbDesc =>
+      '基于脉冲响应的分区卷积混响；高湿比或长脉冲响应会增加 CPU 与内存占用。';
+
+  @override
+  String get settingsReverbEnabled => '启用卷积混响';
+
+  @override
+  String get settingsReverbPreset => '脉冲响应预设';
+
+  @override
+  String get settingsReverbPresetRoom => '房间';
+
+  @override
+  String get settingsReverbPresetHall => '大厅';
+
+  @override
+  String get settingsReverbPresetPlate => '板式';
+
+  @override
+  String get settingsReverbPresetCustom => '已导入 IR';
+
+  @override
+  String get settingsReverbWet => '湿声比例';
+
+  @override
+  String get settingsReverbPredelay => '预延迟';
+
+  @override
+  String get settingsReverbImport => '用户脉冲响应';
+
+  @override
+  String get settingsReverbImportHint => '未导入（使用内置预设）';
+
+  @override
+  String get settingsReverbImportButton => '导入 IR';
+
+  @override
+  String get settingsReverbWarning => '高湿比会增加 CPU 占用并可能抬高输出电平；限幅器仍会兜底防削波。';
+
+  @override
+  String get settingsReverbReset => '重置混响';
+
+  @override
+  String get settingsReverbQuality => '质量档位';
+
+  @override
+  String get settingsReverbQualityDesc =>
+      '省电档降低 CPU 占用；均衡档为默认；低延迟档采用非均匀短首分区，延迟约 3 ms。';
+
+  @override
+  String get settingsReverbQualityEco => '省电';
+
+  @override
+  String get settingsReverbQualityBalanced => '均衡';
+
+  @override
+  String get settingsReverbQualityLowLatency => '低延迟';
+
+  @override
+  String get settingsReverbPresetBooth => '隔音间';
+
+  @override
+  String get settingsReverbPresetStudio => '录音棚';
+
+  @override
+  String get settingsReverbPresetChamber => '室内乐厅';
+
+  @override
+  String get settingsReverbPresetClub => '俱乐部';
+
+  @override
+  String get settingsReverbPresetStage => '舞台';
+
+  @override
+  String get settingsReverbPresetCathedral => '教堂';
+
+  @override
+  String get settingsReverbPresetCave => '洞穴';
+
+  @override
+  String get settingsReverbPresetPlateBright => '亮板';
+
+  @override
+  String get settingsReverbPresetArena => '体育馆';
 }
 
 /// The translations for Chinese, as used in Taiwan (`zh_TW`).
@@ -19306,4 +19484,93 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get elevationGateContinue => '我已了解風險，仍要繼續';
+
+  @override
+  String get settingsSectionReverb => '卷積殘響';
+
+  @override
+  String get settingsSectionReverbDesc =>
+      '以脈衝響應為基礎的分區卷積殘響；濕聲比例越高或脈衝響應越長，CPU 與記憶體佔用越大。';
+
+  @override
+  String get settingsReverbEnabled => '啟用卷積殘響';
+
+  @override
+  String get settingsReverbPreset => '脈衝響應預設';
+
+  @override
+  String get settingsReverbPresetRoom => '房間';
+
+  @override
+  String get settingsReverbPresetHall => '大廳';
+
+  @override
+  String get settingsReverbPresetPlate => '板式';
+
+  @override
+  String get settingsReverbPresetCustom => '已匯入 IR';
+
+  @override
+  String get settingsReverbWet => '濕聲比例';
+
+  @override
+  String get settingsReverbPredelay => '預延遲';
+
+  @override
+  String get settingsReverbImport => '使用者脈衝響應';
+
+  @override
+  String get settingsReverbImportHint => '未匯入（使用內建預設）';
+
+  @override
+  String get settingsReverbImportButton => '匯入 IR';
+
+  @override
+  String get settingsReverbWarning => '高濕聲比例會增加 CPU 佔用並可能提高輸出音量；限幅器仍會防止削波。';
+
+  @override
+  String get settingsReverbReset => '重設殘響';
+
+  @override
+  String get settingsReverbQuality => '品質檔位';
+
+  @override
+  String get settingsReverbQualityDesc =>
+      '省電檔降低 CPU 佔用；均衡檔為預設；低延遲檔採用非均勻短首分區，延遲約 3 ms。';
+
+  @override
+  String get settingsReverbQualityEco => '省電';
+
+  @override
+  String get settingsReverbQualityBalanced => '均衡';
+
+  @override
+  String get settingsReverbQualityLowLatency => '低延遲';
+
+  @override
+  String get settingsReverbPresetBooth => '隔音間';
+
+  @override
+  String get settingsReverbPresetStudio => '錄音室';
+
+  @override
+  String get settingsReverbPresetChamber => '室內樂廳';
+
+  @override
+  String get settingsReverbPresetClub => '俱樂部';
+
+  @override
+  String get settingsReverbPresetStage => '舞台';
+
+  @override
+  String get settingsReverbPresetCathedral => '教堂';
+
+  @override
+  String get settingsReverbPresetCave => '洞穴';
+
+  @override
+  String get settingsReverbPresetPlateBright => '亮板';
+
+  @override
+  String get settingsReverbPresetArena => '體育館';
 }

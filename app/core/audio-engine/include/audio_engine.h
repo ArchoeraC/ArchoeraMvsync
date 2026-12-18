@@ -104,6 +104,9 @@ typedef struct {
 /** 管线实例（不透明指针） */
 typedef struct AudioPipeline AudioPipeline;
 
+/** 预编译卷积混响 IR（不透明；由 reverb.h 的 IR 接口创建/导入） */
+typedef struct ReverbIr ReverbIr;
+
 /** 内存源句柄（与 segstore.h 的 SegStore 为同一不透明类型） */
 typedef struct SegStore SegStore;
 
@@ -306,6 +309,46 @@ void pipeline_set_lowfreq_bass(AudioPipeline *p, float gain_db, float freq);
  * 输出声道；用于设备实际只有左/右一侧发声时避免丢失另一侧内容。
  */
 void pipeline_set_channel_merge_enabled(AudioPipeline *p, bool enabled);
+
+/* ---- 卷积混响（docs/audio-convolution-reverb.md §5.2）---- */
+
+/** 当前管线/构建是否支持混响（无内核构建返回 false）。 */
+bool pipeline_reverb_available(const AudioPipeline *p);
+
+/** 启用/禁用混响（禁用 = 逐位旁通并重置状态）。 */
+void pipeline_set_reverb_enabled(AudioPipeline *p, bool enabled);
+
+/** 湿比 [0,1]。 */
+void pipeline_set_reverb_wet(AudioPipeline *p, float wet);
+
+/** 预延迟 [0,500] ms。 */
+void pipeline_set_reverb_predelay_ms(AudioPipeline *p, float ms);
+
+/** 质量档位（运行时可选：0=eco 经济 / 1=balanced 均衡 / 2=low_latency 低延迟）。
+ *  切换档位会重建内核混响实例并丢弃当前 IR 绑定（调用方须重新绑定同档位 IR）；
+ *  非法值忽略。返回 0 成功、<0 不可用/失败。 */
+int pipeline_set_reverb_quality(AudioPipeline *p, int quality);
+
+/** 绑定预编译 IR（内部 retain）；采样率/声道/档位不匹配返回 <0。 */
+int pipeline_set_reverb_ir(AudioPipeline *p, const ReverbIr *ir);
+
+/** 尾音排空一步：向 pcm_out/编码器写入下一块纯湿声尾音，返回写入帧数
+ *  （0 = 排空完毕或旁通）。尾音经过 process_pre_tempo → tempo 同一通路；
+ *  pcm_out 位置钳制在曲目时长（不进曲目时长）。 */
+int pipeline_reverb_flush_step(AudioPipeline *p, int max_frames);
+
+/** 清空混响延迟线/状态（IR 与参数保留；seek/切歌/格式变化）。 */
+void pipeline_reset_reverb(AudioPipeline *p);
+
+/** 当前是否处于混响尾音排空阶段（进度钳制/UI 语义用）。 */
+bool pipeline_in_reverb_tail(const AudioPipeline *p);
+
+/**
+ * 流式 flush 步进（EOF 后调用）：先完成 resampler/tempo 残留 flush 一次，
+ * 再按块推进混响尾音。返回 >0 表示仍需继续调用，0 = 全部排空且编码器已
+ * flush，<0 = 错误。非流式/批量路径直接使用 pipeline_run 即可。
+ */
+int pipeline_flush_step(AudioPipeline *p, int max_frames);
 
 /**
  * Phase 4: 变速变调

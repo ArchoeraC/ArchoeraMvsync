@@ -39,7 +39,7 @@ dotnet run --project tools/gen_tables -- --manifest-only --check  # 只校验；
 它决定 `ja_readings` / `def_*` / `variant_fold` 的内容。
 
 `nfkc.tsv` / `accent_fold.tsv` 由生成工具链的 .NET 归一化实现产出，跟随运行时
-自带的 ICU 数据（当前 .NET 10 / ICU 78 = Unicode 17.0）。这是**保守子集**：
+自带的 ICU 数据（当前 .NET 11 / ICU 78 = Unicode 17.0）。这是**保守子集**：
 Unicode 18 新增的兼容映射暂不折叠（字符保持原样，不会产生错误结果）。
 升级 .NET / ICU 后重跑生成器即可补齐，此时 `unicode` 与 `data_pack_id` 都会变化。
 

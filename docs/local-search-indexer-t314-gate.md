@@ -31,7 +31,7 @@
 ```bash
 python3 app/core/indexer/bench/gen_corpus.py --out /tmp/opencode/t314/corpus30k \
   --tracks 30000 --seed 20261013 --generation 1
-dotnet app/core/indexer/bin/Release/net10.0/archoera-indexer.dll build \
+dotnet app/core/indexer/bin/Release/net11.0/archoera-indexer.dll build \
   --full --db /tmp/opencode/t314/corpus30k/library.db \
   --index /tmp/opencode/t314/corpus30k/search.db
 # 生产路径默认不写 search.db；--legacy-fts 仅用于构造 v7 回归夹具。

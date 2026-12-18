@@ -30,6 +30,7 @@
 #include "spectrum_service.h"
 #include "mediaengine_internal.h"
 #include "pcm_file_reader.h"
+#include "reverb.h"
 #include "compat/qatomic.h"
 #if defined(HAS_ARCHOERA_KERNEL)
 #include "kernel_bridge.h"
@@ -279,6 +280,16 @@ typedef struct ArchoeraMediaEngine {
     float   lf_bass_gain;
     float   lf_bass_freq;
     int     channel_merge_enabled;
+    /* 卷积混响运行时状态缓存（set_reverb；apply_engine_effects 复放）。
+       IR 句柄与预设/导入路径绑定，seek/切歌重建管线时复用（缓存命中免 FFT）。 */
+    int     reverb_enabled;
+    int     reverb_quality;     /* REVERB_QUALITY_*（eco/balanced/low_latency） */
+    char    reverb_preset[32];
+    float   reverb_wet;
+    float   reverb_predelay_ms;
+    char   *reverb_ir_path;     /* 用户 IR 文件路径（NULL/空 = 内置预设） */
+    ReverbIr *reverb_ir;        /* 当前编译 IR（持有 wrapper 引用） */
+    pthread_mutex_t reverb_lock; /* 引擎线程 ↔ 预取线程共享 IR 缓存保护 */
     int64_t p_start_ms;         /* 当前管线解码起点的绝对 ms（pipeline_get_position 相对它） */
     /* 暂存新源 URL（prepare 时 dup；commit 转正为 e->source，discard/destroy 释放）。
        旧实现只在 commit 换 e->p 而不换 e->source → 切档后 seek 重建仍用**旧档位**
@@ -1249,9 +1260,56 @@ static void stage_emit_ready_event(ArchoeraMediaEngine *e)
     ev_enqueue(e, buf);
 }
 
+/* 确保当前缓存的混响 IR 与管线输出采样率/声道匹配并绑定（失败返回 -1）。
+   预设/用户路径在首次需要时构建，之后跨 seek/切歌复用同一 ReverbIr。 */
+static int mediaengine_reverb_ensure_ir_locked(ArchoeraMediaEngine *e, AudioPipeline *p)
+{
+    if (!e || !p || !pipeline_reverb_available(p)) return 0;
+    if (pipeline_set_reverb_quality(p, e->reverb_quality) != 0) return -1;
+    int sr = pipeline_get_output_sample_rate(p);
+    int ch = pipeline_get_output_channels(p);
+    if (sr <= 0 || ch <= 0) return -1;
+    if (e->reverb_ir &&
+        (reverb_ir_sample_rate(e->reverb_ir) != sr ||
+         reverb_ir_channels(e->reverb_ir) != ch ||
+         reverb_ir_quality(e->reverb_ir) != e->reverb_quality)) {
+        reverb_ir_release(e->reverb_ir);
+        e->reverb_ir = NULL;
+    }
+    if (!e->reverb_ir) {
+        ReverbIr *ir = NULL;
+        char err[256] = {0};
+        if (e->reverb_ir_path && e->reverb_ir_path[0]) {
+            ir = reverb_ir_import_file_ex(e->reverb_ir_path, sr, ch,
+                                          e->reverb_quality, err, sizeof(err));
+            if (!ir) {
+                ERA_LOGW(NULL, "[mediaengine] 重载用户 IR 失败（%s），回退内置预设\n",
+                         err[0] ? err : "unknown");
+            }
+        }
+        if (!ir) {
+            const char *pid = reverb_is_builtin_preset(e->reverb_preset)
+                                ? e->reverb_preset : "hall";
+            ir = reverb_ir_get_preset_ex(pid, sr, ch, e->reverb_quality);
+        }
+        if (!ir) return -1;
+        e->reverb_ir = ir;
+    }
+    return pipeline_set_reverb_ir(p, e->reverb_ir);
+}
+
+static int mediaengine_reverb_ensure_ir(ArchoeraMediaEngine *e, AudioPipeline *p)
+{
+    if (!e || !p) return -1;
+    pthread_mutex_lock(&e->reverb_lock);
+    int r = mediaengine_reverb_ensure_ir_locked(e, p);
+    pthread_mutex_unlock(&e->reverb_lock);
+    return r;
+}
+
 /* 把当前会话的运行时 DSP 状态复放到任意管线（暂存管线 / seek 重建管线）。
-   EngineConfig 已覆盖 EQ/响度/限幅/变速；PEQ、低频管理、多声道合并只在
-   命令里，必须单独缓存并复放，否则切档/seek 后会短暂丢失这些效果。 */
+   EngineConfig 已覆盖 EQ/响度/限幅/变速；PEQ、低频管理、多声道合并、卷积
+   混响只在命令里，必须单独缓存并复放，否则切档/seek 后会丢失这些效果。 */
 static void apply_engine_effects(ArchoeraMediaEngine *e, AudioPipeline *p)
 {
     if (!e || !p) return;
@@ -1280,6 +1338,13 @@ static void apply_engine_effects(ArchoeraMediaEngine *e, AudioPipeline *p)
     }
     pipeline_set_lowfreq_enabled(p, e->lowfreq_enabled != 0);
     pipeline_set_channel_merge_enabled(p, e->channel_merge_enabled != 0);
+    if (pipeline_reverb_available(p) && mediaengine_reverb_ensure_ir(e, p) == 0) {
+        pipeline_set_reverb_wet(p, e->reverb_wet);
+        pipeline_set_reverb_predelay_ms(p, e->reverb_predelay_ms);
+        pipeline_set_reverb_enabled(p, e->reverb_enabled != 0);
+    } else {
+        pipeline_set_reverb_enabled(p, false);
+    }
 }
 
 /* 预取线程：边播旧源边在另一核上预解码新源，维持「领先实时 lead 秒」的缓冲。
@@ -2045,6 +2110,161 @@ static void handle_command(ArchoeraMediaEngine *e, const char *line)
             e->channel_merge_enabled = enabled ? 1 : 0;
             pipeline_set_channel_merge_enabled(e->p, enabled);
         }
+    } else if (strcmp(type, "set_reverb") == 0) {
+        /* 卷积混响（docs/audio-convolution-reverb.md §5.3）：字段缺省保持原值；
+           数值夹取合法范围；IR 导入失败保留原 IR 并回报事件。 */
+        int rv_enabled = e->reverb_enabled;
+        bool b_enabled = rv_enabled != 0;
+        if (json_get_bool(line, "enabled", &b_enabled) == 0)
+            rv_enabled = b_enabled ? 1 : 0;
+        e->reverb_enabled = rv_enabled;
+
+        double wet = (double)e->reverb_wet;
+        if (json_get_number(line, "wet", &wet) == 0) {
+            if (!isfinite(wet)) wet = (double)e->reverb_wet;
+            if (wet < 0.0) wet = 0.0;
+            if (wet > 1.0) wet = 1.0;
+            e->reverb_wet = (float)wet;
+        }
+        double pd = (double)e->reverb_predelay_ms;
+        if (json_get_number(line, "pre_delay_ms", &pd) == 0) {
+            if (!isfinite(pd)) pd = (double)e->reverb_predelay_ms;
+            if (pd < 0.0) pd = 0.0;
+            if (pd > 500.0) pd = 500.0;
+            e->reverb_predelay_ms = (float)pd;
+        }
+
+        /* 质量档位：eco / balanced / low_latency（缺省保持原值，非法值报错） */
+        char quality_str[24] = {0};
+        bool have_quality = (json_get_string(line, "quality", quality_str,
+                                             sizeof(quality_str)) >= 0 &&
+                             quality_str[0]);
+        int new_quality = e->reverb_quality;
+        bool quality_valid = true;
+        if (have_quality) {
+            if (strcmp(quality_str, "eco") == 0) {
+                new_quality = REVERB_QUALITY_ECO;
+            } else if (strcmp(quality_str, "balanced") == 0) {
+                new_quality = REVERB_QUALITY_BALANCED;
+            } else if (strcmp(quality_str, "low_latency") == 0) {
+                new_quality = REVERB_QUALITY_LOW_LATENCY;
+            } else {
+                quality_valid = false;
+            }
+        }
+
+        char preset[64] = {0};
+        bool have_preset = (json_get_string(line, "preset", preset,
+                                            sizeof(preset)) >= 0 && preset[0]);
+        char path[768] = {0};
+        bool have_path = (json_get_string(line, "ir_path", path,
+                                          sizeof(path)) >= 0);
+        int ok = 1;
+        char err[256] = {0};
+        int ir_changed = 0;
+        if (!quality_valid) {
+            ok = 0;
+            snprintf(err, sizeof(err), "未知混响质量档位");
+        }
+        pthread_mutex_lock(&e->reverb_lock);
+        int quality_changed = quality_valid && new_quality != e->reverb_quality;
+        if (quality_valid) e->reverb_quality = new_quality;
+        if (quality_changed) {
+            /* 分区频谱按档位编译：旧 IR 丢弃，下一步按新档位重建 */
+            if (e->reverb_ir) {
+                reverb_ir_release(e->reverb_ir);
+                e->reverb_ir = NULL;
+            }
+            ir_changed = 1;
+        }
+
+        if (ok && have_path && path[0]) {
+            int sr = e->p ? pipeline_get_output_sample_rate(e->p)
+                          : e->cfg.output_sample_rate;
+            int ch = e->p ? pipeline_get_output_channels(e->p)
+                          : e->cfg.output_channels;
+            bool same_cached = e->reverb_ir && e->reverb_ir_path &&
+                               strcmp(e->reverb_ir_path, path) == 0 &&
+                               reverb_ir_sample_rate(e->reverb_ir) == sr &&
+                               reverb_ir_channels(e->reverb_ir) == ch &&
+                               reverb_ir_quality(e->reverb_ir) == e->reverb_quality;
+            if (same_cached) {
+                /* 同一路径/输出格式/档位：复用已编译 IR（滑杆改湿比等不重复解码） */
+                snprintf(e->reverb_preset, sizeof(e->reverb_preset), "custom");
+            } else {
+                ReverbIr *ir = NULL;
+                if (sr > 0 && ch > 0 && e->p) {
+                    ir = reverb_ir_import_file_ex(path, sr, ch, e->reverb_quality,
+                                                  err, sizeof(err));
+                } else if (sr <= 0 || ch <= 0) {
+                    snprintf(err, sizeof(err), "管线输出格式未知");
+                } else {
+                    snprintf(err, sizeof(err), "引擎会话未就绪");
+                }
+                if (ir) {
+                    char *new_path = strdup(path);
+                    ReverbIr *old = e->reverb_ir;
+                    e->reverb_ir = ir;
+                    if (old) reverb_ir_release(old);
+                    if (new_path) {
+                        free(e->reverb_ir_path);
+                        e->reverb_ir_path = new_path;
+                    }
+                    snprintf(e->reverb_preset, sizeof(e->reverb_preset), "custom");
+                    ir_changed = 1;
+                } else {
+                    ok = 0;
+                    if (err[0] == 0) snprintf(err, sizeof(err), "IR 导入失败");
+                }
+            }
+        } else if (ok && have_path && path[0] == 0) {
+            /* 空路径 = 清空用户 IR，回退 preset */
+            if (e->reverb_ir_path) { free(e->reverb_ir_path); e->reverb_ir_path = NULL; }
+            if (e->reverb_ir) { reverb_ir_release(e->reverb_ir); e->reverb_ir = NULL; }
+            ir_changed = 1;
+        }
+        if (have_preset && ok) {
+            if (reverb_is_builtin_preset(preset)) {
+                bool unchanged = strcmp(e->reverb_preset, preset) == 0 &&
+                                 e->reverb_ir && !e->reverb_ir_path &&
+                                 reverb_ir_quality(e->reverb_ir) == e->reverb_quality;
+                if (!unchanged) {
+                    snprintf(e->reverb_preset, sizeof(e->reverb_preset), "%s", preset);
+                    if (e->reverb_ir_path) { free(e->reverb_ir_path); e->reverb_ir_path = NULL; }
+                    if (e->reverb_ir) { reverb_ir_release(e->reverb_ir); e->reverb_ir = NULL; }
+                    ir_changed = 1;
+                }
+            } else if (strcmp(preset, "custom") == 0) {
+                /* 保持当前用户 IR（若有） */
+            } else if (!(have_path && path[0] && e->reverb_ir)) {
+                ok = 0;
+                snprintf(err, sizeof(err), "未知混响预设");
+            }
+        }
+
+        if (e->p) {
+            if (ok && (ir_changed || e->reverb_ir == NULL)) {
+                if (pipeline_reverb_available(e->p) &&
+                    mediaengine_reverb_ensure_ir_locked(e, e->p) != 0) {
+                    ok = 0;
+                    snprintf(err, sizeof(err), "混响 IR 绑定失败");
+                }
+            }
+            /* 失败不改当前 IR/播放；仍应用非 IR 参数（滑杆即时生效） */
+            pipeline_set_reverb_wet(e->p, e->reverb_wet);
+            pipeline_set_reverb_predelay_ms(e->p, e->reverb_predelay_ms);
+            pipeline_set_reverb_enabled(e->p, e->reverb_enabled != 0);
+        }
+        pthread_mutex_unlock(&e->reverb_lock);
+        if (ir_changed || have_path || have_preset || have_quality || !ok) {
+            char esc_err[512];
+            json_escape_str(err, esc_err, sizeof(esc_err));
+            char buf[768];
+            snprintf(buf, sizeof(buf),
+                     "{\"type\":\"reverb\",\"ok\":%s,\"preset\":\"%s\",\"err\":\"%s\"}",
+                     ok ? "true" : "false", e->reverb_preset, esc_err);
+            ev_enqueue(e, buf);
+        }
     } else if (strcmp(type, "set_chorus") == 0) {
         /* 多重奏：仅流式/内存播放模式生效；值先缓存，player 建好后应用。 */
         bool enabled = false;
@@ -2531,21 +2751,63 @@ static int mediaengine_stream_run(ArchoeraMediaEngine *e)
             continue;
         }
 
-        /* n == 0（本段 EOF）或解码错误：flush 残留 → 标记解码流结束 → 缓冲尾段播完自然结束 */
+        /* n == 0（本段 EOF）或解码错误：flush 残留 → 混响尾音分块排空（块间
+           轮询命令/背压睡眠）→ 标记流结束 → 缓冲尾段播完自然结束。
+           尾音排空期间 seek 重建新管线（e->p 变化）立即中断旧尾音。 */
         if (QA_LOAD_ACQ(&e->stop_requested)) break;
         {
-            int ret = pipeline_run(e->p); /* flush 残留（最后喂入缓冲） */
-            if (ret < 0) {
-                char err[160];
-                snprintf(err, sizeof(err), "{\"type\":\"error\",\"message\":\"flush %d\"}", ret);
-                ev_enqueue(e, err);
-                code = ret;
-                break;
+            AudioPipeline *eof_pipe = e->p;
+            int flush_failed = 0;
+            int pipe_changed = 0;
+            if (!e->player || !e->player_stream_mode) {
+                int ret = pipeline_run(e->p); /* 非流式/兼容路径：阻塞 flush */
+                if (ret < 0) {
+                    char err[160];
+                    snprintf(err, sizeof(err), "{\"type\":\"error\",\"message\":\"flush %d\"}", ret);
+                    ev_enqueue(e, err);
+                    code = ret;
+                    flush_failed = 1;
+                }
+            } else {
+                for (;;) {
+                    if (QA_LOAD_ACQ(&e->stop_requested)) break;
+                    if (e->p != eof_pipe) { pipe_changed = 1; break; }
+                    /* 设备背压：ring 水位高于软门时只轮询命令/播放器，不推进尾音；
+                       与正常播放循环同一节拍，避免阻塞在 player_stream_write。 */
+                    if (player_stream_buffered_ms(e->player) > 1400.0) {
+                        while (cmd_dequeue(e, line, sizeof(line))) {
+                            handle_command(e, line);
+                        }
+                        if (e->p != eof_pipe) { pipe_changed = 1; break; }
+                        if (QA_LOAD_ACQ(&e->stop_requested)) break;
+                        if (e->player) player_poll(e->player);
+                        struct timespec ts = {0, 20 * 1000000L};
+                        nanosleep(&ts, NULL);
+                        continue;
+                    }
+                    int fr = pipeline_flush_step(e->p, 512);
+                    while (cmd_dequeue(e, line, sizeof(line))) {
+                        handle_command(e, line);
+                    }
+                    if (e->p != eof_pipe) { pipe_changed = 1; break; }
+                    if (e->player) player_poll(e->player);
+                    if (fr < 0) {
+                        char err[160];
+                        snprintf(err, sizeof(err), "{\"type\":\"error\",\"message\":\"flush %d\"}", fr);
+                        ev_enqueue(e, err);
+                        code = fr;
+                        flush_failed = 1;
+                        break;
+                    }
+                    if (fr == 0) break; /* 输入残留 + 尾音全部排空，编码器已 flush */
+                }
             }
+            if (QA_LOAD_ACQ(&e->stop_requested)) break;
+            if (pipe_changed) continue; /* seek/切歌重建：回到解码循环续播新段 */
+            if (flush_failed) break;
             ev_enqueue(e, "{\"type\":\"done\"}");
             if (e->wav) wav_finalize(e);
             if (e->player && e->player_stream_mode) {
-                AudioPipeline *eof_pipe = e->p;
                 player_stream_end(e->player);
                 /* 排空期间持续响应命令：seek（重建出新管线）→ 回到解码循环续播 */
                 for (;;) {
@@ -2874,6 +3136,13 @@ static ArchoeraMediaEngine *mediaengine_create_impl(const char *source,
     e->lf_bass_gain = 0.0f;
     e->lf_bass_freq = 100.0f;
     e->channel_merge_enabled = 0;
+    e->reverb_enabled = 0;
+    e->reverb_quality = REVERB_QUALITY_BALANCED;
+    snprintf(e->reverb_preset, sizeof(e->reverb_preset), "hall");
+    e->reverb_wet = 0.25f;
+    e->reverb_predelay_ms = 20.0f;
+    e->reverb_ir_path = NULL;
+    e->reverb_ir = NULL;
 
     e->store = store; /* 非空 = store 内存源会话；生命周期归调用方，destroy 不释放 */
     e->source = source ? strdup(source) : NULL;
@@ -2911,6 +3180,7 @@ static ArchoeraMediaEngine *mediaengine_create_impl(const char *source,
     pthread_mutex_init(&e->stage_lock, NULL);
     pthread_mutex_init(&e->spec_ring_lock, NULL);
     pthread_mutex_init(&e->pcm_reader_lock, NULL);
+    pthread_mutex_init(&e->reverb_lock, NULL);
     pthread_cond_init(&e->cmd_cond, NULL);
     pthread_cond_init(&e->ev_cond, NULL);
     pthread_cond_init(&e->ev_drain_cond, NULL);
@@ -2948,6 +3218,8 @@ static ArchoeraMediaEngine *mediaengine_create_impl(const char *source,
        create 立即返回，不占用 Dart isolate 线程（避免 VM 中断信号打断
        阻塞系统调用；详见 engine_thread 注释）。错误经 error 事件上报。 */
     if (pthread_create(&e->thread, NULL, engine_thread, e) != 0) {
+        if (e->reverb_ir) { reverb_ir_release(e->reverb_ir); e->reverb_ir = NULL; }
+        free(e->reverb_ir_path);
         free(e->source);
         free(e->headers);
         free(e->player_file);
@@ -2958,6 +3230,7 @@ static ArchoeraMediaEngine *mediaengine_create_impl(const char *source,
         pthread_mutex_destroy(&e->ev_mutex);
         pthread_mutex_destroy(&e->cmd_mutex);
         pthread_mutex_destroy(&e->mem_lock);
+        pthread_mutex_destroy(&e->reverb_lock);
         pthread_mutex_destroy(&e->stage_lock);
         pthread_mutex_destroy(&e->spec_ring_lock);
         pthread_mutex_destroy(&e->pcm_reader_lock);
@@ -3214,6 +3487,11 @@ void archoera_mediaengine_destroy(ArchoeraMediaEngine *e)
 
     mem_free(e); /* 内存播放模式的块列表（自持 mem_lock） */
 
+    if (e->reverb_ir) {
+        reverb_ir_release(e->reverb_ir);
+        e->reverb_ir = NULL;
+    }
+    free(e->reverb_ir_path);
     free(e->source);
     free(e->headers);
     free(e->player_file);
@@ -3227,6 +3505,7 @@ void archoera_mediaengine_destroy(ArchoeraMediaEngine *e)
     pthread_mutex_destroy(&e->stage_lock);
     pthread_mutex_destroy(&e->spec_ring_lock);
     pthread_mutex_destroy(&e->pcm_reader_lock);
+    pthread_mutex_destroy(&e->reverb_lock);
     pthread_cond_destroy(&e->cmd_cond);
     pthread_cond_destroy(&e->ev_cond);
     pthread_cond_destroy(&e->ev_drain_cond);

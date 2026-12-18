@@ -6813,4 +6813,95 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get elevationGateContinue => 'Risiko verstanden – trotzdem fortfahren';
+
+  @override
+  String get settingsSectionReverb => 'Faltungs-Nachhall';
+
+  @override
+  String get settingsSectionReverbDesc =>
+      'Partitionierter Faltungs-Nachhall mit Impulsantworten; höherer Nassanteil oder lange IRs erhöhen CPU- und Speicherlast.';
+
+  @override
+  String get settingsReverbEnabled => 'Faltungs-Nachhall aktivieren';
+
+  @override
+  String get settingsReverbPreset => 'Impulsantwort-Voreinstellung';
+
+  @override
+  String get settingsReverbPresetRoom => 'Raum';
+
+  @override
+  String get settingsReverbPresetHall => 'Halle';
+
+  @override
+  String get settingsReverbPresetPlate => 'Platte';
+
+  @override
+  String get settingsReverbPresetCustom => 'Importierte IR';
+
+  @override
+  String get settingsReverbWet => 'Nassanteil';
+
+  @override
+  String get settingsReverbPredelay => 'Vorverzögerung';
+
+  @override
+  String get settingsReverbImport => 'Benutzer-Impulsantwort';
+
+  @override
+  String get settingsReverbImportHint =>
+      'Keine eigene IR (integrierte Voreinstellung)';
+
+  @override
+  String get settingsReverbImportButton => 'IR importieren';
+
+  @override
+  String get settingsReverbWarning =>
+      'Hoher Nassanteil erhöht die CPU-Last und kann die Ausgabe lauter machen; der Limiter schützt weiterhin vor Übersteuerung.';
+
+  @override
+  String get settingsReverbReset => 'Nachhall zurücksetzen';
+
+  @override
+  String get settingsReverbQuality => 'Qualitätsmodus';
+
+  @override
+  String get settingsReverbQualityDesc =>
+      'Sparmodus senkt die CPU-Last; Ausgewogen ist Standard; Niedrige Latenz nutzt kurze Anfangspartitionen (~3 ms).';
+
+  @override
+  String get settingsReverbQualityEco => 'Sparsam';
+
+  @override
+  String get settingsReverbQualityBalanced => 'Ausgewogen';
+
+  @override
+  String get settingsReverbQualityLowLatency => 'Niedrige Latenz';
+
+  @override
+  String get settingsReverbPresetBooth => 'Gesangskabine';
+
+  @override
+  String get settingsReverbPresetStudio => 'Studio';
+
+  @override
+  String get settingsReverbPresetChamber => 'Kammermusiksaal';
+
+  @override
+  String get settingsReverbPresetClub => 'Club';
+
+  @override
+  String get settingsReverbPresetStage => 'Bühne';
+
+  @override
+  String get settingsReverbPresetCathedral => 'Kathedrale';
+
+  @override
+  String get settingsReverbPresetCave => 'Höhle';
+
+  @override
+  String get settingsReverbPresetPlateBright => 'Helle Platte';
+
+  @override
+  String get settingsReverbPresetArena => 'Arena';
 }

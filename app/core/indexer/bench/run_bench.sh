@@ -58,7 +58,7 @@ WITH_LRC_FLAG=()
 if [ -n "${WITH_LRC:-}" ]; then WITH_LRC_FLAG=(--with-lrc); fi
 
 command -v python3 >/dev/null 2>&1 || { echo "需要 python3（仅标准库）" >&2; exit 1; }
-command -v dotnet  >/dev/null 2>&1 || { echo "需要 .NET 10 SDK（dotnet）" >&2; exit 1; }
+command -v dotnet  >/dev/null 2>&1 || { echo "需要 .NET 11 SDK（dotnet）" >&2; exit 1; }
 
 exec python3 run_bench.py \
   --tracks "$TRACKS" --seed "$SEED" \

@@ -12,7 +12,7 @@ MPL-1.1 / 公有领域）。
 
 ## 随包内嵌的运行库
 
-### FFmpeg 9.0.2（libavformat / libavcodec / libavutil / libswresample）
+### FFmpeg 9.1（libavformat / libavcodec / libavutil / libswresample）
 
 - **许可**：Linux/macOS **LGPL-3.0-or-later**、Windows **LGPL-2.1-or-later**（均为**纯 LGPL
   · 仅音频构建**：`--disable-gpl --disable-nonfree --disable-autodetect --disable-everything`
@@ -21,7 +21,7 @@ MPL-1.1 / 公有领域）。
   依赖）而带 `--enable-version3`，故升为 LGPL-3.0-or-later；Windows 用系统原生 Schannel，不带
   `version3`，维持 LGPL-2.1-or-later。两者均无 GPL，AGPL-3.0 聚合分发兼容。
 - **链接方式**：动态链接（未静态合并）。
-- **源码**：https://ffmpeg.org/releases/ffmpeg-9.0.2.tar.xz
+- **源码**：https://ffmpeg.org/releases/ffmpeg-9.1.tar.xz
   （构建脚本与确切配置见 `app/core/build-ffmpeg-minimal.sh`）。
 - **许可文本**：同目录 `COPYING.LGPLv3`、`COPYING.LGPLv2.1`、`LICENSE.md`。
 - **替换权**：依 LGPL，你可获得对应源码，并以修改后的 FFmpeg 动态库替换本程序
@@ -58,11 +58,13 @@ MPL-1.1 / 公有领域）。
 | 模块 | 组件 | 许可 | 说明 |
 |---|---|---|---|
 | scanner（C#） | `TagLibSharp` 2.3.0 | **LGPL-2.1** | 音频元数据读写；.NET 程序集引用，替换/重链说明见模块文档 |
-| scanner（C#） | `Microsoft.Data.Sqlite` 10.0.12 | MIT | SQLite 的 ADO.NET 提供程序 |
-| scanner（C#） | `SQLitePCLRaw.lib.e_sqlite3` 3.53.3 | **Apache-2.0** | 原生 SQLite（SQLite 本体与 FTS5 为**公有领域**），随 FFI 分发 |
+| scanner（C#） | `Microsoft.Data.Sqlite` 11.0.1 | MIT | SQLite 的 ADO.NET 提供程序 |
+| scanner（C#） | `SQLitePCLRaw` 3.0.5 | **Apache-2.0** | SQLite 托管绑定；原生库随 FFI 分发 |
+| scanner（C#） | `SQLite` 3.53.4 | **Public Domain** | 原生 SQLite（SQLite 本体与 FTS5 为**公有领域**），随 FFI 分发 |
 | indexer（C#） | `ToolGood.Words` 3.1.0.3 | **Apache-2.0** | 汉字转拼音（词级多音字）、繁简 / 全角互换 |
-| indexer（C#） | `Microsoft.Data.Sqlite` 10.0.12 | MIT | SQLite 的 ADO.NET 提供程序 |
-| indexer（C#） | `SQLitePCLRaw.lib.e_sqlite3` 3.53.3 | **Apache-2.0** | 原生 SQLite（含 FTS5，公有领域），随 FFI 分发 |
+| indexer（C#） | `Microsoft.Data.Sqlite` 11.0.1 | MIT | SQLite 的 ADO.NET 提供程序 |
+| indexer（C#） | `SQLitePCLRaw` 3.0.5 | **Apache-2.0** | SQLite 托管绑定；原生库随 FFI 分发 |
+| indexer（C#） | `SQLite` 3.53.4 | **Public Domain** | 原生 SQLite（含 FTS5，公有领域），随 FFI 分发 |
 | scraper（C++） | Rust 后端（加密：`aes` / `md-5` / `sha1` / `num-bigint` / `getrandom`；HTTP：`reqwest` / `rustls` / `aws-lc-rs` 等） | MIT OR Apache-2.0（TLS 部分含 ISC） | 替代系统 OpenSSL 与 libcurl；staticlib **静态合并**进 `libarchoera_scraper`，逐项见 `app/core/scraper-crypto/THIRD-PARTY-LICENSES.md` |
 
 > 本地曲库搜索索引器另内嵌一组离线查询表：

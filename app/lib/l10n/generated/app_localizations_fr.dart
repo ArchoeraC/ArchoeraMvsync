@@ -6846,4 +6846,95 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get elevationGateContinue => 'Je comprends le risque — continuer';
+
+  @override
+  String get settingsSectionReverb => 'Réverbération à convolution';
+
+  @override
+  String get settingsSectionReverbDesc =>
+      'Réverbération à convolution partitionnée avec réponses impulsionnelles ; un mix humide élevé ou des IR longues consomment plus de CPU et de mémoire.';
+
+  @override
+  String get settingsReverbEnabled => 'Activer la réverbération à convolution';
+
+  @override
+  String get settingsReverbPreset => 'Préréglage de réponse impulsionnelle';
+
+  @override
+  String get settingsReverbPresetRoom => 'Pièce';
+
+  @override
+  String get settingsReverbPresetHall => 'Hall';
+
+  @override
+  String get settingsReverbPresetPlate => 'Plaque';
+
+  @override
+  String get settingsReverbPresetCustom => 'IR importée';
+
+  @override
+  String get settingsReverbWet => 'Mix humide';
+
+  @override
+  String get settingsReverbPredelay => 'Pré-délai';
+
+  @override
+  String get settingsReverbImport => 'Réponse impulsionnelle utilisateur';
+
+  @override
+  String get settingsReverbImportHint =>
+      'Aucune IR personnalisée (préréglage intégré)';
+
+  @override
+  String get settingsReverbImportButton => 'Importer une IR';
+
+  @override
+  String get settingsReverbWarning =>
+      'Un mix humide élevé augmente la charge CPU et peut rendre la sortie plus forte ; le limiteur protège toujours contre l’écrêtage.';
+
+  @override
+  String get settingsReverbReset => 'Réinitialiser la réverbération';
+
+  @override
+  String get settingsReverbQuality => 'Mode de qualité';
+
+  @override
+  String get settingsReverbQualityDesc =>
+      'Éco réduit l’usage CPU ; Équilibré est le mode par défaut ; Faible latence utilise des partitions courtes en tête (~3 ms).';
+
+  @override
+  String get settingsReverbQualityEco => 'Éco';
+
+  @override
+  String get settingsReverbQualityBalanced => 'Équilibré';
+
+  @override
+  String get settingsReverbQualityLowLatency => 'Faible latence';
+
+  @override
+  String get settingsReverbPresetBooth => 'Cabine';
+
+  @override
+  String get settingsReverbPresetStudio => 'Studio';
+
+  @override
+  String get settingsReverbPresetChamber => 'Chambre';
+
+  @override
+  String get settingsReverbPresetClub => 'Club';
+
+  @override
+  String get settingsReverbPresetStage => 'Scène';
+
+  @override
+  String get settingsReverbPresetCathedral => 'Cathédrale';
+
+  @override
+  String get settingsReverbPresetCave => 'Grotte';
+
+  @override
+  String get settingsReverbPresetPlateBright => 'Plaque claire';
+
+  @override
+  String get settingsReverbPresetArena => 'Aréna';
 }

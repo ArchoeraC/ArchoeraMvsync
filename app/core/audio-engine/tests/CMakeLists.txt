@@ -702,6 +702,26 @@ add_test(NAME test_chorus_mix COMMAND test_chorus_mix)
 set_tests_properties(test_chorus_mix PROPERTIES
     PASS_REGULAR_EXPRESSION "ALL PASS")
 
+# 卷积混响（docs/audio-convolution-reverb.md §12.1）：C 封装/IR 预设与缓存/
+# 导入预处理/管线尾音 flush 与进度钳制（无内核时验证降级旁通）。
+add_executable(test_reverb test_reverb.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/tempo.c
+)
+target_link_libraries(test_reverb PRIVATE audio_engine_static)
+if(TARGET Threads::Threads)
+    target_link_libraries(test_reverb PRIVATE Threads::Threads)
+endif()
+if(UNIX)
+    target_link_libraries(test_reverb PRIVATE m)
+endif()
+target_include_directories(test_reverb PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/../include
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src
+)
+add_test(NAME test_reverb COMMAND test_reverb)
+set_tests_properties(test_reverb PROPERTIES
+    PASS_REGULAR_EXPRESSION "ALL PASS")
+
 # N4 流式 Reader 缓冲预算（zk_stream_*）：默认/夹取/超预算拒绝/记账归零
 add_executable(test_stream_budget test_stream_budget.c)
 target_link_libraries(test_stream_budget PRIVATE audio_engine_static)

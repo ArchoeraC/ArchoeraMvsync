@@ -37,7 +37,7 @@ runs:
 
     - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
       with:
-        dotnet-version: '10.0.x'
+        dotnet-version: '11.0.x'
 
     - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
       with:
@@ -77,7 +77,7 @@ runs:
         path: ~/.local/ffmpeg-minimal
         # tls 段：自包含 mbedTLS 引入后旧缓存（无 .mbedtls-tls 标记）必须失效重建，
         # 否则命中旧前缀会导致每次运行都原地重编 FFmpeg。
-        key: ffmpeg-minimal-9.0.2-tls-${{ runner.os }}-${{ runner.arch }}-${{ inputs.cache_key_suffix }}
+        key: ffmpeg-minimal-9.1-tls-${{ runner.os }}-${{ runner.arch }}-${{ inputs.cache_key_suffix }}
 
     - name: Build minimal FFmpeg
       if: steps.ffmpeg-cache.outputs.cache-hit != 'true'
