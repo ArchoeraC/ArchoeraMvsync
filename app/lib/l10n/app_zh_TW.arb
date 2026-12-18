@@ -1992,5 +1992,19 @@
   "settingsReverbImportHint": "未匯入（使用內建預設）",
   "settingsReverbImportButton": "匯入 IR",
   "settingsReverbWarning": "高濕聲比例會增加 CPU 佔用並可能提高輸出音量；限幅器仍會防止削波。",
-  "settingsReverbReset": "重設殘響"
+  "settingsReverbReset": "重設殘響",
+  "settingsReverbQuality": "品質檔位",
+  "settingsReverbQualityDesc": "省電檔降低 CPU 佔用；均衡檔為預設；低延遲檔採用非均勻短首分區，延遲約 3 ms。",
+  "settingsReverbQualityEco": "省電",
+  "settingsReverbQualityBalanced": "均衡",
+  "settingsReverbQualityLowLatency": "低延遲",
+  "settingsReverbPresetBooth": "隔音間",
+  "settingsReverbPresetStudio": "錄音室",
+  "settingsReverbPresetChamber": "室內樂廳",
+  "settingsReverbPresetClub": "俱樂部",
+  "settingsReverbPresetStage": "舞台",
+  "settingsReverbPresetCathedral": "教堂",
+  "settingsReverbPresetCave": "洞穴",
+  "settingsReverbPresetPlateBright": "亮板",
+  "settingsReverbPresetArena": "體育館"
 }

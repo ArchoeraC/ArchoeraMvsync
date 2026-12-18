@@ -6861,4 +6861,47 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get settingsReverbReset => 'Nachhall zurücksetzen';
+
+  @override
+  String get settingsReverbQuality => 'Qualitätsmodus';
+
+  @override
+  String get settingsReverbQualityDesc =>
+      'Sparmodus senkt die CPU-Last; Ausgewogen ist Standard; Niedrige Latenz nutzt kurze Anfangspartitionen (~3 ms).';
+
+  @override
+  String get settingsReverbQualityEco => 'Sparsam';
+
+  @override
+  String get settingsReverbQualityBalanced => 'Ausgewogen';
+
+  @override
+  String get settingsReverbQualityLowLatency => 'Niedrige Latenz';
+
+  @override
+  String get settingsReverbPresetBooth => 'Gesangskabine';
+
+  @override
+  String get settingsReverbPresetStudio => 'Studio';
+
+  @override
+  String get settingsReverbPresetChamber => 'Kammermusiksaal';
+
+  @override
+  String get settingsReverbPresetClub => 'Club';
+
+  @override
+  String get settingsReverbPresetStage => 'Bühne';
+
+  @override
+  String get settingsReverbPresetCathedral => 'Kathedrale';
+
+  @override
+  String get settingsReverbPresetCave => 'Höhle';
+
+  @override
+  String get settingsReverbPresetPlateBright => 'Helle Platte';
+
+  @override
+  String get settingsReverbPresetArena => 'Arena';
 }

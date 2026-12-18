@@ -1992,5 +1992,19 @@
   "settingsReverbImportHint": "Aucune IR personnalisée (préréglage intégré)",
   "settingsReverbImportButton": "Importer une IR",
   "settingsReverbWarning": "Un mix humide élevé augmente la charge CPU et peut rendre la sortie plus forte ; le limiteur protège toujours contre l’écrêtage.",
-  "settingsReverbReset": "Réinitialiser la réverbération"
+  "settingsReverbReset": "Réinitialiser la réverbération",
+  "settingsReverbQuality": "Mode de qualité",
+  "settingsReverbQualityDesc": "Éco réduit l’usage CPU ; Équilibré est le mode par défaut ; Faible latence utilise des partitions courtes en tête (~3 ms).",
+  "settingsReverbQualityEco": "Éco",
+  "settingsReverbQualityBalanced": "Équilibré",
+  "settingsReverbQualityLowLatency": "Faible latence",
+  "settingsReverbPresetBooth": "Cabine",
+  "settingsReverbPresetStudio": "Studio",
+  "settingsReverbPresetChamber": "Chambre",
+  "settingsReverbPresetClub": "Club",
+  "settingsReverbPresetStage": "Scène",
+  "settingsReverbPresetCathedral": "Cathédrale",
+  "settingsReverbPresetCave": "Grotte",
+  "settingsReverbPresetPlateBright": "Plaque claire",
+  "settingsReverbPresetArena": "Aréna"
 }

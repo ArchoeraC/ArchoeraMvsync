@@ -283,6 +283,7 @@ typedef struct ArchoeraMediaEngine {
     /* 卷积混响运行时状态缓存（set_reverb；apply_engine_effects 复放）。
        IR 句柄与预设/导入路径绑定，seek/切歌重建管线时复用（缓存命中免 FFT）。 */
     int     reverb_enabled;
+    int     reverb_quality;     /* REVERB_QUALITY_*（eco/balanced/low_latency） */
     char    reverb_preset[32];
     float   reverb_wet;
     float   reverb_predelay_ms;
@@ -1264,12 +1265,14 @@ static void stage_emit_ready_event(ArchoeraMediaEngine *e)
 static int mediaengine_reverb_ensure_ir_locked(ArchoeraMediaEngine *e, AudioPipeline *p)
 {
     if (!e || !p || !pipeline_reverb_available(p)) return 0;
+    if (pipeline_set_reverb_quality(p, e->reverb_quality) != 0) return -1;
     int sr = pipeline_get_output_sample_rate(p);
     int ch = pipeline_get_output_channels(p);
     if (sr <= 0 || ch <= 0) return -1;
     if (e->reverb_ir &&
         (reverb_ir_sample_rate(e->reverb_ir) != sr ||
-         reverb_ir_channels(e->reverb_ir) != ch)) {
+         reverb_ir_channels(e->reverb_ir) != ch ||
+         reverb_ir_quality(e->reverb_ir) != e->reverb_quality)) {
         reverb_ir_release(e->reverb_ir);
         e->reverb_ir = NULL;
     }
@@ -1277,7 +1280,8 @@ static int mediaengine_reverb_ensure_ir_locked(ArchoeraMediaEngine *e, AudioPipe
         ReverbIr *ir = NULL;
         char err[256] = {0};
         if (e->reverb_ir_path && e->reverb_ir_path[0]) {
-            ir = reverb_ir_import_file(e->reverb_ir_path, sr, ch, err, sizeof(err));
+            ir = reverb_ir_import_file_ex(e->reverb_ir_path, sr, ch,
+                                          e->reverb_quality, err, sizeof(err));
             if (!ir) {
                 ERA_LOGW(NULL, "[mediaengine] 重载用户 IR 失败（%s），回退内置预设\n",
                          err[0] ? err : "unknown");
@@ -1286,7 +1290,7 @@ static int mediaengine_reverb_ensure_ir_locked(ArchoeraMediaEngine *e, AudioPipe
         if (!ir) {
             const char *pid = reverb_is_builtin_preset(e->reverb_preset)
                                 ? e->reverb_preset : "hall";
-            ir = reverb_ir_get_preset(pid, sr, ch);
+            ir = reverb_ir_get_preset_ex(pid, sr, ch, e->reverb_quality);
         }
         if (!ir) return -1;
         e->reverb_ir = ir;
@@ -2130,6 +2134,25 @@ static void handle_command(ArchoeraMediaEngine *e, const char *line)
             e->reverb_predelay_ms = (float)pd;
         }
 
+        /* 质量档位：eco / balanced / low_latency（缺省保持原值，非法值报错） */
+        char quality_str[24] = {0};
+        bool have_quality = (json_get_string(line, "quality", quality_str,
+                                             sizeof(quality_str)) >= 0 &&
+                             quality_str[0]);
+        int new_quality = e->reverb_quality;
+        bool quality_valid = true;
+        if (have_quality) {
+            if (strcmp(quality_str, "eco") == 0) {
+                new_quality = REVERB_QUALITY_ECO;
+            } else if (strcmp(quality_str, "balanced") == 0) {
+                new_quality = REVERB_QUALITY_BALANCED;
+            } else if (strcmp(quality_str, "low_latency") == 0) {
+                new_quality = REVERB_QUALITY_LOW_LATENCY;
+            } else {
+                quality_valid = false;
+            }
+        }
+
         char preset[64] = {0};
         bool have_preset = (json_get_string(line, "preset", preset,
                                             sizeof(preset)) >= 0 && preset[0]);
@@ -2139,9 +2162,23 @@ static void handle_command(ArchoeraMediaEngine *e, const char *line)
         int ok = 1;
         char err[256] = {0};
         int ir_changed = 0;
+        if (!quality_valid) {
+            ok = 0;
+            snprintf(err, sizeof(err), "未知混响质量档位");
+        }
         pthread_mutex_lock(&e->reverb_lock);
+        int quality_changed = quality_valid && new_quality != e->reverb_quality;
+        if (quality_valid) e->reverb_quality = new_quality;
+        if (quality_changed) {
+            /* 分区频谱按档位编译：旧 IR 丢弃，下一步按新档位重建 */
+            if (e->reverb_ir) {
+                reverb_ir_release(e->reverb_ir);
+                e->reverb_ir = NULL;
+            }
+            ir_changed = 1;
+        }
 
-        if (have_path && path[0]) {
+        if (ok && have_path && path[0]) {
             int sr = e->p ? pipeline_get_output_sample_rate(e->p)
                           : e->cfg.output_sample_rate;
             int ch = e->p ? pipeline_get_output_channels(e->p)
@@ -2149,14 +2186,16 @@ static void handle_command(ArchoeraMediaEngine *e, const char *line)
             bool same_cached = e->reverb_ir && e->reverb_ir_path &&
                                strcmp(e->reverb_ir_path, path) == 0 &&
                                reverb_ir_sample_rate(e->reverb_ir) == sr &&
-                               reverb_ir_channels(e->reverb_ir) == ch;
+                               reverb_ir_channels(e->reverb_ir) == ch &&
+                               reverb_ir_quality(e->reverb_ir) == e->reverb_quality;
             if (same_cached) {
-                /* 同一路径/输出格式：复用已编译 IR（滑杆改湿比等不重复解码） */
+                /* 同一路径/输出格式/档位：复用已编译 IR（滑杆改湿比等不重复解码） */
                 snprintf(e->reverb_preset, sizeof(e->reverb_preset), "custom");
             } else {
                 ReverbIr *ir = NULL;
                 if (sr > 0 && ch > 0 && e->p) {
-                    ir = reverb_ir_import_file(path, sr, ch, err, sizeof(err));
+                    ir = reverb_ir_import_file_ex(path, sr, ch, e->reverb_quality,
+                                                  err, sizeof(err));
                 } else if (sr <= 0 || ch <= 0) {
                     snprintf(err, sizeof(err), "管线输出格式未知");
                 } else {
@@ -2178,16 +2217,17 @@ static void handle_command(ArchoeraMediaEngine *e, const char *line)
                     if (err[0] == 0) snprintf(err, sizeof(err), "IR 导入失败");
                 }
             }
-        } else if (have_path && path[0] == 0) {
+        } else if (ok && have_path && path[0] == 0) {
             /* 空路径 = 清空用户 IR，回退 preset */
             if (e->reverb_ir_path) { free(e->reverb_ir_path); e->reverb_ir_path = NULL; }
             if (e->reverb_ir) { reverb_ir_release(e->reverb_ir); e->reverb_ir = NULL; }
             ir_changed = 1;
         }
-        if (have_preset) {
+        if (have_preset && ok) {
             if (reverb_is_builtin_preset(preset)) {
                 bool unchanged = strcmp(e->reverb_preset, preset) == 0 &&
-                                 e->reverb_ir && !e->reverb_ir_path;
+                                 e->reverb_ir && !e->reverb_ir_path &&
+                                 reverb_ir_quality(e->reverb_ir) == e->reverb_quality;
                 if (!unchanged) {
                     snprintf(e->reverb_preset, sizeof(e->reverb_preset), "%s", preset);
                     if (e->reverb_ir_path) { free(e->reverb_ir_path); e->reverb_ir_path = NULL; }
@@ -2216,7 +2256,7 @@ static void handle_command(ArchoeraMediaEngine *e, const char *line)
             pipeline_set_reverb_enabled(e->p, e->reverb_enabled != 0);
         }
         pthread_mutex_unlock(&e->reverb_lock);
-        if (ir_changed || have_path || have_preset || !ok) {
+        if (ir_changed || have_path || have_preset || have_quality || !ok) {
             char esc_err[512];
             json_escape_str(err, esc_err, sizeof(esc_err));
             char buf[768];
@@ -3097,6 +3137,7 @@ static ArchoeraMediaEngine *mediaengine_create_impl(const char *source,
     e->lf_bass_freq = 100.0f;
     e->channel_merge_enabled = 0;
     e->reverb_enabled = 0;
+    e->reverb_quality = REVERB_QUALITY_BALANCED;
     snprintf(e->reverb_preset, sizeof(e->reverb_preset), "hall");
     e->reverb_wet = 0.25f;
     e->reverb_predelay_ms = 20.0f;

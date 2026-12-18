@@ -61,6 +61,31 @@ extension _AudioEffectsWidgets on _AudioEffectsSectionState {
                 : null,
           ),
         ),
+        SettingTile(
+          icon: EtaIcons.columnsOutline,
+          title: l10n.settingsReverbQuality,
+          subtitle: l10n.settingsReverbQualityDesc,
+          enabled: prefs.reverbEnabled,
+          trailing: DropdownButton<String>(
+            value: prefs.reverbQuality,
+            underline: const SizedBox.shrink(),
+            isDense: true,
+            items: [
+              for (final id in reverbQualityIds)
+                DropdownMenuItem(
+                  value: id,
+                  child: Text(_reverbQualityLabel(l10n, id)),
+                ),
+            ],
+            onChanged: prefs.reverbEnabled
+                ? (v) {
+                    if (v == null) return;
+                    notifier.setReverb(quality: v);
+                    _apply();
+                  }
+                : null,
+          ),
+        ),
         _bandTile(
           l10n,
           enabled: prefs.reverbEnabled,
@@ -150,6 +175,7 @@ extension _AudioEffectsWidgets on _AudioEffectsSectionState {
                 preset: 'hall',
                 wet: reverbWetDefault,
                 predelayMs: reverbPredelayDefaultMs,
+                quality: reverbQualityDefault,
                 irPath: '',
               );
               _apply();

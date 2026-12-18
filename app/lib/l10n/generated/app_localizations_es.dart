@@ -6888,4 +6888,47 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get settingsReverbReset => 'Restablecer reverberación';
+
+  @override
+  String get settingsReverbQuality => 'Modo de calidad';
+
+  @override
+  String get settingsReverbQualityDesc =>
+      'Eco reduce el uso de CPU; Equilibrado es el predeterminado; Baja latencia usa particiones iniciales cortas (~3 ms).';
+
+  @override
+  String get settingsReverbQualityEco => 'Eco';
+
+  @override
+  String get settingsReverbQualityBalanced => 'Equilibrado';
+
+  @override
+  String get settingsReverbQualityLowLatency => 'Baja latencia';
+
+  @override
+  String get settingsReverbPresetBooth => 'Cabina';
+
+  @override
+  String get settingsReverbPresetStudio => 'Estudio';
+
+  @override
+  String get settingsReverbPresetChamber => 'Cámara';
+
+  @override
+  String get settingsReverbPresetClub => 'Club';
+
+  @override
+  String get settingsReverbPresetStage => 'Escenario';
+
+  @override
+  String get settingsReverbPresetCathedral => 'Catedral';
+
+  @override
+  String get settingsReverbPresetCave => 'Cueva';
+
+  @override
+  String get settingsReverbPresetPlateBright => 'Placa brillante';
+
+  @override
+  String get settingsReverbPresetArena => 'Arena';
 }

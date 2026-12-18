@@ -1992,5 +1992,19 @@
   "settingsReverbImportHint": "Sin IR personalizada (usando preajuste integrado)",
   "settingsReverbImportButton": "Importar IR",
   "settingsReverbWarning": "Una mezcla húmeda alta aumenta el uso de CPU y puede subir el volumen de salida; el limitador sigue protegiendo contra recortes.",
-  "settingsReverbReset": "Restablecer reverberación"
+  "settingsReverbReset": "Restablecer reverberación",
+  "settingsReverbQuality": "Modo de calidad",
+  "settingsReverbQualityDesc": "Eco reduce el uso de CPU; Equilibrado es el predeterminado; Baja latencia usa particiones iniciales cortas (~3 ms).",
+  "settingsReverbQualityEco": "Eco",
+  "settingsReverbQualityBalanced": "Equilibrado",
+  "settingsReverbQualityLowLatency": "Baja latencia",
+  "settingsReverbPresetBooth": "Cabina",
+  "settingsReverbPresetStudio": "Estudio",
+  "settingsReverbPresetChamber": "Cámara",
+  "settingsReverbPresetClub": "Club",
+  "settingsReverbPresetStage": "Escenario",
+  "settingsReverbPresetCathedral": "Catedral",
+  "settingsReverbPresetCave": "Cueva",
+  "settingsReverbPresetPlateBright": "Placa brillante",
+  "settingsReverbPresetArena": "Arena"
 }

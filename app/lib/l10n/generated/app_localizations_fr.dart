@@ -6894,4 +6894,47 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get settingsReverbReset => 'Réinitialiser la réverbération';
+
+  @override
+  String get settingsReverbQuality => 'Mode de qualité';
+
+  @override
+  String get settingsReverbQualityDesc =>
+      'Éco réduit l’usage CPU ; Équilibré est le mode par défaut ; Faible latence utilise des partitions courtes en tête (~3 ms).';
+
+  @override
+  String get settingsReverbQualityEco => 'Éco';
+
+  @override
+  String get settingsReverbQualityBalanced => 'Équilibré';
+
+  @override
+  String get settingsReverbQualityLowLatency => 'Faible latence';
+
+  @override
+  String get settingsReverbPresetBooth => 'Cabine';
+
+  @override
+  String get settingsReverbPresetStudio => 'Studio';
+
+  @override
+  String get settingsReverbPresetChamber => 'Chambre';
+
+  @override
+  String get settingsReverbPresetClub => 'Club';
+
+  @override
+  String get settingsReverbPresetStage => 'Scène';
+
+  @override
+  String get settingsReverbPresetCathedral => 'Cathédrale';
+
+  @override
+  String get settingsReverbPresetCave => 'Grotte';
+
+  @override
+  String get settingsReverbPresetPlateBright => 'Plaque claire';
+
+  @override
+  String get settingsReverbPresetArena => 'Aréna';
 }

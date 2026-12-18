@@ -1251,6 +1251,13 @@ void pipeline_set_reverb_predelay_ms(AudioPipeline *p, float ms)
     reverb_set_predelay_ms(p->reverb, ms);
 }
 
+int pipeline_set_reverb_quality(AudioPipeline *p, int quality)
+{
+    if (!p || !p->reverb) return -1;
+    p->in_reverb_tail = false;
+    return reverb_set_quality(p->reverb, quality);
+}
+
 int pipeline_set_reverb_ir(AudioPipeline *p, const ReverbIr *ir)
 {
     if (!p || !p->reverb) return -1;

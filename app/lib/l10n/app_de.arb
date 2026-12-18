@@ -1992,5 +1992,19 @@
   "settingsReverbImportHint": "Keine eigene IR (integrierte Voreinstellung)",
   "settingsReverbImportButton": "IR importieren",
   "settingsReverbWarning": "Hoher Nassanteil erhöht die CPU-Last und kann die Ausgabe lauter machen; der Limiter schützt weiterhin vor Übersteuerung.",
-  "settingsReverbReset": "Nachhall zurücksetzen"
+  "settingsReverbReset": "Nachhall zurücksetzen",
+  "settingsReverbQuality": "Qualitätsmodus",
+  "settingsReverbQualityDesc": "Sparmodus senkt die CPU-Last; Ausgewogen ist Standard; Niedrige Latenz nutzt kurze Anfangspartitionen (~3 ms).",
+  "settingsReverbQualityEco": "Sparsam",
+  "settingsReverbQualityBalanced": "Ausgewogen",
+  "settingsReverbQualityLowLatency": "Niedrige Latenz",
+  "settingsReverbPresetBooth": "Gesangskabine",
+  "settingsReverbPresetStudio": "Studio",
+  "settingsReverbPresetChamber": "Kammermusiksaal",
+  "settingsReverbPresetClub": "Club",
+  "settingsReverbPresetStage": "Bühne",
+  "settingsReverbPresetCathedral": "Kathedrale",
+  "settingsReverbPresetCave": "Höhle",
+  "settingsReverbPresetPlateBright": "Helle Platte",
+  "settingsReverbPresetArena": "Arena"
 }

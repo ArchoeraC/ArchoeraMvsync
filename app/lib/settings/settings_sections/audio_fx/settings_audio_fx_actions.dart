@@ -69,12 +69,28 @@ extension _AudioEffectsActions on _AudioEffectsSectionState {
     _ => l10n.settingsEqPresetCustom,
   };
 
-  /// 混响预设下拉标签（内置 room/hall/plate + 用户导入 custom）。
+  /// 混响预设下拉标签（12 个内置空间/板式 + 用户导入 custom）。
   String _reverbPresetLabel(AppLocalizations l10n, String id) => switch (id) {
+    'booth' => l10n.settingsReverbPresetBooth,
+    'studio' => l10n.settingsReverbPresetStudio,
     'room' => l10n.settingsReverbPresetRoom,
+    'chamber' => l10n.settingsReverbPresetChamber,
+    'club' => l10n.settingsReverbPresetClub,
+    'stage' => l10n.settingsReverbPresetStage,
+    'cathedral' => l10n.settingsReverbPresetCathedral,
+    'cave' => l10n.settingsReverbPresetCave,
     'plate' => l10n.settingsReverbPresetPlate,
+    'plate_bright' => l10n.settingsReverbPresetPlateBright,
+    'arena' => l10n.settingsReverbPresetArena,
     'custom' => l10n.settingsReverbPresetCustom,
     _ => l10n.settingsReverbPresetHall,
+  };
+
+  /// 混响质量档位下拉标签。
+  String _reverbQualityLabel(AppLocalizations l10n, String id) => switch (id) {
+    'eco' => l10n.settingsReverbQualityEco,
+    'low_latency' => l10n.settingsReverbQualityLowLatency,
+    _ => l10n.settingsReverbQualityBalanced,
   };
 
   /// 用户 IR 文件显示名（仅取文件名，兼容 / 与 \）。

@@ -324,7 +324,12 @@ void pipeline_set_reverb_wet(AudioPipeline *p, float wet);
 /** 预延迟 [0,500] ms。 */
 void pipeline_set_reverb_predelay_ms(AudioPipeline *p, float ms);
 
-/** 绑定预编译 IR（内部 retain）；采样率/声道不匹配返回 <0。 */
+/** 质量档位（运行时可选：0=eco 经济 / 1=balanced 均衡 / 2=low_latency 低延迟）。
+ *  切换档位会重建内核混响实例并丢弃当前 IR 绑定（调用方须重新绑定同档位 IR）；
+ *  非法值忽略。返回 0 成功、<0 不可用/失败。 */
+int pipeline_set_reverb_quality(AudioPipeline *p, int quality);
+
+/** 绑定预编译 IR（内部 retain）；采样率/声道/档位不匹配返回 <0。 */
 int pipeline_set_reverb_ir(AudioPipeline *p, const ReverbIr *ir);
 
 /** 尾音排空一步：向 pcm_out/编码器写入下一块纯湿声尾音，返回写入帧数

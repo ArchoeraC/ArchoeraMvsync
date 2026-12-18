@@ -156,12 +156,13 @@ mixin _AppPrefsPlaybackActions on Notifier<AppPrefs> {
     state.save();
   }
 
-  /// 设置卷积混响（开关 / 预设 / 湿比 / 预延迟 / 用户 IR 路径）。
+  /// 设置卷积混响（开关 / 预设 / 湿比 / 预延迟 / 质量档位 / 用户 IR 路径）。
   void setReverb({
     bool? enabled,
     String? preset,
     double? wet,
     double? predelayMs,
+    String? quality,
     String? irPath,
   }) {
     state = state.copyWithReverb(
@@ -169,6 +170,7 @@ mixin _AppPrefsPlaybackActions on Notifier<AppPrefs> {
       preset: preset,
       wet: wet,
       predelayMs: predelayMs,
+      quality: quality,
       irPath: irPath,
     );
     state.save();

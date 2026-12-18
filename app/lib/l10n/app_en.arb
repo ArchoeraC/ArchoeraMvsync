@@ -2004,5 +2004,19 @@
   "settingsReverbImportHint": "No custom IR (using built-in preset)",
   "settingsReverbImportButton": "Import IR",
   "settingsReverbWarning": "High wet mix increases CPU usage and may make the output louder; the limiter still protects against clipping.",
-  "settingsReverbReset": "Reset reverb"
+  "settingsReverbReset": "Reset reverb",
+  "settingsReverbQuality": "Quality mode",
+  "settingsReverbQualityDesc": "Eco saves CPU; Balanced is the default; Low latency uses short head partitions for ~3 ms delay.",
+  "settingsReverbQualityEco": "Eco",
+  "settingsReverbQualityBalanced": "Balanced",
+  "settingsReverbQualityLowLatency": "Low latency",
+  "settingsReverbPresetBooth": "Vocal booth",
+  "settingsReverbPresetStudio": "Studio",
+  "settingsReverbPresetChamber": "Chamber",
+  "settingsReverbPresetClub": "Club",
+  "settingsReverbPresetStage": "Stage",
+  "settingsReverbPresetCathedral": "Cathedral",
+  "settingsReverbPresetCave": "Cave",
+  "settingsReverbPresetPlateBright": "Bright plate",
+  "settingsReverbPresetArena": "Arena"
 }

@@ -124,6 +124,7 @@ void main() {
       expect(prefs.reverbPreset, 'hall');
       expect(prefs.reverbWet, reverbWetDefault);
       expect(prefs.reverbPredelayMs, reverbPredelayDefaultMs);
+      expect(prefs.reverbQuality, reverbQualityDefault);
       expect(prefs.reverbIrPath, isEmpty);
     });
 
@@ -133,11 +134,13 @@ void main() {
         preset: 'plate',
         wet: 0.8,
         predelayMs: 35,
+        quality: 'low_latency',
       );
       expect(prefs.reverbEnabled, isTrue);
       expect(prefs.reverbPreset, 'plate');
       expect(prefs.reverbWet, 0.8);
       expect(prefs.reverbPredelayMs, 35.0);
+      expect(prefs.reverbQuality, 'low_latency');
       expect(prefs.reverbIrPath, isEmpty);
 
       expect(
@@ -161,11 +164,23 @@ void main() {
           reverbWetKey: double.nan,
           reverbPredelayKey: double.infinity,
           reverbPresetKey: 'unknown',
+          reverbQualityKey: 'turbo',
         },
       );
       expect(bad.reverbWet, reverbWetDefault);
       expect(bad.reverbPredelayMs, reverbPredelayDefaultMs);
       expect(bad.reverbPreset, 'hall');
+      expect(bad.reverbQuality, reverbQualityDefault);
+
+      // 非法档位写入被忽略（保留当前值）
+      expect(
+        AppPrefs().copyWithReverb(quality: 'turbo').reverbQuality,
+        reverbQualityDefault,
+      );
+      expect(
+        AppPrefs().copyWithReverb(quality: 'eco').reverbQuality,
+        'eco',
+      );
     });
 
     test('内置预设清空用户 IR 路径；custom 保留/写入路径', () {

@@ -6483,6 +6483,49 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get settingsReverbReset => '重置混响';
+
+  @override
+  String get settingsReverbQuality => '质量档位';
+
+  @override
+  String get settingsReverbQualityDesc =>
+      '省电档降低 CPU 占用；均衡档为默认；低延迟档采用非均匀短首分区，延迟约 3 ms。';
+
+  @override
+  String get settingsReverbQualityEco => '省电';
+
+  @override
+  String get settingsReverbQualityBalanced => '均衡';
+
+  @override
+  String get settingsReverbQualityLowLatency => '低延迟';
+
+  @override
+  String get settingsReverbPresetBooth => '隔音间';
+
+  @override
+  String get settingsReverbPresetStudio => '录音棚';
+
+  @override
+  String get settingsReverbPresetChamber => '室内乐厅';
+
+  @override
+  String get settingsReverbPresetClub => '俱乐部';
+
+  @override
+  String get settingsReverbPresetStage => '舞台';
+
+  @override
+  String get settingsReverbPresetCathedral => '教堂';
+
+  @override
+  String get settingsReverbPresetCave => '洞穴';
+
+  @override
+  String get settingsReverbPresetPlateBright => '亮板';
+
+  @override
+  String get settingsReverbPresetArena => '体育馆';
 }
 
 /// The translations for Chinese, as used in China (`zh_CN`).
@@ -12963,6 +13006,49 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
 
   @override
   String get settingsReverbReset => '重置混响';
+
+  @override
+  String get settingsReverbQuality => '质量档位';
+
+  @override
+  String get settingsReverbQualityDesc =>
+      '省电档降低 CPU 占用；均衡档为默认；低延迟档采用非均匀短首分区，延迟约 3 ms。';
+
+  @override
+  String get settingsReverbQualityEco => '省电';
+
+  @override
+  String get settingsReverbQualityBalanced => '均衡';
+
+  @override
+  String get settingsReverbQualityLowLatency => '低延迟';
+
+  @override
+  String get settingsReverbPresetBooth => '隔音间';
+
+  @override
+  String get settingsReverbPresetStudio => '录音棚';
+
+  @override
+  String get settingsReverbPresetChamber => '室内乐厅';
+
+  @override
+  String get settingsReverbPresetClub => '俱乐部';
+
+  @override
+  String get settingsReverbPresetStage => '舞台';
+
+  @override
+  String get settingsReverbPresetCathedral => '教堂';
+
+  @override
+  String get settingsReverbPresetCave => '洞穴';
+
+  @override
+  String get settingsReverbPresetPlateBright => '亮板';
+
+  @override
+  String get settingsReverbPresetArena => '体育馆';
 }
 
 /// The translations for Chinese, as used in Taiwan (`zh_TW`).
@@ -19444,4 +19530,47 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get settingsReverbReset => '重設殘響';
+
+  @override
+  String get settingsReverbQuality => '品質檔位';
+
+  @override
+  String get settingsReverbQualityDesc =>
+      '省電檔降低 CPU 佔用；均衡檔為預設；低延遲檔採用非均勻短首分區，延遲約 3 ms。';
+
+  @override
+  String get settingsReverbQualityEco => '省電';
+
+  @override
+  String get settingsReverbQualityBalanced => '均衡';
+
+  @override
+  String get settingsReverbQualityLowLatency => '低延遲';
+
+  @override
+  String get settingsReverbPresetBooth => '隔音間';
+
+  @override
+  String get settingsReverbPresetStudio => '錄音室';
+
+  @override
+  String get settingsReverbPresetChamber => '室內樂廳';
+
+  @override
+  String get settingsReverbPresetClub => '俱樂部';
+
+  @override
+  String get settingsReverbPresetStage => '舞台';
+
+  @override
+  String get settingsReverbPresetCathedral => '教堂';
+
+  @override
+  String get settingsReverbPresetCave => '洞穴';
+
+  @override
+  String get settingsReverbPresetPlateBright => '亮板';
+
+  @override
+  String get settingsReverbPresetArena => '體育館';
 }

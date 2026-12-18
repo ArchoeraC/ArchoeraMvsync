@@ -6592,4 +6592,47 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get settingsReverbReset => '리버브 초기화';
+
+  @override
+  String get settingsReverbQuality => '품질 모드';
+
+  @override
+  String get settingsReverbQualityDesc =>
+      '에코는 CPU를 절약하고 밸런스는 기본이며, 저지연은 짧은 첫 파티션으로 약 3ms 지연을 사용합니다.';
+
+  @override
+  String get settingsReverbQualityEco => '에코';
+
+  @override
+  String get settingsReverbQualityBalanced => '밸런스';
+
+  @override
+  String get settingsReverbQualityLowLatency => '저지연';
+
+  @override
+  String get settingsReverbPresetBooth => '보컬 부스';
+
+  @override
+  String get settingsReverbPresetStudio => '스튜디오';
+
+  @override
+  String get settingsReverbPresetChamber => '체임버';
+
+  @override
+  String get settingsReverbPresetClub => '클럽';
+
+  @override
+  String get settingsReverbPresetStage => '무대';
+
+  @override
+  String get settingsReverbPresetCathedral => '성당';
+
+  @override
+  String get settingsReverbPresetCave => '동굴';
+
+  @override
+  String get settingsReverbPresetPlateBright => '브라이트 플레이트';
+
+  @override
+  String get settingsReverbPresetArena => '경기장';
 }

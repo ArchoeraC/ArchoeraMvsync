@@ -1992,5 +1992,19 @@
   "settingsReverbImportHint": "カスタム IR なし（内蔵プリセットを使用）",
   "settingsReverbImportButton": "IR をインポート",
   "settingsReverbWarning": "ウェットミックスが高いと CPU 負荷が増し、出力が大きくなることがあります。リミッターは引き続きクリッピングを防ぎます。",
-  "settingsReverbReset": "リバーブをリセット"
+  "settingsReverbReset": "リバーブをリセット",
+  "settingsReverbQuality": "品質モード",
+  "settingsReverbQualityDesc": "エコは CPU 負荷を抑え、バランスが既定、低遅延は不均等な先頭パーティションで約 3ms の遅延にします。",
+  "settingsReverbQualityEco": "エコ",
+  "settingsReverbQualityBalanced": "バランス",
+  "settingsReverbQualityLowLatency": "低遅延",
+  "settingsReverbPresetBooth": "ボーカルブース",
+  "settingsReverbPresetStudio": "スタジオ",
+  "settingsReverbPresetChamber": "チェンバー",
+  "settingsReverbPresetClub": "クラブ",
+  "settingsReverbPresetStage": "ステージ",
+  "settingsReverbPresetCathedral": "大聖堂",
+  "settingsReverbPresetCave": "洞窟",
+  "settingsReverbPresetPlateBright": "ブライトプレート",
+  "settingsReverbPresetArena": "アリーナ"
 }

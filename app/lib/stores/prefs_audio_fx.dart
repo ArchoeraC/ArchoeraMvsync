@@ -97,12 +97,45 @@ const reverbPresetKey = 'audio.reverb.preset';
 const reverbWetKey = 'audio.reverb.wet';
 const reverbPredelayKey = 'audio.reverb.predelay_ms';
 const reverbIrPathKey = 'audio.reverb.ir_path';
+const reverbQualityKey = 'audio.reverb.quality';
 
-/// 内置程序化 IR 预设（与引擎 `reverb.c` 的 preset id 一致）。
-const List<String> reverbBuiltinPresets = ['room', 'hall', 'plate'];
+/// 混响质量档位（运行时可选；与引擎 `set_reverb` 的 quality 字段一致）：
+/// eco=省电(1024 帧分区) / balanced=均衡(512 帧，默认) / low_latency=低延迟(非均匀分区)。
+const List<String> reverbQualityIds = ['eco', 'balanced', 'low_latency'];
+const String reverbQualityDefault = 'balanced';
+
+/// 内置程序化 IR 预设（与引擎 `reverb.c` 的 preset id 一致；12 种空间/板式）。
+const List<String> reverbBuiltinPresets = [
+  'booth',
+  'studio',
+  'room',
+  'chamber',
+  'club',
+  'stage',
+  'hall',
+  'cathedral',
+  'cave',
+  'plate',
+  'plate_bright',
+  'arena',
+];
 
 /// 全部预设 id（含用户导入 `custom`）。
-const List<String> reverbPresetIds = ['room', 'hall', 'plate', 'custom'];
+const List<String> reverbPresetIds = [
+  'booth',
+  'studio',
+  'room',
+  'chamber',
+  'club',
+  'stage',
+  'hall',
+  'cathedral',
+  'cave',
+  'plate',
+  'plate_bright',
+  'arena',
+  'custom',
+];
 
 const double reverbWetMin = 0;
 const double reverbWetMax = 1;
@@ -388,7 +421,15 @@ extension AudioFxPrefs on AppPrefs {
     reverbPredelayMaxMs,
   );
 
-  /// 设置混响（开关 / 预设 / 湿比 / 预延迟 / 用户 IR 路径）。
+  /// 质量档位（'eco'/'balanced'/'low_latency'；默认 'balanced'）。
+  String get reverbQuality {
+    final v = data[reverbQualityKey];
+    return (v is String && reverbQualityIds.contains(v))
+        ? v
+        : reverbQualityDefault;
+  }
+
+  /// 设置混响（开关 / 预设 / 湿比 / 预延迟 / 质量档位 / 用户 IR 路径）。
   ///
   /// 选择内置预设时自动清空用户 IR 路径；"custom" 保留已有导入路径。
   AppPrefs copyWithReverb({
@@ -396,6 +437,7 @@ extension AudioFxPrefs on AppPrefs {
     String? preset,
     double? wet,
     double? predelayMs,
+    String? quality,
     String? irPath,
   }) {
     final nextPreset =
@@ -413,6 +455,8 @@ extension AudioFxPrefs on AppPrefs {
             reverbPredelayMinMs,
             reverbPredelayMaxMs,
           );
+    final nextQuality =
+        (quality != null && reverbQualityIds.contains(quality)) ? quality : null;
     return AppPrefs(
       initialData: {
         ...data,
@@ -420,6 +464,7 @@ extension AudioFxPrefs on AppPrefs {
         reverbPresetKey: ?nextPreset,
         reverbWetKey: ?nextWet,
         reverbPredelayKey: ?nextPredelay,
+        reverbQualityKey: ?nextQuality,
         reverbIrPathKey: ?nextPath,
       },
     );

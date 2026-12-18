@@ -700,26 +700,38 @@ void zk_dsp_channel_merge_destroy(ZkDspChannelMerge *cm);
 
 /* ---- 卷积混响（kernel/dsp/reverb.zig + fft.zig；docs/audio-convolution-reverb.md §5.1）----
  *
- * 均匀分区 overlap-save + 频域延迟线（FDL）。纯计算核心，不含文件 I/O / FFmpeg：
- *   - `zk_dsp_reverb_create`：sample_rate>0，channels 1..64；默认分区 512 帧
- *     （FFT 1024）；非法参数/OOM 返回 NULL（调用方旁通）。
- *   - `zk_dsp_reverb_ir_create`：输入交错 float32（frames 帧 × channels 声道），
- *     创建时完成全部分区 FFT；partition_frames 须为 2 的幂且 64..2048，
- *     并与混响实例默认分区 512 匹配；失败返回 NULL。
- *   - `retain/release`：`ZkReverbIr` 不可变、引用计数，可跨实例/管线共享。
- *   - `set_ir`：内部 retain 一份；采样率/声道/分区长度不匹配返回 <0 且保留原 IR。
+ * 分区 overlap-save + 频域延迟线（FDL）；立体声 L/R 打包复 FFT + SoA SIMD 乘加。
+ * 纯计算核心，不含文件 I/O / FFmpeg：
+ *   - 质量档位（运行时选择，0..2）：
+ *       ZK_REVERB_QUALITY_ECO(0)         均匀 1024 帧分区（约 21ms 延迟 @48k，CPU 最低）
+ *       ZK_REVERB_QUALITY_BALANCED(1)    均匀 512 帧（默认，约 11ms）
+ *       ZK_REVERB_QUALITY_LOW_LATENCY(2) 非均匀 128×4 首段 + 512 尾段（约 3ms）
+ *   - `zk_dsp_reverb_create`：默认 BALANCED；`create_ex` 指定档位。非法参数/OOM NULL。
+ *   - `zk_dsp_reverb_ir_create`：旧接口（统一分区，输入交错 float32：frames 帧 ×
+ *     channels 声道）；partition_frames 须为 2 的幂且 64..2048，仅 512/1024 可绑定
+ *     内置档位。`zk_dsp_reverb_ir_create_ex` 按质量档位预编译（分区方案随档位变化，
+ *     必须与同档位混响实例匹配）；创建时完成全部分区 FFT；失败返回 NULL。
+ *   - `retain/release`：`ZkReverbIr` 不变、引用计数，可跨实例/管线共享。
+ *   - `set_ir`：内部 retain 一份；采样率/声道/档位不匹配返回 <0 且保留原 IR。
  *   - `process`：就地交错 float32，samples = 每声道帧数；任意长度合法。
  *     旁路（禁用 / 无 IR / wet=0）逐位不改输入；`flush` 输出纯湿声尾音，返回
  *     实际写入帧数（0 = 已排空/旁通）。所有 process/flush/reset 与 setter 须在
  *     同一线程串行调用（引擎线程）。
  */
+#define ZK_REVERB_QUALITY_ECO          0
+#define ZK_REVERB_QUALITY_BALANCED     1
+#define ZK_REVERB_QUALITY_LOW_LATENCY  2
+
 typedef struct ZkDspReverb ZkDspReverb;
 typedef struct ZkReverbIr ZkReverbIr;
 
 ZkDspReverb *zk_dsp_reverb_create(int sample_rate, int channels);
+ZkDspReverb *zk_dsp_reverb_create_ex(int sample_rate, int channels, int quality);
 ZkReverbIr *zk_dsp_reverb_ir_create(int sample_rate, int channels,
                                     int partition_frames, int frames,
                                     const float *ir_interleaved);
+ZkReverbIr *zk_dsp_reverb_ir_create_ex(int sample_rate, int channels, int quality,
+                                       int frames, const float *ir_interleaved);
 void zk_dsp_reverb_ir_retain(const ZkReverbIr *ir);
 void zk_dsp_reverb_ir_release(const ZkReverbIr *ir);
 int  zk_dsp_reverb_set_ir(ZkDspReverb *rv, const ZkReverbIr *ir);
@@ -729,6 +741,7 @@ void zk_dsp_reverb_set_predelay(ZkDspReverb *rv, float predelay_ms);
 void zk_dsp_reverb_reset(ZkDspReverb *rv);
 void zk_dsp_reverb_process(ZkDspReverb *rv, float *pcm, int samples);
 int  zk_dsp_reverb_flush(ZkDspReverb *rv, float *out, int max_frames);
+int  zk_dsp_reverb_latency(const ZkDspReverb *rv);
 int  zk_dsp_reverb_tail_frames(const ZkDspReverb *rv);
 void zk_dsp_reverb_destroy(ZkDspReverb *rv);
 

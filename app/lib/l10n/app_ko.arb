@@ -1992,5 +1992,19 @@
   "settingsReverbImportHint": "사용자 IR 없음(내장 프리셋 사용)",
   "settingsReverbImportButton": "IR 가져오기",
   "settingsReverbWarning": "웻 믹스가 높으면 CPU 사용량이 늘고 출력이 커질 수 있습니다. 리미터는 계속 클리핑을 방지합니다.",
-  "settingsReverbReset": "리버브 초기화"
+  "settingsReverbReset": "리버브 초기화",
+  "settingsReverbQuality": "품질 모드",
+  "settingsReverbQualityDesc": "에코는 CPU를 절약하고 밸런스는 기본이며, 저지연은 짧은 첫 파티션으로 약 3ms 지연을 사용합니다.",
+  "settingsReverbQualityEco": "에코",
+  "settingsReverbQualityBalanced": "밸런스",
+  "settingsReverbQualityLowLatency": "저지연",
+  "settingsReverbPresetBooth": "보컬 부스",
+  "settingsReverbPresetStudio": "스튜디오",
+  "settingsReverbPresetChamber": "체임버",
+  "settingsReverbPresetClub": "클럽",
+  "settingsReverbPresetStage": "무대",
+  "settingsReverbPresetCathedral": "성당",
+  "settingsReverbPresetCave": "동굴",
+  "settingsReverbPresetPlateBright": "브라이트 플레이트",
+  "settingsReverbPresetArena": "경기장"
 }

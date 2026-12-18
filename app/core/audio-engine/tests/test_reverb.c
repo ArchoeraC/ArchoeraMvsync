@@ -356,10 +356,60 @@ static void test_pipeline_tail_flush(void)
     remove_file(path);
 }
 
+static void test_reverb_quality_tiers(void)
+{
+    const int sr = 48000;
+    const int qualities[3] = {
+        REVERB_QUALITY_ECO, REVERB_QUALITY_BALANCED, REVERB_QUALITY_LOW_LATENCY
+    };
+    const char *presets[] = {
+        "booth", "studio", "room", "chamber", "club", "stage",
+        "hall", "cathedral", "cave", "plate", "plate_bright", "arena"
+    };
+    const int npresets = (int)(sizeof(presets) / sizeof(presets[0]));
+
+    Reverb *rv = reverb_create(sr, 2);
+    CHECK(rv != NULL, "混响创建失败");
+    if (!rv) return;
+
+    for (int pi = 0; pi < npresets; pi++) {
+        for (int qi = 0; qi < 3; qi++) {
+            int q = qualities[qi];
+            ReverbIr *ir = reverb_ir_get_preset_ex(presets[pi], sr, 2, q);
+            CHECK(ir != NULL, "预设 %s 档位 %d 生成失败", presets[pi], q);
+            if (!ir) continue;
+            CHECK(reverb_ir_quality(ir) == q, "IR 档位记录不一致");
+            int frames = reverb_ir_frames(ir);
+            CHECK(frames > sr / 20, "预设 %s 有效时长过短 (%d 帧)", presets[pi], frames);
+            CHECK(frames < sr * 6, "预设 %s 有效时长过长 (%d 帧)", presets[pi], frames);
+            CHECK(reverb_set_quality(rv, q) == 0, "切换档位 %d 失败", q);
+            CHECK(reverb_get_quality(rv) == q, "档位状态未更新");
+            CHECK(reverb_set_ir(rv, ir) == 0, "绑定同档位 IR 失败");
+            reverb_ir_release(ir);
+
+            /* 不同档位 IR 不可互绑 */
+            int other = qualities[(qi + 1) % 3];
+            ReverbIr *o = reverb_ir_get_preset_ex(presets[pi], sr, 2, other);
+            CHECK(o != NULL, "对照档位 IR 生成失败");
+            if (o) {
+                CHECK(reverb_set_ir(rv, o) < 0, "应拒绝跨档位 IR 绑定");
+                reverb_ir_release(o);
+            }
+        }
+    }
+
+    /* 非法档位归一为 balanced，不崩溃 */
+    CHECK(reverb_set_quality(rv, 99) == 0, "非法档位应回落");
+    CHECK(reverb_get_quality(rv) == REVERB_QUALITY_BALANCED, "非法档位应回落为 balanced");
+    reverb_destroy(rv);
+}
+
 int main(void)
 {
     printf("test_reverb: wrapper passthrough/presets\n");
     test_wrapper_passthrough_and_presets();
+    printf("test_reverb: quality tiers / non-uniform presets\n");
+    test_reverb_quality_tiers();
     printf("test_reverb: IR import/preprocess\n");
     test_ir_import_and_tail_trim();
     printf("test_reverb: pipeline tail flush\n");

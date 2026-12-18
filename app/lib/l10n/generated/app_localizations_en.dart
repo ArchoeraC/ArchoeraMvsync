@@ -6781,4 +6781,47 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsReverbReset => 'Reset reverb';
+
+  @override
+  String get settingsReverbQuality => 'Quality mode';
+
+  @override
+  String get settingsReverbQualityDesc =>
+      'Eco saves CPU; Balanced is the default; Low latency uses short head partitions for ~3 ms delay.';
+
+  @override
+  String get settingsReverbQualityEco => 'Eco';
+
+  @override
+  String get settingsReverbQualityBalanced => 'Balanced';
+
+  @override
+  String get settingsReverbQualityLowLatency => 'Low latency';
+
+  @override
+  String get settingsReverbPresetBooth => 'Vocal booth';
+
+  @override
+  String get settingsReverbPresetStudio => 'Studio';
+
+  @override
+  String get settingsReverbPresetChamber => 'Chamber';
+
+  @override
+  String get settingsReverbPresetClub => 'Club';
+
+  @override
+  String get settingsReverbPresetStage => 'Stage';
+
+  @override
+  String get settingsReverbPresetCathedral => 'Cathedral';
+
+  @override
+  String get settingsReverbPresetCave => 'Cave';
+
+  @override
+  String get settingsReverbPresetPlateBright => 'Bright plate';
+
+  @override
+  String get settingsReverbPresetArena => 'Arena';
 }

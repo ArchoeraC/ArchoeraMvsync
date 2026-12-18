@@ -342,6 +342,7 @@ abstract class _PlaybackNotifierBase extends Notifier<PlaybackState> {
       await engine.sendCommand('set_reverb', {
         'enabled': p.reverbEnabled,
         'preset': p.reverbPreset,
+        'quality': p.reverbQuality,
         'wet': p.reverbEnabled ? p.reverbWet : 0.0,
         'pre_delay_ms': p.reverbPredelayMs,
         if (reverbIrPath.isNotEmpty && p.reverbPreset == 'custom')

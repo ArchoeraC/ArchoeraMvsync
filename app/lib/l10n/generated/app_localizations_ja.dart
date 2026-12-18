@@ -6589,4 +6589,47 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get settingsReverbReset => 'リバーブをリセット';
+
+  @override
+  String get settingsReverbQuality => '品質モード';
+
+  @override
+  String get settingsReverbQualityDesc =>
+      'エコは CPU 負荷を抑え、バランスが既定、低遅延は不均等な先頭パーティションで約 3ms の遅延にします。';
+
+  @override
+  String get settingsReverbQualityEco => 'エコ';
+
+  @override
+  String get settingsReverbQualityBalanced => 'バランス';
+
+  @override
+  String get settingsReverbQualityLowLatency => '低遅延';
+
+  @override
+  String get settingsReverbPresetBooth => 'ボーカルブース';
+
+  @override
+  String get settingsReverbPresetStudio => 'スタジオ';
+
+  @override
+  String get settingsReverbPresetChamber => 'チェンバー';
+
+  @override
+  String get settingsReverbPresetClub => 'クラブ';
+
+  @override
+  String get settingsReverbPresetStage => 'ステージ';
+
+  @override
+  String get settingsReverbPresetCathedral => '大聖堂';
+
+  @override
+  String get settingsReverbPresetCave => '洞窟';
+
+  @override
+  String get settingsReverbPresetPlateBright => 'ブライトプレート';
+
+  @override
+  String get settingsReverbPresetArena => 'アリーナ';
 }

@@ -46,6 +46,7 @@ class _FakePrefsNotifier extends AppPrefsNotifier {
     String? preset,
     double? wet,
     double? predelayMs,
+    String? quality,
     String? irPath,
   }) {
     state = state.copyWithReverb(
@@ -53,6 +54,7 @@ class _FakePrefsNotifier extends AppPrefsNotifier {
       preset: preset,
       wet: wet,
       predelayMs: predelayMs,
+      quality: quality,
       irPath: irPath,
     );
   }
@@ -258,6 +260,7 @@ void main() {
 
     expect(find.text('卷积混响'), findsOneWidget);
     expect(find.text('启用卷积混响'), findsOneWidget);
+    expect(find.text('质量档位'), findsOneWidget);
     expect(find.text('未导入（使用内置预设）'), findsOneWidget);
 
     final tile = find.ancestor(

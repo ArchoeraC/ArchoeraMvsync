@@ -463,6 +463,52 @@ pub export fn zk_dsp_reverb_create(
     ) catch null;
 }
 
+/// 指定质量档位（0=eco 1=balanced 2=low_latency）创建混响实例。
+pub export fn zk_dsp_reverb_create_ex(
+    sample_rate: c_int,
+    channels: c_int,
+    quality: c_int,
+) ?*dsp.reverb.EraReverb {
+    if (sample_rate <= 0 or channels <= 0 or channels > 64) return null;
+    if (quality < 0 or quality > 2) return null;
+    return dsp.reverb.era_reverb_create_quality(
+        std.heap.c_allocator,
+        @intCast(sample_rate),
+        @intCast(channels),
+        @intCast(quality),
+    ) catch null;
+}
+
+/// 按质量档位预编译 IR（分区方案随档位变化；必须绑定同档位混响实例）。
+pub export fn zk_dsp_reverb_ir_create_ex(
+    sample_rate: c_int,
+    channels: c_int,
+    quality: c_int,
+    frames: c_int,
+    ir_interleaved: ?[*]const f32,
+) ?*dsp.reverb.EraReverbIr {
+    if (sample_rate <= 0 or channels <= 0 or channels > 64) return null;
+    if (quality < 0 or quality > 2 or frames <= 0) return null;
+    const p = ir_interleaved orelse return null;
+    const chn: usize = @intCast(channels);
+    const fr: usize = @intCast(frames);
+    return dsp.reverb.era_reverb_ir_create_quality(
+        std.heap.c_allocator,
+        @intCast(sample_rate),
+        @intCast(channels),
+        @intCast(quality),
+        fr,
+        p[0 .. fr * chn],
+    ) catch null;
+}
+
+/// 混响实例固定块延迟（帧；质量档位决定）。
+pub export fn zk_dsp_reverb_latency(rv: ?*const dsp.reverb.EraReverb) c_int {
+    const x = rv orelse return 0;
+    const n = dsp.reverb.era_reverb_latency(x);
+    return std.math.cast(c_int, n) orelse 0;
+}
+
 /// 预编译 IR：frames 帧 × channels 声道交错 float32；创建时完成分区 FFT。
 pub export fn zk_dsp_reverb_ir_create(
     sample_rate: c_int,

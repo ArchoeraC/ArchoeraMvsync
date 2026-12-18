@@ -11986,6 +11986,90 @@ abstract class AppLocalizations {
   /// In zh_CN, this message translates to:
   /// **'重置混响'**
   String get settingsReverbReset;
+
+  /// No description provided for @settingsReverbQuality.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'质量档位'**
+  String get settingsReverbQuality;
+
+  /// No description provided for @settingsReverbQualityDesc.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'省电档降低 CPU 占用；均衡档为默认；低延迟档采用非均匀短首分区，延迟约 3 ms。'**
+  String get settingsReverbQualityDesc;
+
+  /// No description provided for @settingsReverbQualityEco.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'省电'**
+  String get settingsReverbQualityEco;
+
+  /// No description provided for @settingsReverbQualityBalanced.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'均衡'**
+  String get settingsReverbQualityBalanced;
+
+  /// No description provided for @settingsReverbQualityLowLatency.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'低延迟'**
+  String get settingsReverbQualityLowLatency;
+
+  /// No description provided for @settingsReverbPresetBooth.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'隔音间'**
+  String get settingsReverbPresetBooth;
+
+  /// No description provided for @settingsReverbPresetStudio.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'录音棚'**
+  String get settingsReverbPresetStudio;
+
+  /// No description provided for @settingsReverbPresetChamber.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'室内乐厅'**
+  String get settingsReverbPresetChamber;
+
+  /// No description provided for @settingsReverbPresetClub.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'俱乐部'**
+  String get settingsReverbPresetClub;
+
+  /// No description provided for @settingsReverbPresetStage.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'舞台'**
+  String get settingsReverbPresetStage;
+
+  /// No description provided for @settingsReverbPresetCathedral.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'教堂'**
+  String get settingsReverbPresetCathedral;
+
+  /// No description provided for @settingsReverbPresetCave.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'洞穴'**
+  String get settingsReverbPresetCave;
+
+  /// No description provided for @settingsReverbPresetPlateBright.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'亮板'**
+  String get settingsReverbPresetPlateBright;
+
+  /// No description provided for @settingsReverbPresetArena.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'体育馆'**
+  String get settingsReverbPresetArena;
 }
 
 class _AppLocalizationsDelegate
