@@ -85,7 +85,7 @@ dev_dependencies:
 #
 # 现改为 **Linux 按名加载内置库**（source: system + name: e_sqlite3 →
 # `libe_sqlite3.so`）：启动最早处 preloadBundledSqlite() 已按绝对路径加载它，
-# dlopen 按 SONAME 命中同一句柄（SQLitePCLRaw 3.53.x 的产物带
+# dlopen 按 SONAME 命中同一句柄（SQLite 3.53.x 原生包的产物带
 # `SONAME libe_sqlite3.so`），全进程只剩一套 SQLite。macOS / Windows 维持
 # `process`（两级命名空间 / 每模块导入表，不存在全局符号遮蔽）。
 hooks:

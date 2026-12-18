@@ -49,11 +49,11 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
 # ---------------------------------------------------------------------------
 
 def qbench_dll(config: str) -> str:
-    return os.path.join(QB_ARTIFACTS, "bin", config, "net10.0", "archoera-indexer-qbench.dll")
+    return os.path.join(QB_ARTIFACTS, "bin", config, "net11.0", "archoera-indexer-qbench.dll")
 
 
 def cli_dll(config: str) -> str:
-    return os.path.join(IDX, "bin", config, "net10.0", "archoera-indexer.dll")
+    return os.path.join(IDX, "bin", config, "net11.0", "archoera-indexer.dll")
 
 
 def build_all(config: str) -> tuple[str, str]:

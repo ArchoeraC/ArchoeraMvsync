@@ -140,8 +140,8 @@ def sec_pool():
 
 # ---- E. scanner 元数据 ----
 def sec_scanner():
-    dll = os.path.join(SCANNER, "bin", "Debug", "net10.0", "archoera-scanner.dll")
-    kso = os.path.join(SCANNER, "bin", "Debug", "net10.0", "libarchoera_kernel.so")
+    dll = os.path.join(SCANNER, "bin", "Debug", "net11.0", "archoera-scanner.dll")
+    kso = os.path.join(SCANNER, "bin", "Debug", "net11.0", "libarchoera_kernel.so")
     corpus = f"{TMP}/scan_corpus"
     if not os.path.isdir(corpus):
         return {"rc": 2, "rows": [], "log": "scan_corpus 缺失"}

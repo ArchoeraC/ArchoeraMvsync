@@ -58,11 +58,13 @@ MPL-1.1 / 公有领域）。
 | 模块 | 组件 | 许可 | 说明 |
 |---|---|---|---|
 | scanner（C#） | `TagLibSharp` 2.3.0 | **LGPL-2.1** | 音频元数据读写；.NET 程序集引用，替换/重链说明见模块文档 |
-| scanner（C#） | `Microsoft.Data.Sqlite` 10.0.12 | MIT | SQLite 的 ADO.NET 提供程序 |
-| scanner（C#） | `SQLitePCLRaw.lib.e_sqlite3` 3.53.3 | **Apache-2.0** | 原生 SQLite（SQLite 本体与 FTS5 为**公有领域**），随 FFI 分发 |
+| scanner（C#） | `Microsoft.Data.Sqlite` 11.0.1 | MIT | SQLite 的 ADO.NET 提供程序 |
+| scanner（C#） | `SQLitePCLRaw` 3.0.5 | **Apache-2.0** | SQLite 托管绑定；原生库随 FFI 分发 |
+| scanner（C#） | `SQLite` 3.53.4 | **Public Domain** | 原生 SQLite（SQLite 本体与 FTS5 为**公有领域**），随 FFI 分发 |
 | indexer（C#） | `ToolGood.Words` 3.1.0.3 | **Apache-2.0** | 汉字转拼音（词级多音字）、繁简 / 全角互换 |
-| indexer（C#） | `Microsoft.Data.Sqlite` 10.0.12 | MIT | SQLite 的 ADO.NET 提供程序 |
-| indexer（C#） | `SQLitePCLRaw.lib.e_sqlite3` 3.53.3 | **Apache-2.0** | 原生 SQLite（含 FTS5，公有领域），随 FFI 分发 |
+| indexer（C#） | `Microsoft.Data.Sqlite` 11.0.1 | MIT | SQLite 的 ADO.NET 提供程序 |
+| indexer（C#） | `SQLitePCLRaw` 3.0.5 | **Apache-2.0** | SQLite 托管绑定；原生库随 FFI 分发 |
+| indexer（C#） | `SQLite` 3.53.4 | **Public Domain** | 原生 SQLite（含 FTS5，公有领域），随 FFI 分发 |
 | scraper（C++） | Rust 后端（加密：`aes` / `md-5` / `sha1` / `num-bigint` / `getrandom`；HTTP：`reqwest` / `rustls` / `aws-lc-rs` 等） | MIT OR Apache-2.0（TLS 部分含 ISC） | 替代系统 OpenSSL 与 libcurl；staticlib **静态合并**进 `libarchoera_scraper`，逐项见 `app/core/scraper-crypto/THIRD-PARTY-LICENSES.md` |
 
 > 本地曲库搜索索引器另内嵌一组离线查询表：

@@ -57,15 +57,15 @@ const List<BundledThirdPartyLicense> bundledThirdPartyLicenses = [
     assetPath: 'assets/licenses/Apache-2.0.txt',
   ),
   BundledThirdPartyLicense(
-    name: 'SQLitePCLRaw.lib.e_sqlite3',
-    version: '3.53.3',
+    name: 'SQLitePCLRaw（core / bundle / config / provider）',
+    version: '3.0.5',
     licenseId: 'Apache-2.0',
     homeUrl: 'https://github.com/ericsink/SQLitePCL.raw',
     assetPath: 'assets/licenses/Apache-2.0.txt',
   ),
   BundledThirdPartyLicense(
     name: 'Microsoft.Data.Sqlite',
-    version: '10.0.12',
+    version: '11.0.1',
     licenseId: 'MIT',
     homeUrl: 'https://github.com/dotnet/efcore',
     assetPath: 'assets/licenses/MIT.txt',
@@ -100,6 +100,7 @@ const List<BundledThirdPartyLicense> bundledThirdPartyLicenses = [
   ),
   BundledThirdPartyLicense(
     name: 'SQLite / FTS5',
+    version: '3.53.4',
     licenseId: 'Public Domain（公有领域）',
     homeUrl: 'https://sqlite.org',
   ),

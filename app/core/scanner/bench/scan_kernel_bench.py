@@ -12,8 +12,8 @@ import argparse, datetime, os, resource, shutil, sqlite3, subprocess, sys, threa
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SCANNER = os.path.abspath(os.path.join(HERE, ".."))
-DLL = os.path.join(SCANNER, "bin", "Debug", "net10.0", "archoera-scanner.dll")
-KSO = os.path.join(SCANNER, "bin", "Debug", "net10.0", "libarchoera_kernel.so")
+DLL = os.path.join(SCANNER, "bin", "Debug", "net11.0", "archoera-scanner.dll")
+KSO = os.path.join(SCANNER, "bin", "Debug", "net11.0", "libarchoera_kernel.so")
 TMP = "/tmp/opencode"
 DATE = datetime.date.today().isoformat()
 OUT = os.path.join(HERE, f"REPORT_SCAN_KERNEL_{DATE}.md")

@@ -2,7 +2,7 @@
 
   <PropertyGroup>
     <OutputType>Exe</OutputType>
-    <TargetFramework>net10.0</TargetFramework>
+    <TargetFramework>net11.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>archoera-scanner</AssemblyName>
@@ -38,13 +38,12 @@
     <!-- TagLibSharp: 音频元数据解析（MP3/FLAC/OGG/M4A/APE/WAV/DSF 等） -->
     <PackageReference Include="TagLibSharp" Version="2.3.0" />
     <!-- Microsoft.Data.Sqlite: 直写 SQLite，绕过 Node.js V8 堆 -->
-    <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.12" />
-    <!-- CVE-2025-6965 (GHSA-2m69-gcr7-jv3q, High): SQLitePCLRaw.lib.e_sqlite3
-         <= 2.1.11 捆绑的 SQLite < 3.50.2 存在聚合项内存损坏。
-         Microsoft.Data.Sqlite 10 起 managed 核心为 SQLitePCLRaw 3.0.x，原生库版本
-         号跟随 SQLite 版本；显式 pin 到最新的纯原生静态库包 3.53.3（无 managed
-         依赖），消除该 CVE 并避免回落到捆绑的旧原生 SQLite。 -->
-    <PackageReference Include="SQLitePCLRaw.lib.e_sqlite3" Version="3.53.3" />
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="11.0.1" />
+    <!-- CVE-2025-6965 (GHSA-2m69-gcr7-jv3q, High): 旧版 SQLitePCLRaw 捆绑的 SQLite
+         < 3.50.2 存在聚合项内存损坏。Microsoft.Data.Sqlite 11 / SQLitePCLRaw 3.0.x
+         起由独立原生包 `SQLite` 提供 e_sqlite3；显式 pin 到 3.53.4（公有领域，含
+         FTS5），与 bundle_e_sqlite3 3.0.5 的依赖对齐，避免回落到旧原生库。 -->
+    <PackageReference Include="SQLite" Version="3.53.4" />
   </ItemGroup>
 
   <ItemGroup>

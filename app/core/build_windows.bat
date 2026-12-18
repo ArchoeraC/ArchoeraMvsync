@@ -217,7 +217,7 @@ if not exist "build\scanner-ffi.dll" (
     exit /b 1
 )
 if not exist "build\e_sqlite3.dll" (
-    echo [build_windows] ERROR: SQLitePCLRaw 原生库缺失 ^(e_sqlite3.dll^)
+    echo [build_windows] ERROR: SQLite 原生库缺失 ^(e_sqlite3.dll^)
     exit /b 1
 )
 popd
@@ -245,7 +245,7 @@ if not exist "build\indexer-ffi.dll" (
     exit /b 1
 )
 if not exist "build\e_sqlite3.dll" (
-    echo [build_windows] ERROR: SQLitePCLRaw 原生库缺失 ^(e_sqlite3.dll^)
+    echo [build_windows] ERROR: SQLite 原生库缺失 ^(e_sqlite3.dll^)
     exit /b 1
 )
 popd

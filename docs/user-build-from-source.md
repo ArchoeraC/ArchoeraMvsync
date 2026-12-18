@@ -1,6 +1,6 @@
 # 用户自编译手册（太长不看版 · 附详细步骤）
 
-> **太长不看版**：装好 Flutter SDK + Zig 0.17 + Rust + Go + .NET 10 + CMake/Clang + FFmpeg 开发库后，
+> **太长不看版**：装好 Flutter SDK + Zig 0.17 + Rust + Go + .NET 11 + CMake/Clang + FFmpeg 开发库后，
 > 依次执行两行命令即可（Linux 为例）：
 >
 > ```bash
@@ -43,7 +43,7 @@
 - **CMake ≥ 3.16 + C 工具链**（GCC/Clang），用于 audio-engine / scraper
 - **Rust 工具链**：tempo-rs（静态链接）、subsonic transcoder
 - **Go 1.23+**：subsonic 服务端
-- **.NET SDK 10**：scanner / vault 的 NativeAOT publish
+- **.NET SDK 11**：scanner / vault 的 NativeAOT publish
 - **FFmpeg 开发库**（`libavcodec`/`libavformat`/`libavutil`/`libswresample`）：
   - 本地开发可直接用系统 FFmpeg：
     - Debian/Ubuntu：`sudo apt install ffmpeg libavcodec-dev libavformat-dev libavutil-dev libswresample-dev`
@@ -124,7 +124,7 @@ cd app && flutter run -d linux
 
 ## 3. Windows 自编译（详细）
 
-前置：Visual Studio（含 C++ 桌面负载，提供 MSVC 与 `vcvars64`）、CMake、Rust、Go、.NET 10、Flutter，
+前置：Visual Studio（含 C++ 桌面负载，提供 MSVC 与 `vcvars64`）、CMake、Rust、Go、.NET 11、Flutter，
 并在 `app/` 目录准备 vcpkg（默认 `C:\vcpkg`，可设 `VCPKG_ROOT`）。
 
 ```cmd

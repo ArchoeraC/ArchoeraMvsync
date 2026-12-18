@@ -91,7 +91,7 @@ void main() {
     // Apache-2.0 组应合并 ToolGood.Words、SQLitePCLRaw（及 mbedTLS / Rust 加密 crates …）。
     final apache = titles.firstWhere((t) => t.startsWith('Apache-2.0'));
     expect(apache, contains('ToolGood.Words'));
-    expect(apache, contains('SQLitePCLRaw.lib.e_sqlite3'));
+    expect(apache, contains('SQLitePCLRaw（core / bundle / config / provider）'));
     expect(apache, contains('mbedTLS'));
     expect(apache, contains('scraper — Rust crates'));
     // BSD-3-Clause 组应合并 libopus / WavPack / kissfft 等。

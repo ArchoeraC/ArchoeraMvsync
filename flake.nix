@@ -290,7 +290,7 @@ NUGETCFG
         inherit version;
         src = src;
         nativeBuildInputs = with pkgs; [
-          dotnet-sdk_10
+          dotnet-sdk_11
           clang
           cacert
           curl
@@ -334,7 +334,7 @@ NUGETCFG
         inherit version;
         src = src;
         nativeBuildInputs = with pkgs; [
-          dotnet-sdk_10
+          dotnet-sdk_11
           clang
           cacert
           curl

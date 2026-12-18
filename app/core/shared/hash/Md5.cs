@@ -13,7 +13,7 @@ namespace Archoera.Hash;
 ///
 /// 为什么不用 <c>System.Security.Cryptography.MD5</c>：Linux/macOS 上它经 .NET 的
 /// OpenSSL shim 在**运行期** <c>dlopen</c> 系统 <c>libssl</c>/<c>libcrypto</c>。
-/// 发行版升级 OpenSSL soname（如 Arch 的 <c>libcrypto.so.3 → .so.4</c>，.NET 10
+/// 发行版升级 OpenSSL soname（如 Arch 的 <c>libcrypto.so.3 → .so.4</c>，.NET 11
 /// NativeAOT 尚不识别 4.x）会让 scanner/indexer 在运行期直接报
 /// “No usable version of libssl was found”。曲目 id 只需要标准 MD5、且必须与既有
 /// 曲库保持一致，托管实现即可让产物**零原生加密依赖**（Windows/macOS/Linux 同一份）。

@@ -31,15 +31,16 @@ EraStore 的物理格式与文件标识方案（文件头标识 / Manifest 版�
 
 | 组件 | 版本 | 许可证 | 说明 |
 |---|---|---|---|
-| `Microsoft.Data.Sqlite` | 10.0.12 | **MIT** | SQLite 的 ADO.NET 提供程序（读写 `library.db` / `search.db`），与 `app/core/scanner` 同栈 |
-| `SQLitePCLRaw.lib.e_sqlite3` | 3.53.3 | **Apache-2.0** | 原生 SQLite 静态库（随 FFI 分发为 `libe_sqlite3`/`e_sqlite3.dll`），**含 FTS5** |
+| `Microsoft.Data.Sqlite` | 11.0.1 | **MIT** | SQLite 的 ADO.NET 提供程序（读写 `library.db` / `search.db`），与 `app/core/scanner` 同栈 |
+| `SQLitePCLRaw`（core / bundle / config / provider） | 3.0.5 | **Apache-2.0** | SQLite 的 ADO.NET 托管绑定与 `Batteries.Init()`（随 `Microsoft.Data.Sqlite` 传递引入） |
+| `SQLite` | 3.53.4 | **Public Domain** | 原生 SQLite 动态库（随 FFI 分发为 `libe_sqlite3`/`e_sqlite3.dll`），**含 FTS5** |
 | `ToolGood.Words` | 3.1.0.3 | **Apache-2.0** | 汉字转拼音（含**词级多音字消歧**）、繁简互换、全角半角互换。取代自带 `pinyin.tsv` / `simp_trad.tsv` 表与手搓全角折叠；NativeAOT 经 `TrimmerRootAssembly` 保根后实测可用 |
 
 > SQLite 本体为 **public domain**（FTS5 亦属之，随 `libe_sqlite3` 一并分发）。
-> 版本 pin 与 CVE 修复说明见 `app/core/scanner/scanner.csproj`（`SQLitePCLRaw.lib.e_sqlite3`
-> 3.53.3 消除 CVE-2025-6965）。
+> 版本 pin 与 CVE 修复说明见 `app/core/scanner/scanner.csproj`（原生包 `SQLite`
+> 3.53.4 消除 CVE-2025-6965）。
 > **GB18030 / GBK 解码**改用 .NET 框架内置 `System.Text.CodePagesEncodingProvider`
-> （随 .NET 10 运行时提供，无额外 NuGet 依赖、无自带数据表）。
+> （随 .NET 11 运行时提供，无额外 NuGet 依赖、无自带数据表）。
 
 ## MIT（Microsoft.Data.Sqlite）
 
@@ -112,7 +113,7 @@ Distributed under the Terms of Use in https://www.unicode.org/copyright.html
 `ToolGood.Words`（Apache-2.0）与框架 CodePages 均为宽松/框架内许可，其上提供的
 拼音 / 繁简 / 全角 / GB18030 能力与本项目 AGPL-3.0 代码可共存；`data/nfkc.tsv` 派生自
 Unicode 数据（Unicode License，允许自由使用）。NuGet 依赖 `Microsoft.Data.Sqlite`（MIT）
-与 `SQLitePCLRaw.lib.e_sqlite3`（Apache-2.0）与 scanner 同栈，同样为宽松许可。
+与 `SQLitePCLRaw`（Apache-2.0）/ `SQLite`（公有领域）与 scanner 同栈，同样为宽松许可。
 上述均**不**属于 GPL-2.0-only / SSPL / BSL 等本项目禁止引入的许可。
 本文档为项目维护者的合理努力整理，不构成法律意见；正式依据以上游官方许可文本为准。
 

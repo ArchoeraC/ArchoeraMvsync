@@ -48,7 +48,7 @@ const string unihanZip = "../../../reference/unihan/Unihan.zip";
 //   · ja_readings / def_* / variant_fold 派生自 reference/unihan/Unihan.zip
 //     （2026-07-31，文件头写 "Unicode Version 18.0.0"）；
 //   · nfkc / accent_fold 由 .NET 运行时归一化（FormKC / FormD）生成，跟随工具链
-//     自带的 ICU 数据（当前 .NET 10 / ICU 78 = Unicode 17.0）。
+//     自带的 ICU 数据（当前 .NET 11 / ICU 78 = Unicode 17.0）。
 // 顶层 unicode 记录 Unihan 派生的 UCD 版本；归一化表的取舍在 README 说明。
 const string unicodeVersion = "18.0.0";
 
