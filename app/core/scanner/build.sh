@@ -14,10 +14,12 @@ set -euo pipefail
 cd "$(dirname "$0")"
 
 RID="${1:-linux-x64}"
+# .NET 11 NativeAOT 在 Unix 产出带 lib 前缀的共享库（libscanner-ffi.so/.dylib），
+# Windows 无前缀（scanner-ffi.dll）；统一复制为仓库约定的 scanner-ffi.$EXT。
 case "$RID" in
-  *win*) EXT="dll";  SQLITE_NAME="e_sqlite3.dll" ;;      # SQLitePCLRaw win-x64 bundle 无 lib 前缀
-  *osx*) EXT="dylib"; SQLITE_NAME="libe_sqlite3.dylib" ;;
-  *) EXT="so"; SQLITE_NAME="libe_sqlite3.so" ;;
+  *win*) EXT="dll";   PUB_NAME="scanner-ffi.dll";   SQLITE_NAME="e_sqlite3.dll" ;;      # SQLitePCLRaw win-x64 bundle 无 lib 前缀
+  *osx*) EXT="dylib"; PUB_NAME="libscanner-ffi.dylib"; SQLITE_NAME="libe_sqlite3.dylib" ;;
+  *)     EXT="so";    PUB_NAME="libscanner-ffi.so"; SQLITE_NAME="libe_sqlite3.so" ;;
 esac
 
 # Zig 内核按与 C 侧一致的 macOS 最低版本编译（否则 ld 报
@@ -58,7 +60,7 @@ dotnet publish scanner-ffi/scanner-ffi.csproj \
   -p:InformationalVersion="$APPVER" \
   -o build/publish
 
-cp "build/publish/scanner-ffi.$EXT" build/
+cp "build/publish/$PUB_NAME" "build/scanner-ffi.$EXT"
 cp "build/publish/$SQLITE_NAME" "build/$SQLITE_NAME"
 
 echo "scanner FFI 产物就绪:"
