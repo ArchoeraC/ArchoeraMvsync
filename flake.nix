@@ -308,7 +308,7 @@ NUGETCFG
           (
             cd app/core/scanner
             dotnet publish scanner-ffi/scanner-ffi.csproj -c Release -r linux-x64 -o build/publish
-            cp build/publish/scanner-ffi.so build/
+            cp build/publish/libscanner-ffi.so build/scanner-ffi.so
             cp build/publish/libe_sqlite3.so build/
             cp ../audio-engine/zig-out/lib/libarchoera_kernel.so build/
           )
@@ -350,7 +350,7 @@ NUGETCFG
           (
             cd app/core/indexer
             dotnet publish indexer-ffi/indexer-ffi.csproj -c Release -r linux-x64 -o build/publish
-            cp build/publish/indexer-ffi.so build/
+            cp build/publish/libindexer-ffi.so build/indexer-ffi.so
             cp build/publish/libe_sqlite3.so build/
           )
           runHook postBuild

@@ -27,10 +27,14 @@ cd "$(dirname "$0")"
 
 RID="${1:-linux-x64}"
 case "$RID" in
-  *win*) EXT="dll";   SQLITE_NAME="e_sqlite3.dll" ;;
+  *win*) EXT="dll"; SQLITE_NAME="e_sqlite3.dll" ;;      # SQLitePCLRaw win-x64 bundle 无 lib 前缀
   *osx*) EXT="dylib"; SQLITE_NAME="libe_sqlite3.dylib" ;;
-  *)     EXT="so";    SQLITE_NAME="libe_sqlite3.so" ;;
+  *) EXT="so"; SQLITE_NAME="libe_sqlite3.so" ;;
 esac
+# .NET 11 NativeAOT 在 Unix 产出带 lib 前缀的共享库（libindexer-ffi.so/.dylib），
+# Windows 无前缀（indexer-ffi.dll）；统一复制为仓库约定的 indexer-ffi.$EXT。
+PUB_NAME="libindexer-ffi.$EXT"
+case "$RID" in *win*) PUB_NAME="indexer-ffi.dll" ;; esac
 
 mkdir -p build
 
@@ -61,7 +65,7 @@ dotnet publish indexer-ffi/indexer-ffi.csproj \
   -p:InformationalVersion="$APPVER" \
   -o build/publish
 
-cp "build/publish/indexer-ffi.$EXT" build/
+cp "build/publish/$PUB_NAME" "build/indexer-ffi.$EXT"
 cp "build/publish/$SQLITE_NAME" "build/$SQLITE_NAME"
 
 echo "indexer FFI 产物就绪:"

@@ -11,7 +11,7 @@
     <Product>ArchoeraMvsync</Product>
     <AssemblyTitle>ArchoeraMvsync library indexer</AssemblyTitle>
     <Copyright>Copyright (C) 2026 io.awa.archoera.betastudio2</Copyright>
-    <!-- NativeAOT 共享库：dotnet publish -r &lt;rid&gt; 产出 libindexer-ffi.so/.dylib/.dll，
+    <!-- NativeAOT 共享库：dotnet publish -r &lt;rid&gt; 产出 libindexer-ffi.so/.dylib（Windows 为 indexer-ffi.dll），
          供 Flutter FFI 直接调用（进程内、无子进程） -->
     <OutputType>Library</OutputType>
     <PublishAot>true</PublishAot>
@@ -101,16 +101,26 @@
   </ItemGroup>
 
   <!-- 产物约定：复制到 indexer/build/（与 scanner/build 同级约定）。
-       Linux: libindexer-ffi.so + libe_sqlite3.so；macOS: .dylib；Windows: indexer-ffi.dll + e_sqlite3.dll -->
+       NativeAOT publish 目录 Unix 带 lib 前缀（libindexer-ffi.so/.dylib），Windows 无前缀
+       （indexer-ffi.dll）；目标统一按 Dart/打包约定去 lib 前缀：
+         Linux: indexer-ffi.so + libe_sqlite3.so；macOS: indexer-ffi.dylib + libe_sqlite3.dylib；
+         Windows: indexer-ffi.dll + e_sqlite3.dll。 -->
   <Target Name="CopyToIndexerBuild" AfterTargets="Publish">
     <ItemGroup>
-      <IndexerArtifacts Include="$(PublishDir)$(AssemblyName).so" Condition="Exists('$(PublishDir)$(AssemblyName).so')" />
-      <IndexerArtifacts Include="$(PublishDir)$(AssemblyName).dylib" Condition="Exists('$(PublishDir)$(AssemblyName).dylib')" />
       <IndexerArtifacts Include="$(PublishDir)$(AssemblyName).dll" Condition="Exists('$(PublishDir)$(AssemblyName).dll')" />
       <IndexerArtifacts Include="$(PublishDir)libe_sqlite3.so" Condition="Exists('$(PublishDir)libe_sqlite3.so')" />
       <IndexerArtifacts Include="$(PublishDir)libe_sqlite3.dylib" Condition="Exists('$(PublishDir)libe_sqlite3.dylib')" />
       <IndexerArtifacts Include="$(PublishDir)e_sqlite3.dll" Condition="Exists('$(PublishDir)e_sqlite3.dll')" />
     </ItemGroup>
+    <!-- .NET 11 NativeAOT Unix 产物带 lib 前缀；目标仍按 Dart/打包约定去前缀 -->
+    <Copy SourceFiles="$(PublishDir)lib$(AssemblyName).so"
+          DestinationFiles="$(MSBuildProjectDirectory)/../build/$(AssemblyName).so"
+          Condition="Exists('$(PublishDir)lib$(AssemblyName).so')"
+          SkipUnchangedFiles="true" />
+    <Copy SourceFiles="$(PublishDir)lib$(AssemblyName).dylib"
+          DestinationFiles="$(MSBuildProjectDirectory)/../build/$(AssemblyName).dylib"
+          Condition="Exists('$(PublishDir)lib$(AssemblyName).dylib')"
+          SkipUnchangedFiles="true" />
     <Copy SourceFiles="@(IndexerArtifacts)"
           DestinationFolder="$(MSBuildProjectDirectory)/../build/"
           SkipUnchangedFiles="true" />
