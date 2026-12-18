@@ -72,6 +72,12 @@
                Condition="$(RuntimeIdentifier.StartsWith('linux'))" />
     <LinkerArg Include="-Wl,-rpath,@loader_path"
                Condition="$(RuntimeIdentifier.StartsWith('osx'))" />
+    <!-- .NET 11 runtime pack osx-x64 的 libSystem.Net.Security.Native.a(pal_gssapi.c.o)
+         含未对齐指针描述符，Xcode 16.4 linker 在启用 chained fixups 时直接报
+         "ld: unaligned pointer(s) for architecture x86_64"；仅 osx-x64 关闭
+         chained fixups（上游 workaround dotnet/runtime#136007），arm64 不受影响。 -->
+    <LinkerArg Include="-Wl,-no_fixup_chains"
+               Condition="'$(RuntimeIdentifier)' == 'osx-x64'" />
   </ItemGroup>
 
   <!-- 产物约定：复制到 scanner/build/（与 audio-engine/build 同级约定）。
