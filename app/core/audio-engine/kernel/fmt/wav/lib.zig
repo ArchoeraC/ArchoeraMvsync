@@ -51,6 +51,8 @@ const WavCtx = struct {
     blk_buf: []u8,
     /// 连续流 ADPCM（OKI/Yamaha/CT）跨 read 调用的解码状态；seek 时重置
     cont: adpcm.ContState,
+    /// Rhetorex ADPCM 连续流解码状态（跨 read 保持；seek 时重置）
+    rhetorex: adpcm.RhetorexState,
     /// SANYO ADPCM 每块每通道样本数（fmt 扩展区 LE16；open 时从 fmt.extradata 读取）
     sanyo_samples_per_block: usize = 0,
     /// SANYO ADPCM 编码位深（fmt bits = 3/4/5，决定 expand 变体；与输出位深 16 不同）
@@ -156,6 +158,7 @@ fn parseAlloc(allocator: std.mem.Allocator, reader: *io.Reader, info: *decoder.I
         .dec_buf = &.{},
         .blk_buf = &.{},
         .cont = .{},
+        .rhetorex = .{},
         .g726 = .{},
         .g722 = .{},
         .gsm_ctx = .{},
@@ -327,7 +330,7 @@ fn parseAlloc(allocator: std.mem.Allocator, reader: *io.Reader, info: *decoder.I
     ctx.block_align = fmt.block_align;
     // 解码输出位深：G.711 / ADPCM / GSM / MACE / XAN 为 s16，其余为原生位深
     ctx.bits_per_sample = switch (fmt.codec) {
-        .alaw, .mulaw, .adpcm_ms, .adpcm_ima, .adpcm_ima_qt, .adpcm_oki, .adpcm_yamaha, .adpcm_ct, .adpcm_dk4, .adpcm_dk3, .adpcm_xbox, .adpcm_sanyo, .gsm, .mace3, .mace6, .xan, .adpcm_zork, .adpcm_swf, .adpcm_g722, .adpcm_g726 => 16,
+        .alaw, .mulaw, .adpcm_ms, .adpcm_ima, .adpcm_ima_qt, .adpcm_oki, .adpcm_yamaha, .adpcm_ct, .adpcm_dk4, .adpcm_dk3, .adpcm_xbox, .adpcm_sanyo, .adpcm_ima_citrix, .adpcm_rhetorex, .gsm, .mace3, .mace6, .xan, .adpcm_zork, .adpcm_swf, .adpcm_g722, .adpcm_g726 => 16,
         // F16/F24：4 字节槽位解码为 f32（缩放后），输出位深恒 32
         .pcm_f16, .pcm_f24 => 32,
         else => @intCast(fmt.bits),
@@ -614,7 +617,7 @@ fn addSeg(w: *WavCtx, offset: u64, size: u64) Error!void {
 /// 连续流 codec：无块头，每字节 2 帧（2 样本/通道），解码状态跨调用保持（seek 时重置）
 fn isContinuous(ctx: *WavCtx) bool {
     return switch (ctx.codec) {
-        .adpcm_oki, .adpcm_yamaha, .adpcm_ct, .adpcm_g722 => true,
+        .adpcm_oki, .adpcm_yamaha, .adpcm_ct, .adpcm_rhetorex, .adpcm_g722 => true,
         else => false,
     };
 }
@@ -629,8 +632,9 @@ fn samplesPerBlock(ctx: *WavCtx) usize {
         .adpcm_dk3 => adpcm.dk3SamplesPerBlock(ctx.block_align, ctx.channels),
         .adpcm_xbox => adpcm.xboxSamplesPerBlock(ctx.block_align, ctx.channels),
         .adpcm_sanyo => ctx.sanyo_samples_per_block,
+        .adpcm_ima_citrix => adpcm.citrixSamplesPerBlock(ctx.block_align, ctx.channels),
         .adpcm_ima_qt => 64,
-        .adpcm_oki, .adpcm_yamaha, .adpcm_ct => 2, // 每字节 2 帧
+        .adpcm_oki, .adpcm_yamaha, .adpcm_ct, .adpcm_rhetorex => 2, // 每字节 2 帧
         .adpcm_g722 => 2, // 每字节 2 帧（mono）
         .adpcm_g726 => 8 / ctx.g726.code_size, // 每字节样本数（mono，整字节）
         // XAN：每块 block_align 字节 = 2B/通道头 + (block_align - 2*ch) 交错样本
@@ -705,6 +709,8 @@ fn codecName(ctx: *WavCtx) [:0]const u8 {
         .adpcm_dk3 => return "adpcm_ima_dk3",
         .adpcm_xbox => return "adpcm_ima_xbox",
         .adpcm_sanyo => return "adpcm_sanyo",
+        .adpcm_ima_citrix => return "adpcm_citrix",
+        .adpcm_rhetorex => return "adpcm_rhetorex",
         .xan => return "xan_dpcm",
         .adpcm_zork => return "adpcm_zork",
         .adpcm_swf => return "adpcm_swf",
@@ -752,8 +758,8 @@ fn readImpl(ctx: *anyopaque, out: []u8, max_samples: usize, out_channels: *u8) E
     if (max_samples == 0 or out.len == 0) return 0;
     return switch (w.codec) {
         .alaw, .mulaw => readG711(w, out, max_samples),
-        .adpcm_ms, .adpcm_ima, .adpcm_ima_qt, .adpcm_dk4, .adpcm_dk3, .adpcm_xbox, .adpcm_sanyo => readAdpcm(w, out, max_samples),
-        .adpcm_oki, .adpcm_yamaha, .adpcm_ct => readContinuous(w, out, max_samples),
+        .adpcm_ms, .adpcm_ima, .adpcm_ima_qt, .adpcm_dk4, .adpcm_dk3, .adpcm_xbox, .adpcm_sanyo, .adpcm_ima_citrix => readAdpcm(w, out, max_samples),
+        .adpcm_oki, .adpcm_yamaha, .adpcm_ct, .adpcm_rhetorex => readContinuous(w, out, max_samples),
         .adpcm_zork => readZork(w, out, max_samples),
         .adpcm_swf => readSwf(w, out, max_samples),
         .adpcm_g722 => readG722(w, out, max_samples),
@@ -847,6 +853,7 @@ fn readAdpcm(w: *WavCtx, out: []u8, max_samples: usize) Error!usize {
             .adpcm_dk3 => try adpcm.decodeDk3(w.blk_buf[0..n], w.channels, spb, raw),
             .adpcm_xbox => try adpcm.decodeXbox(w.blk_buf[0..n], w.channels, spb, raw),
             .adpcm_sanyo => try adpcm.decodeSanyo(&w.cont, w.blk_buf[0..n], w.channels, w.sanyo_bits, spb, raw),
+            .adpcm_ima_citrix => try adpcm.decodeImaCitrix(w.blk_buf[0..n], w.channels, spb, raw),
             else => unreachable,
         }
         @memcpy(out[produced .. produced + block_out_bytes], w.dec_buf[0..block_out_bytes]);
@@ -990,6 +997,7 @@ fn readContinuous(w: *WavCtx, out: []u8, max_samples: usize) Error!usize {
         .adpcm_oki => adpcm.decodeOki(&w.cont, w.blk_buf[0..n], w.channels, raw),
         .adpcm_yamaha => adpcm.decodeYamaha(&w.cont, w.blk_buf[0..n], w.channels, raw),
         .adpcm_ct => adpcm.decodeCt(&w.cont, w.blk_buf[0..n], w.channels, raw),
+        .adpcm_rhetorex => try adpcm.decodeRhetorex(&w.rhetorex, w.blk_buf[0..n], raw),
         else => unreachable,
     }
     @memcpy(out[0..out_bytes], w.dec_buf[0..out_bytes]);
@@ -1173,6 +1181,7 @@ fn seekMsImpl(ctx: *anyopaque, ms: i64) Error!void {
         // 连续流：无块头、无法从中间跳入（状态须从头重训练）。
         // 镜像 验收基准 flush+seek 语义：跳转到字节位置并重置解码状态。
         adpcm.resetCont(&w.cont, w.codec == .adpcm_ct);
+        if (w.codec == .adpcm_rhetorex) w.rhetorex = .{};
         if (w.codec == .adpcm_g722) w.g722 = .{};
         w.position_bytes = frames * w.channels / 2; // 每字节 channels/2 帧
         return;
@@ -2317,6 +2326,23 @@ test "wav 集成: SANYO 3-bit（tag 0x125）黄金样本 逐样本一致（验�
 
 test "wav 集成: SANYO 5-bit（tag 0x125）黄金样本 逐样本一致（验收基准 对照）" {
     try checkGolden(&adpcm.golden_sanyo_s5_fmt, &adpcm.golden_sanyo_s5_data, &adpcm.golden_sanyo_s5_expect, "adpcm_sanyo", 8000, 2, 16000);
+}
+
+
+test "wav 集成: IMA Citrix（tag 0x0400）mono 黄金样本 逐样本一致（验收基准 对照）" {
+    try checkGolden(&adpcm.golden_citrix_mono_fmt, &adpcm.golden_citrix_mono_data, &adpcm.golden_citrix_mono_expect, "adpcm_citrix", 8000, 1, 6375);
+}
+
+test "wav 集成: IMA Citrix（tag 0x0400）stereo 黄金样本 逐样本一致（验收基准 对照）" {
+    try checkGolden(&adpcm.golden_citrix_stereo_fmt, &adpcm.golden_citrix_stereo_data, &adpcm.golden_citrix_stereo_expect, "adpcm_citrix", 8000, 2, 4250);
+}
+
+test "wav 集成: Rhetorex（tag 0x0100）黄金样本 逐样本一致（验收基准 对照）" {
+    try checkGolden(&adpcm.golden_rhetorex_fmt, &adpcm.golden_rhetorex_data, &adpcm.golden_rhetorex_expect, "adpcm_rhetorex", 8000, 1, 16000);
+}
+
+test "wav 集成: Rhetorex bits==3 采样率覆盖（6000Hz）黄金样本一致 + seek 重置状态" {
+    try checkGolden(&adpcm.golden_rhetorex_b3_fmt, &adpcm.golden_rhetorex_b3_data, &adpcm.golden_rhetorex_b3_expect, "adpcm_rhetorex", 6000, 1, 21333);
 }
 
 test "wav 集成: ZORK（tag 0x11 + bits 8）黄金样本 逐样本一致（验收基准 对照）" {

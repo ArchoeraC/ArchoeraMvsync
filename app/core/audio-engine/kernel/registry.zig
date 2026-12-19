@@ -55,6 +55,7 @@ const spx = @import("fmt/spx/lib.zig");
 const shn = @import("fmt/shn/lib.zig");
 const tak = @import("fmt/tak/lib.zig");
 const tta = @import("fmt/tta/lib.zig");
+const mpegps = @import("fmt/mpegps.zig");
 
 /// 统一 open 工厂签名（全格式同构：`(allocator, *io.Reader, *Info) → Decoder`）
 pub const OpenFn = *const fn (
@@ -107,6 +108,7 @@ pub const modules = [_]Module{
     .{ .fmt = .shn,       .open = shn.open },
     .{ .fmt = .tak,       .open = tak.open, .meta = tak.openMeta },
     .{ .fmt = .tta,       .open = tta.open, .meta = tta.openMeta },
+    .{ .fmt = .mpegps,    .open = mpegps.open },
 };
 
 /// 按 probe 结果查表分派到模块 open；未登记标签 → unsupported（当前仅 .unknown）。

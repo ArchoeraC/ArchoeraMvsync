@@ -33,7 +33,8 @@ scanner 直接忽略，用户曲库不显示。内核已实现但白名单缺的
 | m4a / mp4 | ✅（ALAC+AAC+SBR/PS） | ✅ | ✅ | OK | — |
 | aac（ADTS 裸流） | ✅ | ✅ | ✅ | **OK** | — |
 | latm / loas | ✅（fmt/latm.zig） | ✅ | ❌ | **UNSUP** | 广播少见；TagLib 无元数据 → 不入库或内核兜底 |
-| wav / rf64 / w64 | ✅（PCM/G.711/ADPCM/GSM/MACE） | ✅ | wav 在，**w64/rf64 不在** | wav OK、**w64 UNSUP** | w64 需内核 Info 兜底才可入库 |
+| wav / rf64 / w64 | ✅（PCM/G.711/ADPCM（含 IMA Citrix/Rhetorex）/GSM/MACE） | ✅ | wav 在，**w64/rf64 不在** | wav OK、**w64 UNSUP** | w64 需内核 Info 兜底才可入库 |
+| aob（DVD-Audio，MPEG-PS 0xA0） | ✅（fmt/mpegps，pcm_dvda 16/24-bit 多声道布局） | ✅ | ❌ | — | 仅 0xA0 私有流接管；普通 MPEG-PS/视频回退 FFmpeg |
 | aiff / aif / aifc | ✅（含 ima4/GSM） | ✅ | aiff/aif 在，**aifc 不在** | aiff OK | aifc 少见；建议补白名单 |
 | caf | ✅（未压缩 PCM 已并入 fmt/wav） | ✅ | ❌ | **UNSUP** | 压缩轨少见；未压缩 PCM 内核可播但 TagLib 无 → 内核兜底候选 |
 | au / snd | ✅（未压缩并入 fmt/wav） | ✅ | ❌ | **UNSUP** | 同上 |

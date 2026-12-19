@@ -1057,6 +1057,7 @@ per-context 兜底；每按格式接管一份，可模块化并发的覆盖面�
 | AC-3 / E-AC-3 / MLP / TrueHD | `fmt/ac3/`、`fmt/mlp/` | 多声道 + 下混 |
 | DTS / TTA / TAK / Shorten / Musepack / Speex | `fmt/dts/`、`fmt/tta/`、`fmt/tak/`、`fmt/shn/`、`fmt/mpc/`、`fmt/spx/` | 按格式接管 |
 | WMA（ASF） | `fmt/wma/` | WMA v1/v2 / Pro / Lossless / Voice |
+| DVD-Audio AOB（MPEG-PS） | `fmt/mpegps.zig` | 私有流 0xA0 → `pcm_dvda`（16/24-bit，多声道布局；其余 Stream 回退 FFmpeg） |
 
 ## 10. 采样转换：格式转换 / 下混 / 重采样
 

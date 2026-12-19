@@ -50,6 +50,7 @@ pub const Format = enum {
     mka, // Matroska 纯音频容器（.mka；EBML 0x1A45DFA3 + DocType matroska）
     mpc, // Musepack（MPCK = SV8 / MP+ = SV7）
     tta, // TTA（True Audio，.tta，无损；TTA1 头，fmt/tta）
+    mpegps, // MPEG-1/2 Program Stream（DVD-Audio AOB：private_stream_1 0xA0 → pcm_dvda，fmt/mpegps）
     unknown,
 };
 
@@ -81,6 +82,7 @@ pub const formats = .{
     .spx = true, // Ogg-Speex：已验收接管（bit-exact 对齐 ffmpeg native speex，NB/WB/UWB/VBR）
     .shn = true, // Shorten：已验收接管（bit-exact 对齐 ffmpeg native shorten）
     .tak = true, // TAK：已验收接管（bit-exact 对齐 ffmpeg native tak）
+    .mpegps = true, // MPEG-PS DVD-Audio AOB（0xA0 pcm_dvda；其余流回退 FFmpeg）
 };
 
 /// AS4：格式提示（C ABI `enum ZkFormatHint`）与内核 `Format` 的双向映射。
@@ -114,13 +116,14 @@ pub const FormatHint = enum(u32) {
     mka = 23,
     mpc = 24,
     tta = 25,
+    mpegps = 26,
 };
 
 /// 稳定提示数值 → 内核 Format（0=unknown/未知数值 → null，调用方回退 probe）。
 /// **纯函数**，不读源、不分配、不阻塞。
 pub fn hintToFormat(hint: u32) ?Format {
-    if (hint > @backingInt(FormatHint.tta)) return null; // 越界/未知数值
-    const h: FormatHint = @fromBackingInt(@intCast(hint)); // 0..25 均为已定义标签
+    if (hint > @backingInt(FormatHint.mpegps)) return null; // 越界/未知数值
+    const h: FormatHint = @fromBackingInt(@intCast(hint)); // 0..26 均为已定义标签
     return switch (h) {
         .unknown => null,
         .wav => .wav,
@@ -148,6 +151,7 @@ pub fn hintToFormat(hint: u32) ?Format {
         .mka => .mka,
         .mpc => .mpc,
         .tta => .tta,
+        .mpegps => .mpegps,
     };
 }
 
@@ -179,6 +183,7 @@ pub fn formatHint(fmt: Format) FormatHint {
         .mka => .mka,
         .mpc => .mpc,
         .tta => .tta,
+        .mpegps => .mpegps,
         .unknown => .unknown,
     };
 }
@@ -239,6 +244,7 @@ pub fn enabled(fmt: Format) bool {
         .mka => formats.mka,
         .mpc => formats.mpc,
         .tta => formats.tta,
+        .mpegps => formats.mpegps,
         .unknown => false,
     };
 }
@@ -319,6 +325,8 @@ pub fn identify(head: []const u8) Format {
     }
     // TTA（True Audio）：TTA1 头（22B，魔数即标识；container 层做字段校验）
     if (mem.eql(u8, head[0..4], "TTA1")) return .tta;
+    // MPEG-PS：pack_start_code 00 00 01 BA（DVD-Audio AOB；fmt/mpegps 仅接管 0xA0 pcm_dvda）
+    if (mem.eql(u8, head[0..4], "\x00\x00\x01\xba")) return .mpegps;
     if (mem.eql(u8, head[0..4], "DSD ")) return .dsd; // DSF 裸头
     if (head.len >= 2 and mem.eql(u8, head[0..2], "\x0b\x77")) return .ac3; // AC-3 / E-AC-3
     // MLP（BB）/ TrueHD（BA）主同步：3 字节 sync + stream type，
@@ -514,6 +522,14 @@ test "identify: Ogg（Opus / Vorbis）" {
     ogg[28] = 0x01;
     @memcpy(ogg[29..35], "vorbis");
     try testing.expectEqual(Format.ogg_vorbis, identify(&ogg));
+}
+
+test "identify: MPEG-PS（DVD-Audio AOB pack 起始码 000001BA）" {
+    try testing.expectEqual(Format.mpegps, fmtBytes("\x00\x00\x01\xba\x44\x00\x04\x00"));
+    try testing.expectEqual(Format.unknown, fmtBytes("\x00\x00\x01\xbb"));
+    // 提示映射往返（AS4 数值 26）
+    try testing.expectEqual(Format.mpegps, hintToFormat(26).?);
+    try testing.expectEqual(@as(u32, 26), @intFromEnum(formatHint(.mpegps)));
 }
 
 test "identify: MP3（裸 sync / ID3 前导）" {

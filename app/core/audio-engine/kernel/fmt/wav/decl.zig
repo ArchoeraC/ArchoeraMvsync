@@ -37,6 +37,12 @@ pub const Codec = enum {
     /// SANYO LD-ADPCM（tag 0x0125）：块式 4B/通道头（predictor + step），
     /// 位流 LSB 优先，每样本 bits(3/4/5) 位；每块样本数存于 fmt 扩展区 LE16
     adpcm_sanyo,
+    /// IMA Citrix ADPCM（tag 0x0400）：块式（4B/通道头 + 2-bit nibble 数据），
+    /// bits 固定 2，仅 1-2 声道；输出 s16（见 adpcm.zig decodeImaCitrix）
+    adpcm_ima_citrix,
+    /// Rhetorex ADPCM（tag 0x0100）：连续流（每字节 2 样本，无块头），
+    /// 仅单声道；bits==3 时采样率 ×3/4（riffdec.c 258-259），输出 s16
+    adpcm_rhetorex,
     /// XAN DPCM（tag 0x594A）：块式，每块 2B/通道 predictor 头 + 每字节 1 样本
     /// （声道交替），shift[2] 每块重置 {4,4}，输出 s16（见 dpcm.zig）
     xan,
@@ -286,6 +292,12 @@ fn buildFmt(
         0x125 => .{ .codec = .adpcm_sanyo, .channels = @intCast(channels), .sample_rate = sample_rate, .bits = bits, .block_align = block_align },
         // XAN DPCM（0x594A）：块式，块头 2B/通道 + 每字节 1 样本；输出 s16
         0x594A => .{ .codec = .xan, .channels = @intCast(channels), .sample_rate = sample_rate, .bits = 16, .block_align = block_align },
+        // Rhetorex ADPCM（0x0100，riff.c 568）：连续流每字节 2 样本；bits==3 时
+        // 采样率按 riffdec.c 258-259 覆盖为 sample_rate*3/4
+        0x0100 => .{ .codec = .adpcm_rhetorex, .channels = @intCast(channels), .sample_rate = if (bits == 3) @intCast(@as(u64, sample_rate) * 3 / 4) else sample_rate, .bits = bits, .block_align = block_align },
+        // IMA Citrix ADPCM（0x0400，riff.c 587）：块式，bits_per_coded_sample 须 2；
+        // 块头 4B/通道，块数据 2-bit nibble（adpcm.c 363-368）
+        0x0400 => .{ .codec = .adpcm_ima_citrix, .channels = @intCast(channels), .sample_rate = sample_rate, .bits = bits, .block_align = block_align },
         // SWF ADPCM（0x5346，riff.c 616）：MSB-first 位流（首 2 bit = nbits 2..5），
         // 无块头连续位流，block_align 仅作保留字段；输出 s16
         0x5346 => .{ .codec = .adpcm_swf, .channels = @intCast(channels), .sample_rate = sample_rate, .bits = 4, .block_align = block_align },
@@ -376,6 +388,14 @@ pub fn validate(fmt: WavFmt) Error!void {
         .adpcm_sanyo => if (fmt.channels > 2 or fmt.bits < 3 or fmt.bits > 5 or
             fmt.extradata_len != 2 or fmt.block_align < 4 * fmt.channels)
             return error.Corrupt,
+        // IMA Citrix 块式：1-2 声道、bits==2、块头 4B/通道；立体声块长须 8 对齐
+        // （镜像 验收基准 adpcm.c 363-368）
+        .adpcm_ima_citrix => if (fmt.channels > 2 or fmt.bits != 2 or
+            fmt.block_align < 4 * fmt.channels or
+            (fmt.channels == 2 and fmt.block_align % 8 != 0))
+            return error.Corrupt,
+        // Rhetorex 连续流：仅单声道（镜像 验收基准 adpcm.c 292-294 max_channels=1）
+        .adpcm_rhetorex => if (fmt.channels != 1) return error.UnsupportedFormat,
         // XAN 块式：解码器 predictor/shift 为 [2]，只支持 1-2 声道；块头 2B/通道
         .xan => if (fmt.channels > 2 or fmt.block_align < 2 * fmt.channels)
             return error.Corrupt,
@@ -848,4 +868,54 @@ test "decl: WAV G.726（tag 0x0045/0x0014）解析与 code_size 覆盖" {
     var f6 = fmtBytes(0x0045, 2, 8000, 8000, 2, 4, .little);
     var reader6 = io.Reader.openMem(&f6);
     try testing.expectError(error.Corrupt, parseWavFmt(&reader6, 16, .little));
+}
+
+test "decl: WAV IMA Citrix（tag 0x0400）解析与参数校验" {
+    var f = fmtBytes(0x0400, 1, 8000, 8000, 8, 2, .little);
+    var reader = io.Reader.openMem(&f);
+    const fmt = try parseWavFmt(&reader, 16, .little);
+    try testing.expectEqual(Codec.adpcm_ima_citrix, fmt.codec);
+    try testing.expectEqual(@as(u16, 2), fmt.bits);
+    try testing.expectEqual(@as(usize, 8), fmt.block_align);
+
+    var f2 = fmtBytes(0x0400, 2, 8000, 16000, 16, 2, .little);
+    var reader2 = io.Reader.openMem(&f2);
+    const fmt2 = try parseWavFmt(&reader2, 16, .little);
+    try testing.expectEqual(Codec.adpcm_ima_citrix, fmt2.codec);
+    try testing.expectEqual(@as(u8, 2), fmt2.channels);
+
+    // bits != 2 → Corrupt（adpcm.c init 363-368）
+    var f3 = fmtBytes(0x0400, 1, 8000, 8000, 8, 4, .little);
+    var reader3 = io.Reader.openMem(&f3);
+    try testing.expectError(error.Corrupt, parseWavFmt(&reader3, 16, .little));
+    // 立体声块长非 8 对齐 → Corrupt
+    var f4 = fmtBytes(0x0400, 2, 8000, 16000, 12, 2, .little);
+    var reader4 = io.Reader.openMem(&f4);
+    try testing.expectError(error.Corrupt, parseWavFmt(&reader4, 16, .little));
+    // >2 声道 → Corrupt
+    var f5 = fmtBytes(0x0400, 3, 8000, 24000, 16, 2, .little);
+    var reader5 = io.Reader.openMem(&f5);
+    try testing.expectError(error.Corrupt, parseWavFmt(&reader5, 16, .little));
+}
+
+test "decl: WAV Rhetorex（tag 0x0100）解析、单声道限制与 bits==3 采样率覆盖" {
+    var f = fmtBytes(0x0100, 1, 8000, 4000, 1, 4, .little);
+    var reader = io.Reader.openMem(&f);
+    const fmt = try parseWavFmt(&reader, 16, .little);
+    try testing.expectEqual(Codec.adpcm_rhetorex, fmt.codec);
+    try testing.expectEqual(@as(u32, 8000), fmt.sample_rate);
+    try testing.expectEqual(@as(u16, 4), fmt.bits);
+
+    // bits==3：采样率覆盖为 8000*3/4 = 6000（riffdec.c 258-259）
+    var f2 = fmtBytes(0x0100, 1, 8000, 4000, 1, 3, .little);
+    var reader2 = io.Reader.openMem(&f2);
+    const fmt2 = try parseWavFmt(&reader2, 16, .little);
+    try testing.expectEqual(Codec.adpcm_rhetorex, fmt2.codec);
+    try testing.expectEqual(@as(u32, 6000), fmt2.sample_rate);
+    try testing.expectEqual(@as(u16, 3), fmt2.bits);
+
+    // 立体声 → UnsupportedFormat（adpcm.c 292-294 max_channels=1）
+    var f3 = fmtBytes(0x0100, 2, 8000, 8000, 2, 4, .little);
+    var reader3 = io.Reader.openMem(&f3);
+    try testing.expectError(error.UnsupportedFormat, parseWavFmt(&reader3, 16, .little));
 }
