@@ -98,6 +98,7 @@ const ext_format = [_]struct { ext: []const u8, fmt: probe.Format }{
     .{ .ext = "mpp", .fmt = .mpc },
     .{ .ext = "mp+", .fmt = .mpc },
     .{ .ext = "tta", .fmt = .tta },
+    .{ .ext = "aob", .fmt = .mpegps },
 };
 
 /// 归一化扩展名：去前导点、转小写（ASCII）。
@@ -155,4 +156,6 @@ test "takeover: ofExt 命中/未命中/大小写" {
         if (probe.enabled(.ac3)) Verdict.yes else Verdict.no,
         ofExt(".ac3"),
     );
+    try testing.expectEqual(Verdict.yes, ofExt(".aob"));
+    try testing.expectEqual(Verdict.yes, ofExt("AOB"));
 }

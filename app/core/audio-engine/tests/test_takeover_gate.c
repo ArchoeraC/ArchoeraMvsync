@@ -16,7 +16,7 @@
  * probe.Format 枚举序（kernel/probe.zig）——顺序敏感，改动须同步本文件：
  *   0 ogg_opus 1 ogg_vorbis 2 ogg_flac 3 ogg_speex 4 flac 5 wav 6 mp3 7 m4a
  *   8 aac 9 latm 10 ape 11 wv 12 shn 13 tak 14 dsd 15 amr 16 amrwb 17 ac3
- *   18 mlp 19 truehd 20 wma 21 dts 22 mka 23 mpc 24 tta 25 unknown
+ *   18 mlp 19 truehd 20 wma 21 dts 22 mka 23 mpc 24 tta 25 mpegps 26 unknown
  */
 #include <stdio.h>
 #include <stdlib.h>
@@ -29,8 +29,8 @@
 #define FMT_FLAC    4
 #define FMT_AC3     17
 #define FMT_DTS     21
-#define FMT_UNKNOWN 25
-#define FMT_COUNT   26
+#define FMT_UNKNOWN 26
+#define FMT_COUNT   27
 
 static int g_fail = 0;
 #define CHECK(cond, msg)                                                   \

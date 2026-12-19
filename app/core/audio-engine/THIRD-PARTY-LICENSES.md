@@ -127,6 +127,7 @@ Zig 内核（`app/core/audio-engine/kernel/`，构建产物 `libarchoera_kernel`
 | TTA | `fmt/tta/core.zig` | `tta.c`（逐句对齐 FFmpeg n9.0.1） |
 | TAK | `fmt/tak/{core,lib,tables}.zig` | `takdec.c` + `tak.c`（逐句对齐 FFmpeg n9.0.1） |
 | Shorten | `fmt/shn/core.zig` | `shorten.c`（逐句对齐 FFmpeg n9.0.1） |
+| DVD-Audio（MPEG-PS AOB） | `fmt/mpegps.zig` | `mpeg.c`（`mpegps_read_pes_header` / `mpegps_read_packet`）+ `pcm-dvda.c`（对照 FFmpeg 9.1） |
 
 ### 移植 / 依赖（libopus → 衍生作品，BSD-3-Clause，IETF RFC 6716 参考实现）
 
@@ -173,7 +174,7 @@ GPL 参考源；后续若需变更实现方式，应先做许可评估。任何 
 | 文件范围 | SPDX | 说明 |
 |---|---|---|
 | 本项目独立编写 | `AGPL-3.0-or-later` | 其余内核文件 |
-| FFmpeg `libavcodec` / `libavformat` 移植 / 转录 | `LGPL-2.1-or-later` | wma 全家（含 ASF 容器 / MDCT）、aac sbr·ps·mdct / latm / rt 表、ac3、als、amrwb、mpc、spx、dst、dsd、opus celt_tables·celt·pvq·rc·fft·header、tta、tak、shn、**flac**、**ape**、**dts**、**mlp**、**alac** |
+| FFmpeg `libavcodec` / `libavformat` 移植 / 转录 | `LGPL-2.1-or-later` | wma 全家（含 ASF 容器 / MDCT）、aac sbr·ps·mdct / latm / rt 表、ac3、als、amrwb、mpc、spx、dst、dsd、opus celt_tables·celt·pvq·rc·fft·header、tta、tak、shn、**flac**、**ape**、**dts**、**mlp**、**alac**、**mpegps** |
 | libopus 移植（SILK、kissfft、静态模式表） | `BSD-3-Clause` | 文件头保留 Xiph.Org 等上游版权声明 |
 | WavPack 移植 / 对照 | `BSD-3-Clause` | 文件头保留 David Bryant 等上游版权声明 |
 | minimp3 解码表转录 | `CC0-1.0` | 表值为事实数据，来源仍标注 |

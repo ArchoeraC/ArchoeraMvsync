@@ -812,7 +812,8 @@ enum ZkFormatHint {
     ZK_FMT_DTS        = 22,
     ZK_FMT_MKA        = 23,
     ZK_FMT_MPC        = 24,
-    ZK_FMT_TTA        = 25
+    ZK_FMT_TTA        = 25,
+    ZK_FMT_MPEGPS     = 26
 };
 
 /* 方向③ F5 接管门控（静态位图 + 格式/扩展名判定）。
