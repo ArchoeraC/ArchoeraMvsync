@@ -45,11 +45,64 @@ extension _WallLineParts on LyricsWallPainter {
     if (fade >= 0.995) return;
     final group = f.groups[index];
     final fs = group.isBG ? f.fontSize * kBgFontScale : f.fontSize;
-    final maxWidth = math.max(40.0, f.width - LyricsWallPainter._widthPad);
+    final maxWidth = _maxWidthFor(index);
     final alpha = (alphaOverride ?? _alphaFor(index)) * edge;
     if (alpha <= 0.002) return;
     final scale =
         scaleOverride ?? f.visuals.scaleAt(index, enableScale: f.enableScale);
+    if (_mixedSlots(group, maxWidth) != null) {
+      final h = _lineHeightAt(index);
+      final crossfade = fade > 0.005;
+      if (crossfade) {
+        canvas.saveLayer(
+          _lineBounds(index, cy),
+          Paint()..color = const Color(0xFFFFFFFF).withValues(alpha: 1 - fade),
+        );
+      }
+      canvas.save();
+      _scaleAbout(canvas, index, cy, h, scale, centerY: true);
+      final mainH = _drawMixedBaseLanesRaw(
+        canvas,
+        index,
+        group,
+        cy,
+        h,
+        fs,
+        maxWidth,
+        alpha,
+      );
+      if (f.blurMode == WallBlurMode.lite && f.blurStrength > 0.02) {
+        final anchorX = _scaleAnchorX(index);
+        canvas.save();
+        canvas.translate(anchorX, cy);
+        canvas.scale(LyricsWallPainter._liteGhostScale);
+        canvas.translate(-anchorX, -cy);
+        _drawMixedBaseLanesRaw(
+          canvas,
+          index,
+          group,
+          cy,
+          h,
+          fs,
+          maxWidth,
+          alpha * LyricsWallPainter._liteGhostAlpha * f.blurStrength,
+        );
+        canvas.restore();
+      }
+      _drawSubLines(
+        canvas,
+        index,
+        group,
+        cy - h / 2 + mainH,
+        active: false,
+        alpha: alpha,
+        fs: fs,
+        maxWidth: maxWidth,
+      );
+      canvas.restore();
+      if (crossfade) canvas.restore();
+      return;
+    }
     final base = _solidParagraph(
       index,
       group,
@@ -67,12 +120,9 @@ extension _WallLineParts on LyricsWallPainter {
       );
     }
     canvas.save();
-    // 非激活层只做轻微缩小，保持居中缩放；烘焙图与位置无关，不能被
-    // 「朝视口中心」的锚点影响。
-    _scaleAbout(canvas, cy, h, scale, centerY: true);
+    _scaleAbout(canvas, index, cy, h, scale, centerY: true);
     canvas.save();
-    canvas.translate(f.width / 2, cy);
-    canvas.translate(-base.width / 2, -h / 2);
+    canvas.translate(_lineLeft(index, base.width), cy - h / 2);
     canvas.drawParagraph(base, Offset.zero);
     canvas.restore();
     if (f.blurMode == WallBlurMode.lite && f.blurStrength > 0.02) {
@@ -84,8 +134,9 @@ extension _WallLineParts on LyricsWallPainter {
         fs: fs,
         maxWidth: maxWidth,
       );
+      final ghostCenterX = _lineLeft(index, ghost.width) + ghost.width / 2;
       canvas.save();
-      canvas.translate(f.width / 2, cy);
+      canvas.translate(ghostCenterX, cy);
       canvas.scale(LyricsWallPainter._liteGhostScale);
       canvas.translate(-ghost.width / 2, -h / 2);
       canvas.drawParagraph(ghost, Offset.zero);
@@ -113,20 +164,23 @@ extension _WallLineParts on LyricsWallPainter {
 
   /// 按声明式 [WallFrame.textAlign] 选择水平锚点：左对齐固定左边、
   /// 右对齐固定右边、居中固定中心，放大时不会把整行推离相邻行。
-  double _scaleAnchorX() => wallScaleAnchorX(
-    align: f.textAlign,
+  ///
+  /// 对唱行用逐行对齐（声部决定左右），因此锚点也要按 [index] 取。
+  double _scaleAnchorX(int index) => lyricsScaleAnchorX(
+    align: _alignFor(index),
     width: f.width,
     contentInset: LyricsWallPainter._widthPad,
   );
 
   void _scaleAbout(
     Canvas canvas,
+    int index,
     double cy,
     double h,
     double scale, {
     bool centerY = false,
   }) {
-    final anchorX = _scaleAnchorX();
+    final anchorX = _scaleAnchorX(index);
     final anchorY = centerY ? cy : _scaleAnchorY(cy, h);
     canvas.translate(anchorX, anchorY);
     canvas.scale(scale);
@@ -144,7 +198,7 @@ extension _WallLineParts on LyricsWallPainter {
     if (a <= 0.005) return;
     final group = f.groups[index];
     final fs = group.isBG ? f.fontSize * kBgFontScale : f.fontSize;
-    final maxWidth = math.max(40.0, f.width - LyricsWallPainter._widthPad);
+    final maxWidth = _maxWidthFor(index);
     final scale = f.visuals.scaleAt(index, enableScale: f.enableScale);
     if (a >= 0.995) {
       canvas.save();
@@ -172,12 +226,34 @@ extension _WallLineParts on LyricsWallPainter {
   ) {
     final h = _lineHeightAt(index);
     canvas.save();
-    _scaleAbout(canvas, cy, h, scale);
+    _scaleAbout(canvas, index, cy, h, scale);
+    if (_mixedSlots(group, maxWidth) != null) {
+      final mainH = _drawMixedActiveLanesRaw(
+        canvas,
+        index,
+        group,
+        cy,
+        h,
+        fs,
+        maxWidth,
+      );
+      _drawSubLines(
+        canvas,
+        index,
+        group,
+        cy - h / 2 + mainH,
+        active: true,
+        alpha: 1,
+        fs: fs,
+        maxWidth: maxWidth,
+      );
+      canvas.restore();
+      return;
+    }
     final fr = _fragRender(index, group, fs, maxWidth);
     if (fr != null) {
       canvas.save();
-      canvas.translate(f.width / 2, cy);
-      canvas.translate(-fr.width / 2, -h / 2);
+      canvas.translate(_lineLeft(index, fr.width), cy - h / 2);
       _drawFragments(canvas, group, fr, fs, maxWidth);
       canvas.restore();
       _drawSubLines(
@@ -202,8 +278,7 @@ extension _WallLineParts on LyricsWallPainter {
       maxWidth: maxWidth,
     );
     canvas.save();
-    canvas.translate(f.width / 2, cy);
-    canvas.translate(-main.width / 2, -h / 2);
+    canvas.translate(_lineLeft(index, main.width), cy - h / 2);
     canvas.drawParagraph(main, Offset.zero);
     canvas.restore();
     _drawSubLines(

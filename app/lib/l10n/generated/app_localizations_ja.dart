@@ -4865,6 +4865,15 @@ class AppLocalizationsJa extends AppLocalizations {
   String get settingsAmllWordSweep => 'ワードスイープ';
 
   @override
+  String get settingsLyricDuetMix => 'ワード単位のデュエット混在';
+
+  @override
+  String get settingsLyricDuetMixOn => '同じ行の異なる歌手を左右の列に並べて表示';
+
+  @override
+  String get settingsLyricDuetMixOff => 'ワード単位の声部を無視し、行の声部のみで表示';
+
+  @override
   String get settingsAmllHidePassed => '歌い終わった行を隠す';
 
   @override

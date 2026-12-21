@@ -67,6 +67,12 @@ mixin _AppPrefsLyricsActions on Notifier<AppPrefs> {
     state.save();
   }
 
+  /// 设置词级对唱混排（同一行内左右声部分列）。
+  void setLyricDuetMix(bool value) {
+    state = state.copyWithLyricDuetMix(value);
+    state.save();
+  }
+
   /// 设置歌词引擎与 AMLL 歌词墙参数。
   void setLyricAmll({
     String? engine,

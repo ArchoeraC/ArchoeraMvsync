@@ -24,11 +24,11 @@
 | 层次 | 内容 | 位置 |
 | --- | --- | --- |
 | 图标常量 | `EtaIcons.*`（213 个，含实心/描边） | `app/lib/eta/icon/eta_icons.dart` |
-| 品牌常量 | `EtaMark.brand`（均衡器频谱标识） | `app/lib/eta/mark/eta_mark.dart` |
+| 品牌常量 | `EtaMark.brand`（Solo 音符） | `app/lib/eta/mark/eta_mark.dart` |
 | 图标字体 | `EtaIcons`（family）→ `EtaIcons.ttf` | `app/assets/fonts/EtaIcons.ttf` |
 | 品牌字体 | `EtaMark`（family）→ `EtaMark.ttf` | `app/assets/fonts/EtaMark.ttf` |
 | 图标源/注册表 | 定稿 SVG + material 映射 | `app/eta-tools/eta_icons/` |
-| 品牌源图 | `logo-trim.png` → 黑白矢量 | `app/eta-tools/eta_mark/` |
+| 品牌源图 | `logo.svg` → 单色轮廓 | 仓库根目录 |
 
 - 两字体已在 `app/pubspec.yaml` 注册（`family: EtaIcons` / `family: EtaMark`）。
 - `eta_icons.dart` / `eta_mark.dart` 是 **AUTO-GENERATED** 文件：**不要手改**，
@@ -69,13 +69,14 @@ Icon(liked ? EtaIcons.heart : EtaIcons.heartOutline);
 
 ## 4. 品牌标识（EtaMark）怎么用
 
-品牌标识（均衡器频谱）走**独立字体族 `EtaMark`**，与通用图标解耦，不受
+品牌标识（Solo）走**独立字体族 `EtaMark`**，与通用图标解耦，不受
 泛化图标替换影响；现仅 `AppLogo` 使用。
 
 ```dart
-import 'package:archoera_mvsync/eta/mark/eta_mark.dart';
+import 'package:archoera_mvsync/widgets/layout/app_logo.dart';
 
-Icon(EtaMark.brand, size: 18, color: scheme.onPrimaryContainer);
+// 自动跟随 Theme.of(context).colorScheme.primary，紫色仅用于外部品牌素材。
+const AppLogo(size: 18);
 ```
 
 ## 5. 命名怎么来的（mapping 约定）
@@ -132,9 +133,10 @@ node app/eta-tools/eta_icons/3_gen_dart.mjs
 品牌标识 EtaMark 独立生成（改 logo 源图时）：
 
 ```bash
-node app/eta-tools/eta_mark/1_prepare.mjs   # logo-trim.png → brand.svg
+node app/eta-tools/eta_mark/1_prepare.mjs   # logo.svg → brand.svg
 node app/eta-tools/eta_mark/2_build_font.mjs
 cp app/eta-tools/eta_mark/dist/EtaMark.ttf app/assets/fonts/EtaMark.ttf
+cp app/eta-tools/eta_mark/dist/EtaMark.ttf site/assets/fonts/EtaMark.ttf
 ```
 
 > 注：`Icon化/` 全量素材已作本地参考删除且 gitignore；`0_gen_registry.py`

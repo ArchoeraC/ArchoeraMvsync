@@ -260,6 +260,229 @@ void main() {
       }
     });
 
+    test('平台歌词带说话人标记时用 TTML 声部校准（开关关闭也取元数据，保留平台歌词）', () async {
+      final prev = getRuntime();
+      setRuntime(runtime: ApisRuntime(getSetting: (_) => null));
+      const ttml =
+          '<tt xmlns="http://www.w3.org/ns/ttml" '
+          'xmlns:ttm="http://www.w3.org/ns/ttml#metadata">'
+          '<head><metadata>'
+          '<ttm:agent type="person" xml:id="v1"/>'
+          '<ttm:agent type="other" xml:id="v2"/>'
+          '</metadata></head><body><div>'
+          '<p begin="00:02.000" end="00:03.000" ttm:agent="v1">主唱</p>'
+          '<p begin="00:04.000" end="00:05.000" ttm:agent="v2">对唱</p>'
+          '</div></body></tt>';
+      getRuntime().lyricTtmlCache.set('netease', 't1', ttml);
+      try {
+        final src = _FakeSource(
+          'netease',
+          result: _match(
+            '[00:01.000]牧言：\n[00:02.000]主唱\n'
+            '[00:03.000]胖虎：\n[00:04.000]对唱',
+          ),
+        );
+        final engine = LyricsEngine([src]);
+        final groups = await engine.resolve(
+          _track('netease'),
+          trackId: 't1',
+          sourceOrder: const [],
+          preferRich: true,
+        );
+        expect([for (final g in groups) g.original.text], ['主唱', '对唱']);
+        expect([for (final g in groups) g.isDuet], [false, true]);
+        expect([for (final g in groups) g.agentId], ['v1', 'v2']);
+        expect(
+          [for (final g in groups) g.agentType],
+          [LyricAgentType.person, LyricAgentType.other],
+        );
+        expect(src.calls, 1);
+      } finally {
+        setRuntime(runtime: prev);
+      }
+    });
+
+    test('非 TTML 平台借 QQ 匹配到的 mid 取 TTML 声部校准', () async {
+      final prev = getRuntime();
+      setRuntime(runtime: ApisRuntime(getSetting: (_) => null));
+      const ttml =
+          '<tt xmlns="http://www.w3.org/ns/ttml" '
+          'xmlns:ttm="http://www.w3.org/ns/ttml#metadata">'
+          '<head><metadata>'
+          '<ttm:agent type="person" xml:id="v1"/>'
+          '<ttm:agent type="other" xml:id="v2"/>'
+          '</metadata></head><body><div>'
+          '<p begin="00:02.000" end="00:03.000" ttm:agent="v1">主唱</p>'
+          '<p begin="00:04.000" end="00:05.000" ttm:agent="v2">对唱</p>'
+          '</div></body></tt>';
+      getRuntime().lyricTtmlCache.set('qqmusic', 'mid1', ttml);
+      try {
+        final kg = _FakeSource(
+          'kugou',
+          result: _match(
+            '[00:01.000]牧言：\n[00:02.000]主唱\n'
+            '[00:03.000]胖虎：\n[00:04.000]对唱',
+          ),
+        );
+        final qq = _FakeSource(
+          'qqmusic',
+          result: const LyricMatchResult(
+            platform: 'qqmusic',
+            format: 'lrc',
+            content: '',
+            extra: {'mid': 'mid1'},
+          ),
+        );
+        final engine = LyricsEngine([kg, qq]);
+        final groups = await engine.resolve(
+          _track('kugou'),
+          trackId: 'k1',
+          sourceOrder: const ['qqmusic'],
+          preferRich: true,
+        );
+        expect([for (final g in groups) g.original.text], ['主唱', '对唱']);
+        expect([for (final g in groups) g.isDuet], [false, true]);
+        expect(kg.calls, 1);
+        expect(qq.calls, 1);
+      } finally {
+        setRuntime(runtime: prev);
+      }
+    });
+
+    test('amll:meta 校验通过并回写跨平台 id 别名缓存', () async {
+      final prev = getRuntime();
+      setRuntime(runtime: ApisRuntime(getSetting: (_) => null));
+      const ttml =
+          '<tt xmlns="http://www.w3.org/ns/ttml" '
+          'xmlns:ttm="http://www.w3.org/ns/ttml#metadata" '
+          'xmlns:amll="http://www.example.com/ns/amll">'
+          '<head><metadata>'
+          '<ttm:agent type="person" xml:id="v1"/>'
+          '<ttm:agent type="person" xml:id="v2"/>'
+          '<amll:meta key="musicName" value="春娇与志明"/>'
+          '<amll:meta key="artists" value="欧阳耀莹"/>'
+          '<amll:meta key="artists" value="街道办GDC"/>'
+          '<amll:meta key="ncmMusicId" value="2648883319"/>'
+          '<amll:meta key="qqMusicId" value="004Uln1G2Aunqw"/>'
+          '</metadata></head><body><div>'
+          '<p begin="00:02.000" end="00:03.000" ttm:agent="v1">主唱</p>'
+          '<p begin="00:04.000" end="00:05.000" ttm:agent="v2">对唱</p>'
+          '</div></body></tt>';
+      getRuntime().lyricTtmlCache.set('qqmusic', 'mid1', ttml);
+      try {
+        final track = Track(
+          id: 'k1',
+          title: '春娇与志明',
+          source: 'kugou',
+          artists: const [
+            TrackArtist(name: '街道办GDC'),
+            TrackArtist(name: '欧阳耀莹'),
+          ],
+        );
+        final kg = _FakeSource(
+          'kugou',
+          result: _match(
+            '[00:01.000]牧言：\n[00:02.000]主唱\n'
+            '[00:03.000]胖虎：\n[00:04.000]对唱',
+          ),
+        );
+        final qq = _FakeSource(
+          'qqmusic',
+          result: const LyricMatchResult(
+            platform: 'qqmusic',
+            format: 'lrc',
+            content: '',
+            extra: {'mid': 'mid1'},
+          ),
+        );
+        final engine = LyricsEngine([kg, qq]);
+        final groups = await engine.resolve(
+          track,
+          trackId: 'k1',
+          sourceOrder: const ['qqmusic'],
+          preferRich: true,
+        );
+        expect([for (final g in groups) g.isDuet], [false, true]);
+        expect(getRuntime().lyricTtmlCache.get('netease', '2648883319'), ttml);
+        expect(
+          getRuntime().lyricTtmlCache.get('qqmusic', '004Uln1G2Aunqw'),
+          ttml,
+        );
+      } finally {
+        setRuntime(runtime: prev);
+      }
+    });
+
+    test('amll:meta 与曲目不匹配的 TTML 被拒绝，继续跨源取正确声部', () async {
+      final prev = getRuntime();
+      setRuntime(runtime: ApisRuntime(getSetting: (_) => null));
+      const wrongTtml =
+          '<tt xmlns="http://www.w3.org/ns/ttml" '
+          'xmlns:ttm="http://www.w3.org/ns/ttml#metadata" '
+          'xmlns:amll="http://www.example.com/ns/amll">'
+          '<head><metadata>'
+          '<ttm:agent type="person" xml:id="v1"/>'
+          '<ttm:agent type="person" xml:id="v2"/>'
+          '<amll:meta key="musicName" value="完全不同的歌"/>'
+          '<amll:meta key="artists" value="别的歌手"/>'
+          '</metadata></head><body><div>'
+          '<p begin="00:02.000" end="00:03.000" ttm:agent="v1">主唱</p>'
+          '<p begin="00:04.000" end="00:05.000" ttm:agent="v1">对唱</p>'
+          '</div></body></tt>';
+      const rightTtml =
+          '<tt xmlns="http://www.w3.org/ns/ttml" '
+          'xmlns:ttm="http://www.w3.org/ns/ttml#metadata" '
+          'xmlns:amll="http://www.example.com/ns/amll">'
+          '<head><metadata>'
+          '<ttm:agent type="person" xml:id="v1"/>'
+          '<ttm:agent type="person" xml:id="v2"/>'
+          '<amll:meta key="musicName" value="春娇与志明"/>'
+          '<amll:meta key="artists" value="街道办GDC"/>'
+          '</metadata></head><body><div>'
+          '<p begin="00:02.000" end="00:03.000" ttm:agent="v1">主唱</p>'
+          '<p begin="00:04.000" end="00:05.000" ttm:agent="v2">对唱</p>'
+          '</div></body></tt>';
+      getRuntime().lyricTtmlCache.set('netease', 'n1', wrongTtml);
+      getRuntime().lyricTtmlCache.set('qqmusic', 'mid2', rightTtml);
+      try {
+        final track = Track(
+          id: 'n1',
+          title: '春娇与志明',
+          source: 'netease',
+          artists: const [TrackArtist(name: '街道办GDC')],
+        );
+        final nt = _FakeSource(
+          'netease',
+          result: _match(
+            '[00:01.000]牧言：\n[00:02.000]主唱\n'
+            '[00:03.000]胖虎：\n[00:04.000]对唱',
+          ),
+        );
+        final qq = _FakeSource(
+          'qqmusic',
+          result: const LyricMatchResult(
+            platform: 'qqmusic',
+            format: 'lrc',
+            content: '',
+            extra: {'mid': 'mid2'},
+          ),
+        );
+        final engine = LyricsEngine([nt, qq]);
+        final groups = await engine.resolve(
+          track,
+          trackId: 'n1',
+          sourceOrder: const ['netease', 'qqmusic'],
+          preferRich: true,
+        );
+        expect([for (final g in groups) g.isDuet], [false, true]);
+        expect([for (final g in groups) g.agentId], ['v1', 'v2']);
+        expect(nt.calls, 1);
+        expect(qq.calls, 1);
+      } finally {
+        setRuntime(runtime: prev);
+      }
+    });
+
     test('非 TTML 平台启用覆盖也不请求（直接平台回退）', () async {
       final prev = getRuntime();
       setRuntime(
@@ -314,11 +537,14 @@ void main() {
       expect(out.length, 2);
     });
 
-    test('脏话还原保持行数与结束时间', () {
+    test('脏话还原保持行数与结束时间，并保留声部字段', () {
       final input = [
         LyricGroup(
           original: const LyricLine(timeMs: 100, text: 'f**k'),
           endMs: 200,
+          agentId: 'v1 v2',
+          agentType: LyricAgentType.group,
+          vocalSide: LyricVocalSide.center,
         ),
       ];
       final out = LyricPipeline.standard.process(
@@ -327,6 +553,9 @@ void main() {
       );
       expect(out.length, 1);
       expect(out.single.endMs, 200);
+      expect(out.single.agentId, 'v1 v2');
+      expect(out.single.agentType, LyricAgentType.group);
+      expect(out.single.vocalSide, LyricVocalSide.center);
     });
   });
 }

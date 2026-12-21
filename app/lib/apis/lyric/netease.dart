@@ -161,10 +161,10 @@ String? _normalizeNeteaseYrc(String? yrc) {
 Future<LyricMatchResult?> nmGetLyricByPlatformId(
   String id, {
   bool preferRich = true,
-}) {
+}) async {
   // 立刻预热 TTML 抓取
   prefetchTTML('netease', [id], path: 'ncm-lyrics');
-  return fetchLyricOnce(
+  final result = await fetchLyricOnce(
     platform: 'netease',
     id: id,
     preferRich: preferRich,
@@ -195,9 +195,20 @@ Future<LyricMatchResult?> nmGetLyricByPlatformId(
         translation: trans?.content,
         romaji: roma?.content,
         romajiFormat: roma?.format,
-        extra: null,
+        extra: {'id': id},
       );
     },
+  );
+  if (result == null || result.extra?['id'] != null) return result;
+  return LyricMatchResult(
+    platform: result.platform,
+    format: result.format,
+    content: result.content,
+    translation: result.translation,
+    translationFormat: result.translationFormat,
+    romaji: result.romaji,
+    romajiFormat: result.romajiFormat,
+    extra: {...?result.extra, 'id': id},
   );
 }
 

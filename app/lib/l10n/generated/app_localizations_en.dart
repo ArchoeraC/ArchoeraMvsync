@@ -5033,6 +5033,17 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsAmllWordSweep => 'Word sweep';
 
   @override
+  String get settingsLyricDuetMix => 'Word-level duet mix';
+
+  @override
+  String get settingsLyricDuetMixOn =>
+      'Different singers in the same line are placed in left/right columns';
+
+  @override
+  String get settingsLyricDuetMixOff =>
+      'Ignore per-word parts; use the line\'s part only';
+
+  @override
   String get settingsAmllHidePassed => 'Hide passed lines';
 
   @override

@@ -60,7 +60,6 @@ extension _SideBarView on _SideBarState {
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          // Logo（白标：完全跟随全局主题对比色——底 primaryContainer、标 onPrimaryContainer）
                           const AppLogo(size: 30),
                           // 折叠态不显示文字（整体渐隐时无需单独过渡）
                           if (!collapsed)

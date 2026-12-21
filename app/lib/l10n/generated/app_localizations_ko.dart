@@ -4870,6 +4870,15 @@ class AppLocalizationsKo extends AppLocalizations {
   String get settingsAmllWordSweep => '단어 스윕';
 
   @override
+  String get settingsLyricDuetMix => '단어 단위 듀엣 혼합';
+
+  @override
+  String get settingsLyricDuetMixOn => '같은 줄의 다른 가수를 좌우 열로 나누어 표시';
+
+  @override
+  String get settingsLyricDuetMixOff => '단어 단위 파트를 무시하고 줄 파트만 사용';
+
+  @override
   String get settingsAmllHidePassed => '지난 행 숨기기';
 
   @override

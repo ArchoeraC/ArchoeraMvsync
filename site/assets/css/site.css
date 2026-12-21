@@ -154,6 +154,15 @@ code {
   font-family: "EtaMark";
 }
 
+.splash-logo, .logo-mark, .window-logo, .finale-mark {
+  color: #7761eb;
+}
+
+.window-logo .eta-mark,
+.finale-mark .eta-mark {
+  font-size: inherit;
+}
+
 .kicker {
   margin: 0 0 16px;
   font-family: var(--font-mono);
@@ -265,16 +274,13 @@ code {
 .splash-logo {
   width: 72px;
   height: 72px;
-  border-radius: 21.6px;
-  background: var(--primary-container);
-  color: var(--on-primary-container);
   display: grid;
   place-items: center;
   opacity: 0;
 }
 
 .splash-logo .icon {
-  font-size: 43.2px;
+  font-size: 72px;
 }
 
 .splash-brand {
@@ -472,16 +478,13 @@ code {
 .logo-mark {
   width: 30px;
   height: 30px;
-  border-radius: 9px;
-  background: var(--primary-container);
-  color: var(--on-primary-container);
   display: grid;
   place-items: center;
   flex-shrink: 0;
 }
 
 .logo-mark .icon {
-  font-size: 18px;
+  font-size: 30px;
 }
 
 .brand-name {
@@ -922,12 +925,9 @@ code {
 .window-logo {
   width: 20px;
   height: 20px;
-  border-radius: 6px;
-  background: #242424;
-  color: #d9d9d9;
   display: grid;
   place-items: center;
-  font-size: 12px;
+  font-size: 20px;
 }
 
 .window-title {
@@ -2397,11 +2397,7 @@ code {
   width: 56px;
   height: 56px;
   margin-bottom: 30px;
-  border-radius: 17px;
-  background: var(--primary-container);
-  color: var(--on-primary-container);
-  font-size: 33px;
-  box-shadow: 0 20px 60px -30px rgba(255, 255, 255, 0.35);
+  font-size: 56px;
 }
 
 .finale h2 {
@@ -3517,11 +3513,10 @@ body.lightbox-open {
   .splash-logo {
     width: 58px;
     height: 58px;
-    border-radius: 17px;
   }
 
   .splash-logo .icon {
-    font-size: 35px;
+    font-size: 58px;
   }
 
   .splash-footer {
@@ -3544,11 +3539,10 @@ body.lightbox-open {
   .stage .splash-logo {
     width: 40px;
     height: 40px;
-    border-radius: 12px;
   }
 
   .stage .splash-logo .icon {
-    font-size: 24px;
+    font-size: 40px;
   }
 
   .stage .splash-engine {

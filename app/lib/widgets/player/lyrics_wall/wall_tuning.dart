@@ -14,6 +14,7 @@ import 'dart:math' as math;
 import 'dart:ui' show TextAlign;
 
 import '../lyrics_shared/lyrics_bake_cache.dart';
+import '../lyrics_shared/lyrics_duet.dart';
 
 /// 非激活行最大失焦半径（逻辑像素，对应 AMLL `blur(1+distance)` 的 5px 上限）。
 const double kWallMaxBlurPx = 5.0;
@@ -189,21 +190,8 @@ double wallScaleAnchorX({
   required TextAlign align,
   required double width,
   required double contentInset,
-}) {
-  final maxWidth = math.max(40.0, width - contentInset);
-  final left = (width - maxWidth) / 2;
-  switch (align) {
-    case TextAlign.left:
-    case TextAlign.start:
-    case TextAlign.justify:
-      return left;
-    case TextAlign.right:
-    case TextAlign.end:
-      return left + maxWidth;
-    default:
-      return width / 2;
-  }
-}
+}) =>
+    lyricsScaleAnchorX(align: align, width: width, contentInset: contentInset);
 
 /// 行缩放（未激活 0.97 ↔ 激活 1.0）的纵向锚点。
 ///

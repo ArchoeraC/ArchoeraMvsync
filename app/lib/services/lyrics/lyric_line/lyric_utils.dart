@@ -88,19 +88,14 @@ void trimBgParentheses(List<LyricFragment> frags) {
   if (frags.isEmpty) return;
   final first = frags.first;
   if (first.text.isNotEmpty) {
-    frags[0] = LyricFragment(
-      text: first.text.substring(1),
-      startMs: first.startMs,
-      durationMs: first.durationMs,
-    );
+    frags[0] = _copyFragmentText(first, first.text.substring(1));
   }
   final lastIdx = frags.length - 1;
   final last = frags[lastIdx];
   if (last.text.isNotEmpty) {
-    frags[lastIdx] = LyricFragment(
-      text: last.text.substring(0, last.text.length - 1),
-      startMs: last.startMs,
-      durationMs: last.durationMs,
+    frags[lastIdx] = _copyFragmentText(
+      last,
+      last.text.substring(0, last.text.length - 1),
     );
   }
   frags.removeWhere((f) => f.text.isEmpty);
@@ -129,9 +124,31 @@ List<LyricFragment>? _fillFragmentDurations(
       dur = nextStart - f.startMs;
       if (dur <= 0) dur = 400;
     }
-    out.add(LyricFragment(text: f.text, startMs: f.startMs, durationMs: dur));
+    out.add(
+      LyricFragment(
+        text: f.text,
+        startMs: f.startMs,
+        durationMs: dur,
+        agentId: f.agentId,
+        agentType: f.agentType,
+        vocalSide: f.vocalSide,
+      ),
+    );
   }
   return out;
+}
+
+/// 独立说话人标记行（如 KRC / LRC 对唱间的 `牧言：` / `胖虎：`）→ 说话人名字。
+///
+/// 只认整行「短名字 + 末尾冒号」（不含句读 / 换行，名字最长 24 字符），
+/// 避免把歌词正文里的冒号句误当说话人。对唱左右归属不靠名字猜，由
+/// `lyric_roles.dart` 结合 TTML `ttm:agent` 行对齐结果判定。
+String? speakerMarkerOfLine(String text) {
+  final m = RegExp(r'^\s*([^:：\r\n，。！？、,.!?]{1,24}?)\s*[：:]\s*$')
+      .firstMatch(text);
+  if (m == null) return null;
+  final name = m.group(1)!.trim();
+  return name.isEmpty ? null : name;
 }
 
 /// 由播放位置（毫秒）取当前歌词组索引；无命中返回 -1。
@@ -176,3 +193,13 @@ double? nearestLyricMs(List<LyricGroup> groups, double ms) {
   }
   return best;
 }
+
+/// 复制片段并替换文本（保留声部 / 逐字元数据）。
+LyricFragment _copyFragmentText(LyricFragment f, String text) => LyricFragment(
+  text: text,
+  startMs: f.startMs,
+  durationMs: f.durationMs,
+  agentId: f.agentId,
+  agentType: f.agentType,
+  vocalSide: f.vocalSide,
+);

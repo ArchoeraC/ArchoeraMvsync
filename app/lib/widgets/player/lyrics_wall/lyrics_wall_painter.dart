@@ -21,9 +21,11 @@ import 'package:material_ui/material_ui.dart';
 import '../../../services/lyrics/lyric_line.dart';
 import '../lyrics_shared/lyrics_balance_cache.dart';
 import '../lyrics_shared/lyrics_bake_cache.dart';
+import '../lyrics_shared/lyrics_duet.dart';
 import '../lyrics_shared/lyrics_fragment_render.dart';
 import '../lyrics_shared/lyrics_fragment_paint.dart';
 import '../lyrics_shared/lyrics_layout.dart';
+import '../lyrics_shared/lyrics_mixed.dart';
 import '../lyrics_shared/lyrics_line_text.dart';
 import '../lyrics_shared/lyrics_balance.dart';
 import '../lyrics_shared/lyrics_row_visual.dart';
@@ -45,6 +47,32 @@ class LyricsWallPainter extends CustomPainter {
   static const double _widthPad = 24;
   static const double _liteGhostScale = 1.04;
   static const double _liteGhostAlpha = 0.35;
+
+  /// 第 [index] 行的最终水平对齐：对唱分栏优先，其余用布局默认对齐。
+  TextAlign _alignFor(int index) => index >= 0 && index < f.groups.length
+      ? f.duet.resolve(f.groups[index], f.textAlign)
+      : f.textAlign;
+
+  /// 该行可用排版宽度（对唱分栏时对侧缩进）。
+  double _maxWidthFor(int index) {
+    final base = math.max(40.0, f.width - _widthPad);
+    if (index < 0 || index >= f.groups.length) return base;
+    return f.duet.lineWidth(f.groups[index], base, f.width);
+  }
+
+  /// 该行排版盒左缘（视口坐标），与 [_maxWidthFor] 的分栏一致。
+  double _lineLeft(int index, double paragraphWidth) {
+    final base = math.max(40.0, f.width - _widthPad);
+    if (index < 0 || index >= f.groups.length) {
+      return f.width / 2 - paragraphWidth / 2;
+    }
+    return f.duet.lineLeft(
+      g: f.groups[index],
+      viewportWidth: f.width,
+      maxWidth: base,
+      paragraphWidth: paragraphWidth,
+    );
+  }
 
   /// 行中心 y：逐行弹簧位置 + 激活行的挤压偏移（仅绘制层）。
   double _lineY(int index) => f.yAt(index) + f.visuals.pushOffsetAt(index);

@@ -4804,6 +4804,15 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsAmllWordSweep => '逐字扫亮';
 
   @override
+  String get settingsLyricDuetMix => '词级对唱混排';
+
+  @override
+  String get settingsLyricDuetMixOn => '同一句内不同演唱者按左右声部分列';
+
+  @override
+  String get settingsLyricDuetMixOff => '忽略词级声部，按整行声部显示';
+
+  @override
   String get settingsAmllHidePassed => '隐藏已唱行';
 
   @override
@@ -11325,6 +11334,15 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
 
   @override
   String get settingsAmllWordSweep => '逐字扫亮';
+
+  @override
+  String get settingsLyricDuetMix => '词级对唱混排';
+
+  @override
+  String get settingsLyricDuetMixOn => '同一句内不同演唱者按左右声部分列';
+
+  @override
+  String get settingsLyricDuetMixOff => '忽略词级声部，按整行声部显示';
 
   @override
   String get settingsAmllHidePassed => '隐藏已唱行';
@@ -17849,6 +17867,15 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get settingsAmllWordSweep => '逐字掃亮';
+
+  @override
+  String get settingsLyricDuetMix => '詞級對唱混排';
+
+  @override
+  String get settingsLyricDuetMixOn => '同一句內不同演唱者按左右聲部分列';
+
+  @override
+  String get settingsLyricDuetMixOff => '忽略詞級聲部，按整行聲部顯示';
 
   @override
   String get settingsAmllHidePassed => '隱藏已唱行';

@@ -18,7 +18,11 @@ import 'lyrics_layout.dart';
 /// 一组的平衡结果（主行 + 可选译文 / 音译）。
 @immutable
 class LyricsBalancedGroup {
-  const LyricsBalancedGroup({required this.main, this.translation, this.romaji});
+  const LyricsBalancedGroup({
+    required this.main,
+    this.translation,
+    this.romaji,
+  });
 
   final BalancedLyric main;
   final BalancedLyric? translation;
@@ -107,9 +111,16 @@ class _BalanceSlot {
   LyricsBalancedGroup? value;
 }
 
+class _LaneBalanceSlot {
+  Object? key;
+  BalancedLyric? value;
+}
+
 /// 可见窗口内的平衡结果缓存（与段落缓存同一淘汰口径）。
 class LyricsBalanceCache {
   final Map<int, _BalanceSlot> _entries = <int, _BalanceSlot>{};
+  final Map<(int, int), _LaneBalanceSlot> _laneEntries =
+      <(int, int), _LaneBalanceSlot>{};
 
   LyricsBalancedGroup obtain(
     int index,
@@ -124,14 +135,36 @@ class LyricsBalanceCache {
     return value;
   }
 
-  /// 只保留 [keep] 中的行（可见窗口）。
-  void pruneTo(Set<int> keep) {
-    if (_entries.isEmpty) return;
-    _entries.removeWhere((key, _) => !keep.contains(key));
+  /// 混排列（行索引 + 列索引）的平衡结果。
+  BalancedLyric obtainLane(
+    int index,
+    int lane,
+    Object key,
+    BalancedLyric Function() build,
+  ) {
+    final slot = _laneEntries.putIfAbsent((index, lane), _LaneBalanceSlot.new);
+    if (slot.value != null && slot.key == key) return slot.value!;
+    final value = build();
+    slot.key = key;
+    slot.value = value;
+    return value;
   }
 
-  void clear() => _entries.clear();
+  /// 只保留 [keep] 中的行（可见窗口）。
+  void pruneTo(Set<int> keep) {
+    if (_entries.isNotEmpty) {
+      _entries.removeWhere((key, _) => !keep.contains(key));
+    }
+    if (_laneEntries.isNotEmpty) {
+      _laneEntries.removeWhere((key, _) => !keep.contains(key.$1));
+    }
+  }
+
+  void clear() {
+    _entries.clear();
+    _laneEntries.clear();
+  }
 
   /// 当前缓存条目数（测试用）。
-  int get entryCount => _entries.length;
+  int get entryCount => _entries.length + _laneEntries.length;
 }

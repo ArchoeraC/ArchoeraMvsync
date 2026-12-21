@@ -15,6 +15,7 @@ import 'dart:math' as math;
 import 'package:flutter/painting.dart';
 
 import '../../../services/lyrics/lyric_line.dart';
+import '../lyrics_shared/lyrics_duet.dart';
 import '../lyrics_shared/lyrics_layout.dart';
 
 /// 几何层配置。
@@ -26,6 +27,8 @@ class WallGeometryStyle {
     this.fontWeight = FontWeight.w600,
     this.showTranslation = true,
     this.showRomanization = false,
+    this.duet = LyricsDuetPlan.none,
+    this.viewportWidth,
   });
 
   final double fontSize;
@@ -35,7 +38,17 @@ class WallGeometryStyle {
   final bool showTranslation;
   final bool showRomanization;
 
+  /// 对唱分栏计划（affects line maxWidth via opposite-side indent）。
+  final LyricsDuetPlan duet;
+
+  /// 容器宽度（用于窄屏 8% 缩进判定；缺省按 content + 24 估算）。
+  final double? viewportWidth;
+
   double get gapPx => fontSize * kLyricLineGapEm;
+
+  /// 该行实际可用排版宽度（与绘制端共用 `LyricsDuetPlan.lineWidth`）。
+  double lineMaxWidth(LyricGroup g) =>
+      duet.lineWidth(g, maxWidth, viewportWidth ?? maxWidth + 24);
 }
 
 /// 一组歌词的几何信息。
@@ -89,10 +102,11 @@ class WallGeometry {
         groups[i],
         fontSize: style.fontSize,
         fontFamily: style.fontFamily,
-        maxWidth: style.maxWidth,
+        maxWidth: style.lineMaxWidth(groups[i]),
         showTranslation: style.showTranslation,
         showRomanization: style.showRomanization,
         fontWeight: style.fontWeight,
+        enableMixed: style.duet.mixedEnabled,
       );
       if ((h - heights[i]).abs() > 0.01) {
         heights[i] = h;

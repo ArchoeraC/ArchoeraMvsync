@@ -22,6 +22,37 @@ class _Painter extends CustomPainter {
   static const double _liteGhostScale = 1.04;
   static const double _liteGhostAlpha = 0.35;
 
+  /// 第 [index] 行的最终水平对齐：对唱分栏优先，其余用布局默认对齐。
+  TextAlign _alignFor(int index) => index >= 0 && index < c.groups.length
+      ? c.duet.resolve(c.groups[index], c.textAlign)
+      : c.textAlign;
+
+  /// 基础内容宽度（未扣对唱缩进）。
+  double get _baseMaxWidth => math.max(40.0, c.w - _widthPad);
+
+  /// 该行可用排版宽度（对唱分栏时对侧缩进）。
+  double _maxWidthFor(int index) => index >= 0 && index < c.groups.length
+      ? c.duet.lineWidth(c.groups[index], _baseMaxWidth, c.w)
+      : _baseMaxWidth;
+
+  /// 该行排版盒左缘（视口坐标）。
+  double _lineLeft(int index, double paragraphWidth) =>
+      index >= 0 && index < c.groups.length
+      ? c.duet.lineLeft(
+          g: c.groups[index],
+          viewportWidth: c.w,
+          maxWidth: _baseMaxWidth,
+          paragraphWidth: paragraphWidth,
+        )
+      : c.w / 2 - paragraphWidth / 2;
+
+  /// 该行缩放的水平锚点（逐行对齐：左/右/居中）。
+  double _scaleAnchorX(int index) => lyricsScaleAnchorX(
+    align: _alignFor(index),
+    width: c.w,
+    contentInset: _widthPad,
+  );
+
   @override
   void paint(Canvas canvas, Size size) {
     // 防御性取交集：y/heights/groups 任一失配（如换歌瞬间）都按最短绘制，

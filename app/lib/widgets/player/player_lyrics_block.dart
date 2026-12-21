@@ -152,6 +152,7 @@ class PlayerLyricsBlock extends ConsumerWidget {
         textAlign: textAlign,
         animate: animate,
         edgeFade: wallEdgeFade,
+        duetMix: prefs.lyricDuetMix,
         onSeek: onSeek ?? (_) {},
       );
     } else if (engine == 'amll') {
@@ -178,6 +179,7 @@ class PlayerLyricsBlock extends ConsumerWidget {
         textAlign: textAlign,
         animate: animate,
         edgeFade: wallEdgeFade,
+        duetMix: prefs.lyricDuetMix,
         onSeek: onSeek ?? (_) {},
       );
     } else {
