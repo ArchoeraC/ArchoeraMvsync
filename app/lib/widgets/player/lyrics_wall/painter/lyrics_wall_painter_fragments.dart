@@ -23,11 +23,8 @@ extension _WallFragmentParts on LyricsWallPainter {
       lineStartMs: group.original.timeMs,
       positionMs: f.positionMs,
       featherPx: f.wordFadeWidth * f.fontSize,
-      transform: (k, dur, lineRelMs) => (
-        dx: 0.0,
-        dy: _wordFloat(k, fr, dur, lineRelMs, fs),
-        scale: 1.0,
-      ),
+      transform: (k, dur, lineRelMs) =>
+          (dx: 0.0, dy: _wordFloat(k, fr, dur, lineRelMs, fs), scale: 1.0),
     );
   }
 
@@ -69,7 +66,7 @@ extension _WallFragmentParts on LyricsWallPainter {
           : null;
       if (fr != null) {
         canvas.save();
-        canvas.translate(f.width / 2 - fr.width / 2, below);
+        canvas.translate(_lineLeft(index, fr.width), below);
         _drawFragments(
           canvas,
           group,
@@ -89,7 +86,7 @@ extension _WallFragmentParts on LyricsWallPainter {
           fs,
           maxWidth,
         );
-        canvas.drawParagraph(sub, Offset(f.width / 2 - sub.width / 2, below));
+        canvas.drawParagraph(sub, Offset(_lineLeft(index, sub.width), below));
         below += sub.height;
       }
     }
@@ -100,7 +97,7 @@ extension _WallFragmentParts on LyricsWallPainter {
           : null;
       if (fr != null) {
         canvas.save();
-        canvas.translate(f.width / 2 - fr.width / 2, below);
+        canvas.translate(_lineLeft(index, fr.width), below);
         _drawFragments(
           canvas,
           group,
@@ -120,7 +117,7 @@ extension _WallFragmentParts on LyricsWallPainter {
           fs,
           maxWidth,
         );
-        canvas.drawParagraph(sub, Offset(f.width / 2 - sub.width / 2, below));
+        canvas.drawParagraph(sub, Offset(_lineLeft(index, sub.width), below));
         below += sub.height;
       }
     }
@@ -142,6 +139,6 @@ extension _WallFragmentParts on LyricsWallPainter {
     fontFamily: f.fontFamily,
     played: f.played,
     maxWidth: maxWidth,
-    textAlign: f.textAlign,
+    textAlign: _alignFor(index),
   );
 }

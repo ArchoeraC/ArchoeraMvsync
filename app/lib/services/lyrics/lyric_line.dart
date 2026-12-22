@@ -249,6 +249,9 @@ List<LyricGroup> parseLyricGroups({
       fragments: _fillFragmentDurations(g.fragments, g.original.timeMs, end),
       endMs: end,
       isBG: g.isBG,
+      agentId: g.agentId,
+      agentType: g.agentType,
+      vocalSide: g.vocalSide,
     );
   });
 }

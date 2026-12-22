@@ -27,6 +27,7 @@ class _LineSlot {
 /// 歌词段落缓存。
 class LyricsParagraphCache {
   final Map<int, _LineSlot> _lines = <int, _LineSlot>{};
+  final Map<(int, int), _LineSlot> _laneLines = <(int, int), _LineSlot>{};
 
   /// 取（或构建）第 [index] 行的主段落。[key] 相同则复用，否则调用 [build] 重建。
   ui.Paragraph obtainMain(
@@ -84,15 +85,37 @@ class LyricsParagraphCache {
     return p;
   }
 
+  /// 混排列主段落（行索引 + 列索引）。
+  ui.Paragraph obtainLaneMain(
+    int index,
+    int lane,
+    Object key,
+    ui.Paragraph Function() build,
+  ) {
+    final slot = _laneLines.putIfAbsent((index, lane), _LineSlot.new);
+    if (slot.main != null && slot.mainKey == key) return slot.main!;
+    final p = build();
+    slot.main = p;
+    slot.mainKey = key;
+    return p;
+  }
+
   /// 只保留 [visible] 中的行，淘汰其余（可见窗口缓存，内存有界）。
   void pruneTo(Set<int> visible) {
-    if (_lines.isEmpty) return;
-    _lines.removeWhere((k, _) => !visible.contains(k));
+    if (_lines.isNotEmpty) {
+      _lines.removeWhere((k, _) => !visible.contains(k));
+    }
+    if (_laneLines.isNotEmpty) {
+      _laneLines.removeWhere((k, _) => !visible.contains(k.$1));
+    }
   }
 
   /// 清空全部缓存（切歌 / 布局尺寸 / 字体变化）。
-  void clear() => _lines.clear();
+  void clear() {
+    _lines.clear();
+    _laneLines.clear();
+  }
 
   /// 当前缓存的行数（测试用）。
-  int get entryCount => _lines.length;
+  int get entryCount => _lines.length + _laneLines.length;
 }

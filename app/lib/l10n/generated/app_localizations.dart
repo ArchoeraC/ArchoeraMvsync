@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:material_ui/material_ui.dart' show GlobalMaterialLocalizations;
 import 'package:intl/intl.dart' as intl;
 
 import 'app_localizations_de.dart';
@@ -83,8 +83,7 @@ abstract class AppLocalizations {
   /// delegates.
   ///
   /// Returns a list of localizations delegates containing this delegate along with
-  /// GlobalMaterialLocalizations.delegate, GlobalCupertinoLocalizations.delegate,
-  /// and GlobalWidgetsLocalizations.delegate.
+  /// GlobalMaterialLocalizations.delegates.
   ///
   /// Additional delegates can be added by appending to this list in
   /// MaterialApp. This list does not have to be used at all if a custom list
@@ -92,9 +91,7 @@ abstract class AppLocalizations {
   static const List<LocalizationsDelegate<dynamic>> localizationsDelegates =
       <LocalizationsDelegate<dynamic>>[
         delegate,
-        GlobalMaterialLocalizations.delegate,
-        GlobalCupertinoLocalizations.delegate,
-        GlobalWidgetsLocalizations.delegate,
+        ...GlobalMaterialLocalizations.delegates,
       ];
 
   /// A list of this localizations delegate's supported locales.
@@ -8827,6 +8824,24 @@ abstract class AppLocalizations {
   /// In zh_CN, this message translates to:
   /// **'逐字扫亮'**
   String get settingsAmllWordSweep;
+
+  /// No description provided for @settingsLyricDuetMix.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'词级对唱混排'**
+  String get settingsLyricDuetMix;
+
+  /// No description provided for @settingsLyricDuetMixOn.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'同一句内不同演唱者按左右声部分列'**
+  String get settingsLyricDuetMixOn;
+
+  /// No description provided for @settingsLyricDuetMixOff.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'忽略词级声部，按整行声部显示'**
+  String get settingsLyricDuetMixOff;
 
   /// No description provided for @settingsAmllHidePassed.
   ///

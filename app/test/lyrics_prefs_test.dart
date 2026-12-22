@@ -127,4 +127,14 @@ void main() {
       );
     });
   });
+
+  group('词级对唱混排开关', () {
+    test('默认开启，可关闭并写回', () {
+      expect(AppPrefs().lyricDuetMix, isTrue);
+      final off = AppPrefs().copyWithLyricDuetMix(false);
+      expect(off.lyricDuetMix, isFalse);
+      expect(off.data[lyricDuetMixKey], isFalse);
+      expect(off.copyWithLyricDuetMix(true).lyricDuetMix, isTrue);
+    });
+  });
 }

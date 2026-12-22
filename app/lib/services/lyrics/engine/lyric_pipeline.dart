@@ -114,12 +114,19 @@ class UncensorLyricProcessor implements LyricPostProcessor {
                       text: unmaskProfanity(f.text),
                       startMs: f.startMs,
                       durationMs: f.durationMs,
+                      agentId: f.agentId,
+                      agentType: f.agentType,
+                      vocalSide: f.vocalSide,
                     ),
                 ],
           // 必须保留行结束时间：AMLL 引擎用 endMs 判定严格覆盖范围。
           endMs: g.endMs,
           // 背景人声标记：渲染字号/位置与主行不同，重建时必须保留。
           isBG: g.isBG,
+          // 声部（TTML ttm:agent）：分栏布局依赖原始 agent / 类型 / 侧，重建时保留。
+          agentId: g.agentId,
+          agentType: g.agentType,
+          vocalSide: g.vocalSide,
         ),
     ];
   }

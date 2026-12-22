@@ -25,6 +25,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../l10n/l10n.dart';
 import '../../../services/lyrics/lyric_line.dart';
 import '../lyrics_shared/lyrics_blur_budget.dart';
+import '../lyrics_shared/lyrics_duet.dart';
 import 'lyrics_wall_painter.dart';
 import '../lyrics_shared/lyrics_clock.dart';
 import 'wall_frame.dart';
@@ -66,6 +67,7 @@ class LyricsWall extends StatefulWidget {
     this.textAlign = TextAlign.center,
     this.animate = true,
     this.edgeFade = false,
+    this.duetMix = true,
   });
 
   final List<LyricGroup> groups;
@@ -91,6 +93,9 @@ class LyricsWall extends StatefulWidget {
   final TextAlign textAlign;
   final bool animate;
   final bool edgeFade;
+
+  /// 词级对唱混排开关（关闭后忽略片段级声部，按整行 / 普通单行展示）。
+  final bool duetMix;
 
   @override
   State<LyricsWall> createState() => LyricsWallState();
@@ -200,7 +205,8 @@ class LyricsWallState extends State<LyricsWall>
         oldWidget.fontFamily != widget.fontFamily ||
         oldWidget.showTranslation != widget.showTranslation ||
         oldWidget.showRomanization != widget.showRomanization ||
-        oldWidget.fontWeight != widget.fontWeight) {
+        oldWidget.fontWeight != widget.fontWeight ||
+        oldWidget.duetMix != widget.duetMix) {
       _metricsDirty = true;
     }
     if (!_metricsDirty) {

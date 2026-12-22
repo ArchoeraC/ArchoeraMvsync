@@ -15,6 +15,10 @@ extension _WallLayoutParts on LyricsWallState {
     _f.clearCaches();
     _visualsClear();
     _f.groups = widget.groups;
+    _f.duet = LyricsDuetPlan.fromGroups(
+      widget.groups,
+      enableMixed: widget.duetMix,
+    );
     _timeline = WallTimeline.build(widget.groups);
     _geometry = WallGeometry(
       groups: widget.groups,
@@ -25,6 +29,8 @@ extension _WallLayoutParts on LyricsWallState {
         fontWeight: widget.fontWeight,
         showTranslation: widget.showTranslation,
         showRomanization: widget.showRomanization,
+        duet: _f.duet,
+        viewportWidth: _width,
       ),
     );
     _f.timeline = _timeline;

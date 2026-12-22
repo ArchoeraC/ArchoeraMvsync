@@ -89,7 +89,7 @@ site/
 
 | 页面实现 | 应用源码 | 参数 |
 | --- | --- | --- |
-| `.splash-logo` | `app/lib/widgets/common/splash_screen/splash_screen_widgets.dart` | 72px 圆角方块（radius 21.6）、0–500ms 上移 16% + 渐亮、`easeOutExpo` |
+| `.splash-logo` | `app/lib/widgets/common/splash_screen/splash_screen_widgets.dart` | 72px Solo 音符（跟随主题 `colorScheme.primary`）、0–500ms 上移 16% + 渐亮、`easeOutExpo` |
 | `.splash-brand .char` | 同上 `_StaggeredText` / `_StaggeredChar` | 34px/700 Manrope、逐字延迟 38ms、单字 420ms、上移 18px、`easeOutCubic` |
 | `.splash-glow` | 同上 `_buildGlow` | 主色 `#D0D3DA`，Alignment(-0.7, -0.8)，radius 1.1，0–550ms 淡入 |
 | `.splash-footer` | 同上 `_buildFooter` | bottom 32、350–850ms、终态 0.4 透明度 |

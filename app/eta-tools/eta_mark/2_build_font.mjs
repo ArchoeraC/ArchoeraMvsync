@@ -1,6 +1,6 @@
 // EtaMark 独立字体族打包：把 app/eta-tools/eta_mark/svg/*.svg 打成品牌字形字体
 // family=EtaMark（专用品牌字形，不混入 EtaIcons）。
-// codepoint：brand=0xE101（均衡器频谱）/ erasync=0xE102（圆角方+波形）。
+// codepoint：brand=0xE101（Solo）/ erasync=0xE102（圆角方+波形）。
 // 用法：node app/eta-tools/eta_mark/2_build_font.mjs
 import fs from 'node:fs';
 import path from 'node:path';
@@ -29,4 +29,13 @@ await svgtofont({
   },
 });
 
+// 不同尺寸的 SVG 混排时，较小字形可能没有自动放大到完整字宽。
+const { openSync } = await import('fontkit');
+const font = openSync(path.join(DIST, 'EtaMark.ttf'));
+for (const [name, code] of Object.entries(CODEPOINTS)) {
+  const glyph = font.glyphForCodePoint(code);
+  if (!glyph.id || glyph.advanceWidth !== 1000 || glyph.bbox.width < 750) {
+    throw new Error(`EtaMark: invalid glyph size for ${name}`);
+  }
+}
 console.log('EtaMark.ttf 生成 -> app/eta-tools/eta_mark/dist/EtaMark.ttf (glyphs:', Object.keys(CODEPOINTS).join(', ') + ')');

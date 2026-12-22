@@ -18,7 +18,9 @@ import 'dart:math' as math;
 import 'package:flutter/painting.dart';
 
 import '../../../services/lyrics/lyric_line.dart';
+import 'lyrics_balance.dart';
 import 'lyrics_balance_cache.dart';
+import 'lyrics_mixed.dart';
 
 /// 主行与翻译之间的间距（按主字号比例）——**简单引擎 `LyricsLegacy` 专用**。
 const double kMainTranslationGapEm = 0.05; // 主↔译 0.05×
@@ -86,6 +88,7 @@ List<double> computeLineHeights(
   bool showTranslation = kDefaultShowTranslation,
   bool showRomanization = false,
   FontWeight fontWeight = FontWeight.w600,
+  bool enableMixed = true,
 }) {
   return [
     for (final g in groups)
@@ -97,6 +100,7 @@ List<double> computeLineHeights(
         showTranslation: showTranslation,
         showRomanization: showRomanization,
         fontWeight: fontWeight,
+        enableMixed: enableMixed,
       ),
   ];
 }
@@ -110,6 +114,7 @@ double computeLineHeight(
   bool showTranslation = kDefaultShowTranslation,
   bool showRomanization = false,
   FontWeight fontWeight = FontWeight.w600,
+  bool enableMixed = true,
 }) {
   return _measureGroup(
     g,
@@ -119,6 +124,7 @@ double computeLineHeight(
     showTranslation,
     showRomanization,
     fontWeight,
+    enableMixed,
   );
 }
 
@@ -150,6 +156,7 @@ double _measureGroup(
   bool showTranslation,
   bool showRomanization,
   FontWeight fontWeight,
+  bool enableMixed,
 ) {
   // 背景人声行字号更小（对齐 AMLL `--amll-lp-bg-line-scale`）。
   final mainFs = g.isBG ? fontSize * kBgFontScale : fontSize;
@@ -164,14 +171,16 @@ double _measureGroup(
     showTranslation: showTranslation,
     showRomanization: showRomanization,
   );
-  var h = _textHeight(
-    balanced.main.text,
-    mainFs,
-    fontFamily,
-    maxWidth,
+  final mainHeight = _measureMainHeight(
+    g,
+    balanced,
+    fontSize: mainFs,
+    fontFamily: fontFamily,
     fontWeight: fontWeight,
-    lineHeightEm: kLyricLineHeightEm,
+    maxWidth: maxWidth,
+    enableMixed: enableMixed,
   );
+  var h = mainHeight;
   final subFs = lyricTranslationFontSize(mainFs);
   // 翻译在主行下方、音译（罗马音）在翻译之下（与 painter / AMLL 子行顺序一致）。
   // 背景人声行也可能自带译文/音译（TTML `x-bg` 内嵌），绘制端会画出来，
@@ -197,6 +206,57 @@ double _measureGroup(
     );
   }
   return h;
+}
+
+/// 主行高度：普通行直接按整行文本量；词级混排行按各列宽度分别平衡换行，
+/// 取各列最高者（与绘制端单行多列并排一致）。
+double _measureMainHeight(
+  LyricGroup g,
+  LyricsBalancedGroup balanced, {
+  required double fontSize,
+  required String? fontFamily,
+  required FontWeight fontWeight,
+  required double maxWidth,
+  required bool enableMixed,
+}) {
+  final lanes = enableMixed ? splitLyricMixedLanes(g) : null;
+  if (lanes == null) {
+    return _textHeight(
+      balanced.main.text,
+      fontSize,
+      fontFamily,
+      maxWidth,
+      fontWeight: fontWeight,
+      lineHeightEm: kLyricLineHeightEm,
+    );
+  }
+  final slots = layoutLyricMixedLanes(lanes, maxWidth);
+  final style = TextStyle(
+    fontFamily: fontFamily,
+    fontSize: fontSize,
+    fontWeight: fontWeight,
+    height: kLyricLineHeightEm,
+  );
+  var maxH = 0.0;
+  for (final slot in slots) {
+    final laneBalanced = balanceLyricContent(
+      text: slot.lane.text,
+      fragments: slot.lane.fragments,
+      maxWidth: slot.width,
+      style: style,
+      textScaler: TextScaler.noScaling,
+    );
+    final h = _textHeight(
+      laneBalanced.text,
+      fontSize,
+      fontFamily,
+      slot.width,
+      fontWeight: fontWeight,
+      lineHeightEm: kLyricLineHeightEm,
+    );
+    if (h > maxH) maxH = h;
+  }
+  return maxH > 0 ? maxH : fontSize * kLyricLineHeightEm;
 }
 
 /// 单段文本排版实测高。TextPainter 按约定传入 [fontFamily]（可为 null，

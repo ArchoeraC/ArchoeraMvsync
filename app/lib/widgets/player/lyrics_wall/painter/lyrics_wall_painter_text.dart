@@ -39,8 +39,159 @@ extension _WallTextParts on LyricsWallPainter {
     fontWeight: f.fontWeight,
     played: f.played,
     maxWidth: maxWidth,
-    textAlign: f.textAlign,
+    textAlign: _alignFor(index),
   );
+
+  /// 词级混排的列槽位（null = 普通单列行 / 设置关闭混排）。
+  List<LyricMixedLaneSlot>? _mixedSlots(LyricGroup group, double maxWidth) =>
+      f.duet.mixedEnabled ? mixedLaneSlotsFor(group, maxWidth) : null;
+
+  BalancedLyric _mixedBalanced(
+    int index,
+    int lane,
+    LyricMixedLaneSlot slot,
+    double fs,
+  ) => obtainLyricsMixedLaneBalanced(
+    f.balanceCache,
+    index,
+    lane,
+    slot,
+    fontSize: fs,
+    fontFamily: f.fontFamily,
+    fontWeight: f.fontWeight,
+  );
+
+  ui.Paragraph _mixedParagraph(
+    int index,
+    int lane,
+    LyricMixedLaneSlot slot,
+    BalancedLyric balanced, {
+    required bool active,
+    required double alpha,
+    required double fs,
+  }) => buildLyricsMixedLaneParagraph(
+    f.cache,
+    index,
+    lane,
+    balanced,
+    active: active,
+    alpha: alpha,
+    fontSize: fs,
+    fontFamily: f.fontFamily,
+    fontWeight: f.fontWeight,
+    played: f.played,
+    unplayed: f.unplayed,
+    maxWidth: slot.width,
+    textAlign: slot.align,
+  );
+
+  LyricsFragmentRender? _mixedFragRender(
+    int index,
+    int lane,
+    LyricMixedLaneSlot slot,
+    BalancedLyric balanced,
+    double fs,
+  ) => obtainLyricsMixedLaneFragments(
+    f.fragCache,
+    index,
+    lane,
+    slot,
+    balanced,
+    wordSweep: f.wordSweep,
+    fontSize: fs,
+    fontFamily: f.fontFamily,
+    fontWeight: f.fontWeight,
+    played: f.played,
+    maxWidth: slot.width,
+    textAlign: slot.align,
+  );
+
+  /// 混排行基础层（调用方已应用行缩放）。
+  double _drawMixedBaseLanesRaw(
+    Canvas canvas,
+    int index,
+    LyricGroup group,
+    double cy,
+    double h,
+    double fs,
+    double maxWidth,
+    double alpha,
+  ) {
+    final slots = _mixedSlots(group, maxWidth);
+    if (slots == null) return 0;
+    final originX = _lineLeft(index, maxWidth);
+    final top = cy - h / 2;
+    var maxH = 0.0;
+    for (var k = 0; k < slots.length; k++) {
+      final slot = slots[k];
+      final balanced = _mixedBalanced(index, k, slot, fs);
+      final p = _mixedParagraph(
+        index,
+        k,
+        slot,
+        balanced,
+        active: false,
+        alpha: alpha,
+        fs: fs,
+      );
+      canvas.save();
+      canvas.translate(originX + slot.left, top);
+      canvas.drawParagraph(p, Offset.zero);
+      canvas.restore();
+      if (p.height > maxH) maxH = p.height;
+    }
+    return maxH;
+  }
+
+  /// 混排行激活层（调用方已应用行缩放）。
+  double _drawMixedActiveLanesRaw(
+    Canvas canvas,
+    int index,
+    LyricGroup group,
+    double cy,
+    double h,
+    double fs,
+    double maxWidth,
+  ) {
+    final slots = _mixedSlots(group, maxWidth);
+    if (slots == null) return 0;
+    final balancedList = <BalancedLyric>[];
+    final frList = <LyricsFragmentRender?>[];
+    for (var k = 0; k < slots.length; k++) {
+      final slot = slots[k];
+      final balanced = _mixedBalanced(index, k, slot, fs);
+      balancedList.add(balanced);
+      frList.add(_mixedFragRender(index, k, slot, balanced, fs));
+    }
+    final useFragments = frList.every((fr) => fr != null);
+    final originX = _lineLeft(index, maxWidth);
+    final top = cy - h / 2;
+    var maxH = 0.0;
+    for (var k = 0; k < slots.length; k++) {
+      final slot = slots[k];
+      canvas.save();
+      canvas.translate(originX + slot.left, top);
+      if (useFragments) {
+        final fr = frList[k]!;
+        _drawFragments(canvas, group, fr, fs, maxWidth);
+        if (fr.height > maxH) maxH = fr.height;
+      } else {
+        final p = _mixedParagraph(
+          index,
+          k,
+          slot,
+          balancedList[k],
+          active: true,
+          alpha: 1,
+          fs: fs,
+        );
+        canvas.drawParagraph(p, Offset.zero);
+        if (p.height > maxH) maxH = p.height;
+      }
+      canvas.restore();
+    }
+    return maxH;
+  }
 
   ui.Paragraph _solidParagraph(
     int index,
@@ -61,7 +212,7 @@ extension _WallTextParts on LyricsWallPainter {
     played: f.played,
     unplayed: f.unplayed,
     maxWidth: maxWidth,
-    textAlign: f.textAlign,
+    textAlign: _alignFor(index),
   );
 
   ui.Paragraph _romajiParagraph(
@@ -83,7 +234,7 @@ extension _WallTextParts on LyricsWallPainter {
     played: f.played,
     unplayed: f.unplayed,
     maxWidth: maxWidth,
-    textAlign: f.textAlign,
+    textAlign: _alignFor(index),
   );
 
   ui.Paragraph _translationParagraph(
@@ -105,6 +256,6 @@ extension _WallTextParts on LyricsWallPainter {
     played: f.played,
     unplayed: f.unplayed,
     maxWidth: maxWidth,
-    textAlign: f.textAlign,
+    textAlign: _alignFor(index),
   );
 }

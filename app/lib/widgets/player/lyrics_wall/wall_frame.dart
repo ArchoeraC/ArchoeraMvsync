@@ -11,6 +11,7 @@ library;
 import 'package:material_ui/material_ui.dart';
 
 import '../../../services/lyrics/lyric_line.dart';
+import '../lyrics_shared/lyrics_duet.dart';
 import '../lyrics_shared/lyrics_paragraph_cache.dart';
 import '../lyrics_shared/lyrics_fragment_render.dart';
 import '../lyrics_shared/lyrics_balance_cache.dart';
@@ -54,6 +55,9 @@ class WallFrame {
   double inactiveAlpha = 0.45;
   double wordFadeWidth = 0.5;
   TextAlign textAlign = TextAlign.center;
+
+  /// 对唱声部布局（切歌时由状态层按 groups 重建）。
+  LyricsDuetPlan duet = LyricsDuetPlan.none;
 
   bool wordSweep = true;
   bool hidePassed = false;

@@ -89,6 +89,7 @@ class LyricsFragmentRender {
 /// 重复尝试构建。
 class LyricsFragmentCache {
   final Map<int, _Entry> _entries = <int, _Entry>{};
+  final Map<(int, int), _Entry> _laneEntries = <(int, int), _Entry>{};
 
   LyricsFragmentRender? obtain(
     int index,
@@ -102,17 +103,38 @@ class LyricsFragmentCache {
     return render;
   }
 
+  /// 混排列（行索引 + 列索引）的逐字渲染数据。
+  LyricsFragmentRender? obtainLane(
+    int index,
+    int lane,
+    Object key,
+    LyricsFragmentRender? Function() build,
+  ) {
+    final e = _laneEntries[(index, lane)];
+    if (e != null && e.key == key) return e.render;
+    final render = build();
+    _laneEntries[(index, lane)] = _Entry(key, render);
+    return render;
+  }
+
   /// 只保留 [keep] 中的行（激活行 + 淡出中的上一行）。
   void pruneTo(Set<int> keep) {
-    if (_entries.isEmpty) return;
-    _entries.removeWhere((k, _) => !keep.contains(k));
+    if (_entries.isNotEmpty) {
+      _entries.removeWhere((k, _) => !keep.contains(k));
+    }
+    if (_laneEntries.isNotEmpty) {
+      _laneEntries.removeWhere((k, _) => !keep.contains(k.$1));
+    }
   }
 
   /// 清空缓存（切歌 / 字号 / 字体 / 宽度变化）。
-  void clear() => _entries.clear();
+  void clear() {
+    _entries.clear();
+    _laneEntries.clear();
+  }
 
   /// 当前缓存条目数（测试用）。
-  int get entryCount => _entries.length;
+  int get entryCount => _entries.length + _laneEntries.length;
 
   /// 窥视某行缓存（测试用）。
   LyricsFragmentRender? peek(int index) => _entries[index]?.render;

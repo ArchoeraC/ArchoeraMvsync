@@ -12,7 +12,12 @@
 /// - 行属性 `begin` / `end`（TTML 时间），缺失时由行内计时 `<span>` 推断；
 /// - `<span begin end>` 逐词（[LyricFragment]，时间为相对行首偏移）；
 /// - `ttm:role="x-bg"` 背景人声行（递归按行解析，紧跟主行输出）；
-/// - `ttm:role="x-translation"` / `x-roman` 译文与音译（译文按语言择优）。
+/// - `ttm:role="x-translation"` / `x-roman` 译文与音译（译文按语言择优）；
+/// - `ttm:agent` 演唱声部：保留每行的 agent id / 类型（person / group /
+///   other）与水平轨道（left / right / center），多 agent 齐唱与 group
+///   居中（见 [LyricGroup.agentId]、[LyricGroup.vocalSide]）；
+/// - `amll:meta` 曲目元数据（isrc / ncmMusicId / qqMusicId / appleMusicId
+///   等），由 [parseTtmlDocument] 一并返回，供跨源匹配与校验。
 ///
 /// 属性名做命名空间容错：`ttm:role` / `role`、`xml:lang` / `lang` 均可。
 ///
@@ -73,6 +78,43 @@ int parseTtmlTime(String raw) {
   return ((hours * 3600) + (minutes * 60) + seconds) * 1000 + millis;
 }
 
+/// TTML `ttm:agent` 声明（id / 类型 / 可读名）。
+class LyricAgentInfo {
+  const LyricAgentInfo({required this.id, required this.type, this.name});
+
+  final String id;
+  final LyricAgentType type;
+  final String? name;
+}
+
+/// 一份 TTML 文档的解析结果：歌词行 + agent 声明 + `amll:meta` 元数据。
+class TtmlDocument {
+  const TtmlDocument({
+    required this.groups,
+    this.agents = const {},
+    this.meta = const {},
+  });
+
+  final List<LyricGroup> groups;
+
+  /// agent id → 声明（文档顺序，保留 type 与 `ttm:name type="full"`）。
+  final Map<String, LyricAgentInfo> agents;
+
+  /// `amll:meta` key → 值列表（`artists` 等键可出现多次，保持原始顺序）。
+  final Map<String, List<String>> meta;
+
+  /// 取单值元数据（如 `isrc` / `ncmMusicId` / `qqMusicId`）的首个非空值。
+  String? metaValue(String key) {
+    final values = meta[key];
+    if (values == null) return null;
+    for (final v in values) {
+      final t = v.trim();
+      if (t.isNotEmpty) return t;
+    }
+    return null;
+  }
+}
+
 /// 解析 TTML 歌词文本为按时间升序的歌词组。
 ///
 /// - [preferredLang] 用于在同行的多个 `x-translation` 候选里择优；
@@ -80,8 +122,12 @@ int parseTtmlTime(String raw) {
 List<LyricGroup> parseTtmlLyrics(
   String ttml, {
   String preferredLang = 'zh-CN',
-}) {
-  if (ttml.isEmpty || !_hasTtRoot(ttml)) return const [];
+}) => parseTtmlDocument(ttml, preferredLang: preferredLang).groups;
+
+/// 解析完整 TTML 文档（歌词行 + agent 表 + `amll:meta` 元数据）。
+TtmlDocument parseTtmlDocument(String ttml, {String preferredLang = 'zh-CN'}) {
+  const empty = TtmlDocument(groups: []);
+  if (ttml.isEmpty || !_hasTtRoot(ttml)) return empty;
   try {
     final top = _XmlScanner(ttml).parse();
     _XmlNode? root;
@@ -91,11 +137,21 @@ List<LyricGroup> parseTtmlLyrics(
         break;
       }
     }
-    if (root == null) return const [];
+    if (root == null) return empty;
 
-    final pNodes = <_XmlNode>[];
-    _collectParagraphs(root, pNodes);
-    if (pNodes.isEmpty) return const [];
+    // 演唱者表与 amll:meta 先解析（即使无 <p> 也保留元数据用于匹配校验）。
+    final agents = _collectAgents(root);
+    final meta = _collectMeta(root);
+    final pEntries = <_ParagraphEntry>[];
+    final rootAgentRaw = _attrLocal(root, 'agent')?.trim();
+    _collectParagraphs(
+      root,
+      rootAgentRaw == null || rootAgentRaw.isEmpty ? null : rootAgentRaw,
+      pEntries,
+    );
+    if (pEntries.isEmpty) {
+      return TtmlDocument(groups: const [], agents: agents.infos, meta: meta);
+    }
 
     // 段落级 role：Apple TTML 的译文 / 音译 / 背景人声偶尔直接挂在 <p> 上
     // （而非行内 <span>）。译文 / 音译先按时间收集，再挂到同一时间的正文行；
@@ -103,9 +159,19 @@ List<LyricGroup> parseTtmlLyrics(
     final translationP = <int, String>{};
     final romajiP = <int, String>{};
     final parsed = <_ParsedLine>[];
-    for (final p in pNodes) {
+    for (final entry in pEntries) {
+      final p = entry.node;
       final role = _attrLocal(p, 'role');
-      final line = _parseLineNode(p, preferredLang, isBg: role == 'x-bg');
+      final inheritedAgent = entry.inheritedRaw == null
+          ? _LineAgent.none
+          : _resolveAgent(entry.inheritedRaw!, agents);
+      final line = _parseLineNode(
+        p,
+        preferredLang,
+        isBg: role == 'x-bg',
+        agents: agents,
+        inheritedAgent: inheritedAgent,
+      );
       if (role == 'x-translation' || role == 'x-roman') {
         if (line.text.trim().isNotEmpty) {
           final bucket = role == 'x-translation' ? translationP : romajiP;
@@ -129,7 +195,9 @@ List<LyricGroup> parseTtmlLyrics(
       }
       parsed.add(line);
     }
-    if (parsed.isEmpty) return const [];
+    if (parsed.isEmpty) {
+      return TtmlDocument(groups: const [], agents: agents.infos, meta: meta);
+    }
 
     // 稳定排序：时间相同则保持文档顺序（Dart 的 List.sort 不保证稳定）。
     final order = List<int>.generate(parsed.length, (i) => i)
@@ -190,9 +258,9 @@ List<LyricGroup> parseTtmlLyrics(
       }
       i = j;
     }
-    return out;
+    return TtmlDocument(groups: out, agents: agents.infos, meta: meta);
   } catch (_) {
     // 容错优先：任何异常都退化为「无 TTML 歌词」，不打断播放链路。
-    return const [];
+    return empty;
   }
 }

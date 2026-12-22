@@ -5120,6 +5120,17 @@ class AppLocalizationsEs extends AppLocalizations {
   String get settingsAmllWordSweep => 'Barrido por palabra';
 
   @override
+  String get settingsLyricDuetMix => 'Mezcla de dueto por palabra';
+
+  @override
+  String get settingsLyricDuetMixOn =>
+      'Los distintos cantantes de una misma línea se colocan en columnas izquierda/derecha';
+
+  @override
+  String get settingsLyricDuetMixOff =>
+      'Ignorar las voces por palabra y usar solo la voz de la línea';
+
+  @override
   String get settingsAmllHidePassed => 'Ocultar líneas ya cantadas';
 
   @override

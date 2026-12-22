@@ -164,7 +164,8 @@ class _AmllPhysicsWallState extends State<AmllPhysicsWall>
         old.fontFamily != widget.fontFamily ||
         old.showTranslation != widget.showTranslation ||
         old.showRomanization != widget.showRomanization ||
-        old.fontWeight != widget.fontWeight) {
+        old.fontWeight != widget.fontWeight ||
+        old.duetMix != widget.duetMix) {
       _metricsDirty = true;
     }
     // 位置事件驱动的换行：走级联（对齐 AMLL PlaybackTick）；seek 不带级联。

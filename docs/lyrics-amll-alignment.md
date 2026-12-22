@@ -316,6 +316,75 @@ AMLL 正常播放**不用固定弹簧**，而是按当前行与上一行的时�
 锚点行仍保留，不会把整墙清空。高亮与滚动锚点逻辑不变，关掉后画面与未开启时
 完全一致。
 
+### 3.13 多声部对唱分栏（`ttm:agent`，2026-12-20；Apple TTML 声部模型 + SPlayer-Next 视觉规则）
+
+TTML 用 `ttm:agent` 标注演唱者。视觉规则参照 SPlayer-Next
+（`parseTTML.ts` / `parseLyS.ts` / `renderer.css`，本地参考提交 `09e48eaa`；仅取
+交互与视觉规则，Dart 侧独立实现），数据模型升级为 Apple TTML 的完整
+agent 模型：
+
+- **完整解析 agent 与元数据**：`parseTtmlDocument` 返回 `TtmlDocument`
+  （`groups` + `agents` + `meta`）；`LyricAgentInfo` 保留 `id` / `type`
+  （`person` / `group` / `other` / `unknown`）/ `ttm:name type="full"`；
+  `amll:meta`（`isrc` / `ncmMusicId` / `qqMusicId` / `appleMusicId` /
+  `musicName` / 可重复的 `artists`）按 key 保序存为值列表。`parseTtmlLyrics`
+  保持只返回歌词行的既有签名。`LyricGroup` 新增 `agentId`（保留原始
+  `ttm:agent`，多 agent 齐唱为空格分隔原值）、`agentType` 与
+  `vocalSide`（`left` / `right` / `center`；null = 未标声部），`isDuet`
+  保留为 `vocalSide == right` 的兼容 getter。
+- **声部 → 水平轨道**：非 group 的声明按文档顺序交替分轨（`v1` → 左、
+  `v2` → 右、`v3` → 左、`v4` → 右……）；`type="group"`、Apple / AMLL 约定
+  的合唱 id `v1000`、多 id（空格分隔的齐唱）→ 居中（`center`）；无
+  `ttm:agent` 的主行为 null。未声明的单个 id：主声部（第一个
+  `type="person"`，缺省 `v1`）→ 左，其余 → 右（兼容只标 `v2` 的 TTML）。
+  祖先元素（`<tt>` / `<body>` / `<div>`）上的 `ttm:agent` 会继承到 `<p>`；
+  背景人声（`x-bg`）未单独标注时继承主行的 `agentId` / `agentType` /
+  `vocalSide`，显式标注则按自身判定。`UncensorLyricProcessor` 与
+  `parseLyricGroups` 的行结束重算都保留这三个字段。
+- **词级 `ttm:agent` 换人（单行左右混排）**：`<span ttm:agent>` 优先于行 /
+  祖先 agent；`LyricFragment` 保留片段级 `agentId` / `agentType` / `vocalSide`
+  （后处理与平衡换行重建时保留）。一行内带内容的片段出现 ≥2 个不同轨道时，
+  两墙不拆行，而是按有效轨道拆成最多三列（左 / 中 / 右）在同一垂直行块内并排
+  绘制：左列贴左、右列贴右、居中列居中，列间留 6% 间隙、列宽等分；每列独立
+  平衡换行与逐字扫亮，行高取各列最高者，译文 / 音译仍挂整个行块下方。只有
+  同一声部 span 的行仍是普通单行逐字卡拉 OK；混排行在 `LyricsDuetPlan` 中保持
+  整行宽度（内部列宽由 `lyrics_mixed.dart` 计算），不启用左右轨道缩进。
+  混排由设置 `lyrics.duetMix`（设置页「歌词 → 歌词墙设置 → 词级对唱混排」，
+  默认开）控制：关闭后忽略片段级声部，混排行按整行声部 / 普通单行回落。
+- **三轨分栏布局**：整首出现任意右侧声部行即启用分栏——左侧行靠左、
+  右侧行靠右、居中行保持 `TextAlign.center`；无右侧行时完全保持原版式。
+  分栏开启后非背景、非居中的行在对侧让出 15%（视口 ≤600px 时 8%）宽度，
+  长行不会横跨中线；背景行与居中合唱行保持整行宽度。排版宽度同步传给
+  行高实测与平衡换行（`WallGeometry` / 引擎按需测量），避免绘制与占位不一致。
+  第 3 个及以上个人声部不再被压到同一右侧，而是按 agent 顺序左右交替。
+- **缩放锚点**：激活行缩放锚点逐行取对齐边（`lyricsScaleAnchorX`），右对齐
+  与居中行放大时不会整体漂移；两墙主行 / 译文 / 音译 / 逐字片段统一按行
+  分栏原点绘制，缓存键含 `textAlign` 与 `maxWidth`，不会串用。
+- **非 TTML 来源的说话人标记（KRC / QRC / YRC / LRC 等）与 TTML 声部
+  校准**：实测 NetEase / QQ / Kugou 的同曲歌词都用相同的独立 `说话人：`
+  行（如《春娇与志明》的 `Jcool：` / `Vai：` / `欧阳：` / `留：` /
+  `Garyu：`），这些名字只说明「换人」，不说明谁和谁同属一个声部，按首名
+  当主唱、其余都放右侧会把同组男声成员全判成对唱。引擎改为：识别到 ≥2 个
+  标记行且 ≥2 个不同说话人时，取 AMLL DB TTML 的 `ttm:agent` 逐行声部
+  （不覆盖平台歌词；TTML 覆盖开关关闭也会为声部校准取元数据并共用缓存，
+  仅当平台歌词带说话人标记才发请求，预算 4s；当前平台不支持或未命中时借
+  来源顺序中的 NetEase / QQ 歌词匹配拿到跨源 id 再查对应 TTML）。用归一化
+  文本 + 时间把平台歌词逐行对齐到 TTML，按每个说话人落在左 / 右 / 居中
+  声部的票数决定其轨道，并回填对应 `agentId` / `agentType` / `vocalSide`
+  到平台歌词（保留平台翻译 / 音译 / 逐字标签）；标记行本身从可见歌词移除。
+  无 TTML 有效票时仅恰好两种说话人保留「先出现者左、另一人右」的二元兜底，
+  3 人及以上不做名字推断（只隐藏标记行、不启用分栏）。仅认「整行短名字 +
+  末尾冒号」，不做行内 `男：歌词` 前缀猜测。
+- **`amll:meta` 校验与跨平台别名缓存**：声部校准取到 TTML 后，用
+  `musicName` / `artists` 与当前曲目做保守校验——元数据缺失放行；歌名与
+  歌手同时存在时任一维度相符即放行（包含或短文按序覆盖 ≥60%，兼容版本后缀
+  / 夹字标题），两者都不符则拒绝并继续下一来源，避免搜错版本把声部标错。
+  校验通过的文档把 `ncmMusicId` / `qqMusicId` 作为别名写入同一份 TTML 缓存
+  （`netease` / `qqmusic` 键），后续同曲从任一平台可直接命中。
+- **未纳入本轮**：SPlayer 的间奏圆点右对齐（我们的间奏三点动画已按产品要求
+  移除）、其 LyS 格式属性码（当前歌词来源不产出 LyS）；`--lp-duet-color` 在
+  SPlayer 默认也回落主色，暂不额外着色。
+
 ---
 
 ## 4. 与上游的刻意差异 / 简化
@@ -333,7 +402,7 @@ AMLL 正常播放**不用固定弹簧**，而是按当前行与上一行的时�
 | 弹簧预设 | 保留 `smooth/responsive/jello/heavy` 固定手感供覆盖 | 上游没有预设概念；`default` 已与上游一致 |
 | 轻量档（`lite`） | 用「放大 4% + 低透明重绘」近似散焦，不是高斯模糊 | 零离屏层、成本几乎为零；给连 1 层高斯都吃不住的核显留一个「有景深但不卡」的选项，观感差异在文档与设置文案里写明 |
 | 失焦半径分布（整层档） | `auto`/`fast` 档用**统一** σ=4，而不是上游的逐行梯度（σ 2→5） | 整层一次 = 层数恒定、成本可预测；半径梯度是次要成分（「除高亮行外都糊」才是主要成分）。σ 取中值偏上让悬停「模糊↔清晰」对比更明显。要梯度可在设置里选 `quality`（或 `ARCHOERA_LYRICS_BLUR=perline`） |
-| 换行平衡 / ruby / 对唱 | **换行平衡已实现（2026-12-02）**：AMLL 墙主行 / 译文 / 音译共用 `lyrics_shared/lyrics_balance.dart`；仅在自然折行 ≥2 行且**末行不足平均行宽 35%** 时重排；若重排后各行宽度与自然折行一致（长单词无法移动等），则保持原文、不插硬换行。逐字行只在片段之间插入 `\n`。ruby / 对唱仍待专项 | 属数据模型/排版层，ruby / 对唱另立专项 |
+| 换行平衡 / ruby / 对唱 | **换行平衡（2026-12-02）与多声部对唱分栏（2026-12-20）已实现**：换行平衡由 AMLL 墙主行 / 译文 / 音译共用 `lyrics_shared/lyrics_balance.dart`；对唱按 Apple TTML 多 agent 模型解析 `ttm:agent`（`agentId` / `agentType` / `vocalSide` 左·右·居中），经 `LyricsDuetPlan` 分栏（15% / 窄屏 8% 对侧缩进，group 与多 agent 齐唱居中），两墙共用（见 §3.13）。ruby 仍待专项 | 属数据模型/排版层，ruby 另立专项 |
 
 ---
 
@@ -349,6 +418,7 @@ AMLL 正常播放**不用固定弹簧**，而是按当前行与上一行的时�
 | `ARCHOERA_LYRICS_BLUR` | 未设 | 诊断/AB 用环境变量：`perline` / `panel` / `off`。显式指定时会**禁用自动降级**（便于对比真机手感） |
 | `render.lyricsEdgeFade` | `wall` | 歌词区上下渐隐实现（设置页「性能 / 渲染 → 歌词边缘渐隐」）：`wall` 逐行 alpha（零离屏层）/ `shader` 遮罩层 / `off` |
 | `ARCHOERA_LYRICS_FADE` | 未设 | 覆盖设置页「性能 / 渲染 → 歌词边缘渐隐」：`wall` / `shader` / `off`（优先级更高，便于现场 A/B） |
+| `lyrics.duetMix` | `true` | 词级对唱混排：同一行内不同声部按左 / 中 / 右列并排；关闭后忽略片段级声部、整行回落显示 |
 | `amll.enableScale` | `true` | 关掉非激活行缩放 |
 | `amll.inactiveAlpha` | `0.45` | 非激活行透明度下限 |
 | `amll.wordSweep` | `true` | 关掉后激活行走整行模式（无逐字） |
@@ -390,8 +460,25 @@ headless 基准：无失焦 **6.3ms**、逐行失焦 **28.5ms**、整层 1/4 重
   `shader` 的差异只在上下边缘带、环境变量解析。
 - `test/lyrics_track_switch_test.dart`：切歌时新歌词解析期间不得把上一首的结果
   当作当前曲目。
+- `test/lyrics_duet_test.dart`：对唱分栏（无对唱不启用 / 左侧左对齐 / 右侧右对齐 /
+  居中三轨、居中合唱保持整行宽度）、词级单行左右混排（列分组 / 槽位 / 整行宽 /
+  长列换行测量 / 两墙像素验证左右并排 / 关闭 `duetMix` 后两墙回落居中）、
+  说话人标记与 TTML 声部行对齐（多人
+  合唱按真实声部分组、保留 `agentId` / `agentType` 与居中轨道、标记行移除、
+  平台翻译保留、无 TTML 时两种说话人兜底 / 三人以上不推断）、15% 与窄屏 8%
+  分栏缩进、`WallGeometry` 分栏宽度实测、水平缩放锚点、AMLL 墙与新歌词墙的
+  左右分栏像素验证。
+- `test/lyrics_ttml_parser_test.dart`：TTML `ttm:agent` 主唱/对唱判定、背景人声
+  继承与显式覆盖、多 agent / `type="group"` 齐唱不算对唱、完整多 agent 模型
+  （`agentId` / `agentType` / 左右交替 / group 与 `v1000` 居中）、祖先 `div`
+  继承、词级 `span ttm:agent` 保留为单行混排片段与同声部逐字保持，以及
+  `amll:meta` 元数据解析。
+- `test/lyrics_engine_test.dart`：TTML 声部校准（开关关闭也取元数据、跨源 QQ
+  mid）、`amll:meta` 校验通过后回写跨平台 id 别名、元数据不匹配时拒绝并继续
+  跨源取正确声部。
 - `test/lyrics_prefs_test.dart`：`amll.blurQuality` 默认/写入/非法值回落/
-  旧键 `amll.enableBlur=false` 迁移。
+  旧键 `amll.enableBlur=false` 迁移；`lyrics.duetMix` 词级对唱混排开关默认开启
+  与读写。
 - `lyrics_amll_engine_test.dart` 另含：整层档为默认且强度收敛、悬停归零/恢复、
   强制逐行档仍按距离失焦、关闭档恒不失焦、轻量档伪散焦不抛异常、
   连续掉帧自动降级且只降不升、显式档位（流畅/轻量/画质）不吃降级。
@@ -507,6 +594,7 @@ YRC/KRC/ESLRC → QRC」识别，`normalizeStreamingWordLyric` 再归一化：
 - `lyrics_ttml_parser_test.dart`：真实 62 行样例 + 角色 / 语言 / 背景 / 时间
   推断 / 容错；
 - `lyrics_engine_test.dart`：TTML 覆盖优先 / 未启用回退 / 非 TTML 平台不请求；
+  平台说话人标记的 TTML 声部校准（开关关闭仍取元数据、跨源 QQ mid 取声部）；
 - `lyrics_prefs_test.dart`：TTML 偏好默认值 / 写入读回 / 非法模板回落；
 - `streaming_lyrics_test.dart`：新版 YRC 不被误判为 QRC、传统 YRC 原样、
   新版 YRC 转换、`[ms,dur]` 行头改写、QRC 原样交引擎。

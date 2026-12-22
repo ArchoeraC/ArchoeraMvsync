@@ -9,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:archoera_mvsync/eta/icon/eta_icons.dart';
 import 'package:archoera_mvsync/eta/mark/eta_mark.dart';
+import 'package:archoera_mvsync/widgets/layout/app_logo.dart';
 
 void main() {
   testWidgets('EtaIcons glyphs render non-blank (filled + outline)', (
@@ -54,5 +55,26 @@ void main() {
       }
     }
     expect(blackPixels, greaterThan(200), reason: '字形应真实渲染出黑色像素（字体接入成功）');
+  });
+
+  testWidgets('AppLogo 颜色跟随 Theme.colorScheme.primary', (tester) async {
+    Future<Icon> pumpLogo(Color primary) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: ThemeData(
+            colorScheme: ColorScheme.fromSeed(seedColor: primary)
+                .copyWith(primary: primary),
+          ),
+          home: const Scaffold(body: Center(child: AppLogo(size: 30))),
+        ),
+      );
+      await tester.pumpAndSettle();
+      return tester.widget<Icon>(find.byType(Icon));
+    }
+
+    const first = Color(0xFF123456);
+    const second = Color(0xFFABCDEF);
+    expect((await pumpLogo(first)).color, first);
+    expect((await pumpLogo(second)).color, second);
   });
 }

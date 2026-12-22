@@ -24,6 +24,9 @@ class LyricFragment {
     required this.text,
     required this.startMs,
     this.durationMs,
+    this.agentId,
+    this.agentType,
+    this.vocalSide,
   });
 
   /// 片段文本（一个字/词）。
@@ -34,7 +37,21 @@ class LyricFragment {
 
   /// 片段时长（毫秒；仅信息展示用，不参与高亮判定）。
   final int? durationMs;
+
+  /// 片段级 `ttm:agent`（Apple TTML 词级换人）；未标注为 null，回退所在行。
+  final String? agentId;
+  final LyricAgentType? agentType;
+  final LyricVocalSide? vocalSide;
 }
+
+/// 声部在左右分栏布局中的水平轨道。
+///
+/// `left` / `right` 是双人对唱两侧；`center` 是齐唱 / 合唱与
+/// `ttm:agent type="group"` 等居中行，不参与左右缩进。
+enum LyricVocalSide { left, right, center }
+
+/// TTML `ttm:agent` 声明的类型（对齐 Apple TTML：person / group / other）。
+enum LyricAgentType { person, group, other, unknown }
 
 /// 一组歌词（原文 + 可选翻译 + 可选逐字片段，按行对齐）。
 class LyricGroup {
@@ -47,7 +64,11 @@ class LyricGroup {
     this.fragments,
     this.endMs,
     this.isBG = false,
-  });
+    this.agentId,
+    this.agentType,
+    LyricVocalSide? vocalSide,
+    bool isDuet = false,
+  }) : vocalSide = vocalSide ?? (isDuet ? LyricVocalSide.right : null);
 
   final LyricLine original;
 
@@ -76,4 +97,47 @@ class LyricGroup {
   ///
   /// 渲染为更小、更暗、挂在主行下方的一行（不单独占一个纵向槽位）。
   final bool isBG;
+
+  /// 本行声明的原始 `ttm:agent` 值（如 `v1`；多声部齐唱为空格分隔的
+  /// `v1 v2`）。保留原始归属，布局/校准不再只看二元 `isDuet`。
+  final String? agentId;
+
+  /// 声部声明类型（`person` / `group` / `other` / `unknown`）；无 agent 为 null。
+  final LyricAgentType? agentType;
+
+  /// 本行水平轨道：`left` / `right` / `center`；null 表示未标声部（布局按
+  /// 默认处理：分栏开启时归入左侧）。
+  final LyricVocalSide? vocalSide;
+
+  /// 对唱歌词行（对齐 SPlayer-Next `isDuet`）：落在右侧声部的行。
+  ///
+  /// 来源：TTML `ttm:agent`（见 `ttml_parser.dart`），或 KRC / QRC / YRC /
+  /// LRC 等格式的独立说话人标记行（如 `牧言：`）经 `lyric_roles.dart` 与
+  /// TTML 逐行声部对齐后的结果；背景人声继承主行。整首出现任意右侧声部
+  /// 行时，两个墙体切换为左右分栏（主声部靠左、对唱声部靠右，齐唱 / 合唱
+  /// 居中，对侧缩进 15% / 窄屏 8%）。
+  bool get isDuet => vocalSide == LyricVocalSide.right;
+
+  /// 某一片段的有效轨道：片段自身标注优先，其次继承行的声部，缺省归左。
+  LyricVocalSide fragmentSide(LyricFragment f) =>
+      f.vocalSide ?? vocalSide ?? LyricVocalSide.left;
+
+  /// 行内片段是否出现多个不同声部轨道（词级换人 → 单行左右混排）。
+  ///
+  /// 纯空白片段不参与判定；无片段或只有一个轨道时为 false。
+  bool get hasMixedFragmentSides {
+    final frags = fragments;
+    if (frags == null || frags.isEmpty) return false;
+    LyricVocalSide? first;
+    for (final f in frags) {
+      if (f.text.trim().isEmpty) continue;
+      final side = fragmentSide(f);
+      if (first == null) {
+        first = side;
+      } else if (side != first) {
+        return true;
+      }
+    }
+    return false;
+  }
 }

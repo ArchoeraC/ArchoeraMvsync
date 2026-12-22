@@ -331,6 +331,15 @@ extension _LyricsBuildSections on _LyricsSectionState {
           onChanged: (v) => notifier.setLyricAmll(wordSweep: v),
         ),
         SettingSwitchTile(
+          icon: EtaIcons.transferHorizontal,
+          title: l10n.settingsLyricDuetMix,
+          subtitle: prefs.lyricDuetMix
+              ? l10n.settingsLyricDuetMixOn
+              : l10n.settingsLyricDuetMixOff,
+          value: prefs.lyricDuetMix,
+          onChanged: (v) => notifier.setLyricDuetMix(v),
+        ),
+        SettingSwitchTile(
           icon: EtaIcons.eyeCloseOutline,
           title: l10n.settingsAmllHidePassed,
           subtitle: '',

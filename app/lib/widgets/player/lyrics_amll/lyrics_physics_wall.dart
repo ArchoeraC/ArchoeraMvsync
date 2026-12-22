@@ -40,7 +40,9 @@ import '../lyrics_shared/lyrics_bake_cache.dart';
 import '../lyrics_shared/lyrics_fragment_render.dart';
 import '../lyrics_shared/lyrics_fragment_paint.dart';
 import '../lyrics_shared/lyrics_balance_cache.dart';
+import '../lyrics_shared/lyrics_duet.dart';
 import '../lyrics_shared/lyrics_layout.dart';
+import '../lyrics_shared/lyrics_mixed.dart';
 import '../lyrics_shared/lyrics_line_text.dart';
 import '../lyrics_shared/lyrics_paragraph_cache.dart';
 import '../lyrics_shared/lyrics_row_visual.dart';
@@ -305,6 +307,7 @@ class AmllPhysicsWall extends StatefulWidget {
     this.textAlign = TextAlign.center,
     this.animate = true,
     this.edgeFade = false,
+    this.duetMix = true,
   });
 
   final List<LyricGroup> groups;
@@ -359,6 +362,9 @@ class AmllPhysicsWall extends StatefulWidget {
   /// `LyricsEdgeFadeMode.wall`）。
   final bool edgeFade;
 
+  /// 词级对唱混排开关（关闭后忽略片段级声部，按整行 / 普通单行展示）。
+  final bool duetMix;
+
   @override
   State<AmllPhysicsWall> createState() => _AmllPhysicsWallState();
 }
@@ -391,6 +397,9 @@ class _PaintCtx {
 
   /// 水平对齐（见 [AmllPhysicsWall.textAlign]）。
   TextAlign textAlign = TextAlign.center;
+
+  /// 对唱声部布局（切歌时由状态层按 groups 重建）。
+  LyricsDuetPlan duet = LyricsDuetPlan.none;
 
   /// 生效的失焦档位（见 [LyricsBlurMode]）：已含关闭开关、环境变量覆盖
   /// 与帧预算自动降级。

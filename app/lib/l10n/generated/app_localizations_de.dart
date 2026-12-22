@@ -5091,6 +5091,17 @@ class AppLocalizationsDe extends AppLocalizations {
   String get settingsAmllWordSweep => 'Wort-Sweep';
 
   @override
+  String get settingsLyricDuetMix => 'Wortgenaue Duett-Mischung';
+
+  @override
+  String get settingsLyricDuetMixOn =>
+      'Verschiedene Sänger in einer Zeile werden links/rechts aufgeteilt';
+
+  @override
+  String get settingsLyricDuetMixOff =>
+      'Wortgenaue Stimmen ignorieren; nur die Zeilenstimme verwenden';
+
+  @override
   String get settingsAmllHidePassed => 'Gesungene Zeilen ausblenden';
 
   @override

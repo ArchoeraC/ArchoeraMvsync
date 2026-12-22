@@ -25,6 +25,7 @@ const amllBlurQualityKey =
     'amll.blurQuality'; // auto | fast | lite | quality | off
 const amllEnableBlurKey = 'amll.enableBlur'; // 旧键（仅用于迁移）
 const amllSpringPresetKey = 'amll.springPreset';
+const lyricDuetMixKey = 'lyrics.duetMix';
 
 // ── 歌词来源 / 格式顺序（强迫症）─────────────────────────────────
 const lyricSourceOrderKey = 'lyrics.sourceOrder';
@@ -169,6 +170,10 @@ extension LyricsPrefs on AppPrefs {
 
 /// AMLL 歌词墙偏好：引擎选择 + 布局/视觉参数。
 extension AmllLyricsPrefs on AppPrefs {
+  /// 词级对唱混排（默认开）：同一句歌词内词级换人时按声部左右分列；
+  /// 关闭后忽略片段级声部，按整行声部 / 普通单行展示。
+  bool get lyricDuetMix => data[lyricDuetMixKey] as bool? ?? true;
+
   /// 歌词引擎：`legacy`（默认列表）| `wall`（四层重写歌词墙）| `amll`
   /// （旧 AMLL 实现）。
   String get lyricEngine {
@@ -211,6 +216,9 @@ extension AmllLyricsPrefs on AppPrefs {
   /// 弹簧预设（'default' 为 AMLL 自适应策略，其余为固定手感）。
   String get amllSpringPreset =>
       data[amllSpringPresetKey] as String? ?? 'default';
+
+  AppPrefs copyWithLyricDuetMix(bool value) =>
+      AppPrefs(initialData: {...data, lyricDuetMixKey: value});
 
   AppPrefs copyWithAmll({
     String? engine,

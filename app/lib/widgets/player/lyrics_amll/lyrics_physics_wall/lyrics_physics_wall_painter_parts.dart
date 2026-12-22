@@ -65,13 +65,7 @@ extension _PainterLayerParts on _Painter {
         continue;
       }
       final alpha = (_alphaFor(i) * _edgeAlphaAt(c.y[i])).clamp(0.0, 1.0);
-      paintLyricsBakedLine(
-        canvas,
-        line,
-        cy: c.y[i],
-        width: c.w,
-        alpha: alpha,
-      );
+      paintLyricsBakedLine(canvas, line, cy: c.y[i], width: c.w, alpha: alpha);
     }
     // 预取：每帧最多烘一张（视口上下各 2 行），把烘焙成本摊到稳态帧。
     c.bake.prefetchOne(this, c, visible);
@@ -211,6 +205,14 @@ extension _PainterLayerParts on _Painter {
   double _lineHeightAt(int index) =>
       index < c.heights.length ? c.heights[index] : 40.0;
 
+  /// 激活行注意：`index` 所在行决定缩放水平锚点（对唱行左右对齐）。
+  void _scaleRow(Canvas canvas, int index, double cy, double scale) {
+    final anchorX = _scaleAnchorX(index);
+    canvas.translate(anchorX, cy);
+    canvas.scale(scale);
+    canvas.translate(-anchorX, -cy);
+  }
+
   /// 逐行档：一行一个离屏高斯（最贴 AMLL 的半径梯度，层数 ≈ 可见行数）。
   ///
   /// [sigmaOverride] 非空时覆盖该行的失焦半径（整层档过渡帧用：全部非激活行
@@ -256,10 +258,56 @@ extension _PainterLayerParts on _Painter {
     if (fade >= 0.995) return;
     final g = c.groups[index];
     final fs = g.isBG ? c.fontSize * kBgFontScale : c.fontSize;
-    final maxWidth = math.max(40.0, c.w - _Painter._widthPad);
+    final maxWidth = _maxWidthFor(index);
     final alpha = (alphaOverride ?? _alphaFor(index)) * edge;
     if (alpha <= 0.002) return;
     final scale = scaleOverride ?? _scaleFor(index);
+    if (_mixedSlots(g, maxWidth) != null) {
+      final h = _lineHeightAt(index);
+      final crossfade = fade > 0.005;
+      if (crossfade) {
+        canvas.saveLayer(
+          _lineBounds(index, cy),
+          Paint()..color = const Color(0xFFFFFFFF).withValues(alpha: 1 - fade),
+        );
+      }
+      final mainH = _drawMixedBaseLanes(
+        canvas,
+        index,
+        g,
+        cy,
+        h,
+        fs,
+        maxWidth,
+        alpha,
+        scale,
+      );
+      if (c.blurMode == LyricsBlurMode.lite && c.blurStrength > 0.02) {
+        _drawMixedBaseLanes(
+          canvas,
+          index,
+          g,
+          cy,
+          h,
+          fs,
+          maxWidth,
+          alpha * _Painter._liteGhostAlpha * c.blurStrength,
+          scale * _Painter._liteGhostScale,
+        );
+      }
+      _drawSubLines(
+        canvas,
+        index,
+        g,
+        cy - h / 2 + mainH,
+        active: false,
+        alpha: alpha,
+        fs: fs,
+        maxWidth: maxWidth,
+      );
+      if (crossfade) canvas.restore();
+      return;
+    }
     final base = _solidParagraph(
       index,
       g,
@@ -280,9 +328,8 @@ extension _PainterLayerParts on _Painter {
     // 0.4× 行距的辅词行）。
     final h = _lineHeightAt(index);
     canvas.save();
-    canvas.translate(c.w / 2, cy);
-    canvas.scale(scale);
-    canvas.translate(-base.width / 2, -h / 2);
+    _scaleRow(canvas, index, cy, scale);
+    canvas.translate(_lineLeft(index, base.width), cy - h / 2);
     canvas.drawParagraph(base, Offset.zero);
     canvas.restore();
     // 轻量档：不跑高斯，用一次放大 + 低透明重绘近似散焦（强度随悬停/切档平滑）。
@@ -296,9 +343,8 @@ extension _PainterLayerParts on _Painter {
         maxWidth: maxWidth,
       );
       canvas.save();
-      canvas.translate(c.w / 2, cy);
-      canvas.scale(scale * _Painter._liteGhostScale);
-      canvas.translate(-ghost.width / 2, -h / 2);
+      _scaleRow(canvas, index, cy, scale * _Painter._liteGhostScale);
+      canvas.translate(_lineLeft(index, ghost.width), cy - h / 2);
       canvas.drawParagraph(ghost, Offset.zero);
       canvas.restore();
     }
@@ -329,7 +375,7 @@ extension _PainterLayerParts on _Painter {
     if (a <= 0.005) return;
     final g = c.groups[index];
     final fs = g.isBG ? c.fontSize * kBgFontScale : c.fontSize;
-    final maxWidth = math.max(40.0, c.w - _Painter._widthPad);
+    final maxWidth = _maxWidthFor(index);
     if (a >= 0.995) {
       // 外观完整时 alpha=1 的 saveLayer 是纯开销：裁剪语义用 clipRect 保留
       // （边界与原离屏层一致），内容直接绘制。
@@ -358,12 +404,34 @@ extension _PainterLayerParts on _Painter {
     double maxWidth,
   ) {
     final h = _lineHeightAt(index);
+    if (_mixedSlots(g, maxWidth) != null) {
+      final mainH = _drawMixedActiveLanes(
+        canvas,
+        index,
+        g,
+        cy,
+        h,
+        fs,
+        maxWidth,
+        scale,
+      );
+      _drawSubLines(
+        canvas,
+        index,
+        g,
+        cy - h / 2 + mainH,
+        active: true,
+        alpha: 1,
+        fs: fs,
+        maxWidth: maxWidth,
+      );
+      return;
+    }
     final fr = _fragRender(index, g, fs, maxWidth);
     if (fr != null) {
       canvas.save();
-      canvas.translate(c.w / 2, cy);
-      canvas.scale(scale);
-      canvas.translate(-fr.width / 2, -h / 2);
+      _scaleRow(canvas, index, cy, scale);
+      canvas.translate(_lineLeft(index, fr.width), cy - h / 2);
       _drawFragments(canvas, g, fr, fs, maxWidth);
       canvas.restore();
       _drawSubLines(
@@ -387,9 +455,8 @@ extension _PainterLayerParts on _Painter {
       maxWidth: maxWidth,
     );
     canvas.save();
-    canvas.translate(c.w / 2, cy);
-    canvas.scale(scale);
-    canvas.translate(-main.width / 2, -h / 2);
+    _scaleRow(canvas, index, cy, scale);
+    canvas.translate(_lineLeft(index, main.width), cy - h / 2);
     canvas.drawParagraph(main, Offset.zero);
     canvas.restore();
     _drawSubLines(

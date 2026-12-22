@@ -271,6 +271,239 @@ void main() {
     });
   });
 
+  group('对唱声部（ttm:agent，对齐 SPlayer-Next）', () {
+    test('主唱个人 agent 不算对唱，其余个人 agent 标为对唱，背景子行继承', () {
+      final ttml = wrap(
+        '<p begin="00:01.000" end="00:02.000" ttm:agent="v1">'
+        '<span begin="00:01.000" end="00:02.000">男声</span>'
+        '<span ttm:role="x-bg">'
+        '<span begin="00:01.000" end="00:02.000">和声</span>'
+        '</span></p>'
+        '<p begin="00:02.000" end="00:03.000" ttm:agent="v2">'
+        '<span begin="00:02.000" end="00:03.000">女声</span></p>'
+        '<p begin="00:03.000" end="00:04.000" ttm:agent="v2">'
+        '<span begin="00:03.000" end="00:04.000">女声再唱</span>'
+        '<span ttm:role="x-bg">'
+        '<span begin="00:03.000" end="00:04.000">女声和声</span>'
+        '</span></p>',
+      );
+      final groups = parseTtmlLyrics(ttml);
+      expect(groups, hasLength(5));
+      expect(groups[0].isDuet, isFalse, reason: 'v1 是缺省主唱');
+      expect(groups[1].isDuet, isFalse, reason: '背景人声继承主行非对唱');
+      expect(groups[1].isBG, isTrue);
+      expect(groups[2].isDuet, isTrue, reason: 'v2 非主唱个人 agent');
+      expect(groups[3].isDuet, isTrue);
+      expect(groups[4].isDuet, isTrue, reason: '背景人声继承主行对唱');
+      expect(groups[4].isBG, isTrue);
+    });
+
+    test('主唱取 metadata 中第一个 type=person；group 与多 agent 齐唱不算对唱', () {
+      final ttml =
+          '<tt xmlns="http://www.w3.org/ns/ttml" '
+          'xmlns:ttm="http://www.w3.org/ns/ttml#metadata">'
+          '<head><metadata>'
+          '<ttm:agent type="group" xml:id="g1"/>'
+          '<ttm:agent type="person" xml:id="a"/>'
+          '<ttm:agent type="person" xml:id="b"/>'
+          '</metadata></head><body><div>'
+          '<p begin="00:01.000" end="00:02.000" ttm:agent="a">主</p>'
+          '<p begin="00:02.000" end="00:03.000" ttm:agent="b">对</p>'
+          '<p begin="00:03.000" end="00:04.000" ttm:agent="a b">合</p>'
+          '<p begin="00:04.000" end="00:05.000" ttm:agent="g1">齐</p>'
+          '<p begin="00:05.000" end="00:06.000">白</p>'
+          '</div></body></tt>';
+      final groups = parseTtmlLyrics(ttml);
+      expect(groups, hasLength(5));
+      expect(groups[0].isDuet, isFalse);
+      expect(groups[1].isDuet, isTrue);
+      expect(groups[2].isDuet, isFalse, reason: '多 agent 齐唱不算对唱');
+      expect(groups[3].isDuet, isFalse, reason: 'type=group 不算对唱');
+      expect(groups[4].isDuet, isFalse, reason: '无 agent 不算对唱');
+    });
+
+    test('背景 span 可显式覆盖继承的对唱标记', () {
+      final ttml = wrap(
+        '<p begin="00:01.000" end="00:02.000" ttm:agent="v2">'
+        '<span begin="00:01.000" end="00:02.000">主</span>'
+        '<span ttm:role="x-bg" ttm:agent="v1">'
+        '<span begin="00:01.000" end="00:02.000">和</span>'
+        '</span></p>',
+      );
+      final groups = parseTtmlLyrics(ttml);
+      expect(groups[0].isDuet, isTrue);
+      expect(groups[1].isDuet, isFalse);
+    });
+
+    test('完整多 agent 模型：agentId / type / 轨道，多人交替，group 与齐唱居中', () {
+      const ttml =
+          '<tt xmlns="http://www.w3.org/ns/ttml" '
+          'xmlns:ttm="http://www.w3.org/ns/ttml#metadata">'
+          '<head><metadata>'
+          '<ttm:agent type="person" xml:id="v1">'
+          '<ttm:name type="full">甲</ttm:name></ttm:agent>'
+          '<ttm:agent type="other" xml:id="v2">'
+          '<ttm:name type="full">乙</ttm:name></ttm:agent>'
+          '<ttm:agent type="person" xml:id="v3">'
+          '<ttm:name type="full">丙</ttm:name></ttm:agent>'
+          '<ttm:agent type="group" xml:id="v1000">'
+          '<ttm:name type="full">合唱</ttm:name></ttm:agent>'
+          '</metadata></head><body><div>'
+          '<p begin="00:01.000" end="00:02.000" ttm:agent="v1">一'
+          '<span ttm:role="x-bg">'
+          '<span begin="00:01.000" end="00:02.000">和</span>'
+          '</span></p>'
+          '<p begin="00:02.000" end="00:03.000" ttm:agent="v2">二</p>'
+          '<p begin="00:03.000" end="00:04.000" ttm:agent="v3">三</p>'
+          '<p begin="00:04.000" end="00:05.000" ttm:agent="v1 v2">齐</p>'
+          '<p begin="00:05.000" end="00:06.000" ttm:agent="v1000">合</p>'
+          '<p begin="00:06.000" end="00:07.000">白</p>'
+          '</div></body></tt>';
+      final doc = parseTtmlDocument(ttml);
+      final g = doc.groups;
+      expect(g, hasLength(7));
+      expect(doc.agents['v1']!.name, '甲');
+      expect(doc.agents['v2']!.type, LyricAgentType.other);
+      expect(doc.agents['v3']!.name, '丙');
+      expect(doc.agents['v1000']!.type, LyricAgentType.group);
+      expect(doc.agents['v1000']!.name, '合唱');
+
+      expect(g[0].vocalSide, LyricVocalSide.left);
+      expect(g[0].agentId, 'v1');
+      expect(g[0].agentType, LyricAgentType.person);
+      expect(g[1].isBG, isTrue);
+      expect(g[1].vocalSide, LyricVocalSide.left);
+      expect(g[1].agentId, 'v1');
+      expect(g[1].agentType, LyricAgentType.person);
+      expect(g[2].vocalSide, LyricVocalSide.right);
+      expect(g[2].agentType, LyricAgentType.other);
+      expect(g[3].vocalSide, LyricVocalSide.left, reason: '第 3 个个人声部左右交替回左');
+      expect(g[3].agentId, 'v3');
+      expect(g[4].vocalSide, LyricVocalSide.center);
+      expect(g[4].agentType, LyricAgentType.group);
+      expect(g[4].agentId, 'v1 v2');
+      expect(g[5].vocalSide, LyricVocalSide.center);
+      expect(g[5].agentType, LyricAgentType.group);
+      expect(g[5].agentId, 'v1000');
+      expect(g[6].vocalSide, isNull);
+      expect(g[6].agentId, isNull);
+      expect(g[6].agentType, isNull);
+    });
+
+    test('祖先 div 的 ttm:agent 继承到 p；span 级 agent 覆盖行', () {
+      const ttml =
+          '<tt xmlns="http://www.w3.org/ns/ttml" '
+          'xmlns:ttm="http://www.w3.org/ns/ttml#metadata">'
+          '<head><metadata>'
+          '<ttm:agent type="person" xml:id="v1"/>'
+          '<ttm:agent type="person" xml:id="v2"/>'
+          '</metadata></head><body>'
+          '<div ttm:agent="v2">'
+          '<p begin="00:01.000" end="00:02.000">右声</p>'
+          '</div>'
+          '<div ttm:agent="v1">'
+          '<p begin="00:02.000" end="00:04.000">'
+          '<span begin="00:02.000" end="00:03.000" ttm:agent="v2">乙</span>'
+          '<span begin="00:03.000" end="00:04.000">甲</span>'
+          '</p>'
+          '</div>'
+          '</body></tt>';
+      final groups = parseTtmlLyrics(ttml);
+      expect(groups, hasLength(2));
+      expect(groups[0].original.text, '右声');
+      expect(groups[0].vocalSide, LyricVocalSide.right);
+      expect(groups[0].agentId, 'v2');
+      final mixed = groups[1];
+      expect(mixed.original.text, '乙甲');
+      expect(mixed.original.timeMs, 2000);
+      expect(mixed.endMs, 4000);
+      expect(mixed.vocalSide, LyricVocalSide.left, reason: '行继承 div 的 v1');
+      expect(mixed.hasMixedFragmentSides, isTrue);
+      expect(mixed.fragments, hasLength(2));
+      expect(mixed.fragments![0].text, '乙');
+      expect(mixed.fragments![0].vocalSide, LyricVocalSide.right);
+      expect(mixed.fragments![0].agentId, 'v2');
+      expect(mixed.fragments![0].startMs, 0);
+      expect(mixed.fragments![1].text, '甲');
+      expect(mixed.fragments![1].vocalSide, LyricVocalSide.left);
+      expect(mixed.fragments![1].agentId, 'v1');
+      expect(mixed.fragments![1].startMs, 1000);
+    });
+
+    test('词级 agent 切换保留为单行混排片段；同声部 span 仍单行逐字', () {
+      const mixed =
+          '<tt xmlns="http://www.w3.org/ns/ttml" '
+          'xmlns:ttm="http://www.w3.org/ns/ttml#metadata">'
+          '<head><metadata>'
+          '<ttm:agent type="person" xml:id="v1"/>'
+          '<ttm:agent type="person" xml:id="v2"/>'
+          '</metadata></head><body><div>'
+          '<p begin="00:01.000" end="00:03.000">'
+          '<span begin="00:01.000" end="00:02.000" ttm:agent="v1">甲说</span>'
+          '<span begin="00:02.000" end="00:03.000" ttm:agent="v2">乙接</span>'
+          '</p></div></body></tt>';
+      final mixedGroups = parseTtmlLyrics(mixed);
+      expect(mixedGroups, hasLength(1));
+      final g = mixedGroups.single;
+      expect(g.original.text, '甲说乙接');
+      expect(g.original.timeMs, 1000);
+      expect(g.endMs, 3000);
+      expect(g.hasMixedFragmentSides, isTrue);
+      expect(g.fragments, hasLength(2));
+      expect(joinedFragments(g), '甲说乙接');
+      expect(g.fragments![0].text, '甲说');
+      expect(g.fragments![0].startMs, 0);
+      expect(g.fragments![0].durationMs, 1000);
+      expect(g.fragments![0].vocalSide, LyricVocalSide.left);
+      expect(g.fragments![0].agentId, 'v1');
+      expect(g.fragments![1].text, '乙接');
+      expect(g.fragments![1].startMs, 1000);
+      expect(g.fragments![1].durationMs, 1000);
+      expect(g.fragments![1].vocalSide, LyricVocalSide.right);
+      expect(g.fragments![1].agentId, 'v2');
+
+      const same =
+          '<tt xmlns="http://www.w3.org/ns/ttml" '
+          'xmlns:ttm="http://www.w3.org/ns/ttml#metadata">'
+          '<head><metadata>'
+          '<ttm:agent type="person" xml:id="v1"/>'
+          '</metadata></head><body><div>'
+          '<p begin="00:01.000" end="00:03.000">'
+          '<span begin="00:01.000" end="00:02.000" ttm:agent="v1">一</span>'
+          '<span begin="00:02.000" end="00:03.000" ttm:agent="v1">二</span>'
+          '</p></div></body></tt>';
+      final sameGroups = parseTtmlLyrics(same);
+      expect(sameGroups, hasLength(1));
+      expect(sameGroups.single.original.text, '一二');
+      expect(sameGroups.single.agentId, 'v1');
+      expect(sameGroups.single.fragments, hasLength(2));
+      expect(sameGroups.single.fragments![1].startMs, 1000);
+      expect(sameGroups.single.endMs, 3000);
+    });
+
+    test('amll:meta 元数据解析：重复键保序、metaValue 取首个非空', () {
+      const ttml =
+          '<tt xmlns="http://www.w3.org/ns/ttml" '
+          'xmlns:amll="http://www.example.com/ns/amll">'
+          '<head><metadata>'
+          '<amll:meta key="musicName" value="春娇与志明"/>'
+          '<amll:meta key="artists" value="欧阳耀莹"/>'
+          '<amll:meta key="artists" value="街道办GDC"/>'
+          '<amll:meta key="isrc" value="FR2X42133170"/>'
+          '<amll:meta key="empty" value="  "/>'
+          '</metadata></head><body><div>'
+          '<p begin="00:01.000" end="00:02.000">行</p>'
+          '</div></body></tt>';
+      final doc = parseTtmlDocument(ttml);
+      expect(doc.groups.single.original.text, '行');
+      expect(doc.metaValue('musicName'), '春娇与志明');
+      expect(doc.meta['artists'], ['欧阳耀莹', '街道办GDC']);
+      expect(doc.metaValue('isrc'), 'FR2X42133170');
+      expect(doc.metaValue('empty'), isNull);
+      expect(doc.metaValue('missing'), isNull);
+    });
+  });
+
   group('容错 / 边界', () {
     test('非 TTML 输入返回空列表且不抛异常', () {
       expect(parseTtmlLyrics(''), isEmpty);

@@ -7,7 +7,7 @@ import 'package:flutter/widgets.dart';
 abstract final class EtaMark {
   static const String _family = 'EtaMark';
 
-  /// 均衡器频谱标识（AppLogo 中央图形）。
+  /// Solo 音符（含留白，透明背景）。
   static const IconData brand = IconData(0xE101, fontFamily: _family);
 
   /// EraSync 标识（圆角方 + 负形波形，自研内核 EraAudioSync 品牌）。

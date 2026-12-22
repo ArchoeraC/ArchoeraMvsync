@@ -494,6 +494,9 @@ BalancedLyric? _applyFragmentBreaks(
           text: trimmed,
           startMs: fragment.startMs,
           durationMs: fragment.durationMs,
+          agentId: fragment.agentId,
+          agentType: fragment.agentType,
+          vocalSide: fragment.vocalSide,
         ),
       );
       itemIndex += 1;
@@ -525,5 +528,8 @@ void _trimFragmentTail(List<LyricFragment> out) {
     text: trimmed,
     startMs: last.startMs,
     durationMs: last.durationMs,
+    agentId: last.agentId,
+    agentType: last.agentType,
+    vocalSide: last.vocalSide,
   );
 }

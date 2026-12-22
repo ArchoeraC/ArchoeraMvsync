@@ -5128,6 +5128,17 @@ class AppLocalizationsFr extends AppLocalizations {
   String get settingsAmllWordSweep => 'Balayage mot à mot';
 
   @override
+  String get settingsLyricDuetMix => 'Mix duo mot par mot';
+
+  @override
+  String get settingsLyricDuetMixOn =>
+      'Les différents chanteurs d\'une même ligne sont placés dans des colonnes gauche/droite';
+
+  @override
+  String get settingsLyricDuetMixOff =>
+      'Ignorer les voix mot par mot ; utiliser uniquement la voix de la ligne';
+
+  @override
   String get settingsAmllHidePassed => 'Masquer les lignes déjà chantées';
 
   @override

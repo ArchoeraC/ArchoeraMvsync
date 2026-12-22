@@ -15,6 +15,7 @@ import 'lyrics_balance.dart';
 import 'lyrics_balance_cache.dart';
 import 'lyrics_fragment_render.dart';
 import 'lyrics_layout.dart';
+import 'lyrics_mixed.dart';
 import 'lyrics_paragraph_cache.dart';
 import 'lyrics_text_style.dart';
 
@@ -82,16 +83,9 @@ ui.Paragraph buildLyricsLineParagraph(
   );
   return cache.obtainMain(index, key, () {
     final builder = ui.ParagraphBuilder(
-      lyricsParagraphStyle(
-        fontFamily,
-        fontSize,
-        weight,
-        textAlign: textAlign,
-      ),
+      lyricsParagraphStyle(fontFamily, fontSize, weight, textAlign: textAlign),
     );
-    builder.pushStyle(
-      lyricsTextStyle(fontFamily, fontSize, weight, color),
-    );
+    builder.pushStyle(lyricsTextStyle(fontFamily, fontSize, weight, color));
     builder.addText(text);
     builder.pop();
     return layoutLyricsParagraph(builder, maxWidth);
@@ -242,6 +236,133 @@ LyricsFragmentRender? obtainLyricsSubLineFragments(
       unsungAlpha: unsungAlpha,
       litAlpha: litAlpha,
       lineHeightEm: kLyricTranslationLineHeightEm,
+      textAlign: textAlign,
+    ),
+  );
+}
+
+/// 混排列的平衡换行（独立缓存槽，不占整行主行槽）。
+BalancedLyric obtainLyricsMixedLaneBalanced(
+  LyricsBalanceCache cache,
+  int index,
+  int laneIndex,
+  LyricMixedLaneSlot slot, {
+  required double fontSize,
+  required String? fontFamily,
+  required FontWeight fontWeight,
+}) {
+  final key = (
+    slot.lane.text,
+    slot.lane.fragments.length,
+    slot.lane.side,
+    slot.width,
+    fontSize,
+    fontFamily,
+    fontWeight.value,
+  );
+  return cache.obtainLane(
+    index,
+    laneIndex,
+    key,
+    () => balanceLyricContent(
+      text: slot.lane.text,
+      fragments: slot.lane.fragments,
+      maxWidth: slot.width,
+      style: TextStyle(
+        fontFamily: fontFamily,
+        fontSize: fontSize,
+        fontWeight: fontWeight,
+        height: kLyricLineHeightEm,
+      ),
+      textScaler: TextScaler.noScaling,
+    ),
+  );
+}
+
+/// 混排列整行段落（非激活 / 激活 / 强调色，带列对齐）。
+ui.Paragraph buildLyricsMixedLaneParagraph(
+  LyricsParagraphCache cache,
+  int index,
+  int laneIndex,
+  BalancedLyric balanced, {
+  required bool active,
+  required double alpha,
+  required double fontSize,
+  required String? fontFamily,
+  required FontWeight fontWeight,
+  required Color played,
+  required Color unplayed,
+  required double maxWidth,
+  required ui.TextAlign textAlign,
+}) {
+  final weight = active ? fontWeight : FontWeight.w400;
+  final color = active
+      ? played.withValues(alpha: alpha)
+      : unplayed.withValues(alpha: alpha);
+  final text = balanced.text;
+  final key = (
+    text,
+    fontFamily,
+    fontSize,
+    weight.value,
+    color.toARGB32(),
+    maxWidth,
+    textAlign,
+  );
+  return cache.obtainLaneMain(index, laneIndex, key, () {
+    final builder = ui.ParagraphBuilder(
+      lyricsParagraphStyle(fontFamily, fontSize, weight, textAlign: textAlign),
+    );
+    builder.pushStyle(lyricsTextStyle(fontFamily, fontSize, weight, color));
+    builder.addText(text);
+    builder.pop();
+    return layoutLyricsParagraph(builder, maxWidth);
+  });
+}
+
+/// 混排列逐字渲染（词级换人的列内扫亮 / 上浮动画）。
+LyricsFragmentRender? obtainLyricsMixedLaneFragments(
+  LyricsFragmentCache cache,
+  int index,
+  int laneIndex,
+  LyricMixedLaneSlot slot,
+  BalancedLyric balanced, {
+  required bool wordSweep,
+  required double fontSize,
+  required String? fontFamily,
+  required FontWeight fontWeight,
+  required Color played,
+  required double maxWidth,
+  required ui.TextAlign textAlign,
+}) {
+  final fragments = balanced.fragments ?? slot.lane.fragments;
+  if (!wordSweep || fragments.isEmpty) return null;
+  final key = (
+    balanced.text,
+    fragments.length,
+    fontFamily,
+    fontSize,
+    fontWeight.value,
+    maxWidth,
+    played.toARGB32(),
+    kLyricsUnsungAlpha,
+    kLyricsLitAlpha,
+    textAlign,
+  );
+  return cache.obtainLane(
+    index,
+    laneIndex,
+    key,
+    () => buildLyricsFragmentRender(
+      fragments: fragments,
+      lineText: balanced.text,
+      fontFamily: fontFamily,
+      fontSize: fontSize,
+      weight: fontWeight,
+      maxWidth: maxWidth,
+      played: played,
+      unsungAlpha: kLyricsUnsungAlpha,
+      litAlpha: kLyricsLitAlpha,
       textAlign: textAlign,
     ),
   );

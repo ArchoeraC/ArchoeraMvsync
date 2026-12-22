@@ -718,6 +718,7 @@ void main() {
           romaji: 'f**k ro',
           endMs: 1000,
           isBG: true,
+          isDuet: true,
         ),
       ];
       final out = const LyricPipeline([UncensorLyricProcessor()])
@@ -725,6 +726,7 @@ void main() {
       expect(out, hasLength(1));
       expect(out.single.isBG, isTrue, reason: 'isBG 必须保留');
       expect(out.single.romaji, 'f**k ro', reason: 'romaji 必须保留');
+      expect(out.single.isDuet, isTrue, reason: '对唱标记必须保留');
       expect(out.single.endMs, 1000);
     });
   });

@@ -23,12 +23,25 @@ typedef TtmlPlatform = String; // 'netease' | 'qqmusic'
 
 const int _timeoutMs = 8000;
 
+/// AMLL DB 默认模板（与 `defaultAmllDbServer` 一致；宿主未写入设置键时
+/// 声部元数据抓取仍可用）。
+const String defaultAmllDbTemplate = 'https://amlldb.bikonoo.com/%p/%s.ttml';
+
 final Map<String, Future<String?>> _inflight = {};
 
-/// 真正发起一次抓取，处理缓存读写、URL 拼装、错误分类
-Future<String?> _doFetch(String platform, String id, String path) async {
+/// 真正发起一次抓取，处理缓存读写、URL 拼装、错误分类。
+///
+/// [ignoreEnabled] 供对唱声部元数据抓取使用：TTML 覆盖歌词开关关闭时
+/// 不替换歌词，但歌词里的 `ttm:agent` 仍可作为对唱左右归属的权威数据。
+Future<String?> _doFetch(
+  String platform,
+  String id,
+  String path, {
+  bool ignoreEnabled = false,
+}) async {
   // 开关关闭时短路，让预热调用零成本
-  if (getRuntime().getSetting('lyric.enableOnlineTTMLLyric') != true) {
+  if (!ignoreEnabled &&
+      getRuntime().getSetting('lyric.enableOnlineTTMLLyric') != true) {
     return null;
   }
 
@@ -36,11 +49,11 @@ Future<String?> _doFetch(String platform, String id, String path) async {
   if (cached != lyricTtmlMiss) return cached as String?;
 
   final tmpl = getRuntime().getSetting('lyric.amllDbServer');
-  if (tmpl is! String || !tmpl.contains('%p') || !tmpl.contains('%s')) {
-    return null;
-  }
-
-  final url = tmpl
+  final template =
+      (tmpl is String && tmpl.contains('%p') && tmpl.contains('%s'))
+      ? tmpl
+      : defaultAmllDbTemplate;
+  final url = template
       .replaceAll('%p', path)
       .replaceAll('%s', Uri.encodeComponent(id));
 
@@ -78,13 +91,21 @@ Future<String?> _doFetch(String platform, String id, String path) async {
 ///
 /// 注意：`whenComplete` 回调**不能返回** `_inflight.remove` 的结果——该值是
 /// 本 promise 自身，回调返回 Future 会让 whenComplete 等待自己而永久挂起。
-Future<String?> _fetchOne(String platform, String id, String path) {
-  final key = '$platform:$id';
+Future<String?> _fetchOne(
+  String platform,
+  String id,
+  String path, {
+  bool ignoreEnabled = false,
+}) {
+  // 开关关闭时的预热会直接返回 null；与忽略开关的声部抓取分开去重，
+  // 避免共享到那条短路的空 Future。
+  final key = '${ignoreEnabled ? 'role' : 'overlay'}:$platform:$id';
   final existing = _inflight[key];
   if (existing != null) return existing;
-  final promise = _doFetch(platform, id, path).whenComplete(() {
-    _inflight.remove(key);
-  });
+  final promise = _doFetch(platform, id, path, ignoreEnabled: ignoreEnabled)
+      .whenComplete(() {
+        _inflight.remove(key);
+      });
   _inflight[key] = promise;
   return promise;
 }
@@ -97,14 +118,29 @@ Future<String?> fetchTTML(
   String platform,
   List<String> ids, {
   required String path,
+  bool ignoreEnabled = false,
 }) async {
   for (final id in ids) {
     if (id.isEmpty) continue;
-    final result = await _fetchOne(platform, id, path);
+    final result = await _fetchOne(
+      platform,
+      id,
+      path,
+      ignoreEnabled: ignoreEnabled,
+    );
     if (result != null) return result;
   }
   return null;
 }
+
+/// 声部元数据抓取：不受「在线 TTML 歌词覆盖」开关限制，模板缺省回落
+/// [defaultAmllDbTemplate]；命中后同样写入 `LyricTtmlCacheStore`，调用方
+/// 只抽取 `ttm:agent` 声部并继续展示平台歌词（不覆盖翻译 / 逐字格式）。
+Future<String?> fetchTTMLRoles(
+  String platform,
+  List<String> ids, {
+  required String path,
+}) => fetchTTML(platform, ids, path: path, ignoreEnabled: true);
 
 /// 预热抓取：在 id 已确定的最早瞬间发出 TTML 请求。
 /// 渲染端后续的 fetchTTMLOverlay 调用会通过 inflight Map 复用同一个 Future。

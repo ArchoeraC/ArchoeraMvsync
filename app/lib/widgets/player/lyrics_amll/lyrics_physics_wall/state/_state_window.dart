@@ -159,6 +159,7 @@ extension _WallWindowParts on _AmllPhysicsWallState {
         showRomanization: widget.showRomanization,
       );
     }
+    _c.duet = LyricsDuetPlan.fromGroups(groups, enableMixed: widget.duetMix);
     _interludes = computeLyricsInterludes(groups);
     _recomputeCenters();
     final centers = _c.centers;
@@ -221,10 +222,11 @@ extension _WallWindowParts on _AmllPhysicsWallState {
         groups[i],
         fontSize: widget.fontSize,
         fontFamily: widget.fontFamily,
-        maxWidth: _maxWidth,
+        maxWidth: _c.duet.lineWidth(groups[i], _maxWidth, _c.w),
         showTranslation: widget.showTranslation,
         showRomanization: widget.showRomanization,
         fontWeight: widget.fontWeight,
+        enableMixed: _c.duet.mixedEnabled,
       );
       if ((h - _heights[i]).abs() > 0.01) {
         _heights[i] = h;
