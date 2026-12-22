@@ -42,6 +42,15 @@ final class AplEventPayload extends Union {
   external AplTrayCommandPayload trayCommand;
 
   external AplWindowClosePayload windowClose;
+
+  @Double()
+  external double volume;
+
+  @Int32()
+  external int shuffle;
+
+  @Int32()
+  external int loop;
 }
 
 final class AplEventFfi extends Struct {
@@ -110,6 +119,21 @@ final class AplSessionEndEvent extends AplNativeEvent {
   const AplSessionEndEvent();
 }
 
+final class AplMediaVolumeEvent extends AplNativeEvent {
+  const AplMediaVolumeEvent(this.volume);
+  final double volume;
+}
+
+final class AplMediaShuffleEvent extends AplNativeEvent {
+  const AplMediaShuffleEvent(this.enabled);
+  final bool enabled;
+}
+
+final class AplMediaLoopEvent extends AplNativeEvent {
+  const AplMediaLoopEvent(this.loop);
+  final int loop;
+}
+
 // ── 事件分发 ──
 
 /// 栈上指针仅在回调期间有效——同步取值后立即投递。
@@ -166,6 +190,12 @@ void _onNativeEvent(Pointer<AplEventFfi> event, Pointer<Void> userData) {
       b._sessionEndCtrl.add(const AplSessionEndEvent());
     case aplEventWindowCloseRequest:
       b._windowCloseCtrl.add(AplWindowCloseEvent(ref.u.windowClose.reason));
+    case aplEventMediaVolume:
+      b._mediaVolumeCtrl.add(AplMediaVolumeEvent(ref.u.volume));
+    case aplEventMediaShuffle:
+      b._mediaShuffleCtrl.add(AplMediaShuffleEvent(ref.u.shuffle != 0));
+    case aplEventMediaLoop:
+      b._mediaLoopCtrl.add(AplMediaLoopEvent(ref.u.loop));
   }
 }
 
@@ -195,6 +225,12 @@ extension AplEventStreams on PlatformBindings {
 
   /// 关闭请求（系统关闭按钮 / Alt+F4 / ⌘Q / 菜单退出）。
   Stream<AplWindowCloseEvent> get windowCloseEvents => _windowCloseCtrl.stream;
+
+  /// 外壳回写的媒体属性（MPRIS Properties.Set 等）。
+  Stream<AplMediaVolumeEvent> get mediaVolumeEvents => _mediaVolumeCtrl.stream;
+  Stream<AplMediaShuffleEvent> get mediaShuffleEvents =>
+      _mediaShuffleCtrl.stream;
+  Stream<AplMediaLoopEvent> get mediaLoopEvents => _mediaLoopCtrl.stream;
 }
 
 // ── 进程 / 能力 ──

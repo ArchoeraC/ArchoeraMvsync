@@ -130,6 +130,10 @@ extension _PlaybackVisualSections on _PlaybackSectionState {
             child: Text(l10n.settingsPlayerBgFluid),
           ),
           DropdownMenuItem(
+            value: 'titanium',
+            child: Text(l10n.settingsPlayerBgTitanium),
+          ),
+          DropdownMenuItem(
             value: 'coverTone',
             child: Text(l10n.settingsPlayerBgCoverTone),
           ),
@@ -177,7 +181,8 @@ extension _PlaybackVisualSections on _PlaybackSectionState {
                 .setAdaptiveRenderQuality(value),
           ),
         ],
-        if (prefs.playerBgType == 'fluid') ...[
+        if (prefs.playerBgType == 'fluid' ||
+            prefs.playerBgType == 'titanium') ...[
           SettingSliderTile(
             icon: EtaIcons.transfer,
             title: l10n.settingsPlayerBgFlowSpeed,
@@ -246,6 +251,121 @@ extension _PlaybackVisualSections on _PlaybackSectionState {
             onChanged: (value) => ref
                 .read(appPrefsProvider.notifier)
                 .setPlayerBackground(beat: value),
+          ),
+        ],
+        if (prefs.playerBgType == 'titanium') ...[
+          SettingTile(
+            icon: EtaIcons.paletteOutline,
+            title: l10n.settingsPlayerBgTitaniumPaletteAlgorithm,
+            subtitle: l10n.settingsPlayerBgTitaniumPaletteAlgorithmDesc,
+            trailing: DropdownButton<String>(
+              value: prefs.playerBgTitaniumPaletteAlgorithm,
+              isDense: true,
+              underline: const SizedBox.shrink(),
+              borderRadius: BorderRadius.circular(10),
+              style: TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w600,
+                color: scheme.onSurface,
+              ),
+              icon: Icon(EtaIcons.downSmall, color: scheme.onSurfaceVariant),
+              onChanged: (v) {
+                if (v == null) return;
+                ref
+                    .read(appPrefsProvider.notifier)
+                    .setPlayerBackground(titaniumPaletteAlgorithm: v);
+              },
+              items: [
+                DropdownMenuItem(
+                  value: 'auto',
+                  child: Text(l10n.settingsPlayerBgTitaniumPaletteAuto),
+                ),
+                DropdownMenuItem(
+                  value: 'kmeans',
+                  child: Text(l10n.settingsPlayerBgTitaniumPaletteKMeans),
+                ),
+                DropdownMenuItem(
+                  value: 'octtree',
+                  child: Text(l10n.settingsPlayerBgTitaniumPaletteOctTree),
+                ),
+              ],
+            ),
+          ),
+          SettingSliderTile(
+            icon: EtaIcons.magic2Outline,
+            title: l10n.settingsPlayerBgTitaniumGrain,
+            subtitle: '${(prefs.playerBgTitaniumGrain * 100).round()}%',
+            value: prefs.playerBgTitaniumGrain,
+            min: 0,
+            max: 1,
+            divisions: 100,
+            label: '${(prefs.playerBgTitaniumGrain * 100).round()}%',
+            onChanged: (v) => ref
+                .read(appPrefsProvider.notifier)
+                .setPlayerBackground(titaniumGrain: v),
+          ),
+          SettingSliderTile(
+            icon: EtaIcons.starOutline,
+            title: l10n.settingsPlayerBgTitaniumSparkle,
+            subtitle: '${(prefs.playerBgTitaniumSparkle * 100).round()}%',
+            value: prefs.playerBgTitaniumSparkle,
+            min: 0,
+            max: 1,
+            divisions: 100,
+            label: '${(prefs.playerBgTitaniumSparkle * 100).round()}%',
+            onChanged: (v) => ref
+                .read(appPrefsProvider.notifier)
+                .setPlayerBackground(titaniumSparkle: v),
+          ),
+          SettingSliderTile(
+            icon: EtaIcons.sunOutline,
+            title: l10n.settingsPlayerBgTitaniumSheen,
+            subtitle: '${(prefs.playerBgTitaniumSheen * 100).round()}%',
+            value: prefs.playerBgTitaniumSheen,
+            min: 0,
+            max: 1,
+            divisions: 100,
+            label: '${(prefs.playerBgTitaniumSheen * 100).round()}%',
+            onChanged: (v) => ref
+                .read(appPrefsProvider.notifier)
+                .setPlayerBackground(titaniumSheen: v),
+          ),
+          SettingSliderTile(
+            icon: EtaIcons.drop,
+            title: l10n.settingsPlayerBgTitaniumMetalness,
+            subtitle: '${(prefs.playerBgTitaniumMetalness * 100).round()}%',
+            value: prefs.playerBgTitaniumMetalness,
+            min: 0,
+            max: 1,
+            divisions: 100,
+            label: '${(prefs.playerBgTitaniumMetalness * 100).round()}%',
+            onChanged: (v) => ref
+                .read(appPrefsProvider.notifier)
+                .setPlayerBackground(titaniumMetalness: v),
+          ),
+          SettingSliderTile(
+            icon: EtaIcons.stopwatchOutline,
+            title: l10n.settingsPlayerBgTitaniumCrestShiftMs,
+            subtitle: l10n.settingsPlayerBgTitaniumCrestShiftMsDesc(
+              ms: prefs.playerBgTitaniumCrestShiftMs,
+            ),
+            value: prefs.playerBgTitaniumCrestShiftMs.toDouble(),
+            min: 300,
+            max: 6000,
+            divisions: 57,
+            label: '${prefs.playerBgTitaniumCrestShiftMs} ms',
+            onChanged: (v) => ref
+                .read(appPrefsProvider.notifier)
+                .setPlayerBackground(titaniumCrestShiftMs: v.round()),
+          ),
+          SettingSwitchTile(
+            icon: EtaIcons.magic2Outline,
+            title: l10n.settingsPlayerBgTitaniumDithering,
+            subtitle: l10n.settingsPlayerBgTitaniumDitheringDesc,
+            value: prefs.playerBgTitaniumDithering,
+            onChanged: (value) => ref
+                .read(appPrefsProvider.notifier)
+                .setPlayerBackground(titaniumDithering: value),
           ),
         ],
       ],

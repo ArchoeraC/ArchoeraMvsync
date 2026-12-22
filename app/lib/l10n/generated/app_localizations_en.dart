@@ -2525,6 +2525,52 @@ class AppLocalizationsEn extends AppLocalizations {
       'Background does not pulse with the beat';
 
   @override
+  String get settingsPlayerBgTitanium => 'Titanium Sand';
+
+  @override
+  String get settingsPlayerBgTitaniumPaletteAlgorithm => 'Palette Algorithm';
+
+  @override
+  String get settingsPlayerBgTitaniumPaletteAlgorithmDesc =>
+      'Algorithm used to extract four corner colors from the cover';
+
+  @override
+  String get settingsPlayerBgTitaniumPaletteAuto => 'Auto';
+
+  @override
+  String get settingsPlayerBgTitaniumPaletteKMeans => 'K-Means';
+
+  @override
+  String get settingsPlayerBgTitaniumPaletteOctTree => 'Octree';
+
+  @override
+  String get settingsPlayerBgTitaniumGrain => 'Grain';
+
+  @override
+  String get settingsPlayerBgTitaniumSparkle => 'Sparkle';
+
+  @override
+  String get settingsPlayerBgTitaniumSheen => 'Metal Sheen';
+
+  @override
+  String get settingsPlayerBgTitaniumMetalness => 'Metalness';
+
+  @override
+  String get settingsPlayerBgTitaniumCrestShiftMs => 'Crest Shift Duration';
+
+  @override
+  String settingsPlayerBgTitaniumCrestShiftMsDesc({required Object ms}) {
+    return 'Crest shift takes $ms ms on cover change';
+  }
+
+  @override
+  String get settingsPlayerBgTitaniumDithering => 'Dithering';
+
+  @override
+  String get settingsPlayerBgTitaniumDitheringDesc =>
+      'Adds subtle noise to remove grain banding';
+
+  @override
   String get settingsAdaptiveRenderQuality => 'Adaptive Render Quality';
 
   @override

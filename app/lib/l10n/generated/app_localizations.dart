@@ -4525,6 +4525,90 @@ abstract class AppLocalizations {
   /// **'背景不随节拍脉动'**
   String get settingsPlayerBgBeatOff;
 
+  /// No description provided for @settingsPlayerBgTitanium.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'流沙'**
+  String get settingsPlayerBgTitanium;
+
+  /// No description provided for @settingsPlayerBgTitaniumPaletteAlgorithm.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'取色算法'**
+  String get settingsPlayerBgTitaniumPaletteAlgorithm;
+
+  /// No description provided for @settingsPlayerBgTitaniumPaletteAlgorithmDesc.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'从封面提取四角主题色的算法'**
+  String get settingsPlayerBgTitaniumPaletteAlgorithmDesc;
+
+  /// No description provided for @settingsPlayerBgTitaniumPaletteAuto.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'自动择优'**
+  String get settingsPlayerBgTitaniumPaletteAuto;
+
+  /// No description provided for @settingsPlayerBgTitaniumPaletteKMeans.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'K-Means'**
+  String get settingsPlayerBgTitaniumPaletteKMeans;
+
+  /// No description provided for @settingsPlayerBgTitaniumPaletteOctTree.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'八叉树'**
+  String get settingsPlayerBgTitaniumPaletteOctTree;
+
+  /// No description provided for @settingsPlayerBgTitaniumGrain.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'颗粒强度'**
+  String get settingsPlayerBgTitaniumGrain;
+
+  /// No description provided for @settingsPlayerBgTitaniumSparkle.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'闪粉强度'**
+  String get settingsPlayerBgTitaniumSparkle;
+
+  /// No description provided for @settingsPlayerBgTitaniumSheen.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'金属高光'**
+  String get settingsPlayerBgTitaniumSheen;
+
+  /// No description provided for @settingsPlayerBgTitaniumMetalness.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'金属化'**
+  String get settingsPlayerBgTitaniumMetalness;
+
+  /// No description provided for @settingsPlayerBgTitaniumCrestShiftMs.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'锋线迁移时长'**
+  String get settingsPlayerBgTitaniumCrestShiftMs;
+
+  /// No description provided for @settingsPlayerBgTitaniumCrestShiftMsDesc.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'换封面时锋线迁移 {ms} ms'**
+  String settingsPlayerBgTitaniumCrestShiftMsDesc({required Object ms});
+
+  /// No description provided for @settingsPlayerBgTitaniumDithering.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'抖动'**
+  String get settingsPlayerBgTitaniumDithering;
+
+  /// No description provided for @settingsPlayerBgTitaniumDitheringDesc.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'叠加极弱噪声，消除颗粒产生的色带'**
+  String get settingsPlayerBgTitaniumDitheringDesc;
+
   /// No description provided for @settingsAdaptiveRenderQuality.
   ///
   /// In zh_CN, this message translates to:

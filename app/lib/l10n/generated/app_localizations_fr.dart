@@ -2562,6 +2562,53 @@ class AppLocalizationsFr extends AppLocalizations {
       'L\'arrière-plan ne pulse pas avec le rythme';
 
   @override
+  String get settingsPlayerBgTitanium => 'Sable de titane';
+
+  @override
+  String get settingsPlayerBgTitaniumPaletteAlgorithm =>
+      'Algorithme de palette';
+
+  @override
+  String get settingsPlayerBgTitaniumPaletteAlgorithmDesc =>
+      'Algorithme d’extraction de quatre couleurs d’angle depuis la pochette';
+
+  @override
+  String get settingsPlayerBgTitaniumPaletteAuto => 'Automatique';
+
+  @override
+  String get settingsPlayerBgTitaniumPaletteKMeans => 'K-Means';
+
+  @override
+  String get settingsPlayerBgTitaniumPaletteOctTree => 'Octree';
+
+  @override
+  String get settingsPlayerBgTitaniumGrain => 'Grain';
+
+  @override
+  String get settingsPlayerBgTitaniumSparkle => 'Paillettes';
+
+  @override
+  String get settingsPlayerBgTitaniumSheen => 'Reflet métallique';
+
+  @override
+  String get settingsPlayerBgTitaniumMetalness => 'Métallicité';
+
+  @override
+  String get settingsPlayerBgTitaniumCrestShiftMs => 'Durée de la crête';
+
+  @override
+  String settingsPlayerBgTitaniumCrestShiftMsDesc({required Object ms}) {
+    return 'La crête se déplace en $ms ms au changement de pochette';
+  }
+
+  @override
+  String get settingsPlayerBgTitaniumDithering => 'Tramage';
+
+  @override
+  String get settingsPlayerBgTitaniumDitheringDesc =>
+      'Ajoute un léger bruit pour supprimer les bandes du grain';
+
+  @override
   String get settingsAdaptiveRenderQuality => 'Qualité de rendu adaptative';
 
   @override

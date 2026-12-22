@@ -2426,6 +2426,50 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsPlayerBgBeatOff => '背景不随节拍脉动';
 
   @override
+  String get settingsPlayerBgTitanium => '流沙';
+
+  @override
+  String get settingsPlayerBgTitaniumPaletteAlgorithm => '取色算法';
+
+  @override
+  String get settingsPlayerBgTitaniumPaletteAlgorithmDesc => '从封面提取四角主题色的算法';
+
+  @override
+  String get settingsPlayerBgTitaniumPaletteAuto => '自动择优';
+
+  @override
+  String get settingsPlayerBgTitaniumPaletteKMeans => 'K-Means';
+
+  @override
+  String get settingsPlayerBgTitaniumPaletteOctTree => '八叉树';
+
+  @override
+  String get settingsPlayerBgTitaniumGrain => '颗粒强度';
+
+  @override
+  String get settingsPlayerBgTitaniumSparkle => '闪粉强度';
+
+  @override
+  String get settingsPlayerBgTitaniumSheen => '金属高光';
+
+  @override
+  String get settingsPlayerBgTitaniumMetalness => '金属化';
+
+  @override
+  String get settingsPlayerBgTitaniumCrestShiftMs => '锋线迁移时长';
+
+  @override
+  String settingsPlayerBgTitaniumCrestShiftMsDesc({required Object ms}) {
+    return '换封面时锋线迁移 $ms ms';
+  }
+
+  @override
+  String get settingsPlayerBgTitaniumDithering => '抖动';
+
+  @override
+  String get settingsPlayerBgTitaniumDitheringDesc => '叠加极弱噪声，消除颗粒产生的色带';
+
+  @override
   String get settingsAdaptiveRenderQuality => '自适应画质';
 
   @override
@@ -8958,6 +9002,50 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String get settingsPlayerBgBeatOff => '背景不随节拍脉动';
 
   @override
+  String get settingsPlayerBgTitanium => '流沙';
+
+  @override
+  String get settingsPlayerBgTitaniumPaletteAlgorithm => '取色算法';
+
+  @override
+  String get settingsPlayerBgTitaniumPaletteAlgorithmDesc => '从封面提取四角主题色的算法';
+
+  @override
+  String get settingsPlayerBgTitaniumPaletteAuto => '自动择优';
+
+  @override
+  String get settingsPlayerBgTitaniumPaletteKMeans => 'K-Means';
+
+  @override
+  String get settingsPlayerBgTitaniumPaletteOctTree => '八叉树';
+
+  @override
+  String get settingsPlayerBgTitaniumGrain => '颗粒强度';
+
+  @override
+  String get settingsPlayerBgTitaniumSparkle => '闪粉强度';
+
+  @override
+  String get settingsPlayerBgTitaniumSheen => '金属高光';
+
+  @override
+  String get settingsPlayerBgTitaniumMetalness => '金属化';
+
+  @override
+  String get settingsPlayerBgTitaniumCrestShiftMs => '锋线迁移时长';
+
+  @override
+  String settingsPlayerBgTitaniumCrestShiftMsDesc({required Object ms}) {
+    return '换封面时锋线迁移 $ms ms';
+  }
+
+  @override
+  String get settingsPlayerBgTitaniumDithering => '抖动';
+
+  @override
+  String get settingsPlayerBgTitaniumDitheringDesc => '叠加极弱噪声，消除颗粒产生的色带';
+
+  @override
   String get settingsAdaptiveRenderQuality => '自适应画质';
 
   @override
@@ -15488,6 +15576,50 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get settingsPlayerBgBeatOff => '背景不隨節拍脈動';
+
+  @override
+  String get settingsPlayerBgTitanium => '流沙';
+
+  @override
+  String get settingsPlayerBgTitaniumPaletteAlgorithm => '取色演算法';
+
+  @override
+  String get settingsPlayerBgTitaniumPaletteAlgorithmDesc => '從封面擷取四角主題色的演算法';
+
+  @override
+  String get settingsPlayerBgTitaniumPaletteAuto => '自動擇優';
+
+  @override
+  String get settingsPlayerBgTitaniumPaletteKMeans => 'K-Means';
+
+  @override
+  String get settingsPlayerBgTitaniumPaletteOctTree => '八叉樹';
+
+  @override
+  String get settingsPlayerBgTitaniumGrain => '顆粒強度';
+
+  @override
+  String get settingsPlayerBgTitaniumSparkle => '閃粉強度';
+
+  @override
+  String get settingsPlayerBgTitaniumSheen => '金屬高光';
+
+  @override
+  String get settingsPlayerBgTitaniumMetalness => '金屬化';
+
+  @override
+  String get settingsPlayerBgTitaniumCrestShiftMs => '鋒線遷移時長';
+
+  @override
+  String settingsPlayerBgTitaniumCrestShiftMsDesc({required Object ms}) {
+    return '換封面時鋒線遷移 $ms ms';
+  }
+
+  @override
+  String get settingsPlayerBgTitaniumDithering => '抖動';
+
+  @override
+  String get settingsPlayerBgTitaniumDitheringDesc => '疊加極弱雜訊，消除顆粒產生的色帶';
 
   @override
   String get settingsAdaptiveRenderQuality => '自適應畫質';

@@ -2451,6 +2451,51 @@ class AppLocalizationsJa extends AppLocalizations {
   String get settingsPlayerBgBeatOff => 'ビートで脈動しない';
 
   @override
+  String get settingsPlayerBgTitanium => 'チタンサンド';
+
+  @override
+  String get settingsPlayerBgTitaniumPaletteAlgorithm => '配色アルゴリズム';
+
+  @override
+  String get settingsPlayerBgTitaniumPaletteAlgorithmDesc =>
+      'ジャケットから四隅のテーマカラーを抽出するアルゴリズム';
+
+  @override
+  String get settingsPlayerBgTitaniumPaletteAuto => '自動選択';
+
+  @override
+  String get settingsPlayerBgTitaniumPaletteKMeans => 'K-Means';
+
+  @override
+  String get settingsPlayerBgTitaniumPaletteOctTree => '八分木';
+
+  @override
+  String get settingsPlayerBgTitaniumGrain => '粒状感';
+
+  @override
+  String get settingsPlayerBgTitaniumSparkle => 'スパークル';
+
+  @override
+  String get settingsPlayerBgTitaniumSheen => '金属光沢';
+
+  @override
+  String get settingsPlayerBgTitaniumMetalness => 'メタリック感';
+
+  @override
+  String get settingsPlayerBgTitaniumCrestShiftMs => '稜線移動時間';
+
+  @override
+  String settingsPlayerBgTitaniumCrestShiftMsDesc({required Object ms}) {
+    return 'ジャケット変更時の稜線移動 $ms ms';
+  }
+
+  @override
+  String get settingsPlayerBgTitaniumDithering => 'ディザリング';
+
+  @override
+  String get settingsPlayerBgTitaniumDitheringDesc => '微細なノイズを加えて粒の縞を抑える';
+
+  @override
   String get settingsAdaptiveRenderQuality => '適応レンダリング品質';
 
   @override

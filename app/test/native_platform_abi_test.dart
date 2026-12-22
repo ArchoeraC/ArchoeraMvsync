@@ -330,7 +330,7 @@ void main() {
     );
   });
 
-  test('ABI v11 版本 / 能力位 / 关闭事件 / 尺寸读取常量与 Dart 绑定一致', () {
+  test('ABI v12 版本 / 能力位 / 媒体属性事件 / 关闭事件 / 尺寸读取常量与 Dart 绑定一致', () {
     if (srcDir == null) {
       markTestSkipped('未找到 app/native/platform/src（非仓库内运行？）');
       return;
@@ -356,8 +356,8 @@ void main() {
             .map((f) => f.readAsStringSync()),
     ].join('\n');
 
-    expect(apl, contains('constexpr int32_t kAbiVersion = 11;'));
-    expect(bindings, contains('const int aplAbiVersion = 11;'));
+    expect(apl, contains('constexpr int32_t kAbiVersion = 12;'));
+    expect(bindings, contains('const int aplAbiVersion = 12;'));
     expect(
       header,
       contains(RegExp(r'#define\s+APL_CAP_WINDOW_CONTROL\s+\(1u\s*<<\s*16\)')),
@@ -372,5 +372,18 @@ void main() {
     expect(header, contains('apl_window_get_size'));
     expect(bindings, contains("'apl_window_get_size'"));
     expect(bindings, contains('int windowGetSize('));
+    // v12：外壳回写媒体属性事件（音量/随机/循环）与循环模式常量。
+    expect(header, contains(RegExp(r'APL_EVENT_MEDIA_VOLUME\s*=\s*15')));
+    expect(header, contains(RegExp(r'APL_EVENT_MEDIA_SHUFFLE\s*=\s*16')));
+    expect(header, contains(RegExp(r'APL_EVENT_MEDIA_LOOP\s*=\s*17')));
+    expect(bindings, contains('const int aplEventMediaVolume = 15;'));
+    expect(bindings, contains('const int aplEventMediaShuffle = 16;'));
+    expect(bindings, contains('const int aplEventMediaLoop = 17;'));
+    expect(header, contains(RegExp(r'#define\s+APL_MEDIA_LOOP_OFF\s+0')));
+    expect(header, contains(RegExp(r'#define\s+APL_MEDIA_LOOP_ONE\s+1')));
+    expect(header, contains(RegExp(r'#define\s+APL_MEDIA_LOOP_LIST\s+2')));
+    expect(bindings, contains('const int aplMediaLoopOff = 0;'));
+    expect(bindings, contains('const int aplMediaLoopOne = 1;'));
+    expect(bindings, contains('const int aplMediaLoopList = 2;'));
   });
 }

@@ -10,6 +10,7 @@
 #include <dbus/dbus.h>
 
 #include <chrono>
+#include <cmath>
 #include <cstdio>
 #include <cstring>
 #include <string>
@@ -32,7 +33,7 @@ std::string g_ss_service = kSsFreedesktop;
 std::string g_ss_path = kSsFreedesktopPath;
 
 int g_state = 0;  // 0=stopped 1=playing 2=paused
-int g_loop = 0;   // 0=Playlist 1=Track
+int g_loop = 0;   // 0=off(None) 1=one(Track) 2=list(Playlist)
 bool g_shuffle = false;
 double g_volume = 1.0;
 int64_t g_position_ms = 0;
@@ -211,7 +212,9 @@ void writePropValue(DBusMessageIter* it, const char* iface, const char* name) {
             std::lock_guard<std::mutex> lock(g_mtx);
             loop = g_loop;
         }
-        const char* v = loop == 1 ? "Track" : "Playlist";
+        const char* v = loop == 1 ? "Track"
+                        : loop == 2 ? "Playlist"
+                                    : "None";
         dbus_message_iter_append_basic(it, DBUS_TYPE_STRING, &v);
     } else if (std::strcmp(name, "Rate") == 0 ||
                std::strcmp(name, "MinimumRate") == 0 ||
@@ -398,15 +401,18 @@ void propSet(DBusConnection* c, DBusMessage* msg) {
     if (!dbus_message_iter_init(msg, &it)) {
         return replyError(c, msg, DBUS_ERROR_INVALID_ARGS, "Set");
     }
+    // org.freedesktop.DBus.Properties.Set(ssv)：接口名、属性名、变体值。
+    if (dbus_message_iter_get_arg_type(&it) != DBUS_TYPE_STRING) {
+        return replyError(c, msg, DBUS_ERROR_INVALID_ARGS, "Set");
+    }
+    const char* iface = nullptr;
+    dbus_message_iter_get_basic(&it, &iface);
+    dbus_message_iter_next(&it);
     if (dbus_message_iter_get_arg_type(&it) != DBUS_TYPE_STRING) {
         return replyError(c, msg, DBUS_ERROR_INVALID_ARGS, "Set");
     }
     const char* name = nullptr;
     dbus_message_iter_get_basic(&it, &name);
-    dbus_message_iter_next(&it);
-    if (dbus_message_iter_get_arg_type(&it) != DBUS_TYPE_STRING) {
-        return replyError(c, msg, DBUS_ERROR_INVALID_ARGS, "Set");
-    }
     dbus_message_iter_next(&it);
     if (dbus_message_iter_get_arg_type(&it) != DBUS_TYPE_VARIANT) {
         return replyError(c, msg, DBUS_ERROR_INVALID_ARGS, "Set");
@@ -414,32 +420,91 @@ void propSet(DBusConnection* c, DBusMessage* msg) {
     DBusMessageIter var;
     dbus_message_iter_recurse(&it, &var);
     const int type = dbus_message_iter_get_arg_type(&var);
+    if (iface == nullptr || std::strcmp(iface, kIfacePlayer) != 0) {
+        return replyError(c, msg, DBUS_ERROR_UNKNOWN_INTERFACE,
+                          iface != nullptr ? iface : "");
+    }
+    if (name == nullptr) {
+        return replyError(c, msg, DBUS_ERROR_INVALID_ARGS, "Set");
+    }
+    bool value_changed = false;
     bool read_only = false;
+    bool invalid_value = false;
+    AplEvent event{};
+    bool has_event = false;
     {
         std::lock_guard<std::mutex> lock(g_mtx);
-        if (std::strcmp(name, "Volume") == 0 && type == DBUS_TYPE_DOUBLE) {
-            double v = 0;
-            dbus_message_iter_get_basic(&var, &v);
-            g_volume = v;
-        } else if (std::strcmp(name, "LoopStatus") == 0 &&
-                   type == DBUS_TYPE_STRING) {
-            const char* v = nullptr;
-            dbus_message_iter_get_basic(&var, &v);
-            g_loop = (v != nullptr && std::strcmp(v, "Track") == 0) ? 1 : 0;
-        } else if (std::strcmp(name, "Shuffle") == 0 &&
-                   type == DBUS_TYPE_BOOLEAN) {
-            dbus_bool_t v = FALSE;
-            dbus_message_iter_get_basic(&var, &v);
-            g_shuffle = v != FALSE;
+        if (std::strcmp(name, "Volume") == 0) {
+            if (type != DBUS_TYPE_DOUBLE) {
+                invalid_value = true;
+            } else {
+                double v = 0;
+                dbus_message_iter_get_basic(&var, &v);
+                if (!std::isfinite(v)) {
+                    invalid_value = true;
+                } else {
+                    if (v < 0.0) v = 0.0;
+                    if (v > 1.0) v = 1.0;
+                    if (g_volume != v) {
+                        g_volume = v;
+                        value_changed = true;
+                    }
+                    event = makeMediaVolume(g_volume);
+                    has_event = true;
+                }
+            }
+        } else if (std::strcmp(name, "LoopStatus") == 0) {
+            if (type != DBUS_TYPE_STRING) {
+                invalid_value = true;
+            } else {
+                const char* v = nullptr;
+                dbus_message_iter_get_basic(&var, &v);
+                int loop = -1;
+                if (v != nullptr && std::strcmp(v, "Track") == 0) {
+                    loop = 1;
+                } else if (v != nullptr && std::strcmp(v, "Playlist") == 0) {
+                    loop = 2;
+                } else if (v != nullptr && std::strcmp(v, "None") == 0) {
+                    loop = 0;
+                }
+                if (loop < 0) {
+                    invalid_value = true;
+                } else {
+                    if (g_loop != loop) {
+                        g_loop = loop;
+                        value_changed = true;
+                    }
+                    event = makeMediaLoop(g_loop);
+                    has_event = true;
+                }
+            }
+        } else if (std::strcmp(name, "Shuffle") == 0) {
+            if (type != DBUS_TYPE_BOOLEAN) {
+                invalid_value = true;
+            } else {
+                dbus_bool_t v = FALSE;
+                dbus_message_iter_get_basic(&var, &v);
+                const bool on = v != FALSE;
+                if (g_shuffle != on) {
+                    g_shuffle = on;
+                    value_changed = true;
+                }
+                event = makeMediaShuffle(g_shuffle);
+                has_event = true;
+            }
         } else {
             read_only = true;
         }
     }
-    if (read_only) {
-        return replyError(c, msg, "org.freedesktop.DBus.Error.PropertyReadOnly",
-                          name);
+    if (invalid_value) {
+        return replyError(c, msg, DBUS_ERROR_INVALID_ARGS, name);
     }
+    if (read_only) {
+        return replyError(c, msg, DBUS_ERROR_PROPERTY_READ_ONLY, name);
+    }
+    if (value_changed) emitChanged(c, {name});
     replyEmpty(c, msg);
+    if (has_event) dispatch(event);
 }
 
 // ── PropertiesChanged 推送 ────────────────────────────────────────
@@ -475,6 +540,23 @@ void emitChanged(DBusConnection* c,
 void playerCommand(DBusConnection* c, DBusMessage* msg, int32_t command) {
     dispatch(makeCommand(command));
     replyEmpty(c, msg);
+}
+
+void emitSeeked(DBusConnection* c, int64_t position_us) {
+    if (c == nullptr) return;
+    DBusMessage* sig = dbus_message_new_signal(kObjectPath, kIfacePlayer,
+                                               "Seeked");
+    if (sig == nullptr) return;
+    dbus_message_append_args(sig, DBUS_TYPE_INT64, &position_us,
+                             DBUS_TYPE_INVALID);
+    send(c, sig);
+}
+
+void applySeekTarget(int64_t target_ms) {
+    if (target_ms < 0) target_ms = 0;
+    std::lock_guard<std::mutex> lock(g_mtx);
+    g_position_ms = target_ms;
+    g_position_base = nowMs();
 }
 
 void handleMethodCall(DBusConnection* c, DBusMessage* msg) {
@@ -518,7 +600,11 @@ void handleMethodCall(DBusConnection* c, DBusMessage* msg) {
             int64_t offset = 0;
             if (dbus_message_get_args(msg, &err, DBUS_TYPE_INT64, &offset,
                                       DBUS_TYPE_INVALID)) {
-                dispatch(makeSeek(offset / 1000, 0));
+                const int64_t rel_ms = offset / 1000;
+                const int64_t target_ms = currentPositionMs() + rel_ms;
+                applySeekTarget(target_ms);
+                dispatch(makeSeek(rel_ms, 0));
+                emitSeeked(c, (target_ms < 0 ? 0 : target_ms) * 1000);
             }
             dbus_error_free(&err);
             return replyEmpty(c, msg);
@@ -530,7 +616,10 @@ void handleMethodCall(DBusConnection* c, DBusMessage* msg) {
                 if (dbus_message_iter_get_arg_type(&it) == DBUS_TYPE_INT64) {
                     int64_t pos = 0;
                     dbus_message_iter_get_basic(&it, &pos);
-                    dispatch(makeSeek(0, pos / 1000));
+                    const int64_t target_ms = pos / 1000;
+                    applySeekTarget(target_ms);
+                    dispatch(makeSeek(0, target_ms));
+                    emitSeeked(c, (target_ms < 0 ? 0 : target_ms) * 1000);
                 }
             }
             return replyEmpty(c, msg);

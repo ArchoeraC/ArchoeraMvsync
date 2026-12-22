@@ -43,6 +43,9 @@ class _MediaSessionHostState extends ConsumerState<MediaSessionHost> {
   MediaPlaybackState _lastState = MediaPlaybackState.stopped;
   String? _lastSessionId;
   int _lastPosMs = 0;
+  double _lastVolume = -1;
+  bool? _lastShuffle;
+  String? _lastRepeat;
   bool _lostToasted = false;
 
   /// 媒体会话同步是否启用（设置「系统媒体会话」；关闭时清空并忽略命令）。
@@ -103,6 +106,16 @@ class _MediaSessionHostState extends ConsumerState<MediaSessionHost> {
         unawaited(n.seek(s.position + Duration(milliseconds: offsetMs)));
       case MediaSeekToEvent(:final positionMs):
         unawaited(n.seek(Duration(milliseconds: positionMs)));
+      case MediaVolumeEvent(:final volume):
+        unawaited(n.setVolume(volume));
+      case MediaShuffleEvent(:final enabled):
+        n.setShuffle(enabled);
+      case MediaRepeatModeEvent(:final mode):
+        n.setRepeatMode(switch (mode) {
+          MediaRepeatMode.off => 'off',
+          MediaRepeatMode.list => 'list',
+          MediaRepeatMode.one => 'one',
+        });
     }
   }
 
@@ -140,10 +153,24 @@ class _MediaSessionHostState extends ConsumerState<MediaSessionHost> {
               ? MediaPlaybackState.stopped
               : MediaPlaybackState.paused);
     final jumped = (s.position.inMilliseconds - _lastPosMs).abs() > 1500;
-    if (state != _lastState || s.sessionId != _lastSessionId || jumped) {
+    final volumeChanged = (s.volume - _lastVolume).abs() > 1e-6;
+    final shuffleChanged = s.shuffle != _lastShuffle;
+    final repeatChanged = s.repeatMode != _lastRepeat;
+    if (state != _lastState ||
+        s.sessionId != _lastSessionId ||
+        jumped ||
+        volumeChanged ||
+        shuffleChanged ||
+        repeatChanged) {
       _pushPlayback(s);
     }
   }
+
+  static MediaRepeatMode _repeatModeOf(String mode) => switch (mode) {
+    'one' => MediaRepeatMode.one,
+    'off' => MediaRepeatMode.off,
+    _ => MediaRepeatMode.list,
+  };
 
   void _pushPlayback(PlaybackState s) {
     final state = s.playing
@@ -154,12 +181,15 @@ class _MediaSessionHostState extends ConsumerState<MediaSessionHost> {
     _lastState = state;
     _lastSessionId = s.sessionId;
     _lastPosMs = s.position.inMilliseconds;
+    _lastVolume = s.volume;
+    _lastShuffle = s.shuffle;
+    _lastRepeat = s.repeatMode;
     unawaited(
       _media.setPlaybackState(
         state,
         positionMs: s.position.inMilliseconds,
         volume: s.volume,
-        loopOne: s.repeatMode == 'one',
+        repeatMode: _repeatModeOf(s.repeatMode),
         shuffle: s.shuffle,
       ),
     );

@@ -200,6 +200,12 @@ D-Bus（回退 GIO 默认应用打开所在目录）；Windows 走 `SHOpenFolder
 >
 > **ABI v8（2026-11-23，加法）**：新增 `APL_EVENT_SESSION_END` 与
 > `APL_CAP_SESSION_END`（`1u << 15`）。Dart 侧 `aplAbiVersion` 同步升到 8。
+>
+> **ABI v12（2026-12-22，语义修正）**：新增 `APL_EVENT_MEDIA_VOLUME` /
+> `_SHUFFLE` / `_LOOP`（Linux MPRIS `Properties.Set` 回写随机、应用内音量、循环模式，
+> 经通用 ABI 交 Dart 生效）与 `APL_MEDIA_LOOP_OFF/ONE/LIST`；
+> `apl_media_set_playback` 的 `loop` 参数改为 `0=off 1=one 2=list`
+> （原 0=list/1=one 无法表达关闭循环）。Dart 侧 `aplAbiVersion` 同步升到 12。
 
 提权探测（`APL_CAP_ELEVATION`，ABI v6 起）：`apl_process_elevation()` **只读**返回
 `APL_ELEVATION_NONE` / `ROOT` / `ADMIN`——Linux / POSIX 与 macOS 查 `geteuid() == 0`
@@ -329,7 +335,8 @@ int32_t apl_media_set_track(const AplTrackMeta* track);
 
 /* 更新播放态；Zig 缓存并推送到媒体会话。
    state: 0=stopped 1=playing 2=paused
-   loop:  0=list 1=one（映射 MPRIS LoopStatus Playlist/Track / SMTC 不暴露则忽略）
+   loop:  APL_MEDIA_LOOP_OFF(0)=关闭 / ONE(1)=单曲 / LIST(2)=列表
+          （映射 MPRIS LoopStatus None/Track/Playlist / SMTC 不暴露则忽略）
    位置行为：playing 时 Zig 用单调时钟自 position_ms 外推，供 MPRIS Position
    属性读取（Get 调用即时回复）；Dart 位置事件到达即校正基准 */
 int32_t apl_media_set_playback(int32_t state, int64_t position_ms,
@@ -352,6 +359,10 @@ typedef enum {
     APL_EVENT_BACKEND_STATE = 5,  /* u.backend：lost（后端断连，Dart 显式告警 + Noop 回落） */
     APL_EVENT_SYSTEM_ACCENT = 6,  /* 主题色变更（无载荷；收到后重读 apl_system_accent 去重） */
     APL_EVENT_SESSION_END   = 13, /* u.session_end：=1（关机/重启/注销；休眠不触发） */
+    APL_EVENT_WINDOW_CLOSE_REQUEST = 14, /* u.window_close.reason */
+    APL_EVENT_MEDIA_VOLUME  = 15, /* u.volume：外壳回写应用内音量 0..1 */
+    APL_EVENT_MEDIA_SHUFFLE = 16, /* u.shuffle：外壳回写随机开关 */
+    APL_EVENT_MEDIA_LOOP    = 17, /* u.loop：外壳回写循环模式 APL_MEDIA_LOOP_* */
 } AplEventType;
 
 typedef enum { APL_CMD_PLAY=0, APL_CMD_PAUSE, APL_CMD_TOGGLE, APL_CMD_STOP,
@@ -367,6 +378,9 @@ typedef struct AplEvent {
         struct { int32_t minimized; int32_t focused; } window;
         int32_t backend_lost;           /* BACKEND_STATE：1=断连 */
         int32_t session_end;            /* SESSION_END：1=关机/重启/注销 */
+        double volume;                  /* MEDIA_VOLUME */
+        int32_t shuffle;                /* MEDIA_SHUFFLE */
+        int32_t loop;                   /* MEDIA_LOOP */
     } u;
 } AplEvent;
 
@@ -380,8 +394,11 @@ int32_t apl_set_event_callback(AplEventCallback cb, void* user_data);
 ```
 
 Dart 侧映射（`platform_bindings.dart`）：`MediaCommandEvent` / `MediaSeekEvent` /
+`MediaVolumeEvent` / `MediaShuffleEvent` / `MediaRepeatModeEvent` 与
 `screenState` 流，与 `system_media.dart` / `system_power.dart` 契约一一对应——
-**契约层与主程序完全不感知 FFI 细节**。
+**契约层与主程序完全不感知 FFI 细节**。其中媒体属性事件（ABI v12）来自外壳对
+MPRIS `Volume` / `Shuffle` / `LoopStatus` 的 `Properties.Set`，交
+`playbackNotifier` 真正改音量/随机/循环，而不是只改原生属性缓存。
 
 **系统会话结束（`APL_CAP_SESSION_END`，ABI v8 起）**：`APL_EVENT_SESSION_END`
 （`u.session_end=1`）表示 OS 即将结束当前会话，来源严格限定为：
@@ -436,8 +453,10 @@ int32_t apl_system_accent_set_events(int32_t on);
   MPRIS2/Player 全部属性与方法；`zig build test` 做编组↔解组往返向量。
 - **MPRIS**：`org.mpris.MediaPlayer2.archoera`（被占则追加 `.instance<pid>`）+
   `/org/mpris/MediaPlayer2` 两接口；方法 `Quit`（→ APL_CMD_STOP 交 Dart 决策）与
-  Player 方法（Play/Pause/PlayPause/Stop/Next/Previous/Seek/SetPosition）→ 事件回调；
-  `Seeked` 信号在 Dart seek 校正时发出；`CanGoNext/CanSeek` 等按队列状态恒真/恒假
+  Player 方法（Play/Pause/PlayPause/Stop/Next/Previous/Seek/SetPosition/OpenUri）→ 事件回调；
+  `Properties.Set` 可写 `Volume` / `LoopStatus` / `Shuffle`，更新缓存、推
+  `PropertiesChanged` 并经 `APL_EVENT_MEDIA_VOLUME/_SHUFFLE/_LOOP` 回传 Dart
+  （见 ABI v12）；`Seeked` 信号在 Seek/SetPosition 时发出；`CanGoNext/CanSeek` 等按队列状态恒真/恒假
   （首期恒真，Dart 命令落空即忽略，行为等价）。
 - **休眠抑制**：`org.freedesktop.ScreenSaver.Inhibit("ArchoeraMvsync", reason)`，
   保存 cookie 供 UnInhibit；KDE/GNOME 均实现该接口（portal 依赖不再需要——
@@ -844,7 +863,8 @@ int32_t apl_system_accent_set_events(int32_t on);
   `nm -D libgtk-3.so.0` 复核：`gtk_window_show/hide` 缺失、
   `gtk_widget_show/hide/set_visible` 存在。桥接 CMake 构建通过，
   `native_platform_abi_test`（契约符号 + ABI 常量）通过。
-- **已知关联问题**：*启动阶段 Wayland 卡死*（Flutter Linux 嵌入层 subsurface 帧等待
-  与 Mesa `dri_flush` 的互斥锁竞态，2026-12-07 现场报告）**不是本次修复范围**；
-  根因在预编译 `libflutter_linux_gtk.so` + Mesa，本仓库侧延后几何恢复等做法只是缓解，
-  且可能随引擎升级失效，故本次不动启动时序、不改变 Wayland 路径。
+- **已知关联问题**：*启动阶段 Wayland 卡死*（flutter#196529，现场报告 #306）根因已由
+  上游确认并修复：`FlViewRendererSubsurface` 子表面在 `sync` 模式下与 GTK 主线程的
+  `size-allocate` 争用 `frame_mutex` 形成死锁；3.50.2 起（#196945 / #197353）已修复，
+  3.50.3 另含缩放修复 #198030。本仓库构建已固定 Flutter 3.50.3，且未改动后端选择或
+  引入 `GDK_BACKEND` 强制；旧产物可临时用设置项 / `--x11` 规避。

@@ -14,7 +14,7 @@
 
 part of '../settings_dialog.dart';
 
-/// 由设置源码生成的搜索索引（303 条）。
+/// 由设置源码生成的搜索索引（310 条）。
 List<_SearchEntry> _generatedSettingsSearchIndex(AppLocalizations l10n) => [
   // 设置行与小节标题（按分类顺序）。
   _SearchEntry(
@@ -441,6 +441,48 @@ List<_SearchEntry> _generatedSettingsSearchIndex(AppLocalizations l10n) => [
     SettingsCategory.playback,
     l10n.settingsPlayerBgBeat,
     '',
+    SettingsCategory.playback.icon,
+  ),
+  _SearchEntry(
+    SettingsCategory.playback,
+    l10n.settingsPlayerBgTitaniumPaletteAlgorithm,
+    l10n.settingsPlayerBgTitaniumPaletteAlgorithmDesc,
+    SettingsCategory.playback.icon,
+  ),
+  _SearchEntry(
+    SettingsCategory.playback,
+    l10n.settingsPlayerBgTitaniumGrain,
+    '',
+    SettingsCategory.playback.icon,
+  ),
+  _SearchEntry(
+    SettingsCategory.playback,
+    l10n.settingsPlayerBgTitaniumSparkle,
+    '',
+    SettingsCategory.playback.icon,
+  ),
+  _SearchEntry(
+    SettingsCategory.playback,
+    l10n.settingsPlayerBgTitaniumSheen,
+    '',
+    SettingsCategory.playback.icon,
+  ),
+  _SearchEntry(
+    SettingsCategory.playback,
+    l10n.settingsPlayerBgTitaniumMetalness,
+    '',
+    SettingsCategory.playback.icon,
+  ),
+  _SearchEntry(
+    SettingsCategory.playback,
+    l10n.settingsPlayerBgTitaniumCrestShiftMs,
+    '',
+    SettingsCategory.playback.icon,
+  ),
+  _SearchEntry(
+    SettingsCategory.playback,
+    l10n.settingsPlayerBgTitaniumDithering,
+    l10n.settingsPlayerBgTitaniumDitheringDesc,
     SettingsCategory.playback.icon,
   ),
   _SearchEntry(

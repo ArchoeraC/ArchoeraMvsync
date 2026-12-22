@@ -498,8 +498,10 @@ NUGETCFG
         src = src;
 
         nativeBuildInputs = with pkgs; [
-          # nixpkgs 的 `flutter` 取「最新 stable」（当前 3.50.1 / Dart 3.14.0），与
-          # 本地/CI 固定的 3.50.1 一致。app/pubspec.yaml 的 SDK 下限已提到
+          # nixpkgs 的 `flutter` 取「最新 stable」。最低须为 3.50.2：3.50.0/3.50.1
+          # 的 Linux Wayland 子表面渲染器会与 GTK 线程死锁（flutter#196529，修复
+          # #196945 / #197353）；若 flake.lock 锁定的 nixpkgs 仍带旧版 Flutter，
+          # 需 `nix flake update nixpkgs`。app/pubspec.yaml 的 SDK 下限已提到
           # `^3.14.0` / `>=3.50.0`，故 flake.lock 必须锁在含 flutter 3.50 的 nixpkgs
           # （nixpkgs 的 `.../compilers/flutter/versions/3_50` 自 2026-11 起存在），
           # 否则这里的 `flutter pub get` 会因 SDK 版本不足直接失败。

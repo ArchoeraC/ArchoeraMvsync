@@ -2451,6 +2451,51 @@ class AppLocalizationsKo extends AppLocalizations {
   String get settingsPlayerBgBeatOff => '비트에 맥동하지 않음';
 
   @override
+  String get settingsPlayerBgTitanium => '티타늄 샌드';
+
+  @override
+  String get settingsPlayerBgTitaniumPaletteAlgorithm => '팔레트 알고리즘';
+
+  @override
+  String get settingsPlayerBgTitaniumPaletteAlgorithmDesc =>
+      '커버에서 네 모서리 테마 색상을 추출하는 알고리즘';
+
+  @override
+  String get settingsPlayerBgTitaniumPaletteAuto => '자동 선택';
+
+  @override
+  String get settingsPlayerBgTitaniumPaletteKMeans => 'K-Means';
+
+  @override
+  String get settingsPlayerBgTitaniumPaletteOctTree => '옥트리';
+
+  @override
+  String get settingsPlayerBgTitaniumGrain => '입자 강도';
+
+  @override
+  String get settingsPlayerBgTitaniumSparkle => '반짝임';
+
+  @override
+  String get settingsPlayerBgTitaniumSheen => '금속 광택';
+
+  @override
+  String get settingsPlayerBgTitaniumMetalness => '메탈릭';
+
+  @override
+  String get settingsPlayerBgTitaniumCrestShiftMs => '능선 이동 시간';
+
+  @override
+  String settingsPlayerBgTitaniumCrestShiftMsDesc({required Object ms}) {
+    return '커버 변경 시 능선 이동 $ms ms';
+  }
+
+  @override
+  String get settingsPlayerBgTitaniumDithering => '디더링';
+
+  @override
+  String get settingsPlayerBgTitaniumDitheringDesc => '미세 노이즈를 더해 입자 줄무늬를 제거';
+
+  @override
   String get settingsAdaptiveRenderQuality => '적응형 렌더링 품질';
 
   @override

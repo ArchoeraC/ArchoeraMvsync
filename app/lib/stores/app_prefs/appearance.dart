@@ -11,9 +11,10 @@ mixin _AppPrefsAppearanceActions on Notifier<AppPrefs> {
     state.save();
   }
 
-  /// 设置播放页背景样式（gradient / blur / solid / ripple / fluid）、
-  /// 水纹速度（1~6）与流体参数（流速 0.1~10 / 渲染比例 0.5~2 / 帧率 24~120 /
-  /// 暂停冻结 / 节拍脉动）。
+  /// 设置播放页背景样式（gradient / blur / solid / ripple / fluid / titanium）、
+  /// 水纹速度（1~6）、流体参数（流速 0.1~10 / 渲染比例 0.5~2 / 帧率 24~120 /
+  /// 暂停冻结 / 节拍脉动）与流沙参数（取色算法 / 颗粒 / 闪粉 / 高光 / 金属化 /
+  /// 锋线迁移时长 / 抖动）。
   void setPlayerBackground({
     String? type,
     double? rippleSpeed,
@@ -22,6 +23,13 @@ mixin _AppPrefsAppearanceActions on Notifier<AppPrefs> {
     int? fps,
     bool? freezeOnPause,
     bool? beat,
+    String? titaniumPaletteAlgorithm,
+    double? titaniumGrain,
+    double? titaniumSparkle,
+    double? titaniumSheen,
+    double? titaniumMetalness,
+    int? titaniumCrestShiftMs,
+    bool? titaniumDithering,
   }) {
     state = state.copyWithPlayerBackground(
       type: type,
@@ -31,6 +39,13 @@ mixin _AppPrefsAppearanceActions on Notifier<AppPrefs> {
       fps: fps,
       freezeOnPause: freezeOnPause,
       beat: beat,
+      titaniumPaletteAlgorithm: titaniumPaletteAlgorithm,
+      titaniumGrain: titaniumGrain,
+      titaniumSparkle: titaniumSparkle,
+      titaniumSheen: titaniumSheen,
+      titaniumMetalness: titaniumMetalness,
+      titaniumCrestShiftMs: titaniumCrestShiftMs,
+      titaniumDithering: titaniumDithering,
     );
     state.save();
   }

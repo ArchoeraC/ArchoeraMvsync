@@ -2563,6 +2563,52 @@ class AppLocalizationsEs extends AppLocalizations {
   String get settingsPlayerBgBeatOff => 'El fondo no pulsa con el ritmo';
 
   @override
+  String get settingsPlayerBgTitanium => 'Arena de titanio';
+
+  @override
+  String get settingsPlayerBgTitaniumPaletteAlgorithm => 'Algoritmo de paleta';
+
+  @override
+  String get settingsPlayerBgTitaniumPaletteAlgorithmDesc =>
+      'Algoritmo para extraer cuatro colores de esquina de la portada';
+
+  @override
+  String get settingsPlayerBgTitaniumPaletteAuto => 'Automático';
+
+  @override
+  String get settingsPlayerBgTitaniumPaletteKMeans => 'K-Means';
+
+  @override
+  String get settingsPlayerBgTitaniumPaletteOctTree => 'Octree';
+
+  @override
+  String get settingsPlayerBgTitaniumGrain => 'Grano';
+
+  @override
+  String get settingsPlayerBgTitaniumSparkle => 'Destellos';
+
+  @override
+  String get settingsPlayerBgTitaniumSheen => 'Brillo metálico';
+
+  @override
+  String get settingsPlayerBgTitaniumMetalness => 'Metalicidad';
+
+  @override
+  String get settingsPlayerBgTitaniumCrestShiftMs => 'Duración de la cresta';
+
+  @override
+  String settingsPlayerBgTitaniumCrestShiftMsDesc({required Object ms}) {
+    return 'La cresta tarda $ms ms al cambiar de portada';
+  }
+
+  @override
+  String get settingsPlayerBgTitaniumDithering => 'Tramado';
+
+  @override
+  String get settingsPlayerBgTitaniumDitheringDesc =>
+      'Añade ruido sutil para evitar bandas en el grano';
+
+  @override
   String get settingsAdaptiveRenderQuality =>
       'Calidad de renderizado adaptativa';
 

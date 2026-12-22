@@ -20,6 +20,7 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <string>
@@ -167,8 +168,8 @@ int32_t mediaSetPlayback(int32_t state, int64_t position_ms, double speed,
         g_position_ms = position_ms;
         g_position_base = nowMs();
         g_rate = speed;
-        g_volume = volume;
-        g_loop = loop;
+        g_volume = std::isfinite(volume) ? (volume < 0.0 ? 0.0 : (volume > 1.0 ? 1.0 : volume)) : 1.0;
+        g_loop = loop < 0 ? 0 : (loop > 2 ? 2 : loop);
         g_shuffle = shuffle != 0;
     }
     std::vector<const char*> changed;

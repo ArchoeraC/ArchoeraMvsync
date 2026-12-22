@@ -2556,6 +2556,52 @@ class AppLocalizationsDe extends AppLocalizations {
       'Hintergrund pulsiert nicht mit dem Takt';
 
   @override
+  String get settingsPlayerBgTitanium => 'Titansand';
+
+  @override
+  String get settingsPlayerBgTitaniumPaletteAlgorithm => 'Palettenalgorithmus';
+
+  @override
+  String get settingsPlayerBgTitaniumPaletteAlgorithmDesc =>
+      'Algorithmus zum Extrahieren von vier Eckfarben aus dem Cover';
+
+  @override
+  String get settingsPlayerBgTitaniumPaletteAuto => 'Automatisch';
+
+  @override
+  String get settingsPlayerBgTitaniumPaletteKMeans => 'K-Means';
+
+  @override
+  String get settingsPlayerBgTitaniumPaletteOctTree => 'Oktree';
+
+  @override
+  String get settingsPlayerBgTitaniumGrain => 'Körnung';
+
+  @override
+  String get settingsPlayerBgTitaniumSparkle => 'Glitzer';
+
+  @override
+  String get settingsPlayerBgTitaniumSheen => 'Metallglanz';
+
+  @override
+  String get settingsPlayerBgTitaniumMetalness => 'Metallizität';
+
+  @override
+  String get settingsPlayerBgTitaniumCrestShiftMs => 'Kammlinien-Dauer';
+
+  @override
+  String settingsPlayerBgTitaniumCrestShiftMsDesc({required Object ms}) {
+    return 'Kammlinie wandert bei Coverwechsel $ms ms';
+  }
+
+  @override
+  String get settingsPlayerBgTitaniumDithering => 'Dithering';
+
+  @override
+  String get settingsPlayerBgTitaniumDitheringDesc =>
+      'Fügt feines Rauschen hinzu, um Streifen zu vermeiden';
+
+  @override
   String get settingsAdaptiveRenderQuality => 'Adaptive Renderqualität';
 
   @override

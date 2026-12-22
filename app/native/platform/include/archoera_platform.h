@@ -190,8 +190,13 @@ APL_API int32_t apl_media_set_track(const AplTrackMeta *track); /* NULL = 清除
 APL_API int32_t apl_media_set_playback(int32_t state,   /* 0=stopped 1=playing 2=paused */
                                        int64_t position_ms,
                                        double speed, double volume,
-                                       int32_t loop,    /* 0=list 1=one */
+                                       int32_t loop,    /* APL_MEDIA_LOOP_* */
                                        int32_t shuffle);
+/* 循环模式（apl_media_set_playback 与 APL_EVENT_MEDIA_LOOP 共用；映射 MPRIS
+ * LoopStatus None / Track / Playlist）。 */
+#define APL_MEDIA_LOOP_OFF  0 /* None / 关闭循环 */
+#define APL_MEDIA_LOOP_ONE  1 /* Track / 单曲循环 */
+#define APL_MEDIA_LOOP_LIST 2 /* Playlist / 列表循环 */
 APL_API int32_t apl_media_set_window(int64_t window);   /* HWND/NSWindow*；非桌面忽略 */
 
 /* 单实例：1=首实例；0=已有实例（调用方应退出）；<0=错误。进程内幂等。 */
@@ -319,6 +324,12 @@ typedef enum {
      * 桥接只上报，不自行关窗；Dart 的托盘关闭策略决定隐藏到托盘还是退出。
      * u.window_close.reason：0=普通关闭（APL_WINDOW_CLOSE），1=应用退出（APL_WINDOW_QUIT）。 */
     APL_EVENT_WINDOW_CLOSE_REQUEST = 14, /* u.window_close.reason */
+    /* 系统媒体面板/外壳回写属性（MPRIS Properties.Set 等，ABI v12 起）：
+     * 外部外壳（如 dux-shell）调整随机/应用内音量/循环时回传 Dart，避免只改
+     * 原生属性缓存而不生效。 */
+    APL_EVENT_MEDIA_VOLUME  = 15, /* u.volume：0.0..1.0 */
+    APL_EVENT_MEDIA_SHUFFLE = 16, /* u.shuffle：1=开 0=关 */
+    APL_EVENT_MEDIA_LOOP    = 17, /* u.loop：APL_MEDIA_LOOP_* */
 } AplEventType;
 
 #define APL_WINDOW_CLOSE 0 /* 关闭窗口（Dart 可隐藏到托盘） */
@@ -349,6 +360,9 @@ typedef struct AplEvent {
         struct { int32_t id; } tray_command; /* TRAY_MENU_COMMAND：菜单项 id */
         int32_t session_end; /* SESSION_END：=1（关机/重启/注销；休眠不产生） */
         struct { int32_t reason; } window_close; /* WINDOW_CLOSE_REQUEST：APL_WINDOW_CLOSE/QUIT */
+        double volume;      /* MEDIA_VOLUME：0.0..1.0 */
+        int32_t shuffle;    /* MEDIA_SHUFFLE：1=开 0=关 */
+        int32_t loop;       /* MEDIA_LOOP：APL_MEDIA_LOOP_* */
     } u;
 } AplEvent;
 

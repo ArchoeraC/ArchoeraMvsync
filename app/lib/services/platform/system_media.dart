@@ -43,6 +43,30 @@ class MediaSeekToEvent extends MediaEvent {
   final int positionMs;
 }
 
+/// 外壳回写应用内音量（0..1）。
+class MediaVolumeEvent extends MediaEvent {
+  const MediaVolumeEvent(this.volume);
+
+  final double volume;
+}
+
+/// 外壳回写随机播放开关。
+class MediaShuffleEvent extends MediaEvent {
+  const MediaShuffleEvent(this.enabled);
+
+  final bool enabled;
+}
+
+/// 循环模式（映射 MPRIS LoopStatus None / Track / Playlist）。
+enum MediaRepeatMode { off, list, one }
+
+/// 外壳回写循环模式。
+class MediaRepeatModeEvent extends MediaEvent {
+  const MediaRepeatModeEvent(this.mode);
+
+  final MediaRepeatMode mode;
+}
+
 /// 当前曲目元数据（媒体会话展示用）。
 class NowPlayingTrack {
   const NowPlayingTrack({
@@ -80,13 +104,13 @@ abstract interface class SystemMedia {
   Future<bool> clearNowPlaying();
 
   /// 更新播放状态与位置（播放/暂停/位置事件时调用）。
-  /// [volume]/[loopOne]/[shuffle] 供 MPRIS 属性展示（可空 = 沿用上次）。
+  /// [volume]/[repeatMode]/[shuffle] 供 MPRIS 属性展示（可空 = 沿用上次）。
   Future<bool> setPlaybackState(
     MediaPlaybackState state, {
     int positionMs = 0,
     double speed = 1.0,
     double? volume,
-    bool? loopOne,
+    MediaRepeatMode? repeatMode,
     bool? shuffle,
   });
 
@@ -118,7 +142,7 @@ class NoopSystemMedia implements SystemMedia {
     int positionMs = 0,
     double speed = 1.0,
     double? volume,
-    bool? loopOne,
+    MediaRepeatMode? repeatMode,
     bool? shuffle,
   }) async => false;
 

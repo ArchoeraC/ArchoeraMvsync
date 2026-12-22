@@ -188,6 +188,7 @@ extension _PlayerPageView on _PlayerPageState {
           playing: data.playing,
           active: data.contentMounted,
           paused: _closing,
+          hasLyric: data.hasLyrics,
         ),
       ),
     );

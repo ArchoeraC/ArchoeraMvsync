@@ -464,19 +464,43 @@ SSL_CERT_DIR=/path/to/certs            # 目录列表，`:` 分隔
 - **深链**：`archoera://` 由系统注册后唤醒应用（如 `archoera://search?q=关键词`）；
   Linux 下需桌面环境正确注册 scheme，否则链接不会交给应用。
 
-### 11.1 Linux：以 X11 启动（XWayland）
+### 11.1 Linux：Wayland 原生会话卡死（Flutter 3.50.1 子表面死锁）
 
-原生 Wayland 下遇到**动画卡顿**（#235）或**启动阶段界面卡死**（#306）时，可临时改走 X11：
+**已定位并升级修复**：Flutter 3.50.0/3.50.1 的 Linux 嵌入层在原生 Wayland 下改用
+`FlViewRendererSubsurface`（子表面渲染器）。子表面默认 `wl_subsurface_set_sync`，
+栅格线程持有 `frame_mutex` 做 EGL 呈现时若 Mesa 缓冲池耗尽，会在
+`wl_display_roundtrip` 等父 surface commit；同时 GTK 主线程在 `size-allocate` 里
+等同一把 `frame_mutex`，形成互锁（启动/尺寸协商阶段即可命中，niri 的 resize
+事务会因此卡住整个会话，flutter#196529）。这是引擎自身问题，不是 GTK 或本仓库
+桥接代码的缺陷。
 
-- 设置 →「外观」→「窗口」→ **以 X11 启动（XWayland）**，**下次启动生效**（勾选后完全退出应用再打开）；
-- 或命令行：`archoera_mvsync --x11`（回到自动：`--wayland` / 去掉开关）；
-- 优先级：命令行 > 设置项 > 环境变量 `GDK_BACKEND`；
-- 会话里没有 `DISPLAY`（无 XWayland）时设置项会被忽略并回退自动后端，不会把应用卡在起不来的状态；
-- 启动日志 `[startup] Linux 显示后端：x11 / wayland（GDK_BACKEND=…）` 可确认本次实际走了哪条路径。
+- 上游修复：flutter#196945 / #197353（3.50.2 起：常规帧走 `desync`，仅在 resize
+  期间同步并在 GTK commit 后恢复；呈现 EGL 时释放 `frame_mutex`），3.50.3 另含
+  Wayland 缩放修复 #198030。
+- 本仓库构建已统一固定 Flutter **3.50.3**（最低 3.50.2）；若仍在使用 3.50.0/
+  3.50.1 的旧产物，可临时改走 X11（下列开关），升级后无需再切：
+  - 设置 →「性能 / 渲染」→ **以 X11 启动（XWayland）**，**下次启动生效**（勾选后完全退出应用再打开）；
+  - 或命令行：`archoera_mvsync --x11`（回到自动：`--wayland` / 去掉开关）；
+  - 优先级：命令行 > 设置项 > 环境变量 `GDK_BACKEND`；
+  - 会话里没有 `DISPLAY`（无 XWayland）时设置项会被忽略并回退自动后端，不会把应用卡在起不来的状态；
+  - 启动日志 `[startup] Linux 显示后端：x11 / wayland（GDK_BACKEND=…）` 可确认本次实际走了哪条路径。
+- `ARCHOERA_IMPELLER=0`（退回 Skia）**不能**规避该死锁，子表面同步路径与 Impeller 无关。
 
 > 这不是「放弃 Wayland」：默认仍是原生 Wayland，只有显式打开该开关或传参才切到 X11。
 
-### 11.2 Linux：分数缩放下应用内仍是 1.0x
+### 11.2 Linux：`FLUTTER_LINUX_RENDERER=software` 闪退
+
+Flutter 3.50 在 `FLUTTER_LINUX_RENDERER=software` 下创建 Skia 软件 backing store，
+但默认仍启用 Impeller，首帧文本会触发
+`FATAL: ... Impeller DlText cannot be drawn to a Skia canvas`（flutter#196905）。
+
+- 当前 Linux runner 检测到 `FLUTTER_LINUX_RENDERER=software` 时会自动关闭 Impeller，
+  无需再手动设置 `ARCHOERA_IMPELLER=0`；
+- 若需保留 Impeller 而使用软件光栅，可改设 `LIBGL_ALWAYS_SOFTWARE=1`（走 llvmpipe
+  的 OpenGL/Impeller，而不是软件渲染器），或按上文切到 X11；
+- 软件渲染器本身是 Flutter 的降级路径，仅建议排障时使用。
+
+### 11.3 Linux：分数缩放下应用内仍是 1.0x
 
 GTK3 只支持**整数**缩放，Flutter Linux 嵌入层按 `gtk_widget_get_scale_factor()` 取 DPR，
 所以桌面设 1.25x / 1.2x 时应用内仍是 1.0x（内容偏小、边缘可能出现未填充区域）。
@@ -486,7 +510,7 @@ GTK3 只支持**整数**缩放，Flutter Linux 嵌入层按 `gtk_widget_get_scal
 
 - 想内容大小与桌面一致：桌面缩放改 **1x 或 2x**（整数）；
 - 想保持 1.2x 桌面又让应用清晰：`GDK_SCALE=2` 会按 2x 渲染（内容明显变大，需配合桌面缩放使用）；
-- 已跟踪：原生 Wayland 渲染路径的问题见 #235 / #306。
+- 已跟踪：原生 Wayland 渲染路径的问题见 #235（高刷动画卡顿）/ #308（分数缩放与无边框）。
 
 ---
 

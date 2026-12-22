@@ -46,15 +46,50 @@ class FluidBackgroundConfig {
   final bool beat;
 }
 
+/// 流沙背景参数快照。
+class TitaniumBackgroundConfig {
+  const TitaniumBackgroundConfig({
+    required this.animate,
+    required this.flowSpeed,
+    required this.renderScale,
+    required this.fps,
+    required this.freezeOnPause,
+    required this.beat,
+    required this.grain,
+    required this.sparkle,
+    required this.sheen,
+    required this.metalness,
+    required this.crestShiftMs,
+    required this.dithering,
+    required this.paletteAlgorithm,
+  });
+
+  final bool animate;
+  final double flowSpeed;
+  final double renderScale;
+  final int fps;
+  final bool freezeOnPause;
+  final bool beat;
+  final double grain;
+  final double sparkle;
+  final double sheen;
+  final double metalness;
+  final int crestShiftMs;
+  final bool dithering;
+  final String paletteAlgorithm;
+}
+
 /// 背景构建所需的只读快照。
 class PlayerBackgroundContext {
   const PlayerBackgroundContext({
     required this.cover,
     required this.playing,
     required this.hasCover,
+    required this.hasLyric,
     required this.gradient,
     required this.ripple,
     required this.fluid,
+    required this.titanium,
     this.onReady,
   });
 
@@ -67,11 +102,15 @@ class PlayerBackgroundContext {
   /// 是否有可用封面；无封面时多数样式回退 [gradient]。
   final bool hasCover;
 
+  /// 当前是否有歌词（流沙背景据此做轻微收敛）。
+  final bool hasLyric;
+
   /// 默认主题渐变（无封面兜底，也供实现复用）。
   final Widget gradient;
 
   final RippleBackgroundConfig ripple;
   final FluidBackgroundConfig fluid;
+  final TitaniumBackgroundConfig titanium;
 
   /// 重效果首帧可绘制时回调（供 [PlayerBackgroundStyle.needsPreview] 的样式
   /// 通知预览层淡出）；轻量样式可忽略。

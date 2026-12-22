@@ -151,7 +151,7 @@ iGPU 瓶颈 = 填充率 / 显存带宽 / overdraw。原则：
 
 > 结论：**macOS 的 Flutter UI 已经是 GPU 渲染，不需要自研 Metal 通道**。Flutter 3.47+
 > 在 macOS 默认启用 Impeller，Impeller 的 macOS 后端就是 **Metal**；本项目使用
-> Flutter 3.50.1，因此默认路径已经是 GPU。但还要分清两件事：**「走 Metal」不等于
+> Flutter 3.50.3，因此默认路径已经是 GPU。但还要分清两件事：**「走 Metal」不等于
 > 「走独显」**——双显卡 Intel Mac 上具体用哪块 GPU，由 WindowServer 按 app 的声明决定。
 
 #### 渲染后端开关
