@@ -178,11 +178,13 @@ const bool defaultCoverBeatScale = false;
 /// 频谱柱宽（px，1~12，对齐原版 player.spectrumBarWidth 默认 4）。
 const int defaultSpectrumBarWidth = 4;
 
-/// 频谱可视化样式（'bars' 经典条形 / 'wave' 双向波形 / 'waveUp' 单向波形；
-/// 默认 bars）。三种为独立渲染效果，复用同一 FFT 数据缓冲，资源开销等同。
+/// 频谱可视化样式（'bars' 经典条形 / 'legacy' 旧版 80–2kHz 条形 /
+/// 'wave' 双向波形 / 'waveUp' 单向波形 / 'mirrorBars' 镜像条形 / 'ring' 环形；
+/// 默认 bars）。各样式为独立渲染效果，复用同一 FFT 数据缓冲，资源开销等同。
 const String defaultSpectrumStyle = 'bars';
 const Set<String> spectrumStyles = {
   'bars',
+  'legacy',
   'wave',
   'waveUp',
   'mirrorBars',
@@ -190,13 +192,7 @@ const Set<String> spectrumStyles = {
 };
 
 /// 封面切换动效样式（'scale' 缩放 / 'slide' 侧边滑动 / 'fade' 淡入淡出）。
-const Set<String> transitionStyles = {
-  'scale',
-  'slide',
-  'fade',
-  'zoom',
-  'blur',
-};
+const Set<String> transitionStyles = {'scale', 'slide', 'fade', 'zoom', 'blur'};
 
 /// 播放页背景样式（'gradient' 渐变 / 'blur' 模糊封面 / 'solid' 纯色 /
 /// 'ripple' 水纹 / 'fluid' 流体 / 'titanium' 流沙；默认 'gradient'，保持原

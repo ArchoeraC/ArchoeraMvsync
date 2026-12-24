@@ -38,12 +38,81 @@ class SpectrumPaintContext {
   final Color color;
 }
 
+/// 声明式显示频带窗口：把引擎事件的 `[sourceMinHz, sourceMaxHz]` 对数带
+/// 重采样到样式自己的显示窗口（只在显示层做映射，不改变引擎分析）。
+///
+/// 例：旧版频谱的 `minHz=80 / maxHz=2000 / binsPerChannel=128 /
+/// skipLowBins=8`（80–2kHz 对数轴、跳过最低 8 带、每声道显示 120 柱）。
+class SpectrumBandView {
+  const SpectrumBandView({
+    required this.minHz,
+    required this.maxHz,
+    required this.binsPerChannel,
+    this.skipLowBins = 0,
+  }) : assert(minHz > 0),
+       assert(maxHz > minHz),
+       assert(binsPerChannel > 0),
+       assert(skipLowBins >= 0 && skipLowBins < binsPerChannel);
+
+  /// 显示窗口对数轴下限（Hz）。
+  final double minHz;
+
+  /// 显示窗口对数轴上限（Hz）。
+  final double maxHz;
+
+  /// 显示窗口完整对数轴的频带数（未跳过前）。
+  final int binsPerChannel;
+
+  /// 从对数轴最低端跳过的频带数（旧版 `skipLow=8`，去掉极低频噪声）。
+  final int skipLowBins;
+
+  /// 实际显示/参与绘制的每声道频带数。
+  int get visibleBinsPerChannel => binsPerChannel - skipLowBins;
+}
+
+/// 声明式显示响应：把引擎事件的归一化显示值折算成样式自己的高度。
+///
+/// 引擎显示值把 `-60..0 dB` 线性映射到 `[0,1]`；[dbOffset] 叠加在归一化
+/// 值上（等价于在 dB 域平移 `dbOffset`），[noiseFloor] 以下的输出归零。
+/// 静音（0）始终保持 0，避免偏移把静音抬成低矮底噪。
+class SpectrumResponseSpec {
+  const SpectrumResponseSpec({this.dbOffset = 0, this.noiseFloor = 0});
+
+  /// 显示值 dB 偏移（正值更高，如旧版相对 v2 默认量程约 +5.7dB）。
+  final double dbOffset;
+
+  /// 归一化噪声门限（≤ 该值归零）。
+  final double noiseFloor;
+
+  /// 应用到单个归一化显示值 `v ∈ [0,1]`。
+  double apply(double v) {
+    if (!(v > 0)) return 0;
+    final shifted = v + dbOffset / 60.0;
+    if (shifted <= noiseFloor || shifted <= 0) return 0;
+    return shifted >= 1 ? 1 : shifted;
+  }
+}
+
+/// 一种频谱样式的声明式显示规格：频带窗口 + 响应。
+class SpectrumDisplaySpec {
+  const SpectrumDisplaySpec({
+    required this.band,
+    this.response = const SpectrumResponseSpec(),
+  });
+
+  final SpectrumBandView band;
+  final SpectrumResponseSpec response;
+}
+
 /// 一种频谱可视化样式。
 abstract class SpectrumStyleRenderer {
   const SpectrumStyleRenderer();
 
   /// 偏好里的稳定 id（须登记到 `spectrumStyles`）。
   String get id;
+
+  /// 声明式显示窗口/响应；null 表示直接原样绘制引擎事件的 128 带全频带。
+  SpectrumDisplaySpec? get display => null;
 
   /// 在 [canvas] 上绘制一帧频谱。
   void paint(Canvas canvas, Size size, SpectrumPaintContext c);

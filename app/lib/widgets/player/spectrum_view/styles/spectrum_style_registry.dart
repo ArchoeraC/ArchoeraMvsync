@@ -12,6 +12,7 @@
 library;
 
 import 'bars_spectrum_style.dart';
+import 'legacy_spectrum_style.dart';
 import 'mirror_bars_spectrum_style.dart';
 import 'ring_spectrum_style.dart';
 import 'spectrum_style.dart';
@@ -22,6 +23,7 @@ import 'wave_up_spectrum_style.dart';
 const List<SpectrumStyleRenderer> spectrumStyleRenderers =
     <SpectrumStyleRenderer>[
       BarsSpectrumStyle(),
+      LegacySpectrumStyle(),
       WaveSpectrumStyle(),
       WaveUpSpectrumStyle(),
       MirrorBarsSpectrumStyle(),

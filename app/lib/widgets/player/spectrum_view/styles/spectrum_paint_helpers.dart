@@ -25,6 +25,49 @@ Shader spectrumFadeShader(Size size, Color base) {
   ).createShader(Offset.zero & size);
 }
 
+/// 相邻 bar 的间隙（px，与旧实现一致）。
+const int spectrumBarGap = 3;
+
+const double _minBottomBarHeight = 0.5;
+
+/// 绘制底部对齐的圆角柱状频谱（`bars` 与 `legacy` 共用）。
+void paintBottomBars(Canvas canvas, Size size, SpectrumPaintContext c) {
+  final usableLen = c.usableLen;
+  final slotWidth = c.barWidth + spectrumBarGap;
+  final numBars = (size.width / slotWidth).floor();
+  if (numBars <= 0) return;
+
+  // 单 Path 批量提交（替代 N 次 drawRRect）；横向渐隐由画笔 shader 承担，
+  // 不再需要 widget 侧 ShaderMask 离屏层。
+  final path = Path();
+  for (var i = 0; i < numBars; i++) {
+    final startBin = (i * usableLen / numBars).floor();
+    final endBin = ((i + 1) * usableLen / numBars).floor();
+    final lo = math.max(0, startBin - 1);
+    final hi = math.min(usableLen, math.max(endBin, startBin + 1) + 1);
+    var sum = 0.0;
+    for (var j = lo; j < hi; j++) {
+      sum += c.stereo[j];
+    }
+    final v = sum / (hi - lo);
+    final barHeight = v * size.height;
+    if (barHeight <= _minBottomBarHeight) continue;
+    path.addRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromLTWH(
+          i * slotWidth,
+          size.height - barHeight,
+          c.barWidth,
+          barHeight,
+        ),
+        Radius.circular(c.radius),
+      ),
+    );
+  }
+  if (path.getBounds().isEmpty) return;
+  canvas.drawPath(path, Paint()..shader = spectrumFadeShader(size, c.color));
+}
+
 /// 绘制平滑后的频谱包络曲线。
 ///
 /// [mirror] 为 true 时上下各画一条（`wave`），false 时只画上半侧（`waveUp`）。

@@ -2433,7 +2433,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get settingsSpectrumStyleDesc =>
-      'Spektrum-Visualisierung (Balken / Welle / Welle nach oben)';
+      'Spektrum-Visualisierung (Balken / Legacy 80–2 kHz / Welle / Ring …)';
 
   @override
   String get settingsSpectrumStyleBars => 'Balken';
@@ -7072,6 +7072,9 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get settingsSpectrumStyleRing => 'Ring';
+
+  @override
+  String get settingsSpectrumStyleLegacy => 'Legacy (80–2 kHz)';
 
   @override
   String get settingsTransitionStyleZoom => 'Zoom';

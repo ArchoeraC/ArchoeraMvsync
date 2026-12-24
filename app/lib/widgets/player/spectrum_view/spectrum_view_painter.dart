@@ -13,8 +13,8 @@ class _SpectrumPainter extends CustomPainter {
 
   static const int fftSize = 128;
   // 频谱 v2 覆盖 40–16kHz，128 带全部参与绘制。旧实现的 `skipLow = 8`
-  // 是 80–2000Hz 时代的遗留，会把最低约 8 带（40–59Hz）整段裁掉，
-  // 与 v2 的低频目标矛盾，故不再跳过。
+  // 是 80–2000Hz 时代的遗留；需要旧观感的样式通过声明式 `display` 频带
+  // 窗口（styles/legacy_spectrum_style.dart）显式声明，不再硬编码在画笔里。
   static const double attack = 0.4;
   static const double decay = 0.88;
 
@@ -34,10 +34,25 @@ class _SpectrumPainter extends CustomPainter {
     Float64List(fftSize),
     Float64List(fftSize),
   ];
-  final Float64List _stereo = Float64List(fftSize * 2);
+  Float64List _stereo = Float64List(fftSize * 2);
   final Float64List _peakL = Float64List(fftSize);
   final Float64List _peakR = Float64List(fftSize);
   bool _hasPeak = false;
+
+  /// 最近一帧事件声明的源频率范围（Hz）；供声明式显示窗口重采样。
+  int _sourceMinHz = 40;
+  int _sourceMaxHz = 16000;
+
+  /// 声明式显示窗口的重采样器（仅 [SpectrumStyleRenderer.display] 非空的
+  /// 样式使用；索引表按窗口/源范围缓存，逐帧零分配）。
+  SpectrumBandResampler? _resampler;
+  SpectrumBandView? _resamplerBand;
+  int _resamplerMinHz = 40;
+  int _resamplerMaxHz = 16000;
+  Float64List _mappedL = Float64List(0);
+  Float64List _mappedR = Float64List(0);
+  Float64List _mappedPeakL = Float64List(0);
+  Float64List _mappedPeakR = Float64List(0);
 
   /// 实测帧间隔（ms）：由 [FftFrame.intervalMs] 播种、按实际到达间隔平滑，
   /// 随引擎事件档位（50/300/1000ms）自适应。
@@ -57,6 +72,10 @@ class _SpectrumPainter extends CustomPainter {
       _peakR[i] = i < frame.rpeak.length ? _finite(frame.rpeak[i]) : 0.0;
     }
     _hasPeak = frame.lpeak.isNotEmpty || frame.rpeak.isNotEmpty;
+    if (frame.minHz > 0 && frame.maxHz > frame.minHz) {
+      _sourceMinHz = frame.minHz;
+      _sourceMaxHz = frame.maxHz;
+    }
     final measured = _lastUpdateMs > 0 ? nowMs - _lastUpdateMs : 0;
     _intervalMs = updateSpectrumInterval(
       _intervalMs,
@@ -110,7 +129,27 @@ class _SpectrumPainter extends CustomPainter {
       }
     }
 
-    final usableLen = _buildBins();
+    final display = style.display;
+    final int usableLen;
+    final int channelLength;
+    final Float64List viewPeakL;
+    final Float64List viewPeakR;
+    if (display == null) {
+      usableLen = _buildBins();
+      channelLength = fftSize;
+      viewPeakL = _peakL;
+      viewPeakR = _peakR;
+    } else {
+      final resampler = _ensureResampler(display.band);
+      resampler.resample(_display[0], _mappedL, display.response);
+      resampler.resample(_display[1], _mappedR, display.response);
+      resampler.resample(_peakL, _mappedPeakL, display.response);
+      resampler.resample(_peakR, _mappedPeakR, display.response);
+      channelLength = resampler.visibleBins;
+      usableLen = _buildMappedBins(channelLength);
+      viewPeakL = _mappedPeakL;
+      viewPeakR = _mappedPeakR;
+    }
     if (usableLen <= 0) return;
 
     style.paint(
@@ -124,13 +163,18 @@ class _SpectrumPainter extends CustomPainter {
         color: color,
       ),
     );
-    _drawPeakLine(canvas, size);
+    _drawPeakLine(canvas, size, viewPeakL, viewPeakR, channelLength);
   }
 
-  /// 峰值保持线：引擎算好，UI 只按双声道拼接布局描线（不做 DSP）。
-  void _drawPeakLine(Canvas canvas, Size size) {
+  /// 峰值保持线：引擎算好；声明式样式按其显示窗口重映射后描线（不做 DSP）。
+  void _drawPeakLine(
+    Canvas canvas,
+    Size size,
+    Float64List peakL,
+    Float64List peakR,
+    int channelLength,
+  ) {
     if (!showPeak || !_hasPeak) return;
-    final channelLength = fftSize;
     final total = channelLength * 2;
     if (total <= 1) return;
     final path = Path();
@@ -139,7 +183,7 @@ class _SpectrumPainter extends CustomPainter {
       final src = isLeft
           ? (reverse ? (channelLength - 1 - i) : i)
           : i - channelLength;
-      final v = isLeft ? _peakL[fftSize - 1 - src] : _peakR[src];
+      final v = isLeft ? peakL[channelLength - 1 - src] : peakR[src];
       final x = size.width * i / (total - 1);
       final y = size.height - v.clamp(0.0, 1.0) * size.height;
       if (i == 0) {
@@ -159,6 +203,37 @@ class _SpectrumPainter extends CustomPainter {
     );
   }
 
+  SpectrumBandResampler _ensureResampler(SpectrumBandView band) {
+    final cached = _resampler;
+    final oldBand = _resamplerBand;
+    if (cached != null &&
+        oldBand != null &&
+        oldBand.minHz == band.minHz &&
+        oldBand.maxHz == band.maxHz &&
+        oldBand.binsPerChannel == band.binsPerChannel &&
+        oldBand.skipLowBins == band.skipLowBins &&
+        _resamplerMinHz == _sourceMinHz &&
+        _resamplerMaxHz == _sourceMaxHz) {
+      return cached;
+    }
+    final resampler = SpectrumBandResampler(
+      sourceBins: fftSize,
+      sourceMinHz: _sourceMinHz.toDouble(),
+      sourceMaxHz: _sourceMaxHz.toDouble(),
+      band: band,
+    );
+    _resampler = resampler;
+    _resamplerBand = band;
+    _resamplerMinHz = _sourceMinHz;
+    _resamplerMaxHz = _sourceMaxHz;
+    final n = resampler.visibleBins;
+    _mappedL = Float64List(n);
+    _mappedR = Float64List(n);
+    _mappedPeakL = Float64List(n);
+    _mappedPeakR = Float64List(n);
+    return resampler;
+  }
+
   int _buildBins() {
     final channelLength = fftSize;
     for (var i = 0; i < channelLength; i++) {
@@ -167,6 +242,19 @@ class _SpectrumPainter extends CustomPainter {
       _stereo[channelLength + i] = _display[1][src];
     }
     return channelLength * 2;
+  }
+
+  /// 把声明式重映射后的每声道频带拼成镜像双声道（左倒序 + 右正序）。
+  int _buildMappedBins(int channelLength) {
+    if (channelLength <= 0) return 0;
+    final needed = channelLength * 2;
+    if (_stereo.length < needed) _stereo = Float64List(needed);
+    for (var i = 0; i < channelLength; i++) {
+      final src = reverse ? (channelLength - 1 - i) : i;
+      _stereo[i] = _mappedL[channelLength - 1 - src];
+      _stereo[channelLength + i] = _mappedR[src];
+    }
+    return needed;
   }
 
   @override

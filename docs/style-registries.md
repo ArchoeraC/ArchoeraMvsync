@@ -50,6 +50,10 @@
 - 动画参数、渲染常量从原实现逐项迁移，重构不得改变观感。
 - 多个样式共用逻辑时提取 helper（如频谱波形、封面 out-in 状态机），但每个
   样式仍保留独立模块与稳定 id。
+- 频谱样式还可用 `SpectrumDisplaySpec { band, response }` **声明式**指定显示
+  频带窗口（`SpectrumBandView`）与响应（`SpectrumResponseSpec`），由画笔统一
+  做显示层重采样/高度折算（如 `legacy` 的 80–2000Hz / 120 柱 / +5.7dB）；不改变
+  引擎分析，也不需要新增画笔分支。
 - 背景样式切换与封面 `fade` 共用 `widgets/common/cross_fade_switcher.dart`；
   系统关闭动画时统一直切。
 

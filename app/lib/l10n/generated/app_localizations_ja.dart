@@ -2334,7 +2334,8 @@ class AppLocalizationsJa extends AppLocalizations {
   String get settingsSpectrumStyle => 'スペクトルスタイル';
 
   @override
-  String get settingsSpectrumStyleDesc => 'スペクトル可視化効果（バー / 波形 / 上向き波形）';
+  String get settingsSpectrumStyleDesc =>
+      'スペクトル可視化効果（バー / 旧版 80–2 kHz / 波形 / リング …）';
 
   @override
   String get settingsSpectrumStyleBars => 'バー';
@@ -6797,6 +6798,9 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get settingsSpectrumStyleRing => 'Ring';
+
+  @override
+  String get settingsSpectrumStyleLegacy => 'Legacy (80–2 kHz)';
 
   @override
   String get settingsTransitionStyleZoom => 'Zoom';

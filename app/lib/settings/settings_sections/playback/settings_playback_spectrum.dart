@@ -80,6 +80,10 @@ extension _PlaybackSpectrumSection on _PlaybackSectionState {
               child: Text(l10n.settingsSpectrumStyleBars),
             ),
             DropdownMenuItem(
+              value: 'legacy',
+              child: Text(l10n.settingsSpectrumStyleLegacy),
+            ),
+            DropdownMenuItem(
               value: 'wave',
               child: Text(l10n.settingsSpectrumStyleWave),
             ),

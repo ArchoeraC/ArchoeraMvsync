@@ -2335,7 +2335,8 @@ class AppLocalizationsKo extends AppLocalizations {
   String get settingsSpectrumStyle => '스펙트럼 스타일';
 
   @override
-  String get settingsSpectrumStyleDesc => '스펙트럼 시각화 효과（막대 / 파형 / 위쪽 파형）';
+  String get settingsSpectrumStyleDesc =>
+      '스펙트럼 시각화 효과 (막대 / 구버전 80–2 kHz / 파형 / 링 …)';
 
   @override
   String get settingsSpectrumStyleBars => '막대';
@@ -6800,6 +6801,9 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get settingsSpectrumStyleRing => 'Ring';
+
+  @override
+  String get settingsSpectrumStyleLegacy => 'Legacy (80–2 kHz)';
 
   @override
   String get settingsTransitionStyleZoom => 'Zoom';

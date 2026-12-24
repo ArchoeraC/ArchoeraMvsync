@@ -53,7 +53,8 @@ extension PlayerSpectrumPrefs on AppPrefs {
     return v.round().clamp(1, 12);
   }
 
-  /// 频谱可视化样式（'bars' / 'wave' / 'waveUp'；非法值回退默认 bars）。
+  /// 频谱可视化样式（'bars' / 'legacy' / 'wave' / 'waveUp' /
+  /// 'mirrorBars' / 'ring'；非法值回退默认 bars）。
   String get spectrumStyle {
     final v = data[spectrumStyleKey];
     if (spectrumStyles.contains(v)) return v as String;
