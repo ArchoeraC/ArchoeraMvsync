@@ -331,17 +331,42 @@ jobs:
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
 
-      - name: Add Git bundled Unix tools to PATH (Windows)
+      - name: Ensure unzip on PATH (Windows)
         if: matrix.os == 'windows'
         shell: pwsh
         run: |
-          $gitUsrBin = Join-Path ${env:ProgramFiles} "Git\usr\bin"
-          if (-not (Test-Path (Join-Path $gitUsrBin "unzip.exe"))) {
-            Write-Error "Git bundled unzip.exe not found: $gitUsrBin"
+          $candidates = @()
+          $git = Get-Command git.exe -ErrorAction SilentlyContinue
+          if ($git) {
+            $gitRoot = Split-Path (Split-Path $git.Source -Parent) -Parent
+            $candidates += Join-Path $gitRoot "usr\bin"
+          }
+          if ($env:ChocolateyInstall) {
+            $candidates += Join-Path $env:ChocolateyInstall "bin"
+          }
+
+          $unzipDir = $null
+          foreach ($dir in $candidates) {
+            if (Test-Path (Join-Path $dir "unzip.exe")) {
+              $unzipDir = $dir
+              break
+            }
+          }
+
+          if (-not $unzipDir) {
+            choco install unzip -y --no-progress
+            $choco = Get-Command choco.exe -ErrorAction Stop
+            $chocoRoot = Split-Path $choco.Source -Parent
+            $unzipDir = $chocoRoot
+          }
+
+          $unzip = Join-Path $unzipDir "unzip.exe"
+          if (-not (Test-Path $unzip)) {
+            Write-Error "unzip.exe not found after Chocolatey fallback: $unzip"
             exit 1
           }
-          $gitUsrBin | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
-          & (Join-Path $gitUsrBin "unzip.exe") -v | Select-Object -First 1
+          $unzipDir | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
+          & $unzip -v | Select-Object -First 1
 
       # ───────────────────────── macOS（Homebrew 依赖）────────────────
       - name: Install Homebrew deps
