@@ -76,6 +76,7 @@ typedef _SetEventCallbackC = Int32 Function(
   Pointer<NativeFunction<AplEventCallbackC>>,
   Pointer<Void> userData,
 );
+typedef _AplPollEventC = Int32 Function(Pointer<AplEventFfi> out);
 typedef _SetLogSinkC = Void Function(Pointer<NativeFunction<AplLogFnC>> fn);
 typedef AplEventCallbackC = Void Function(
   Pointer<AplEventFfi> event,
@@ -97,6 +98,7 @@ typedef _SetEventCallbackD = int Function(
   Pointer<NativeFunction<AplEventCallbackC>>,
   Pointer<Void> userData,
 );
+typedef _AplPollEventD = int Function(Pointer<AplEventFfi> out);
 typedef _SetLogSinkD = void Function(Pointer<NativeFunction<AplLogFnC>> fn);
 
 // ── 事件模型（通用）──────────────────────────────────────────────
@@ -136,66 +138,74 @@ final class AplMediaLoopEvent extends AplNativeEvent {
 
 // ── 事件分发 ──
 
-/// 栈上指针仅在回调期间有效——同步取值后立即投递。
+/// 原生回调仅作「唤醒」：事件已入原生事件环，经 `apl_poll_event` 逐条取副本。
+/// 不能在异步 listener 里直接解引用回调参数——它指向的静态槽位可能已被后续
+/// 事件覆盖（曾导致蓝牙耳机 Next/Previous 等事件随机丢失或重复）。
 void _onNativeEvent(Pointer<AplEventFfi> event, Pointer<Void> userData) {
   final b = PlatformBindings._instance;
-  if (b == null || event == nullptr) return;
-  final ref = event.ref;
-  // 先发「任意事件」信号：原生事件槽是单槽，后续事件可能覆盖前一个事件
-  // （见 `core.cpp` 的 g_event_slot）。一次性事件（如 deep link）因此可能
-  // 丢失类型，但 URI 仍在原生 pending 缓冲里，消费方可在任意事件后补取。
-  b._anyEventCtrl.add(null);
-  switch (ref.type) {
-    case aplEventMediaCommand:
-      b._commandCtrl.add(MediaCommandEvent(_commandFromNative(ref.u.command)));
-    case aplEventMediaSeek:
-      b._seekCtrl.add(
-        AplSeekEvent(relMs: ref.u.seek.relMs, absMs: ref.u.seek.absMs),
-      );
-    case aplEventScreenState:
-      b._screenCtrl.add(AplScreenEvent(ref.u.active != 0));
-    case aplEventWindowState:
-      b._windowCtrl.add(
-        AplWindowEvent(
-          minimized:
-              ref.u.window.flags & aplWindowFlagMinimized != 0 ||
-              ref.u.window.minimized != 0,
-          focused:
-              ref.u.window.flags & aplWindowFlagFocused != 0 ||
-              ref.u.window.focused != 0,
-          maximized: ref.u.window.flags & aplWindowFlagMaximized != 0,
-          fullscreen: ref.u.window.flags & aplWindowFlagFullscreen != 0,
-          hidden: ref.u.window.flags & aplWindowFlagHidden != 0,
-        ),
-      );
-    case aplEventBackendState:
-      b._backendCtrl.add(AplBackendEvent(ref.u.backendLost != 0));
-    case aplEventSystemAccent:
-      b._accentCtrl.add(
-        AplAccentEvent(r: ref.u.accent.r, g: ref.u.accent.g, b: ref.u.accent.b),
-      );
-    case aplEventSystemTheme:
-      b._themeCtrl.add(AplThemeEvent(ref.u.theme.dark != 0));
-    case aplEventDeepLink:
-      b._deepLinkCtrl.add(const AplDeepLinkEvent());
-    case aplEventTrayClick:
-      b._trayClickCtrl.add(const AplTrayClickEvent());
-    case aplEventTrayDoubleClick:
-      b._trayDoubleClickCtrl.add(const AplTrayDoubleClickEvent());
-    case aplEventTrayRightClick:
-      b._trayRightClickCtrl.add(const AplTrayRightClickEvent());
-    case aplEventTrayMenuCommand:
-      b._trayMenuCtrl.add(AplTrayMenuCommandEvent(ref.u.trayCommand.id));
-    case aplEventSessionEnd:
-      b._sessionEndCtrl.add(const AplSessionEndEvent());
-    case aplEventWindowCloseRequest:
-      b._windowCloseCtrl.add(AplWindowCloseEvent(ref.u.windowClose.reason));
-    case aplEventMediaVolume:
-      b._mediaVolumeCtrl.add(AplMediaVolumeEvent(ref.u.volume));
-    case aplEventMediaShuffle:
-      b._mediaShuffleCtrl.add(AplMediaShuffleEvent(ref.u.shuffle != 0));
-    case aplEventMediaLoop:
-      b._mediaLoopCtrl.add(AplMediaLoopEvent(ref.u.loop));
+  if (b != null) _drainEvents(b);
+}
+
+void _drainEvents(PlatformBindings b) {
+  if (b._disposed) return;
+  while (b._pollEvent(b._evtBuf) != 0) {
+    final ref = b._evtBuf.ref;
+    // 任意事件信号：deep link 等一次性事件仍由消费方从 native pending 缓冲补取。
+    b._anyEventCtrl.add(null);
+    switch (ref.type) {
+      case aplEventMediaCommand:
+        b._commandCtrl.add(
+          MediaCommandEvent(_commandFromNative(ref.u.command)),
+        );
+      case aplEventMediaSeek:
+        b._seekCtrl.add(
+          AplSeekEvent(relMs: ref.u.seek.relMs, absMs: ref.u.seek.absMs),
+        );
+      case aplEventScreenState:
+        b._screenCtrl.add(AplScreenEvent(ref.u.active != 0));
+      case aplEventWindowState:
+        b._windowCtrl.add(
+          AplWindowEvent(
+            minimized:
+                ref.u.window.flags & aplWindowFlagMinimized != 0 ||
+                ref.u.window.minimized != 0,
+            focused:
+                ref.u.window.flags & aplWindowFlagFocused != 0 ||
+                ref.u.window.focused != 0,
+            maximized: ref.u.window.flags & aplWindowFlagMaximized != 0,
+            fullscreen: ref.u.window.flags & aplWindowFlagFullscreen != 0,
+            hidden: ref.u.window.flags & aplWindowFlagHidden != 0,
+          ),
+        );
+      case aplEventBackendState:
+        b._backendCtrl.add(AplBackendEvent(ref.u.backendLost != 0));
+      case aplEventSystemAccent:
+        b._accentCtrl.add(
+          AplAccentEvent(r: ref.u.accent.r, g: ref.u.accent.g, b: ref.u.accent.b),
+        );
+      case aplEventSystemTheme:
+        b._themeCtrl.add(AplThemeEvent(ref.u.theme.dark != 0));
+      case aplEventDeepLink:
+        b._deepLinkCtrl.add(const AplDeepLinkEvent());
+      case aplEventTrayClick:
+        b._trayClickCtrl.add(const AplTrayClickEvent());
+      case aplEventTrayDoubleClick:
+        b._trayDoubleClickCtrl.add(const AplTrayDoubleClickEvent());
+      case aplEventTrayRightClick:
+        b._trayRightClickCtrl.add(const AplTrayRightClickEvent());
+      case aplEventTrayMenuCommand:
+        b._trayMenuCtrl.add(AplTrayMenuCommandEvent(ref.u.trayCommand.id));
+      case aplEventSessionEnd:
+        b._sessionEndCtrl.add(const AplSessionEndEvent());
+      case aplEventWindowCloseRequest:
+        b._windowCloseCtrl.add(AplWindowCloseEvent(ref.u.windowClose.reason));
+      case aplEventMediaVolume:
+        b._mediaVolumeCtrl.add(AplMediaVolumeEvent(ref.u.volume));
+      case aplEventMediaShuffle:
+        b._mediaShuffleCtrl.add(AplMediaShuffleEvent(ref.u.shuffle != 0));
+      case aplEventMediaLoop:
+        b._mediaLoopCtrl.add(AplMediaLoopEvent(ref.u.loop));
+    }
   }
 }
 
