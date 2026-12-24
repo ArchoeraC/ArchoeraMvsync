@@ -145,7 +145,7 @@ done
 DYLIB_ONE="$(ls "$BUILD_DIR"/libarchoera_platform_*.dylib 2>/dev/null | head -1 || true)"
 if [ -n "$DYLIB_ONE" ] && command -v llvm-nm >/dev/null 2>&1; then
   echo "===== 导出符号抽查（${DYLIB_ONE}）====="
-  llvm-nm --defined-only "$DYLIB_ONE" | grep -E '_apl_(system_theme_set_events|system_accent_set_events|window_set_events|abi_version)$' || true
+  llvm-nm --defined-only "$DYLIB_ONE" | grep -E '_apl_(system_theme_set_events|system_accent_set_events|window_set_events|poll_event|abi_version)$' || true
   echo
 fi
 

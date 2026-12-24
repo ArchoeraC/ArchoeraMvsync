@@ -7,6 +7,10 @@
 //! 线程模型：后端可在任意 OS 线程调 dispatch()；回调指针注册走互斥锁
 //! （注册与注销线程安全），分发时取快照后在锁外调用，避免回调重入死锁。
 //! Dart 侧回调必须用 NativeCallable.listener。
+//!
+//! 事件可靠性：dispatch() 先写入原生事件环（固定容量，满则丢最旧），再用
+//! 回调唤醒 Dart；Dart 回调经 pollEvent() 按到达顺序逐条取副本，不再读取
+//! 异步回调参数指针（listener 执行时指针所指槽位可能已被后续事件覆盖）。
 
 #ifndef ARCHOERA_CORE_H
 #define ARCHOERA_CORE_H
@@ -101,10 +105,13 @@ AplLogFn logSink();
 // 写一条日志：有 sink 交 sink，否则 fprintf(stderr)。level: 0..4。
 void log(int level, const char* tag, const char* message);
 
-// 把事件投递给 Dart 回调（任意线程可调；回调期间不持锁）。
-// 无回调 / 未注册时静默丢弃。事件写入进程级静态槽再传其地址：回调可能是
-// 异步 NativeCallable.listener，Dart 稍后读取指针，故不能用栈内存。
+// 把事件投递入原生事件环并唤醒 Dart 回调（任意线程可调；回调期间不持锁）。
+// 无回调 / 未注册时静默丢弃。回调参数仅作唤醒占位（指向最新事件快照，兼容
+// 旧消费方）；可靠消费必须调 pollEvent() 逐条取副本。
 void dispatch(const AplEvent& event);
+
+// 取出一条待处理事件（副本）；true=有事件，false=队列为空。线程安全。
+bool pollEvent(AplEvent* out);
 
 // ── 便捷构造 ──────────────────────────────────────────────────────
 AplEvent makeCommand(int32_t command);

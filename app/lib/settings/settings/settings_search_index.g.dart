@@ -116,7 +116,7 @@ List<_SearchEntry> _generatedSettingsSearchIndex(AppLocalizations l10n) => [
   _SearchEntry(
     SettingsCategory.appearance,
     l10n.settingsWindowMaterial,
-    l10n.settingsWindowMaterialNote,
+    l10n.settingsWindowMaterialDesc,
     SettingsCategory.appearance.icon,
   ),
   _SearchEntry(

@@ -88,6 +88,8 @@ const int aplMediaLoopOff = 0;
 const int aplMediaLoopOne = 1;
 const int aplMediaLoopList = 2;
 
+/// 契约版本 14：恢复 `apl_poll_event` 事件环拉取（回调仅唤醒；媒体键/蓝牙
+/// Next、Previous 等事件不再被后续事件覆盖）。
 /// 契约版本 13：新增 `apl_window_set_material`（窗口材质）与
 /// `APL_WINDOW_MATERIAL_*`。
 /// 契约版本 12：新增 `APL_EVENT_MEDIA_VOLUME` / `_SHUFFLE` / `_LOOP`
@@ -102,7 +104,7 @@ const int aplMediaLoopList = 2;
 /// 三端改为原生事件驱动，Dart 不再用第三方插件监听窗口状态。
 /// 版本 8：新增 `APL_EVENT_SESSION_END` / `APL_CAP_SESSION_END`（系统关机/注销事件）。
 /// 版本 7：移除 `apl_open_url` / `APL_CAP_OPEN_URL`（破坏性 ABI 变更）。
-const int aplAbiVersion = 13;
+const int aplAbiVersion = 14;
 
 /// 窗口状态 flags（对齐 `APL_WINDOW_FLAG_*`）。
 const int aplWindowFlagMinimized = 1 << 0;
@@ -324,6 +326,9 @@ class PlatformBindings {
       _setCallback = lib.lookupFunction<_SetEventCallbackC, _SetEventCallbackD>(
         'apl_set_event_callback',
       ),
+      _pollEvent = lib.lookupFunction<_AplPollEventC, _AplPollEventD>(
+        'apl_poll_event',
+      ),
       _setLogSink = lib.lookupFunction<_SetLogSinkC, _SetLogSinkD>(
         'apl_set_log_sink',
       ) {
@@ -391,7 +396,9 @@ class PlatformBindings {
   final _AplFileReadD _fileRead;
   final _AplFileWriteAtomicD _fileWriteAtomic;
   final _SetEventCallbackD _setCallback;
+  final _AplPollEventD _pollEvent;
   final _SetLogSinkD _setLogSink;
+  final Pointer<AplEventFfi> _evtBuf = calloc<AplEventFfi>();
 
   // 四类事件广播流（ffi_* 实现订阅转译）
   final _commandCtrl = StreamController<MediaCommandEvent>.broadcast();
@@ -470,6 +477,7 @@ class PlatformBindings {
     _mediaVolumeCtrl.close();
     _mediaShuffleCtrl.close();
     _mediaLoopCtrl.close();
+    calloc.free(_evtBuf);
     _instance = null;
   }
 }

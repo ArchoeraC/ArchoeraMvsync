@@ -2310,7 +2310,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsSpectrumStyle => '频谱样式';
 
   @override
-  String get settingsSpectrumStyleDesc => '频谱可视化效果（条形 / 波形 / 单向波形）';
+  String get settingsSpectrumStyleDesc => '频谱可视化效果（条形 / 旧版 80–2kHz / 波形 / 环形等）';
 
   @override
   String get settingsSpectrumStyleBars => '条形';
@@ -6692,6 +6692,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsSpectrumStyleRing => '环形';
 
   @override
+  String get settingsSpectrumStyleLegacy => '旧版（80–2kHz）';
+
+  @override
   String get settingsTransitionStyleZoom => '缩放推近';
 
   @override
@@ -9104,7 +9107,7 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String get settingsSpectrumStyle => '频谱样式';
 
   @override
-  String get settingsSpectrumStyleDesc => '频谱可视化效果（条形 / 波形 / 单向波形）';
+  String get settingsSpectrumStyleDesc => '频谱可视化效果（条形 / 旧版 80–2kHz / 波形 / 环形等）';
 
   @override
   String get settingsSpectrumStyleBars => '条形';
@@ -13486,6 +13489,9 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String get settingsSpectrumStyleRing => '环形';
 
   @override
+  String get settingsSpectrumStyleLegacy => '旧版（80–2kHz）';
+
+  @override
   String get settingsTransitionStyleZoom => '缩放推近';
 
   @override
@@ -15898,7 +15904,7 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get settingsSpectrumStyle => '頻譜樣式';
 
   @override
-  String get settingsSpectrumStyleDesc => '頻譜可視化效果（條形 / 波形 / 單向波形）';
+  String get settingsSpectrumStyleDesc => '頻譜視覺化效果（條形 / 舊版 80–2kHz / 波形 / 環形等）';
 
   @override
   String get settingsSpectrumStyleBars => '條形';
@@ -20279,6 +20285,9 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get settingsSpectrumStyleRing => '环形';
+
+  @override
+  String get settingsSpectrumStyleLegacy => '舊版（80–2kHz）';
 
   @override
   String get settingsTransitionStyleZoom => '缩放推近';

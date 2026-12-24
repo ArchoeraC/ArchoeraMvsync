@@ -132,9 +132,10 @@ if [ $rc -eq 0 ] && [ -n "$READ_EXPORTS" ]; then
     objdump -p "$DLL" > "$BUILD_DIR/exports.txt"
   fi
   missing=0
-  for sym in apl_abi_version apl_window_get_size apl_window_set_size \
-             apl_window_set_decor apl_window_start_resize \
-             apl_window_request_close apl_window_stop_events; do
+  for sym in apl_abi_version apl_poll_event apl_window_get_size \
+             apl_window_set_size apl_window_set_decor \
+             apl_window_start_resize apl_window_request_close \
+             apl_window_stop_events; do
     if ! grep -q "Name: ${sym}\$" "$BUILD_DIR/exports.txt" \
        && ! grep -q "[[:space:]]${sym}\$" "$BUILD_DIR/exports.txt"; then
       echo "❌ 缺少导出符号：$sym" >&2

@@ -522,6 +522,32 @@ era_spectrum_peaks(sp, peak_l, peak_r);    // 峰值保持线
   （旧实现的 `skipLow = 8` 会把 40–58Hz 整段裁掉，与 v2 频率范围矛盾，
   现已移除）。
 
+### 7.4 声明式旧版样式（`legacy`）
+
+旧版 v1 的拉 PCM + `libfft.so` 分析链路不恢复（见 §2.1 / §7.2），但旧版
+**观感**（80–2000Hz 对数轴、跳过最低 8 带、每声道 120 柱、较满的量程与噪声
+门限）作为可选的声明式渲染样式保留在 UI 层：
+
+- 契约（`styles/spectrum_style.dart`）：样式可声明
+  `SpectrumDisplaySpec { band, response }`：
+  - `SpectrumBandView`：显示频带窗口 `minHz` / `maxHz` / `binsPerChannel` /
+    `skipLowBins`；画笔用 `styles/spectrum_band_resampler.dart` 把事件的
+    128 个对数带按对数频率插值到该窗口（显示层重映射，不改变引擎分析）；
+  - `SpectrumResponseSpec`：`dbOffset`（归一化显示值上等价 dB 偏移）与
+    `noiseFloor`；静音（0）保持 0，避免把底噪抬高。
+- 内建样式 `legacy`（`styles/legacy_spectrum_style.dart`）：
+  `80–2000Hz / binsPerChannel=128 / skipLowBins=8` + `dbOffset=5.7` +
+  `noiseFloor=0.04`，柱形复用 `bars` 的绘制函数与间隙/圆角参数；峰值保持线
+  也按同一显示窗口重映射后描线。
+- **不是 v1 复刻**：数据仍来自 v2 事件（VQT/FFmpeg FFT，128 带 40–16k），
+  分辨率受 v2 频带限制，无法还原 v1 2048 点 FFT 的低频块状细节；v2 的
+  `-60dB` 底限也会截掉旧版门限附近极低电平（旧版门限对应 v2 底限以下），
+  这部分无法恢复；引擎侧的 AGC / γ / 高频倾斜（若用户开启）仍会作用在
+  `legacy` 上。`legacy` 只负责旧版的频率窗口、柱数与显示量程。
+- 设置页「频谱样式」下拉选择「旧版（80–2kHz）」，偏好 id 为 `legacy`；
+  与其余样式一样受 `spectrumStyles` 白名单与 `spectrum_style_registry_test`
+  守卫。
+
 ## 8. 实施阶段
 
 | 阶段 | 内容 | 验收 |

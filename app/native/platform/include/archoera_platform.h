@@ -10,7 +10,8 @@
  *  - 全部 extern struct / C ABI / 整型错误码，零 JSON、零子进程；
  *  - AplString.data 允许 NULL（= 字段缺失），UTF-8，仅调用期间有效，
  *    实现需要留存时自行拷贝；实现永不向 Dart 返回需释放的内存；
- *  - AplEvent 仅在回调期间有效（栈上），Dart 侧必须立即取值。
+ *  - AplEvent 经事件环逐条投递（ABI v14）：回调仅作唤醒，消费方用
+ *    `apl_poll_event` 取事件副本，不要异步读取回调参数指针。
  *
  * 导出：Windows 上 `extern "C"` 不会自动导出符号，故用 APL_API 显式
  * `__declspec(dllexport)`；构建桥接库时须定义 ARCHOERA_PLATFORM_BUILD。
@@ -375,11 +376,16 @@ typedef struct AplEvent {
 } AplEvent;
 
 /* 事件回调：可在任意 OS 线程触发；Dart 侧须用 NativeCallable.listener。
- * event 仅在回调期间有效（栈上），user_data 由 Dart 提供原样回传。
+ * event 仅作唤醒占位（指向最新事件快照），可靠消费请用 apl_poll_event 按
+ * 到达顺序取副本；user_data 由 Dart 提供原样回传。
  * cb = NULL 注销（线程安全，置位后生效）。 */
 typedef void (*AplEventCallback)(const AplEvent *event, void *user_data);
 
 APL_API int32_t apl_set_event_callback(AplEventCallback cb, void *user_data);
+
+/* 取出一条待处理事件（副本）；1=有，0=空（ABI v14）。
+ * 事件在原生侧固定容量环中按到达顺序保存；回调仅作唤醒，可在此循环取完。 */
+APL_API int32_t apl_poll_event(AplEvent *out);
 
 #ifdef __cplusplus
 }

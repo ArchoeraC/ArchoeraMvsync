@@ -126,6 +126,41 @@ void main() {
     }
   });
 
+  testWidgets('legacy 样式：频带重采样 + 峰值保持线 + 反向渲染无异常', (tester) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          appPrefsProvider.overrideWith(_PeakHoldPrefsNotifier.new),
+          playbackProvider.overrideWith(
+            () => _FakePlayback(
+              PlaybackState(playing: true, fft: _frameWithPeak()),
+            ),
+          ),
+        ],
+        child: MaterialApp(
+          home: Scaffold(
+            body: Center(
+              child: SizedBox(
+                width: 600,
+                height: 90,
+                child: SpectrumView(
+                  height: 80,
+                  style: SpectrumStyle.legacy,
+                  reverse: true,
+                  enabled: true,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    for (var i = 0; i < 12; i++) {
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('暂停时频谱停表（不再持续出帧）', (tester) async {
     final fake = _MutablePlayback(PlaybackState(playing: true, fft: _frame()));
     await tester.pumpWidget(

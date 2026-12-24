@@ -14,6 +14,9 @@
 #include <cstring>
 
 namespace {
+// v14：恢复事件环 + apl_poll_event（回调仅作唤醒，Dart 逐条拉取事件副本；
+// 修复 C++ 迁移时退回单事件槽导致媒体键/蓝牙 Next、Previous 等事件被覆盖丢失）。
+// v13：新增 apl_window_set_material（窗口材质）与 APL_WINDOW_MATERIAL_*。
 // v12：新增 APL_EVENT_MEDIA_VOLUME / _SHUFFLE / _LOOP（外壳回写媒体属性）
 // 与 APL_MEDIA_LOOP_OFF/ONE/LIST；apl_media_set_playback 的 loop 参数改为
 // 0=off 1=one 2=list（原 0=list 1=one 无法表达关闭循环，属语义修正）。
@@ -31,7 +34,7 @@ namespace {
 // v8：新增 APL_EVENT_SESSION_END / APL_CAP_SESSION_END（系统关机/注销事件；
 // 向后兼容的加法，但事件常量与能力位属于同一契约，版本号同步抬升）。
 // v7：移除 apl_open_url / APL_CAP_OPEN_URL（破坏性 ABI 变更，2026-11-09）。
-constexpr int32_t kAbiVersion = 13;
+constexpr int32_t kAbiVersion = 14;
 
 // SEC-31：reveal 路径输入契约——仅接受应用内已解析的**绝对本地路径**。
 // 拒绝空串、URI（`scheme://`，含 `file://`/`http://`）与相对路径；C 串天然在 NUL 截断。
@@ -102,6 +105,10 @@ uint32_t apl_capabilities(void) { return archoera::caps(); }
 int32_t apl_set_event_callback(AplEventCallback cb, void* user_data) {
     archoera::setEventCallback(cb, user_data);
     return archoera::OK;
+}
+
+int32_t apl_poll_event(AplEvent* out) {
+    return archoera::pollEvent(out) ? 1 : 0;
 }
 
 void apl_set_log_sink(AplLogFn fn) { archoera::setLogSink(fn); }

@@ -1031,8 +1031,16 @@ int32_t windowSetMaterial(int32_t material) {
       if (win == nil) return;
       NSView* content = win.contentView;
       if (content == nil) return;
-      const NSInteger kMaterialTag = 0x4152434D;
-      NSView* existing = [content viewWithTag:kMaterialTag];
+      // AppKit 的 NSView.tag 是只读属性，不能像 iOS UIView 那样写入；
+      // 用 identifier 标记自己插入的材质层，便于后续切换/移除。
+      const NSUserInterfaceItemIdentifier kMaterialId = @"archoera.window.material";
+      NSView* existing = nil;
+      for (NSView* sub in content.subviews) {
+          if ([sub.identifier isEqualToString:kMaterialId]) {
+              existing = sub;
+              break;
+          }
+      }
       if (m == APL_WINDOW_MATERIAL_NONE) {
           if (existing != nil) [existing removeFromSuperview];
           win.opaque = YES;
@@ -1045,7 +1053,7 @@ int32_t windowSetMaterial(int32_t material) {
       } else {
           if (existing != nil) [existing removeFromSuperview];
           fx = [[NSVisualEffectView alloc] initWithFrame:content.bounds];
-          fx.tag = kMaterialTag;
+          fx.identifier = kMaterialId;
           fx.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
           fx.blendingMode = NSVisualEffectBlendingModeBehindWindow;
           fx.state = NSVisualEffectStateActive;

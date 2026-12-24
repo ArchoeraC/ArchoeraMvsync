@@ -21,6 +21,7 @@ void main() {
 
   test('未知样式回退 bars', () {
     expect(spectrumStyleRendererFor('bars').id, 'bars');
+    expect(spectrumStyleRendererFor('legacy').id, 'legacy');
     expect(spectrumStyleRendererFor('wave').id, 'wave');
     expect(spectrumStyleRendererFor('waveUp').id, 'waveUp');
     expect(spectrumStyleRendererFor('not-a-spectrum').id, 'bars');

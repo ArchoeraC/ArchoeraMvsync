@@ -13,6 +13,7 @@ import '../../services/render/render_quality_service.dart';
 import '../../stores/app_prefs.dart';
 import '../common/anim.dart';
 import 'spectrum_view/spectrum_timing.dart';
+import 'spectrum_view/styles/spectrum_band_resampler.dart';
 import 'spectrum_view/styles/spectrum_style.dart';
 import 'spectrum_view/styles/spectrum_style_registry.dart';
 
@@ -23,6 +24,9 @@ part 'spectrum_view/spectrum_view_painter.dart';
 enum SpectrumStyle {
   /// 经典条形：双声道镜像、底部对齐、圆角柱（原版默认）。
   bars,
+
+  /// 旧版频谱：80–2000Hz 频窗、每声道 120 柱、+5.7dB 旧量程（声明式样式）。
+  legacy,
 
   /// 波形线：镜像对称的频谱包络曲线，形似声波。
   wave,

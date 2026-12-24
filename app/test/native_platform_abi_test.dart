@@ -330,7 +330,7 @@ void main() {
     );
   });
 
-  test('ABI v13 版本 / 能力位 / 媒体属性事件 / 关闭事件 / 尺寸读取 / 窗口材质常量与 Dart 绑定一致', () {
+  test('ABI v14 事件环符号 / 版本 / 能力位 / 媒体属性事件 / 关闭事件 / 尺寸读取 / 窗口材质常量与 Dart 绑定一致', () {
     if (srcDir == null) {
       markTestSkipped('未找到 app/native/platform/src（非仓库内运行？）');
       return;
@@ -356,8 +356,14 @@ void main() {
             .map((f) => f.readAsStringSync()),
     ].join('\n');
 
-    expect(apl, contains('constexpr int32_t kAbiVersion = 13;'));
-    expect(bindings, contains('const int aplAbiVersion = 13;'));
+    expect(apl, contains('constexpr int32_t kAbiVersion = 14;'));
+    expect(bindings, contains('const int aplAbiVersion = 14;'));
+    // v14：事件环拉取符号（修复异步 listener 读到被覆盖事件槽）。
+    expect(header, contains('apl_poll_event'));
+    expect(apl, contains('apl_poll_event'));
+    expect(bindings, contains("'apl_poll_event'"));
+    expect(bindings, contains('_AplPollEventC'));
+    expect(bindings, contains('_drainEvents'));
     expect(
       header,
       contains(RegExp(r'#define\s+APL_CAP_WINDOW_CONTROL\s+\(1u\s*<<\s*16\)')),

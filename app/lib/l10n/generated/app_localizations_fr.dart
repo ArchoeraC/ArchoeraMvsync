@@ -2437,7 +2437,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get settingsSpectrumStyleDesc =>
-      'Effet de visualisation du spectre (barres / onde / onde montante)';
+      'Effet de visualisation du spectre (barres / legacy 80–2 kHz / onde / anneau …)';
 
   @override
   String get settingsSpectrumStyleBars => 'Barres';
@@ -7106,6 +7106,9 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get settingsSpectrumStyleRing => 'Ring';
+
+  @override
+  String get settingsSpectrumStyleLegacy => 'Legacy (80–2 kHz)';
 
   @override
   String get settingsTransitionStyleZoom => 'Zoom';

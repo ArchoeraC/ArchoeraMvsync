@@ -4312,7 +4312,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsSpectrumStyleDesc.
   ///
   /// In zh_CN, this message translates to:
-  /// **'频谱可视化效果（条形 / 波形 / 单向波形）'**
+  /// **'频谱可视化效果（条形 / 旧版 80–2kHz / 波形 / 环形等）'**
   String get settingsSpectrumStyleDesc;
 
   /// No description provided for @settingsSpectrumStyleBars.
@@ -12391,6 +12391,12 @@ abstract class AppLocalizations {
   /// In zh_CN, this message translates to:
   /// **'环形'**
   String get settingsSpectrumStyleRing;
+
+  /// No description provided for @settingsSpectrumStyleLegacy.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'旧版（80–2kHz）'**
+  String get settingsSpectrumStyleLegacy;
 
   /// No description provided for @settingsTransitionStyleZoom.
   ///

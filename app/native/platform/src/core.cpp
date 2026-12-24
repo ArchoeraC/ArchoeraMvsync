@@ -19,20 +19,16 @@ void* g_user_data = nullptr;
 // 统一日志 sink：宿主注入后由各后端经 log() 调用；原子读写避免与分发竞争。
 std::atomic<AplLogFn> g_log_sink{nullptr};
 
-// 进程级事件槽：回调可能是异步 NativeCallable.listener，Dart 稍后读取指针，
-// 若指向栈内存届时已失效。事件低速率，高频状态事件覆盖竞争可接受；但**一次性
-// 事件（deep link）必须由消费方从 pending 缓冲补取**，不能只依赖本信号
-// （Dart FfiSystemDeepLink 在任意平台事件后 drain）。
+// 原生事件环：dispatch() 入队后仅用回调「唤醒」Dart，Dart 经 pollEvent()
+// 取走副本。不能把栈上或单槽 AplEvent 指针交给异步 NativeCallable.listener：
+// Dart 稍后读取时槽位可能已被后续事件覆盖，导致媒体键/连接等事件丢失或重复。
+constexpr size_t kEventRingCapacity = 256;
+AplEvent g_event_ring[kEventRingCapacity]{};
+size_t g_event_ring_head = 0;
+size_t g_event_ring_count = 0;
+
+// 兼容旧消费方的「最新事件」快照，同时作为回调的唤醒占位指针。
 AplEvent g_event_slot{};
-
-// 系统会话结束是「必须送达」的一次性事件：独立粘性槽位。Dart listener 异步
-// 读取，若与窗口/熄屏等高频事件共用 g_event_slot，可能在读取前被覆盖 →
-// 关机时错过退出。独立槽位只被后续 SESSION_END 重写（语义等价，仍为 1）。
-AplEvent g_session_end_slot{};
-
-// 关闭请求同理：用户点关闭/⌘Q 时不能被紧随的窗口状态事件覆盖（否则 Dart 的
-// 「隐藏到托盘 / 退出」决策会丢）。只被后续关闭请求重写，语义仍等价。
-AplEvent g_close_request_slot{};
 
 }  // namespace
 
@@ -70,17 +66,33 @@ void log(int level, const char* tag, const char* message) {
 void dispatch(const AplEvent& event) {
     AplEventCallback cb;
     void* user;
-    AplEvent* slot = &g_event_slot;
-    if (event.type == APL_EVENT_SESSION_END) slot = &g_session_end_slot;
-    if (event.type == APL_EVENT_WINDOW_CLOSE_REQUEST) slot = &g_close_request_slot;
     {
         std::lock_guard<std::mutex> lock(g_mutex);
-        *slot = event;
         cb = g_callback;
         user = g_user_data;
+        if (cb == nullptr) return;
+        if (g_event_ring_count == kEventRingCapacity) {
+            // 满：丢最旧事件，保留后续顺序。
+            g_event_ring_head = (g_event_ring_head + 1) % kEventRingCapacity;
+            --g_event_ring_count;
+        }
+        const size_t tail =
+            (g_event_ring_head + g_event_ring_count) % kEventRingCapacity;
+        g_event_ring[tail] = event;
+        ++g_event_ring_count;
+        g_event_slot = event;
     }
-    if (cb == nullptr) return;
-    cb(slot, user);
+    cb(&g_event_slot, user);
+}
+
+bool pollEvent(AplEvent* out) {
+    if (out == nullptr) return false;
+    std::lock_guard<std::mutex> lock(g_mutex);
+    if (g_event_ring_count == 0) return false;
+    *out = g_event_ring[g_event_ring_head];
+    g_event_ring_head = (g_event_ring_head + 1) % kEventRingCapacity;
+    --g_event_ring_count;
+    return true;
 }
 
 AplEvent makeCommand(int32_t command) {

@@ -47,15 +47,16 @@ OS：D-Bus 会话总线 / WinRT 媒体会话 / macOS Now Playing
 
 - **正向**（Dart → OS）：`apl_power_*` / `apl_media_*` 同步调用，返回错误码；
 - **反向**（OS → Dart）：媒体键 / 蓝牙 AVRCP / 熄屏事件，由桥接在 OS 回调线程接住，
-  经 `AplEvent`（POD 结构体）→ 注册的 `AplEventCallback` → Dart `NativeCallable.listener`
-  直接派发（Dart 3.1+ 支持任意原生线程回调 Dart，事件按到达序串行进入 Dart 端口队列，
-  无需桥接侧再排队、无需轮询）。
+  经 `AplEvent`（POD 结构体）写入原生事件环并触发 `AplEventCallback` 唤醒 Dart
+  `NativeCallable.listener`；Dart 回调经 `apl_poll_event` 按到达顺序逐条取副本。
+  原生侧固定容量环（256）在异步 listener 执行前不会丢事件，满时才丢最旧一条。
 
-> **单事件槽限制（2026-11-09 记录）**：`core.cpp` 为降低分配使用一个进程级
-> `g_event_slot`，而 `NativeCallable.listener` 是异步读取。连续事件（如 deep link
-> 后紧跟窗口焦点）可能让前一个事件被覆盖。一次性事件（deep link）由消费方在
-> **任意平台事件**后从 native pending 缓冲补取（`FfiSystemDeepLink` 订阅
-> `anyEvents`）；高频状态事件（进度/主题）本身可丢弃，不受影响。
+> **事件环（ABI v14 恢复）**：`core.cpp` 曾用单个进程级 `g_event_slot` 把
+> `AplEvent*` 交给异步 listener，后一个事件（如窗口/主题变化或连按媒体键）会覆盖
+> 前一个，导致蓝牙耳机 Next/Previous 随机丢失或重复。ABI v14 重新提供
+> `apl_poll_event`，回调参数只作唤醒占位；Dart 侧在 `_onNativeEvent` 中循环
+> poll 到空。`anyEvents` 仍保留作通用信号，但深链/会话结束/关闭请求不再依赖
+> 补取，每个事件都按序送达。
 
 ## 2. 目录结构与产物
 
@@ -206,6 +207,10 @@ D-Bus（回退 GIO 默认应用打开所在目录）；Windows 走 `SHOpenFolder
 > 经通用 ABI 交 Dart 生效）与 `APL_MEDIA_LOOP_OFF/ONE/LIST`；
 > `apl_media_set_playback` 的 `loop` 参数改为 `0=off 1=one 2=list`
 > （原 0=list/1=one 无法表达关闭循环）。Dart 侧 `aplAbiVersion` 同步升到 12。
+>
+> **ABI v14（2026-12-24，加法）**：恢复 `apl_poll_event` 原生事件环拉取
+> （C++ 迁移时丢失，退回单事件槽会覆盖异步 listener 尚未读取的事件）。Dart 侧
+> `aplAbiVersion` 同步升到 14；旧桥接库被版本门禁拒绝。
 
 提权探测（`APL_CAP_ELEVATION`，ABI v6 起）：`apl_process_elevation()` **只读**返回
 `APL_ELEVATION_NONE` / `ROOT` / `ADMIN`——Linux / POSIX 与 macOS 查 `geteuid() == 0`
@@ -385,12 +390,15 @@ typedef struct AplEvent {
 } AplEvent;
 
 typedef void (*AplEventCallback)(const AplEvent* event, void* user_data);
-/* event 仅在回调期间有效（当前 core 为单槽；Dart listener 异步读取，
-   一次性事件需从 pending 缓冲补取）；user_data 由 Dart 提供原样回传 */
+/* event 仅作唤醒占位（指向最新事件快照）；可靠消费用 apl_poll_event 取副本；
+   user_data 由 Dart 提供原样回传 */
 
 int32_t apl_set_event_callback(AplEventCallback cb, void* user_data);
 /* cb=NULL 注销。回调可能在任意 OS 线程触发（WinRT free thread / D-Bus IO 线程 /
    macOS main thread），Dart 侧必须用 NativeCallable.listener */
+
+int32_t apl_poll_event(AplEvent* out);
+/* ABI v14：取出一条待处理事件副本；1=有，0=空。线程安全、按到达顺序。 */
 ```
 
 Dart 侧映射（`platform_bindings.dart`）：`MediaCommandEvent` / `MediaSeekEvent` /
