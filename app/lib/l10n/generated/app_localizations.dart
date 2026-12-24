@@ -4525,6 +4525,90 @@ abstract class AppLocalizations {
   /// **'背景不随节拍脉动'**
   String get settingsPlayerBgBeatOff;
 
+  /// No description provided for @settingsPlayerBgTitanium.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'流沙'**
+  String get settingsPlayerBgTitanium;
+
+  /// No description provided for @settingsPlayerBgTitaniumPaletteAlgorithm.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'取色算法'**
+  String get settingsPlayerBgTitaniumPaletteAlgorithm;
+
+  /// No description provided for @settingsPlayerBgTitaniumPaletteAlgorithmDesc.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'从封面提取四角主题色的算法'**
+  String get settingsPlayerBgTitaniumPaletteAlgorithmDesc;
+
+  /// No description provided for @settingsPlayerBgTitaniumPaletteAuto.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'自动择优'**
+  String get settingsPlayerBgTitaniumPaletteAuto;
+
+  /// No description provided for @settingsPlayerBgTitaniumPaletteKMeans.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'K-Means'**
+  String get settingsPlayerBgTitaniumPaletteKMeans;
+
+  /// No description provided for @settingsPlayerBgTitaniumPaletteOctTree.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'八叉树'**
+  String get settingsPlayerBgTitaniumPaletteOctTree;
+
+  /// No description provided for @settingsPlayerBgTitaniumGrain.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'颗粒强度'**
+  String get settingsPlayerBgTitaniumGrain;
+
+  /// No description provided for @settingsPlayerBgTitaniumSparkle.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'闪粉强度'**
+  String get settingsPlayerBgTitaniumSparkle;
+
+  /// No description provided for @settingsPlayerBgTitaniumSheen.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'金属高光'**
+  String get settingsPlayerBgTitaniumSheen;
+
+  /// No description provided for @settingsPlayerBgTitaniumMetalness.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'金属化'**
+  String get settingsPlayerBgTitaniumMetalness;
+
+  /// No description provided for @settingsPlayerBgTitaniumCrestShiftMs.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'锋线迁移时长'**
+  String get settingsPlayerBgTitaniumCrestShiftMs;
+
+  /// No description provided for @settingsPlayerBgTitaniumCrestShiftMsDesc.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'换封面时锋线迁移 {ms} ms'**
+  String settingsPlayerBgTitaniumCrestShiftMsDesc({required Object ms});
+
+  /// No description provided for @settingsPlayerBgTitaniumDithering.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'抖动'**
+  String get settingsPlayerBgTitaniumDithering;
+
+  /// No description provided for @settingsPlayerBgTitaniumDitheringDesc.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'叠加极弱噪声，消除颗粒产生的色带'**
+  String get settingsPlayerBgTitaniumDitheringDesc;
+
   /// No description provided for @settingsAdaptiveRenderQuality.
   ///
   /// In zh_CN, this message translates to:
@@ -12085,6 +12169,432 @@ abstract class AppLocalizations {
   /// In zh_CN, this message translates to:
   /// **'体育馆'**
   String get settingsReverbPresetArena;
+
+  /// No description provided for @settingsPlayerBgCoverGradient.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'多色渐变'**
+  String get settingsPlayerBgCoverGradient;
+
+  /// No description provided for @settingsPlayerBgHybrid.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'混合背景'**
+  String get settingsPlayerBgHybrid;
+
+  /// No description provided for @settingsPlayerBgDim.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'压暗强度'**
+  String get settingsPlayerBgDim;
+
+  /// No description provided for @settingsPlayerBgBlurRadius.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'模糊半径'**
+  String get settingsPlayerBgBlurRadius;
+
+  /// No description provided for @settingsPlayerBgSaturation.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'饱和度'**
+  String get settingsPlayerBgSaturation;
+
+  /// No description provided for @settingsPlayerBgCoverToneContrast.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'对比度'**
+  String get settingsPlayerBgCoverToneContrast;
+
+  /// No description provided for @settingsPlayerBgHybridEffect.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'叠加效果'**
+  String get settingsPlayerBgHybridEffect;
+
+  /// No description provided for @settingsPlayerBgHybridOpacity.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'叠加不透明度'**
+  String get settingsPlayerBgHybridOpacity;
+
+  /// No description provided for @settingsPlayerBgFadeMs.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'背景切换时长'**
+  String get settingsPlayerBgFadeMs;
+
+  /// No description provided for @settingsPlayerBgFadeCurve.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'背景切换曲线'**
+  String get settingsPlayerBgFadeCurve;
+
+  /// No description provided for @settingsPlayerBgFadeCurveEase.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'缓动'**
+  String get settingsPlayerBgFadeCurveEase;
+
+  /// No description provided for @settingsPlayerBgFadeCurveLinear.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'线性'**
+  String get settingsPlayerBgFadeCurveLinear;
+
+  /// No description provided for @settingsPlayerBgFadeCurveEaseIn.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'缓入'**
+  String get settingsPlayerBgFadeCurveEaseIn;
+
+  /// No description provided for @settingsPlayerBgFadeCurveEaseOut.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'缓出'**
+  String get settingsPlayerBgFadeCurveEaseOut;
+
+  /// No description provided for @settingsPlayerBgFadeCurveEaseInOut.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'缓入缓出'**
+  String get settingsPlayerBgFadeCurveEaseInOut;
+
+  /// No description provided for @settingsPlayerBgFluidRenderer.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'流体渲染器'**
+  String get settingsPlayerBgFluidRenderer;
+
+  /// No description provided for @settingsPlayerBgFluidRendererMesh.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'网格渐变'**
+  String get settingsPlayerBgFluidRendererMesh;
+
+  /// No description provided for @settingsPlayerBgFluidRendererIsolation.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'Isolation 四色渐变'**
+  String get settingsPlayerBgFluidRendererIsolation;
+
+  /// No description provided for @settingsPlayerBgHybridEffectTitanium.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'流沙'**
+  String get settingsPlayerBgHybridEffectTitanium;
+
+  /// No description provided for @settingsPlayerBgHybridEffectFluid.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'流体'**
+  String get settingsPlayerBgHybridEffectFluid;
+
+  /// No description provided for @settingsPlayerBgHybridEffectRipple.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'水纹'**
+  String get settingsPlayerBgHybridEffectRipple;
+
+  /// No description provided for @settingsPlayerBgCoverStyle.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'封面样式'**
+  String get settingsPlayerBgCoverStyle;
+
+  /// No description provided for @settingsPlayerBgCoverStyleNormal.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'普通'**
+  String get settingsPlayerBgCoverStyleNormal;
+
+  /// No description provided for @settingsPlayerBgCoverStyleVinyl.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'黑胶唱片'**
+  String get settingsPlayerBgCoverStyleVinyl;
+
+  /// No description provided for @settingsPlayerBgCoverStyleCassette.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'磁带'**
+  String get settingsPlayerBgCoverStyleCassette;
+
+  /// No description provided for @settingsPlayerScrimPreset.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'播放页遮罩'**
+  String get settingsPlayerScrimPreset;
+
+  /// No description provided for @settingsPlayerScrimPresetAuto.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'自动'**
+  String get settingsPlayerScrimPresetAuto;
+
+  /// No description provided for @settingsPlayerScrimPresetNone.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'无'**
+  String get settingsPlayerScrimPresetNone;
+
+  /// No description provided for @settingsPlayerScrimPresetSubtle.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'轻柔'**
+  String get settingsPlayerScrimPresetSubtle;
+
+  /// No description provided for @settingsPlayerScrimPresetStrong.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'浓重'**
+  String get settingsPlayerScrimPresetStrong;
+
+  /// No description provided for @settingsLyricTypography.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'歌词排版主题'**
+  String get settingsLyricTypography;
+
+  /// No description provided for @settingsLyricTypographyDefault.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'默认'**
+  String get settingsLyricTypographyDefault;
+
+  /// No description provided for @settingsLyricTypographyCompact.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'紧凑'**
+  String get settingsLyricTypographyCompact;
+
+  /// No description provided for @settingsLyricTypographyRelaxed.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'宽松'**
+  String get settingsLyricTypographyRelaxed;
+
+  /// No description provided for @settingsLyricTypographyCentered.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'居中强调'**
+  String get settingsLyricTypographyCentered;
+
+  /// No description provided for @settingsSpectrumStyleMirrorBars.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'镜像条形'**
+  String get settingsSpectrumStyleMirrorBars;
+
+  /// No description provided for @settingsSpectrumStyleRing.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'环形'**
+  String get settingsSpectrumStyleRing;
+
+  /// No description provided for @settingsTransitionStyleZoom.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'缩放推近'**
+  String get settingsTransitionStyleZoom;
+
+  /// No description provided for @settingsTransitionStyleBlur.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'模糊溶解'**
+  String get settingsTransitionStyleBlur;
+
+  /// No description provided for @settingsOledBlack.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'OLED 纯黑'**
+  String get settingsOledBlack;
+
+  /// No description provided for @settingsOledBlackDesc.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'暗色主题使用纯黑背景，适合 OLED 屏幕'**
+  String get settingsOledBlackDesc;
+
+  /// No description provided for @settingsHighContrast.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'高对比模式'**
+  String get settingsHighContrast;
+
+  /// No description provided for @settingsHighContrastDesc.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'提高描边与次级文字对比度，增强可读性'**
+  String get settingsHighContrastDesc;
+
+  /// No description provided for @settingsWindowMaterial.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'窗口材质'**
+  String get settingsWindowMaterial;
+
+  /// No description provided for @settingsWindowMaterialDesc.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'桌面端窗口背景材质（Windows Mica/Acrylic、macOS vibrancy、Linux 透明）'**
+  String get settingsWindowMaterialDesc;
+
+  /// No description provided for @settingsWindowMaterialNone.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'无'**
+  String get settingsWindowMaterialNone;
+
+  /// No description provided for @settingsWindowMaterialMica.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'Mica'**
+  String get settingsWindowMaterialMica;
+
+  /// No description provided for @settingsWindowMaterialAcrylic.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'亚克力'**
+  String get settingsWindowMaterialAcrylic;
+
+  /// No description provided for @settingsWindowMaterialNote.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'当前仅保存偏好；窗口材质需各平台原生桥接支持，后续逐步启用。'**
+  String get settingsWindowMaterialNote;
+
+  /// No description provided for @settingsUiDensity.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'界面密度'**
+  String get settingsUiDensity;
+
+  /// No description provided for @settingsUiDensityComfortable.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'舒适'**
+  String get settingsUiDensityComfortable;
+
+  /// No description provided for @settingsUiDensityCompact.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'紧凑'**
+  String get settingsUiDensityCompact;
+
+  /// No description provided for @settingsUiDensityDesc.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'控制控件间距与点击区域'**
+  String get settingsUiDensityDesc;
+
+  /// No description provided for @settingsUiRadiusScale.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'圆角倍率'**
+  String get settingsUiRadiusScale;
+
+  /// No description provided for @settingsUiRadiusScaleDesc.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'全局圆角缩放 {scale}×'**
+  String settingsUiRadiusScaleDesc({required Object scale});
+
+  /// No description provided for @settingsAppearancePreset.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'外观预设 / 主题包'**
+  String get settingsAppearancePreset;
+
+  /// No description provided for @settingsAppearancePresetDesc.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'一键应用背景、封面样式、歌词排版与频谱组合'**
+  String get settingsAppearancePresetDesc;
+
+  /// No description provided for @settingsAppearancePresetApply.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'选择预设…'**
+  String get settingsAppearancePresetApply;
+
+  /// No description provided for @settingsAppearancePresetSave.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'保存当前'**
+  String get settingsAppearancePresetSave;
+
+  /// No description provided for @settingsAppearancePresetDelete.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'删除'**
+  String get settingsAppearancePresetDelete;
+
+  /// No description provided for @settingsAppearancePresetExport.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'复制 JSON'**
+  String get settingsAppearancePresetExport;
+
+  /// No description provided for @settingsAppearancePresetImport.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'导入 JSON'**
+  String get settingsAppearancePresetImport;
+
+  /// No description provided for @settingsAppearancePresetDefault.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'默认'**
+  String get settingsAppearancePresetDefault;
+
+  /// No description provided for @settingsAppearancePresetMinimal.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'极简 OLED'**
+  String get settingsAppearancePresetMinimal;
+
+  /// No description provided for @settingsAppearancePresetImmersive.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'沉浸流沙'**
+  String get settingsAppearancePresetImmersive;
+
+  /// No description provided for @settingsAppearancePresetVinyl.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'复古黑胶'**
+  String get settingsAppearancePresetVinyl;
+
+  /// No description provided for @settingsAppearancePresetHighContrast.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'高对比'**
+  String get settingsAppearancePresetHighContrast;
+
+  /// No description provided for @settingsAppearancePresetSaved.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'已保存预设：{name}'**
+  String settingsAppearancePresetSaved({required Object name});
+
+  /// No description provided for @settingsAppearancePresetExported.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'已复制当前外观 JSON'**
+  String get settingsAppearancePresetExported;
+
+  /// No description provided for @settingsAppearancePresetImportFailed.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'导入失败：剪贴板不是有效预设 JSON'**
+  String get settingsAppearancePresetImportFailed;
+
+  /// No description provided for @settingsAppearancePresetDeleted.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'已删除预设'**
+  String get settingsAppearancePresetDeleted;
 }
 
 class _AppLocalizationsDelegate

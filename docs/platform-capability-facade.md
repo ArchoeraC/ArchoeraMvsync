@@ -29,7 +29,7 @@
 | 能力接口 | 方法（草案） | 各平台原语 | 现状依托 |
 |---|---|---|---|
 | **SystemPower** | `setSleepInhibit(bool)` / `Stream<bool> screenState` | Linux D-Bus（ScreenSaver/portal）· Win `SetThreadExecutionState` · macOS `NSProcessInfo` · Android wakelock/Doze | `power_saver.dart`（现仅 Linux，D-Bus） |
-| **SystemMedia**（含蓝牙耳机控制） | `setNowPlaying(Track)` / `clearNowPlaying()` / `setPlaybackState(state,pos,speed)` / `Stream<MediaCommand> commands`（play/pause/next/prev/seek/stop） | Linux MPRIS（D-Bus）· Win SMTC · macOS `MPRemoteCommandCenter`+NowPlaying · Android MediaSession+AudioFocus | 暂无（新增） |
+| **SystemMedia**（含蓝牙耳机控制） | `setNowPlaying(Track)` / `clearNowPlaying()` / `setPlaybackState(state,pos,speed)` / `Stream<MediaEvent> commands`（play/pause/next/prev/seek/stop，及外壳回写的音量/随机/循环） | Linux MPRIS（D-Bus）· Win SMTC · macOS `MPRemoteCommandCenter`+NowPlaying · Android MediaSession+AudioFocus | 暂无（新增） |
 | **SystemLocation** | `Future<Geo?> locate()`（失败抛可回退错误） | Linux GeoClue2 · Win Windows Location · 移动系统定位 | `weather_api.dart` 的 `system` 分支（:195-216） |
 
 > **SystemMedia 的蓝牙语义**：播放器不直连耳机。耳机 AVRCP → OS 媒体会话 → 统一命令派发到

@@ -20,6 +20,9 @@ class CoverToneBackgroundStyle extends PlayerBackgroundStyle {
   Widget build(BuildContext context, PlayerBackgroundContext c) {
     // 取色本身有默认渐变兜底；无封面时直接返回渐变，省掉一层组件。
     if (!c.hasCover) return c.gradient;
-    return CoverToneBackground(cover: c.cover);
+    return CoverToneBackground(
+      cover: c.cover,
+      contrast: c.coverToneContrast,
+    );
   }
 }

@@ -39,6 +39,7 @@ typedef _AplWindowSetFullscreenC = Int32 Function(Int32 on);
 typedef _AplWindowSetAlwaysOnTopC = Int32 Function(Int32 on);
 typedef _AplWindowSetResizableC = Int32 Function(Int32 on);
 typedef _AplWindowSetDecorC = Int32 Function(Int32 mode);
+typedef _AplWindowSetMaterialC = Int32 Function(Int32 material);
 typedef _AplWindowGetPositionC = Int32 Function(
   Pointer<Int32> x,
   Pointer<Int32> y,
@@ -63,6 +64,7 @@ typedef _AplWindowSetFullscreenD = int Function(int on);
 typedef _AplWindowSetAlwaysOnTopD = int Function(int on);
 typedef _AplWindowSetResizableD = int Function(int on);
 typedef _AplWindowSetDecorD = int Function(int mode);
+typedef _AplWindowSetMaterialD = int Function(int material);
 typedef _AplWindowGetPositionD = int Function(
   Pointer<Int32> x,
   Pointer<Int32> y,
@@ -133,6 +135,9 @@ extension AplWindowCalls on PlatformBindings {
 
   /// [mode] 取 `aplWindowDecor*`。
   int windowSetDecor(int mode) => _windowSetDecorFn(mode);
+
+  /// [material] 取 `aplWindowMaterial*`（ABI v13）。
+  int windowSetMaterial(int material) => _windowSetMaterialFn(material);
 
   int windowGetPosition(Pointer<Int32> x, Pointer<Int32> y) =>
       _windowGetPositionFn(x, y);

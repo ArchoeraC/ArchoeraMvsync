@@ -2,6 +2,8 @@
 // Copyright (C) 2026 Archoera && BetaStudio2
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import 'package:material_ui/material_ui.dart' show TextAlign;
+
 import '../apis/lyric/format.dart' show lyricFormatIds;
 import 'app_prefs.dart';
 
@@ -13,6 +15,7 @@ const lyricUnplayedColorKey = 'lyrics.unplayedColor';
 const lyricFollowAccentKey = 'lyrics.followAccent';
 const lyricAdaptiveFontSizeKey = 'lyrics.adaptiveFontSize';
 const lyricFontWeightKey = 'lyrics.fontWeight';
+const lyricTypographyKey = 'lyrics.typography';
 
 // ── AMLL 歌词墙（AMLL 引擎）偏好键 ──────────────────────────────
 const lyricEngineKey = 'lyrics.engine'; // 'legacy' | 'wall' | 'amll'
@@ -119,6 +122,36 @@ extension LyricsPrefs on AppPrefs {
   /// 播放器歌词行距：由 [lyricFontSize] 自动换算，不独立手调。
   double get lyricLineHeight => lyricLineHeightFor(lyricFontSize);
 
+  /// 歌词排版主题（'default' / 'compact' / 'relaxed' / 'centered'）。
+  String get lyricTypography {
+    final v = data[lyricTypographyKey];
+    return v is String &&
+            const {'default', 'compact', 'relaxed', 'centered'}.contains(v)
+        ? v
+        : 'default';
+  }
+
+  /// 排版主题对应的字号/行距/对齐覆盖（布局显式对齐时仍以布局为准）。
+  ({double fontSizeScale, double lineHeightScale, TextAlign? align})
+  get lyricTypographySpec => switch (lyricTypography) {
+    'compact' => (
+      fontSizeScale: 0.9,
+      lineHeightScale: 0.82,
+      align: null,
+    ),
+    'relaxed' => (
+      fontSizeScale: 1.0,
+      lineHeightScale: 1.22,
+      align: null,
+    ),
+    'centered' => (
+      fontSizeScale: 1.0,
+      lineHeightScale: 1.0,
+      align: TextAlign.center,
+    ),
+    _ => (fontSizeScale: 1.0, lineHeightScale: 1.0, align: null),
+  };
+
   /// 已唱行歌词颜色（ARGB；默认主色灰，对齐原版 desktopLyric.playedColor）。
   int get lyricPlayedColor => data[lyricPlayedColorKey] as int? ?? 0xFFD0D3DA;
 
@@ -180,6 +213,14 @@ extension AmllLyricsPrefs on AppPrefs {
     final v = data[lyricEngineKey];
     return (v == 'wall' || v == 'amll') ? v! : 'legacy';
   }
+
+  AppPrefs copyWithLyricTypography(String value) => AppPrefs(
+    initialData: {
+      ...data,
+      if (const {'default', 'compact', 'relaxed', 'centered'}.contains(value))
+        lyricTypographyKey: value,
+    },
+  );
 
   /// 激活行锚定位置（0~1，占歌词区高度比例，默认 0.5 = 视口居中）。
   double get amllAlignFraction {

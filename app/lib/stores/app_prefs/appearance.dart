@@ -11,9 +11,10 @@ mixin _AppPrefsAppearanceActions on Notifier<AppPrefs> {
     state.save();
   }
 
-  /// 设置播放页背景样式（gradient / blur / solid / ripple / fluid）、
-  /// 水纹速度（1~6）与流体参数（流速 0.1~10 / 渲染比例 0.5~2 / 帧率 24~120 /
-  /// 暂停冻结 / 节拍脉动）。
+  /// 设置播放页背景样式（gradient / blur / solid / ripple / fluid / titanium）、
+  /// 水纹速度（1~6）、流体参数（流速 0.1~10 / 渲染比例 0.5~2 / 帧率 24~120 /
+  /// 暂停冻结 / 节拍脉动）与流沙参数（取色算法 / 颗粒 / 闪粉 / 高光 / 金属化 /
+  /// 锋线迁移时长 / 抖动）。
   void setPlayerBackground({
     String? type,
     double? rippleSpeed,
@@ -22,6 +23,24 @@ mixin _AppPrefsAppearanceActions on Notifier<AppPrefs> {
     int? fps,
     bool? freezeOnPause,
     bool? beat,
+    String? titaniumPaletteAlgorithm,
+    double? titaniumGrain,
+    double? titaniumSparkle,
+    double? titaniumSheen,
+    double? titaniumMetalness,
+    int? titaniumCrestShiftMs,
+    bool? titaniumDithering,
+    double? dim,
+    double? blurRadius,
+    double? saturation,
+    double? coverToneContrast,
+    String? hybridEffect,
+    double? hybridOpacity,
+    int? fadeMs,
+    String? fadeCurve,
+    String? fluidRenderer,
+    String? scrimPreset,
+    String? coverStyle,
   }) {
     state = state.copyWithPlayerBackground(
       type: type,
@@ -31,6 +50,24 @@ mixin _AppPrefsAppearanceActions on Notifier<AppPrefs> {
       fps: fps,
       freezeOnPause: freezeOnPause,
       beat: beat,
+      titaniumPaletteAlgorithm: titaniumPaletteAlgorithm,
+      titaniumGrain: titaniumGrain,
+      titaniumSparkle: titaniumSparkle,
+      titaniumSheen: titaniumSheen,
+      titaniumMetalness: titaniumMetalness,
+      titaniumCrestShiftMs: titaniumCrestShiftMs,
+      titaniumDithering: titaniumDithering,
+      dim: dim,
+      blurRadius: blurRadius,
+      saturation: saturation,
+      coverToneContrast: coverToneContrast,
+      hybridEffect: hybridEffect,
+      hybridOpacity: hybridOpacity,
+      fadeMs: fadeMs,
+      fadeCurve: fadeCurve,
+      fluidRenderer: fluidRenderer,
+      scrimPreset: scrimPreset,
+      coverStyle: coverStyle,
     );
     state.save();
   }
@@ -205,6 +242,41 @@ mixin _AppPrefsAppearanceActions on Notifier<AppPrefs> {
   /// 设置封面圆角（0~16px）。
   void setCoverRadius(double value) {
     state = state.copyWithAppearance(coverRadius: value);
+    state.save();
+  }
+
+  void setOledBlack(bool value) {
+    state = state.copyWithThemeExtras(oledBlack: value);
+    state.save();
+  }
+
+  void setHighContrast(bool value) {
+    state = state.copyWithThemeExtras(highContrast: value);
+    state.save();
+  }
+
+  void setWindowMaterial(String value) {
+    state = state.copyWithThemeExtras(windowMaterial: value);
+    state.save();
+  }
+
+  void setUiDensity(String value) {
+    state = state.copyWithThemeExtras(uiDensity: value);
+    state.save();
+  }
+
+  void setUiRadiusScale(double value) {
+    state = state.copyWithThemeExtras(uiRadiusScale: value);
+    state.save();
+  }
+
+  void setAppearancePresetData(Map<String, dynamic> data) {
+    state = AppPrefs(initialData: data);
+    state.save();
+  }
+
+  void setCustomAppearancePresets(List<Map<String, dynamic>> presets) {
+    state = state.copyWithCustomAppearancePresets(presets);
     state.save();
   }
 

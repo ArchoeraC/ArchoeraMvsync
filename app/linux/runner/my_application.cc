@@ -144,7 +144,17 @@ static void my_application_activate(GApplication* application) {
   // 渲染后端诊断开关：ARCHOERA_IMPELLER=0 时退回 Skia（默认仍用 Impeller）。
   // 用于对比 Flutter 3.50 Impeller 在 Linux 桌面/高刷屏上的性能；release
   // 构建会忽略从环境传入的 engine switch，故需要项目级 opt-out。
-  if (g_strcmp0(g_getenv("ARCHOERA_IMPELLER"), "0") == 0) {
+  //
+  // Flutter 3.50 的软件渲染器（FLUTTER_LINUX_RENDERER=software）走 Skia
+  // backing store，但 fl_engine_start 仍会按项目的 enable_impeller=true 传入
+  // --enable-impeller，Dart 侧因此生成 Impeller DisplayList 文本，落到 Skia
+  // canvas 时触发 FATAL「Impeller DlText cannot be drawn to a Skia canvas」
+  // （flutter#196905）。选软件渲染器时自动关闭 Impeller，与 ARCHOERA_IMPELLER=0
+  // 共用同一 opt-out，避免依赖用户同时设置两个环境变量。
+  const gboolean software_renderer =
+      g_strcmp0(g_getenv("FLUTTER_LINUX_RENDERER"), "software") == 0;
+  if (software_renderer ||
+      g_strcmp0(g_getenv("ARCHOERA_IMPELLER"), "0") == 0) {
     fl_dart_project_set_enable_impeller(project, FALSE);
   }
 

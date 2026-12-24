@@ -58,6 +58,14 @@ constexpr int32_t EVENT_TRAY_RIGHT_CLICK = 11;
 constexpr int32_t EVENT_TRAY_MENU_COMMAND = 12;
 constexpr int32_t EVENT_SESSION_END = 13;
 constexpr int32_t EVENT_WINDOW_CLOSE_REQUEST = 14;
+constexpr int32_t EVENT_MEDIA_VOLUME = 15;
+constexpr int32_t EVENT_MEDIA_SHUFFLE = 16;
+constexpr int32_t EVENT_MEDIA_LOOP = 17;
+
+// 循环模式（对齐 include/archoera_platform.h APL_MEDIA_LOOP_*）。
+constexpr int32_t LOOP_OFF = 0;
+constexpr int32_t LOOP_ONE = 1;
+constexpr int32_t LOOP_LIST = 2;
 
 // 关闭请求原因（对齐 include/archoera_platform.h APL_WINDOW_CLOSE/_QUIT）。
 constexpr int32_t WINDOW_CLOSE = 0;
@@ -101,6 +109,10 @@ void dispatch(const AplEvent& event);
 // ── 便捷构造 ──────────────────────────────────────────────────────
 AplEvent makeCommand(int32_t command);
 AplEvent makeSeek(int64_t rel_ms, int64_t abs_ms);
+// 外壳回写媒体属性（MPRIS Properties.Set 等）：音量/随机/循环模式。
+AplEvent makeMediaVolume(double volume);
+AplEvent makeMediaShuffle(bool shuffle);
+AplEvent makeMediaLoop(int32_t loop);
 AplEvent makeScreenState(bool active);
 AplEvent makeWindowState(bool minimized, bool focused, bool maximized,
                          bool fullscreen, bool hidden);

@@ -121,9 +121,12 @@ chrome 参与淡出，退场期间 `TickerMode` 冻结。
 
 ## 6. 背景选项（与布局正交）
 
-`coverTone`（封面主色）是背景选项而非布局：取当前封面主色派生低对比对角
-渐变，纯色层绘制、无模糊/无图片，切歌 300–450ms 过渡；无封面时回退主题
-渐变。与 `default` / `vutron` 等任意布局组合使用。
+`coverTone`（封面主色）与 `titanium`（流沙，对齐 AMLL TitaniumRenderer 的
+全程序化片元着色器）都是背景选项而非布局：`coverTone` 取当前封面主色派生
+低对比对角渐变，纯色层绘制、无模糊/无图片，切歌 300–450ms 过渡；`titanium`
+从封面提取 4 色 OkLab 调色板，由 `shaders/titanium.frag` 渲染金属沙面与
+锋线光照。无封面时二者均回退主题渐变，可与 `default` / `vutron` 等任意布局
+组合使用。
 
 ### 6.1 背景注册表
 
@@ -138,4 +141,8 @@ chrome 参与淡出，退场期间 `TickerMode` 冻结。
 
 切换背景样式时统一经 `CrossFadeSwitcher` 做 200ms `ease` 交叉淡化，避免
 模糊 ↔ 水纹等组合硬切；`blur` / `ripple` 内部的切歌交叉淡化（500ms / 700ms）
-保持不变。无封面时 `blur` / `ripple` / `fluid` / `coverTone` 均回退主题渐变。
+保持不变。背景样式共 `gradient` / `blur` / `solid` / `ripple` / `fluid` / `coverTone` /
+`titanium` / `coverGradient`（封面 4 色 OkLab 多色渐变）/ `hybrid`（模糊封面
+叠加流体/流沙/水纹）。流体渲染器支持 `mesh` 与 `isolation`（四色流动渐变）。
+无封面时 `blur` / `ripple` / `fluid` / `coverTone` / `titanium` /
+`coverGradient` / `hybrid` 均回退主题渐变。

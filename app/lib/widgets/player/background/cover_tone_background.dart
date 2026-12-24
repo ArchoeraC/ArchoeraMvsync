@@ -82,18 +82,22 @@ Color _rotateHue(Color color, double degrees) {
 /// - `light`：基色提亮约 20% 后色相 -30°，铺向左上。
 ///
 /// 灰色基色（饱和度为 0）旋转后仍是灰——不会凭空染色。
-({Color dark, Color light}) coverToneColors(Color base) {
-  final dark = _scaleRgb(base, 1 - kCoverToneDarken);
+({Color dark, Color light}) coverToneColors(
+  Color base, {
+  double contrast = 0,
+}) {
+  final c = contrast.clamp(0.0, 1.0);
+  final dark = _scaleRgb(base, 1 - (kCoverToneDarken + c * 0.25));
   final light = _rotateHue(
-    _scaleRgb(base, 1 + kCoverToneLighten),
+    _scaleRgb(base, 1 + (kCoverToneLighten + c * 0.35)),
     kCoverToneHueShift,
   );
   return (dark: dark, light: light);
 }
 
 /// 封面主色 → 对角渐变（CSS `linear-gradient(to top left, dark, light)`）。
-LinearGradient coverToneGradient(Color base) {
-  final tone = coverToneColors(base);
+LinearGradient coverToneGradient(Color base, {double contrast = 0}) {
+  final tone = coverToneColors(base, contrast: contrast);
   return LinearGradient(
     begin: Alignment.bottomRight,
     end: Alignment.topLeft,
@@ -127,10 +131,12 @@ class CoverToneBackground extends ConsumerWidget {
     super.key,
     this.cover,
     this.duration = kCoverToneTransition,
+    this.contrast = 0,
   });
 
   /// 当前曲目封面地址（空表示无封面）。
   final String? cover;
+  final double contrast;
 
   /// 颜色过渡时长。
   final Duration duration;
@@ -141,7 +147,7 @@ class CoverToneBackground extends ConsumerWidget {
     final tone = ref.watch(playerCoverToneProvider);
     final hasCover = cover != null && cover!.isNotEmpty;
     final gradient = hasCover && tone != null
-        ? coverToneGradient(tone)
+        ? coverToneGradient(tone, contrast: contrast)
         : playerDefaultBackgroundGradient(context);
     return AnimatedContainer(
       duration: duration,

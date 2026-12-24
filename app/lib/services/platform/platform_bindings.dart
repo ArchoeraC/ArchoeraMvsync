@@ -79,7 +79,20 @@ const int aplEventTrayRightClick = 11;
 const int aplEventTrayMenuCommand = 12;
 const int aplEventSessionEnd = 13;
 const int aplEventWindowCloseRequest = 14;
+const int aplEventMediaVolume = 15;
+const int aplEventMediaShuffle = 16;
+const int aplEventMediaLoop = 17;
 
+/// 循环模式（对齐 `APL_MEDIA_LOOP_*`，映射 MPRIS LoopStatus None/Track/Playlist）。
+const int aplMediaLoopOff = 0;
+const int aplMediaLoopOne = 1;
+const int aplMediaLoopList = 2;
+
+/// 契约版本 13：新增 `apl_window_set_material`（窗口材质）与
+/// `APL_WINDOW_MATERIAL_*`。
+/// 契约版本 12：新增 `APL_EVENT_MEDIA_VOLUME` / `_SHUFFLE` / `_LOOP`
+/// （外壳回写随机/应用内音量/循环模式）与 `APL_MEDIA_LOOP_*`；
+/// `apl_media_set_playback` 的 `loop` 参数改为 0=off 1=one 2=list。
 /// 契约版本 11：新增 `apl_window_get_size`（窗口逻辑尺寸读取，与 set_size 同口径）；
 /// 纯加法，事件 / 能力位 / 既有符号不变。
 /// 契约版本 10：新增窗口控制 API（`apl_window_*`，能力位
@@ -89,7 +102,7 @@ const int aplEventWindowCloseRequest = 14;
 /// 三端改为原生事件驱动，Dart 不再用第三方插件监听窗口状态。
 /// 版本 8：新增 `APL_EVENT_SESSION_END` / `APL_CAP_SESSION_END`（系统关机/注销事件）。
 /// 版本 7：移除 `apl_open_url` / `APL_CAP_OPEN_URL`（破坏性 ABI 变更）。
-const int aplAbiVersion = 11;
+const int aplAbiVersion = 13;
 
 /// 窗口状态 flags（对齐 `APL_WINDOW_FLAG_*`）。
 const int aplWindowFlagMinimized = 1 << 0;
@@ -106,6 +119,9 @@ const int aplWindowQuit = 1;
 const int aplWindowDecorSystem = 0;
 const int aplWindowDecorCaption = 1;
 const int aplWindowDecorBorderless = 2;
+const int aplWindowMaterialNone = 0;
+const int aplWindowMaterialMica = 1;
+const int aplWindowMaterialAcrylic = 2;
 
 /// 缩放热区（对齐 `APL_WINDOW_EDGE_*`，顺序与 Dart `WindowResizeEdge` 一致）。
 const int aplWindowEdgeTopLeft = 0;
@@ -242,6 +258,10 @@ class PlatformBindings {
           .lookupFunction<_AplWindowSetDecorC, _AplWindowSetDecorD>(
             'apl_window_set_decor',
           ),
+      _windowSetMaterialFn = lib
+          .lookupFunction<_AplWindowSetMaterialC, _AplWindowSetMaterialD>(
+            'apl_window_set_material',
+          ),
       _windowGetPositionFn = lib
           .lookupFunction<_AplWindowGetPositionC, _AplWindowGetPositionD>(
             'apl_window_get_position',
@@ -353,6 +373,7 @@ class PlatformBindings {
   final _AplWindowSetAlwaysOnTopD _windowSetAlwaysOnTopFn;
   final _AplWindowSetResizableD _windowSetResizableFn;
   final _AplWindowSetDecorD _windowSetDecorFn;
+  final _AplWindowSetMaterialD _windowSetMaterialFn;
   final _AplWindowGetPositionD _windowGetPositionFn;
   final _AplWindowSetPositionD _windowSetPositionFn;
   final _AplWindowGetSizeD _windowGetSizeFn;
@@ -391,6 +412,9 @@ class PlatformBindings {
   final _trayMenuCtrl = StreamController<AplTrayMenuCommandEvent>.broadcast();
   final _sessionEndCtrl = StreamController<AplSessionEndEvent>.broadcast();
   final _windowCloseCtrl = StreamController<AplWindowCloseEvent>.broadcast();
+  final _mediaVolumeCtrl = StreamController<AplMediaVolumeEvent>.broadcast();
+  final _mediaShuffleCtrl = StreamController<AplMediaShuffleEvent>.broadcast();
+  final _mediaLoopCtrl = StreamController<AplMediaLoopEvent>.broadcast();
 
   /// ABI v11：逻辑尺寸（与 `windowSetSize` 同口径）。
   int windowGetSize(Pointer<Int32> w, Pointer<Int32> h) =>
@@ -443,6 +467,9 @@ class PlatformBindings {
     _trayMenuCtrl.close();
     _sessionEndCtrl.close();
     _windowCloseCtrl.close();
+    _mediaVolumeCtrl.close();
+    _mediaShuffleCtrl.close();
+    _mediaLoopCtrl.close();
     _instance = null;
   }
 }

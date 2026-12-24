@@ -70,6 +70,13 @@ void (*gtk_window_unfullscreen)(void*) = nullptr;
 void (*gtk_window_set_keep_above)(void*, int) = nullptr;
 void (*gtk_window_set_resizable)(void*, int) = nullptr;
 void (*gtk_window_set_decorated)(void*, int) = nullptr;
+void (*gtk_widget_set_app_paintable)(void*, int) = nullptr;
+void* (*gdk_screen_get_rgba_visual)(void*) = nullptr;
+void (*gtk_widget_set_visual)(void*, void*) = nullptr;
+void* (*gtk_widget_get_screen)(void*) = nullptr;
+void (*gtk_style_context_add_provider_for_screen)(void*, void*, unsigned) = nullptr;
+void* (*gtk_css_provider_new)() = nullptr;
+void (*gtk_css_provider_load_from_data)(void*, const char*, long, void**) = nullptr;
 // 可见性：GTK4 才有 gtk_window_show / gtk_window_hide；GTK3（本桥接 dlopen 的
 // libgtk-3）只有 gtk_widget_show / gtk_widget_hide，而 gtk_widget_set_visible
 // 两个大版本都有。三者都解析，运行期按可用性回落（见 setVisibleOnMain）。
@@ -216,6 +223,22 @@ bool load() {
         g_gtk, "gtk_window_set_resizable");
     gtk_window_set_decorated = sym<decltype(gtk_window_set_decorated)>(
         g_gtk, "gtk_window_set_decorated");
+    gtk_widget_set_app_paintable = sym<decltype(gtk_widget_set_app_paintable)>(
+        g_gtk, "gtk_widget_set_app_paintable");
+    gtk_widget_set_visual =
+        sym<decltype(gtk_widget_set_visual)>(g_gtk, "gtk_widget_set_visual");
+    gtk_widget_get_screen =
+        sym<decltype(gtk_widget_get_screen)>(g_gtk, "gtk_widget_get_screen");
+    gdk_screen_get_rgba_visual = sym<decltype(gdk_screen_get_rgba_visual)>(
+        g_gdk, "gdk_screen_get_rgba_visual");
+    gtk_css_provider_new =
+        sym<decltype(gtk_css_provider_new)>(g_gtk, "gtk_css_provider_new");
+    gtk_css_provider_load_from_data =
+        sym<decltype(gtk_css_provider_load_from_data)>(
+            g_gtk, "gtk_css_provider_load_from_data");
+    gtk_style_context_add_provider_for_screen =
+        sym<decltype(gtk_style_context_add_provider_for_screen)>(
+            g_gtk, "gtk_style_context_add_provider_for_screen");
     gtk_window_show = sym<decltype(gtk_window_show)>(g_gtk, "gtk_window_show");
     gtk_window_hide = sym<decltype(gtk_window_hide)>(g_gtk, "gtk_window_hide");
     gtk_widget_show = sym<decltype(gtk_widget_show)>(g_gtk, "gtk_widget_show");
@@ -539,6 +562,7 @@ enum TaskOp {
     kTaskKeepAbove,
     kTaskResizable,
     kTaskDecorated,
+    kTaskMaterial,
     kTaskShow,
     kTaskHide,
     kTaskDrag,
@@ -755,6 +779,41 @@ int applyTask(void* p) {
                     gtk_window_set_decorated(win, t->a);
                 }
                 break;
+            case kTaskMaterial: {
+                // Linux 无统一窗口材质协议：非 NONE 时请求 RGBA visual +
+                // 透明背景，由合成器决定是否透出桌面（无合成器则保持原样）。
+                const bool on = t->a != 0;
+                if (gtk_widget_set_app_paintable != nullptr) {
+                    gtk_widget_set_app_paintable(win, on ? 1 : 0);
+                }
+                if (on && gtk_widget_set_visual != nullptr &&
+                    gdk_screen_get_rgba_visual != nullptr) {
+                    void* screen = gtk_widget_get_screen != nullptr
+                                       ? gtk_widget_get_screen(win)
+                                       : gdk_screen_get_default();
+                    if (screen != nullptr) {
+                        void* visual = gdk_screen_get_rgba_visual(screen);
+                        if (visual != nullptr) gtk_widget_set_visual(win, visual);
+                    }
+                }
+                if (gtk_css_provider_new != nullptr &&
+                    gtk_css_provider_load_from_data != nullptr &&
+                    gtk_style_context_add_provider_for_screen != nullptr) {
+                    void* screen = gtk_widget_get_screen != nullptr
+                                       ? gtk_widget_get_screen(win)
+                                       : gdk_screen_get_default();
+                    if (screen != nullptr) {
+                        void* provider = gtk_css_provider_new();
+                        const char* css =
+                            on ? "window, .background { background-color: rgba(0,0,0,0); }"
+                               : "window, .background { background-color: @theme_bg_color; }";
+                        gtk_css_provider_load_from_data(provider, css, -1, nullptr);
+                        // 优先级高于应用主题（800 = GTK_STYLE_PROVIDER_PRIORITY_APPLICATION + 200）
+                        gtk_style_context_add_provider_for_screen(screen, provider, 800);
+                    }
+                }
+                break;
+            }
             case kTaskShow:
                 setVisibleOnMain(win, true);
                 if (gtk_window_present != nullptr) gtk_window_present(win);
@@ -914,6 +973,15 @@ int32_t setDecor(int32_t mode) {
     return schedule(kTaskDecorated, decorated, 0);
 }
 
+int32_t setMaterial(int32_t material) {
+    if (material < APL_WINDOW_MATERIAL_NONE ||
+        material > APL_WINDOW_MATERIAL_ACRYLIC) {
+        return ERR_STATE;
+    }
+    if (!load()) return ERR_UNSUPPORTED;
+    return schedule(kTaskMaterial, material == APL_WINDOW_MATERIAL_NONE ? 0 : 1, 0);
+}
+
 int32_t setPosition(int32_t x, int32_t y) {
     if (!load() || gtk_window_move == nullptr) return ERR_UNSUPPORTED;
     // 乐观更新缓存：Dart 紧接着 get_position 时应立即看到新值；后续
@@ -959,6 +1027,7 @@ int32_t windowSetAlwaysOnTopImpl(int32_t on) {
 }
 int32_t windowSetResizableImpl(int32_t on) { return gtkwin::setResizable(on); }
 int32_t windowSetDecorImpl(int32_t mode) { return gtkwin::setDecor(mode); }
+int32_t windowSetMaterialImpl(int32_t material) { return gtkwin::setMaterial(material); }
 
 int32_t windowGetPositionImpl(int32_t* x, int32_t* y) {
     if (x == nullptr || y == nullptr) return ERR_STATE;

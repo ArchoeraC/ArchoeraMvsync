@@ -35,6 +35,12 @@ const weatherEnabledKey = 'appearance.weatherEnabled';
 const weatherAutoLocateKey = 'appearance.weatherAutoLocate';
 const weatherCityKey = 'appearance.weatherCity';
 const weatherLocateSourceKey = 'appearance.weatherLocateSource';
+const oledBlackKey = 'appearance.oledBlack';
+const highContrastKey = 'appearance.highContrast';
+const windowMaterialKey = 'appearance.windowMaterial';
+const uiDensityKey = 'appearance.uiDensity';
+const uiRadiusScaleKey = 'appearance.uiRadiusScale';
+const customAppearancePresetsKey = 'appearance.customPresets';
 
 /// 主题色来源合法 id（与 `theme_sources/theme_source_registry.dart` 的注册表
 /// 一致；默认 `default`）。
@@ -57,6 +63,8 @@ const Set<String> sidebarNavStyleIds = {'default', 'animated'};
 /// - `caption`：自绘 32px 标题条 + 边缘缩放；
 /// - `borderless`：无边框，内容铺满，窗口按钮并入顶栏。
 const Set<String> windowDecorIds = {'system', 'caption', 'borderless'};
+const Set<String> windowMaterialIds = {'none', 'mica', 'acrylic'};
+const Set<String> uiDensityIds = {'comfortable', 'compact'};
 
 /// 侧边栏导航项稳定 key（与 `SideBar` 的 `_NavItem` 一一对应）与默认顺序。
 ///
@@ -303,6 +311,53 @@ extension AppearancePrefs on AppPrefs {
 
   AppPrefs copyWithGlobalTint(bool value) =>
       AppPrefs(initialData: {...data, globalTintKey: value});
+
+  bool get oledBlack => data[oledBlackKey] as bool? ?? false;
+  bool get highContrast => data[highContrastKey] as bool? ?? false;
+
+  String get windowMaterial {
+    final v = data[windowMaterialKey];
+    return v is String && windowMaterialIds.contains(v) ? v : 'none';
+  }
+
+  String get uiDensity {
+    final v = data[uiDensityKey];
+    return v is String && uiDensityIds.contains(v) ? v : 'comfortable';
+  }
+
+  double get uiRadiusScale =>
+      ((data[uiRadiusScaleKey] as num?)?.toDouble() ?? 1.0).clamp(0.5, 1.5);
+
+  List<Map<String, dynamic>> get customAppearancePresets {
+    final raw = data[customAppearancePresetsKey];
+    if (raw is! List) return const [];
+    return [
+      for (final e in raw)
+        if (e is Map)
+          e.map((k, v) => MapEntry(k.toString(), v)),
+    ];
+  }
+
+  AppPrefs copyWithThemeExtras({
+    bool? oledBlack,
+    bool? highContrast,
+    String? windowMaterial,
+    String? uiDensity,
+    double? uiRadiusScale,
+  }) => AppPrefs(
+    initialData: {
+      ...data,
+      oledBlackKey: ?oledBlack,
+      highContrastKey: ?highContrast,
+      if (windowMaterialIds.contains(windowMaterial))
+        windowMaterialKey: windowMaterial,
+      if (uiDensityIds.contains(uiDensity)) uiDensityKey: uiDensity,
+      uiRadiusScaleKey: ?uiRadiusScale?.clamp(0.5, 1.5),
+    },
+  );
+
+  AppPrefs copyWithCustomAppearancePresets(List<Map<String, dynamic>> presets) =>
+      AppPrefs(initialData: {...data, customAppearancePresetsKey: presets});
 
   /// 设置外观风格（solid / image；非法值不写入）。
   AppPrefs copyWithAppearanceStyle(String value) => AppPrefs(

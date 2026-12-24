@@ -15,7 +15,8 @@ extension PlayerBackgroundPrefs on AppPrefs {
   }
 
   /// 播放页背景样式（'gradient' 渐变 / 'blur' 模糊封面 / 'solid' 纯色 /
-  /// 'ripple' 水纹 / 'fluid' 流体；非法值回退默认 'gradient'）。
+  /// 'ripple' 水纹 / 'fluid' 流体 / 'titanium' 流沙；非法值回退默认
+  /// 'gradient'）。
   String get playerBgType {
     final v = data[playerBgTypeKey];
     if (playerBgTypes.contains(v)) return v as String;
@@ -57,6 +58,116 @@ extension PlayerBackgroundPrefs on AppPrefs {
   /// 低频节拍脉动（默认 false）。
   bool get playerBgBeat =>
       data[playerBgBeatKey] as bool? ?? defaultPlayerBgBeat;
+
+  /// 流沙取色算法（'auto' / 'kmeans' / 'octtree'；非法值回退 'auto'）。
+  String get playerBgTitaniumPaletteAlgorithm {
+    final v = data[playerBgTitaniumPaletteAlgorithmKey];
+    if (titaniumPaletteAlgorithms.contains(v)) return v as String;
+    return defaultPlayerBgTitaniumPaletteAlgorithm;
+  }
+
+  /// 流沙细颗粒强度（0~1，默认 0.7）。
+  double get playerBgTitaniumGrain {
+    final v = data[playerBgTitaniumGrainKey] as num?;
+    if (v == null) return defaultPlayerBgTitaniumGrain;
+    return v.toDouble().clamp(0.0, 1.0);
+  }
+
+  /// 流沙闪粉强度（0~1，默认 0.75）。
+  double get playerBgTitaniumSparkle {
+    final v = data[playerBgTitaniumSparkleKey] as num?;
+    if (v == null) return defaultPlayerBgTitaniumSparkle;
+    return v.toDouble().clamp(0.0, 1.0);
+  }
+
+  /// 流沙金属高光强度（0~1，默认 0.5）。
+  double get playerBgTitaniumSheen {
+    final v = data[playerBgTitaniumSheenKey] as num?;
+    if (v == null) return defaultPlayerBgTitaniumSheen;
+    return v.toDouble().clamp(0.0, 1.0);
+  }
+
+  /// 流沙金属化程度（0~1，默认 0.35）。
+  double get playerBgTitaniumMetalness {
+    final v = data[playerBgTitaniumMetalnessKey] as num?;
+    if (v == null) return defaultPlayerBgTitaniumMetalness;
+    return v.toDouble().clamp(0.0, 1.0);
+  }
+
+  /// 流沙锋线迁移时长（300~6000ms，默认 2000）。
+  int get playerBgTitaniumCrestShiftMs {
+    final v = data[playerBgTitaniumCrestShiftMsKey] as num?;
+    if (v == null) return defaultPlayerBgTitaniumCrestShiftMs;
+    return v.round().clamp(300, 6000);
+  }
+
+  /// 流沙抖动开关（默认开）。
+  bool get playerBgTitaniumDithering =>
+      data[playerBgTitaniumDitheringKey] as bool? ??
+      defaultPlayerBgTitaniumDithering;
+
+  double get playerBgDim =>
+      ((data[playerBgDimKey] as num?)?.toDouble() ?? defaultPlayerBgDim)
+          .clamp(0.0, 0.9);
+
+  double get playerBgBlurRadius =>
+      ((data[playerBgBlurRadiusKey] as num?)?.toDouble() ??
+              defaultPlayerBgBlurRadius)
+          .clamp(0.0, 80.0);
+
+  double get playerBgSaturation =>
+      ((data[playerBgSaturationKey] as num?)?.toDouble() ??
+              defaultPlayerBgSaturation)
+          .clamp(0.0, 2.0);
+
+  double get playerBgCoverToneContrast =>
+      ((data[playerBgCoverToneContrastKey] as num?)?.toDouble() ??
+              defaultPlayerBgCoverToneContrast)
+          .clamp(0.0, 1.0);
+
+  String get playerBgHybridEffect {
+    final v = data[playerBgHybridEffectKey];
+    return v is String && playerBgHybridEffects.contains(v)
+        ? v
+        : defaultPlayerBgHybridEffect;
+  }
+
+  double get playerBgHybridOpacity =>
+      ((data[playerBgHybridOpacityKey] as num?)?.toDouble() ??
+              defaultPlayerBgHybridOpacity)
+          .clamp(0.1, 1.0);
+
+  int get playerBgFadeMs =>
+      ((data[playerBgFadeMsKey] as num?)?.toInt() ?? defaultPlayerBgFadeMs)
+          .clamp(0, 1000);
+
+  String get playerBgFadeCurve {
+    final v = data[playerBgFadeCurveKey];
+    return v is String && playerBgFadeCurves.contains(v)
+        ? v
+        : defaultPlayerBgFadeCurve;
+  }
+
+  String get playerBgFluidRenderer {
+    final v = data[playerBgFluidRendererKey];
+    return v is String && playerBgFluidRenderers.contains(v)
+        ? v
+        : defaultPlayerBgFluidRenderer;
+  }
+
+  String get playerScrimPreset {
+    final v = data[playerScrimPresetKey];
+    return v is String && playerScrimPresets.contains(v)
+        ? v
+        : defaultPlayerScrimPreset;
+  }
+
+  String get playerCoverStyle {
+    final v = data[playerCoverStyleKey];
+    return v is String && playerCoverStyles.contains(v)
+        ? v
+        : defaultPlayerCoverStyle;
+  }
 
   /// 自适应画质（默认关）：开启后按帧时间自动调整水纹渲染分辨率。
   bool get adaptiveRenderQuality =>
@@ -104,6 +215,24 @@ extension PlayerBackgroundPrefs on AppPrefs {
     int? fps,
     bool? freezeOnPause,
     bool? beat,
+    String? titaniumPaletteAlgorithm,
+    double? titaniumGrain,
+    double? titaniumSparkle,
+    double? titaniumSheen,
+    double? titaniumMetalness,
+    int? titaniumCrestShiftMs,
+    bool? titaniumDithering,
+    double? dim,
+    double? blurRadius,
+    double? saturation,
+    double? coverToneContrast,
+    String? hybridEffect,
+    double? hybridOpacity,
+    int? fadeMs,
+    String? fadeCurve,
+    String? fluidRenderer,
+    String? scrimPreset,
+    String? coverStyle,
   }) => AppPrefs(
     initialData: {
       ...data,
@@ -114,6 +243,30 @@ extension PlayerBackgroundPrefs on AppPrefs {
       playerBgFpsKey: ?fps?.clamp(24, 120),
       playerBgFreezeOnPauseKey: ?freezeOnPause,
       playerBgBeatKey: ?beat,
+      if (titaniumPaletteAlgorithms.contains(titaniumPaletteAlgorithm))
+        playerBgTitaniumPaletteAlgorithmKey: titaniumPaletteAlgorithm,
+      playerBgTitaniumGrainKey: ?titaniumGrain?.clamp(0.0, 1.0),
+      playerBgTitaniumSparkleKey: ?titaniumSparkle?.clamp(0.0, 1.0),
+      playerBgTitaniumSheenKey: ?titaniumSheen?.clamp(0.0, 1.0),
+      playerBgTitaniumMetalnessKey: ?titaniumMetalness?.clamp(0.0, 1.0),
+      playerBgTitaniumCrestShiftMsKey: ?titaniumCrestShiftMs?.clamp(300, 6000),
+      playerBgTitaniumDitheringKey: ?titaniumDithering,
+      playerBgDimKey: ?dim?.clamp(0.0, 0.9),
+      playerBgBlurRadiusKey: ?blurRadius?.clamp(0.0, 80.0),
+      playerBgSaturationKey: ?saturation?.clamp(0.0, 2.0),
+      playerBgCoverToneContrastKey: ?coverToneContrast?.clamp(0.0, 1.0),
+      if (playerBgHybridEffects.contains(hybridEffect))
+        playerBgHybridEffectKey: hybridEffect,
+      playerBgHybridOpacityKey: ?hybridOpacity?.clamp(0.1, 1.0),
+      playerBgFadeMsKey: ?fadeMs?.clamp(0, 1000),
+      if (playerBgFadeCurves.contains(fadeCurve))
+        playerBgFadeCurveKey: fadeCurve,
+      if (playerBgFluidRenderers.contains(fluidRenderer))
+        playerBgFluidRendererKey: fluidRenderer,
+      if (playerScrimPresets.contains(scrimPreset))
+        playerScrimPresetKey: scrimPreset,
+      if (playerCoverStyles.contains(coverStyle))
+        playerCoverStyleKey: coverStyle,
     },
   );
 

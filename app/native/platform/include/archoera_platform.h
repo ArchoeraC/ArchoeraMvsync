@@ -145,6 +145,12 @@ APL_API int32_t apl_window_set_events(int32_t on);
 #define APL_WINDOW_DECOR_CAPTION    1 /* 隐藏标题栏，保留可缩放边框；系统窗口按钮能保留则保留，否则由自绘 UI 接管 */
 #define APL_WINDOW_DECOR_BORDERLESS 2 /* 无边框，内容铺满（窗口按钮由自绘 UI 接管） */
 
+/* 窗口材质（ABI v13）：桌面端窗口背景材质。平台不支持时返回负值，Dart 侧
+ * 保持当前外观并仅记录日志（不打断运行）。 */
+#define APL_WINDOW_MATERIAL_NONE    0 /* 默认不透明背景 */
+#define APL_WINDOW_MATERIAL_MICA    1 /* Windows Mica / macOS vibrancy / Linux RGBA 透明 */
+#define APL_WINDOW_MATERIAL_ACRYLIC 2 /* Windows Acrylic / macOS HUD vibrancy / Linux RGBA 透明 */
+
 /* 缩放热区（与 Dart WindowResizeEdge 顺序一致）。 */
 #define APL_WINDOW_EDGE_TOP_LEFT     0
 #define APL_WINDOW_EDGE_TOP          1
@@ -167,6 +173,8 @@ APL_API int32_t apl_window_set_fullscreen(int32_t on);
 APL_API int32_t apl_window_set_always_on_top(int32_t on);
 APL_API int32_t apl_window_set_resizable(int32_t on);
 APL_API int32_t apl_window_set_decor(int32_t mode);  /* APL_WINDOW_DECOR_* */
+/* ABI v13：设置窗口材质（APL_WINDOW_MATERIAL_*）；不支持返回负值。 */
+APL_API int32_t apl_window_set_material(int32_t material);
 APL_API int32_t apl_window_get_position(int32_t* x, int32_t* y);
 /* 越界矫正（ABI v11 起的几何恢复依赖它）：目标矩形与任一显示器可用区相交即
  * 原样应用（多屏 / 负坐标布局不受影响）；完全落在所有显示器之外时，三端都会
@@ -190,8 +198,13 @@ APL_API int32_t apl_media_set_track(const AplTrackMeta *track); /* NULL = 清除
 APL_API int32_t apl_media_set_playback(int32_t state,   /* 0=stopped 1=playing 2=paused */
                                        int64_t position_ms,
                                        double speed, double volume,
-                                       int32_t loop,    /* 0=list 1=one */
+                                       int32_t loop,    /* APL_MEDIA_LOOP_* */
                                        int32_t shuffle);
+/* 循环模式（apl_media_set_playback 与 APL_EVENT_MEDIA_LOOP 共用；映射 MPRIS
+ * LoopStatus None / Track / Playlist）。 */
+#define APL_MEDIA_LOOP_OFF  0 /* None / 关闭循环 */
+#define APL_MEDIA_LOOP_ONE  1 /* Track / 单曲循环 */
+#define APL_MEDIA_LOOP_LIST 2 /* Playlist / 列表循环 */
 APL_API int32_t apl_media_set_window(int64_t window);   /* HWND/NSWindow*；非桌面忽略 */
 
 /* 单实例：1=首实例；0=已有实例（调用方应退出）；<0=错误。进程内幂等。 */
@@ -319,6 +332,12 @@ typedef enum {
      * 桥接只上报，不自行关窗；Dart 的托盘关闭策略决定隐藏到托盘还是退出。
      * u.window_close.reason：0=普通关闭（APL_WINDOW_CLOSE），1=应用退出（APL_WINDOW_QUIT）。 */
     APL_EVENT_WINDOW_CLOSE_REQUEST = 14, /* u.window_close.reason */
+    /* 系统媒体面板/外壳回写属性（MPRIS Properties.Set 等，ABI v12 起）：
+     * 外部外壳（如 dux-shell）调整随机/应用内音量/循环时回传 Dart，避免只改
+     * 原生属性缓存而不生效。 */
+    APL_EVENT_MEDIA_VOLUME  = 15, /* u.volume：0.0..1.0 */
+    APL_EVENT_MEDIA_SHUFFLE = 16, /* u.shuffle：1=开 0=关 */
+    APL_EVENT_MEDIA_LOOP    = 17, /* u.loop：APL_MEDIA_LOOP_* */
 } AplEventType;
 
 #define APL_WINDOW_CLOSE 0 /* 关闭窗口（Dart 可隐藏到托盘） */
@@ -349,6 +368,9 @@ typedef struct AplEvent {
         struct { int32_t id; } tray_command; /* TRAY_MENU_COMMAND：菜单项 id */
         int32_t session_end; /* SESSION_END：=1（关机/重启/注销；休眠不产生） */
         struct { int32_t reason; } window_close; /* WINDOW_CLOSE_REQUEST：APL_WINDOW_CLOSE/QUIT */
+        double volume;      /* MEDIA_VOLUME：0.0..1.0 */
+        int32_t shuffle;    /* MEDIA_SHUFFLE：1=开 0=关 */
+        int32_t loop;       /* MEDIA_LOOP：APL_MEDIA_LOOP_* */
     } u;
 } AplEvent;
 

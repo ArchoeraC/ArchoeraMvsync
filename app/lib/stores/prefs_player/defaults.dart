@@ -64,6 +64,29 @@ const playerBgFpsKey = 'player.bgFps';
 const playerBgFreezeOnPauseKey = 'player.bgFreezeOnPause';
 const playerBgBeatKey = 'player.bgBeat';
 
+/// 流沙背景（对齐上游 TitaniumRendererOptions）：取色算法 / 颗粒 / 闪粉 /
+/// 金属高光 / 金属化 / 锋线迁移时长 / 抖动。
+const playerBgTitaniumPaletteAlgorithmKey = 'player.bgTitaniumPaletteAlgorithm';
+const playerBgTitaniumGrainKey = 'player.bgTitaniumGrain';
+const playerBgTitaniumSparkleKey = 'player.bgTitaniumSparkle';
+const playerBgTitaniumSheenKey = 'player.bgTitaniumSheen';
+const playerBgTitaniumMetalnessKey = 'player.bgTitaniumMetalness';
+const playerBgTitaniumCrestShiftMsKey = 'player.bgTitaniumCrestShiftMs';
+const playerBgTitaniumDitheringKey = 'player.bgTitaniumDithering';
+
+/// 背景参数细化 / 混合背景 / 交叉淡入 / 遮罩预设 / 封面样式。
+const playerBgDimKey = 'player.bgDim';
+const playerBgBlurRadiusKey = 'player.bgBlurRadius';
+const playerBgSaturationKey = 'player.bgSaturation';
+const playerBgCoverToneContrastKey = 'player.bgCoverToneContrast';
+const playerBgHybridEffectKey = 'player.bgHybridEffect';
+const playerBgHybridOpacityKey = 'player.bgHybridOpacity';
+const playerBgFadeMsKey = 'player.bgFadeMs';
+const playerBgFadeCurveKey = 'player.bgFadeCurve';
+const playerBgFluidRendererKey = 'player.bgFluidRenderer';
+const playerScrimPresetKey = 'player.scrimPreset';
+const playerCoverStyleKey = 'player.coverStyle';
+
 /// 自适应画质（依帧时间自动调整水纹渲染分辨率；默认关）。
 const adaptiveRenderQualityKey = 'player.adaptiveRenderQuality';
 
@@ -158,13 +181,26 @@ const int defaultSpectrumBarWidth = 4;
 /// 频谱可视化样式（'bars' 经典条形 / 'wave' 双向波形 / 'waveUp' 单向波形；
 /// 默认 bars）。三种为独立渲染效果，复用同一 FFT 数据缓冲，资源开销等同。
 const String defaultSpectrumStyle = 'bars';
-const Set<String> spectrumStyles = {'bars', 'wave', 'waveUp'};
+const Set<String> spectrumStyles = {
+  'bars',
+  'wave',
+  'waveUp',
+  'mirrorBars',
+  'ring',
+};
 
 /// 封面切换动效样式（'scale' 缩放 / 'slide' 侧边滑动 / 'fade' 淡入淡出）。
-const Set<String> transitionStyles = {'scale', 'slide', 'fade'};
+const Set<String> transitionStyles = {
+  'scale',
+  'slide',
+  'fade',
+  'zoom',
+  'blur',
+};
 
 /// 播放页背景样式（'gradient' 渐变 / 'blur' 模糊封面 / 'solid' 纯色 /
-/// 'ripple' 水纹 / 'fluid' 流体；默认 'gradient'，保持原主题渐变观感）。
+/// 'ripple' 水纹 / 'fluid' 流体 / 'titanium' 流沙；默认 'gradient'，保持原
+/// 主题渐变观感）。
 const String defaultPlayerBgType = 'gradient';
 const Set<String> playerBgTypes = {
   'gradient',
@@ -173,6 +209,9 @@ const Set<String> playerBgTypes = {
   'ripple',
   'fluid',
   'coverTone',
+  'titanium',
+  'coverGradient',
+  'hybrid',
 };
 
 /// 水纹流动速度（1~6，默认 3）。
@@ -193,8 +232,74 @@ const int defaultPlayerBgFps = 30;
 const bool defaultPlayerBgFreezeOnPause = false;
 
 /// 低频节拍脉动（默认 false；对齐上游 player.playerBgBeat，开启后按 80~180Hz
-/// 低频脉冲调制流体旋转/缩放）。
+/// 低频脉冲调制流体旋转/缩放或流沙流速/亮度）。
 const bool defaultPlayerBgBeat = false;
+
+/// 流沙取色算法（'auto' 自动择优 / 'kmeans' / 'octtree'）。
+const String defaultPlayerBgTitaniumPaletteAlgorithm = 'auto';
+const Set<String> titaniumPaletteAlgorithms = {'auto', 'kmeans', 'octtree'};
+
+/// 流沙细颗粒（粉末质感）强度 0~1（对齐上游 TitaniumRendererOptions.grain）。
+const double defaultPlayerBgTitaniumGrain = 0.7;
+
+/// 流沙金属闪粉强度 0~1（对齐上游 sparkle）。
+const double defaultPlayerBgTitaniumSparkle = 0.75;
+
+/// 流沙金属高光强度 0~1（对齐上游 sheen）。
+const double defaultPlayerBgTitaniumSheen = 0.5;
+
+/// 流沙金属化程度 0~1（向画面亮度去饱和，对齐上游 metalness）。
+const double defaultPlayerBgTitaniumMetalness = 0.35;
+
+/// 流沙换封面锋线迁移时长（300~6000ms，默认 2000）。
+const int defaultPlayerBgTitaniumCrestShiftMs = 2000;
+
+/// 流沙抖动开关（默认开，消除颗粒色带）。
+const bool defaultPlayerBgTitaniumDithering = true;
+
+/// 背景压暗强度（0~0.9，默认 0.5）。
+const double defaultPlayerBgDim = 0.5;
+
+/// 模糊背景高斯半径（0~80，默认 45）。
+const double defaultPlayerBgBlurRadius = 45;
+
+/// 模糊背景饱和度（0~2，默认 1.2）。
+const double defaultPlayerBgSaturation = 1.2;
+
+/// coverTone 对比度（0~1，默认 0.25；越大亮暗端差异越明显）。
+const double defaultPlayerBgCoverToneContrast = 0.25;
+
+/// 混合背景叠加效果（'titanium' / 'fluid' / 'ripple'）。
+const String defaultPlayerBgHybridEffect = 'titanium';
+const Set<String> playerBgHybridEffects = {'titanium', 'fluid', 'ripple'};
+
+/// 混合背景叠加层不透明度（0.1~1，默认 0.65）。
+const double defaultPlayerBgHybridOpacity = 0.65;
+
+/// 背景样式切换交叉淡入时长（0~1000ms，默认 200）。
+const int defaultPlayerBgFadeMs = 200;
+
+/// 背景样式切换交叉淡入曲线（默认 ease）。
+const String defaultPlayerBgFadeCurve = 'ease';
+const Set<String> playerBgFadeCurves = {
+  'ease',
+  'linear',
+  'easeIn',
+  'easeOut',
+  'easeInOut',
+};
+
+/// 流体渲染器（'mesh' 网格渐变 / 'isolation' 隔离渐变）。
+const String defaultPlayerBgFluidRenderer = 'mesh';
+const Set<String> playerBgFluidRenderers = {'mesh', 'isolation'};
+
+/// 播放页遮罩预设（'auto' / 'none' / 'subtle' / 'strong'）。
+const String defaultPlayerScrimPreset = 'auto';
+const Set<String> playerScrimPresets = {'auto', 'none', 'subtle', 'strong'};
+
+/// 播放页封面样式（'normal' 普通 / 'vinyl' 黑胶 / 'cassette' 磁带）。
+const String defaultPlayerCoverStyle = 'normal';
+const Set<String> playerCoverStyles = {'normal', 'vinyl', 'cassette'};
 
 /// 自适应画质（默认关，保持旧行为）。开启后 [RenderQualityService] 依据
 /// `FrameTiming` 在 full/balanced/performance 档位间切换，作为播放页水纹

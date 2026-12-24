@@ -10,6 +10,7 @@
 /// - `solid`：深色纯色；
 /// - `ripple`：模糊封面 + 水纹折射（`RippleBackground` 叠加其上）；
 /// - `fluid`：流体背景（`FluidBackground`，对齐上游 AMLL `MeshGradientRenderer`）；
+/// - `titanium`：流沙背景（`TitaniumBackground`，对齐上游 AMLL `TitaniumRenderer`）；
 /// - `coverTone`：封面主色压暗/提亮的低对比对角渐变。
 ///
 /// 切换背景样式时通过 [CrossFadeSwitcher] 做 200ms 交叉淡化（对齐封面
@@ -37,6 +38,14 @@ import 'cover_tone_background.dart';
 import 'player_background_registry.dart';
 import 'player_background_style.dart';
 
+Curve _bgFadeCurve(String id) => switch (id) {
+  'linear' => Curves.linear,
+  'easeIn' => Curves.easeIn,
+  'easeOut' => Curves.easeOut,
+  'easeInOut' => Curves.easeInOut,
+  _ => Curves.ease,
+};
+
 /// 预览层淡出时长（重效果首帧就绪后）。
 const Duration kPlayerBackgroundPreviewFade = Duration(milliseconds: 250);
 
@@ -61,10 +70,14 @@ class PlayerBackground extends ConsumerStatefulWidget {
     this.playing = true,
     this.active = true,
     this.paused = false,
+    this.hasLyric = false,
   });
 
   final String? cover;
   final bool playing;
+
+  /// 当前是否有歌词（流沙背景据此收敛对比度/颗粒）。
+  final bool hasLyric;
 
   /// 重效果（水纹 / 流体）是否已允许挂载；轻量样式不受影响。
   final bool active;
@@ -173,7 +186,35 @@ class _PlayerBackgroundState extends ConsumerState<PlayerBackground> {
         fps: prefs.playerBgFps,
         freezeOnPause: prefs.playerBgFreezeOnPause,
         beat: prefs.playerBgBeat,
+        renderer: prefs.playerBgFluidRenderer,
+        paletteAlgorithm: prefs.playerBgTitaniumPaletteAlgorithm,
       ),
+      titanium: TitaniumBackgroundConfig(
+        animate: animate,
+        flowSpeed: prefs.playerBgFlowSpeed,
+        renderScale: (prefs.playerBgRenderScale * adaptiveScale).clamp(
+          0.25,
+          2.0,
+        ),
+        fps: prefs.playerBgFps,
+        freezeOnPause: prefs.playerBgFreezeOnPause,
+        beat: prefs.playerBgBeat,
+        grain: prefs.playerBgTitaniumGrain,
+        sparkle: prefs.playerBgTitaniumSparkle,
+        sheen: prefs.playerBgTitaniumSheen,
+        metalness: prefs.playerBgTitaniumMetalness,
+        crestShiftMs: prefs.playerBgTitaniumCrestShiftMs,
+        dithering: prefs.playerBgTitaniumDithering,
+        paletteAlgorithm: prefs.playerBgTitaniumPaletteAlgorithm,
+      ),
+      blurDim: prefs.playerBgDim,
+      blurRadius: prefs.playerBgBlurRadius,
+      blurSaturation: prefs.playerBgSaturation,
+      coverToneContrast: prefs.playerBgCoverToneContrast,
+      hybridEffect: prefs.playerBgHybridEffect,
+      hybridOpacity: prefs.playerBgHybridOpacity,
+      paletteAlgorithm: prefs.playerBgTitaniumPaletteAlgorithm,
+      hasLyric: widget.hasLyric,
     );
     final needsPreview = hasCover && style.needsPreview;
     final Widget child;
@@ -198,6 +239,9 @@ class _PlayerBackgroundState extends ConsumerState<PlayerBackground> {
                   child: BlurredCover(
                     cover: cover,
                     maxBakeSide: kPlayerBackgroundPreviewBakeSide,
+                    dim: prefs.playerBgDim,
+                    blurRadius: prefs.playerBgBlurRadius,
+                    saturation: prefs.playerBgSaturation,
                   ),
                 ),
               ),
@@ -208,6 +252,11 @@ class _PlayerBackgroundState extends ConsumerState<PlayerBackground> {
       // 轻量样式构建即最终态，不需要预览门控。
       child = style.build(context, ctx);
     }
-    return CrossFadeSwitcher(switchKey: style.id, child: child);
+    return CrossFadeSwitcher(
+      switchKey: style.id,
+      duration: Duration(milliseconds: prefs.playerBgFadeMs),
+      curve: _bgFadeCurve(prefs.playerBgFadeCurve),
+      child: child,
+    );
   }
 }

@@ -108,6 +108,44 @@ extension _LyricsBuildSections on _LyricsSectionState {
       title: l10n.settingsSectionLyricStyle,
       note: l10n.settingsLyricsNote,
       children: [
+        SettingTile(
+          icon: EtaIcons.abcOutline,
+          title: l10n.settingsLyricTypography,
+          subtitle: prefs.lyricTypography,
+          trailing: DropdownButton<String>(
+            value: prefs.lyricTypography,
+            isDense: true,
+            underline: const SizedBox.shrink(),
+            borderRadius: BorderRadius.circular(10),
+            style: TextStyle(
+              fontSize: 12.5,
+              fontWeight: FontWeight.w600,
+              color: scheme.onSurface,
+            ),
+            onChanged: (v) {
+              if (v == null) return;
+              ref.read(appPrefsProvider.notifier).setLyricTypography(v);
+            },
+            items: [
+              DropdownMenuItem(
+                value: 'default',
+                child: Text(l10n.settingsLyricTypographyDefault),
+              ),
+              DropdownMenuItem(
+                value: 'compact',
+                child: Text(l10n.settingsLyricTypographyCompact),
+              ),
+              DropdownMenuItem(
+                value: 'relaxed',
+                child: Text(l10n.settingsLyricTypographyRelaxed),
+              ),
+              DropdownMenuItem(
+                value: 'centered',
+                child: Text(l10n.settingsLyricTypographyCentered),
+              ),
+            ],
+          ),
+        ),
         SettingSliderTile(
           icon: EtaIcons.fontSize,
           title: l10n.settingsLyricFontSize,

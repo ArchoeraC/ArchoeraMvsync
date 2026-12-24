@@ -5,7 +5,7 @@
 part of '../player_cover.dart';
 
 /// 全屏播放器封面块（无状态；脉冲动画由页面持有，本组件只消费动画值）。
-class PlayerCoverBlock extends StatelessWidget {
+class PlayerCoverBlock extends ConsumerWidget {
   const PlayerCoverBlock({
     super.key,
     required this.size,
@@ -35,29 +35,31 @@ class PlayerCoverBlock extends StatelessWidget {
   final GlobalKey? coverBoundaryKey;
   final GlobalKey? infoBoundaryKey;
 
-  double _pulseDelta(double t) {
-    final peak = 0.002 + 0.022 * beatStrength;
-    if (t <= 0.5) return peak * (t / 0.5);
-    return peak * (1 - (t - 0.5) / 0.5);
-  }
-
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
-    Widget cover = AnimatedScale(
-      scale: playing ? 1.0 : 0.9,
-      duration: animDuration(context, const Duration(milliseconds: 500)),
-      curve: Curves.easeOutBack,
-      child: AnimatedBuilder(
-        animation: pulse,
-        builder: (context, child) =>
-            Transform.scale(scale: 1 + _pulseDelta(pulse.value), child: child),
-        child: _PlayerCoverCard(
-          size: size,
-          cover: current?.cover,
-          colorScheme: colorScheme,
-        ),
+    final coverStyle = ref.watch(
+      appPrefsProvider.select((p) => p.playerCoverStyle),
+    );
+    final style = playerCoverStyleFor(coverStyle);
+    final artwork = PlayerCoverArtwork(
+      size: size,
+      cover: current?.cover,
+      colorScheme: colorScheme,
+    );
+    // 封面样式经注册表解析（声明式，不在消费组件内维护 switch）：
+    // - normal：播放/暂停缩放与鼓点脉冲作用于整张封面；
+    // - vinyl / cassette：外壳固定、仅内部封面呈现，不随节奏放大。
+    Widget cover = style.build(
+      context,
+      PlayerCoverStyleContext(
+        size: size,
+        playing: playing,
+        pulse: pulse,
+        beatStrength: beatStrength,
+        artwork: artwork,
+        animDuration: (d) => animDuration(context, d),
       ),
     );
     Widget meta = _PlayerCoverMeta(
@@ -91,8 +93,9 @@ class PlayerCoverBlock extends StatelessWidget {
   }
 }
 
-class _PlayerCoverCard extends StatelessWidget {
-  const _PlayerCoverCard({
+class PlayerCoverArtwork extends StatelessWidget {
+  const PlayerCoverArtwork({
+    super.key,
     required this.size,
     required this.cover,
     required this.colorScheme,
@@ -173,3 +176,5 @@ class _PlayerCoverMeta extends StatelessWidget {
     );
   }
 }
+
+

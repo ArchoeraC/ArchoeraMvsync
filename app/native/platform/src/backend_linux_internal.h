@@ -62,8 +62,33 @@ inline constexpr const char* kIntrospectXml =
     "<method name=\"Stop\"/><method name=\"Next\"/><method name=\"Previous\"/>"
     "<method name=\"Seek\"><arg direction=\"in\" type=\"x\"/></method>"
     "<method name=\"SetPosition\"><arg direction=\"in\" type=\"o\"/><arg direction=\"in\" type=\"x\"/></method>"
+    "<method name=\"OpenUri\"><arg direction=\"in\" type=\"s\"/></method>"
+    "<signal name=\"Seeked\"><arg name=\"Position\" type=\"x\"/></signal>"
+    "<property name=\"PlaybackStatus\" type=\"s\" access=\"read\"/>"
+    "<property name=\"LoopStatus\" type=\"s\" access=\"readwrite\"/>"
+    "<property name=\"Rate\" type=\"d\" access=\"readwrite\"/>"
+    "<property name=\"Shuffle\" type=\"b\" access=\"readwrite\"/>"
+    "<property name=\"Metadata\" type=\"a{sv}\" access=\"read\"/>"
+    "<property name=\"Volume\" type=\"d\" access=\"readwrite\"/>"
+    "<property name=\"Position\" type=\"x\" access=\"read\"/>"
+    "<property name=\"MinimumRate\" type=\"d\" access=\"read\"/>"
+    "<property name=\"MaximumRate\" type=\"d\" access=\"read\"/>"
+    "<property name=\"CanGoNext\" type=\"b\" access=\"read\"/>"
+    "<property name=\"CanGoPrevious\" type=\"b\" access=\"read\"/>"
+    "<property name=\"CanPlay\" type=\"b\" access=\"read\"/>"
+    "<property name=\"CanPause\" type=\"b\" access=\"read\"/>"
+    "<property name=\"CanSeek\" type=\"b\" access=\"read\"/>"
+    "<property name=\"CanControl\" type=\"b\" access=\"read\"/>"
     "</interface><interface name=\"org.mpris.MediaPlayer2\">"
-    "<method name=\"Raise\"/><method name=\"Quit\"/></interface></node>";
+    "<method name=\"Raise\"/><method name=\"Quit\"/>"
+    "<property name=\"CanQuit\" type=\"b\" access=\"read\"/>"
+    "<property name=\"CanRaise\" type=\"b\" access=\"read\"/>"
+    "<property name=\"HasTrackList\" type=\"b\" access=\"read\"/>"
+    "<property name=\"Identity\" type=\"s\" access=\"read\"/>"
+    "<property name=\"DesktopEntry\" type=\"s\" access=\"read\"/>"
+    "<property name=\"SupportedUriSchemes\" type=\"as\" access=\"read\"/>"
+    "<property name=\"SupportedMimeTypes\" type=\"as\" access=\"read\"/>"
+    "</interface></node>";
 
 // ── 全局状态 ──────────────────────────────────────────────────────
 extern std::mutex g_mtx;
@@ -78,7 +103,7 @@ extern std::string g_ss_service;
 extern std::string g_ss_path;
 
 extern int g_state;  // 0=stopped 1=playing 2=paused
-extern int g_loop;   // 0=Playlist 1=Track
+extern int g_loop;   // 0=off(None) 1=one(Track) 2=list(Playlist)
 extern bool g_shuffle;
 extern double g_volume;
 extern int64_t g_position_ms;
@@ -181,6 +206,7 @@ int32_t windowSetFullscreenImpl(int32_t on);
 int32_t windowSetAlwaysOnTopImpl(int32_t on);
 int32_t windowSetResizableImpl(int32_t on);
 int32_t windowSetDecorImpl(int32_t mode);
+int32_t windowSetMaterialImpl(int32_t material);
 int32_t windowGetPositionImpl(int32_t* x, int32_t* y);
 int32_t windowGetSizeImpl(int32_t* w, int32_t* h);
 int32_t windowSetPositionImpl(int32_t x, int32_t y);

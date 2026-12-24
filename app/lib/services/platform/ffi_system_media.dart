@@ -21,6 +21,15 @@ class FfiSystemMedia implements SystemMedia {
         _cmdCtrl.add(MediaSeekToEvent(e.absMs));
       }
     });
+    _volumeSub = _b.mediaVolumeEvents.listen(
+      (e) => _cmdCtrl.add(MediaVolumeEvent(e.volume)),
+    );
+    _shuffleSub = _b.mediaShuffleEvents.listen(
+      (e) => _cmdCtrl.add(MediaShuffleEvent(e.enabled)),
+    );
+    _loopSub = _b.mediaLoopEvents.listen(
+      (e) => _cmdCtrl.add(MediaRepeatModeEvent(_repeatModeFromNative(e.loop))),
+    );
     _backendSub = _b.backendEvents.listen((e) {
       if (e.lost) {
         _failures.add(
@@ -39,6 +48,9 @@ class FfiSystemMedia implements SystemMedia {
 
   late final StreamSubscription<MediaCommandEvent> _cmdSub;
   late final StreamSubscription<AplSeekEvent> _seekSub;
+  late final StreamSubscription<AplMediaVolumeEvent> _volumeSub;
+  late final StreamSubscription<AplMediaShuffleEvent> _shuffleSub;
+  late final StreamSubscription<AplMediaLoopEvent> _loopSub;
   late final StreamSubscription<AplBackendEvent> _backendSub;
 
   final _cmdCtrl = StreamController<MediaEvent>.broadcast();
@@ -66,11 +78,11 @@ class FfiSystemMedia implements SystemMedia {
     int positionMs = 0,
     double speed = 1.0,
     double? volume,
-    bool? loopOne,
+    MediaRepeatMode? repeatMode,
     bool? shuffle,
   }) async {
     if (volume != null) _volume = volume;
-    if (loopOne != null) _loop = loopOne ? 1 : 0;
+    if (repeatMode != null) _loop = _repeatModeToNative(repeatMode);
     if (shuffle != null) _shuffle = shuffle ? 1 : 0;
     return _b.setPlayback(
           state.index,
@@ -85,8 +97,20 @@ class FfiSystemMedia implements SystemMedia {
 
   /// MPRIS 属性缓存（随下一次 setPlaybackState 一并推送）。
   double _volume = 1.0;
-  int _loop = 0;
+  int _loop = aplMediaLoopOff;
   int _shuffle = 0;
+
+  static int _repeatModeToNative(MediaRepeatMode mode) => switch (mode) {
+    MediaRepeatMode.off => aplMediaLoopOff,
+    MediaRepeatMode.one => aplMediaLoopOne,
+    MediaRepeatMode.list => aplMediaLoopList,
+  };
+
+  static MediaRepeatMode _repeatModeFromNative(int loop) => switch (loop) {
+    aplMediaLoopOne => MediaRepeatMode.one,
+    aplMediaLoopList => MediaRepeatMode.list,
+    _ => MediaRepeatMode.off,
+  };
 
   /// 关联顶层窗口句柄（Windows SMTC 必需；Linux/macOS 忽略）。
   Future<bool> setWindow(int window) async => _b.setWindow(window) == aplOk;
@@ -102,6 +126,9 @@ class FfiSystemMedia implements SystemMedia {
     await clearNowPlaying();
     await _cmdSub.cancel();
     await _seekSub.cancel();
+    await _volumeSub.cancel();
+    await _shuffleSub.cancel();
+    await _loopSub.cancel();
     await _backendSub.cancel();
     await _cmdCtrl.close();
     await _failures.close();

@@ -13,11 +13,14 @@ library;
 
 import 'player_background_style.dart';
 import 'styles/blur_background_style.dart';
+import 'styles/cover_gradient_background_style.dart';
 import 'styles/cover_tone_background_style.dart';
+import 'styles/hybrid_background_style.dart';
 import 'styles/fluid_background_style.dart';
 import 'styles/gradient_background_style.dart';
 import 'styles/ripple_background_style.dart';
 import 'styles/solid_background_style.dart';
+import 'styles/titanium_background_style.dart';
 
 /// 内建背景样式（顺序仅用于注册表遍历）。
 const List<PlayerBackgroundStyle> playerBackgrounds = <PlayerBackgroundStyle>[
@@ -27,6 +30,9 @@ const List<PlayerBackgroundStyle> playerBackgrounds = <PlayerBackgroundStyle>[
   RippleBackgroundStyle(),
   FluidBackgroundStyle(),
   CoverToneBackgroundStyle(),
+  TitaniumBackgroundStyle(),
+  CoverGradientBackgroundStyle(),
+  HybridBackgroundStyle(),
 ];
 
 final Map<String, PlayerBackgroundStyle> _backgroundsById =

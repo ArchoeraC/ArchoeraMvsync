@@ -88,6 +88,10 @@ class ArchoeraMvsyncApp extends ConsumerWidget {
               : (systemDark ? ThemeMode.dark : ThemeMode.light))
         : themeMode;
     final fontFamily = prefs.fontFamily;
+    final oledBlack = prefs.oledBlack;
+    final highContrast = prefs.highContrast;
+    final uiDensity = prefs.uiDensity;
+    final radiusScale = prefs.uiRadiusScale;
     // 性能模式：全局关闭动效（隐式 Animated* 系列自动 0 时长）+ 频谱关闭。
     final performanceMode = prefs.performanceMode;
     // 缓存上限动态应用（设置变更实时生效，幂等）：
@@ -126,6 +130,10 @@ class ArchoeraMvsyncApp extends ConsumerWidget {
                 solid: themeSource.solid,
                 imageBackground: imageStyle,
                 performanceMode: performanceMode,
+                oledBlack: oledBlack,
+                highContrast: highContrast,
+                uiDensity: uiDensity,
+                radiusScale: radiusScale,
               ),
               darkTheme: buildAppTheme(
                 AppPalette.dark,
@@ -136,6 +144,10 @@ class ArchoeraMvsyncApp extends ConsumerWidget {
                 solid: themeSource.solid,
                 imageBackground: imageStyle,
                 performanceMode: performanceMode,
+                oledBlack: oledBlack,
+                highContrast: highContrast,
+                uiDensity: uiDensity,
+                radiusScale: radiusScale,
               ),
               themeMode: effectiveThemeMode,
               routerConfig: appRouter,

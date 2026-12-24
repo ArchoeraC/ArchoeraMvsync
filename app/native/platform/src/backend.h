@@ -43,6 +43,7 @@ int32_t windowSetFullscreen(int32_t on);
 int32_t windowSetAlwaysOnTop(int32_t on);
 int32_t windowSetResizable(int32_t on);
 int32_t windowSetDecor(int32_t mode);
+int32_t windowSetMaterial(int32_t material);
 int32_t windowGetPosition(int32_t* x, int32_t* y);
 int32_t windowSetPosition(int32_t x, int32_t y);
 int32_t windowGetSize(int32_t* w, int32_t* h);

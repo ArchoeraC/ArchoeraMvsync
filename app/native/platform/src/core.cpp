@@ -98,6 +98,27 @@ AplEvent makeSeek(int64_t rel_ms, int64_t abs_ms) {
     return e;
 }
 
+AplEvent makeMediaVolume(double volume) {
+    AplEvent e{};
+    e.type = APL_EVENT_MEDIA_VOLUME;
+    e.u.volume = volume;
+    return e;
+}
+
+AplEvent makeMediaShuffle(bool shuffle) {
+    AplEvent e{};
+    e.type = APL_EVENT_MEDIA_SHUFFLE;
+    e.u.shuffle = shuffle ? 1 : 0;
+    return e;
+}
+
+AplEvent makeMediaLoop(int32_t loop) {
+    AplEvent e{};
+    e.type = APL_EVENT_MEDIA_LOOP;
+    e.u.loop = loop;
+    return e;
+}
+
 AplEvent makeScreenState(bool active) {
     AplEvent e{};
     e.type = APL_EVENT_SCREEN_STATE;

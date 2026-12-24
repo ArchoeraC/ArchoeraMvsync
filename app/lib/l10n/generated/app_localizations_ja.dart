@@ -2451,6 +2451,51 @@ class AppLocalizationsJa extends AppLocalizations {
   String get settingsPlayerBgBeatOff => 'ビートで脈動しない';
 
   @override
+  String get settingsPlayerBgTitanium => 'チタンサンド';
+
+  @override
+  String get settingsPlayerBgTitaniumPaletteAlgorithm => '配色アルゴリズム';
+
+  @override
+  String get settingsPlayerBgTitaniumPaletteAlgorithmDesc =>
+      'ジャケットから四隅のテーマカラーを抽出するアルゴリズム';
+
+  @override
+  String get settingsPlayerBgTitaniumPaletteAuto => '自動選択';
+
+  @override
+  String get settingsPlayerBgTitaniumPaletteKMeans => 'K-Means';
+
+  @override
+  String get settingsPlayerBgTitaniumPaletteOctTree => '八分木';
+
+  @override
+  String get settingsPlayerBgTitaniumGrain => '粒状感';
+
+  @override
+  String get settingsPlayerBgTitaniumSparkle => 'スパークル';
+
+  @override
+  String get settingsPlayerBgTitaniumSheen => '金属光沢';
+
+  @override
+  String get settingsPlayerBgTitaniumMetalness => 'メタリック感';
+
+  @override
+  String get settingsPlayerBgTitaniumCrestShiftMs => '稜線移動時間';
+
+  @override
+  String settingsPlayerBgTitaniumCrestShiftMsDesc({required Object ms}) {
+    return 'ジャケット変更時の稜線移動 $ms ms';
+  }
+
+  @override
+  String get settingsPlayerBgTitaniumDithering => 'ディザリング';
+
+  @override
+  String get settingsPlayerBgTitaniumDitheringDesc => '微細なノイズを加えて粒の縞を抑える';
+
+  @override
   String get settingsAdaptiveRenderQuality => '適応レンダリング品質';
 
   @override
@@ -6641,4 +6686,227 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get settingsReverbPresetArena => 'アリーナ';
+
+  @override
+  String get settingsPlayerBgCoverGradient => 'Multi-color Gradient';
+
+  @override
+  String get settingsPlayerBgHybrid => 'Hybrid';
+
+  @override
+  String get settingsPlayerBgDim => 'Dim Strength';
+
+  @override
+  String get settingsPlayerBgBlurRadius => 'Blur Radius';
+
+  @override
+  String get settingsPlayerBgSaturation => 'Saturation';
+
+  @override
+  String get settingsPlayerBgCoverToneContrast => 'Contrast';
+
+  @override
+  String get settingsPlayerBgHybridEffect => 'Overlay Effect';
+
+  @override
+  String get settingsPlayerBgHybridOpacity => 'Overlay Opacity';
+
+  @override
+  String get settingsPlayerBgFadeMs => 'Background Switch Duration';
+
+  @override
+  String get settingsPlayerBgFadeCurve => 'Background Switch Curve';
+
+  @override
+  String get settingsPlayerBgFadeCurveEase => 'Ease';
+
+  @override
+  String get settingsPlayerBgFadeCurveLinear => 'Linear';
+
+  @override
+  String get settingsPlayerBgFadeCurveEaseIn => 'Ease In';
+
+  @override
+  String get settingsPlayerBgFadeCurveEaseOut => 'Ease Out';
+
+  @override
+  String get settingsPlayerBgFadeCurveEaseInOut => 'Ease In Out';
+
+  @override
+  String get settingsPlayerBgFluidRenderer => 'Fluid Renderer';
+
+  @override
+  String get settingsPlayerBgFluidRendererMesh => 'Mesh Gradient';
+
+  @override
+  String get settingsPlayerBgFluidRendererIsolation => 'Isolation Gradient';
+
+  @override
+  String get settingsPlayerBgHybridEffectTitanium => 'Titanium Sand';
+
+  @override
+  String get settingsPlayerBgHybridEffectFluid => 'Fluid';
+
+  @override
+  String get settingsPlayerBgHybridEffectRipple => 'Ripple';
+
+  @override
+  String get settingsPlayerBgCoverStyle => 'Cover Style';
+
+  @override
+  String get settingsPlayerBgCoverStyleNormal => 'Normal';
+
+  @override
+  String get settingsPlayerBgCoverStyleVinyl => 'Vinyl Record';
+
+  @override
+  String get settingsPlayerBgCoverStyleCassette => 'Cassette';
+
+  @override
+  String get settingsPlayerScrimPreset => 'Player Scrim';
+
+  @override
+  String get settingsPlayerScrimPresetAuto => 'Auto';
+
+  @override
+  String get settingsPlayerScrimPresetNone => 'None';
+
+  @override
+  String get settingsPlayerScrimPresetSubtle => 'Subtle';
+
+  @override
+  String get settingsPlayerScrimPresetStrong => 'Strong';
+
+  @override
+  String get settingsLyricTypography => 'Lyrics Typography';
+
+  @override
+  String get settingsLyricTypographyDefault => 'Default';
+
+  @override
+  String get settingsLyricTypographyCompact => 'Compact';
+
+  @override
+  String get settingsLyricTypographyRelaxed => 'Relaxed';
+
+  @override
+  String get settingsLyricTypographyCentered => 'Centered';
+
+  @override
+  String get settingsSpectrumStyleMirrorBars => 'Mirror Bars';
+
+  @override
+  String get settingsSpectrumStyleRing => 'Ring';
+
+  @override
+  String get settingsTransitionStyleZoom => 'Zoom';
+
+  @override
+  String get settingsTransitionStyleBlur => 'Blur Dissolve';
+
+  @override
+  String get settingsOledBlack => 'OLED Pure Black';
+
+  @override
+  String get settingsOledBlackDesc =>
+      'Use pure black surfaces in dark mode for OLED displays';
+
+  @override
+  String get settingsHighContrast => 'High Contrast';
+
+  @override
+  String get settingsHighContrastDesc =>
+      'Increase outline and secondary text contrast';
+
+  @override
+  String get settingsWindowMaterial => 'Window Material';
+
+  @override
+  String get settingsWindowMaterialDesc =>
+      'Desktop window background material (Windows Mica/Acrylic, macOS vibrancy, Linux transparency)';
+
+  @override
+  String get settingsWindowMaterialNone => 'None';
+
+  @override
+  String get settingsWindowMaterialMica => 'Mica';
+
+  @override
+  String get settingsWindowMaterialAcrylic => 'Acrylic';
+
+  @override
+  String get settingsWindowMaterialNote =>
+      'Preference is saved; native window material will be enabled per platform progressively.';
+
+  @override
+  String get settingsUiDensity => 'UI Density';
+
+  @override
+  String get settingsUiDensityComfortable => 'Comfortable';
+
+  @override
+  String get settingsUiDensityCompact => 'Compact';
+
+  @override
+  String get settingsUiDensityDesc => 'Controls spacing and hit targets';
+
+  @override
+  String get settingsUiRadiusScale => 'Corner Radius Scale';
+
+  @override
+  String settingsUiRadiusScaleDesc({required Object scale}) {
+    return 'Global corner radius scale $scale×';
+  }
+
+  @override
+  String get settingsAppearancePreset => 'Appearance Presets / Theme Packs';
+
+  @override
+  String get settingsAppearancePresetDesc =>
+      'Apply background, cover style, lyrics typography and spectrum in one click';
+
+  @override
+  String get settingsAppearancePresetApply => 'Choose preset…';
+
+  @override
+  String get settingsAppearancePresetSave => 'Save Current';
+
+  @override
+  String get settingsAppearancePresetDelete => 'Delete';
+
+  @override
+  String get settingsAppearancePresetExport => 'Copy JSON';
+
+  @override
+  String get settingsAppearancePresetImport => 'Import JSON';
+
+  @override
+  String get settingsAppearancePresetDefault => 'Default';
+
+  @override
+  String get settingsAppearancePresetMinimal => 'Minimal OLED';
+
+  @override
+  String get settingsAppearancePresetImmersive => 'Immersive Titanium';
+
+  @override
+  String get settingsAppearancePresetVinyl => 'Retro Vinyl';
+
+  @override
+  String get settingsAppearancePresetHighContrast => 'High Contrast';
+
+  @override
+  String settingsAppearancePresetSaved({required Object name}) {
+    return 'Saved preset: $name';
+  }
+
+  @override
+  String get settingsAppearancePresetExported => 'Appearance JSON copied';
+
+  @override
+  String get settingsAppearancePresetImportFailed =>
+      'Import failed: clipboard is not valid preset JSON';
+
+  @override
+  String get settingsAppearancePresetDeleted => 'Preset deleted';
 }
