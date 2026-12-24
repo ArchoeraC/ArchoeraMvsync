@@ -59,6 +59,13 @@ class SystemWindowState {
 enum WindowCloseReason { close, quit }
 
 /// 装饰模式（对齐 `APL_WINDOW_DECOR_*`）。
+/// 窗口背景材质（ABI v13；与 `APL_WINDOW_MATERIAL_*` 一致）。
+enum WindowMaterial {
+  none,
+  mica,
+  acrylic,
+}
+
 enum WindowDecorMode {
   /// 系统原生标题栏 + 边框。
   system,
@@ -159,6 +166,9 @@ abstract interface class SystemWindow {
 
   bool setDecor(WindowDecorMode mode);
 
+  /// 设置窗口材质（Mica / Acrylic / vibrancy）；不支持时返回 false。
+  bool setMaterial(WindowMaterial material);
+
   /// 当前窗口位置（逻辑像素；桥接不可用/查询失败返回 null）。
   ({int x, int y})? get position;
 
@@ -244,6 +254,9 @@ class NoopSystemWindow implements SystemWindow {
 
   @override
   bool setDecor(WindowDecorMode mode) => false;
+
+  @override
+  bool setMaterial(WindowMaterial material) => false;
 
   @override
   ({int x, int y})? get position => null;

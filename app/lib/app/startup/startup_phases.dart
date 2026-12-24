@@ -29,6 +29,7 @@ import '../../services/mcp/mcp_key_store.dart';
 import '../../services/platform/linux_backend.dart';
 import '../../services/platform/platform_capabilities.dart';
 import '../../services/platform/window_decor.dart';
+import '../../services/platform/window_material.dart';
 import '../../services/platform/window_resize.dart';
 import '../../services/power/frame_governor.dart';
 import '../../services/scanner/sqlite_preload.dart';
@@ -203,6 +204,7 @@ void applyStartupWindow(PlatformCapabilities platformCaps, AppPrefs prefs) {
   // TrayIntegration 订阅桥接关闭请求接管（后台常驻语义不变）。尽早调用以减少原生
   // 装饰闪现；失败时降级为当前原生外观，绝不阻断启动。
   applyWindowDecor(prefs.windowDecor);
+  applyWindowMaterial(prefs.windowMaterial);
   // 最小尺寸 + 上次窗口几何（ABI v11 `get_size` / `get_position`）：桥接不可用
   // 时静默跳过；最大化 / 全屏退出不写几何，避免下次启动先恢复成全屏尺寸。
   final startupWindow = platformCaps.window;

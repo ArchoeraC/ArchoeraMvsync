@@ -12,15 +12,19 @@
 library;
 
 import 'cover_transition.dart';
+import 'transitions/blur_cover_transition.dart';
 import 'transitions/fade_cover_transition.dart';
 import 'transitions/scale_cover_transition.dart';
 import 'transitions/slide_cover_transition.dart';
+import 'transitions/zoom_cover_transition.dart';
 
 /// 内建封面动效（顺序仅用于注册表遍历）。
 const List<CoverTransition> coverTransitions = <CoverTransition>[
   ScaleCoverTransition(),
   SlideCoverTransition(),
   FadeCoverTransition(),
+  ZoomCoverTransition(),
+  BlurCoverTransition(),
 ];
 
 final Map<String, CoverTransition> _transitionsById = <String, CoverTransition>{

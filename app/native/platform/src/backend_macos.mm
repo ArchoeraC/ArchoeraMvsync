@@ -1019,6 +1019,49 @@ int32_t windowSetDecor(int32_t mode) {
     return OK;
 }
 
+int32_t windowSetMaterial(int32_t material) {
+    if (material < APL_WINDOW_MATERIAL_NONE ||
+        material > APL_WINDOW_MATERIAL_ACRYLIC) {
+        return ERR_STATE;
+    }
+    if (mainWindow() == nil) return ERR_BACKEND;
+    const int32_t m = material;
+    dispatch_async(dispatch_get_main_queue(), ^{
+      NSWindow* win = mainWindow();
+      if (win == nil) return;
+      NSView* content = win.contentView;
+      if (content == nil) return;
+      const NSInteger kMaterialTag = 0x4152434D;
+      NSView* existing = [content viewWithTag:kMaterialTag];
+      if (m == APL_WINDOW_MATERIAL_NONE) {
+          if (existing != nil) [existing removeFromSuperview];
+          win.opaque = YES;
+          win.backgroundColor = [NSColor windowBackgroundColor];
+          return;
+      }
+      NSVisualEffectView* fx = nil;
+      if ([existing isKindOfClass:[NSVisualEffectView class]]) {
+          fx = (NSVisualEffectView*)existing;
+      } else {
+          if (existing != nil) [existing removeFromSuperview];
+          fx = [[NSVisualEffectView alloc] initWithFrame:content.bounds];
+          fx.tag = kMaterialTag;
+          fx.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
+          fx.blendingMode = NSVisualEffectBlendingModeBehindWindow;
+          fx.state = NSVisualEffectStateActive;
+          [content addSubview:fx positioned:NSWindowBelow relativeTo:nil];
+      }
+      if (m == APL_WINDOW_MATERIAL_MICA) {
+          fx.material = NSVisualEffectMaterialUnderWindowBackground;
+      } else {
+          fx.material = NSVisualEffectMaterialHUDWindow;
+      }
+      win.opaque = NO;
+      win.backgroundColor = [NSColor clearColor];
+    });
+    return OK;
+}
+
 int32_t windowGetPosition(int32_t* x, int32_t* y) {
     if (x == nullptr || y == nullptr) return ERR_STATE;
     NSWindow* win = mainWindow();

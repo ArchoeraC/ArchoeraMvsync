@@ -38,6 +38,14 @@ import 'cover_tone_background.dart';
 import 'player_background_registry.dart';
 import 'player_background_style.dart';
 
+Curve _bgFadeCurve(String id) => switch (id) {
+  'linear' => Curves.linear,
+  'easeIn' => Curves.easeIn,
+  'easeOut' => Curves.easeOut,
+  'easeInOut' => Curves.easeInOut,
+  _ => Curves.ease,
+};
+
 /// 预览层淡出时长（重效果首帧就绪后）。
 const Duration kPlayerBackgroundPreviewFade = Duration(milliseconds: 250);
 
@@ -178,6 +186,8 @@ class _PlayerBackgroundState extends ConsumerState<PlayerBackground> {
         fps: prefs.playerBgFps,
         freezeOnPause: prefs.playerBgFreezeOnPause,
         beat: prefs.playerBgBeat,
+        renderer: prefs.playerBgFluidRenderer,
+        paletteAlgorithm: prefs.playerBgTitaniumPaletteAlgorithm,
       ),
       titanium: TitaniumBackgroundConfig(
         animate: animate,
@@ -197,6 +207,13 @@ class _PlayerBackgroundState extends ConsumerState<PlayerBackground> {
         dithering: prefs.playerBgTitaniumDithering,
         paletteAlgorithm: prefs.playerBgTitaniumPaletteAlgorithm,
       ),
+      blurDim: prefs.playerBgDim,
+      blurRadius: prefs.playerBgBlurRadius,
+      blurSaturation: prefs.playerBgSaturation,
+      coverToneContrast: prefs.playerBgCoverToneContrast,
+      hybridEffect: prefs.playerBgHybridEffect,
+      hybridOpacity: prefs.playerBgHybridOpacity,
+      paletteAlgorithm: prefs.playerBgTitaniumPaletteAlgorithm,
       hasLyric: widget.hasLyric,
     );
     final needsPreview = hasCover && style.needsPreview;
@@ -222,6 +239,9 @@ class _PlayerBackgroundState extends ConsumerState<PlayerBackground> {
                   child: BlurredCover(
                     cover: cover,
                     maxBakeSide: kPlayerBackgroundPreviewBakeSide,
+                    dim: prefs.playerBgDim,
+                    blurRadius: prefs.playerBgBlurRadius,
+                    saturation: prefs.playerBgSaturation,
                   ),
                 ),
               ),
@@ -232,6 +252,11 @@ class _PlayerBackgroundState extends ConsumerState<PlayerBackground> {
       // 轻量样式构建即最终态，不需要预览门控。
       child = style.build(context, ctx);
     }
-    return CrossFadeSwitcher(switchKey: style.id, child: child);
+    return CrossFadeSwitcher(
+      switchKey: style.id,
+      duration: Duration(milliseconds: prefs.playerBgFadeMs),
+      curve: _bgFadeCurve(prefs.playerBgFadeCurve),
+      child: child,
+    );
   }
 }

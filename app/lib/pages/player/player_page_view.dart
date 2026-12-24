@@ -163,6 +163,7 @@ extension _PlayerPageView on _PlayerPageState {
               children: [
                 Positioned.fill(child: ColoredBox(color: playerBg)),
                 _buildBackground(data),
+                const Positioned.fill(child: PlayerScrimOverlay()),
                 _buildLayoutLayer(context, data),
               ],
             ),

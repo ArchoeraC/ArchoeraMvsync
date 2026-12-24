@@ -61,6 +61,12 @@ mixin _AppPrefsLyricsActions on Notifier<AppPrefs> {
     state.save();
   }
 
+  /// 设置歌词排版主题。
+  void setLyricTypography(String value) {
+    state = state.copyWithLyricTypography(value);
+    state.save();
+  }
+
   /// 设置歌词自适应字号（默认开；字号随窗口高度缩放）。
   void setLyricAdaptiveFontSize(bool value) {
     state = state.copyWithAdaptiveFontSize(value);

@@ -36,6 +36,8 @@ class FluidBackgroundConfig {
     required this.fps,
     required this.freezeOnPause,
     required this.beat,
+    required this.renderer,
+    required this.paletteAlgorithm,
   });
 
   final bool animate;
@@ -44,6 +46,8 @@ class FluidBackgroundConfig {
   final int fps;
   final bool freezeOnPause;
   final bool beat;
+  final String renderer;
+  final String paletteAlgorithm;
 }
 
 /// 流沙背景参数快照。
@@ -90,6 +94,13 @@ class PlayerBackgroundContext {
     required this.ripple,
     required this.fluid,
     required this.titanium,
+    required this.blurDim,
+    required this.blurRadius,
+    required this.blurSaturation,
+    required this.coverToneContrast,
+    required this.hybridEffect,
+    required this.hybridOpacity,
+    required this.paletteAlgorithm,
     this.onReady,
   });
 
@@ -111,6 +122,13 @@ class PlayerBackgroundContext {
   final RippleBackgroundConfig ripple;
   final FluidBackgroundConfig fluid;
   final TitaniumBackgroundConfig titanium;
+  final double blurDim;
+  final double blurRadius;
+  final double blurSaturation;
+  final double coverToneContrast;
+  final String hybridEffect;
+  final double hybridOpacity;
+  final String paletteAlgorithm;
 
   /// 重效果首帧可绘制时回调（供 [PlayerBackgroundStyle.needsPreview] 的样式
   /// 通知预览层淡出）；轻量样式可忽略。

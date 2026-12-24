@@ -14,7 +14,7 @@
 
 part of '../settings_dialog.dart';
 
-/// 由设置源码生成的搜索索引（310 条）。
+/// 由设置源码生成的搜索索引（328 条）。
 List<_SearchEntry> _generatedSettingsSearchIndex(AppLocalizations l10n) => [
   // 设置行与小节标题（按分类顺序）。
   _SearchEntry(
@@ -27,6 +27,18 @@ List<_SearchEntry> _generatedSettingsSearchIndex(AppLocalizations l10n) => [
     SettingsCategory.appearance,
     l10n.settingsThemeMode,
     l10n.settingsThemeModeDesc,
+    SettingsCategory.appearance.icon,
+  ),
+  _SearchEntry(
+    SettingsCategory.appearance,
+    l10n.settingsOledBlack,
+    l10n.settingsOledBlackDesc,
+    SettingsCategory.appearance.icon,
+  ),
+  _SearchEntry(
+    SettingsCategory.appearance,
+    l10n.settingsHighContrast,
+    l10n.settingsHighContrastDesc,
     SettingsCategory.appearance.icon,
   ),
   _SearchEntry(
@@ -103,6 +115,12 @@ List<_SearchEntry> _generatedSettingsSearchIndex(AppLocalizations l10n) => [
   ),
   _SearchEntry(
     SettingsCategory.appearance,
+    l10n.settingsWindowMaterial,
+    l10n.settingsWindowMaterialNote,
+    SettingsCategory.appearance.icon,
+  ),
+  _SearchEntry(
+    SettingsCategory.appearance,
     l10n.settingsSectionLayout,
     '',
     SettingsCategory.appearance.icon,
@@ -135,6 +153,24 @@ List<_SearchEntry> _generatedSettingsSearchIndex(AppLocalizations l10n) => [
     SettingsCategory.appearance,
     l10n.settingsRouteTransition,
     l10n.settingsRouteTransitionDesc,
+    SettingsCategory.appearance.icon,
+  ),
+  _SearchEntry(
+    SettingsCategory.appearance,
+    l10n.settingsUiDensity,
+    l10n.settingsUiDensityDesc,
+    SettingsCategory.appearance.icon,
+  ),
+  _SearchEntry(
+    SettingsCategory.appearance,
+    l10n.settingsUiRadiusScale,
+    '',
+    SettingsCategory.appearance.icon,
+  ),
+  _SearchEntry(
+    SettingsCategory.appearance,
+    l10n.settingsAppearancePreset,
+    l10n.settingsAppearancePresetDesc,
     SettingsCategory.appearance.icon,
   ),
   _SearchEntry(
@@ -483,6 +519,72 @@ List<_SearchEntry> _generatedSettingsSearchIndex(AppLocalizations l10n) => [
     SettingsCategory.playback,
     l10n.settingsPlayerBgTitaniumDithering,
     l10n.settingsPlayerBgTitaniumDitheringDesc,
+    SettingsCategory.playback.icon,
+  ),
+  _SearchEntry(
+    SettingsCategory.playback,
+    l10n.settingsPlayerBgFluidRenderer,
+    l10n.settingsPlayerBgFluidRendererIsolation,
+    SettingsCategory.playback.icon,
+  ),
+  _SearchEntry(
+    SettingsCategory.playback,
+    l10n.settingsPlayerBgHybridEffect,
+    l10n.settingsPlayerBgHybrid,
+    SettingsCategory.playback.icon,
+  ),
+  _SearchEntry(
+    SettingsCategory.playback,
+    l10n.settingsPlayerBgHybridOpacity,
+    '',
+    SettingsCategory.playback.icon,
+  ),
+  _SearchEntry(
+    SettingsCategory.playback,
+    l10n.settingsPlayerBgDim,
+    '',
+    SettingsCategory.playback.icon,
+  ),
+  _SearchEntry(
+    SettingsCategory.playback,
+    l10n.settingsPlayerBgBlurRadius,
+    '',
+    SettingsCategory.playback.icon,
+  ),
+  _SearchEntry(
+    SettingsCategory.playback,
+    l10n.settingsPlayerBgSaturation,
+    '',
+    SettingsCategory.playback.icon,
+  ),
+  _SearchEntry(
+    SettingsCategory.playback,
+    l10n.settingsPlayerBgCoverToneContrast,
+    '',
+    SettingsCategory.playback.icon,
+  ),
+  _SearchEntry(
+    SettingsCategory.playback,
+    l10n.settingsPlayerBgFadeMs,
+    '',
+    SettingsCategory.playback.icon,
+  ),
+  _SearchEntry(
+    SettingsCategory.playback,
+    l10n.settingsPlayerBgFadeCurve,
+    '',
+    SettingsCategory.playback.icon,
+  ),
+  _SearchEntry(
+    SettingsCategory.playback,
+    l10n.settingsPlayerScrimPreset,
+    '',
+    SettingsCategory.playback.icon,
+  ),
+  _SearchEntry(
+    SettingsCategory.playback,
+    l10n.settingsPlayerBgCoverStyle,
+    '',
     SettingsCategory.playback.icon,
   ),
   _SearchEntry(
@@ -848,6 +950,12 @@ List<_SearchEntry> _generatedSettingsSearchIndex(AppLocalizations l10n) => [
   _SearchEntry(
     SettingsCategory.lyrics,
     l10n.settingsSectionLyricStyle,
+    '',
+    SettingsCategory.lyrics.icon,
+  ),
+  _SearchEntry(
+    SettingsCategory.lyrics,
+    l10n.settingsLyricTypography,
     '',
     SettingsCategory.lyrics.icon,
   ),

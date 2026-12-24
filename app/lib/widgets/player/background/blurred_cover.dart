@@ -58,6 +58,7 @@ ColorFilter saturationColorFilter(double saturation) {
 const double kBlurBackgroundSigma = 45;
 const double kBlurBackgroundZoom = 1.5;
 const double kBlurBackgroundSaturation = 1.2;
+const double kBlurBackgroundDim = 0.5;
 
 /// 模糊封面烘焙长边默认上限（物理像素）。
 ///
@@ -75,9 +76,15 @@ class BlurredCover extends StatelessWidget {
     required this.cover,
     this.duration = const Duration(milliseconds: 500),
     this.maxBakeSide = kBlurredCoverMaxBakeSide,
+    this.dim = kBlurBackgroundDim,
+    this.blurRadius = kBlurBackgroundSigma,
+    this.saturation = kBlurBackgroundSaturation,
   });
 
   final String cover;
+  final double dim;
+  final double blurRadius;
+  final double saturation;
 
   /// 交叉淡入时长（对齐上游 `transition: opacity 0.5s ease-in-out`）。
   final Duration duration;
@@ -112,11 +119,13 @@ class BlurredCover extends StatelessWidget {
                   width: w,
                   height: h,
                   maxBakeSide: maxBakeSide,
+                  blurRadius: blurRadius,
+                  saturation: saturation,
                 ),
               ),
             ),
             // 压暗层：置于交叉淡入之外，避免过渡期两层叠加导致过暗。
-            ColoredBox(color: Colors.black.withValues(alpha: 0.5)),
+            ColoredBox(color: Colors.black.withValues(alpha: dim.clamp(0.0, 0.95))),
           ],
         );
       },
@@ -134,11 +143,15 @@ class _BakedBlurLayer extends StatefulWidget {
     required this.width,
     required this.height,
     required this.maxBakeSide,
+    required this.blurRadius,
+    required this.saturation,
   });
 
   final String cover;
   final double width;
   final double height;
+  final double blurRadius;
+  final double saturation;
 
   /// 烘焙分辨率上限（物理像素长边）。
   final int maxBakeSide;
@@ -180,6 +193,9 @@ class _BakedBlurLayerState extends State<_BakedBlurLayer> {
     super.didUpdateWidget(old);
     if (old.cover != widget.cover) {
       _resolve();
+    } else if (old.blurRadius != widget.blurRadius ||
+        old.saturation != widget.saturation) {
+      _bakedKey = null;
     }
   }
 
@@ -236,6 +252,8 @@ class _BakedBlurLayerState extends State<_BakedBlurLayer> {
       size.width,
       size.height,
       dpr,
+      widget.blurRadius,
+      widget.saturation,
     );
     if (key == _bakedKey) return;
     _bakedKey = key;
@@ -271,11 +289,11 @@ class _BakedBlurLayerState extends State<_BakedBlurLayer> {
       ..filterQuality = FilterQuality.low
       // 逻辑 σ=45 → 物理像素；烘焙若降采样，σ 同比缩小（放大回屏后等效不变）。
       ..imageFilter = ui.ImageFilter.blur(
-        sigmaX: kBlurBackgroundSigma * dpr * bakeScale,
-        sigmaY: kBlurBackgroundSigma * dpr * bakeScale,
+        sigmaX: widget.blurRadius * dpr * bakeScale,
+        sigmaY: widget.blurRadius * dpr * bakeScale,
         tileMode: TileMode.clamp,
       )
-      ..colorFilter = saturationColorFilter(kBlurBackgroundSaturation);
+      ..colorFilter = saturationColorFilter(widget.saturation);
 
     final srcSize = Size(source.width.toDouble(), source.height.toDouble());
     final fitted = applyBoxFit(BoxFit.cover, srcSize, out);
@@ -334,11 +352,11 @@ class _BakedBlurLayerState extends State<_BakedBlurLayer> {
   /// 实时滤镜回退：单层模糊封面（模糊 + 饱和 + 放大）。
   Widget _live(Size size) {
     return ColorFiltered(
-      colorFilter: saturationColorFilter(kBlurBackgroundSaturation),
+      colorFilter: saturationColorFilter(widget.saturation),
       child: ImageFiltered(
         imageFilter: ui.ImageFilter.blur(
-          sigmaX: kBlurBackgroundSigma,
-          sigmaY: kBlurBackgroundSigma,
+          sigmaX: widget.blurRadius,
+          sigmaY: widget.blurRadius,
           tileMode: TileMode.clamp,
         ),
         child: Transform.scale(

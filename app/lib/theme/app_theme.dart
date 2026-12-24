@@ -200,9 +200,21 @@ ThemeData buildAppTheme(
   bool solid = false,
   bool imageBackground = false,
   bool performanceMode = false,
+  bool oledBlack = false,
+  bool highContrast = false,
+  String uiDensity = 'comfortable',
+  double radiusScale = 1.0,
 }) {
   final dark = brightness == Brightness.dark;
   final custom = accentSeed != null;
+  final rs = radiusScale.clamp(0.5, 1.5);
+  double radius(double base) => base * rs;
+  final outlineColor = highContrast
+      ? (dark ? const Color(0xFF707070) : const Color(0xFF5A5A5A))
+      : c.outline;
+  final onSurfaceVariantColor = highContrast
+      ? (dark ? const Color(0xFFD0D0D0) : const Color(0xFF2A2A2A))
+      : c.onSurfaceVariant;
 
   // 主/次色家族：solid 用中性灰阶（对齐 SOLID_PALETTE）；否则按种子生成
   final Color primary;
@@ -273,6 +285,12 @@ ThemeData buildAppTheme(
     surfacePanel = scrim;
     surfaceBright = c.surfaceBright.withValues(alpha: 0.55);
     field = scrim;
+  } else if (oledBlack && dark) {
+    surface = const Color(0xFF000000);
+    surfaceAlt = const Color(0xFF000000);
+    surfacePanel = const Color(0xFF040404);
+    surfaceBright = const Color(0xFF0C0C0C);
+    field = const Color(0xFF080808);
   } else {
     surface = tinted(c.surface);
     surfaceAlt = tinted(c.surfaceAlt);
@@ -300,9 +318,9 @@ ThemeData buildAppTheme(
         onErrorContainer: c.onErrorContainer,
         surface: surface,
         onSurface: c.onSurface,
-        onSurfaceVariant: c.onSurfaceVariant,
-        outline: c.outline,
-        outlineVariant: c.outline.withValues(alpha: 0.55),
+        onSurfaceVariant: onSurfaceVariantColor,
+        outline: outlineColor,
+        outlineVariant: outlineColor.withValues(alpha: 0.55),
         surfaceContainerLowest: surface,
         surfaceContainerLow: surfaceAlt,
         surfaceContainer: surfacePanel,
@@ -316,10 +334,10 @@ ThemeData buildAppTheme(
   // 纯色风格恒为面板实底（tinted 跟随全局着色），不做半透明
   final playerBarBg = imageBackground
       ? c.surfaceBright.withValues(alpha: 0.7)
-      : tinted(c.surfacePanel);
+      : (oledBlack && dark ? surfacePanel : tinted(c.surfacePanel));
   // 全屏播放器背景：恒为面板实底，不随 image 风格半透明化（对齐原版
   // FullPlayer 独立背景体系——播放界面不跟随全局图片背景设定）
-  final playerBg = tinted(c.surfacePanel);
+  final playerBg = oledBlack && dark ? surfacePanel : tinted(c.surfacePanel);
   final chromeColors = AppChromeColors(
     playerBarBackground: playerBarBg,
     playerBackground: playerBg,
@@ -333,6 +351,11 @@ ThemeData buildAppTheme(
     // 统一中英混排度量（消除字体错位）
     fontFamily: fontFamily,
     fontFamilyFallback: _cjkFontFallback,
+    visualDensity:
+        uiDensity == 'compact' ? VisualDensity.compact : VisualDensity.standard,
+    materialTapTargetSize: uiDensity == 'compact'
+        ? MaterialTapTargetSize.shrinkWrap
+        : MaterialTapTargetSize.padded,
     extensions: [chromeColors],
   );
 
@@ -359,10 +382,10 @@ ThemeData buildAppTheme(
       ),
     ),
     // 分隔线
-    dividerColor: c.outline.withValues(alpha: 0.6),
+    dividerColor: outlineColor.withValues(alpha: highContrast ? 0.9 : 0.6),
     dividerTheme: DividerThemeData(
-      color: c.outline.withValues(alpha: 0.6),
-      thickness: 1,
+      color: outlineColor.withValues(alpha: highContrast ? 0.9 : 0.6),
+      thickness: highContrast ? 1.5 : 1,
       space: 1,
     ),
     // 卡片
@@ -372,7 +395,7 @@ ThemeData buildAppTheme(
       elevation: 0,
       margin: EdgeInsets.zero,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppRadius.card),
+        borderRadius: BorderRadius.circular(radius(AppRadius.card)),
       ),
     ),
     // 图标按钮（统一圆角）
@@ -380,7 +403,7 @@ ThemeData buildAppTheme(
       style: ButtonStyle(
         shape: WidgetStatePropertyAll(
           RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(AppRadius.control),
+            borderRadius: BorderRadius.circular(radius(AppRadius.control)),
           ),
         ),
         foregroundColor: WidgetStatePropertyAll(c.onSurface),
@@ -401,15 +424,15 @@ ThemeData buildAppTheme(
       ),
       contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
       border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(AppRadius.control),
+        borderRadius: BorderRadius.circular(radius(AppRadius.control)),
         borderSide: BorderSide.none,
       ),
       enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(AppRadius.control),
+        borderRadius: BorderRadius.circular(radius(AppRadius.control)),
         borderSide: BorderSide.none,
       ),
       focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(AppRadius.control),
+        borderRadius: BorderRadius.circular(radius(AppRadius.control)),
         borderSide: BorderSide(
           color: scheme.primary.withValues(alpha: 0.7),
           width: 1.2,
@@ -426,8 +449,8 @@ ThemeData buildAppTheme(
       surfaceTintColor: Colors.transparent,
       elevation: 0,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppRadius.dialog),
-        side: BorderSide(color: c.outline.withValues(alpha: 0.5)),
+        borderRadius: BorderRadius.circular(radius(AppRadius.dialog)),
+        side: BorderSide(color: outlineColor.withValues(alpha: highContrast ? 0.9 : 0.5), width: highContrast ? 1.4 : 1),
       ),
       titleTextStyle: TextStyle(
         color: c.onSurface,
@@ -450,7 +473,7 @@ ThemeData buildAppTheme(
     tooltipTheme: TooltipThemeData(
       decoration: BoxDecoration(
         color: c.surfaceBright,
-        borderRadius: BorderRadius.circular(6),
+        borderRadius: BorderRadius.circular(radius(6)),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.3),
@@ -467,8 +490,8 @@ ThemeData buildAppTheme(
       color: c.surfacePanel,
       surfaceTintColor: Colors.transparent,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-        side: BorderSide(color: c.outline.withValues(alpha: 0.5)),
+        borderRadius: BorderRadius.circular(radius(12)),
+        side: BorderSide(color: outlineColor.withValues(alpha: highContrast ? 0.9 : 0.5), width: highContrast ? 1.4 : 1),
       ),
       textStyle: TextStyle(color: c.onSurface, fontSize: 13),
     ),

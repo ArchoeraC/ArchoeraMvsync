@@ -145,6 +145,12 @@ APL_API int32_t apl_window_set_events(int32_t on);
 #define APL_WINDOW_DECOR_CAPTION    1 /* 隐藏标题栏，保留可缩放边框；系统窗口按钮能保留则保留，否则由自绘 UI 接管 */
 #define APL_WINDOW_DECOR_BORDERLESS 2 /* 无边框，内容铺满（窗口按钮由自绘 UI 接管） */
 
+/* 窗口材质（ABI v13）：桌面端窗口背景材质。平台不支持时返回负值，Dart 侧
+ * 保持当前外观并仅记录日志（不打断运行）。 */
+#define APL_WINDOW_MATERIAL_NONE    0 /* 默认不透明背景 */
+#define APL_WINDOW_MATERIAL_MICA    1 /* Windows Mica / macOS vibrancy / Linux RGBA 透明 */
+#define APL_WINDOW_MATERIAL_ACRYLIC 2 /* Windows Acrylic / macOS HUD vibrancy / Linux RGBA 透明 */
+
 /* 缩放热区（与 Dart WindowResizeEdge 顺序一致）。 */
 #define APL_WINDOW_EDGE_TOP_LEFT     0
 #define APL_WINDOW_EDGE_TOP          1
@@ -167,6 +173,8 @@ APL_API int32_t apl_window_set_fullscreen(int32_t on);
 APL_API int32_t apl_window_set_always_on_top(int32_t on);
 APL_API int32_t apl_window_set_resizable(int32_t on);
 APL_API int32_t apl_window_set_decor(int32_t mode);  /* APL_WINDOW_DECOR_* */
+/* ABI v13：设置窗口材质（APL_WINDOW_MATERIAL_*）；不支持返回负值。 */
+APL_API int32_t apl_window_set_material(int32_t material);
 APL_API int32_t apl_window_get_position(int32_t* x, int32_t* y);
 /* 越界矫正（ABI v11 起的几何恢复依赖它）：目标矩形与任一显示器可用区相交即
  * 原样应用（多屏 / 负坐标布局不受影响）；完全落在所有显示器之外时，三端都会

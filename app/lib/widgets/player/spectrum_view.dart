@@ -28,7 +28,13 @@ enum SpectrumStyle {
   wave,
 
   /// 单向上波形：包络曲线只向基线一侧（上）延伸，无镜像。
-  waveUp;
+  waveUp,
+
+  /// 居中镜像条形：从水平中线向上下对称伸展。
+  mirrorBars,
+
+  /// 环形频谱：围绕封面/中心作径向柱状分布。
+  ring;
 
   /// 偏好存储值（player.spectrumStyle）。
   String get storageKey => name;

@@ -156,6 +156,16 @@ class FfiSystemWindow implements SystemWindow {
   }
 
   @override
+  bool setMaterial(WindowMaterial material) {
+    final code = switch (material) {
+      WindowMaterial.none => aplWindowMaterialNone,
+      WindowMaterial.mica => aplWindowMaterialMica,
+      WindowMaterial.acrylic => aplWindowMaterialAcrylic,
+    };
+    return _b.windowSetMaterial(code) == aplOk;
+  }
+
+  @override
   ({int x, int y})? get position {
     final x = calloc<Int32>();
     final y = calloc<Int32>();

@@ -19,6 +19,11 @@ class BlurBackgroundStyle extends PlayerBackgroundStyle {
   @override
   Widget build(BuildContext context, PlayerBackgroundContext c) {
     if (!c.hasCover) return c.gradient;
-    return BlurredCover(cover: c.cover!);
+    return BlurredCover(
+      cover: c.cover!,
+      dim: c.blurDim,
+      blurRadius: c.blurRadius,
+      saturation: c.blurSaturation,
+    );
   }
 }

@@ -248,6 +248,10 @@ int32_t windowSetDecor(int32_t mode) {
     return linux_backend::windowSetDecorImpl(mode);
 }
 
+int32_t windowSetMaterial(int32_t material) {
+    return linux_backend::windowSetMaterialImpl(material);
+}
+
 int32_t windowGetPosition(int32_t* x, int32_t* y) {
     return linux_backend::windowGetPositionImpl(x, y);
 }

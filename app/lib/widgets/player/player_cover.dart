@@ -17,11 +17,14 @@ library;
 import 'dart:io' show Platform;
 
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../l10n/generated/app_localizations.dart';
 import '../../../services/netease/track.dart';
+import '../../../stores/app_prefs.dart';
 import '../common/anim.dart';
 import '../list/cover_image.dart';
+import 'player_cover_styles.dart';
 import 'player_shared_elements.dart';
 
 part 'player_cover/fullscreen_cover_view.dart';

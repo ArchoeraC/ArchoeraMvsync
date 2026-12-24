@@ -330,7 +330,7 @@ void main() {
     );
   });
 
-  test('ABI v12 版本 / 能力位 / 媒体属性事件 / 关闭事件 / 尺寸读取常量与 Dart 绑定一致', () {
+  test('ABI v13 版本 / 能力位 / 媒体属性事件 / 关闭事件 / 尺寸读取 / 窗口材质常量与 Dart 绑定一致', () {
     if (srcDir == null) {
       markTestSkipped('未找到 app/native/platform/src（非仓库内运行？）');
       return;
@@ -356,8 +356,8 @@ void main() {
             .map((f) => f.readAsStringSync()),
     ].join('\n');
 
-    expect(apl, contains('constexpr int32_t kAbiVersion = 12;'));
-    expect(bindings, contains('const int aplAbiVersion = 12;'));
+    expect(apl, contains('constexpr int32_t kAbiVersion = 13;'));
+    expect(bindings, contains('const int aplAbiVersion = 13;'));
     expect(
       header,
       contains(RegExp(r'#define\s+APL_CAP_WINDOW_CONTROL\s+\(1u\s*<<\s*16\)')),
@@ -385,5 +385,15 @@ void main() {
     expect(bindings, contains('const int aplMediaLoopOff = 0;'));
     expect(bindings, contains('const int aplMediaLoopOne = 1;'));
     expect(bindings, contains('const int aplMediaLoopList = 2;'));
+    // v13：窗口材质 ABI 与常量守卫。
+    expect(header, contains('apl_window_set_material'));
+    expect(bindings, contains("'apl_window_set_material'"));
+    expect(bindings, contains('int windowSetMaterial('));
+    expect(header, contains(RegExp(r'#define\s+APL_WINDOW_MATERIAL_NONE\s+0')));
+    expect(header, contains(RegExp(r'#define\s+APL_WINDOW_MATERIAL_MICA\s+1')));
+    expect(header, contains(RegExp(r'#define\s+APL_WINDOW_MATERIAL_ACRYLIC\s+2')));
+    expect(bindings, contains('const int aplWindowMaterialNone = 0;'));
+    expect(bindings, contains('const int aplWindowMaterialMica = 1;'));
+    expect(bindings, contains('const int aplWindowMaterialAcrylic = 2;'));
   });
 }

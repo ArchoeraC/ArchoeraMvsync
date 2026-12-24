@@ -13,7 +13,9 @@ library;
 
 import 'player_background_style.dart';
 import 'styles/blur_background_style.dart';
+import 'styles/cover_gradient_background_style.dart';
 import 'styles/cover_tone_background_style.dart';
+import 'styles/hybrid_background_style.dart';
 import 'styles/fluid_background_style.dart';
 import 'styles/gradient_background_style.dart';
 import 'styles/ripple_background_style.dart';
@@ -29,6 +31,8 @@ const List<PlayerBackgroundStyle> playerBackgrounds = <PlayerBackgroundStyle>[
   FluidBackgroundStyle(),
   CoverToneBackgroundStyle(),
   TitaniumBackgroundStyle(),
+  CoverGradientBackgroundStyle(),
+  HybridBackgroundStyle(),
 ];
 
 final Map<String, PlayerBackgroundStyle> _backgroundsById =

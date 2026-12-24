@@ -141,4 +141,8 @@ chrome 参与淡出，退场期间 `TickerMode` 冻结。
 
 切换背景样式时统一经 `CrossFadeSwitcher` 做 200ms `ease` 交叉淡化，避免
 模糊 ↔ 水纹等组合硬切；`blur` / `ripple` 内部的切歌交叉淡化（500ms / 700ms）
-保持不变。无封面时 `blur` / `ripple` / `fluid` / `coverTone` / `titanium` 均回退主题渐变。
+保持不变。背景样式共 `gradient` / `blur` / `solid` / `ripple` / `fluid` / `coverTone` /
+`titanium` / `coverGradient`（封面 4 色 OkLab 多色渐变）/ `hybrid`（模糊封面
+叠加流体/流沙/水纹）。流体渲染器支持 `mesh` 与 `isolation`（四色流动渐变）。
+无封面时 `blur` / `ripple` / `fluid` / `coverTone` / `titanium` /
+`coverGradient` / `hybrid` 均回退主题渐变。

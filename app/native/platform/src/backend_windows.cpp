@@ -2071,6 +2071,68 @@ int32_t windowSetDecor(int32_t mode) {
     return OK;
 }
 
+int32_t windowSetMaterial(int32_t material) {
+    if (material < APL_WINDOW_MATERIAL_NONE ||
+        material > APL_WINDOW_MATERIAL_ACRYLIC) {
+        return ERR_STATE;
+    }
+    HWND hwnd = windowHandle();
+    if (hwnd == nullptr) return ERR_BACKEND;
+
+    // Windows 11 22H2+：DWMWA_SYSTEMBACKDROP_TYPE (38)
+    //   0=Auto 1=None 2=Mica 3=Acrylic 4=Tabbed
+    const DWORD kDwmwaUseImmersiveDarkMode = 20;
+    const DWORD kDwmwaSystemBackdropType = 38;
+    BOOL dark = TRUE;
+    ::DwmSetWindowAttribute(hwnd, kDwmwaUseImmersiveDarkMode, &dark,
+                            sizeof(dark));
+    int backdrop = 1;  // DWMSBT_NONE
+    if (material == APL_WINDOW_MATERIAL_MICA) backdrop = 2;
+    if (material == APL_WINDOW_MATERIAL_ACRYLIC) backdrop = 3;
+    HRESULT hr = ::DwmSetWindowAttribute(hwnd, kDwmwaSystemBackdropType,
+                                         &backdrop, sizeof(backdrop));
+
+    // 旧版 Windows 10 / 11 21H2 回退：SetWindowCompositionAttribute
+    // ACCENT_ENABLE_BLURBEHIND / ACCENT_ENABLE_ACRYLICBLURBEHIND。
+    if (FAILED(hr) && material != APL_WINDOW_MATERIAL_NONE) {
+        struct AccentPolicyLocal {
+            int accentState;
+            int accentFlags;
+            DWORD gradientColor;
+            int animationId;
+        };
+        struct WindowCompositionAttribDataLocal {
+            int attrib;
+            void* data;
+            size_t sizeOfData;
+        };
+        using SetWindowCompositionAttributeFn =
+            BOOL(WINAPI*)(HWND, WindowCompositionAttribDataLocal*);
+        HMODULE user32 = ::GetModuleHandleW(L"user32.dll");
+        auto fn = user32 != nullptr
+                      ? reinterpret_cast<SetWindowCompositionAttributeFn>(
+                            ::GetProcAddress(user32,
+                                             "SetWindowCompositionAttribute"))
+                      : nullptr;
+        if (fn != nullptr) {
+            AccentPolicyLocal policy{};
+            policy.accentState = material == APL_WINDOW_MATERIAL_ACRYLIC ? 4 : 3;
+            policy.accentFlags = 2;
+            policy.gradientColor = 0x00000000;
+            WindowCompositionAttribDataLocal data{19, &policy, sizeof(policy)};
+            hr = fn(hwnd, &data) ? S_OK : E_FAIL;
+        }
+    }
+
+    // 让 DWM 背景延伸到客户区（Flutter 内容若为透明/半透明即可透出材质）。
+    MARGINS margins{-1, -1, -1, -1};
+    ::DwmExtendFrameIntoClientArea(hwnd, &margins);
+    ::SetWindowPos(hwnd, nullptr, 0, 0, 0, 0,
+                   SWP_FRAMECHANGED | SWP_NOMOVE | SWP_NOSIZE |
+                       SWP_NOZORDER | SWP_NOACTIVATE);
+    return SUCCEEDED(hr) ? OK : ERR_BACKEND;
+}
+
 // 位置越界矫正：目标矩形与「最近显示器」的工作区相交就原样应用（多屏 / 负坐标
 // 布局不受影响——MonitorFromPoint 在点落在某块屏上时返回那块屏），只有完全越界
 // （拔掉外接屏 / 分辨率变小 / 旧偏好来自另一套布局）才把原点拉回该工作区内。

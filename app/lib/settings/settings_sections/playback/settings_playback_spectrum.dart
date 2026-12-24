@@ -60,15 +60,42 @@ extension _PlaybackSpectrumSection on _PlaybackSectionState {
         icon: EtaIcons.soundLineOutline,
         title: l10n.settingsSpectrumStyle,
         subtitle: l10n.settingsSpectrumStyleDesc,
-        trailing: SSegmented<String>(
-          options: [
-            SSegmentedOption('bars', l10n.settingsSpectrumStyleBars),
-            SSegmentedOption('wave', l10n.settingsSpectrumStyleWave),
-            SSegmentedOption('waveUp', l10n.settingsSpectrumStyleWaveUp),
+        trailing: DropdownButton<String>(
+          value: prefs.spectrumStyle,
+          isDense: true,
+          underline: const SizedBox.shrink(),
+          borderRadius: BorderRadius.circular(10),
+          style: TextStyle(
+            fontSize: 12.5,
+            fontWeight: FontWeight.w600,
+            color: Theme.of(context).colorScheme.onSurface,
+          ),
+          onChanged: (v) {
+            if (v == null) return;
+            ref.read(appPrefsProvider.notifier).setSpectrumStyle(v);
+          },
+          items: [
+            DropdownMenuItem(
+              value: 'bars',
+              child: Text(l10n.settingsSpectrumStyleBars),
+            ),
+            DropdownMenuItem(
+              value: 'wave',
+              child: Text(l10n.settingsSpectrumStyleWave),
+            ),
+            DropdownMenuItem(
+              value: 'waveUp',
+              child: Text(l10n.settingsSpectrumStyleWaveUp),
+            ),
+            DropdownMenuItem(
+              value: 'mirrorBars',
+              child: Text(l10n.settingsSpectrumStyleMirrorBars),
+            ),
+            DropdownMenuItem(
+              value: 'ring',
+              child: Text(l10n.settingsSpectrumStyleRing),
+            ),
           ],
-          selected: prefs.spectrumStyle,
-          onChanged: (v) =>
-              ref.read(appPrefsProvider.notifier).setSpectrumStyle(v),
         ),
       ),
       SettingSwitchTile(

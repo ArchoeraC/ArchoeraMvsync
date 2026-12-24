@@ -101,7 +101,12 @@ class PlayerLyricsBlock extends ConsumerWidget {
     final fontSize = vutron
         ? (28 * (MediaQuery.sizeOf(context).height / 720)).clamp(24.0, 44.0)
         : prefs.lyricFontSize * scale;
-    final lineHeight = vutron ? fontSize * 2.5 : prefs.lyricLineHeight * scale;
+    final typo = prefs.lyricTypographySpec;
+    final effFontSize = fontSize * typo.fontSizeScale;
+    final lineHeight =
+        (vutron ? fontSize * 2.5 : prefs.lyricLineHeight * scale) *
+        typo.lineHeightScale;
+    final effAlign = typo.align ?? textAlign;
     final fontWeight = FontWeight.values.firstWhere(
       (w) => w.value == prefs.lyricFontWeight,
       orElse: () => FontWeight.w600,
@@ -135,7 +140,7 @@ class PlayerLyricsBlock extends ConsumerWidget {
         groups: groups,
         positionMs: effPos,
         playing: effPlaying,
-        fontSize: fontSize,
+        fontSize: effFontSize,
         fontFamily: prefs.fontFamily,
         fontWeight: fontWeight,
         playedColor: playedColor,
@@ -149,7 +154,7 @@ class PlayerLyricsBlock extends ConsumerWidget {
         enableScale: prefs.amllEnableScale,
         blurQuality: WallBlurQuality.parse(prefs.amllBlurQuality),
         springPreset: prefs.amllSpringPreset,
-        textAlign: textAlign,
+        textAlign: effAlign,
         animate: animate,
         edgeFade: wallEdgeFade,
         duetMix: prefs.lyricDuetMix,
@@ -162,7 +167,7 @@ class PlayerLyricsBlock extends ConsumerWidget {
         playing: effPlaying, // 播放中时内部时钟按 vsync 插值
         // 字号与 legacy 引擎一致：受「自适应字号」开关控制
         // （开启则随窗口高度缩放）。
-        fontSize: fontSize,
+        fontSize: effFontSize,
         fontFamily: prefs.fontFamily,
         fontWeight: fontWeight,
         playedColor: playedColor,
@@ -176,7 +181,7 @@ class PlayerLyricsBlock extends ConsumerWidget {
         enableScale: prefs.amllEnableScale,
         blurQuality: LyricsBlurQuality.parse(prefs.amllBlurQuality),
         springPreset: prefs.amllSpringPreset,
-        textAlign: textAlign,
+        textAlign: effAlign,
         animate: animate,
         edgeFade: wallEdgeFade,
         duetMix: prefs.lyricDuetMix,
@@ -186,17 +191,17 @@ class PlayerLyricsBlock extends ConsumerWidget {
       wall = LyricsLegacy(
         groups: groups,
         positionMs: effPos,
-        fontSize: fontSize,
+        fontSize: effFontSize,
         lineHeight: lineHeight,
         fontWeight: fontWeight,
         playedColor: playedColor,
         unplayedColor: unplayedColor,
         showTranslation: showTranslation,
         showRomanization: prefs.showRomanization,
-        currentFontSize: vutron ? fontSize : null,
+        currentFontSize: vutron ? effFontSize : null,
         inactiveFontWeight: vutron ? FontWeight.w600 : FontWeight.w400,
         inactiveScale: vutron ? 0.95 : 1.0,
-        textAlign: textAlign,
+        textAlign: effAlign,
         onSeek: onSeek,
       );
     }

@@ -30,6 +30,17 @@ mixin _AppPrefsAppearanceActions on Notifier<AppPrefs> {
     double? titaniumMetalness,
     int? titaniumCrestShiftMs,
     bool? titaniumDithering,
+    double? dim,
+    double? blurRadius,
+    double? saturation,
+    double? coverToneContrast,
+    String? hybridEffect,
+    double? hybridOpacity,
+    int? fadeMs,
+    String? fadeCurve,
+    String? fluidRenderer,
+    String? scrimPreset,
+    String? coverStyle,
   }) {
     state = state.copyWithPlayerBackground(
       type: type,
@@ -46,6 +57,17 @@ mixin _AppPrefsAppearanceActions on Notifier<AppPrefs> {
       titaniumMetalness: titaniumMetalness,
       titaniumCrestShiftMs: titaniumCrestShiftMs,
       titaniumDithering: titaniumDithering,
+      dim: dim,
+      blurRadius: blurRadius,
+      saturation: saturation,
+      coverToneContrast: coverToneContrast,
+      hybridEffect: hybridEffect,
+      hybridOpacity: hybridOpacity,
+      fadeMs: fadeMs,
+      fadeCurve: fadeCurve,
+      fluidRenderer: fluidRenderer,
+      scrimPreset: scrimPreset,
+      coverStyle: coverStyle,
     );
     state.save();
   }
@@ -220,6 +242,41 @@ mixin _AppPrefsAppearanceActions on Notifier<AppPrefs> {
   /// 设置封面圆角（0~16px）。
   void setCoverRadius(double value) {
     state = state.copyWithAppearance(coverRadius: value);
+    state.save();
+  }
+
+  void setOledBlack(bool value) {
+    state = state.copyWithThemeExtras(oledBlack: value);
+    state.save();
+  }
+
+  void setHighContrast(bool value) {
+    state = state.copyWithThemeExtras(highContrast: value);
+    state.save();
+  }
+
+  void setWindowMaterial(String value) {
+    state = state.copyWithThemeExtras(windowMaterial: value);
+    state.save();
+  }
+
+  void setUiDensity(String value) {
+    state = state.copyWithThemeExtras(uiDensity: value);
+    state.save();
+  }
+
+  void setUiRadiusScale(double value) {
+    state = state.copyWithThemeExtras(uiRadiusScale: value);
+    state.save();
+  }
+
+  void setAppearancePresetData(Map<String, dynamic> data) {
+    state = AppPrefs(initialData: data);
+    state.save();
+  }
+
+  void setCustomAppearancePresets(List<Map<String, dynamic>> presets) {
+    state = state.copyWithCustomAppearancePresets(presets);
     state.save();
   }
 

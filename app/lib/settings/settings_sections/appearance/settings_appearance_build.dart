@@ -25,6 +25,20 @@ extension _AppearanceBuildSections on _AppearanceSectionState {
                 ref.read(themeModeProvider.notifier).setMode(mode),
           ),
         ),
+        SettingSwitchTile(
+          icon: EtaIcons.moonOutline,
+          title: l10n.settingsOledBlack,
+          subtitle: l10n.settingsOledBlackDesc,
+          value: ref.watch(appPrefsProvider).oledBlack,
+          onChanged: ref.read(appPrefsProvider.notifier).setOledBlack,
+        ),
+        SettingSwitchTile(
+          icon: EtaIcons.sunOutline,
+          title: l10n.settingsHighContrast,
+          subtitle: l10n.settingsHighContrastDesc,
+          value: ref.watch(appPrefsProvider).highContrast,
+          onChanged: ref.read(appPrefsProvider.notifier).setHighContrast,
+        ),
       ],
     );
   }
@@ -220,6 +234,41 @@ extension _AppearanceBuildSections on _AppearanceSectionState {
           enabled: prefs.windowDecor == 'borderless',
           onChanged: notifier.setAutoHideWindowControls,
         ),
+        SettingTile(
+          icon: EtaIcons.square,
+          title: l10n.settingsWindowMaterial,
+          subtitle: l10n.settingsWindowMaterialDesc,
+          trailing: DropdownButton<String>(
+            value: prefs.windowMaterial,
+            isDense: true,
+            underline: const SizedBox.shrink(),
+            borderRadius: BorderRadius.circular(10),
+            style: TextStyle(
+              fontSize: 12.5,
+              fontWeight: FontWeight.w600,
+              color: Theme.of(context).colorScheme.onSurface,
+            ),
+            onChanged: (v) {
+              if (v == null) return;
+              notifier.setWindowMaterial(v);
+              applyWindowMaterial(v);
+            },
+            items: [
+              DropdownMenuItem(
+                value: 'none',
+                child: Text(l10n.settingsWindowMaterialNone),
+              ),
+              DropdownMenuItem(
+                value: 'mica',
+                child: Text(l10n.settingsWindowMaterialMica),
+              ),
+              DropdownMenuItem(
+                value: 'acrylic',
+                child: Text(l10n.settingsWindowMaterialAcrylic),
+              ),
+            ],
+          ),
+        ),
       ],
     );
   }
@@ -288,6 +337,174 @@ extension _AppearanceBuildSections on _AppearanceSectionState {
             ],
             selected: prefs.routeTransition,
             onChanged: (v) => notifier.setRouteTransition(v),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildUiMetricsSection(AppLocalizations l10n, AppPrefs prefs, AppPrefsNotifier notifier) {
+    return SettingSection(
+      title: l10n.settingsSectionLayout,
+      children: [
+        SettingTile(
+          icon: EtaIcons.menu,
+          title: l10n.settingsUiDensity,
+          subtitle: l10n.settingsUiDensityDesc,
+          trailing: SSegmented<String>(
+            options: [
+              SSegmentedOption('comfortable', l10n.settingsUiDensityComfortable),
+              SSegmentedOption('compact', l10n.settingsUiDensityCompact),
+            ],
+            selected: prefs.uiDensity,
+            onChanged: (v) => notifier.setUiDensity(v),
+          ),
+        ),
+        SettingSliderTile(
+          icon: EtaIcons.square,
+          title: l10n.settingsUiRadiusScale,
+          subtitle: l10n.settingsUiRadiusScaleDesc(
+            scale: prefs.uiRadiusScale.toStringAsFixed(1),
+          ),
+          value: prefs.uiRadiusScale,
+          min: 0.5,
+          max: 1.5,
+          divisions: 10,
+          label: '${prefs.uiRadiusScale.toStringAsFixed(1)}×',
+          onChanged: (v) => notifier.setUiRadiusScale(v),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildPresetSection(
+    AppLocalizations l10n,
+    AppPrefs prefs,
+    AppPrefsNotifier notifier,
+  ) {
+    String labelOf(String id) => switch (id) {
+      'default' => l10n.settingsAppearancePresetDefault,
+      'minimal' => l10n.settingsAppearancePresetMinimal,
+      'immersive' => l10n.settingsAppearancePresetImmersive,
+      'vinyl' => l10n.settingsAppearancePresetVinyl,
+      'highContrast' => l10n.settingsAppearancePresetHighContrast,
+      _ => id,
+    };
+    final custom = prefs.customAppearancePresets;
+    return SettingSection(
+      title: l10n.settingsAppearancePreset,
+      note: l10n.settingsAppearancePresetDesc,
+      children: [
+        SettingTile(
+          icon: EtaIcons.magic2Outline,
+          title: l10n.settingsAppearancePreset,
+          subtitle: l10n.settingsAppearancePresetDesc,
+          trailing: DropdownButton<String>(
+            value: null,
+            hint: Text(
+              l10n.settingsAppearancePresetApply,
+              style: TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w600,
+                color: Theme.of(context).colorScheme.onSurface,
+              ),
+            ),
+            isDense: true,
+            underline: const SizedBox.shrink(),
+            borderRadius: BorderRadius.circular(10),
+            onChanged: (v) {
+              if (v == null) return;
+              Map<String, dynamic>? preset;
+              if (v.startsWith('builtin:')) {
+                final id = v.substring(8);
+                for (final p in builtinAppearancePresets) {
+                  if (p.id == id) {
+                    preset = Map<String, dynamic>.from(p.data);
+                    break;
+                  }
+                }
+              } else if (v.startsWith('custom:')) {
+                final idx = int.tryParse(v.substring(7));
+                if (idx != null && idx >= 0 && idx < custom.length) {
+                  preset = Map<String, dynamic>.from(custom[idx]);
+                }
+              }
+              if (preset == null) return;
+              notifier.setAppearancePresetData(
+                applyAppearancePresetToData(prefs.data, preset),
+              );
+              toastController.show(l10n.settingsAppearancePresetSaved(name: l10n.settingsAppearancePreset));
+            },
+            items: [
+              for (final p in builtinAppearancePresets)
+                DropdownMenuItem(
+                  value: 'builtin:${p.id}',
+                  child: Text(labelOf(p.id)),
+                ),
+              for (var i = 0; i < custom.length; i++)
+                DropdownMenuItem(
+                  value: 'custom:$i',
+                  child: Text(
+                    (custom[i]['__name'] as String?) ?? '${l10n.settingsAppearancePresetSave} ${i + 1}',
+                  ),
+                ),
+            ],
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+          child: Wrap(
+            spacing: 8,
+            runSpacing: 4,
+            children: [
+              TextButton(
+                onPressed: () {
+                  final name =
+                      '${l10n.settingsAppearancePresetSave} ${custom.length + 1}';
+                  final map = <String, dynamic>{
+                    '__name': name,
+                    ...snapshotAppearance(prefs),
+                  };
+                  notifier.setCustomAppearancePresets([...custom, map]);
+                  toastController.show(l10n.settingsAppearancePresetSaved(name: name));
+                },
+                child: Text(l10n.settingsAppearancePresetSave),
+              ),
+              TextButton(
+                onPressed: () async {
+                  await Clipboard.setData(
+                    ClipboardData(text: jsonEncode(snapshotAppearance(prefs))),
+                  );
+                  toastController.show(l10n.settingsAppearancePresetExported);
+                },
+                child: Text(l10n.settingsAppearancePresetExport),
+              ),
+              TextButton(
+                onPressed: () async {
+                  final data = await Clipboard.getData(Clipboard.kTextPlain);
+                  try {
+                    final decoded = jsonDecode(data?.text ?? '');
+                    if (decoded is! Map) throw const FormatException();
+                    final map = decoded.map(
+                      (k, v) => MapEntry(k.toString(), v),
+                    );
+                    final name =
+                        '${l10n.settingsAppearancePresetImport} ${custom.length + 1}';
+                    notifier.setCustomAppearancePresets([
+                      ...custom,
+                      <String, dynamic>{'__name': name, ...map},
+                    ]);
+                    toastController.show(l10n.settingsAppearancePresetSaved(name: name));
+                  } catch (_) {
+                    toastController.show(
+                      l10n.settingsAppearancePresetImportFailed,
+                      type: ToastType.error,
+                    );
+                  }
+                },
+                child: Text(l10n.settingsAppearancePresetImport),
+              ),
+            ],
           ),
         ),
       ],

@@ -6579,6 +6579,224 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get settingsReverbPresetArena => '体育馆';
+
+  @override
+  String get settingsPlayerBgCoverGradient => '多色渐变';
+
+  @override
+  String get settingsPlayerBgHybrid => '混合背景';
+
+  @override
+  String get settingsPlayerBgDim => '压暗强度';
+
+  @override
+  String get settingsPlayerBgBlurRadius => '模糊半径';
+
+  @override
+  String get settingsPlayerBgSaturation => '饱和度';
+
+  @override
+  String get settingsPlayerBgCoverToneContrast => '对比度';
+
+  @override
+  String get settingsPlayerBgHybridEffect => '叠加效果';
+
+  @override
+  String get settingsPlayerBgHybridOpacity => '叠加不透明度';
+
+  @override
+  String get settingsPlayerBgFadeMs => '背景切换时长';
+
+  @override
+  String get settingsPlayerBgFadeCurve => '背景切换曲线';
+
+  @override
+  String get settingsPlayerBgFadeCurveEase => '缓动';
+
+  @override
+  String get settingsPlayerBgFadeCurveLinear => '线性';
+
+  @override
+  String get settingsPlayerBgFadeCurveEaseIn => '缓入';
+
+  @override
+  String get settingsPlayerBgFadeCurveEaseOut => '缓出';
+
+  @override
+  String get settingsPlayerBgFadeCurveEaseInOut => '缓入缓出';
+
+  @override
+  String get settingsPlayerBgFluidRenderer => '流体渲染器';
+
+  @override
+  String get settingsPlayerBgFluidRendererMesh => '网格渐变';
+
+  @override
+  String get settingsPlayerBgFluidRendererIsolation => 'Isolation 四色渐变';
+
+  @override
+  String get settingsPlayerBgHybridEffectTitanium => '流沙';
+
+  @override
+  String get settingsPlayerBgHybridEffectFluid => '流体';
+
+  @override
+  String get settingsPlayerBgHybridEffectRipple => '水纹';
+
+  @override
+  String get settingsPlayerBgCoverStyle => '封面样式';
+
+  @override
+  String get settingsPlayerBgCoverStyleNormal => '普通';
+
+  @override
+  String get settingsPlayerBgCoverStyleVinyl => '黑胶唱片';
+
+  @override
+  String get settingsPlayerBgCoverStyleCassette => '磁带';
+
+  @override
+  String get settingsPlayerScrimPreset => '播放页遮罩';
+
+  @override
+  String get settingsPlayerScrimPresetAuto => '自动';
+
+  @override
+  String get settingsPlayerScrimPresetNone => '无';
+
+  @override
+  String get settingsPlayerScrimPresetSubtle => '轻柔';
+
+  @override
+  String get settingsPlayerScrimPresetStrong => '浓重';
+
+  @override
+  String get settingsLyricTypography => '歌词排版主题';
+
+  @override
+  String get settingsLyricTypographyDefault => '默认';
+
+  @override
+  String get settingsLyricTypographyCompact => '紧凑';
+
+  @override
+  String get settingsLyricTypographyRelaxed => '宽松';
+
+  @override
+  String get settingsLyricTypographyCentered => '居中强调';
+
+  @override
+  String get settingsSpectrumStyleMirrorBars => '镜像条形';
+
+  @override
+  String get settingsSpectrumStyleRing => '环形';
+
+  @override
+  String get settingsTransitionStyleZoom => '缩放推近';
+
+  @override
+  String get settingsTransitionStyleBlur => '模糊溶解';
+
+  @override
+  String get settingsOledBlack => 'OLED 纯黑';
+
+  @override
+  String get settingsOledBlackDesc => '暗色主题使用纯黑背景，适合 OLED 屏幕';
+
+  @override
+  String get settingsHighContrast => '高对比模式';
+
+  @override
+  String get settingsHighContrastDesc => '提高描边与次级文字对比度，增强可读性';
+
+  @override
+  String get settingsWindowMaterial => '窗口材质';
+
+  @override
+  String get settingsWindowMaterialDesc =>
+      '桌面端窗口背景材质（Windows Mica/Acrylic、macOS vibrancy、Linux 透明）';
+
+  @override
+  String get settingsWindowMaterialNone => '无';
+
+  @override
+  String get settingsWindowMaterialMica => 'Mica';
+
+  @override
+  String get settingsWindowMaterialAcrylic => '亚克力';
+
+  @override
+  String get settingsWindowMaterialNote => '当前仅保存偏好；窗口材质需各平台原生桥接支持，后续逐步启用。';
+
+  @override
+  String get settingsUiDensity => '界面密度';
+
+  @override
+  String get settingsUiDensityComfortable => '舒适';
+
+  @override
+  String get settingsUiDensityCompact => '紧凑';
+
+  @override
+  String get settingsUiDensityDesc => '控制控件间距与点击区域';
+
+  @override
+  String get settingsUiRadiusScale => '圆角倍率';
+
+  @override
+  String settingsUiRadiusScaleDesc({required Object scale}) {
+    return '全局圆角缩放 $scale×';
+  }
+
+  @override
+  String get settingsAppearancePreset => '外观预设 / 主题包';
+
+  @override
+  String get settingsAppearancePresetDesc => '一键应用背景、封面样式、歌词排版与频谱组合';
+
+  @override
+  String get settingsAppearancePresetApply => '选择预设…';
+
+  @override
+  String get settingsAppearancePresetSave => '保存当前';
+
+  @override
+  String get settingsAppearancePresetDelete => '删除';
+
+  @override
+  String get settingsAppearancePresetExport => '复制 JSON';
+
+  @override
+  String get settingsAppearancePresetImport => '导入 JSON';
+
+  @override
+  String get settingsAppearancePresetDefault => '默认';
+
+  @override
+  String get settingsAppearancePresetMinimal => '极简 OLED';
+
+  @override
+  String get settingsAppearancePresetImmersive => '沉浸流沙';
+
+  @override
+  String get settingsAppearancePresetVinyl => '复古黑胶';
+
+  @override
+  String get settingsAppearancePresetHighContrast => '高对比';
+
+  @override
+  String settingsAppearancePresetSaved({required Object name}) {
+    return '已保存预设：$name';
+  }
+
+  @override
+  String get settingsAppearancePresetExported => '已复制当前外观 JSON';
+
+  @override
+  String get settingsAppearancePresetImportFailed => '导入失败：剪贴板不是有效预设 JSON';
+
+  @override
+  String get settingsAppearancePresetDeleted => '已删除预设';
 }
 
 /// The translations for Chinese, as used in China (`zh_CN`).
@@ -13155,6 +13373,224 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
 
   @override
   String get settingsReverbPresetArena => '体育馆';
+
+  @override
+  String get settingsPlayerBgCoverGradient => '多色渐变';
+
+  @override
+  String get settingsPlayerBgHybrid => '混合背景';
+
+  @override
+  String get settingsPlayerBgDim => '压暗强度';
+
+  @override
+  String get settingsPlayerBgBlurRadius => '模糊半径';
+
+  @override
+  String get settingsPlayerBgSaturation => '饱和度';
+
+  @override
+  String get settingsPlayerBgCoverToneContrast => '对比度';
+
+  @override
+  String get settingsPlayerBgHybridEffect => '叠加效果';
+
+  @override
+  String get settingsPlayerBgHybridOpacity => '叠加不透明度';
+
+  @override
+  String get settingsPlayerBgFadeMs => '背景切换时长';
+
+  @override
+  String get settingsPlayerBgFadeCurve => '背景切换曲线';
+
+  @override
+  String get settingsPlayerBgFadeCurveEase => '缓动';
+
+  @override
+  String get settingsPlayerBgFadeCurveLinear => '线性';
+
+  @override
+  String get settingsPlayerBgFadeCurveEaseIn => '缓入';
+
+  @override
+  String get settingsPlayerBgFadeCurveEaseOut => '缓出';
+
+  @override
+  String get settingsPlayerBgFadeCurveEaseInOut => '缓入缓出';
+
+  @override
+  String get settingsPlayerBgFluidRenderer => '流体渲染器';
+
+  @override
+  String get settingsPlayerBgFluidRendererMesh => '网格渐变';
+
+  @override
+  String get settingsPlayerBgFluidRendererIsolation => 'Isolation 四色渐变';
+
+  @override
+  String get settingsPlayerBgHybridEffectTitanium => '流沙';
+
+  @override
+  String get settingsPlayerBgHybridEffectFluid => '流体';
+
+  @override
+  String get settingsPlayerBgHybridEffectRipple => '水纹';
+
+  @override
+  String get settingsPlayerBgCoverStyle => '封面样式';
+
+  @override
+  String get settingsPlayerBgCoverStyleNormal => '普通';
+
+  @override
+  String get settingsPlayerBgCoverStyleVinyl => '黑胶唱片';
+
+  @override
+  String get settingsPlayerBgCoverStyleCassette => '磁带';
+
+  @override
+  String get settingsPlayerScrimPreset => '播放页遮罩';
+
+  @override
+  String get settingsPlayerScrimPresetAuto => '自动';
+
+  @override
+  String get settingsPlayerScrimPresetNone => '无';
+
+  @override
+  String get settingsPlayerScrimPresetSubtle => '轻柔';
+
+  @override
+  String get settingsPlayerScrimPresetStrong => '浓重';
+
+  @override
+  String get settingsLyricTypography => '歌词排版主题';
+
+  @override
+  String get settingsLyricTypographyDefault => '默认';
+
+  @override
+  String get settingsLyricTypographyCompact => '紧凑';
+
+  @override
+  String get settingsLyricTypographyRelaxed => '宽松';
+
+  @override
+  String get settingsLyricTypographyCentered => '居中强调';
+
+  @override
+  String get settingsSpectrumStyleMirrorBars => '镜像条形';
+
+  @override
+  String get settingsSpectrumStyleRing => '环形';
+
+  @override
+  String get settingsTransitionStyleZoom => '缩放推近';
+
+  @override
+  String get settingsTransitionStyleBlur => '模糊溶解';
+
+  @override
+  String get settingsOledBlack => 'OLED 纯黑';
+
+  @override
+  String get settingsOledBlackDesc => '暗色主题使用纯黑背景，适合 OLED 屏幕';
+
+  @override
+  String get settingsHighContrast => '高对比模式';
+
+  @override
+  String get settingsHighContrastDesc => '提高描边与次级文字对比度，增强可读性';
+
+  @override
+  String get settingsWindowMaterial => '窗口材质';
+
+  @override
+  String get settingsWindowMaterialDesc =>
+      '桌面端窗口背景材质（Windows Mica/Acrylic、macOS vibrancy、Linux 透明）';
+
+  @override
+  String get settingsWindowMaterialNone => '无';
+
+  @override
+  String get settingsWindowMaterialMica => 'Mica';
+
+  @override
+  String get settingsWindowMaterialAcrylic => '亚克力';
+
+  @override
+  String get settingsWindowMaterialNote => '当前仅保存偏好；窗口材质需各平台原生桥接支持，后续逐步启用。';
+
+  @override
+  String get settingsUiDensity => '界面密度';
+
+  @override
+  String get settingsUiDensityComfortable => '舒适';
+
+  @override
+  String get settingsUiDensityCompact => '紧凑';
+
+  @override
+  String get settingsUiDensityDesc => '控制控件间距与点击区域';
+
+  @override
+  String get settingsUiRadiusScale => '圆角倍率';
+
+  @override
+  String settingsUiRadiusScaleDesc({required Object scale}) {
+    return '全局圆角缩放 $scale×';
+  }
+
+  @override
+  String get settingsAppearancePreset => '外观预设 / 主题包';
+
+  @override
+  String get settingsAppearancePresetDesc => '一键应用背景、封面样式、歌词排版与频谱组合';
+
+  @override
+  String get settingsAppearancePresetApply => '选择预设…';
+
+  @override
+  String get settingsAppearancePresetSave => '保存当前';
+
+  @override
+  String get settingsAppearancePresetDelete => '删除';
+
+  @override
+  String get settingsAppearancePresetExport => '复制 JSON';
+
+  @override
+  String get settingsAppearancePresetImport => '导入 JSON';
+
+  @override
+  String get settingsAppearancePresetDefault => '默认';
+
+  @override
+  String get settingsAppearancePresetMinimal => '极简 OLED';
+
+  @override
+  String get settingsAppearancePresetImmersive => '沉浸流沙';
+
+  @override
+  String get settingsAppearancePresetVinyl => '复古黑胶';
+
+  @override
+  String get settingsAppearancePresetHighContrast => '高对比';
+
+  @override
+  String settingsAppearancePresetSaved({required Object name}) {
+    return '已保存预设：$name';
+  }
+
+  @override
+  String get settingsAppearancePresetExported => '已复制当前外观 JSON';
+
+  @override
+  String get settingsAppearancePresetImportFailed => '导入失败：剪贴板不是有效预设 JSON';
+
+  @override
+  String get settingsAppearancePresetDeleted => '已删除预设';
 }
 
 /// The translations for Chinese, as used in Taiwan (`zh_TW`).
@@ -19732,4 +20168,222 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get settingsReverbPresetArena => '體育館';
+
+  @override
+  String get settingsPlayerBgCoverGradient => '多色渐变';
+
+  @override
+  String get settingsPlayerBgHybrid => '混合背景';
+
+  @override
+  String get settingsPlayerBgDim => '压暗强度';
+
+  @override
+  String get settingsPlayerBgBlurRadius => '模糊半径';
+
+  @override
+  String get settingsPlayerBgSaturation => '饱和度';
+
+  @override
+  String get settingsPlayerBgCoverToneContrast => '对比度';
+
+  @override
+  String get settingsPlayerBgHybridEffect => '叠加效果';
+
+  @override
+  String get settingsPlayerBgHybridOpacity => '叠加不透明度';
+
+  @override
+  String get settingsPlayerBgFadeMs => '背景切换时长';
+
+  @override
+  String get settingsPlayerBgFadeCurve => '背景切换曲线';
+
+  @override
+  String get settingsPlayerBgFadeCurveEase => '缓动';
+
+  @override
+  String get settingsPlayerBgFadeCurveLinear => '线性';
+
+  @override
+  String get settingsPlayerBgFadeCurveEaseIn => '缓入';
+
+  @override
+  String get settingsPlayerBgFadeCurveEaseOut => '缓出';
+
+  @override
+  String get settingsPlayerBgFadeCurveEaseInOut => '缓入缓出';
+
+  @override
+  String get settingsPlayerBgFluidRenderer => '流体渲染器';
+
+  @override
+  String get settingsPlayerBgFluidRendererMesh => '网格渐变';
+
+  @override
+  String get settingsPlayerBgFluidRendererIsolation => 'Isolation 四色渐变';
+
+  @override
+  String get settingsPlayerBgHybridEffectTitanium => '流沙';
+
+  @override
+  String get settingsPlayerBgHybridEffectFluid => '流体';
+
+  @override
+  String get settingsPlayerBgHybridEffectRipple => '水纹';
+
+  @override
+  String get settingsPlayerBgCoverStyle => '封面样式';
+
+  @override
+  String get settingsPlayerBgCoverStyleNormal => '普通';
+
+  @override
+  String get settingsPlayerBgCoverStyleVinyl => '黑胶唱片';
+
+  @override
+  String get settingsPlayerBgCoverStyleCassette => '磁带';
+
+  @override
+  String get settingsPlayerScrimPreset => '播放页遮罩';
+
+  @override
+  String get settingsPlayerScrimPresetAuto => '自动';
+
+  @override
+  String get settingsPlayerScrimPresetNone => '无';
+
+  @override
+  String get settingsPlayerScrimPresetSubtle => '轻柔';
+
+  @override
+  String get settingsPlayerScrimPresetStrong => '浓重';
+
+  @override
+  String get settingsLyricTypography => '歌词排版主题';
+
+  @override
+  String get settingsLyricTypographyDefault => '默认';
+
+  @override
+  String get settingsLyricTypographyCompact => '紧凑';
+
+  @override
+  String get settingsLyricTypographyRelaxed => '宽松';
+
+  @override
+  String get settingsLyricTypographyCentered => '居中强调';
+
+  @override
+  String get settingsSpectrumStyleMirrorBars => '镜像条形';
+
+  @override
+  String get settingsSpectrumStyleRing => '环形';
+
+  @override
+  String get settingsTransitionStyleZoom => '缩放推近';
+
+  @override
+  String get settingsTransitionStyleBlur => '模糊溶解';
+
+  @override
+  String get settingsOledBlack => 'OLED 纯黑';
+
+  @override
+  String get settingsOledBlackDesc => '暗色主题使用纯黑背景，适合 OLED 屏幕';
+
+  @override
+  String get settingsHighContrast => '高对比模式';
+
+  @override
+  String get settingsHighContrastDesc => '提高描边与次级文字对比度，增强可读性';
+
+  @override
+  String get settingsWindowMaterial => '窗口材质';
+
+  @override
+  String get settingsWindowMaterialDesc =>
+      '桌面端視窗背景材質（Windows Mica/Acrylic、macOS vibrancy、Linux 透明）';
+
+  @override
+  String get settingsWindowMaterialNone => '无';
+
+  @override
+  String get settingsWindowMaterialMica => 'Mica';
+
+  @override
+  String get settingsWindowMaterialAcrylic => '亚克力';
+
+  @override
+  String get settingsWindowMaterialNote => '当前仅保存偏好；窗口材质需各平台原生桥接支持，后续逐步启用。';
+
+  @override
+  String get settingsUiDensity => '界面密度';
+
+  @override
+  String get settingsUiDensityComfortable => '舒适';
+
+  @override
+  String get settingsUiDensityCompact => '紧凑';
+
+  @override
+  String get settingsUiDensityDesc => '控制控件间距与点击区域';
+
+  @override
+  String get settingsUiRadiusScale => '圆角倍率';
+
+  @override
+  String settingsUiRadiusScaleDesc({required Object scale}) {
+    return '全局圆角缩放 $scale×';
+  }
+
+  @override
+  String get settingsAppearancePreset => '外观预设 / 主题包';
+
+  @override
+  String get settingsAppearancePresetDesc => '一键应用背景、封面样式、歌词排版与频谱组合';
+
+  @override
+  String get settingsAppearancePresetApply => '选择预设…';
+
+  @override
+  String get settingsAppearancePresetSave => '保存当前';
+
+  @override
+  String get settingsAppearancePresetDelete => '删除';
+
+  @override
+  String get settingsAppearancePresetExport => '复制 JSON';
+
+  @override
+  String get settingsAppearancePresetImport => '导入 JSON';
+
+  @override
+  String get settingsAppearancePresetDefault => '默认';
+
+  @override
+  String get settingsAppearancePresetMinimal => '极简 OLED';
+
+  @override
+  String get settingsAppearancePresetImmersive => '沉浸流沙';
+
+  @override
+  String get settingsAppearancePresetVinyl => '复古黑胶';
+
+  @override
+  String get settingsAppearancePresetHighContrast => '高对比';
+
+  @override
+  String settingsAppearancePresetSaved({required Object name}) {
+    return '已保存预设：$name';
+  }
+
+  @override
+  String get settingsAppearancePresetExported => '已复制当前外观 JSON';
+
+  @override
+  String get settingsAppearancePresetImportFailed => '导入失败：剪贴板不是有效预设 JSON';
+
+  @override
+  String get settingsAppearancePresetDeleted => '已删除预设';
 }
