@@ -40,6 +40,18 @@ unsigned long (*g_signal_connect_data)(void* instance, const char* signal,
                                        void* handler, void* data,
                                        void* destroy, int flags) = nullptr;
 void (*g_signal_handler_disconnect)(void* instance, unsigned long id) = nullptr;
+// 先屏蔽同信号上已挂的处理器（Flutter Linux embedder 会先挂 delete-event
+// 并返回 TRUE 截断发射），关闭请求统一由桥接上报给 Dart 策略。
+unsigned (*g_signal_handlers_block_matched)(void* instance, int mask,
+                                             unsigned signal_id, int detail,
+                                             void* closure, void* func,
+                                             void* data) = nullptr;
+unsigned (*g_signal_handlers_unblock_matched)(void* instance, int mask,
+                                               unsigned signal_id, int detail,
+                                               void* closure, void* func,
+                                               void* data) = nullptr;
+int (*g_signal_lookup)(const char* name, unsigned long itype) = nullptr;
+unsigned long (*gtk_window_get_type)() = nullptr;
 // 取窗口：优先应用自身窗口列表（gtk_application_get_windows，官方 API，列表归
 // application 所有、无需释放）；避免 gtk_window_list_toplevels() 遍历全局顶层
 // 窗口列表（实测会陷入无上限遍历，导致主线程 100% CPU + 内存暴涨卡死）。
@@ -133,6 +145,9 @@ unsigned g_timer = 0;      // 信号不可用时的轮询兜底
 unsigned g_retry = 0;      // 启动早期窗口尚未创建时的重试 source
 unsigned long g_handlers[10] = {};
 int g_handler_count = 0;
+// delete-event 信号 id（屏蔽 / 恢复 Flutter embedder 预挂处理器用）。
+int g_delete_event_sid = 0;
+constexpr int kSignalMatchId = 1;
 std::atomic<bool> g_enabled{false};
 std::atomic<bool> g_minimized{false};
 std::atomic<bool> g_focused{true};
@@ -177,6 +192,16 @@ bool load() {
         g_gobject, "g_signal_connect_data");
     g_signal_handler_disconnect = sym<decltype(g_signal_handler_disconnect)>(
         g_gobject, "g_signal_handler_disconnect");
+    g_signal_handlers_block_matched =
+        sym<decltype(g_signal_handlers_block_matched)>(
+            g_gobject, "g_signal_handlers_block_matched");
+    g_signal_handlers_unblock_matched =
+        sym<decltype(g_signal_handlers_unblock_matched)>(
+            g_gobject, "g_signal_handlers_unblock_matched");
+    g_signal_lookup =
+        sym<decltype(g_signal_lookup)>(g_gobject, "g_signal_lookup");
+    gtk_window_get_type =
+        sym<decltype(gtk_window_get_type)>(g_gtk, "gtk_window_get_type");
     g_application_get_default = sym<decltype(g_application_get_default)>(
         g_gio, "g_application_get_default");
     gtk_application_get_windows = sym<decltype(gtk_application_get_windows)>(
@@ -465,6 +490,22 @@ void connectSignals() {
     // 鼠标按下时间（拖拽/缩放的 Wayland serial；不吞事件）。
     add("button-press-event", reinterpret_cast<void*>(&onButtonPress));
     // 关闭请求：拦截 delete-event（返回 TRUE），由 Dart 决定隐藏 / 退出。
+    // Flutter 3.50 Linux embedder 在 FlView realize 时已先连了一个
+    // delete-event 处理器（返回 TRUE 并触发引擎退出），会截断后连的处理器；
+    // 这里先屏蔽该信号上已有的处理器，再接入本桥接的拦截（disconnectSignals
+    // 断开本处理器后再恢复它们）。
+    if (g_delete_event_sid == 0 && g_signal_lookup != nullptr &&
+        gtk_window_get_type != nullptr) {
+        const int sid =
+            g_signal_lookup("delete-event", gtk_window_get_type());
+        if (sid > 0) g_delete_event_sid = sid;
+    }
+    if (g_delete_event_sid > 0 &&
+        g_signal_handlers_block_matched != nullptr) {
+        g_signal_handlers_block_matched(
+            g_win, kSignalMatchId, static_cast<unsigned>(g_delete_event_sid), 0,
+            nullptr, nullptr, nullptr);
+    }
     add("delete-event", reinterpret_cast<void*>(&onDeleteEvent));
 }
 
@@ -475,6 +516,12 @@ void disconnectSignals() {
         }
     }
     g_handler_count = 0;
+    if (g_win != nullptr && g_delete_event_sid > 0 &&
+        g_signal_handlers_unblock_matched != nullptr) {
+        g_signal_handlers_unblock_matched(
+            g_win, kSignalMatchId, static_cast<unsigned>(g_delete_event_sid), 0,
+            nullptr, nullptr, nullptr);
+    }
 }
 
 int setupOnMainThread(void*) {
