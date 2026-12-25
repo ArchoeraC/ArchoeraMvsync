@@ -23,13 +23,19 @@ class CassettePlayerCoverStyle extends PlayerCoverStyle {
   @override
   bool get beatResponsive => false;
 
+  /// 磁体外壳宽 = 基尺寸 × 1.26，高 = 宽 / 1.58（见 [_CassetteCover]）。
+  @override
+  PlayerCoverRingOutline ringOutline(double size) {
+    final w = size * 1.26;
+    return PlayerCoverRingOutline(
+      size: Size(w, w / 1.58),
+      cornerRadius: w * 0.045,
+    );
+  }
+
   @override
   Widget buildArtwork(BuildContext context, PlayerCoverStyleContext c) {
-    return _CassetteCover(
-      size: c.size,
-      playing: c.playing,
-      artwork: c.artwork,
-    );
+    return _CassetteCover(size: c.size, playing: c.playing, artwork: c.artwork);
   }
 }
 
@@ -175,10 +181,7 @@ class _CassetteCoverState extends State<_CassetteCover>
     final d = h * 0.24;
     return RotationTransition(
       turns: _ctrl,
-      child: CustomPaint(
-        size: Size.square(d),
-        painter: _CassetteReelPainter(),
-      ),
+      child: CustomPaint(size: Size.square(d), painter: _CassetteReelPainter()),
     );
   }
 }

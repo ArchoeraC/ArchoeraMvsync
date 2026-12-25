@@ -23,6 +23,7 @@ class _SpectrumViewState extends ConsumerState<SpectrumView>
     _painter = _SpectrumPainter(
       barWidth: 4,
       radius: widget.radius,
+      ringGeometry: widget.ringGeometry,
       repaint: _repaint,
     );
     _ticker = createTicker(_onTick)..start();
@@ -78,6 +79,7 @@ class _SpectrumViewState extends ConsumerState<SpectrumView>
         _painter.style != renderer ||
         _painter.reverse != reverse ||
         _painter.showPeak != showPeak ||
+        _painter.ringGeometry != widget.ringGeometry ||
         _painter.nowMs != _clockMs) {
       _painter
         ..barWidth = barWidth
@@ -85,6 +87,7 @@ class _SpectrumViewState extends ConsumerState<SpectrumView>
         ..style = renderer
         ..reverse = reverse
         ..showPeak = showPeak
+        ..ringGeometry = widget.ringGeometry
         ..nowMs = _clockMs;
       _repaint.value++;
     }

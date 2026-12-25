@@ -40,6 +40,17 @@ class PlayerCoverStyleContext {
   final Duration Function(Duration) animDuration;
 }
 
+/// 封面样式的 `ring` 频谱外轮廓声明（基尺寸下的可见外壳）。
+class PlayerCoverRingOutline {
+  const PlayerCoverRingOutline({
+    required this.size,
+    required this.cornerRadius,
+  });
+
+  final Size size;
+  final double cornerRadius;
+}
+
 /// 一种封面样式。
 abstract class PlayerCoverStyle {
   const PlayerCoverStyle();
@@ -50,6 +61,11 @@ abstract class PlayerCoverStyle {
   /// 该样式下封面本体是否参与播放/暂停缩放与鼓点脉冲。
   /// 黑胶/磁带外壳固定尺寸，返回 false（封面贴纸也不随节奏放大）。
   bool get beatResponsive => true;
+
+  /// `ring` 频谱贴身环绕时，给定基尺寸 [size] 下可见外壳的轮廓声明。
+  /// 默认即普通封面卡片本身（方卡）；黑胶为旋转盘面，磁带为横向外壳。
+  PlayerCoverRingOutline ringOutline(double size) =>
+      PlayerCoverRingOutline(size: Size(size, size), cornerRadius: 24);
 
   Widget build(BuildContext context, PlayerCoverStyleContext c) {
     // 兜底实现：按 beatResponsive 决定是否叠加缩放与鼓点脉冲，子类只需

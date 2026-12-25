@@ -26,6 +26,8 @@ import '../player/hover_volume_control.dart';
 import '../player/playback_progress_slider.dart';
 import '../player/queue_panel.dart';
 import '../player/spectrum_view.dart';
+import '../player/spectrum_view/styles/spectrum_style.dart';
+import '../player/spectrum_view/styles/spectrum_style_registry.dart';
 import '../common/toast.dart';
 import '../common/anim.dart';
 import '../common/glass_blur.dart';

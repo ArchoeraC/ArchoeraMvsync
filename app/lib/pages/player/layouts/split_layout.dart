@@ -55,6 +55,7 @@ class SplitPlayerLayout extends PlayerLayout {
           pulse: c.coverPulse,
           beatStrength: c.beatStrength,
           l10n: c.l10n,
+          spectrumOnCover: c.spectrumOnCover,
           coverBoundaryKey: c.sharedKeys[PlayerSharedElement.cover],
           infoBoundaryKey: c.sharedKeys[PlayerSharedElement.info],
         );
@@ -150,6 +151,7 @@ class SplitPlayerLayout extends PlayerLayout {
       pulse: c.coverPulse,
       beatStrength: c.beatStrength,
       l10n: c.l10n,
+      spectrumOnCover: c.spectrumOnCover,
       coverBoundaryKey: c.sharedKeys[PlayerSharedElement.cover],
       infoBoundaryKey: c.sharedKeys[PlayerSharedElement.info],
     );

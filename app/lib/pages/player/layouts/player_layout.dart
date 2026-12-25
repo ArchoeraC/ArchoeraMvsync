@@ -9,7 +9,8 @@
 /// - `buildBackdrop`：页面级附加层（整幅封面等），画在背景之上、内容之下；
 /// - `buildScrims`：随自动沉浸淡出的遮罩层（可空）；
 /// - `buildBody`：顶栏与底部控制之间的主体；
-/// - [usesDefaultBottomBar]：是否使用页面共享的底部控制区。
+/// - [usesDefaultBottomBar]：是否使用页面共享的底部控制区；
+/// - [supportsCoverSpectrum]：是否支持把 `host=cover` 的频谱样式挂到封面轮廓。
 ///
 /// 新增布局只需：实现 [PlayerLayout] → 加进 [playerLayouts] → 在偏好白名单
 /// （`coverLayouts`）与设置分段里登记 id；并把封面、曲目信息、歌词分别包进
@@ -32,6 +33,18 @@ const double kPlayerPageHorizontalPadding = 32;
 
 /// 播放页顶栏高度（竖向海报布局据此把内容起点对齐到封面下缘）。
 const double kPlayerTopBarHeight = 56;
+
+/// 播放页频谱落点（由偏好 + 频谱样式注册表声明的 host + 布局能力共同解析）。
+enum PlayerSpectrumPlacement {
+  /// 不渲染频谱（总开关关闭 / 性能模式 / 样式需要封面宿主但当前布局不支持）。
+  none,
+
+  /// 渲染在布局的横向频谱槽（页面底栏或 Vutron 自带底部槽）。
+  band,
+
+  /// 环绕布局封面（封面样式提供轮廓几何）。
+  cover,
+}
 
 /// 布局构建所需的共享状态（只读快照，布局不应修改）。
 class PlayerLayoutContext {
@@ -63,6 +76,7 @@ class PlayerLayoutContext {
     required this.onSeekLyric,
     required this.dragMs,
     required this.sharedKeys,
+    this.spectrumPlacement = PlayerSpectrumPlacement.band,
   });
 
   final Track? current;
@@ -127,6 +141,16 @@ class PlayerLayoutContext {
 
   /// 本布局的共享元素边界 key（封面 / 曲目信息 / 歌词）。
   final PlayerSharedElementKeys sharedKeys;
+
+  /// 频谱落点（声明式解析结果；布局不自行判断样式 id 或偏好）。
+  final PlayerSpectrumPlacement spectrumPlacement;
+
+  /// 便捷判断：频谱环绕封面。
+  bool get spectrumOnCover =>
+      spectrumPlacement == PlayerSpectrumPlacement.cover;
+
+  /// 便捷判断：频谱落在横向频谱槽。
+  bool get spectrumInBand => spectrumPlacement == PlayerSpectrumPlacement.band;
 }
 
 /// 播放页布局契约（见库注释）。
@@ -153,6 +177,13 @@ abstract class PlayerLayout {
 
   /// 顶栏歌词开关是否可用（整幅封面布局固定常驻歌词，不可关闭）。
   bool get lyricsToggleable => true;
+
+  /// 是否支持把 `host=cover` 的频谱样式（如 `ring`）环绕到封面轮廓。
+  ///
+  /// 默认 true；整幅海报封面铺满整页背景、没有独立封面边界，
+  /// 覆盖为 false 后页面会把该样式落点解析为
+  /// [PlayerSpectrumPlacement.none]（不环绕、也不退回底栏小环）。
+  bool get supportsCoverSpectrum => true;
 
   /// 歌词水平对齐（居中 / 靠左 / 靠右）。布局注册表按需覆盖：
   /// legacy 列表与 AMLL 物理墙都会按此对齐。
