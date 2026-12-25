@@ -26,8 +26,6 @@
   /* ── 开屏 ──────────────────────────────────────────────────────────── */
 
   var full = doc.getElementById("splash");
-  var stageFrame = doc.getElementById("stage-frame");
-  var stage = doc.getElementById("stage");
 
   var FULL_HOLD_MS = 1900;
   var DISMISS_MS = 550;
@@ -69,17 +67,6 @@
       brand.appendChild(span);
     });
     brand.setAttribute("data-split", "1");
-  }
-
-  // 页内演示直接克隆整屏开屏，保证两处结构永远一致
-  function buildStage() {
-    if (!full || !stageFrame) return;
-    var source = full.querySelector(".splash-screen");
-    if (!source) return;
-    var clone = source.cloneNode(true);
-    clone.classList.remove("is-playing", "is-static", "engine-on");
-    clone.removeAttribute("style");
-    stageFrame.appendChild(clone);
   }
 
   function play(screen, options) {
@@ -142,32 +129,14 @@
     }, reduceMotion ? 700 : FULL_HOLD_MS);
   }
 
-  function playStage() {
-    if (!stageFrame) return;
-    var screen = stageFrame.querySelector(".splash-screen");
-    var slow = doc.querySelector("[data-slowmo]");
-    play(screen, {
-      engine: engine,
-      speed: slow && slow.checked ? 2 : 1,
-    });
-  }
-
-  function setEngine(next, replay) {
+  function setEngine(next) {
     engine = next;
     writeEngine(next);
-    Array.prototype.forEach.call(
-      doc.querySelectorAll("[data-engine]"),
-      function (btn) {
-        var active = btn.getAttribute("data-engine") === next;
-        btn.classList.toggle("is-active", active);
-        btn.setAttribute("aria-pressed", String(active));
-      }
-    );
-    if (replay) playStage();
+    var screen = full && full.querySelector(".splash-screen");
+    if (screen) screen.classList.toggle("engine-on", next === "eraudio");
   }
 
   splitBrand(full);
-  buildStage();
 
   Array.prototype.forEach.call(
     doc.querySelectorAll("[data-replay-splash]"),
@@ -175,24 +144,6 @@
       btn.addEventListener("click", function () {
         closeMenu();
         showSplash();
-      });
-    }
-  );
-
-  var stageReplay = doc.querySelector("[data-stage-replay]");
-  if (stageReplay) stageReplay.addEventListener("click", playStage);
-
-  var stagePlay = doc.querySelector("[data-stage-play]");
-  if (stagePlay) stagePlay.addEventListener("click", playStage);
-
-  var slowmo = doc.querySelector("[data-slowmo]");
-  if (slowmo) slowmo.addEventListener("change", playStage);
-
-  Array.prototype.forEach.call(
-    doc.querySelectorAll("[data-engine]"),
-    function (btn) {
-      btn.addEventListener("click", function () {
-        setEngine(btn.getAttribute("data-engine"), true);
       });
     }
   );
@@ -216,10 +167,11 @@
   var header = doc.querySelector(".site-header");
   var progress = doc.querySelector(".scroll-progress span");
   var heroWindow = doc.querySelector("[data-parallax]");
-  var heroVisual = doc.getElementById("hero-visual");
+  var heroSection = doc.getElementById("hero");
   var cinema = doc.getElementById("cinema");
   var cinemaMedia = doc.querySelector("[data-cinema-media]");
-  var heroSection = doc.getElementById("hero");
+  var showcaseStage = doc.querySelector(".showcase-stage");
+  var showcaseStageWrap = doc.querySelector(".showcase-stage-wrap");
   var galleryProgress = doc.querySelector("[data-gallery-progress]");
   var galleryCount = doc.querySelector("[data-gallery-count]");
 
@@ -298,10 +250,10 @@
     if (cinema && cinemaMedia && !reduceMotion) {
       var rect = cinema.getBoundingClientRect();
       var span = cinema.offsetHeight - window.innerHeight;
-      var p = span > 0 ? Math.min(Math.max(-rect.top / span, 0), 1) : 0;
+      var cp = span > 0 ? Math.min(Math.max(-rect.top / span, 0), 1) : 0;
       cinemaMedia.style.setProperty(
         "--cinema-scale",
-        (1.06 - 0.06 * p).toFixed(4)
+        (1.08 - 0.08 * cp).toFixed(4)
       );
     }
   }
@@ -312,11 +264,32 @@
     window.requestAnimationFrame(onFrame);
   }
 
+  // 桌面端产品叙事：舞台在视口内垂直居中，与左侧当前步骤对齐
+  function positionShowcaseStage() {
+    if (!showcaseStage || !showcaseStageWrap) return;
+    if (window.innerWidth <= 1024) {
+      showcaseStageWrap.style.removeProperty("--stage-top");
+      return;
+    }
+    var headerH = header ? header.offsetHeight : 64;
+    var top = Math.max(
+      headerH + 24,
+      (window.innerHeight - showcaseStage.offsetHeight) / 2
+    );
+    showcaseStageWrap.style.setProperty("--stage-top", Math.round(top) + "px");
+  }
+
   window.addEventListener("scroll", onScroll, { passive: true });
-  window.addEventListener("resize", function () {
-    if (window.innerWidth > 900) closeMenu();
-    onScroll();
-  }, { passive: true });
+  window.addEventListener(
+    "resize",
+    function () {
+      if (window.innerWidth > 900) closeMenu();
+      positionShowcaseStage();
+      onScroll();
+    },
+    { passive: true }
+  );
+  positionShowcaseStage();
   onFrame();
 
   // 当前区块高亮
@@ -340,8 +313,6 @@
       navObserver.observe(section);
     });
   }
-
-  // 页脚“回到顶部”不写入历史之外的行为，交给原生锚点即可。
 
   /* ── 滚动显现 ──────────────────────────────────────────────────────── */
 
@@ -408,6 +379,13 @@
       if (stageEl) stageEl.setAttribute("data-stage", String(index));
     }
 
+    steps.forEach(function (step) {
+      step.addEventListener("click", function () {
+        var index = Number(step.getAttribute("data-step"));
+        if (!isNaN(index)) activate(index);
+      });
+    });
+
     if (!("IntersectionObserver" in window)) {
       activate(0);
       return;
@@ -430,37 +408,6 @@
       stepObserver.observe(step);
     });
     activate(0);
-  })();
-
-  /* ── 页内开屏演示：进入视口自动播一次 ─────────────────────────────── */
-
-  (function setupStageAutoplay() {
-    if (!stage || !stageFrame) return;
-    if (/[?&]preview\b/.test(window.location.search)) return;
-    var played = false;
-
-    function playOnce() {
-      if (played) return;
-      played = true;
-      playStage();
-    }
-
-    if (!("IntersectionObserver" in window)) {
-      playOnce();
-      return;
-    }
-
-    var stageObserver = new IntersectionObserver(
-      function (entries) {
-        entries.forEach(function (entry) {
-          if (!entry.isIntersecting) return;
-          playOnce();
-          stageObserver.disconnect();
-        });
-      },
-      { threshold: 0.3 }
-    );
-    stageObserver.observe(stage);
   })();
 
   /* ── 跑马灯：复制一份内容以实现无缝循环 ────────────────────────────── */
@@ -488,11 +435,6 @@
     if (!platform) return;
 
     var label = { linux: "Linux", windows: "Windows", macos: "macOS" }[platform];
-    var formats = {
-      linux: ".deb / .rpm / .pkg.tar.zst / .AppImage / .flatpak",
-      windows: "安装包 / portable zip",
-      macos: ".app（Intel / Apple Silicon）"
-    };
 
     var cards = Array.prototype.slice.call(
       doc.querySelectorAll(".download-card[data-platform]")
@@ -510,26 +452,10 @@
       grid.insertBefore(recommendedCard, grid.firstChild);
     }
 
-    var notes = Array.prototype.slice.call(
-      doc.querySelectorAll(".install-note[data-platform]")
-    );
-    var notesWrap = doc.querySelector(".install-notes");
-    var recommendedNote = null;
-
-    notes.forEach(function (noteEl) {
-      var match = noteEl.getAttribute("data-platform") === platform;
-      noteEl.classList.toggle("is-detected", match);
-      if (match) recommendedNote = noteEl;
-    });
-
-    if (notesWrap && recommendedNote) {
-      notesWrap.insertBefore(recommendedNote, notesWrap.firstChild);
-    }
-
     var note = doc.querySelector("[data-platform-note]");
     if (!note) return;
     note.textContent =
-      "检测到当前系统：" + label + "。已把 " + label + " 版本排在最前（" + formats[platform] + "），下方安装说明同步高亮。";
+      "检测到当前系统：" + label + "，已置顶并高亮对应版本。";
   })();
 
   /* ── 播放页布局切换 ───────────────────────────────────────────────── */
@@ -549,7 +475,10 @@
           other.setAttribute("aria-selected", String(active));
         });
         var src = tab.getAttribute("data-src");
-        if (src) preview.src = src;
+        if (src) {
+          preview.src = src;
+          preview.alt = tab.textContent.trim() + " 播放页布局预览";
+        }
       });
     });
   })();
@@ -603,12 +532,12 @@
 
     if (prev) {
       prev.addEventListener("click", function () {
-        gallery.scrollBy({ left: -step(), behavior: "smooth" });
+        gallery.scrollBy({ left: -step(), behavior: reduceMotion ? "auto" : "smooth" });
       });
     }
     if (next) {
       next.addEventListener("click", function () {
-        gallery.scrollBy({ left: step(), behavior: "smooth" });
+        gallery.scrollBy({ left: step(), behavior: reduceMotion ? "auto" : "smooth" });
       });
     }
 
@@ -617,10 +546,10 @@
     gallery.addEventListener("keydown", function (event) {
       if (event.key === "ArrowRight") {
         event.preventDefault();
-        gallery.scrollBy({ left: step(), behavior: "smooth" });
+        gallery.scrollBy({ left: step(), behavior: reduceMotion ? "auto" : "smooth" });
       } else if (event.key === "ArrowLeft") {
         event.preventDefault();
-        gallery.scrollBy({ left: -step(), behavior: "smooth" });
+        gallery.scrollBy({ left: -step(), behavior: reduceMotion ? "auto" : "smooth" });
       }
     });
     onGalleryScroll();
@@ -633,15 +562,26 @@
     var closeBtn = doc.querySelector("[data-lightbox-close]");
     if (!box || !image || !caption) return;
 
+    var triggers = Array.prototype.slice.call(
+      doc.querySelectorAll("[data-lightbox]")
+    );
+    var currentIndex = -1;
     var lastFocus = null;
 
-    function open(trigger) {
-      lastFocus = trigger || null;
+    function render(index) {
+      var trigger = triggers[index];
+      if (!trigger) return;
+      currentIndex = index;
       image.src = trigger.getAttribute("data-full") || "";
       var label = trigger.getAttribute("data-caption") || "";
       var alt = trigger.querySelector("img");
       image.alt = alt ? alt.getAttribute("alt") || label : label;
       caption.textContent = label;
+    }
+
+    function open(index, trigger) {
+      lastFocus = trigger || triggers[index] || null;
+      render(index);
       box.classList.add("is-open");
       box.setAttribute("aria-hidden", "false");
       body.classList.add("lightbox-open");
@@ -653,39 +593,42 @@
       box.setAttribute("aria-hidden", "true");
       body.classList.remove("lightbox-open");
       image.removeAttribute("src");
+      currentIndex = -1;
       if (lastFocus && typeof lastFocus.focus === "function") lastFocus.focus();
     }
 
-    Array.prototype.forEach.call(
-      doc.querySelectorAll("[data-lightbox]"),
-      function (trigger) {
-        trigger.addEventListener("click", function () {
-          open(trigger);
-        });
-      }
-    );
+    triggers.forEach(function (trigger, index) {
+      trigger.addEventListener("click", function () {
+        open(index, trigger);
+      });
+    });
 
     if (closeBtn) closeBtn.addEventListener("click", close);
     box.addEventListener("click", function (event) {
       if (event.target === box) close();
     });
     doc.addEventListener("keydown", function (event) {
-      if (event.key === "Escape" && box.classList.contains("is-open")) {
+      if (!box.classList.contains("is-open")) return;
+      if (event.key === "Escape") {
         close();
+      } else if (event.key === "ArrowRight" && triggers.length) {
+        render((currentIndex + 1) % triggers.length);
+      } else if (event.key === "ArrowLeft" && triggers.length) {
+        render((currentIndex - 1 + triggers.length) % triggers.length);
       }
     });
   })();
 
   /* ── 初始化状态 ───────────────────────────────────────────────────── */
 
-  setEngine(engine, false);
+  setEngine(engine);
 
   var params = new URLSearchParams(window.location.search);
   var preview = params.has("preview");
 
   var engineParam = params.get("engine");
   if (engineParam === "eraudio" || engineParam === "stable") {
-    setEngine(engineParam, false);
+    setEngine(engineParam);
   }
 
   if (params.has("static")) {
@@ -708,17 +651,6 @@
     revealEls.forEach(function (el) {
       el.classList.add("is-in");
     });
-    if (stageFrame) {
-      var previewStage = stageFrame.querySelector(".splash-screen");
-      previewStage.classList.toggle("engine-on", engine === "eraudio");
-      previewStage.classList.add("is-static");
-    }
-  }
-
-  // 演示区直接呈现动画终态（截图 / 观感检查用）
-  if (params.get("stage") === "end" && stageFrame) {
-    var stageScreen = stageFrame.querySelector(".splash-screen");
-    play(stageScreen, { engine: engine, speed: 0.001 });
   }
 
   // 供首屏兜底脚本判断主脚本是否已正常跑完

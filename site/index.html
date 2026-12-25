@@ -4,6 +4,7 @@
   Copyright (C) 2026 Archoera && BetaStudio2
   SPDX-License-Identifier: AGPL-3.0-or-later
   纯静态：无构建、无 CDN、无 Node 运行时依赖。
+  视觉基准：ArchoeraMusic-UI @ 60e53c40（MIT，见 docs/ui-design-baseline.md）。
   开屏动效参数见 assets/css/site.css 与 assets/js/site.js 顶部说明。
 -->
 <html lang="zh-CN">
@@ -52,7 +53,7 @@
   <style>
     #splash { display: none !important; }
     .char { animation: none !important; }
-    [data-reveal] { opacity: 1 !important; transform: none !important; }
+    [data-reveal], [data-media-reveal] { opacity: 1 !important; transform: none !important; clip-path: none !important; }
   </style>
 </noscript>
 
@@ -72,6 +73,7 @@
 </div>
 
 <div class="scroll-progress" aria-hidden="true"><span></span></div>
+<a class="skip-link" href="#main">跳到主要内容</a>
 
 <header class="site-header">
   <div class="wrap header-inner">
@@ -91,7 +93,7 @@
     </nav>
 
     <div class="header-actions">
-      <button class="btn btn-ghost btn-sm replay-btn" type="button" data-replay-splash>重播开屏</button>
+      <button class="btn btn-quiet btn-sm replay-btn" type="button" data-replay-splash>重播开屏</button>
       <a class="btn btn-primary btn-sm" href="https://github.com/ArchoeraC/ArchoeraMvsync/releases/latest" target="_blank" rel="noopener">下载</a>
       <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="mobile-menu" aria-label="打开菜单">
         <span></span><span></span>
@@ -121,25 +123,39 @@
   <section class="hero" id="hero">
     <div class="hero-bg" aria-hidden="true">
       <div class="hero-aura"></div>
+      <div class="hero-beam"></div>
       <div class="hero-grid"></div>
       <div class="hero-grain"></div>
+      <div class="hero-vignette"></div>
     </div>
 
     <div class="wrap hero-inner">
-      <p class="hero-kicker">ARCHOERAMVSYNC <span class="dot-sep"></span> 开源桌面音乐播放器</p>
+      <div class="hero-head">
+        <p class="hero-kicker">
+          <span class="hero-kicker-mark">ARCHOERAMVSYNC</span>
+          <span class="dot-sep" aria-hidden="true"></span>
+          <span>开源桌面音乐播放器</span>
+        </p>
+        <p class="hero-side-note">LISTENING ROOM<br>DESKTOP · LOCAL-FIRST</p>
+      </div>
+
       <h1 class="hero-title">
         <span class="line"><span>把音乐，</span></span>
         <span class="line"><span>放回自己的播放器里。</span></span>
       </h1>
-      <p class="hero-sub">
-        本地曲库与自建流媒体，收在同一个界面里。<br>
-        UI 用 Flutter，解码与 DSP 在原生层完成。
-      </p>
-      <div class="hero-cta">
-        <a class="btn btn-primary btn-lg" href="https://github.com/ArchoeraC/ArchoeraMvsync/releases/latest" target="_blank" rel="noopener">下载最新版本</a>
-        <button class="btn btn-ghost btn-lg" type="button" data-replay-splash>看看开屏</button>
-        <a class="btn btn-quiet" href="https://github.com/ArchoeraC/ArchoeraMvsync" target="_blank" rel="noopener">浏览源码 ↗</a>
+
+      <div class="hero-lede-row">
+        <p class="hero-sub">
+          本地曲库与自建流媒体，收在同一个界面里。<br>
+          UI 用 Flutter，解码与 DSP 在原生层完成。
+        </p>
+        <div class="hero-cta">
+          <a class="btn btn-primary btn-lg" href="https://github.com/ArchoeraC/ArchoeraMvsync/releases/latest" target="_blank" rel="noopener">下载最新版本</a>
+          <button class="btn btn-ghost btn-lg" type="button" data-replay-splash>看看开屏</button>
+          <a class="btn btn-quiet" href="https://github.com/ArchoeraC/ArchoeraMvsync" target="_blank" rel="noopener">浏览源码 ↗</a>
+        </div>
       </div>
+
       <ul class="hero-meta">
         <li>Linux · Windows · macOS</li>
         <li>免费 · 无广告</li>
@@ -172,6 +188,11 @@
         </span>
       </div>
     </div>
+
+    <div class="hero-scroll" aria-hidden="true">
+      <span>SCROLL</span>
+      <i></i>
+    </div>
   </section>
 
   <!-- ══ 跑马灯 ═══════════════════════════════════════════════════════ -->
@@ -198,38 +219,46 @@
   </section>
 
   <!-- ══ 立场 ═════════════════════════════════════════════════════════ -->
-  <section class="manifesto">
+  <section class="manifesto section" id="manifesto">
     <div class="wrap">
-      <p class="kicker" data-reveal>立场</p>
-      <div class="manifesto-lines">
-        <p class="manifesto-line" data-reveal>不塞广告。</p>
-        <p class="manifesto-line" data-reveal>不做遥测。</p>
-        <p class="manifesto-line" data-reveal>不要提权。</p>
-      </div>
-      <p class="manifesto-copy" data-reveal>
-        只做播放器该做的事：整理音源、解出声音、把界面交给你。
-        凭据放在本地保险库，运行时不请求管理员或 root。
-      </p>
+      <header class="section-head compact" data-reveal>
+        <p class="kicker"><span class="kicker-num">01</span>立场</p>
+      </header>
 
-      <dl class="stats">
-        <div data-reveal>
-          <dt>12</dt>
-          <dd><strong>种音频格式</strong><span>FLAC / APE / DSD / Opus…</span></dd>
+      <div class="manifesto-layout">
+        <div class="manifesto-lines">
+          <p class="manifesto-line" data-reveal>不塞广告。</p>
+          <p class="manifesto-line" data-reveal>不做遥测。</p>
+          <p class="manifesto-line" data-reveal>不要提权。</p>
         </div>
-        <div data-reveal>
-          <dt>3</dt>
-          <dd><strong>套播放页布局</strong><span>default / fullscreen / vutron</span></dd>
+
+        <div class="manifesto-side">
+          <p class="manifesto-copy" data-reveal>
+            只做播放器该做的事：整理音源、解出声音、把界面交给你。
+            凭据放在本地保险库，运行时不请求管理员或 root。
+          </p>
+
+          <dl class="stats">
+            <div data-reveal>
+              <dt>12</dt>
+              <dd><strong>种音频格式</strong><span>FLAC / APE / DSD / Opus…</span></dd>
+            </div>
+            <div data-reveal>
+              <dt>3</dt>
+              <dd><strong>套播放页布局</strong><span>default / fullscreen / vutron</span></dd>
+            </div>
+            <div data-reveal>
+              <dt>8</dt>
+              <dd><strong>个样式域</strong><span>布局 / 背景 / 转场 / 频谱…</span></dd>
+            </div>
+            <div data-reveal>
+              <dt>本机</dt>
+              <dd><strong>凭据存储</strong><span>凭据不出本机</span></dd>
+            </div>
+          </dl>
+          <p class="stats-note" data-reveal>以上数字来自当前实现，规格以仓库源码为准。</p>
         </div>
-        <div data-reveal>
-          <dt>8</dt>
-          <dd><strong>个样式域</strong><span>布局 / 背景 / 转场 / 频谱…</span></dd>
-        </div>
-        <div data-reveal>
-          <dt>本机</dt>
-          <dd><strong>凭据存储</strong><span>凭据不出本机</span></dd>
-        </div>
-      </dl>
-      <p class="stats-note" data-reveal>以上数字来自当前实现，规格以仓库源码为准。</p>
+      </div>
     </div>
   </section>
 
@@ -241,11 +270,15 @@
              alt="沉浸式全屏播放页：封面、逐字歌词与底部频谱">
       </div>
       <div class="cinema-shade" aria-hidden="true"></div>
+      <div class="cinema-top wrap" aria-hidden="true">
+        <span>PLAYER / FULLSCREEN</span>
+        <span>02 — 播放页</span>
+      </div>
       <div class="wrap cinema-copy" data-reveal>
-        <p class="kicker">播放页</p>
+        <p class="kicker"><span class="kicker-num">02</span>播放页</p>
         <h2>封面和歌词，<br>值得占满整块屏幕。</h2>
         <p class="cinema-lede">
-          逐字歌词、封面取色背景与频谱。
+          逐字歌词、封面取色背景与频谱。<br>
           声音在后台，画面在眼前。
         </p>
         <ul class="cinema-tags">
@@ -256,11 +289,17 @@
   </section>
 
   <!-- ══ 产品叙事（滚动切换）═════════════════════════════════════════ -->
-  <section class="showcase" id="product">
+  <section class="showcase section" id="product">
     <div class="wrap">
-      <header class="section-head" data-reveal>
-        <p class="kicker">产品</p>
-        <h2>从音源到声音，<br>都在一扇窗里。</h2>
+      <header class="section-head split" data-reveal>
+        <div>
+          <p class="kicker"><span class="kicker-num">03</span>产品</p>
+          <h2>从音源到声音，<br>都在一扇窗里。</h2>
+        </div>
+        <p class="section-lede">
+          向下滚动，看同一套播放器如何串起曲库、解码与外观。
+          每一步都对应真实界面，不是拼出来的效果图。
+        </p>
       </header>
 
       <div class="showcase-layout">
@@ -291,10 +330,10 @@
 
           <article class="showcase-step" data-step="2" data-reveal>
             <p class="step-index">03</p>
-            <h3>外观，不写死</h3>
+            <h3>外观，按喜好调整</h3>
             <p>
               播放页布局、背景、封面转场、频谱、页面转场、侧栏、主题色与外观风格，
-              都能单独换。未知 id 安全回退，旧配置不会把界面弄坏。
+              支持分别调整。遇到未知 id 会回退到默认项，尽量避免旧配置影响使用。
             </p>
             <ul class="step-tags">
               <li>换布局</li><li>换背景</li><li>换配色</li>
@@ -307,6 +346,7 @@
             <div class="stage-top">
               <span class="stage-dot"></span>
               <span data-stage-label>PRODUCT VIEW 01 / 03</span>
+              <span class="stage-rail" aria-hidden="true"><i></i><i></i><i></i></span>
             </div>
 
             <div class="stage-view view-library is-active" data-view="0">
@@ -369,7 +409,7 @@
     <div class="wrap">
       <header class="section-head split" data-reveal>
         <div>
-          <p class="kicker">功能</p>
+          <p class="kicker"><span class="kicker-num">04</span>功能</p>
           <h2>该有的都有，<br>不该有的不做。</h2>
         </div>
         <p class="section-lede">
@@ -382,38 +422,50 @@
         <article class="capability" data-reveal>
           <span class="cap-index">01</span>
           <span class="cap-icon"><span class="icon" aria-hidden="true">&#xE14F;</span></span>
-          <h3>本地曲库</h3>
-          <p>多目录增量 / 全量扫描，元数据刮削、坏文件隔离与本地搜索。</p>
+          <div class="cap-body">
+            <h3>本地曲库</h3>
+            <p>多目录增量 / 全量扫描，元数据刮削、坏文件隔离与本地搜索。</p>
+          </div>
         </article>
         <article class="capability" data-reveal>
           <span class="cap-index">02</span>
           <span class="cap-icon"><span class="icon" aria-hidden="true">&#xE180;</span></span>
-          <h3>媒体服务器</h3>
-          <p>支持 Subsonic / Jellyfin / Emby，也能自建服务端；统一走本地播放链路。</p>
+          <div class="cap-body">
+            <h3>媒体服务器</h3>
+            <p>支持 Subsonic / Jellyfin / Emby，也能自建服务端；统一走本地播放链路。</p>
+          </div>
         </article>
         <article class="capability" data-reveal>
           <span class="cap-index">03</span>
           <span class="cap-icon"><span class="icon" aria-hidden="true">&#xE115;</span></span>
-          <h3>统一音频引擎</h3>
-          <p>EQ、响度归一化、限幅、FFT、变速变调集中在一套 C 引擎。</p>
+          <div class="cap-body">
+            <h3>统一音频引擎</h3>
+            <p>EQ、响度归一化、限幅、FFT、变速变调集中在一套 C 引擎。</p>
+          </div>
         </article>
         <article class="capability" data-reveal>
           <span class="cap-index">04</span>
           <span class="cap-icon"><span class="icon" aria-hidden="true">&#xE11D;</span></span>
-          <h3>EraAudio 内核</h3>
-          <p>FFmpeg 保持默认，自研 Zig 内核按格式逐步接管，接口不变。</p>
+          <div class="cap-body">
+            <h3>EraAudio 内核</h3>
+            <p>FFmpeg 保持默认，自研 Zig 内核按格式逐步接管，接口不变。</p>
+          </div>
         </article>
         <article class="capability" data-reveal>
           <span class="cap-index">05</span>
           <span class="cap-icon"><span class="icon" aria-hidden="true">&#xE1BB;</span></span>
-          <h3>播放页与歌词</h3>
-          <p>逐字歌词、封面取色与频谱，可随播放页布局切换。</p>
+          <div class="cap-body">
+            <h3>播放页与歌词</h3>
+            <p>逐字歌词、封面取色与频谱，可随播放页布局切换。</p>
+          </div>
         </article>
         <article class="capability" data-reveal>
           <span class="cap-index">06</span>
           <span class="cap-icon"><span class="icon" aria-hidden="true">&#xE1A4;</span></span>
-          <h3>流媒体</h3>
-          <p>可接 Subsonic / Jellyfin / Emby，也能自建服务端；统一走本地播放链路。</p>
+          <div class="cap-body">
+            <h3>流媒体</h3>
+            <p>可接 Subsonic / Jellyfin / Emby，也能自建服务端；凭据留在本地保险库。</p>
+          </div>
         </article>
       </div>
     </div>
@@ -423,7 +475,7 @@
   <section class="section section-engine" id="engine">
     <div class="wrap">
       <header class="section-head" data-reveal>
-        <p class="kicker">引擎</p>
+        <p class="kicker"><span class="kicker-num">05</span>引擎</p>
         <h2>一条管线，<br>从文件到耳朵。</h2>
         <p class="section-lede">
           解码、DSP 与输出都在进程内的原生库里完成，Dart 只负责调度和画面。
@@ -500,12 +552,12 @@
     <div class="wrap">
       <header class="section-head split" data-reveal>
         <div>
-          <p class="kicker">外观</p>
-          <h2>整套外观，<br>都是可替换的。</h2>
+          <p class="kicker"><span class="kicker-num">06</span>外观</p>
+          <h2>整套外观，<br>按喜好搭配。</h2>
         </div>
         <p class="section-lede">
           每个样式域由「契约 + 注册表 + 独立模块」三部分组成，偏好只存 id；
-          未知 id 一律回退默认项，旧配置不会把界面弄坏。
+          遇到未知 id 会回退到默认项，尽量避免旧配置影响界面。
         </p>
       </header>
 
@@ -556,7 +608,7 @@
     <div class="wrap">
       <header class="section-head split" data-reveal>
         <div>
-          <p class="kicker">界面</p>
+          <p class="kicker"><span class="kicker-num">07</span>界面</p>
           <h2>界面长什么样，<br>直接看。</h2>
         </div>
         <p class="section-lede">
@@ -640,85 +692,12 @@
     </div>
   </section>
 
-  <!-- ══ 开屏动效 ═════════════════════════════════════════════════════ -->
-  <section class="section section-splash" id="splash-demo">
-    <div class="wrap">
-      <header class="section-head" data-reveal>
-        <p class="kicker">开屏动效</p>
-        <h2>开屏，按源码重放。</h2>
-        <p class="section-lede">
-          参数取自 <code>splash_screen.dart</code> 与 <code>bootstrap.dart</code>：
-          Logo 上滑渐亮，字标逐字浮现，底部小字延迟上移，1.9s 后 550ms 淡出。
-          这里用 CSS 重放，不是录制视频。
-        </p>
-      </header>
-
-      <div class="stage-shell" data-reveal>
-        <div class="stage" id="stage">
-          <div class="stage-frame" id="stage-frame"></div>
-          <button class="stage-play" type="button" data-stage-play aria-label="重播开屏动效">
-            <span class="play-tri" aria-hidden="true"></span>
-          </button>
-        </div>
-        <div class="stage-bar">
-          <div class="seg" role="group" aria-label="解码引擎">
-            <button type="button" class="seg-btn is-active" data-engine="stable" aria-pressed="true">Stable</button>
-            <button type="button" class="seg-btn" data-engine="eraudio" aria-pressed="false">EraAudio</button>
-          </div>
-          <label class="switch">
-            <input type="checkbox" data-slowmo>
-            <span>0.5× 慢放</span>
-          </label>
-          <button class="btn btn-ghost btn-sm" type="button" data-stage-replay>重播</button>
-          <p class="stage-hint">演示只播放 1s 入场；实际应用在 1.9s 后淡出到主界面。</p>
-        </div>
-      </div>
-
-      <div class="timeline" data-reveal>
-        <div class="timeline-item">
-          <span class="time">0 – 550ms</span>
-          <strong>背景光晕</strong>
-          <p>主色径向渐变淡入，easeOut</p>
-        </div>
-        <div class="timeline-item">
-          <span class="time">0 – 500ms</span>
-          <strong>Logo</strong>
-          <p>上移 16% 高度并渐亮，easeOutExpo</p>
-        </div>
-        <div class="timeline-item">
-          <span class="time">38ms / 字</span>
-          <strong>字标</strong>
-          <p>单字 420ms 浮现，easeOutCubic</p>
-        </div>
-        <div class="timeline-item">
-          <span class="time">350 – 850ms</span>
-          <strong>底部小字</strong>
-          <p>上移并渐显到 40% 不透明度</p>
-        </div>
-        <div class="timeline-item">
-          <span class="time">500 – 950ms</span>
-          <strong>引擎行</strong>
-          <p>EraAudio 时出现，终态 80%</p>
-        </div>
-        <div class="timeline-item">
-          <span class="time">1900 – 2450ms</span>
-          <strong>淡出</strong>
-          <p>透明度 1→0、缩放 1→0.98、上移 3%</p>
-        </div>
-      </div>
-
-      <p class="footnote" data-reveal>
-        系统开启「减少动态效果」时，开屏直接呈静态画面并跳过淡出——与应用的性能模式一致。
-      </p>
-    </div>
-  </section>
-
   <!-- ══ 下载 ═════════════════════════════════════════════════════════ -->
   <section class="section section-download" id="download">
     <div class="wrap">
       <header class="section-head" data-reveal>
-        <p class="kicker">下载</p>
-        <h2>挑一个包，<br>装上就能听。</h2>
+        <p class="kicker"><span class="kicker-num">08</span>下载</p>
+        <h2>把播放器，<br>装进你的桌面。</h2>
         <p class="section-lede">
           三端安装包由 CI 从源码构建。版本、校验值与安装说明以
           <a href="https://github.com/ArchoeraC/ArchoeraMvsync/releases/latest" target="_blank" rel="noopener">Releases</a>
@@ -732,12 +711,16 @@
           <div class="download-head">
             <h3>Linux</h3>
             <span class="download-arch">x86_64</span>
+            <span class="detected-badge">当前系统</span>
           </div>
-          <p class="pkg-line"><code>.deb</code><code>.rpm</code><code>.pkg.tar.zst</code><code>.AppImage</code><code>.flatpak</code></p>
-          <p class="download-copy">
-            Ubuntu 24.04 / Deepin 25 / Fedora / Arch，另有 NixOS flake 产物。
-            每个包内附 <code>BUILD-INFO.txt</code>，写明构建基线与最低 glibc。
-          </p>
+          <div class="download-body">
+            <p class="pkg-line"><code>.deb</code><code>.rpm</code><code>.pkg.tar.zst</code><code>.AppImage</code><code>.flatpak</code></p>
+            <p class="download-copy">
+              Ubuntu 24.04 / Deepin 25 / Fedora / Arch，另有 NixOS flake 产物。
+              每个包内附 <code>BUILD-INFO.txt</code>，写明构建基线与最低 glibc。
+            </p>
+            <p class="install-note" data-platform="linux"><strong>选择包格式</strong>按发行版使用 .deb / .rpm / .pkg.tar.zst；AppImage 需赋予执行权限；flatpak 安装步骤见包内说明。</p>
+          </div>
           <a class="download-link" href="https://github.com/ArchoeraC/ArchoeraMvsync/releases/latest" target="_blank" rel="noopener">获取 Linux 版本 <span>↗</span></a>
         </article>
 
@@ -745,12 +728,16 @@
           <div class="download-head">
             <h3>Windows</h3>
             <span class="download-arch">x64</span>
+            <span class="detected-badge">当前系统</span>
           </div>
-          <p class="pkg-line"><code>安装包</code><code>portable zip</code></p>
-          <p class="download-copy">
-            Inno Setup 安装向导默认 per-user，不需要管理员权限；
-            也有解压即用的便携版，配置随身带走。
-          </p>
+          <div class="download-body">
+            <p class="pkg-line"><code>安装包</code><code>portable zip</code></p>
+            <p class="download-copy">
+              Inno Setup 安装向导默认 per-user，不需要管理员权限；
+              也有解压即用的便携版，配置随身带走。
+            </p>
+            <p class="install-note" data-platform="windows"><strong>SmartScreen 提示</strong>点「更多信息」→「仍要运行」。安装向导默认 per-user，不会写入 HKLM，也不需要管理员权限。</p>
+          </div>
           <a class="download-link" href="https://github.com/ArchoeraC/ArchoeraMvsync/releases/latest" target="_blank" rel="noopener">获取 Windows 版本 <span>↗</span></a>
         </article>
 
@@ -758,29 +745,18 @@
           <div class="download-head">
             <h3>macOS</h3>
             <span class="download-arch">Intel / Apple Silicon</span>
+            <span class="detected-badge">当前系统</span>
           </div>
-          <p class="pkg-line"><code>.app</code></p>
-          <p class="download-copy">
-            Intel 与 Apple Silicon 分别构建，产物随 Release 一并上传；
-            Intel 版要求 macOS 14+，并随 Apple / Flutter 的 Intel 弃用同步收尾。
-            首次打开如遇 Gatekeeper 提示，按下方说明放行。
-          </p>
+          <div class="download-body">
+            <p class="pkg-line"><code>.app</code></p>
+            <p class="download-copy">
+              Intel 与 Apple Silicon 分别构建，产物随 Release 一并上传；
+              Intel 版要求 macOS 14+，并随 Apple / Flutter 的 Intel 弃用同步收尾。
+              首次打开如遇 Gatekeeper 提示，按安装说明放行。
+            </p>
+            <p class="install-note" data-platform="macos"><strong>首次打开被拦截</strong>系统设置 → 隐私与安全性 → 「仍要打开」；或在终端执行 <code>xattr -cr /Applications/ArchoeraMvsync.app</code> 后再试。</p>
+          </div>
           <a class="download-link" href="https://github.com/ArchoeraC/ArchoeraMvsync/releases/latest" target="_blank" rel="noopener">获取 macOS 版本 <span>↗</span></a>
-        </article>
-      </div>
-
-      <div class="install-notes">
-        <article class="install-note" data-platform="linux" data-reveal>
-          <h3>Linux · 选择包格式</h3>
-          <p>按发行版使用 .deb / .rpm / .pkg.tar.zst；AppImage 需赋予执行权限；flatpak 安装步骤见包内说明。</p>
-        </article>
-        <article class="install-note" data-platform="windows" data-reveal>
-          <h3>Windows · SmartScreen 提示</h3>
-          <p>点「更多信息」→「仍要运行」。安装向导默认 per-user，不会写入 HKLM，也不需要管理员权限。</p>
-        </article>
-        <article class="install-note" data-platform="macos" data-reveal>
-          <h3>macOS · 首次打开被拦截</h3>
-          <p>系统设置 → 隐私与安全性 → 「仍要打开」；或在终端执行 <code>xattr -cr /Applications/ArchoeraMvsync.app</code> 后再试。</p>
         </article>
       </div>
 
@@ -807,7 +783,7 @@
     <div class="wrap">
       <header class="section-head split" data-reveal>
         <div>
-          <p class="kicker">FAQ</p>
+          <p class="kicker"><span class="kicker-num">09</span>FAQ</p>
           <h2>先把疑问<br>说清楚。</h2>
         </div>
         <p class="section-lede">
@@ -839,10 +815,6 @@
           <p class="faq-a">可选的本地控制接口，让 Agent 调用播放器。默认关闭；开启后只监听回环地址，不对外网开放。</p>
         </details>
         <details>
-          <summary><span class="faq-q">和 LX Music、MusicFree、Folia 有什么不同？</span><span class="faq-plus" aria-hidden="true">+</span></summary>
-          <p class="faq-a">ArchoeraMvsync 桌面优先，把本地曲库、流媒体聚合与可换外观放在同一个播放器里。它们各有侧重，按自己的使用习惯选择即可，不必互相替代。</p>
-        </details>
-        <details>
           <summary><span class="faq-q">可以商用或闭源吗？</span><span class="faq-plus" aria-hidden="true">+</span></summary>
           <p class="faq-a">项目以 AGPL-3.0-or-later 发布，可商用；但分发或提供网络服务时须履行 AGPL 义务（开放源码、保留声明、标注修改）。作者不提供闭源商业授权。</p>
         </details>
@@ -859,7 +831,7 @@
     <div class="wrap">
       <header class="section-head split" data-reveal>
         <div>
-          <p class="kicker">文档</p>
+          <p class="kicker"><span class="kicker-num">10</span>文档</p>
           <h2>想改哪儿，<br>都有据可查。</h2>
         </div>
         <p class="section-lede">
@@ -914,7 +886,7 @@
     <div class="finale-bg" aria-hidden="true"></div>
     <div class="wrap finale-inner">
       <span class="finale-mark" aria-hidden="true"><span class="icon eta-mark">&#xE101;</span></span>
-      <h2>装上，<br>然后听歌。</h2>
+      <p class="finale-kicker">THE ROOM IS OPEN</p>
       <p>三端安装包、签名与更新日志都在 Releases。</p>
       <div class="finale-actions">
         <a class="btn btn-primary btn-lg" href="https://github.com/ArchoeraC/ArchoeraMvsync/releases/latest" target="_blank" rel="noopener">下载最新版本</a>
@@ -944,7 +916,6 @@
       <div>
         <span>更多</span>
         <a href="#gallery">界面一览</a>
-        <a href="#splash-demo">开屏动效</a>
         <a href="#styles">外观清单</a>
         <a href="#faq">常见问题</a>
         <a href="https://github.com/ArchoeraC/ArchoeraMvsync/blob/main/docs" target="_blank" rel="noopener">全部文档</a>

@@ -1,10 +1,13 @@
 # ArchoeraMvsync 宣传页（GitHub Pages）
 
-纯静态产品页：开屏动效按应用源码复刻，随后是电影感首屏、滚动叙事、能力清单、
-引擎管线、样式注册表、开屏演示、下载与文档。
+纯静态产品页：开屏动效按应用源码复刻，随后是电影感首屏、立场宣言、全幅播放页、
+产品滚动叙事、能力清单、引擎管线、样式注册表、界面画廊、下载与文档。
 
 **运行时不依赖 Node、CDN 或任何服务端**：只有 HTML / CSS / 原生 JS、本地字体与图片。
 `site/` 目录原样上传即可，GitHub Pages 只负责静态分发。
+
+视觉 token 与圆角 / 间距 / 动效尺度取自 [`ArchoeraC/ArchoeraMusic-UI`](https://github.com/ArchoeraC/ArchoeraMusic-UI)
+commit `60e53c40`（MIT，见 `docs/ui-design-baseline.md`）；本站只转译规格，不依赖其运行时。
 
 ## 本地预览
 
@@ -37,14 +40,13 @@ site/
 | `#splash` | 整屏开屏，1.9s + 550ms 淡出；点击/按键可跳过 |
 | Hero | 大字号主张、下载/开屏/源码入口、产品窗口与浮动标签 |
 | Ticker | 解码格式与本地/流媒体的无缝跑马灯 |
-| 立场 | 「不塞广告 / 不做遥测 / 不要提权」+ 4 项可核对的产品数字 |
-| Cinema | 全幅沉浸式播放页：图片随滚动轻微缩放，文案覆盖在封面与歌词上 |
+| `#manifesto` | 立场「不塞广告 / 不做遥测 / 不要提权」+ 4 项可核对的产品数字 |
+| `#cinema` | 全幅沉浸式播放页：图片随滚动轻微缩放，文案覆盖在封面与歌词上 |
 | `#product` | 滚动叙事：左侧文案滚动、右侧视觉固定并切换三种视图（真实截图 + 布局切换） |
 | `#features` | 6 项能力清单（发丝分割线 + 序号） |
 | `#engine` | 输入 → 解码 → DSP → 输出管线、宽幅频谱、进程与语言分工 |
 | `#styles` | 8 个样式域与真实偏好 id |
 | `#gallery` | 横向界面画廊：原生滚动 + 卡片吸附 + 箭头翻页，计数/进度来自真实滚动位置，可点开大图 |
-| `#splash-demo` | 可重播的开屏舞台、Stable/EraAudio、0.5× 慢放、参数时间线 |
 | `#download` | 三端包格式、按当前系统置顶并高亮推荐版本、安装放行说明、Releases 入口、签名校验 |
 | `#faq` | 功能、隐私、许可与安装拦截等常见问题 |
 | `#docs` | 文档索引 |
@@ -52,6 +54,7 @@ site/
 
 滚动显现、导航高亮、进度条、移动菜单、跑马灯复制、产品视图切换、下载区平台识别都在 `site.js`；
 所有动画只改 `opacity` / `transform`，并遵守 `prefers-reduced-motion`。
+页面各区块带 `01–10` 的章节编号；`html.preview` 会关闭所有入场与循环动画，供截图检查。
 
 ## 真实界面截图
 
@@ -78,10 +81,9 @@ site/
 | `?nosplash` | 跳过整屏开屏，直接看内容 |
 | `?preview` | 跳过开屏与入场/滚动动画，直接呈现所有终态（截图、观感检查） |
 | `?static` | 开屏停在动画终态，不自动淡出 |
-| `?engine=eraudio` | 开屏展示「Powered by EraSync」品牌行（等同在演示区切到 EraAudio） |
-| `?stage=end` | 页内演示区直接呈现终态 |
+| `?engine=eraudio` | 开屏展示「Powered by EraSync」品牌行 |
 
-演示区的 `Stable / EraAudio` 选择会写入 `localStorage`，之后重播整屏开屏也会沿用。
+`?engine=eraudio` 会写入 `localStorage`，之后重播整屏开屏也会沿用。
 
 ## 开屏动效的来源
 
