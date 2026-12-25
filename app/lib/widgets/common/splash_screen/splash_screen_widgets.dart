@@ -88,7 +88,11 @@ extension _SplashScreenBuild on _SplashScreenState {
   }
 
   Widget _buildBrand(TextStyle style) {
-    return _StaggeredText(text: 'ArchoeraMvsync', style: style, intro: _intro);
+    return _StrokeRevealText(
+      text: 'ArchoeraMvsync',
+      style: style,
+      intro: _intro,
+    );
   }
 
   /// 引擎品牌行：自研内核（EraAudioSync）时展示「Powered by EraSync」。
@@ -164,8 +168,12 @@ extension _SplashScreenBuild on _SplashScreenState {
   }
 }
 
-class _StaggeredText extends StatelessWidget {
-  const _StaggeredText({
+/// 字标轮廓描边显现：沿 Manrope 字形路径逐段画出轮廓，再填充为实心。
+///
+/// 路径来自 [kSplashWordmarkGlyphs]（Manrope wght 700），因此动画是沿着每个
+/// 字母的真实笔画推进，不是矩形或渐变擦除。
+class _StrokeRevealText extends StatefulWidget {
+  const _StrokeRevealText({
     required this.text,
     required this.style,
     required this.intro,
@@ -176,54 +184,233 @@ class _StaggeredText extends StatelessWidget {
   final Animation<double> intro;
 
   @override
+  State<_StrokeRevealText> createState() => _StrokeRevealTextState();
+}
+
+class _StrokeRevealTextState extends State<_StrokeRevealText> {
+  late TextPainter _layout;
+  late Path _outline;
+  late List<PathMetric> _metrics;
+  late double _totalLength;
+  late double _baseline;
+  late double _scale;
+
+  @override
+  void initState() {
+    super.initState();
+    _prepare();
+  }
+
+  @override
+  void didUpdateWidget(covariant _StrokeRevealText oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.text != widget.text ||
+        oldWidget.style.fontSize != widget.style.fontSize ||
+        oldWidget.style.letterSpacing != widget.style.letterSpacing ||
+        oldWidget.style.fontFamily != widget.style.fontFamily ||
+        oldWidget.style.fontWeight != widget.style.fontWeight) {
+      _layout.dispose();
+      _prepare();
+    }
+  }
+
+  @override
+  void dispose() {
+    _layout.dispose();
+    super.dispose();
+  }
+
+  void _prepare() {
+    final style = widget.style;
+    _layout = TextPainter(
+      text: TextSpan(text: widget.text, style: style),
+      textDirection: TextDirection.ltr,
+      maxLines: 1,
+    )..layout();
+    _baseline = _layout.computeDistanceToActualBaseline(
+      TextBaseline.alphabetic,
+    );
+    _scale = (style.fontSize ?? 34) / kSplashWordmarkUnitsPerEm;
+
+    final outline = Path();
+    var cursor = 0.0;
+    final spacingUnits = (style.letterSpacing ?? 0) / _scale;
+    for (final glyph in kSplashWordmarkGlyphs) {
+      outline.addPath(_parseSvgPath(glyph.path), Offset(cursor, 0));
+      cursor += glyph.advance + spacingUnits;
+    }
+    _outline = outline;
+    _metrics = outline.computeMetrics().toList(growable: false);
+    _totalLength = _metrics.fold(0.0, (sum, metric) => sum + metric.length);
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final chars = text.split('');
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        for (var i = 0; i < chars.length; i++)
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 1.5),
-            child: _StaggeredChar(
-              char: chars[i],
-              style: style,
-              intro: intro,
-              delay: i * 0.038,
-            ),
-          ),
-      ],
+    if (widget.text != kSplashWordmarkText) {
+      return Text(widget.text, style: widget.style);
+    }
+    final color = widget.style.color ?? Colors.white;
+    return Semantics(
+      label: widget.text,
+      child: ExcludeSemantics(
+        child: AnimatedBuilder(
+          animation: widget.intro,
+          builder: (context, _) {
+            final raw = ((widget.intro.value - 0.06) / 0.72).clamp(0.0, 1.0);
+            final drawProgress = Curves.easeInOutCubic.transform(raw);
+            final fillProgress = Curves.easeOutCubic.transform(
+              ((raw - 0.8) / 0.2).clamp(0.0, 1.0),
+            );
+            return SizedBox(
+              width: _layout.width,
+              height: _layout.height,
+              child: CustomPaint(
+                painter: _WordmarkPainter(
+                  outline: _outline,
+                  metrics: _metrics,
+                  totalLength: _totalLength,
+                  drawProgress: drawProgress,
+                  fillProgress: fillProgress,
+                  baseline: _baseline,
+                  scale: _scale,
+                  color: color,
+                ),
+              ),
+            );
+          },
+        ),
+      ),
     );
   }
 }
 
-class _StaggeredChar extends StatelessWidget {
-  const _StaggeredChar({
-    required this.char,
-    required this.style,
-    required this.intro,
-    required this.delay,
+Path _parseSvgPath(String data) {
+  final path = Path();
+  final commandPattern = RegExp(r'([MLQZ])([^MLQZ]*)');
+  final numberPattern = RegExp(r'-?\d+(?:\.\d+)?');
+  for (final match in commandPattern.allMatches(data)) {
+    final cmd = match.group(1)!;
+    final nums = numberPattern
+        .allMatches(match.group(2)!)
+        .map((m) => double.parse(m.group(0)!))
+        .toList(growable: false);
+    switch (cmd) {
+      case 'M':
+        if (nums.length >= 2) path.moveTo(nums[0], nums[1]);
+        for (var i = 2; i + 1 < nums.length; i += 2) {
+          path.lineTo(nums[i], nums[i + 1]);
+        }
+      case 'L':
+        for (var i = 0; i + 1 < nums.length; i += 2) {
+          path.lineTo(nums[i], nums[i + 1]);
+        }
+      case 'Q':
+        for (var i = 0; i + 3 < nums.length; i += 4) {
+          path.quadraticBezierTo(
+            nums[i],
+            nums[i + 1],
+            nums[i + 2],
+            nums[i + 3],
+          );
+        }
+      case 'Z':
+        path.close();
+    }
+  }
+  return path;
+}
+
+class _WordmarkPainter extends CustomPainter {
+  const _WordmarkPainter({
+    required this.outline,
+    required this.metrics,
+    required this.totalLength,
+    required this.drawProgress,
+    required this.fillProgress,
+    required this.baseline,
+    required this.scale,
+    required this.color,
   });
 
-  final String char;
-  final TextStyle style;
-  final Animation<double> intro;
-  final double delay;
+  final Path outline;
+  final List<PathMetric> metrics;
+  final double totalLength;
+  final double drawProgress;
+  final double fillProgress;
+  final double baseline;
+  final double scale;
+  final Color color;
 
   @override
-  Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: intro,
-      builder: (context, _) {
-        final local = ((intro.value - delay) / 0.42).clamp(0.0, 1.0);
-        final t = Curves.easeOutCubic.transform(local);
-        return Opacity(
-          opacity: t,
-          child: Transform.translate(
-            offset: Offset(0, 18 * (1 - t)),
-            child: Text(char, style: style),
-          ),
-        );
-      },
-    );
+  void paint(Canvas canvas, Size size) {
+    if (drawProgress <= 0 && fillProgress <= 0) return;
+    canvas.save();
+    canvas.translate(0, baseline);
+    canvas.scale(scale, -scale);
+
+    if (fillProgress > 0) {
+      canvas.drawPath(
+        outline,
+        Paint()
+          ..style = PaintingStyle.fill
+          ..color = color.withValues(alpha: fillProgress),
+      );
+    }
+
+    final outlineAlpha = 1 - Curves.easeInCubic.transform(fillProgress);
+    if (drawProgress > 0 && outlineAlpha > 0) {
+      final strokePaint = Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.25 / scale
+        ..strokeCap = StrokeCap.round
+        ..strokeJoin = StrokeJoin.round
+        ..color = color.withValues(alpha: outlineAlpha);
+
+      if (drawProgress >= 1) {
+        canvas.drawPath(outline, strokePaint);
+      } else {
+        final target = totalLength * drawProgress;
+        final partial = Path();
+        var remaining = target;
+        Offset? tip;
+        for (final metric in metrics) {
+          if (remaining <= 0) break;
+          final length = metric.length;
+          if (remaining >= length) {
+            partial.addPath(metric.extractPath(0, length), Offset.zero);
+            remaining -= length;
+          } else {
+            partial.addPath(metric.extractPath(0, remaining), Offset.zero);
+            final tangent = metric.getTangentForOffset(
+              remaining.clamp(0.0, length),
+            );
+            tip = tangent?.position;
+            remaining = 0;
+          }
+        }
+        canvas.drawPath(partial, strokePaint);
+        if (tip != null) {
+          canvas.drawCircle(
+            tip,
+            5.5 / scale,
+            Paint()..color = color.withValues(alpha: outlineAlpha * 0.16),
+          );
+          canvas.drawCircle(
+            tip,
+            2.2 / scale,
+            Paint()..color = color.withValues(alpha: outlineAlpha),
+          );
+        }
+      }
+    }
+
+    canvas.restore();
   }
+
+  @override
+  bool shouldRepaint(covariant _WordmarkPainter oldDelegate) =>
+      oldDelegate.drawProgress != drawProgress ||
+      oldDelegate.fillProgress != fillProgress ||
+      oldDelegate.color != color ||
+      oldDelegate.outline != outline;
 }
