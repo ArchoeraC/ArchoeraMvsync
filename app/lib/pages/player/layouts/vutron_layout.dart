@@ -75,12 +75,13 @@ class VutronPlayerLayout extends PlayerLayout {
     return Stack(
       fit: StackFit.expand,
       children: [
-        const Positioned(
-          left: 0,
-          right: 0,
-          bottom: 0,
-          child: _VutronSpectrum(),
-        ),
+        if (c.spectrumInBand)
+          const Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            child: _VutronSpectrum(),
+          ),
         Positioned.fill(
           child: LayoutBuilder(
             builder: (context, box) {
@@ -264,7 +265,8 @@ class VutronPlayerLayout extends PlayerLayout {
 
 /// vutron 布局底部的频谱层（叠加、不占布局）。
 ///
-/// 关闭「频谱可视化」/ 性能模式时返回零高度，不改变左栏排版。
+/// 关闭「频谱可视化」/ 性能模式时返回零高度，不改变左栏排版；`ring` 样式
+/// 改由 [_VutronCover] 贴身环绕封面，本层不再渲染。
 class _VutronSpectrum extends ConsumerWidget {
   const _VutronSpectrum();
 
@@ -321,28 +323,41 @@ class _VutronCover extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final ring = ctx.spectrumOnCover;
+    // ring 模式在既有 size 占位内留出外圈频谱空间，封面略缩但不改变列宽。
+    final margin = (size * 0.10).clamp(14.0, 36.0).toDouble();
+    final coverSize = ring ? math.max(48.0, size - 2 * margin) : size;
+    final cover = DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(12),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.35),
+            blurRadius: 28,
+            offset: const Offset(0, 12),
+          ),
+        ],
+      ),
+      child: CoverImage(
+        cover: ctx.current?.cover,
+        width: coverSize,
+        height: coverSize,
+        radius: 12,
+        iconSize: (coverSize * 0.28).clamp(48.0, 120.0),
+      ),
+    );
     return PlayerSharedElementBoundary(
       kind: PlayerSharedElement.cover,
       boundaryKey: ctx.sharedKeys[PlayerSharedElement.cover],
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(12),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.35),
-              blurRadius: 28,
-              offset: const Offset(0, 12),
-            ),
-          ],
-        ),
-        child: CoverImage(
-          cover: ctx.current?.cover,
-          width: size,
-          height: size,
-          radius: 12,
-          iconSize: (size * 0.28).clamp(48.0, 120.0),
-        ),
-      ),
+      child: ring
+          ? CoverRingSpectrum(
+              size: Size.square(size),
+              outlineSize: Size.square(coverSize),
+              cornerRadius: 12,
+              opacity: 0.5,
+              child: cover,
+            )
+          : cover,
     );
   }
 }

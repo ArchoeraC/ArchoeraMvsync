@@ -21,6 +21,7 @@ class _PlayerBottomOverlay extends StatelessWidget {
     required this.repeatMode,
     required this.playing,
     required this.showProgressLyric,
+    required this.showSpectrum,
     required this.onDragChanged,
     required this.onSeekEnd,
     required this.onToggleLike,
@@ -43,6 +44,10 @@ class _PlayerBottomOverlay extends StatelessWidget {
   final String repeatMode;
   final bool playing;
   final bool showProgressLyric;
+
+  /// 频谱是否落在底栏（共享横向频谱槽）；false 时只保留同高占位，
+  /// 避免封面环绕/不支持的落点让底栏高度跳动。
+  final bool showSpectrum;
   final ValueChanged<double?> onDragChanged;
   final ValueChanged<double> onSeekEnd;
   final ValueChanged<Track> onToggleLike;
@@ -54,18 +59,21 @@ class _PlayerBottomOverlay extends StatelessWidget {
       clipBehavior: Clip.none,
       alignment: Alignment.bottomCenter,
       children: [
-        AnimatedOpacity(
-          opacity: controlsVisible ? 0.4 : 1,
-          duration: animDuration(context, const Duration(milliseconds: 300)),
-          curve: Curves.easeOut,
-          child: RepaintBoundary(
-            child: SizedBox(
-              width: double.infinity,
-              height: 90,
-              child: SpectrumView(height: 90),
+        if (showSpectrum)
+          AnimatedOpacity(
+            opacity: controlsVisible ? 0.4 : 1,
+            duration: animDuration(context, const Duration(milliseconds: 300)),
+            curve: Curves.easeOut,
+            child: RepaintBoundary(
+              child: SizedBox(
+                width: double.infinity,
+                height: 90,
+                child: SpectrumView(height: 90),
+              ),
             ),
-          ),
-        ),
+          )
+        else
+          const SizedBox(width: double.infinity, height: 90),
         AnimatedOpacity(
           opacity: controlsVisible ? 1 : 0,
           duration: animDuration(context, const Duration(milliseconds: 300)),

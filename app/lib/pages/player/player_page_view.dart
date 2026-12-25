@@ -221,6 +221,19 @@ extension _PlayerPageView on _PlayerPageState {
     );
   }
 
+  /// 声明式解析频谱落点：偏好开关 → 频谱样式注册表的 host 声明 →
+  /// 布局注册表的 supportsCoverSpectrum 能力；页面不判断具体样式 id。
+  PlayerSpectrumPlacement _spectrumPlacement(AppPrefs p, PlayerLayout layout) {
+    if (!p.enableSpectrum || p.performanceMode) {
+      return PlayerSpectrumPlacement.none;
+    }
+    final host = spectrumStyleRendererFor(p.spectrumStyle).host;
+    if (host == SpectrumHost.band) return PlayerSpectrumPlacement.band;
+    return layout.supportsCoverSpectrum
+        ? PlayerSpectrumPlacement.cover
+        : PlayerSpectrumPlacement.none;
+  }
+
   PlayerLayoutContext _buildLayoutContext(
     BuildContext context,
     _PlayerPageViewData data,
@@ -255,6 +268,7 @@ extension _PlayerPageView on _PlayerPageState {
           : null,
       dragMs: _dragMs,
       sharedKeys: _keysForLayout(data.layout.id),
+      spectrumPlacement: _spectrumPlacement(data.prefs, data.layout),
     );
   }
 
@@ -356,6 +370,9 @@ extension _PlayerPageView on _PlayerPageState {
       repeatMode: data.repeatMode,
       playing: data.playing,
       showProgressLyric: data.prefs.showProgressLyric,
+      showSpectrum:
+          _spectrumPlacement(data.prefs, data.layout) ==
+          PlayerSpectrumPlacement.band,
       onDragChanged: (v) => setState(() => _dragMs = v),
       onSeekEnd: (_) => setState(() => _dragMs = null),
       onToggleLike: _toggleLike,

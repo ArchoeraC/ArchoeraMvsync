@@ -20,6 +20,7 @@ import 'package:archoera_mvsync/services/playback/playback_state.dart';
 import 'package:archoera_mvsync/stores/app_prefs.dart';
 import 'package:archoera_mvsync/theme/app_theme.dart';
 import 'package:archoera_mvsync/widgets/layout/player_bar.dart';
+import 'package:archoera_mvsync/widgets/player/spectrum_view.dart';
 
 class _StubPrefs extends AppPrefsNotifier {
   _StubPrefs(this._value);
@@ -113,6 +114,23 @@ void main() {
       reason: '收起后时间应相对下移',
     );
 
+    await tester.pumpWidget(const SizedBox.shrink());
+    tester.takeException();
+  });
+
+  testWidgets('播放条不渲染封面环绕类频谱（ring）', (tester) async {
+    await _pumpBar(tester, {
+      'player.barLyrics': false,
+      'player.barSpectrum': true,
+      'player.spectrumStyle': 'ring',
+    });
+    expect(find.byType(CoverRingSpectrum), findsNothing);
+    expect(find.byType(SpectrumView), findsNothing);
+    // 迷你信息区收起，时间回到主体行中线。
+    final bar = tester.getRect(find.byType(PlayerBar));
+    final time = tester.getRect(_timeText());
+    expect(time.center.dy, closeTo(bar.top + 22 + 30, 2));
+    expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox.shrink());
     tester.takeException();
   });

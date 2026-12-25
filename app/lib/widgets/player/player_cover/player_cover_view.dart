@@ -17,6 +17,7 @@ class PlayerCoverBlock extends ConsumerWidget {
     required this.pulse,
     required this.beatStrength,
     required this.l10n,
+    this.spectrumOnCover = false,
     this.coverBoundaryKey,
     this.infoBoundaryKey,
   });
@@ -31,6 +32,9 @@ class PlayerCoverBlock extends ConsumerWidget {
   final double beatStrength;
   final AppLocalizations l10n;
 
+  /// 频谱是否环绕封面（由布局按共享落点上下文传入；关闭或无几何时不生效）。
+  final bool spectrumOnCover;
+
   /// 布局切换共享元素边界（可空：独立使用时不参与过渡）。
   final GlobalKey? coverBoundaryKey;
   final GlobalKey? infoBoundaryKey;
@@ -43,8 +47,12 @@ class PlayerCoverBlock extends ConsumerWidget {
       appPrefsProvider.select((p) => p.playerCoverStyle),
     );
     final style = playerCoverStyleFor(coverStyle);
+    // ring 频谱开启时在既有占位内为外圈频谱留白：封面实际基尺寸略缩，
+    // 占位（Column 封面格）不变，竖向/分栏布局不会被环推出区域。
+    final ring = spectrumOnCover ? _coverRingLayout(style, size) : null;
+    final coverSize = ring?.baseSize ?? size;
     final artwork = PlayerCoverArtwork(
-      size: size,
+      size: coverSize,
       cover: current?.cover,
       colorScheme: colorScheme,
     );
@@ -54,7 +62,7 @@ class PlayerCoverBlock extends ConsumerWidget {
     Widget cover = style.build(
       context,
       PlayerCoverStyleContext(
-        size: size,
+        size: coverSize,
         playing: playing,
         pulse: pulse,
         beatStrength: beatStrength,
@@ -62,6 +70,14 @@ class PlayerCoverBlock extends ConsumerWidget {
         animDuration: (d) => animDuration(context, d),
       ),
     );
+    if (ring != null) {
+      cover = CoverRingSpectrum(
+        size: Size.square(size),
+        outlineSize: ring.outlineSize,
+        cornerRadius: ring.cornerRadius,
+        child: cover,
+      );
+    }
     Widget meta = _PlayerCoverMeta(
       hasContent: hasContent,
       title: title,
@@ -91,6 +107,26 @@ class PlayerCoverBlock extends ConsumerWidget {
       children: [cover, const SizedBox(height: 20), meta],
     );
   }
+}
+
+/// 计算 ring 模式下封面基尺寸与可见外轮廓：总占位恒为 `size`。
+({double baseSize, Size outlineSize, double cornerRadius})? _coverRingLayout(
+  PlayerCoverStyle style,
+  double footprint,
+) {
+  final margin = (footprint * 0.10).clamp(14.0, 36.0).toDouble();
+  final inner = footprint - 2 * margin;
+  if (inner < 48) return null;
+  final unit = style.ringOutline(1);
+  final factor = math.max(unit.size.width, unit.size.height);
+  if (factor <= 0) return null;
+  final base = inner / factor;
+  final outline = style.ringOutline(base);
+  return (
+    baseSize: base,
+    outlineSize: outline.size,
+    cornerRadius: outline.cornerRadius,
+  );
 }
 
 class PlayerCoverArtwork extends StatelessWidget {
@@ -176,5 +212,3 @@ class _PlayerCoverMeta extends StatelessWidget {
     );
   }
 }
-
-

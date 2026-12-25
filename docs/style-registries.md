@@ -54,6 +54,12 @@
   频带窗口（`SpectrumBandView`）与响应（`SpectrumResponseSpec`），由画笔统一
   做显示层重采样/高度折算（如 `legacy` 的 80–2000Hz / 120 柱 / +5.7dB）；不改变
   引擎分析，也不需要新增画笔分支。
+- 频谱落点同样声明式：`SpectrumStyleRenderer.host`（`band` / `cover`）声明样式
+  期望的宿主；`PlayerLayout.supportsCoverSpectrum` 声明布局是否支持封面环绕
+  （整幅封面布局为 `false`）。播放页把「偏好开关 + 样式 host + 布局能力」解析为
+  唯一的 `PlayerSpectrumPlacement`（`none` / `band` / `cover`）传给
+  `PlayerLayoutContext`，布局只消费落点而不判断具体样式 id；封面样式通过
+  `ringOutline(size)` 声明 `PlayerCoverRingOutline` 外轮廓（方卡 / 正圆 / 横矩形）。
 - 背景样式切换与封面 `fade` 共用 `widgets/common/cross_fade_switcher.dart`；
   系统关闭动画时统一直切。
 

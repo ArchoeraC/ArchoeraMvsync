@@ -8,6 +8,7 @@ class _SpectrumPainter extends CustomPainter {
   _SpectrumPainter({
     required this.barWidth,
     required this.radius,
+    this.ringGeometry,
     super.repaint,
   });
 
@@ -23,6 +24,9 @@ class _SpectrumPainter extends CustomPainter {
   Color color = Colors.transparent;
   SpectrumStyleRenderer style = spectrumStyleRendererFor('bars');
   bool reverse = false;
+
+  /// `ring` 样式围绕封面绘制时的轮廓几何。
+  SpectrumRingGeometry? ringGeometry;
 
   /// 是否绘制峰值保持线（由偏好控制，默认关）。
   bool showPeak = false;
@@ -161,6 +165,7 @@ class _SpectrumPainter extends CustomPainter {
         barWidth: barWidth,
         radius: radius,
         color: color,
+        ring: ringGeometry,
       ),
     );
     _drawPeakLine(canvas, size, viewPeakL, viewPeakR, channelLength);
@@ -174,7 +179,7 @@ class _SpectrumPainter extends CustomPainter {
     Float64List peakR,
     int channelLength,
   ) {
-    if (!showPeak || !_hasPeak) return;
+    if (!showPeak || !_hasPeak || !style.drawsPeakLine) return;
     final total = channelLength * 2;
     if (total <= 1) return;
     final path = Path();
@@ -265,5 +270,6 @@ class _SpectrumPainter extends CustomPainter {
       old.color != color ||
       old.style.id != style.id ||
       old.reverse != reverse ||
-      old.showPeak != showPeak;
+      old.showPeak != showPeak ||
+      old.ringGeometry != ringGeometry;
 }

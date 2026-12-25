@@ -36,6 +36,8 @@ import '../widgets/player/background/player_background.dart';
 import '../widgets/player/player_scrim_overlay.dart';
 import '../widgets/player/quality_menu.dart';
 import '../widgets/player/spectrum_view.dart';
+import '../widgets/player/spectrum_view/styles/spectrum_style.dart';
+import '../widgets/player/spectrum_view/styles/spectrum_style_registry.dart';
 import '../widgets/common/toast.dart';
 import '../widgets/common/anim.dart';
 import '../widgets/layout/window_controls.dart';

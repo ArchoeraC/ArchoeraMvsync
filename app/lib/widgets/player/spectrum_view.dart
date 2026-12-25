@@ -19,6 +19,7 @@ import 'spectrum_view/styles/spectrum_style_registry.dart';
 
 part 'spectrum_view/spectrum_view_state.dart';
 part 'spectrum_view/spectrum_view_painter.dart';
+part 'spectrum_view/cover_ring_spectrum.dart';
 
 /// 频谱可视化样式（独立渲染效果，复用同一 FFT 数据缓冲，资源开销等同）。
 enum SpectrumStyle {
@@ -37,7 +38,7 @@ enum SpectrumStyle {
   /// 居中镜像条形：从水平中线向上下对称伸展。
   mirrorBars,
 
-  /// 环形频谱：围绕封面/中心作径向柱状分布。
+  /// 环形频谱：播放页贴身环绕封面轮廓；无封面几何时回退为中心径向环。
   ring;
 
   /// 偏好存储值（player.spectrumStyle）。
@@ -70,6 +71,7 @@ class SpectrumView extends ConsumerStatefulWidget {
     this.enabled,
     this.style,
     this.reverse,
+    this.ringGeometry,
   });
 
   /// 画布高度（逻辑像素）。
@@ -97,6 +99,10 @@ class SpectrumView extends ConsumerStatefulWidget {
 
   /// 反向（水平翻转）；null 时跟随设置（player.spectrumReverse）。
   final bool? reverse;
+
+  /// `ring` 样式围绕封面绘制时的轮廓几何（画布坐标）；null 时走中心径向
+  /// 兜底。由 [CoverRingSpectrum] / 整幅海报封面按真实封面外轮廓填写。
+  final SpectrumRingGeometry? ringGeometry;
 
   @override
   ConsumerState<SpectrumView> createState() => _SpectrumViewState();

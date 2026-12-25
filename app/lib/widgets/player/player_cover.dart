@@ -15,6 +15,7 @@
 library;
 
 import 'dart:io' show Platform;
+import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -26,6 +27,7 @@ import '../common/anim.dart';
 import '../list/cover_image.dart';
 import 'player_cover_styles.dart';
 import 'player_shared_elements.dart';
+import 'spectrum_view.dart';
 
 part 'player_cover/fullscreen_cover_view.dart';
 part 'player_cover/player_cover_view.dart';

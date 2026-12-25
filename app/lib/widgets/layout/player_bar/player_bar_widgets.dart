@@ -154,8 +154,13 @@ class _BarInfoSlot extends ConsumerWidget {
     // 迷你歌词优先；无歌词（或关闭播放条歌词）时退化为迷你频谱；两者都
     // 不可用 → 零尺寸（父级 AnimatedSize 收起占位，时间随之上移居中）。
     final showLyrics = prefs.barLyrics && groups.isNotEmpty;
+    // 迷你频谱只服务 host=band 的样式；封面环绕类（ring，host=cover）
+    // 在播放条不渲染（不在封面缩略图加环，也不退回底栏小环）。
     final showSpectrum =
-        !showLyrics && prefs.barSpectrum && !prefs.performanceMode;
+        !showLyrics &&
+        prefs.barSpectrum &&
+        !prefs.performanceMode &&
+        spectrumStyleRendererFor(prefs.spectrumStyle).host == SpectrumHost.band;
     if (!showLyrics && !showSpectrum) return const SizedBox.shrink();
     return Padding(
       padding: const EdgeInsets.only(top: 4),

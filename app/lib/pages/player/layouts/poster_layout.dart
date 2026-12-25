@@ -54,6 +54,10 @@ class PosterPlayerLayout extends PlayerLayout {
   @override
   bool get lyricsToggleable => false;
 
+  /// 整幅封面铺满页面背景，没有可环绕的独立封面轮廓 → 不承载封面频谱。
+  @override
+  bool get supportsCoverSpectrum => false;
+
   /// 歌词靠左对齐：与顶栏曲目信息共享视觉左缘（封面强不对称构图下，
   /// 居中会在右栏再造一个对称中心，信息块与歌词两条轴线对不上）。
   @override

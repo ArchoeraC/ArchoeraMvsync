@@ -21,6 +21,13 @@ class VinylPlayerCoverStyle extends PlayerCoverStyle {
   @override
   bool get beatResponsive => false;
 
+  /// 黑胶盘面直径 = 基尺寸 × 1.08（见 [_VinylCover]）。
+  @override
+  PlayerCoverRingOutline ringOutline(double size) {
+    final d = size * 1.08;
+    return PlayerCoverRingOutline(size: Size.square(d), cornerRadius: d / 2);
+  }
+
   @override
   Widget buildArtwork(BuildContext context, PlayerCoverStyleContext c) {
     return _VinylCover(

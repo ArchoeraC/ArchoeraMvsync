@@ -12,6 +12,32 @@ import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart';
 
+/// ring 样式围绕封面轮廓绘制时的几何规格（画布坐标）。
+///
+/// [outline] 是封面可见外轮廓（圆角矩形；正圆即圆角半径 = 短边一半），
+/// 画笔沿轮廓等距采样并朝外画柱；[gap] 为轮廓到柱起点的间隙。
+class SpectrumRingGeometry {
+  const SpectrumRingGeometry({
+    required this.outline,
+    required this.cornerRadius,
+    this.gap = 4,
+  });
+
+  final Rect outline;
+  final double cornerRadius;
+  final double gap;
+
+  @override
+  bool operator ==(Object other) =>
+      other is SpectrumRingGeometry &&
+      other.outline == outline &&
+      other.cornerRadius == cornerRadius &&
+      other.gap == gap;
+
+  @override
+  int get hashCode => Object.hash(outline, cornerRadius, gap);
+}
+
 /// 一帧频谱绘制所需的只读快照。
 class SpectrumPaintContext {
   const SpectrumPaintContext({
@@ -20,6 +46,7 @@ class SpectrumPaintContext {
     required this.barWidth,
     required this.radius,
     required this.color,
+    this.ring,
   });
 
   /// 双声道拼接后的频谱（左声道倒序 + 右声道正序）。
@@ -36,6 +63,9 @@ class SpectrumPaintContext {
 
   /// 绘制颜色（含整体不透明度）。
   final Color color;
+
+  /// ring 样式专用：封面轮廓与环绕几何；其余样式忽略。
+  final SpectrumRingGeometry? ring;
 }
 
 /// 声明式显示频带窗口：把引擎事件的 `[sourceMinHz, sourceMaxHz]` 对数带
@@ -104,6 +134,13 @@ class SpectrumDisplaySpec {
   final SpectrumResponseSpec response;
 }
 
+/// 频谱样式声明的落点宿主。
+///
+/// - [band]：普通横向频谱槽（播放页底栏 / Vutron 底部）；
+/// - [cover]：贴身环绕播放页封面轮廓（需要布局声明支持，见
+///   `PlayerLayout.supportsCoverSpectrum`）。
+enum SpectrumHost { band, cover }
+
 /// 一种频谱可视化样式。
 abstract class SpectrumStyleRenderer {
   const SpectrumStyleRenderer();
@@ -111,8 +148,14 @@ abstract class SpectrumStyleRenderer {
   /// 偏好里的稳定 id（须登记到 `spectrumStyles`）。
   String get id;
 
+  /// 样式期望的频谱宿主（声明式；播放页按此解析落点，不判断具体样式 id）。
+  SpectrumHost get host => SpectrumHost.band;
+
   /// 声明式显示窗口/响应；null 表示直接原样绘制引擎事件的 128 带全频带。
   SpectrumDisplaySpec? get display => null;
+
+  /// 是否参与峰值保持线的水平描线（ring 等非水平样式可关闭）。
+  bool get drawsPeakLine => true;
 
   /// 在 [canvas] 上绘制一帧频谱。
   void paint(Canvas canvas, Size size, SpectrumPaintContext c);

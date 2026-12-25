@@ -521,6 +521,21 @@ era_spectrum_peaks(sp, peak_l, peak_r);    // 峰值保持线
 - 绘制覆盖全部 128 带（40–16kHz）：`SpectrumView` 不再跳过最低频带
   （旧实现的 `skipLow = 8` 会把 40–58Hz 整段裁掉，与 v2 频率范围矛盾，
   现已移除）。
+- **声明式频谱落点（样式 host × 布局能力）**：`SpectrumStyleRenderer.host`
+  声明 `band`（普通横向频谱槽）或 `cover`（环绕封面）；`PlayerLayout.supportsCoverSpectrum`
+  声明布局是否可承载封面环绕。播放页统一解析 `PlayerSpectrumPlacement`
+  （`none` / `band` / `cover`），布局只消费落点，不判断具体样式 id。
+- **`ring` 样式环绕封面（而非底栏中心）**：`ring` 声明 `host=cover`；默认分栏
+  与 Vutron 布局支持封面环绕，封面样式通过 `PlayerCoverRingOutline ringOutline(size)`
+  声明外轮廓（普通方卡 / 黑胶正圆 / 磁带横矩形），`CoverRingSpectrum` 用
+  `SpectrumRingGeometry` 把柱子沿圆角矩形/正圆轮廓等距向外绘制。播放条
+  只承载 `host=band` 样式，`ring` 不在播放条渲染（不在封面缩略图加环，也不
+  退回底栏小环）。无封面几何的普通 `SpectrumView(style: ring)` 仍保留中心
+  径向兜底，避免裁剪/测试场景崩溃。
+- **整幅封面（`fullscreen`）布局声明 `supportsCoverSpectrum=false`**：海报封面
+  铺满整页背景、没有独立封面边界，不承载封面环绕；此时 `host=cover` 的样式
+  解析为 `none`（不环绕海报面板，也不退化回底栏小环），普通 `host=band`
+  样式仍正常落底栏。
 
 ### 7.4 声明式旧版样式（`legacy`）
 
