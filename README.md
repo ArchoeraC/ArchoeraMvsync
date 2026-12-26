@@ -10,7 +10,7 @@
   <img src="screenshot.png" width="720" alt="ArchoeraMvsync 主界面">
 </p>
 
-> 想先看看观感？[宣传页](https://betastudio2.github.io/ArchoeraMvsync/) 用静态页面复刻了开屏动效，并整理了功能、引擎与下载入口。
+> 想先看看观感？[宣传页](https://archoerac.github.io/ArchoeraMvsync/) 用静态页面复刻了开屏动效，并整理了功能、引擎与下载入口。
 
 ---
 
