@@ -8,8 +8,10 @@ library;
 import 'package:material_ui/material_ui.dart';
 
 import '../../theme/app_theme.dart';
+import '../common/anim.dart';
 import '../common/glass_surface.dart';
 import '../common/smooth_wheel_scroll_controller.dart';
+import '../layout/adaptive_layout.dart';
 
 class SDialog extends StatelessWidget {
   const SDialog({
@@ -19,6 +21,7 @@ class SDialog extends StatelessWidget {
     this.actions = const [],
     this.width = 480,
     this.maxContentHeight,
+    this.scrollable = true,
     required this.child,
   });
 
@@ -32,6 +35,11 @@ class SDialog extends StatelessWidget {
 
   /// 内容区最大高度覆盖（null = 默认按窗口自适应，见 [build]）。
   final double? maxContentHeight;
+
+  /// 是否由 SDialog 给内容套一层纵向滚动（默认 true）。
+  ///
+  /// 需要自行管理滚动（如左右分栏、各自独立滚动的许可浏览器）时设为 false。
+  final bool scrollable;
 
   /// 弹出对话框（默认 barrier 点击不关闭）。
   ///
@@ -71,8 +79,20 @@ class SDialog extends StatelessWidget {
     // 此前内容固定高、超出部分整体不滚动，矮窗或长表单会把按钮推出可视区导致
     // 点不到。可用 [maxContentHeight] 追加内容区高度上限（null = 不额外限制，
     // 仅受窗口高度约束）。
+    // 竖屏 / 窄窗收紧外边距并让弹窗占满可用宽度；横向宽窗保持 48 外边距。
+    final window = MediaQuery.sizeOf(context);
+    final compact = usesCompactShell(window);
+    final insetPadding = compact
+        ? const EdgeInsets.symmetric(horizontal: 12, vertical: 24)
+        : const EdgeInsets.all(48);
+    // 请求宽度不超过窗口可用宽度，避免竖屏下被外层约束硬裁或溢出。
+    final availableWidth = (window.width - insetPadding.horizontal).clamp(
+      0.0,
+      double.infinity,
+    );
+    final resolvedWidth = width > availableWidth ? availableWidth : width;
     return Dialog(
-      insetPadding: const EdgeInsets.all(48),
+      insetPadding: insetPadding,
       backgroundColor: Colors.transparent,
       surfaceTintColor: Colors.transparent,
       // 裁剪整个弹窗画布到 shape 圆角（Dialog 默认 Clip.none，仅设 shape
@@ -85,8 +105,10 @@ class SDialog extends StatelessWidget {
       child: GlassDialogSurface(
         radius: BorderRadius.circular(AppRadius.dialog),
         color: dialog.backgroundColor ?? scheme.surfaceContainerLow,
-        child: SizedBox(
-          width: width,
+        child: AnimatedContainer(
+          duration: animDuration(context, const Duration(milliseconds: 320)),
+          curve: Curves.easeInOutCubic,
+          width: resolvedWidth,
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -122,12 +144,15 @@ class SDialog extends StatelessWidget {
                     constraints: BoxConstraints(
                       maxHeight: maxContentHeight ?? double.infinity,
                     ),
-                    child: SmoothWheelScrollScope(
-                      builder: (context, controller) => SingleChildScrollView(
-                        controller: controller,
-                        child: child,
-                      ),
-                    ),
+                    child: scrollable
+                        ? SmoothWheelScrollScope(
+                            builder: (context, controller) =>
+                                SingleChildScrollView(
+                                  controller: controller,
+                                  child: child,
+                                ),
+                          )
+                        : child,
                   ),
                 ),
               ),
