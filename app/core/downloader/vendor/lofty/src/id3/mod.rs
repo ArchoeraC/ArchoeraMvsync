@@ -5,21 +5,25 @@
 //! ID3 does things differently than other tags, making them a little more cumbersome to work with.
 //! Check the other modules for important notes and warnings.
 
+pub mod lyrics3;
 pub mod v1;
 pub mod v2;
 
-use crate::config::ParsingMode;
-use crate::error::TextDecodingError;
+use crate::ape::constants::APE_PREAMBLE;
+use crate::config::{ParseOptions, ParsingMode};
+use crate::error::{FakeTagError, TagParseError};
+use crate::id3::lyrics3::v1::constants::{LYRICS3_FOOTER, LYRICS3_HEADER};
+use crate::id3::lyrics3::v1::errors::Lyrics3ParseError;
+use crate::id3::lyrics3::v2::constants::{LYRICS3V2_FOOTER, LYRICS3V2_HEADER};
+use crate::id3::lyrics3::v2::errors::Lyrics3v2ParseError;
 use crate::id3::v1::error::Id3v1ParseError;
 use crate::id3::v2::error::Id3v2ParseError;
+use crate::io::{ReadFindExt, RevSearchEnd};
 use crate::macros::try_vec;
-use crate::util::text::utf8_decode_str;
-use v1::constants::ID3V1_TAG_MARKER;
 use v2::header::Id3v2Header;
 
 use std::io::{Read, Seek, SeekFrom};
-use std::num::ParseIntError;
-use std::ops::{Neg, Range};
+use std::ops::Range;
 
 #[derive(Debug)]
 pub(crate) struct ID3FindResults<Header, Content> {
@@ -29,93 +33,137 @@ pub(crate) struct ID3FindResults<Header, Content> {
 	pub range: Range<u64>,
 }
 
-/// Errors that can occur while parsing Lyrics3v2 tags
-pub struct Lyrics3v2ParseError {
-	source: Box<dyn core::error::Error + Send + Sync + 'static>,
+#[derive(Debug)]
+pub(crate) enum Lyrics3Tag {
+	V1(lyrics3::v1::Lyrics3Tag),
+	V2(lyrics3::v2::Lyrics3v2Tag),
 }
 
-impl core::fmt::Display for Lyrics3v2ParseError {
-	fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-		write!(f, "failed to parse Lyrics3v2 tag")
-	}
-}
-
-impl core::fmt::Debug for Lyrics3v2ParseError {
-	fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-		f.debug_struct("Lyrics3v2ParseError")
-			.finish_non_exhaustive()
-	}
-}
-
-impl core::error::Error for Lyrics3v2ParseError {
-	#[allow(trivial_casts)]
-	fn source(&self) -> Option<&(dyn core::error::Error + 'static)> {
-		Some(&*self.source as _)
-	}
-}
-
-impl From<std::io::Error> for Lyrics3v2ParseError {
-	fn from(input: std::io::Error) -> Self {
-		Self {
-			source: Box::new(input),
-		}
-	}
-}
-
-impl From<ParseIntError> for Lyrics3v2ParseError {
-	fn from(input: ParseIntError) -> Self {
-		Self {
-			source: Box::new(input),
-		}
-	}
-}
-
-impl From<TextDecodingError> for Lyrics3v2ParseError {
-	fn from(input: TextDecodingError) -> Self {
-		Self {
-			source: Box::new(input),
-		}
-	}
-}
-
-pub(crate) fn find_lyrics3v2<R>(
-	data: &mut R,
-) -> Result<Option<ID3FindResults<(), u32>>, Lyrics3v2ParseError>
+/// Attempt to find a Lyrics3 (v1 or v2) tag at the current position
+///
+/// `read` determines if the tag is parsed, if one exists.
+///
+/// If found, the `reader` will be positioned at the start of the tag. Otherwise, it will be at the
+/// original position.
+pub(crate) fn find_lyrics3<R>(
+	reader: &mut R,
+	read: bool,
+	parse_options: ParseOptions,
+) -> Result<Option<ID3FindResults<(), Option<Lyrics3Tag>>>, TagParseError>
 where
 	R: Read + Seek,
 {
-	log::debug!("Searching for a Lyrics3v2 tag");
+	fn handle_v1<R>(
+		reader: &mut R,
+		read: bool,
+		tag_end_pos: u64,
+	) -> Result<(Range<u64>, Option<Lyrics3Tag>), Lyrics3ParseError>
+	where
+		R: Read + Seek,
+	{
+		const MAX_TAG_SIZE: u64 = LYRICS3_HEADER.len() as u64
+			+ lyrics3::v1::constants::MAX_LYRICS_LEN as u64
+			+ LYRICS3_FOOTER.len() as u64;
 
-	let mut size = 0_u32;
+		if !reader
+			.rfind(LYRICS3_HEADER.as_bytes())
+			.end_pos(RevSearchEnd::Pos(tag_end_pos.saturating_sub(MAX_TAG_SIZE)))
+			.search()?
+		{
+			return Err(FakeTagError.into());
+		}
 
-	let start = data.seek(SeekFrom::Current(-15))?;
+		let tag_start = reader.stream_position()?;
+		let range = tag_start..tag_end_pos;
 
-	let mut lyrics3v2 = [0; 15];
-	data.read_exact(&mut lyrics3v2)?;
+		let mut tag = None;
+		if read {
+			let mut content = try_vec![0; (range.end - range.start) as usize]?;
+			reader.read_exact(&mut content)?;
 
-	if &lyrics3v2[7..] != b"LYRICS200" {
+			tag = Some(lyrics3::v1::Lyrics3Tag::parse(&content)?);
+			reader.seek(SeekFrom::Start(range.start))?;
+		}
+
+		Ok((range, tag.map(Lyrics3Tag::V1)))
+	}
+
+	fn handle_v2<R>(
+		reader: &mut R,
+		read: bool,
+		tag_end_pos: u64,
+		parse_options: ParseOptions,
+	) -> Result<(Range<u64>, Option<Lyrics3Tag>), Lyrics3v2ParseError>
+	where
+		R: Read + Seek,
+	{
+		const MAX_TAG_SIZE: u64 = lyrics3::v2::constants::TAG_MAX_SIZE as u64 + 6 /* tag size */ + LYRICS3_FOOTER.len() as u64;
+
+		// Don't trust the encoded tag size at this point, just search for the header
+		if !reader
+			.rfind(LYRICS3V2_HEADER.as_bytes())
+			.end_pos(RevSearchEnd::Pos(tag_end_pos.saturating_sub(MAX_TAG_SIZE)))
+			.search()?
+		{
+			return Err(FakeTagError.into());
+		}
+
+		let tag_start = reader.stream_position()?;
+		let range = tag_start..tag_end_pos;
+
+		let mut tag = None;
+		if read {
+			let mut content = try_vec![0; (range.end - range.start) as usize]?;
+			reader.read_exact(&mut content)?;
+
+			tag = Some(lyrics3::v2::Lyrics3v2Tag::parse(&content, parse_options)?);
+			reader.seek(SeekFrom::Start(range.start))?;
+		}
+
+		Ok((range, tag.map(Lyrics3Tag::V2)))
+	}
+
+	log::debug!("Searching for a Lyrics3 tag");
+
+	reader
+		.seek(SeekFrom::Current(-(LYRICS3_FOOTER.len() as i64)))
+		.map_err(|e| TagParseError::from_unknown_ty(e.into()))?;
+
+	let mut lyrics3_footer = [0; LYRICS3_FOOTER.len()];
+	reader
+		.read_exact(&mut lyrics3_footer)
+		.map_err(|e| TagParseError::from_unknown_ty(e.into()))?;
+
+	let tag_end = reader
+		.stream_position()
+		.map_err(|e| TagParseError::from_unknown_ty(e.into()))?;
+
+	let range;
+	let tag;
+	if lyrics3_footer == LYRICS3_FOOTER.as_bytes() {
+		(range, tag) = handle_v1(reader, read, tag_end)?;
+	} else if lyrics3_footer == LYRICS3V2_FOOTER.as_bytes() {
+		(range, tag) = handle_v2(reader, read, tag_end, parse_options)?;
+	} else {
 		return Ok(None);
 	}
 
-	log::warn!("Encountered a Lyrics3v2 tag. This is an outdated format, and will be skipped.");
-
-	let lyrics_size = utf8_decode_str(&lyrics3v2[..7])?;
-	let lyrics_size = lyrics_size.parse::<u32>()?;
-
-	size += lyrics_size;
-
-	data.seek(SeekFrom::Current(i64::from(lyrics_size + 15).neg()))?;
-
 	Ok(Some(ID3FindResults {
 		header: (),
-		content: size,
-		range: start..(start + u64::from(size)),
+		content: tag,
+		range,
 	}))
 }
 
+/// Attempt to find an ID3v1 tag in the stream
+///
+/// `read` determines if the tag is parsed, if one exists.
+///
+/// If found, the `reader` will be positioned at the start of the tag. Otherwise, it will be at the
+/// end of the stream.
 #[allow(unused_variables)]
 pub(crate) fn find_id3v1<R>(
-	data: &mut R,
+	reader: &mut R,
 	read: bool,
 	parse_mode: ParsingMode,
 ) -> Result<Option<ID3FindResults<(), Option<v1::tag::Id3v1Tag>>>, Id3v1ParseError>
@@ -126,30 +174,38 @@ where
 
 	let mut id3v1 = None;
 
-	// Reader is too small to contain an ID3v2 tag
-	if data.seek(SeekFrom::End(-128)).is_err() {
-		data.seek(SeekFrom::End(0))?;
+	// Need to search a few extra bytes before to make sure we aren't parsing an APE tag
+	if reader.seek(SeekFrom::End(-131)).is_err() {
+		// Reader is too small to contain an ID3v1 tag
+		reader.seek(SeekFrom::End(0))?;
 		return Ok(None);
 	}
 
-	let mut id3v1_header = [0; 3];
-	data.read_exact(&mut id3v1_header)?;
+	let mut id3v1_header = [0; 8];
+	reader.read_exact(&mut id3v1_header)?;
 
-	let start = data.seek(SeekFrom::Current(-3))?;
-
-	// No ID3v1 tag found
-	if id3v1_header != ID3V1_TAG_MARKER {
-		data.seek(SeekFrom::End(0))?;
-		return Ok(None);
+	let start;
+	match &id3v1_header {
+		// The "TAG" marker can *potentially* collide with the APE preamble "APETAGEX"
+		APE_PREAMBLE => {
+			reader.seek(SeekFrom::End(0))?;
+			return Ok(None);
+		},
+		[_, _, _, b'T', b'A', b'G', ..] => start = reader.seek(SeekFrom::Current(-5))?,
+		// No ID3v1 tag found
+		_ => {
+			reader.seek(SeekFrom::End(0))?;
+			return Ok(None);
+		},
 	}
 
 	log::debug!("Found an ID3v1 tag, parsing");
 
 	if read {
 		let mut id3v1_tag = [0; 128];
-		data.read_exact(&mut id3v1_tag)?;
+		reader.read_exact(&mut id3v1_tag)?;
 
-		data.seek(SeekFrom::End(-128))?;
+		reader.seek(SeekFrom::End(-128))?;
 
 		id3v1 = Some(v1::tag::Id3v1Tag::parse(id3v1_tag, parse_mode)?)
 	}
@@ -161,31 +217,14 @@ where
 	}))
 }
 
-#[derive(Copy, Clone, Debug)]
-pub(crate) struct FindId3v2Config {
-	pub(crate) read: bool,
-	pub(crate) allowed_junk_window: Option<u64>,
-}
-
-impl FindId3v2Config {
-	pub(crate) const NO_READ_TAG: Self = Self {
-		read: false,
-		allowed_junk_window: None,
-	};
-
-	pub(crate) const READ_TAG: Self = Self {
-		read: true,
-		allowed_junk_window: None,
-	};
-}
-
 /// Attempt to find an ID3v2 tag header from the current position in the stream
 ///
 /// If a tag is found, the position of `reader` will be at the end of the tag. Otherwise,
 /// the position will be unchanged.
 pub(crate) fn find_id3v2<R>(
 	reader: &mut R,
-	config: FindId3v2Config,
+	read: bool,
+	parse_options: ParseOptions,
 ) -> Result<Option<ID3FindResults<Id3v2Header, Option<Vec<u8>>>>, Id3v2ParseError>
 where
 	R: Read + Seek,
@@ -195,26 +234,25 @@ where
 
 	let mut id3v2 = None;
 
-	if let Some(junk_window) = config.allowed_junk_window {
-		let mut id3v2_search_window = reader.by_ref().take(junk_window);
+	let Some(id3v2_offset) = find_id3v2_in_junk(reader, parse_options.max_junk_bytes as u64)?
+	else {
+		reader.seek(SeekFrom::Start(start))?;
+		return Ok(None);
+	};
 
-		let Some(id3v2_offset) = find_id3v2_in_junk(&mut id3v2_search_window)? else {
-			reader.seek(SeekFrom::Start(start))?;
-			return Ok(None);
-		};
-
+	if id3v2_offset > 0 {
 		log::warn!(
 			"Found a potential ID3v2 tag preceded by junk data, offset: {}",
 			id3v2_offset
 		);
-
-		reader.seek(SeekFrom::Current(-3))?;
 	}
 
-	if let Ok(id3v2_header) = Id3v2Header::parse(reader) {
+	reader.seek(SeekFrom::Current(-3))?;
+
+	if let Ok(id3v2_header) = Id3v2Header::parse(reader, parse_options) {
 		log::debug!("Found an ID3v2 tag, parsing");
 
-		if config.read {
+		if read {
 			let mut tag = try_vec![0; id3v2_header.size as usize]?;
 			reader.read_exact(&mut tag)?;
 
@@ -241,11 +279,17 @@ where
 
 /// Searches for an ID3v2 tag in (potential) junk data between the start
 /// of the file and the first frame
-fn find_id3v2_in_junk<R>(reader: &mut R) -> Result<Option<u64>, Id3v2ParseError>
+fn find_id3v2_in_junk<R>(
+	reader: &mut R,
+	max_junk_bytes: u64,
+) -> Result<Option<u64>, Id3v2ParseError>
 where
 	R: Read,
 {
-	let bytes = reader.bytes();
+	let bytes = reader
+		.by_ref()
+		.take(max_junk_bytes.saturating_add(3))
+		.bytes();
 
 	let mut id3v2_header = [0; 3];
 
@@ -270,20 +314,57 @@ mod tests {
 
 	#[test_log::test]
 	fn find_id3v2_seek_back() {
-		let mut data = [0; 32];
-		data[20..23].copy_from_slice(b"ID3");
-
-		let mut cursor = Cursor::new(data);
+		// No tag
+		let mut cursor = Cursor::new([0; 32]);
 		cursor.seek(SeekFrom::Start(5)).unwrap();
 
-		let mut config = FindId3v2Config::READ_TAG;
-		config.allowed_junk_window = Some(ParseOptions::DEFAULT_MAX_JUNK_BYTES as u64);
-
-		assert!(find_id3v2(&mut cursor, config).unwrap().is_none());
+		assert!(
+			find_id3v2(&mut cursor, false, ParseOptions::new())
+				.unwrap()
+				.is_none()
+		);
 		assert_eq!(
 			cursor.position(),
 			5,
 			"`find_id3v2` should seek back to the original position"
+		);
+	}
+
+	#[test_log::test]
+	fn find_id3v2_seek_forward() {
+		let mut data = vec![0; 32];
+		// Bury the tag in junk
+		data.extend_from_slice(b"ID3\x04\0\0\0\0\0\0");
+
+		let mut cursor = Cursor::new(data);
+		cursor.seek(SeekFrom::Start(5)).unwrap();
+
+		assert!(
+			find_id3v2(&mut cursor, false, ParseOptions::new())
+				.unwrap()
+				.is_some()
+		);
+		assert_eq!(
+			cursor.position(),
+			cursor.get_ref().len() as u64,
+			"`find_id3v2` should seek to the end of the tag"
+		);
+	}
+
+	// https://github.com/Serial-ATA/lofty-rs/issues/808
+	#[test_log::test]
+	fn junk_window_used_when_needed() {
+		let mut cursor = Cursor::new(b"ID3\x04\0\0\0\0\0\0");
+
+		assert!(
+			find_id3v2(&mut cursor, false, ParseOptions::new().max_junk_bytes(2))
+				.unwrap()
+				.is_some()
+		);
+		assert_eq!(
+			cursor.position(),
+			10,
+			"`find_id3v2` should seek to the end of the tag"
 		);
 	}
 }

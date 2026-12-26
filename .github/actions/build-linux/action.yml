@@ -48,7 +48,7 @@ runs:
         # 升级时四处一起动：本行、pubspec.yaml 下限、build-all.yml 的 macOS 步骤、flake.lock。
         # 必须 >= 3.50.2：3.50.0/3.50.1 的 Linux Wayland 子表面渲染器会与 GTK 线程
         # 死锁（flutter#196529，修复 #196945 / #197353）；3.50.3 另含缩放修复 #198030。
-        flutter-version: '3.50.3'
+        flutter-version: '3.50.4'
         cache: true
 
     # Zig 0.17（EraAudio kernel）。归档名按 0.15.1+ 新规则 zig-<arch>-<os>；

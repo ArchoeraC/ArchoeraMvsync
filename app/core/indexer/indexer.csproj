@@ -45,9 +45,9 @@
 
   <ItemGroup>
     <!-- 与 scanner 同栈同版本：Microsoft.Data.Sqlite（MIT）+ 原生 SQLite（Apache-2.0，含 FTS5）。
-         CVE-2025-6965 修复见 scanner.csproj 说明，pin SQLite 3.53.4 -->
+         CVE-2025-6965 修复见 scanner.csproj 说明，pin SQLite 3.55.0 -->
     <PackageReference Include="Microsoft.Data.Sqlite" Version="11.0.1" />
-    <PackageReference Include="SQLite" Version="3.53.4" />
+    <PackageReference Include="SQLite" Version="3.55.0" />
     <!-- 拼音（含词级多音字消歧）/ 繁简 / 全角半角：ToolGood.Words（Apache-2.0）。
          NativeAOT 需 TrimmerRootAssembly 保根（见 THIRD-PARTY-LICENSES.md）。 -->
     <PackageReference Include="ToolGood.Words" Version="3.1.0.3" />

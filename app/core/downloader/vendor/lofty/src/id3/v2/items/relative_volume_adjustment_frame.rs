@@ -1,3 +1,4 @@
+use super::FrameConstraints;
 use crate::config::{ParsingMode, WriteOptions};
 use crate::id3::v2::error::FrameParseError;
 use crate::id3::v2::frame::error::FrameEncodingError;
@@ -113,6 +114,14 @@ impl Hash for RelativeVolumeAdjustmentFrame<'_> {
 	}
 }
 
+impl FrameConstraints for RelativeVolumeAdjustmentFrame<'_> {
+	const MIN_CONTENT_SIZE_V2: u32 = <Self as FrameConstraints>::MIN_CONTENT_SIZE_V4;
+	const MIN_CONTENT_SIZE_V3: u32 = <Self as FrameConstraints>::MIN_CONTENT_SIZE_V4;
+
+	// Identification (1)
+	const MIN_CONTENT_SIZE_V4: u32 = 1;
+}
+
 impl<'a> RelativeVolumeAdjustmentFrame<'a> {
 	/// Create a new [`RelativeVolumeAdjustmentFrame`]
 	pub fn new(
@@ -152,23 +161,23 @@ impl<'a> RelativeVolumeAdjustmentFrame<'a> {
 	/// * Not enough data
 	pub fn parse<R>(
 		reader: &mut R,
-		frame_flags: FrameFlags,
 		parse_mode: ParsingMode,
+		frame_flags: FrameFlags,
 	) -> Result<Option<Self>, FrameParseError>
 	where
 		R: Read,
 	{
 		fn parse_inner<'a, R>(
 			reader: &mut R,
-			frame_flags: FrameFlags,
 			parse_mode: ParsingMode,
+			frame_flags: FrameFlags,
 		) -> Result<Option<RelativeVolumeAdjustmentFrame<'a>>, FrameParseError>
 		where
 			R: Read,
 		{
 			let identification = decode_text(
 				reader,
-				TextDecodeOptions::new()
+				TextDecodeOptions::new(parse_mode)
 					.encoding(TextEncoding::Latin1)
 					.terminated(true),
 			)?
@@ -218,7 +227,7 @@ impl<'a> RelativeVolumeAdjustmentFrame<'a> {
 			}))
 		}
 
-		parse_inner(reader, frame_flags, parse_mode).map_err(|mut e| {
+		parse_inner(reader, parse_mode, frame_flags).map_err(|mut e| {
 			e.set_id(FRAME_ID);
 			e
 		})
@@ -283,14 +292,7 @@ impl RelativeVolumeAdjustmentFrame<'_> {
 
 #[cfg(test)]
 mod tests {
-	use crate::config::{ParsingMode, WriteOptions};
-	use crate::id3::v2::{
-		ChannelInformation, ChannelType, FrameFlags, RelativeVolumeAdjustmentFrame,
-	};
-
-	use std::borrow::Cow;
-	use std::collections::HashMap;
-	use std::io::Read;
+	use super::*;
 
 	fn expected() -> RelativeVolumeAdjustmentFrame<'static> {
 		let mut channels = HashMap::new();
@@ -334,8 +336,8 @@ mod tests {
 
 		let parsed_rva2 = RelativeVolumeAdjustmentFrame::parse(
 			&mut &cont[..],
-			FrameFlags::default(),
 			ParsingMode::Strict,
+			FrameFlags::default(),
 		)
 		.unwrap()
 		.unwrap();

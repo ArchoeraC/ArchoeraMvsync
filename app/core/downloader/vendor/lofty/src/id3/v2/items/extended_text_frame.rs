@@ -1,4 +1,5 @@
-use crate::config::WriteOptions;
+use super::FrameConstraints;
+use crate::config::{ParsingMode, WriteOptions};
 use crate::id3::v2::error::FrameParseError;
 use crate::id3::v2::frame::content::verify_encoding;
 use crate::id3::v2::frame::error::FrameEncodingError;
@@ -45,6 +46,15 @@ impl Hash for ExtendedTextFrame<'_> {
 	}
 }
 
+impl FrameConstraints for ExtendedTextFrame<'_> {
+	const MIN_CONTENT_SIZE_V2: u32 = <Self as FrameConstraints>::MIN_CONTENT_SIZE_V4;
+	const MIN_CONTENT_SIZE_V3: u32 = <Self as FrameConstraints>::MIN_CONTENT_SIZE_V4;
+
+	// Text encoding (1)
+	// Description (1)
+	const MIN_CONTENT_SIZE_V4: u32 = 2;
+}
+
 impl<'a> ExtendedTextFrame<'a> {
 	/// Create a new [`ExtendedTextFrame`]
 	pub fn new(
@@ -89,6 +99,7 @@ impl<'a> ExtendedTextFrame<'a> {
 	/// * The encoding is not [`TextEncoding::Latin1`] or [`TextEncoding::UTF16`]
 	pub fn parse<R>(
 		reader: &mut R,
+		parse_mode: ParsingMode,
 		frame_flags: FrameFlags,
 		version: Id3v2Version,
 	) -> Result<Option<Self>, FrameParseError>
@@ -97,6 +108,7 @@ impl<'a> ExtendedTextFrame<'a> {
 	{
 		fn parse_inner<'a, R>(
 			reader: &mut R,
+			parse_mode: ParsingMode,
 			frame_flags: FrameFlags,
 			version: Id3v2Version,
 		) -> Result<Option<ExtendedTextFrame<'a>>, FrameParseError>
@@ -110,13 +122,18 @@ impl<'a> ExtendedTextFrame<'a> {
 			let encoding = verify_encoding(encoding_byte, version)?;
 			let description = decode_text(
 				reader,
-				TextDecodeOptions::new().encoding(encoding).terminated(true),
+				TextDecodeOptions::new(parse_mode)
+					.encoding(encoding)
+					.terminated(true),
 			)?;
 
 			let frame_content;
 			if encoding != TextEncoding::UTF16 {
-				frame_content =
-					decode_text(reader, TextDecodeOptions::new().encoding(encoding))?.content;
+				frame_content = decode_text(
+					reader,
+					TextDecodeOptions::new(parse_mode).encoding(encoding),
+				)?
+				.content;
 
 				let header = FrameHeader::new(FRAME_ID, frame_flags);
 				return Ok(Some(ExtendedTextFrame {
@@ -175,7 +192,7 @@ impl<'a> ExtendedTextFrame<'a> {
 			}))
 		}
 
-		parse_inner(reader, frame_flags, version).map_err(|mut e| {
+		parse_inner(reader, parse_mode, frame_flags, version).map_err(|mut e| {
 			e.set_id(FRAME_ID);
 			e
 		})

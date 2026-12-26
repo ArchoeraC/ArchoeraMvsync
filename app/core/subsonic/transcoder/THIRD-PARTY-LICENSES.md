@@ -7,11 +7,10 @@
 
 | 组件 | 版本 | 许可证 | 说明 |
 |---|---|---|---|
-| `symphonia` | 0.5 | **MPL-2.0** | 纯 Rust 媒体容器与音频解码库（weak copyleft，文件级） |
-| `mp3lame-encoder` | 0.2 | **LGPL-3.0** | LAME 编码器高级绑定 |
+| `symphonia` | 0.6 | **MPL-2.0** | 纯 Rust 媒体容器与音频解码库（weak copyleft，文件级） |
+| `mp3lame-encoder` | 0.3 | **LGPL-3.0** | LAME 编码器高级绑定 |
 | `mp3lame-sys`（传递） | — | **LGPL-3.0** | LAME 的 FFI 绑定，将 LAME 以静态库形式编译链接 |
 | `anyhow` | 1 | MIT | 错误处理 |
-| `clap` | 4 | MIT / Apache-2.0 | 命令行解析 |
 
 ## LAME 静态链接特别声明（LGPL-2.0-or-later）
 

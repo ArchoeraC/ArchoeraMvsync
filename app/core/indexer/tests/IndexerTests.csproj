@@ -89,7 +89,7 @@
   <ItemGroup>
     <!-- 端到端 round-trip：用与 scanner 同栈的 Microsoft.Data.Sqlite 建 fixture 库。 -->
     <PackageReference Include="Microsoft.Data.Sqlite" Version="11.0.1" />
-    <PackageReference Include="SQLite" Version="3.53.4" />
+    <PackageReference Include="SQLite" Version="3.55.0" />
     <!-- 拼音（含词级多音字消歧）/ 繁简 / 全角半角：ToolGood.Words（Apache-2.0）。
          NativeAOT 需 TrimmerRootAssembly 保根。 -->
     <PackageReference Include="ToolGood.Words" Version="3.1.0.3" />

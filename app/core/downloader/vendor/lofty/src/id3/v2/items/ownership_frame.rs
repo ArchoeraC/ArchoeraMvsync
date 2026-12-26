@@ -1,4 +1,5 @@
-use crate::config::WriteOptions;
+use super::FrameConstraints;
+use crate::config::{ParsingMode, WriteOptions};
 use crate::id3::v2::error::FrameParseError;
 use crate::id3::v2::frame::error::FrameEncodingError;
 use crate::id3::v2::{FrameFlags, FrameHeader, FrameId};
@@ -31,6 +32,16 @@ pub struct OwnershipFrame<'a> {
 	pub date_of_purchase: Cow<'a, str>,
 	/// The seller name
 	pub seller: Cow<'a, str>,
+}
+
+impl FrameConstraints for OwnershipFrame<'_> {
+	const MIN_CONTENT_SIZE_V2: u32 = <Self as FrameConstraints>::MIN_CONTENT_SIZE_V4;
+	const MIN_CONTENT_SIZE_V3: u32 = <Self as FrameConstraints>::MIN_CONTENT_SIZE_V4;
+
+	// Text encoding (1)
+	// Price paid (1)
+	// Date of purchase (8)
+	const MIN_CONTENT_SIZE_V4: u32 = 10;
 }
 
 impl<'a> OwnershipFrame<'a> {
@@ -76,6 +87,7 @@ impl<'a> OwnershipFrame<'a> {
 	/// * Not enough data
 	pub fn parse<R>(
 		reader: &mut R,
+		parse_mode: ParsingMode,
 		frame_flags: FrameFlags,
 	) -> Result<Option<Self>, FrameParseError>
 	where
@@ -83,6 +95,7 @@ impl<'a> OwnershipFrame<'a> {
 	{
 		fn parse_inner<'a, R>(
 			reader: &mut R,
+			parse_mode: ParsingMode,
 			frame_flags: FrameFlags,
 		) -> Result<Option<OwnershipFrame<'a>>, FrameParseError>
 		where
@@ -95,7 +108,7 @@ impl<'a> OwnershipFrame<'a> {
 			let encoding = TextEncoding::try_from(encoding_byte)?;
 			let price_paid = decode_text(
 				reader,
-				TextDecodeOptions::new()
+				TextDecodeOptions::new(parse_mode)
 					.encoding(TextEncoding::Latin1)
 					.terminated(true),
 			)?
@@ -106,7 +119,11 @@ impl<'a> OwnershipFrame<'a> {
 
 			let date_of_purchase = utf8_decode_str(&date_bytes)?.to_owned();
 
-			let seller = decode_text(reader, TextDecodeOptions::new().encoding(encoding))?.content;
+			let seller = decode_text(
+				reader,
+				TextDecodeOptions::new(parse_mode).encoding(encoding),
+			)?
+			.content;
 
 			let header = FrameHeader::new(FRAME_ID, frame_flags);
 			Ok(Some(OwnershipFrame {
@@ -118,7 +135,7 @@ impl<'a> OwnershipFrame<'a> {
 			}))
 		}
 
-		parse_inner(reader, frame_flags).map_err(|mut e| {
+		parse_inner(reader, parse_mode, frame_flags).map_err(|mut e| {
 			e.set_id(FRAME_ID);
 			e
 		})
@@ -173,9 +190,9 @@ impl OwnershipFrame<'_> {
 
 #[cfg(test)]
 mod tests {
+	use super::*;
 	use crate::TextEncoding;
 	use crate::config::WriteOptions;
-	use crate::id3::v2::{FrameFlags, OwnershipFrame};
 
 	fn expected() -> OwnershipFrame<'static> {
 		OwnershipFrame::new(TextEncoding::Latin1, "USD1000", "19840407", "FooBar")
@@ -185,9 +202,10 @@ mod tests {
 	fn owne_decode() {
 		let cont = crate::tag::utils::test_utils::read_path("tests/tags/assets/id3v2/test.owne");
 
-		let parsed_owne = OwnershipFrame::parse(&mut &cont[..], FrameFlags::default())
-			.unwrap()
-			.unwrap();
+		let parsed_owne =
+			OwnershipFrame::parse(&mut &cont[..], ParsingMode::Strict, FrameFlags::default())
+				.unwrap()
+				.unwrap();
 
 		assert_eq!(parsed_owne, expected());
 	}

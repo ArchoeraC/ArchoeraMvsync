@@ -1,4 +1,5 @@
-use crate::config::WriteOptions;
+use super::FrameConstraints;
+use crate::config::{ParsingMode, WriteOptions};
 use crate::id3::v2::error::FrameParseError;
 use crate::id3::v2::frame::content::verify_encoding;
 use crate::id3::v2::frame::error::FrameEncodingError;
@@ -19,6 +20,16 @@ pub struct KeyValueFrame<'a> {
 	pub encoding: TextEncoding,
 	/// The key value pairs. Keys can be specified multiple times
 	pub key_value_pairs: Cow<'a, [(Cow<'a, str>, Cow<'a, str>)]>,
+}
+
+impl FrameConstraints for KeyValueFrame<'_> {
+	const MIN_CONTENT_SIZE_V2: u32 = <Self as FrameConstraints>::MIN_CONTENT_SIZE_V4;
+	const MIN_CONTENT_SIZE_V3: u32 = <Self as FrameConstraints>::MIN_CONTENT_SIZE_V4;
+
+	// Text encoding (1)
+	// Key (1)
+	// Value (1)
+	const MIN_CONTENT_SIZE_V4: u32 = 3;
 }
 
 impl<'a> KeyValueFrame<'a> {
@@ -64,6 +75,7 @@ impl<'a> KeyValueFrame<'a> {
 	/// * The encoding is not [`TextEncoding::Latin1`] or [`TextEncoding::UTF16`]
 	pub fn parse<R>(
 		reader: &mut R,
+		parse_mode: ParsingMode,
 		id: FrameId<'a>,
 		frame_flags: FrameFlags,
 		version: Id3v2Version,
@@ -83,7 +95,9 @@ impl<'a> KeyValueFrame<'a> {
 
 		let mut values = Vec::new();
 
-		let mut text_decode_options = TextDecodeOptions::new().encoding(encoding).terminated(true);
+		let mut text_decode_options = TextDecodeOptions::new(parse_mode)
+			.encoding(encoding)
+			.terminated(true);
 
 		// We have to read the first key/value pair separately because it may be the only string with a BOM
 
@@ -167,7 +181,7 @@ impl KeyValueFrame<'_> {
 
 #[cfg(test)]
 mod tests {
-	use crate::config::WriteOptions;
+	use crate::config::{ParsingMode, WriteOptions};
 	use crate::id3::v2::{FrameFlags, FrameHeader, FrameId, Id3v2Version, KeyValueFrame};
 	use crate::util::text::TextEncoding;
 
@@ -192,6 +206,7 @@ mod tests {
 
 		let parsed_tipl = KeyValueFrame::parse(
 			&mut &cont[..],
+			ParsingMode::Strict,
 			FRAME_ID,
 			FrameFlags::default(),
 			Id3v2Version::V4,
@@ -221,6 +236,7 @@ mod tests {
 
 		let parsed_tipl = KeyValueFrame::parse(
 			&mut &cont[..],
+			ParsingMode::Strict,
 			FRAME_ID,
 			FrameFlags::default(),
 			Id3v2Version::V4,

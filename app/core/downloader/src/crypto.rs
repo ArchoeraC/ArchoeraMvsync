@@ -19,9 +19,10 @@ use aes::Aes128;
 use cbc::cipher::{block_padding::Pkcs7, BlockModeDecrypt, BlockModeEncrypt, KeyIvInit};
 use cbc::{Decryptor, Encryptor};
 use md5::{Digest, Md5};
+use num_bigint::BigUint;
 use rsa::pkcs8::DecodePublicKey;
 use rsa::traits::PublicKeyParts;
-use rsa::{BigUint, Pkcs1v15Encrypt, RsaPublicKey};
+use rsa::{Pkcs1v15Encrypt, PublicKey};
 
 type Aes128CbcEnc = Encryptor<Aes128>;
 type Aes128CbcDec = Decryptor<Aes128>;
@@ -54,6 +55,15 @@ fn aes_cbc_decrypt_string(
         .decrypt_padded_vec::<Pkcs7>(&bytes)
         .map_err(|e| anyhow::anyhow!("AES 解密失败: {e:?}"))?;
     Ok(String::from_utf8_lossy(&dec).into_owned())
+}
+
+/// 解析 SPKI PEM 提取 RSA (n, e)
+fn parse_rsa_key(pem: &str) -> anyhow::Result<(BigUint, BigUint)> {
+    let key = PublicKey::from_public_key_pem(pem)?;
+    Ok((
+        BigUint::from_bytes_be(&key.n_bytes()),
+        BigUint::from_bytes_be(&key.e_bytes()),
+    ))
 }
 
 pub mod kugou {
@@ -136,20 +146,14 @@ pub mod kugou {
         aes_cbc_decrypt_string(cipher_b64, key.as_bytes(), iv.as_bytes())
     }
 
-    /// 解析 SPKI PEM 提取 RSA (n, e)
-    fn parse_rsa_key(pem: &str) -> anyhow::Result<(BigUint, BigUint)> {
-        let key = RsaPublicKey::from_public_key_pem(pem)?;
-        Ok((key.n().clone(), key.e().clone()))
-    }
-
     /// RSA-PKCS1v1.5 加密 → 小写 hex。对齐 Dart kgRsaPkcs1EncryptHex
     /// （node-forge 默认 padding；注意输出带随机填充，不可逐字节对拍）。
     pub fn kg_rsa_pkcs1_encrypt_hex(json_str: &str, public_key_pem: &str) -> String {
-        // rsa 0.9 基于 rand_core 0.6：用其自带的 OS 熵源（见 Cargo.toml getrandom）。
-        use rsa::rand_core::OsRng;
-        let key = RsaPublicKey::from_public_key_pem(public_key_pem).expect("SPKI PEM 解析失败");
+        // rsa 0.10 基于 rand_core 0.10：用 rand 的系统熵源做 PKCS1v1.5 随机填充。
+        let mut rng = rand::rngs::SysRng;
+        let key = PublicKey::from_public_key_pem(public_key_pem).expect("SPKI PEM 解析失败");
         let enc = key
-            .encrypt(&mut OsRng, Pkcs1v15Encrypt, json_str.as_bytes())
+            .encrypt(&mut rng, Pkcs1v15Encrypt, json_str.as_bytes())
             .expect("RSA PKCS1v1.5 加密失败");
         hex::encode(enc)
     }
@@ -245,8 +249,7 @@ pub mod netease {
     /// RSA 裸加密：明文右侧对齐补 0 到 128 字节（对齐 node RSA_NO_PADDING），
     /// 整体模幂，输出 256 位小写 hex。对齐 Dart nmRsaEncrypt。
     pub fn nm_rsa_encrypt(str: &str) -> String {
-        let key = RsaPublicKey::from_public_key_pem(NM_PUBLIC_KEY).expect("SPKI PEM 解析失败");
-        let (n, e) = (key.n().clone(), key.e().clone());
+        let (n, e) = parse_rsa_key(NM_PUBLIC_KEY).expect("SPKI PEM 解析失败");
         let data = str.as_bytes();
         let mut padded = vec![0u8; 128];
         padded[128 - data.len()..].copy_from_slice(data);

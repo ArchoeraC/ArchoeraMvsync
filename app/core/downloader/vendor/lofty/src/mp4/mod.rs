@@ -9,7 +9,7 @@ pub(crate) mod ilst;
 mod moov;
 mod properties;
 mod read;
-mod write;
+mod writer;
 
 use lofty_attr::LoftyFile;
 

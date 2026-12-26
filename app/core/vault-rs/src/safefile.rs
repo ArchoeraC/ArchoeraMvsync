@@ -322,7 +322,7 @@ fn lock_exclusive(f: &std::fs::File) -> Result<()> {
         LockFileEx(
             HANDLE(f.as_raw_handle() as *mut core::ffi::c_void),
             LOCKFILE_EXCLUSIVE_LOCK,
-            0,
+            None,
             1,
             0,
             &mut ov,

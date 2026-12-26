@@ -24,8 +24,7 @@ use std::slice;
 
 mod http;
 
-use aes::cipher::generic_array::GenericArray;
-use aes::cipher::{BlockEncrypt, KeyInit};
+use aes::cipher::{BlockCipherEncrypt, KeyInit};
 use aes::Aes128;
 use md5::Md5;
 use num_bigint::BigUint;
@@ -61,10 +60,10 @@ fn aes128_ecb_pkcs7(key: &[u8], input: &[u8]) -> Option<Vec<u8>> {
     if key.len() != AES_KEY_LEN {
         return None;
     }
-    let cipher = Aes128::new(GenericArray::from_slice(key));
+    let cipher = Aes128::new_from_slice(key).ok()?;
     let mut out = pkcs7_pad(input);
     for chunk in out.chunks_exact_mut(AES_BLOCK) {
-        cipher.encrypt_block(GenericArray::from_mut_slice(chunk));
+        cipher.encrypt_block(chunk.try_into().expect("16 字节 AES 块"));
     }
     Some(out)
 }
@@ -74,7 +73,7 @@ fn aes128_cbc_pkcs7(key: &[u8], iv: &[u8], input: &[u8]) -> Option<Vec<u8>> {
     if key.len() != AES_KEY_LEN || iv.len() != AES_BLOCK {
         return None;
     }
-    let cipher = Aes128::new(GenericArray::from_slice(key));
+    let cipher = Aes128::new_from_slice(key).ok()?;
     let mut out = pkcs7_pad(input);
     let mut prev = [0u8; AES_BLOCK];
     prev.copy_from_slice(iv);
@@ -82,7 +81,7 @@ fn aes128_cbc_pkcs7(key: &[u8], iv: &[u8], input: &[u8]) -> Option<Vec<u8>> {
         for (byte, chain) in chunk.iter_mut().zip(prev.iter()) {
             *byte ^= *chain;
         }
-        cipher.encrypt_block(GenericArray::from_mut_slice(chunk));
+        cipher.encrypt_block(chunk.try_into().expect("16 字节 AES 块"));
         prev.copy_from_slice(chunk);
     }
     Some(out)
@@ -264,7 +263,7 @@ pub unsafe extern "C" fn era_crypto_random(output: *mut u8, len: usize) -> c_int
     if output.is_null() {
         return ERA_CRYPTO_ERR_INVALID;
     }
-    match getrandom::getrandom(slice::from_raw_parts_mut(output, len)) {
+    match getrandom::fill(slice::from_raw_parts_mut(output, len)) {
         Ok(()) => ERA_CRYPTO_OK,
         Err(_) => ERA_CRYPTO_ERR_RNG,
     }
@@ -346,9 +345,9 @@ mod tests {
         // NIST SP 800-38A F.1.1（无填充的单块向量）：直接验证块加密本身。
         let key = unhex("000102030405060708090a0b0c0d0e0f");
         let plain = unhex("00112233445566778899aabbccddeeff");
-        let cipher = Aes128::new(GenericArray::from_slice(&key));
-        let mut block = GenericArray::clone_from_slice(&plain);
-        cipher.encrypt_block(&mut block);
+        let cipher = Aes128::new_from_slice(&key).unwrap();
+        let mut block: [u8; 16] = plain.as_slice().try_into().unwrap();
+        cipher.encrypt_block((&mut block).into());
         assert_eq!(hex(&block), "69c4e0d86a7b0430d8cdb78070b4c55a");
     }
 

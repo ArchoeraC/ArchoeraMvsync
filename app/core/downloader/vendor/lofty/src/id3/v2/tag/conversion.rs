@@ -1,6 +1,7 @@
 use crate::TextEncoding;
 use crate::config::WriteOptions;
 use crate::error::FileEncodingError;
+use crate::id3::v2::error::Id3v2EncodingError;
 use crate::id3::v2::frame::MUSICBRAINZ_UFID_OWNER;
 use crate::id3::v2::util::pairs::new_number_pair_frame;
 use crate::id3::v2::{
@@ -9,10 +10,9 @@ use crate::id3::v2::{
 };
 use crate::io::{FileLike, VerifiedFile};
 use crate::prelude::ItemKey;
-use crate::tag::{CompanionTag, Tag, TagItem, TagType};
+use crate::tag::{CompanionTag, Tag, TagItem, TagRef, TagType};
 
 use super::V4_MULTI_VALUE_SEPARATOR;
-use crate::id3::v2::error::Id3v2EncodingError;
 use crate::id3::v2::tag::{
 	new_text_frame, new_timestamp_frame, new_url_frame, new_user_text_frame,
 };
@@ -24,22 +24,12 @@ use crate::util::flag_item;
 
 use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
-use std::io::Write;
 use std::iter::Peekable;
 use std::str::FromStr;
 
 pub(crate) struct Id3v2TagRef<'a, I: Iterator<Item = Frame<'a>> + 'a> {
 	pub(crate) flags: Id3v2TagFlags,
 	pub(crate) frames: Peekable<I>,
-}
-
-impl<'a> Id3v2TagRef<'a, std::iter::Empty<Frame<'a>>> {
-	pub(crate) fn empty() -> Self {
-		Self {
-			flags: Id3v2TagFlags::default(),
-			frames: std::iter::empty().peekable(),
-		}
-	}
 }
 
 /// Converts [`TagItem`]s to [`Frame`]s
@@ -112,47 +102,6 @@ pub(crate) fn from_tag<'a>(
 
 		let item_key = item.key();
 		match item_key {
-			// Multi-valued text key-to-frame mappings
-			// TODO: Extend this list of item keys as needed or desired
-			ItemKey::TrackArtist
-			| ItemKey::AlbumArtist
-			| ItemKey::TrackTitle
-			| ItemKey::AlbumTitle
-			| ItemKey::SetSubtitle
-			| ItemKey::TrackSubtitle
-			| ItemKey::OriginalAlbumTitle
-			| ItemKey::OriginalArtist
-			| ItemKey::OriginalLyricist
-			| ItemKey::ContentGroup
-			| ItemKey::AppleId3v2ContentGroup
-			| ItemKey::Genre
-			| ItemKey::Mood
-			| ItemKey::Composer
-			| ItemKey::Conductor
-			| ItemKey::Writer
-			| ItemKey::Lyricist
-			| ItemKey::InternetRadioStationName
-			| ItemKey::InternetRadioStationOwner
-			| ItemKey::Remixer
-			| ItemKey::Movement
-			| ItemKey::MovementNumber
-			| ItemKey::MovementTotal
-			| ItemKey::FileOwner
-			| ItemKey::CopyrightMessage
-			| ItemKey::Language
-			| ItemKey::Publisher => {
-				let (value, _) = take_item_text_and_description(item)?;
-
-				let frame_id = item_key.map_key(TagType::Id3v2).expect("valid frame id");
-				ctx.text_frames
-					.entry(frame_id)
-					.and_modify(|current| extend_text(current, &value))
-					.or_insert(value);
-
-				// Collected at the end
-				None
-			},
-
 			// Multi-valued TXXX key-to-frame mappings
 			ItemKey::TrackArtists
 			| ItemKey::AlbumArtists
@@ -181,6 +130,14 @@ pub(crate) fn from_tag<'a>(
 
 				// Collected at the end
 				None
+			},
+
+			// Single-valued text key-to-frame mappings
+			ItemKey::IntegerBpm => {
+				let mapped = item_key.map_key(TagType::Id3v2).expect("valid frame id");
+				let frame_id = FrameId::new(mapped).ok()?;
+				let (value, _) = take_item_text_and_description(item)?;
+				Some(new_text_frame(frame_id, value))
 			},
 
 			// Single-valued TXXX mappings
@@ -218,11 +175,11 @@ pub(crate) fn from_tag<'a>(
 			},
 
 			// Flag items
-			ItemKey::FlagCompilation | ItemKey::FlagPodcast => {
+			_ if item_key.is_flag() => {
+				let frame_id = item.key().map_key(TagType::Id3v2)?;
+
 				let text = item.item_value.text()?;
 				let flag_value = flag_item(text)?;
-
-				let frame_id = item.key().map_key(TagType::Id3v2).expect("valid frame id");
 
 				Some(new_text_frame(
 					FrameId::Valid(Cow::Borrowed(frame_id)),
@@ -253,10 +210,9 @@ pub(crate) fn from_tag<'a>(
 			},
 
 			// Timestamps
-			ItemKey::RecordingDate | ItemKey::OriginalReleaseDate => {
+			_ if item_key.is_timestamp() => {
+				let frame_id = item_key.map_key(TagType::Id3v2)?;
 				let (text, _) = take_item_text_and_description(item)?;
-
-				let frame_id = item_key.map_key(TagType::Id3v2).expect("valid frame id");
 
 				let frame;
 				match Timestamp::from_str(&text) {
@@ -337,14 +293,28 @@ pub(crate) fn from_tag<'a>(
 				if let Some(mapped) = item_key.map_key(TagType::Id3v2)
 					&& mapped.len() == 4
 				{
-					let id = FrameId::new(mapped).ok()?;
+					// TODO: Extend this list of item keys as needed or desired
+					// Frame IDs that don't start with 'T' but are treated like text frames
+					const NON_STANDARD_TEXT_FRAMES: &[ItemKey] = &[
+						ItemKey::Movement,
+						ItemKey::MovementNumber,
+						ItemKey::MovementTotal,
+						ItemKey::AppleId3v2ContentGroup,
+					];
 
-					if id.as_str().starts_with('T') {
+					// Multi-valued text key-to-frame mappings
+					if mapped.starts_with('T') || NON_STANDARD_TEXT_FRAMES.contains(&item_key) {
 						let (value, _) = take_item_text_and_description(item)?;
-						return Some(new_text_frame(id, value));
-					}
 
-					if id.as_str().starts_with('W') {
+						ctx.text_frames
+							.entry(mapped)
+							.and_modify(|current| extend_text(current, &value))
+							.or_insert(value);
+
+						// Collected at the end
+						return None;
+					} else if mapped.starts_with('W') {
+						let id = FrameId::new(mapped).ok()?;
 						let (value, _) = take_item_text_and_description(item)?;
 						return Some(new_url_frame(id, value));
 					}
@@ -460,40 +430,17 @@ pub(crate) fn from_tag<'a>(
 
 // Create an iterator of FrameRef from a Tag's items for Id3v2TagRef::new
 pub(crate) fn tag_frames(tag: &Tag) -> impl Iterator<Item = Frame<'_>> {
-	#[derive(Clone)]
-	enum CompanionTagIter<F, E> {
-		Filled(F),
-		Empty(E),
-	}
+	let companion_frames = tag
+		.companion_tag
+		.as_ref()
+		.and_then(CompanionTag::id3v2_ref)
+		.map_or(&[][..], |companion| &*companion.frames)
+		.iter()
+		.map(Frame::borrow);
 
-	impl<'a, I> Iterator for CompanionTagIter<I, std::iter::Empty<Frame<'_>>>
-	where
-		I: Iterator<Item = Frame<'a>>,
-	{
-		type Item = Frame<'a>;
-
-		fn next(&mut self) -> Option<Self::Item> {
-			match self {
-				CompanionTagIter::Filled(iter) => iter.next(),
-				CompanionTagIter::Empty(_) => None,
-			}
-		}
-	}
-
-	fn create_framerefs_for_companion_tag(
-		companion: Option<&CompanionTag>,
-	) -> impl IntoIterator<Item = Frame<'_>> + Clone {
-		match companion {
-			Some(CompanionTag::Id3v2(companion)) => {
-				CompanionTagIter::Filled(companion.frames.iter().map(Frame::borrow))
-			},
-			_ => CompanionTagIter::Empty(std::iter::empty()),
-		}
-	}
-
-	let items = from_tag(tag.items().map(Cow::Borrowed)).into_iter().chain(
-		create_framerefs_for_companion_tag(tag.companion_tag.as_ref()),
-	);
+	let items = from_tag(tag.items().map(Cow::Borrowed))
+		.into_iter()
+		.chain(companion_frames);
 
 	let pictures = tag
 		.pictures()
@@ -503,8 +450,10 @@ pub(crate) fn tag_frames(tag: &Tag) -> impl Iterator<Item = Frame<'_>> {
 	items.chain(pictures)
 }
 
-impl<'a, I: Iterator<Item = Frame<'a>> + 'a> Id3v2TagRef<'a, I> {
-	pub(crate) fn write_to<F>(
+impl<'a, I: Iterator<Item = Frame<'a>> + 'a> TagRef for Id3v2TagRef<'a, I> {
+	type EncodingError = Id3v2EncodingError;
+
+	fn write_to<F>(
 		&mut self,
 		file: VerifiedFile<'_, F>,
 		write_options: WriteOptions,
@@ -515,14 +464,7 @@ impl<'a, I: Iterator<Item = Frame<'a>> + 'a> Id3v2TagRef<'a, I> {
 		write::write_id3v2(file, self, write_options)
 	}
 
-	pub(crate) fn dump_to<W: Write>(
-		&mut self,
-		writer: &mut W,
-		write_options: WriteOptions,
-	) -> Result<(), Id3v2EncodingError> {
-		let temp = write::create_tag(self, write_options)?;
-		writer.write_all(&temp)?;
-
-		Ok(())
+	fn encode(&mut self, write_options: WriteOptions) -> Result<Vec<u8>, Self::EncodingError> {
+		write::create_tag(self, write_options)
 	}
 }

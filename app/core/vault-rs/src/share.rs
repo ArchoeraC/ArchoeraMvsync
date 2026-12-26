@@ -320,7 +320,7 @@ mod dpapi {
         if !blob.pbData.is_null() {
             // SAFETY: pbData 由 Crypt32 分配，须经 LocalFree 释放（文档要求）。
             unsafe {
-                let _ = LocalFree(HLOCAL(blob.pbData as *mut core::ffi::c_void));
+                let _ = LocalFree(Some(HLOCAL(blob.pbData as *mut core::ffi::c_void)));
             }
         }
         out

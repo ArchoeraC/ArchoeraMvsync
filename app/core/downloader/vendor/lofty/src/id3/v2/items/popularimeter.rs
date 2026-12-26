@@ -1,4 +1,5 @@
-use crate::config::WriteOptions;
+use super::FrameConstraints;
+use crate::config::{ParsingMode, WriteOptions};
 use crate::id3::v2::error::FrameParseError;
 use crate::id3::v2::frame::error::FrameEncodingError;
 use crate::id3::v2::{FrameFlags, FrameHeader, FrameId};
@@ -46,6 +47,16 @@ impl Hash for PopularimeterFrame<'_> {
 	}
 }
 
+impl FrameConstraints for PopularimeterFrame<'_> {
+	const MIN_CONTENT_SIZE_V2: u32 = <Self as FrameConstraints>::MIN_CONTENT_SIZE_V4;
+	const MIN_CONTENT_SIZE_V3: u32 = <Self as FrameConstraints>::MIN_CONTENT_SIZE_V4;
+
+	// Email (1)
+	// Rating (1)
+	// Play counter (4)
+	const MIN_CONTENT_SIZE_V4: u32 = 6;
+}
+
 impl<'a> PopularimeterFrame<'a> {
 	/// Create a new [`PopularimeterFrame`]
 	pub fn new(email: impl Into<Cow<'a, str>>, rating: u8, counter: u64) -> Self {
@@ -79,12 +90,17 @@ impl<'a> PopularimeterFrame<'a> {
 	///
 	/// * Email is improperly encoded
 	/// * `bytes` doesn't contain enough data
-	pub fn parse<R>(reader: &mut R, frame_flags: FrameFlags) -> Result<Self, FrameParseError>
+	pub fn parse<R>(
+		reader: &mut R,
+		parse_mode: ParsingMode,
+		frame_flags: FrameFlags,
+	) -> Result<Self, FrameParseError>
 	where
 		R: Read,
 	{
 		fn parse_inner<'a, R>(
 			reader: &mut R,
+			parse_mode: ParsingMode,
 			frame_flags: FrameFlags,
 		) -> Result<PopularimeterFrame<'a>, FrameParseError>
 		where
@@ -92,7 +108,7 @@ impl<'a> PopularimeterFrame<'a> {
 		{
 			let email = decode_text(
 				reader,
-				TextDecodeOptions::new()
+				TextDecodeOptions::new(parse_mode)
 					.encoding(TextEncoding::Latin1)
 					.terminated(true),
 			)?;
@@ -122,7 +138,7 @@ impl<'a> PopularimeterFrame<'a> {
 			})
 		}
 
-		parse_inner(reader, frame_flags).map_err(|mut e| {
+		parse_inner(reader, parse_mode, frame_flags).map_err(|mut e| {
 			e.set_id(FRAME_ID);
 			e
 		})

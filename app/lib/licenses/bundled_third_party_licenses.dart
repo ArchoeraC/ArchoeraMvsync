@@ -100,7 +100,7 @@ const List<BundledThirdPartyLicense> bundledThirdPartyLicenses = [
   ),
   BundledThirdPartyLicense(
     name: 'SQLite / FTS5',
-    version: '3.53.4',
+    version: '3.55.0',
     licenseId: 'Public Domain（公有领域）',
     homeUrl: 'https://sqlite.org',
   ),
@@ -184,11 +184,11 @@ const List<BundledThirdPartyLicense> bundledThirdPartyLicenses = [
     homeUrl: 'https://crates.io',
     assetPath: 'assets/licenses/Apache-2.0.txt',
   ),
-  // 传递依赖 generic-array 仅 MIT 单许可：MIT 正文必须与 Apache-2.0 同时随包。
+  // 部分传递依赖（如 hybrid-array 等）可按 MIT 使用，正文与 Apache-2.0 同时随包。
   BundledThirdPartyLicense(
-    name: 'scraper — Rust crates 传递依赖（generic-array 等，MIT）',
+    name: 'scraper — Rust crates 传递依赖（hybrid-array 等，MIT）',
     licenseId: 'MIT',
-    homeUrl: 'https://github.com/fizyk20/generic-array',
+    homeUrl: 'https://github.com/RustCrypto/hybrid-array',
     assetPath: 'assets/licenses/MIT.txt',
   ),
   // OpenSSL 不再是任何自家模块的直接依赖：scraper 用内嵌 Rust staticlib，
@@ -215,14 +215,14 @@ const List<BundledThirdPartyLicense> bundledThirdPartyLicenses = [
   // ---- subsonic / transcoder（Rust） ---------------------------------------
   BundledThirdPartyLicense(
     name: 'symphonia',
-    version: '0.5',
+    version: '0.6',
     licenseId: 'MPL-2.0',
     homeUrl: 'https://github.com/pdeljanov/Symphonia',
     assetPath: 'assets/licenses/MPL-2.0.txt',
   ),
   BundledThirdPartyLicense(
     name: 'mp3lame-encoder / mp3lame-sys',
-    version: '0.2',
+    version: '0.3',
     licenseId: 'LGPL-3.0',
     homeUrl: 'https://crates.io/crates/mp3lame-encoder',
     assetPath: 'assets/licenses/LGPL-3.0.txt',
