@@ -1,4 +1,5 @@
-use crate::config::WriteOptions;
+use super::FrameConstraints;
+use crate::config::{ParsingMode, WriteOptions};
 use crate::id3::v2::error::FrameParseError;
 use crate::id3::v2::frame::error::FrameEncodingError;
 use crate::id3::v2::{FrameFlags, FrameHeader, FrameId};
@@ -25,6 +26,14 @@ impl Hash for UrlLinkFrame<'_> {
 	fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
 		self.header.id.hash(state);
 	}
+}
+
+impl FrameConstraints for UrlLinkFrame<'_> {
+	const MIN_CONTENT_SIZE_V2: u32 = <Self as FrameConstraints>::MIN_CONTENT_SIZE_V4;
+	const MIN_CONTENT_SIZE_V3: u32 = <Self as FrameConstraints>::MIN_CONTENT_SIZE_V4;
+
+	// URL (1)
+	const MIN_CONTENT_SIZE_V4: u32 = 1;
 }
 
 impl<'a> UrlLinkFrame<'a> {
@@ -60,6 +69,7 @@ impl<'a> UrlLinkFrame<'a> {
 	/// * Unable to decode the text as [`TextEncoding::Latin1`]
 	pub fn parse<R>(
 		reader: &mut R,
+		parse_mode: ParsingMode,
 		id: FrameId<'a>,
 		frame_flags: FrameFlags,
 	) -> Result<Option<Self>, FrameParseError>
@@ -68,7 +78,7 @@ impl<'a> UrlLinkFrame<'a> {
 	{
 		let url = match decode_text(
 			reader,
-			TextDecodeOptions::new()
+			TextDecodeOptions::new(parse_mode)
 				.encoding(TextEncoding::Latin1)
 				.terminated(true),
 		) {

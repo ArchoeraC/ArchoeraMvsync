@@ -1,3 +1,4 @@
+use super::FrameConstraints;
 use crate::config::{ParsingMode, WriteOptions};
 use crate::id3::v2::error::FrameParseError;
 use crate::id3::v2::frame::error::FrameEncodingError;
@@ -30,6 +31,14 @@ impl Hash for UniqueFileIdentifierFrame<'_> {
 	fn hash<H: Hasher>(&self, state: &mut H) {
 		self.owner.hash(state);
 	}
+}
+
+impl FrameConstraints for UniqueFileIdentifierFrame<'_> {
+	const MIN_CONTENT_SIZE_V2: u32 = <Self as FrameConstraints>::MIN_CONTENT_SIZE_V4;
+	const MIN_CONTENT_SIZE_V3: u32 = <Self as FrameConstraints>::MIN_CONTENT_SIZE_V4;
+
+	// Owner (1)
+	const MIN_CONTENT_SIZE_V4: u32 = 1;
 }
 
 impl<'a> UniqueFileIdentifierFrame<'a> {
@@ -65,23 +74,23 @@ impl<'a> UniqueFileIdentifierFrame<'a> {
 	/// Owner is missing or improperly encoded
 	pub fn parse<R>(
 		reader: &mut R,
-		frame_flags: FrameFlags,
 		parse_mode: ParsingMode,
+		frame_flags: FrameFlags,
 	) -> Result<Option<Self>, FrameParseError>
 	where
 		R: Read,
 	{
 		fn parse_inner<'a, R>(
 			reader: &mut R,
-			frame_flags: FrameFlags,
 			parse_mode: ParsingMode,
+			frame_flags: FrameFlags,
 		) -> Result<Option<UniqueFileIdentifierFrame<'a>>, FrameParseError>
 		where
 			R: Read,
 		{
 			let owner_decode_result = decode_text(
 				reader,
-				TextDecodeOptions::new()
+				TextDecodeOptions::new(parse_mode)
 					.encoding(TextEncoding::Latin1)
 					.terminated(true),
 			)?;
@@ -106,7 +115,7 @@ impl<'a> UniqueFileIdentifierFrame<'a> {
 			}))
 		}
 
-		parse_inner(reader, frame_flags, parse_mode).map_err(|mut e| {
+		parse_inner(reader, parse_mode, frame_flags).map_err(|mut e| {
 			e.set_id(FRAME_ID);
 			e
 		})
@@ -161,16 +170,16 @@ mod tests {
 		assert!(
 			UniqueFileIdentifierFrame::parse(
 				&mut &bytes[..],
+				ParsingMode::Strict,
 				FrameFlags::default(),
-				ParsingMode::Strict
 			)
 			.is_err()
 		);
 		assert!(
 			UniqueFileIdentifierFrame::parse(
 				&mut &bytes[..],
+				ParsingMode::BestAttempt,
 				FrameFlags::default(),
-				ParsingMode::BestAttempt
 			)
 			.is_ok()
 		);

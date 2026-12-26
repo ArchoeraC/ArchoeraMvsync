@@ -874,5 +874,5 @@ int32_t apl_system_accent_set_events(int32_t on);
 - **已知关联问题**：*启动阶段 Wayland 卡死*（flutter#196529，现场报告 #306）根因已由
   上游确认并修复：`FlViewRendererSubsurface` 子表面在 `sync` 模式下与 GTK 主线程的
   `size-allocate` 争用 `frame_mutex` 形成死锁；3.50.2 起（#196945 / #197353）已修复，
-  3.50.3 另含缩放修复 #198030。本仓库构建已固定 Flutter 3.50.3，且未改动后端选择或
+  3.50.3 另含缩放修复 #198030。本仓库构建已固定 Flutter 3.50.4，且未改动后端选择或
   引入 `GDK_BACKEND` 强制；旧产物可临时用设置项 / `--x11` 规避。

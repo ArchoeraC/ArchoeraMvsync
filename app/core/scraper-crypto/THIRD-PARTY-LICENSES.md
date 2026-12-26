@@ -19,11 +19,11 @@ MIT OR Apache-2.0，一并静态链接），随发布产物分发，因此下列
 
 | crate | 锁定版本 | 许可证 | 用途 |
 |---|---|---|---|
-| `aes` | 0.8.4 | MIT OR Apache-2.0 | AES-128 块加密（ECB / CBC） |
-| `md-5` | 0.10.6 | MIT OR Apache-2.0 | MD5 摘要 |
-| `sha1` | 0.10.7 | MIT OR Apache-2.0 | SHA1 摘要 |
-| `num-bigint` | 0.4.8 | MIT OR Apache-2.0 | RSA 裸模幂 |
-| `getrandom` | 0.2.17 / 0.4.3 | MIT OR Apache-2.0 | 系统随机源（Linux `getrandom` / macOS `getentropy` / Windows `BCryptGenRandom`） |
+| `aes` | 0.9.4 | MIT OR Apache-2.0 | AES-128 块加密（ECB / CBC） |
+| `md-5` | 0.11.0 | MIT OR Apache-2.0 | MD5 摘要 |
+| `sha1` | 0.11.0 | MIT OR Apache-2.0 | SHA1 摘要 |
+| `num-bigint` | 0.5.1 | MIT OR Apache-2.0 | RSA 裸模幂 |
+| `getrandom` | 0.2.17 / 0.4.4 | MIT OR Apache-2.0 | 系统随机源（Linux `getrandom` / macOS `getentropy` / Windows `BCryptGenRandom`） |
 | `reqwest` | 0.13.5 | MIT OR Apache-2.0 | 同步 HTTP 客户端（`blocking` feature） |
 
 ## TLS / HTTP 栈（与 downloader 同栈，无 OpenSSL）
@@ -40,15 +40,15 @@ MIT OR Apache-2.0，一并静态链接），随发布产物分发，因此下列
 
 ## 完整依赖清单
 
-本 crate 的 `Cargo.lock` 共锁定 **193** 个 crate（含传递依赖与各平台条件依赖），
+本 crate 的 `Cargo.lock` 共锁定 **191** 个 crate（含传递依赖与各平台条件依赖），
 全部为宽松许可（MIT / Apache-2.0 / ISC / BSD / Zlib / Unicode-3.0 / 0BSD /
 Unlicense / CC0 / CDLA-Permissive-2.0 等），**无 GPL / AGPL 强 copyleft 依赖**。
 
 > 精确版本以同目录 `Cargo.lock` 为准（升级依赖时同步更新本表）。
 > 例外说明：`r-efi`（仅 UEFI 目标条件依赖）声明为
 > `MIT OR Apache-2.0 OR LGPL-2.1-or-later`，本项目按 **MIT** 选项使用；
-> `generic-array`（RustCrypto 传递依赖）为 **MIT** 单许可，因此发布产物必须同时
-> 保留 **MIT** 与 **Apache-2.0** 正文，不能只附 Apache-2.0。
+> `hybrid-array`（RustCrypto 传递依赖）为 **MIT OR Apache-2.0**；发布产物仍同时
+> 保留 **MIT** 与 **Apache-2.0** 正文。
 >
 > 需要逐项列表时可运行：
 >
@@ -71,7 +71,7 @@ Unlicense / CC0 / CDLA-Permissive-2.0 等），**无 GPL / AGPL 强 copyleft 依
   https://github.com/RustCrypto
 - `num-bigint` / `num-integer` / `num-traits`：https://github.com/rust-num
 - `getrandom`：https://github.com/rust-random/getrandom
-- `generic-array`：https://github.com/fizyk20/generic-array
+- `hybrid-array`：https://github.com/RustCrypto/hybrid-array
 - `reqwest`：https://github.com/seanmonstar/reqwest
 - `rustls`：https://github.com/rustls/rustls
 - `aws-lc-rs`：https://github.com/aws/aws-lc-rs

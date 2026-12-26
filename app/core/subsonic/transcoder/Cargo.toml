@@ -20,7 +20,7 @@ symphonia = { version = "0.6", default-features = false, features = [
   "isomp4",
   "pcm",
 ] }
-mp3lame-encoder = "0.2"
+mp3lame-encoder = "0.3"
 anyhow = "1"
 
 # Windows 版本资源（VERSIONINFO + 图标）；build.rs 在非 Windows 宿主/目标跳过。

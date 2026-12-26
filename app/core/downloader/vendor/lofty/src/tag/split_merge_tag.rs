@@ -70,9 +70,12 @@ pub trait MergeTag: private::Sealed {
 // https://rust-lang.github.io/api-guidelines/future-proofing.html#c-sealed
 mod private {
 	use crate::ape::ApeTag;
+	use crate::id3::lyrics3::v1::Lyrics3Tag;
+	use crate::id3::lyrics3::v2::Lyrics3v2Tag;
 	use crate::id3::v1::Id3v1Tag;
 	use crate::id3::v2::Id3v2Tag;
 	use crate::iff::aiff::AiffTextChunks;
+	use crate::iff::dff::DffTextChunks;
 	use crate::iff::wav::RiffInfoList;
 	use crate::ogg::tag::VorbisComments;
 	use crate::tag::Tag;
@@ -85,11 +88,20 @@ mod private {
 	impl Sealed for ApeTag {}
 	impl Sealed for crate::ape::tag::SplitTagRemainder {}
 
+	impl Sealed for DffTextChunks {}
+	impl Sealed for crate::iff::dff::tag::SplitTagRemainder {}
+
 	impl Sealed for Id3v1Tag {}
 	impl Sealed for crate::id3::v1::tag::SplitTagRemainder {}
 
 	impl Sealed for Id3v2Tag {}
 	impl Sealed for crate::id3::v2::tag::SplitTagRemainder {}
+
+	impl Sealed for Lyrics3Tag {}
+	impl Sealed for crate::id3::lyrics3::v1::SplitTagRemainder {}
+
+	impl Sealed for Lyrics3v2Tag {}
+	impl Sealed for crate::id3::lyrics3::v2::SplitTagRemainder {}
 
 	impl Sealed for crate::mp4::Ilst {}
 	impl Sealed for crate::mp4::ilst::SplitTagRemainder {}

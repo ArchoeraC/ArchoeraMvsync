@@ -13,11 +13,11 @@ name = "archoera_scraper_crypto"
 crate-type = ["staticlib", "rlib"]
 
 [dependencies]
-aes = "0.8"
-md-5 = "0.10"
-sha1 = "0.10"
-num-bigint = "0.4"
-getrandom = "0.2"
+aes = "0.9"
+md-5 = "0.11"
+sha1 = "0.11"
+num-bigint = "0.5"
+getrandom = "0.4"
 
 # ====== HTTP（替代系统 libcurl）======
 # 与 downloader 同栈：reqwest + rustls（aws-lc-rs 提供者），证书校验走

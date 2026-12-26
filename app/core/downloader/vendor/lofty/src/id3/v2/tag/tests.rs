@@ -1,4 +1,5 @@
 use crate::config::{ParseOptions, ParsingMode};
+use crate::id3::v2::error::Id3v2ParseError;
 use crate::id3::v2::header::Id3v2Header;
 use crate::id3::v2::items::PopularimeterFrame;
 use crate::id3::v2::util::pairs::DEFAULT_NUMBER_IN_PAIR;
@@ -25,10 +26,16 @@ fn read_tag(path: &str) -> Id3v2Tag {
 }
 
 fn read_tag_with_options(bytes: &[u8], parse_options: ParseOptions) -> Id3v2Tag {
-	let mut reader = Cursor::new(bytes);
+	maybe_read_tag_with_options(bytes, parse_options).unwrap()
+}
 
-	let header = Id3v2Header::parse(&mut reader).unwrap();
-	crate::id3::v2::read::parse_id3v2(&mut reader, header, parse_options).unwrap()
+fn maybe_read_tag_with_options(
+	bytes: &[u8],
+	parse_options: ParseOptions,
+) -> Result<Id3v2Tag, Id3v2ParseError> {
+	let mut reader = Cursor::new(bytes);
+	let header = Id3v2Header::parse(&mut reader, parse_options)?;
+	crate::id3::v2::read::parse_id3v2(&mut reader, header, parse_options)
 }
 
 pub(in crate::id3::v2) fn dump_and_re_read(
@@ -113,13 +120,10 @@ fn id3v2_re_read() {
 
 	let temp_reader = &mut &*writer;
 
-	let temp_header = Id3v2Header::parse(temp_reader).unwrap();
-	let temp_parsed_tag = crate::id3::v2::read::parse_id3v2(
-		temp_reader,
-		temp_header,
-		ParseOptions::new().parsing_mode(ParsingMode::Strict),
-	)
-	.unwrap();
+	let parse_options = ParseOptions::new().parsing_mode(ParsingMode::Strict);
+	let temp_header = Id3v2Header::parse(temp_reader, parse_options).unwrap();
+	let temp_parsed_tag =
+		crate::id3::v2::read::parse_id3v2(temp_reader, temp_header, parse_options).unwrap();
 
 	assert_eq!(parsed_tag, temp_parsed_tag);
 }
@@ -299,13 +303,9 @@ fn id3v24_footer() {
 
 	let mut reader = &mut &writer[..];
 
-	let header = Id3v2Header::parse(&mut reader).unwrap();
-	let _ = crate::id3::v2::read::parse_id3v2(
-		reader,
-		header,
-		ParseOptions::new().parsing_mode(ParsingMode::Strict),
-	)
-	.unwrap();
+	let parse_options = ParseOptions::new().parsing_mode(ParsingMode::Strict);
+	let header = Id3v2Header::parse(&mut reader, parse_options).unwrap();
+	let _ = crate::id3::v2::read::parse_id3v2(reader, header, parse_options).unwrap();
 
 	assert_eq!(writer[3..10], writer[writer.len() - 7..])
 }
@@ -328,13 +328,9 @@ fn issue_36() {
 
 	let mut reader = &mut &writer[..];
 
-	let header = Id3v2Header::parse(&mut reader).unwrap();
-	let tag = crate::id3::v2::read::parse_id3v2(
-		reader,
-		header,
-		ParseOptions::new().parsing_mode(ParsingMode::Strict),
-	)
-	.unwrap();
+	let parse_options = ParseOptions::new().parsing_mode(ParsingMode::Strict);
+	let header = Id3v2Header::parse(&mut reader, parse_options).unwrap();
+	let tag = crate::id3::v2::read::parse_id3v2(reader, header, parse_options).unwrap();
 
 	assert_eq!(tag.len(), 1);
 	assert_eq!(
@@ -1577,6 +1573,146 @@ fn single_value_frame() {
 
 	let artist_tag = tag.get_text(&FrameId::new("TBPM").unwrap()).unwrap();
 	assert_eq!(artist_tag, "120");
+}
+
+#[test_log::test]
+fn undersized_frames() {
+	// A COMM frame needs at least 5 bytes
+	let bad_tag = b"ID3\x04\x00\x00\x00\x00\x00\x20\
+COMM\x00\x00\x00\x01\x00\x00\x00\
+TPE1\x00\x00\x00\x0B\x00\x00\x00Serial-ATA";
+
+	// Relaxed mode should parse the tag fine, skipping the comment
+	let tag = maybe_read_tag_with_options(
+		bad_tag,
+		ParseOptions::new().parsing_mode(ParsingMode::Relaxed),
+	)
+	.unwrap();
+	assert_eq!(tag.artist().as_deref(), Some("Serial-ATA"));
+
+	// Anything else should fail entirely
+	maybe_read_tag_with_options(bad_tag, ParseOptions::new()).unwrap_err();
+}
+
+#[test_log::test]
+fn wxxx_frame_encodings() {
+	// https://github.com/Serial-ATA/lofty-rs/issues/795
+	for encoding in [TextEncoding::Latin1, TextEncoding::UTF16] {
+		let frame = ExtendedUrlFrame::new(encoding, "Description", "https://example.com");
+		let mut tag = Id3v2Tag::new();
+		tag.insert(Frame::from(frame));
+
+		let mut tag_bytes = Vec::new();
+		tag.dump_to(&mut tag_bytes, WriteOptions::new()).unwrap();
+
+		let tag = maybe_read_tag_with_options(
+			&tag_bytes,
+			ParseOptions::new().parsing_mode(ParsingMode::Strict),
+		)
+		.unwrap();
+
+		let Frame::UserUrl(wxxx) = tag.iter().next().unwrap() else {
+			unreachable!("should have a `WXXX` frame");
+		};
+
+		assert_eq!(wxxx.encoding, encoding);
+		assert_eq!(wxxx.description, "Description");
+		assert_eq!(wxxx.content, "https://example.com");
+	}
+}
+
+#[test_log::test]
+fn tyer() {
+	// https://github.com/Serial-ATA/lofty-rs/issues/794
+	//
+	// Should support `TYER` with full dates
+	for (date, timestamp) in [
+		(
+			"2026",
+			Timestamp {
+				year: 2026,
+				..Timestamp::default()
+			},
+		),
+		(
+			"2026-11-22",
+			Timestamp {
+				year: 2026,
+				month: Some(11),
+				day: Some(22),
+				..Timestamp::default()
+			},
+		),
+	] {
+		let mut tag = Id3v2Tag::new();
+		tag.insert(Frame::Text(TextInformationFrame::new(
+			FrameId::Valid(Cow::Borrowed("TYER")),
+			TextEncoding::UTF16,
+			date,
+		)));
+
+		let mut tag_bytes = Vec::new();
+		tag.dump_to(&mut tag_bytes, WriteOptions::new().use_id3v23(true))
+			.unwrap();
+
+		let tag = maybe_read_tag_with_options(&tag_bytes, ParseOptions::new()).unwrap();
+
+		assert_eq!(tag.date(), Some(timestamp));
+	}
+
+	// But `TDAT` and `TIME` can still overwrite it
+	let mut tag = Id3v2Tag::new();
+	tag.insert(Frame::Text(TextInformationFrame::new(
+		FrameId::Valid(Cow::Borrowed("TYER")),
+		TextEncoding::UTF16,
+		"2026-11-22",
+	)));
+	tag.insert(Frame::Text(TextInformationFrame::new(
+		FrameId::Valid(Cow::Borrowed("TDAT")),
+		TextEncoding::UTF16,
+		"2110",
+	)));
+	tag.insert(Frame::Text(TextInformationFrame::new(
+		FrameId::Valid(Cow::Borrowed("TIME")),
+		TextEncoding::UTF16,
+		"0908",
+	)));
+
+	let mut tag_bytes = Vec::new();
+	tag.dump_to(&mut tag_bytes, WriteOptions::new().use_id3v23(true))
+		.unwrap();
+
+	let tag = maybe_read_tag_with_options(&tag_bytes, ParseOptions::new()).unwrap();
+
+	assert_eq!(
+		tag.date(),
+		Some(Timestamp {
+			year: 2026,
+			month: Some(10),
+			day: Some(21),
+			hour: Some(9),
+			minute: Some(8),
+			second: None,
+		})
+	);
+
+	// And strict mode should fail it
+	let mut tag = Id3v2Tag::new();
+	tag.insert(Frame::Text(TextInformationFrame::new(
+		FrameId::Valid(Cow::Borrowed("TYER")),
+		TextEncoding::UTF16,
+		"2026-11-22",
+	)));
+
+	let mut tag_bytes = Vec::new();
+	tag.dump_to(&mut tag_bytes, WriteOptions::new().use_id3v23(true))
+		.unwrap();
+
+	maybe_read_tag_with_options(
+		&tag_bytes,
+		ParseOptions::new().parsing_mode(ParsingMode::Strict),
+	)
+	.unwrap_err();
 }
 
 macro_rules! popm_tests {

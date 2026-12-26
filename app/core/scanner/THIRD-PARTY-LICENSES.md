@@ -10,7 +10,7 @@
 | `TagLibSharp` | 2.3.0 | **LGPL-2.1** | 音频元数据读写（MP3/FLAC/OGG/M4A/APE/WAV/DSF 等） |
 | `Microsoft.Data.Sqlite` | 11.0.1 | MIT | SQLite 的 ADO.NET 提供程序 |
 | `SQLitePCLRaw`（core / bundle / config / provider） | 3.0.5 | **Apache-2.0** | SQLite 的 ADO.NET 托管绑定与 `Batteries.Init()`（随 `Microsoft.Data.Sqlite` 传递引入） |
-| `SQLite` | 3.53.4 | **Public Domain** | 原生 SQLite 动态库（随 FFI 分发为 `libe_sqlite3`/`e_sqlite3.dll`，**含 FTS5**；pin 版本消除 CVE-2025-6965，与 `app/core/indexer` 同栈） |
+| `SQLite` | 3.55.0 | **Public Domain** | 原生 SQLite 动态库（随 FFI 分发为 `libe_sqlite3`/`e_sqlite3.dll`，**含 FTS5**；pin 版本消除 CVE-2025-6965，与 `app/core/indexer` 同栈） |
 
 ## 运行期加密依赖（2026-11 起）
 

@@ -48,9 +48,9 @@
     <!-- Microsoft.Data.Sqlite: 直写 SQLite（与 CLI 一致） -->
     <PackageReference Include="Microsoft.Data.Sqlite" Version="11.0.1" />
     <!-- CVE-2025-6965 (GHSA-2m69-gcr7-jv3q, High): 同 scanner.csproj，
-         pin 原生 SQLite 到 3.53.4 消除 NU1903；managed 核心随
+         pin 原生 SQLite 到 3.55.0 消除 NU1903；managed 核心随
          Microsoft.Data.Sqlite 11 升级到 SQLitePCLRaw 3.0.x / 原生包 SQLite -->
-    <PackageReference Include="SQLite" Version="3.53.4" />
+    <PackageReference Include="SQLite" Version="3.55.0" />
   </ItemGroup>
 
   <ItemGroup>

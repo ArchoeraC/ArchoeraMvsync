@@ -286,7 +286,7 @@ pub fn emit_bytes(buf: &[u8]) {
         use windows::Win32::System::Console::{GetStdHandle, STD_OUTPUT_HANDLE};
         // SAFETY: 只借用标准输出句柄（ManuallyDrop 保证不关闭它）。
         let handle = match unsafe { GetStdHandle(STD_OUTPUT_HANDLE) } {
-            Ok(h) if !h.is_invalid() => h,
+            Ok(h) => h,
             _ => return,
         };
         let mut f = ManuallyDrop::new(unsafe {

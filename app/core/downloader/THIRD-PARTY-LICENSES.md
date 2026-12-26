@@ -17,23 +17,23 @@
 | `anyhow` / `thiserror` | 1 | **MIT / Apache-2.0** | ✅ | 错误处理 |
 | `uuid` | 1 | **MIT / Apache-2.0** | ✅ | 任务 ID 生成（v4 + serde） |
 | `url` / `percent-encoding` | 2 / 2 | **MIT / Apache-2.0** | ✅ | URL 解析与百分号编码 |
-| `base64` | 0.22 | **MIT / Apache-2.0** | ✅ | Base64 编解码 |
-| `aes` | 0.8 | **MIT / Apache-2.0** | ✅ | AES 分组密码（Rust Crypto 官方，非自研） |
-| `cbc` | 0.1 | **MIT / Apache-2.0** | ✅ | CBC 模式（Rust Crypto 官方，非自研） |
-| `md-5` | 0.10 | **MIT / Apache-2.0** | ✅ | MD5 哈希（Rust Crypto 官方，非自研） |
-| `rsa` | 0.9 | **MIT / Apache-2.0** | ✅ | RSA PKCS#1（Rust Crypto 官方，非自研） |
-| `rand` | 0.8 | **MIT / Apache-2.0** | ✅ | 安全随机数生成 |
+| `base64` | 0.23 | **MIT / Apache-2.0** | ✅ | Base64 编解码 |
+| `aes` | 0.9 | **MIT / Apache-2.0** | ✅ | AES 分组密码（Rust Crypto 官方，非自研） |
+| `cbc` | 0.2 | **MIT / Apache-2.0** | ✅ | CBC 模式（Rust Crypto 官方，非自研） |
+| `md-5` | 0.11 | **MIT / Apache-2.0** | ✅ | MD5 哈希（Rust Crypto 官方，非自研） |
+| `rsa` | 0.10 | **MIT / Apache-2.0** | ✅ | RSA PKCS#1（Rust Crypto 官方，非自研） |
+| `rand` | 0.10 | **MIT / Apache-2.0** | ✅ | 安全随机数生成 |
 | `pkcs7` | 0.4 | **MIT / Apache-2.0** | ✅ | PKCS#7 padding |
 | `hex` | 0.4 | **MIT / Apache-2.0** | ✅ | Hex 编解码 |
-| `num-bigint` / `num-traits` | 0.4 / 0.2 | **MIT / Apache-2.0** | ✅ | 大整数运算（Kugou kgCalcMid: hex→BigInt→dec） |
-| `lofty` | 0.25.5（vendor） | **MIT / Apache-2.0** | ✅ | 音频标签读写；见下方 vendored 说明 |
-| `pastey` | 0.2.3 | **MIT / Apache-2.0** | ✅ | `paste` 的 API 兼容维护分支（仅编译期 proc-macro） |
+| `num-bigint` / `num-traits` | 0.5 / 0.2 | **MIT / Apache-2.0** | ✅ | 大整数运算（Kugou kgCalcMid: hex→BigInt→dec） |
+| `lofty` | 0.26.0（vendor） | **MIT / Apache-2.0** | ✅ | 音频标签读写；见下方 vendored 说明 |
+| `pastey` | 0.2.4 | **MIT / Apache-2.0** | ✅ | `paste` 的 API 兼容维护分支（仅编译期 proc-macro） |
 
 ## Vendored Rust 源码（`vendor/`）
 
 | 目录 | 上游 | 许可证 | 修改 |
 |---|---|---|---|
-| `vendor/lofty` | `lofty` 0.25.5 | **MIT / Apache-2.0** | 仅把 `paste` 依赖/引用改为 `pastey`（RUSTSEC-2024-0436），其余与上游一致；`Cargo.toml` 用 `[patch.crates-io]` 指向该目录。升级步骤见 `vendor/lofty/VENDOR.md` |
+| `vendor/lofty` | `lofty` 0.26.0 | **MIT / Apache-2.0** | 仅把 `paste` 依赖/引用改为 `pastey`（RUSTSEC-2024-0436），其余与上游一致；`Cargo.toml` 用 `[patch.crates-io]` 指向该目录。升级步骤见 `vendor/lofty/VENDOR.md` |
 
 > `pastey` 是 `paste` 的维护分支，作为普通 crates.io 依赖引入，不随源码 vendored。
 

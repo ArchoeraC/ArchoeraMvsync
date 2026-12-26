@@ -5,7 +5,7 @@ pub(in crate::id3::v2) mod tests;
 use super::frame::list::FrameList;
 use super::frame::{EMPTY_CONTENT_DESCRIPTOR, Frame};
 use super::header::{Id3v2TagFlags, Id3v2Version};
-use crate::config::{WriteOptions, global_options};
+use crate::config::{ParsingMode, WriteOptions, global_options};
 use crate::error::{FileEncodingError, TagEncodingError};
 use crate::id3::v1::GENRES;
 use crate::id3::v2::frame::MUSICBRAINZ_UFID_OWNER;
@@ -21,8 +21,8 @@ use crate::picture::Picture;
 use crate::tag::items::popularimeter::Popularimeter;
 use crate::tag::items::{Timestamp, UNKNOWN_LANGUAGE};
 use crate::tag::{
-	Accessor, CompanionTag, ItemKey, ItemValue, MergeTag, SplitTag, Tag, TagExt, TagItem, TagType,
-	TagWriteExt,
+	Accessor, CompanionTag, ItemKey, ItemValue, MergeTag, SplitTag, Tag, TagExt, TagItem, TagRef,
+	TagRefExt, TagType, TagWriteExt,
 };
 use crate::util::io::FileLike;
 use crate::util::text::{TextDecodeOptions, TextEncoding, decode_text};
@@ -113,7 +113,8 @@ macro_rules! impl_accessor {
 #[derive(PartialEq, Eq, Debug, Clone)]
 #[tag(
 	description = "An `ID3v2` tag",
-	supported_formats(Aac, Aiff, Mpeg, Wav, read_only(Ape, Flac, Mpc))
+	tag_type = Id3v2,
+	supported_formats(Aac, Aiff, Dff, Dsf, Mpeg, Wav, read_only(Ape, Flac, Mpc))
 )]
 pub struct Id3v2Tag {
 	flags: Id3v2TagFlags,
@@ -564,7 +565,6 @@ impl TagExt for Id3v2Tag {
 			frames: self.frames.iter().map(Frame::borrow).peekable(),
 		}
 		.dump_to(writer, write_options)
-		.map_err(Into::into)
 	}
 
 	fn clear(&mut self) {
@@ -785,7 +785,7 @@ fn handle_tag_split(tag: &mut Tag, frame: &mut Frame<'_>) -> bool {
 			let mut identifier = Cursor::new(identifier);
 			let Ok(recording_id) = decode_text(
 				&mut identifier,
-				TextDecodeOptions::new().encoding(TextEncoding::Latin1),
+				TextDecodeOptions::new(ParsingMode::Strict).encoding(TextEncoding::Latin1),
 			) else {
 				return FRAME_RETAINED;
 			};
@@ -999,5 +999,14 @@ impl From<Tag> for Id3v2Tag {
 		}
 
 		SplitTagRemainder::default().merge_tag(input)
+	}
+}
+
+impl TagRefExt for Id3v2Tag {
+	fn as_tag_ref(tag: &Tag) -> impl TagRef {
+		conversion::Id3v2TagRef {
+			flags: Id3v2TagFlags::default(),
+			frames: conversion::tag_frames(tag).peekable(),
+		}
 	}
 }

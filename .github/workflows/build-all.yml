@@ -662,7 +662,7 @@ jobs:
           # 注：第三方窗口插件（window_manager / nativeapi / cnativeapi）已于 2026-11-26
           # ABI v10 整体移除，窗口状态与控制都走 app/native/platform 桥接。
           # 必须 >= 3.50.2（3.50.3 含 Wayland 子表面死锁修复与缩放修复；见 flutter#196529）。
-          flutter-version: '3.50.3'
+          flutter-version: '3.50.4'
           cache: true
 
       # ──────────────────── Zig 0.17（EraAudio kernel）────────────────

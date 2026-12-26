@@ -1,4 +1,5 @@
-use crate::config::WriteOptions;
+use super::FrameConstraints;
+use crate::config::{ParsingMode, WriteOptions};
 use crate::id3::v2::error::FrameParseError;
 use crate::id3::v2::frame::content::verify_encoding;
 use crate::id3::v2::frame::error::FrameEncodingError;
@@ -26,8 +27,22 @@ struct LanguageFrame {
 	pub content: String,
 }
 
+impl FrameConstraints for LanguageFrame {
+	const MIN_CONTENT_SIZE_V2: u32 = <Self as FrameConstraints>::MIN_CONTENT_SIZE_V4;
+	const MIN_CONTENT_SIZE_V3: u32 = <Self as FrameConstraints>::MIN_CONTENT_SIZE_V4;
+
+	// Text encoding (1)
+	// Language (3)
+	// Description (1)
+	const MIN_CONTENT_SIZE_V4: u32 = 5;
+}
+
 impl LanguageFrame {
-	fn parse<R>(reader: &mut R, version: Id3v2Version) -> Result<Option<Self>, FrameParseError>
+	fn parse<R>(
+		reader: &mut R,
+		parse_mode: ParsingMode,
+		version: Id3v2Version,
+	) -> Result<Option<Self>, FrameParseError>
 	where
 		R: Read,
 	{
@@ -46,7 +61,9 @@ impl LanguageFrame {
 			..
 		} = decode_text(
 			reader,
-			TextDecodeOptions::new().encoding(encoding).terminated(true),
+			TextDecodeOptions::new(parse_mode)
+				.encoding(encoding)
+				.terminated(true),
 		)?;
 
 		// There are 3 possibilities for UTF-16 encoded frames:
@@ -71,7 +88,11 @@ impl LanguageFrame {
 		if let Some(endianness) = endianness {
 			(content, _) = utf16_decode_terminated_maybe_bom(reader, endianness)?;
 		} else {
-			content = decode_text(reader, TextDecodeOptions::new().encoding(encoding))?.content;
+			content = decode_text(
+				reader,
+				TextDecodeOptions::new(parse_mode).encoding(encoding),
+			)?
+			.content;
 		}
 
 		Ok(Some(Self {
@@ -140,6 +161,12 @@ impl Hash for CommentFrame<'_> {
 	}
 }
 
+impl FrameConstraints for CommentFrame<'_> {
+	const MIN_CONTENT_SIZE_V2: u32 = <LanguageFrame as FrameConstraints>::MIN_CONTENT_SIZE_V2;
+	const MIN_CONTENT_SIZE_V3: u32 = <LanguageFrame as FrameConstraints>::MIN_CONTENT_SIZE_V3;
+	const MIN_CONTENT_SIZE_V4: u32 = <LanguageFrame as FrameConstraints>::MIN_CONTENT_SIZE_V4;
+}
+
 impl<'a> CommentFrame<'a> {
 	const FRAME_ID: FrameId<'static> = FrameId::Valid(Cow::Borrowed("COMM"));
 
@@ -188,13 +215,14 @@ impl<'a> CommentFrame<'a> {
 	/// * The encoding is not [`TextEncoding::Latin1`] or [`TextEncoding::UTF16`]
 	pub fn parse<R>(
 		reader: &mut R,
+		parse_mode: ParsingMode,
 		frame_flags: FrameFlags,
 		version: Id3v2Version,
 	) -> Result<Option<Self>, FrameParseError>
 	where
 		R: Read,
 	{
-		let language_frame = match LanguageFrame::parse(reader, version) {
+		let language_frame = match LanguageFrame::parse(reader, parse_mode, version) {
 			Ok(Some(frame)) => frame,
 			Ok(None) => return Ok(None),
 			Err(mut e) => {
@@ -273,6 +301,12 @@ impl Hash for UnsynchronizedTextFrame<'_> {
 	}
 }
 
+impl FrameConstraints for UnsynchronizedTextFrame<'_> {
+	const MIN_CONTENT_SIZE_V2: u32 = <LanguageFrame as FrameConstraints>::MIN_CONTENT_SIZE_V2;
+	const MIN_CONTENT_SIZE_V3: u32 = <LanguageFrame as FrameConstraints>::MIN_CONTENT_SIZE_V3;
+	const MIN_CONTENT_SIZE_V4: u32 = <LanguageFrame as FrameConstraints>::MIN_CONTENT_SIZE_V4;
+}
+
 impl<'a> UnsynchronizedTextFrame<'a> {
 	const FRAME_ID: FrameId<'static> = FrameId::Valid(Cow::Borrowed("USLT"));
 
@@ -321,13 +355,14 @@ impl<'a> UnsynchronizedTextFrame<'a> {
 	/// * The encoding is not [`TextEncoding::Latin1`] or [`TextEncoding::UTF16`]
 	pub fn parse<R>(
 		reader: &mut R,
+		parse_mode: ParsingMode,
 		frame_flags: FrameFlags,
 		version: Id3v2Version,
 	) -> Result<Option<Self>, FrameParseError>
 	where
 		R: Read,
 	{
-		let language_frame = match LanguageFrame::parse(reader, version) {
+		let language_frame = match LanguageFrame::parse(reader, parse_mode, version) {
 			Ok(Some(frame)) => frame,
 			Ok(None) => return Ok(None),
 			Err(mut e) => {

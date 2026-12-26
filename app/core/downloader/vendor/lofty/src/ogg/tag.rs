@@ -11,11 +11,12 @@ use crate::picture::{Picture, PictureInformation};
 use crate::tag::items::Timestamp;
 use crate::tag::items::popularimeter::Popularimeter;
 use crate::tag::{
-	Accessor, CompanionTag, ItemKey, ItemValue, MergeTag, SplitTag, Tag, TagExt, TagItem, TagType,
-	TagWriteExt, try_parse_timestamp,
+	Accessor, CompanionTag, ItemKey, ItemValue, MergeTag, SplitTag, Tag, TagExt, TagItem, TagRef,
+	TagRefExt, TagType, TagWriteExt, try_parse_timestamp,
 };
 use crate::util::flag_item;
 use crate::util::io::FileLike;
+use crate::util::iter::VecExtractIfExt;
 
 use std::borrow::Cow;
 use std::io::Write;
@@ -76,6 +77,7 @@ macro_rules! impl_accessor {
 #[derive(Default, PartialEq, Eq, Debug, Clone)]
 #[tag(
 	description = "Vorbis comments",
+	tag_type = VorbisComments,
 	supported_formats(Flac, Opus, Speex, Vorbis)
 )]
 pub struct VorbisComments {
@@ -302,18 +304,10 @@ impl VorbisComments {
 	/// 	println!("We removed the title: {title}");
 	/// }
 	/// ```
-	pub fn remove<'a>(&'a mut self, key: &str) -> impl Iterator<Item = String> + use<'a> {
-		// TODO: drain_filter
-		let mut split_idx = 0_usize;
-
-		for read_idx in 0..self.items.len() {
-			if self.items[read_idx].0.eq_ignore_ascii_case(key) {
-				self.items.swap(split_idx, read_idx);
-				split_idx += 1;
-			}
-		}
-
-		self.items.drain(..split_idx).map(|(_, v)| v)
+	pub fn remove<'a>(&'a mut self, key: &'a str) -> impl Iterator<Item = String> + use<'a> {
+		self.items
+			.extract_if_exhaustive(.., move |(k, _v)| k == key)
+			.map(|(_, v)| v)
 	}
 }
 
@@ -485,7 +479,6 @@ impl TagExt for VorbisComments {
 			pictures: self.pictures.iter().map(|(p, i)| (p, *i)),
 		}
 		.dump_to(writer, write_options)
-		.map_err(Into::into)
 	}
 
 	fn clear(&mut self) {
@@ -585,20 +578,6 @@ impl SplitTag for VorbisComments {
 			ITEM_CONSUMED // Item consumed
 		});
 
-		// We need to preserve the vendor string
-		if !tag
-			.items
-			.iter()
-			.any(|i| i.key() == ItemKey::EncoderSoftware)
-			&& !self.vendor.is_empty()
-		{
-			tag.items.push(TagItem::new(
-				ItemKey::EncoderSoftware,
-				// Preserve the original vendor by cloning
-				ItemValue::Text(self.vendor.clone()),
-			));
-		}
-
 		for (pic, _info) in std::mem::take(&mut self.pictures) {
 			tag.push_picture(pic)
 		}
@@ -610,16 +589,8 @@ impl SplitTag for VorbisComments {
 impl MergeTag for SplitTagRemainder {
 	type Merged = VorbisComments;
 
-	fn merge_tag(self, mut tag: Tag) -> Self::Merged {
+	fn merge_tag(self, tag: Tag) -> Self::Merged {
 		let Self(mut merged) = self;
-
-		if let Some(TagItem {
-			item_value: ItemValue::Text(val),
-			..
-		}) = tag.take(ItemKey::EncoderSoftware).next()
-		{
-			merged.vendor = val;
-		}
 
 		for item in tag.items {
 			let item_key = item.item_key;
@@ -711,6 +682,40 @@ impl From<Tag> for VorbisComments {
 	}
 }
 
+impl TagRefExt for VorbisComments {
+	fn as_tag_ref(tag: &Tag) -> impl TagRef {
+		let items = tag
+			.items
+			.iter()
+			.filter_map(|i| match i.value() {
+				ItemValue::Text(val) | ItemValue::Locator(val) => i
+					.key()
+					.map_key(TagType::VorbisComments)
+					.map(|key| (key, val.as_str())),
+				_ => None,
+			})
+			.chain(
+				tag.companion_tag
+					.as_ref()
+					.and_then(CompanionTag::vorbis_comments_ref)
+					.map_or(&[][..], |tag| tag.items.as_slice())
+					.iter()
+					.map(|(k, v)| (k.as_str(), v.as_str())),
+			);
+
+		let pictures = tag
+			.pictures
+			.iter()
+			.map(|p| (p, PictureInformation::from_picture(p).unwrap_or_default()));
+
+		VorbisCommentsRef {
+			vendor: Cow::Borrowed(""),
+			items,
+			pictures,
+		}
+	}
+}
+
 pub(crate) struct VorbisCommentsRef<'a, II, IP>
 where
 	II: Iterator<Item = (&'a str, &'a str)>,
@@ -721,13 +726,15 @@ where
 	pub pictures: IP,
 }
 
-impl<'a, II, IP> VorbisCommentsRef<'a, II, IP>
+impl<'a, II, IP> TagRef for VorbisCommentsRef<'a, II, IP>
 where
 	II: Iterator<Item = (&'a str, &'a str)>,
 	IP: Iterator<Item = (&'a Picture, PictureInformation)>,
 {
+	type EncodingError = VorbisCommentsEncodingError;
+
 	#[allow(clippy::shadow_unrelated)]
-	pub(crate) fn write_to<F>(
+	fn write_to<F>(
 		&mut self,
 		file: VerifiedFile<'_, F>,
 		write_options: WriteOptions,
@@ -742,39 +749,9 @@ where
 		write::write(file, self, write_options)
 	}
 
-	pub(crate) fn dump_to<W: Write>(
-		&mut self,
-		writer: &mut W,
-		write_options: WriteOptions,
-	) -> Result<(), VorbisCommentsEncodingError> {
-		let metadata_packet = write::create_metadata_packet(self, &[], false, write_options)?;
-		writer.write_all(&metadata_packet)?;
-		Ok(())
+	fn encode(&mut self, write_options: WriteOptions) -> Result<Vec<u8>, Self::EncodingError> {
+		write::create_metadata_packet(self, &[], false, write_options)
 	}
-}
-
-pub(crate) fn create_vorbis_comments_ref(
-	tag: &Tag,
-) -> (
-	&str,
-	impl Iterator<Item = (&str, &str)>,
-	impl Iterator<Item = (&Picture, PictureInformation)>,
-) {
-	let vendor = tag.get_string(ItemKey::EncoderSoftware).unwrap_or("");
-
-	let items = tag.items.iter().filter_map(|i| match i.value() {
-		ItemValue::Text(val) | ItemValue::Locator(val) => i
-			.key()
-			.map_key(TagType::VorbisComments)
-			.map(|key| (key, val.as_str())),
-		_ => None,
-	});
-
-	let pictures = tag
-		.pictures
-		.iter()
-		.map(|p| (p, PictureInformation::from_picture(p).unwrap_or_default()));
-	(vendor, items, pictures)
 }
 
 #[cfg(test)]

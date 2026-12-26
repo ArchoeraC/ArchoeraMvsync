@@ -33,12 +33,12 @@ EraStore 的物理格式与文件标识方案（文件头标识 / Manifest 版�
 |---|---|---|---|
 | `Microsoft.Data.Sqlite` | 11.0.1 | **MIT** | SQLite 的 ADO.NET 提供程序（读写 `library.db` / `search.db`），与 `app/core/scanner` 同栈 |
 | `SQLitePCLRaw`（core / bundle / config / provider） | 3.0.5 | **Apache-2.0** | SQLite 的 ADO.NET 托管绑定与 `Batteries.Init()`（随 `Microsoft.Data.Sqlite` 传递引入） |
-| `SQLite` | 3.53.4 | **Public Domain** | 原生 SQLite 动态库（随 FFI 分发为 `libe_sqlite3`/`e_sqlite3.dll`），**含 FTS5** |
+| `SQLite` | 3.55.0 | **Public Domain** | 原生 SQLite 动态库（随 FFI 分发为 `libe_sqlite3`/`e_sqlite3.dll`），**含 FTS5** |
 | `ToolGood.Words` | 3.1.0.3 | **Apache-2.0** | 汉字转拼音（含**词级多音字消歧**）、繁简互换、全角半角互换。取代自带 `pinyin.tsv` / `simp_trad.tsv` 表与手搓全角折叠；NativeAOT 经 `TrimmerRootAssembly` 保根后实测可用 |
 
 > SQLite 本体为 **public domain**（FTS5 亦属之，随 `libe_sqlite3` 一并分发）。
 > 版本 pin 与 CVE 修复说明见 `app/core/scanner/scanner.csproj`（原生包 `SQLite`
-> 3.53.4 消除 CVE-2025-6965）。
+> 3.55.0 消除 CVE-2025-6965）。
 > **GB18030 / GBK 解码**改用 .NET 框架内置 `System.Text.CodePagesEncodingProvider`
 > （随 .NET 11 运行时提供，无额外 NuGet 依赖、无自带数据表）。
 

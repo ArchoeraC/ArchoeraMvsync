@@ -10,8 +10,8 @@
     "gen:dart": "python3 src/0_gen_registry.py && node 3_gen_dart.mjs"
   },
   "dependencies": {
-    "paper": "^0.12.18",
-    "paperjs-offset": "^2.2.1",
-    "svgtofont": "^6.5.3"
+    "paper": "^0.17.1",
+    "paperjs-offset": "^2.2.2",
+    "svgtofont": "^6.6.0"
   }
 }
