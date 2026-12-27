@@ -6935,4 +6935,686 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get settingsAppearancePresetDeleted => 'Preset deleted';
+
+  @override
+  String kwErrHttp({required int code}) {
+    return 'KW 요청 실패(HTTP $code)';
+  }
+
+  @override
+  String kwNetErr({required String reason}) {
+    return '네트워크를 사용할 수 없습니다($reason)';
+  }
+
+  @override
+  String kwErrNotJson({required String preview}) {
+    return '응답이 JSON이 아닙니다: $preview';
+  }
+
+  @override
+  String kwErrBadShape({required String type}) {
+    return '응답 구조가 비정상입니다($type)';
+  }
+
+  @override
+  String get kwErrLegacyNotJson => '구형 응답 파싱 실패';
+
+  @override
+  String kwErrLegacyBadShape({required String type}) {
+    return '구형 응답 구조가 비정상입니다($type)';
+  }
+
+  @override
+  String get kwErrCloudNotJson => '새 클라우드 응답이 JSON이 아닙니다';
+
+  @override
+  String kwErrCloudBadShape({required String type}) {
+    return '새 클라우드 응답 구조가 비정상입니다($type)';
+  }
+
+  @override
+  String get kwErrLikedMissingRid => '좋아요 쓰기에 유효한 rid가 없습니다';
+
+  @override
+  String get kwErrLikedBadPid => '\"좋아요\" 목록 pid가 유효하지 않아 쓸 수 없습니다';
+
+  @override
+  String kwErrCommentApi({required int code}) {
+    return '댓글 API가 $code을(를) 반환했습니다';
+  }
+
+  @override
+  String get kwErrQrTokenEmpty => 'QR 토큰이 비어 있습니다';
+
+  @override
+  String kwErrSmsSendFailed({required String result}) {
+    return '인증 코드 전송 실패($result)';
+  }
+
+  @override
+  String loginFailedWithMsg({required String msg}) {
+    return '로그인 실패: $msg';
+  }
+
+  @override
+  String get kwErrLikedNotLoggedIn => 'KW에 로그인하지 않아 \"좋아요\"를 동기화할 수 없습니다';
+
+  @override
+  String get kwErrMissingRid => 'KW 곡 rid가 없어 쓸 수 없습니다';
+
+  @override
+  String get kwErrLoginExpired => '로그인 상태가 만료되었습니다. 다시 로그인해 주세요';
+
+  @override
+  String kwErrFavPlaylistFetch({required String error}) {
+    return '저장한 재생목록을 불러오지 못했습니다($error)';
+  }
+
+  @override
+  String kwErrLikedSyncFailed({required int errcode, required String reason}) {
+    return '\"좋아요\" 동기화 실패(errcode=$errcode$reason)';
+  }
+
+  @override
+  String get kwErrNoLikedList => '클라우드에 \"좋아요\" 목록이 없어 쓸 수 없습니다';
+
+  @override
+  String kwErrLikedWriteFailed({
+    required String action,
+    required int errcode,
+    required String reason,
+  }) {
+    return '\"좋아요\" $action 실패(errcode=$errcode$reason)';
+  }
+
+  @override
+  String kwErrLikedFetchFailed({required int errcode, required String reason}) {
+    return '\"좋아요\" 불러오기 실패(errcode=$errcode$reason)';
+  }
+
+  @override
+  String kwErrLikedPageFetchFailed({required int page, required int errcode}) {
+    return '\"좋아요\" $page페이지 불러오기 실패(errcode=$errcode)';
+  }
+
+  @override
+  String kwArtistSubtitleWithAlbums({
+    required String songs,
+    required String albums,
+  }) {
+    return '$songs / $albums';
+  }
+
+  @override
+  String streamingErrUnsupportedType({required String type}) {
+    return '지원하지 않는 서버 유형: $type';
+  }
+
+  @override
+  String get streamingErrLocalServerMissing =>
+      '로컬 ArchoeraMvsync 서버가 감지되지 않았습니다. 먼저 내장 로컬 서버를 시작하거나 \"ArchoeraMvsync 서버에 연결\" 스위치를 끄고 호스트와 포트를 직접 입력하세요';
+
+  @override
+  String streamingErrNoTokenAuth({required String type}) {
+    return '$type은(는) accessToken 인증이 필요하지 않습니다';
+  }
+
+  @override
+  String get streamingErrNotJson => '응답이 올바른 JSON이 아닙니다';
+
+  @override
+  String get streamingErrMissingSubsonicWrap =>
+      '응답에 subsonic-response 래퍼가 없습니다';
+
+  @override
+  String streamingErrTimeout({required int ms}) {
+    return '요청 시간 초과(${ms}ms)';
+  }
+
+  @override
+  String get streamingErrMissingJellyfinAuth =>
+      '로그인 응답에 AccessToken/UserId가 없습니다';
+
+  @override
+  String get streamingErrMissingToken => 'accessToken / userId가 없습니다';
+
+  @override
+  String httpErrorWithStatus({required int code}) {
+    return 'HTTP $code';
+  }
+
+  @override
+  String get songloftErrSessionCreateFailed =>
+      'Songloft 세션 생성 실패(서버 주소를 확인하세요)';
+
+  @override
+  String get songloftErrSessionClosed => 'Songloft 세션이 닫혔습니다';
+
+  @override
+  String songloftErrEnqueueFailed({required int code}) {
+    return 'Songloft 요청 대기열 등록 실패($code)';
+  }
+
+  @override
+  String get songloftErrTimeout => 'Songloft 요청 시간 초과';
+
+  @override
+  String get songloftErrConnectFailed => 'Songloft 연결 실패';
+
+  @override
+  String get songloftErrSessionDisconnected => 'Songloft 세션이 끊어졌습니다';
+
+  @override
+  String songloftErrBadPlaylistId({required String id}) {
+    return '유효하지 않은 Songloft 재생목록 id: $id';
+  }
+
+  @override
+  String songloftErrBadSongId({required String id}) {
+    return '유효하지 않은 Songloft 곡 id: $id';
+  }
+
+  @override
+  String get songloftErrNoStreamUrl => 'Songloft가 재생 주소를 반환하지 않았습니다';
+
+  @override
+  String get qqErrLoginRequired => 'QM 계정 로그인이 필요합니다';
+
+  @override
+  String get qqErrNotLoggedIn => 'QM 계정에 로그인되어 있지 않습니다';
+
+  @override
+  String get qqErrLikedListBadResponse => 'QM: 즐겨찾기 목록 응답이 비정상입니다';
+
+  @override
+  String qqErrFavListWithMsg({required String msg}) {
+    return 'QM 즐겨찾기: $msg';
+  }
+
+  @override
+  String qqErrFavReadFailed({required int code}) {
+    return 'QM 즐겨찾기: 읽기 실패 code=$code';
+  }
+
+  @override
+  String get qqErrMissingSongMidFav => 'QM: songmid가 없어 즐겨찾기에 추가할 수 없습니다';
+
+  @override
+  String get qqErrMissingSongIdFav =>
+      'QM: 곡 숫자 id(songId)가 없어 즐겨찾기에 추가할 수 없습니다';
+
+  @override
+  String get qqErrMissingSongIdUnfav =>
+      'QM: 곡 숫자 id(songId)가 없어 즐겨찾기에서 제거할 수 없습니다';
+
+  @override
+  String get qqErrFavOpBadResponse => 'QM: 즐겨찾기 작업 응답이 비정상입니다';
+
+  @override
+  String qqErrFavFailedWithMsg({required String msg}) {
+    return 'QM 즐겨찾기 실패: $msg';
+  }
+
+  @override
+  String get qqErrFavFailedUnconfirmed => 'QM 즐겨찾기 실패(실험 API 미확인)';
+
+  @override
+  String get qqErrMissingSongMidPlay => 'QM: songmid가 없어 재생 주소를 확인할 수 없습니다';
+
+  @override
+  String get qqErrPlayResolveFailed => 'QM: 재생 주소 확인 실패';
+
+  @override
+  String qqErrWithMsg({required String msg}) {
+    return 'QM: $msg';
+  }
+
+  @override
+  String get qqErrNoPlayableUrl => 'QM: 재생 가능한 주소를 가져오지 못했습니다';
+
+  @override
+  String get qqErrNoPlayableUrlHint =>
+      'QM: 재생 가능한 주소를 가져오지 못했습니다(로그인/VIP 또는 저작권이 필요할 수 있음)';
+
+  @override
+  String get qqErrQrFetchFailed => 'QR 코드 가져오기 실패';
+
+  @override
+  String qqErrQrFetchFailedWith({required String msg}) {
+    return 'QR 코드 가져오기 실패: $msg';
+  }
+
+  @override
+  String get qqErrQrBadContent => 'QR 응답에 key/content가 없습니다';
+
+  @override
+  String get qqErrQrCheckFailed => 'QR 코드 상태 조회 실패';
+
+  @override
+  String get qqErrQrFormat => 'QR 코드 내용 형식이 비정상입니다';
+
+  @override
+  String qqErrRiskCooling({required int seconds}) {
+    return 'QM 위험 통제가 작동했습니다. 쿨다운 중(남은 ${seconds}s). 잠시 후 다시 시도해 주세요';
+  }
+
+  @override
+  String qqErrRiskFilter({required int filter}) {
+    return 'QM API에서 추가 인증/위험 필터가 발생했습니다(meta.is_filter=$filter, 결과가 비어 있음). 자동 재시도를 중지했습니다';
+  }
+
+  @override
+  String qqErrRiskBlocked({required int outer, required int inner}) {
+    return 'QM API 차단: 요청이 너무 많거나 위험 통제가 작동했습니다(outer=$outer inner=$inner)';
+  }
+
+  @override
+  String qqErrApiCode({required int outer, required int inner}) {
+    return 'QM API 오류: outer=$outer inner=$inner';
+  }
+
+  @override
+  String qqErrRequestFailed({required String err}) {
+    return 'QM 요청 실패: $err';
+  }
+
+  @override
+  String qqErrSearchRiskFilter({required int filter}) {
+    return 'QM 검색에서 추가 인증/위험 필터가 발생했습니다(meta.is_filter=$filter). 자동 재시도를 중지했습니다';
+  }
+
+  @override
+  String qqErrSearchBlocked({required int outer, required int inner}) {
+    return 'QM 검색 차단: 요청이 너무 많거나 위험 통제가 작동했습니다(outer=$outer inner=$inner)';
+  }
+
+  @override
+  String qqErrSearchFailed({required int outer, required int inner}) {
+    return 'QM 검색 실패(outer=$outer inner=$inner)';
+  }
+
+  @override
+  String qqErrSearchNetwork({required String err}) {
+    return 'QM 검색 네트워크 요청 실패: $err';
+  }
+
+  @override
+  String qqErrResponseNotJson({required int status}) {
+    return 'QM 응답이 유효한 JSON이 아닙니다(HTTP $status)';
+  }
+
+  @override
+  String qqErrResponseBadShape({required int status}) {
+    return 'QM 응답 구조가 비정상입니다(HTTP $status)';
+  }
+
+  @override
+  String qqErrNetworkFailed({required String err}) {
+    return 'QM 네트워크 요청 실패: $err';
+  }
+
+  @override
+  String qqErrHttp({required int status}) {
+    return 'QM HTTP $status';
+  }
+
+  @override
+  String get qqErrMissingSongIdParam =>
+      '유효한 songId가 없습니다(QQ 즐겨찾기 쓰기 API는 songmid 대신 songid 사용)';
+
+  @override
+  String get qqErrFavWriteUnconfirmed =>
+      'QM 즐겨찾기 쓰기 API 미확인(result.updateTime 없음)';
+
+  @override
+  String get qqErrMatchNotFound => '일치하는 곡을 찾을 수 없습니다';
+
+  @override
+  String qqErrPlaylistNotFound({required String err}) {
+    return '재생목록이 없거나 가져오기 실패: $err';
+  }
+
+  @override
+  String get qqErrNoPlayUrlVip => '재생 주소를 가져올 수 없습니다. VIP 또는 저작권이 필요할 수 있습니다';
+
+  @override
+  String qqErrQrHttp({required int status}) {
+    return 'QQ 로그인 QR 코드 가져오기 실패: HTTP $status';
+  }
+
+  @override
+  String get qqErrQrNoQrsig => 'QQ 로그인 qrsig를 가져오지 못했습니다';
+
+  @override
+  String qqErrQrBadJump({required String jump}) {
+    return '잘못된 리다이렉트 주소: $jump';
+  }
+
+  @override
+  String get qqErrQrNoPSkey => 'p_skey 가져오기 실패';
+
+  @override
+  String get qqErrQrNoAuthCode => 'QQ 인증 code 가져오기 실패';
+
+  @override
+  String get qqErrQrNoCredential => 'QQ 로그인 응답에 유효한 자격 증명이 없습니다';
+
+  @override
+  String get qqErrQrMissingKey => 'QR 코드 key가 없습니다';
+
+  @override
+  String get kgErrRiskVerify20028 =>
+      '쿠거(Kugou) 보안 인증(20028)이 필요합니다. 공식 쿠거 클라이언트에서 인증 후 다시 시도해 주세요.';
+
+  @override
+  String get kgErrRiskVerifyLater => '쿠거(Kugou) 보안 인증이 필요합니다. 잠시 후 다시 시도해 주세요.';
+
+  @override
+  String get kgErrRiskVerifyInfoFailed =>
+      '쿠거(Kugou) 보안 인증 정보를 가져오지 못했습니다. 잠시 후 다시 시도하거나 공식 클라이언트에서 인증해 주세요.';
+
+  @override
+  String get kgErrRiskVerifyCancelled => '보안 인증이 취소되어 작업이 완료되지 않았습니다.';
+
+  @override
+  String get kgErrRiskVerifyCaptcha =>
+      '쿠거(Kugou)는 Tencent CAPTCHA(TCaptcha)를 요구합니다. 공식 쿠거 클라이언트에서 인증 후 다시 시도해 주세요.';
+
+  @override
+  String kgErrRiskVerifyType({required String type}) {
+    return '쿠거(Kugou) 보안 인증(유형 $type)이 필요합니다. 공식 클라이언트에서 완료 후 다시 시도해 주세요.';
+  }
+
+  @override
+  String get kgErrRiskVerifyFailed =>
+      '보안 인증에 실패했습니다. 공식 클라이언트에서 인증 후 다시 시도해 주세요.';
+
+  @override
+  String get kgErrRiskVerifyStillBlocked =>
+      '보안 인증은 통과했지만 작업이 계속 차단되었습니다. 공식 클라이언트에서 인증 후 다시 시도해 주세요.';
+
+  @override
+  String get kgErrDailyRecommendLogin => '매일 추천은 KG 계정 로그인이 필요합니다';
+
+  @override
+  String get kgErrArtistIdEmpty => 'KG 아티스트 id가 비어 있습니다';
+
+  @override
+  String kgErrArtistNotFound({required String name}) {
+    return 'KG 아티스트 \"$name\"이(가) 없거나 접근할 수 없습니다';
+  }
+
+  @override
+  String kgErrPlaylistNotFound({required String id}) {
+    return 'KG 재생목록 $id이(가) 없거나 접근할 수 없습니다';
+  }
+
+  @override
+  String get kgErrLoginRequired => 'KG 계정 로그인이 필요합니다';
+
+  @override
+  String get kgErrNoLikedPlaylist => '\"좋아요\" 재생목록을 찾을 수 없습니다';
+
+  @override
+  String get kgErrMissingHashAdd => '곡 hash가 없어 추가할 수 없습니다';
+
+  @override
+  String get kgErrMissingHashRemove => '곡 hash가 없어 제거할 수 없습니다';
+
+  @override
+  String get kgErrMissingFileIdRemove => '곡 fileid가 없어 제거할 수 없습니다';
+
+  @override
+  String get kgErrMissingHashComment => '곡 hash가 없어 댓글을 가져올 수 없습니다';
+
+  @override
+  String get kgErrRegisterDevRetry => 'register_dev 실패, 재시도 보류';
+
+  @override
+  String kgErrQrKeyMissing({required String body}) {
+    return 'login_qr_key가 key를 반환하지 않았습니다: $body';
+  }
+
+  @override
+  String kgErrSmsSendFailed({required String err}) {
+    return '인증 코드 전송 실패: $err';
+  }
+
+  @override
+  String get kgErrLoginBadResponse => '로그인 응답이 비정상입니다';
+
+  @override
+  String get kgErrWrongPassword => '계정 또는 비밀번호가 잘못되었습니다';
+
+  @override
+  String get kgErrWrongSmsCode => '인증 코드가 잘못되었습니다';
+
+  @override
+  String kgErrRegisterBadResponse({required int bytes}) {
+    return 'KG register_dev 응답이 비정상입니다($bytes bytes)';
+  }
+
+  @override
+  String kgErrRegisterFailed({required String decoded}) {
+    return 'KG register_dev 실패: $decoded';
+  }
+
+  @override
+  String get kgErrListIncomplete => 'KG 목록 데이터가 불완전합니다. 다시 시도해 주세요';
+
+  @override
+  String kgErrResponseBadShape({required String type}) {
+    return 'KG 응답이 비정상입니다: $type';
+  }
+
+  @override
+  String kgErrNotJson({required String path, required String preview}) {
+    return 'KG $path 응답이 JSON이 아닙니다: $preview';
+  }
+
+  @override
+  String get kgErrAlbumNotFound => 'KG 앨범이 없거나 접근할 수 없습니다';
+
+  @override
+  String get kgErrCommentBadResponse => 'KG 댓글 응답이 비정상입니다';
+
+  @override
+  String kgErrCommentApi({required int code, required String msg}) {
+    return 'KG 댓글 error_code=$code: $msg';
+  }
+
+  @override
+  String get kgErrQrKeyEmpty => 'KG QR 코드 key가 없습니다';
+
+  @override
+  String get kgErrPlaylistUnavailable => 'KG 재생목록이 없거나 접근할 수 없습니다';
+
+  @override
+  String get kgErrLoginRequiredModule => 'KG 계정 로그인이 필요합니다';
+
+  @override
+  String kgErrHttp({required int status}) {
+    return 'KG HTTP $status';
+  }
+
+  @override
+  String kgErrPostHttp({required int status}) {
+    return 'KG POST HTTP $status';
+  }
+
+  @override
+  String kgErrCommentHttp({required int status}) {
+    return 'KG comment HTTP $status';
+  }
+
+  @override
+  String kgErrCommentBadBody({required String body}) {
+    return 'KG 댓글 응답이 비정상입니다: $body';
+  }
+
+  @override
+  String kgErrRiskEvent({required String eventId}) {
+    return 'KG 보안 인증이 필요합니다(eventid=$eventId)';
+  }
+
+  @override
+  String kgErrGateStatus({
+    required String label,
+    required String codeText,
+    required String detail,
+  }) {
+    return '$label status=0$codeText: $detail';
+  }
+
+  @override
+  String kgErrGateCode({
+    required String label,
+    required int code,
+    required String detail,
+  }) {
+    return '$label error_code=$code: $detail';
+  }
+
+  @override
+  String ntErrSendCommentFailed({required int code}) {
+    return '댓글 전송 실패 code=$code';
+  }
+
+  @override
+  String ntErrOpFailed({required String op, required int code}) {
+    return '$op 실패 code=$code';
+  }
+
+  @override
+  String get ntErrParseFailed => '네티즈 응답 파싱 실패';
+
+  @override
+  String get ntErrWrongPassword => '계정 또는 비밀번호가 잘못되었습니다';
+
+  @override
+  String get playbackErrResolveSource => '재생 소스 확인 중 오류';
+
+  @override
+  String get playbackErrNoSource => '사용 가능한 재생 소스가 없습니다';
+
+  @override
+  String get playbackErrLoadFailed => '재생 로드 실패';
+
+  @override
+  String get playbackErrRepeatOneNoSource => '한 곡 반복: 사용 가능한 재생 소스가 없습니다';
+
+  @override
+  String get playbackErrRepeatOneFailed => '한 곡 반복 재생 실패';
+
+  @override
+  String get playbackErrEngineStartTimeout => '엔진 시작 시간 초과(30s), 세션을 중지했습니다';
+
+  @override
+  String get downloadUnknownSong => '알 수 없는 곡';
+
+  @override
+  String downloadErrEngineInitCode({required int code}) {
+    return '다운로드 엔진 초기화 실패(code=$code)';
+  }
+
+  @override
+  String downloadErrEngineInit({required String err}) {
+    return '다운로드 엔진 초기화 실패: $err';
+  }
+
+  @override
+  String get weatherErrDataEmpty => '날씨 데이터가 비어 있습니다';
+
+  @override
+  String weatherErrCityNotFound({required String name}) {
+    return '도시를 찾을 수 없습니다: $name';
+  }
+
+  @override
+  String get weatherErrIpLocateFailed => 'IP 위치 확인 실패';
+
+  @override
+  String get weatherErrBadResponse => '응답 형식 오류';
+
+  @override
+  String get weatherLocalNameSystem => '시스템 위치';
+
+  @override
+  String get weatherUnknownPlace => '알 수 없음';
+
+  @override
+  String get searchIndexBuildFailed => '인덱스 빌드 실패';
+
+  @override
+  String get searchIndexRebuildFailed => '인덱스 재빌드 실패';
+
+  @override
+  String get searchIndexIncrementalFailed => '인덱스 증분 업데이트 실패';
+
+  @override
+  String get searchIndexerModuleMissing => '인덱서 모듈을 찾을 수 없습니다';
+
+  @override
+  String get searchIndexUnavailable =>
+      'EraStore 인덱스를 사용할 수 없습니다(누락 또는 메타데이터 불일치)';
+
+  @override
+  String get searchIndexerNotLoaded => '인덱서 모듈이 로드되지 않았습니다';
+
+  @override
+  String searchIndexRunExit({required int code}) {
+    return 'era_index_run 종료 코드 $code';
+  }
+
+  @override
+  String searchQueryRunExit({required int code}) {
+    return 'era_search_run 실패(exit $code)';
+  }
+
+  @override
+  String get scrapeErrRunFailed => 'archoera_scraper_run 실패';
+
+  @override
+  String get fpsNoSamples => 'UI/R 샘플 없음';
+
+  @override
+  String get fpsTierSuffixFull => ' · 최고';
+
+  @override
+  String get fpsTierSuffixBalanced => ' · 중간';
+
+  @override
+  String get fpsTierSuffixPerformance => ' · 절감';
+
+  @override
+  String fpsQueueMs({required String queue, required String tier}) {
+    return '대기열 $queue$tier ms(p50/p95)';
+  }
+
+  @override
+  String get commentAnonymousUser => '익명 사용자';
+
+  @override
+  String get kwErrEmptyPreview => '(비어 있음)';
+
+  @override
+  String libraryErrNoDb({required String path}) {
+    return '라이브러리 DB가 아직 없습니다($path 없음): 먼저 로컬 음악을 스캔하세요';
+  }
+
+  @override
+  String libraryErrBadDb({required String path}) {
+    return '라이브러리 DB 구조가 없습니다($path): 로컬 음악을 다시 스캔하세요';
+  }
+
+  @override
+  String get libraryErrScanInProgress => '이미 스캔이 진행 중입니다';
+
+  @override
+  String libraryErrScanFailed({required int code}) {
+    return '스캔 실패(exit=$code)';
+  }
+
+  @override
+  String get streamingLocalServerDefaultName => '로컬 ArchoeraMvsync';
 }

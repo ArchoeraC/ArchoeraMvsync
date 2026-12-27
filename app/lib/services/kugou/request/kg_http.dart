@@ -24,7 +24,7 @@ Future<dynamic> kgGet(
     headers?.forEach(req.headers.set);
     final res = await req.close().timeout(timeout);
     if (res.statusCode != 200) {
-      throw KgApiException('KG HTTP ${res.statusCode}');
+      throw KgApiException(currentL10n().kgErrHttp(status: res.statusCode));
     }
     final ssaCode = _kgSsaCode(res);
     final bytes = <int>[];
@@ -65,7 +65,7 @@ Future<Uint8List> kgPost(
     req.write(body);
     final res = await req.close().timeout(timeout);
     if (res.statusCode != 200) {
-      throw KgApiException('KG POST HTTP ${res.statusCode}');
+      throw KgApiException(currentL10n().kgErrPostHttp(status: res.statusCode));
     }
     final ssaCode = _kgSsaCode(res);
     final bytes = <int>[];
@@ -122,7 +122,8 @@ class KgApiException implements Exception {
 ///
 /// [eventId] 是风控事件 id，交给 UI 走 `/get/verify/info` → `/sidedt`。
 class KgRiskVerifyException extends KgApiException {
-  KgRiskVerifyException(this.eventId) : super('KG 要求安全验证（eventid=$eventId）');
+  KgRiskVerifyException(this.eventId)
+    : super(currentL10n().kgErrRiskEvent(eventId: eventId));
 
   final String eventId;
 }

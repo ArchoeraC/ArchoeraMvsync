@@ -18,6 +18,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import '../../apis/kugou/core/device_profile.dart';
+import '../../l10n/l10n.dart' show currentL10n;
 import 'kugou_crypto.dart';
 
 part 'request/kg_urls.dart';

@@ -8,6 +8,7 @@
 /// Jellyfin / Emby），并提供 cover URL 鉴权剥离/刷新的公共工具。
 library;
 
+import '../../l10n/l10n.dart' show currentL10n;
 import '../netease/track.dart';
 import '../subsonic/subsonic_client.dart';
 import '../subsonic/subsonic_local.dart';
@@ -100,7 +101,7 @@ class StreamingClient {
       : null;
 
   UnsupportedError _unsupported() =>
-      UnsupportedError('不支持的服务器类型: ${config.type.name}');
+      UnsupportedError(currentL10n().streamingErrUnsupportedType(type: config.type.name));
 
   /// Ping 服务器拿版本号。
   Future<StreamingPingResult> ping() {
@@ -110,9 +111,7 @@ class StreamingClient {
       return Future.value(
         StreamingPingResult(
           ok: false,
-          error:
-              '未检测到本机 ArchoeraMvsync 服务端：请先启动本机内置服务端，'
-              '或关闭「连接 ArchoeraMvsync 服务端」开关，手动填写主机和端口',
+          error: currentL10n().streamingErrLocalServerMissing,
         ),
       );
     }
@@ -123,7 +122,10 @@ class StreamingClient {
     final sl = _sl;
     if (sl != null) return sl.ping();
     return Future.value(
-      StreamingPingResult(ok: false, error: '不支持的服务器类型: ${config.type.name}'),
+      StreamingPingResult(
+        ok: false,
+        error: currentL10n().streamingErrUnsupportedType(type: config.type.name),
+      ),
     );
   }
 
@@ -131,7 +133,9 @@ class StreamingClient {
   Future<StreamingAuthResult> authenticate() {
     final jelly = _jelly;
     if (jelly != null) return jelly.authenticate();
-    throw StateError('${config.type.name} 不需要 accessToken 鉴权');
+    throw StateError(
+      currentL10n().streamingErrNoTokenAuth(type: config.type.name),
+    );
   }
 
   /// 拉专辑列表。

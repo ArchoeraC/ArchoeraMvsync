@@ -11,6 +11,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import '../../l10n/l10n.dart' show currentL10n;
 import 'streaming_errors.dart';
 
 /// 默认请求超时。
@@ -41,7 +42,9 @@ Future<HttpClientResponse> fetchWithTimeout(
     return await req.close().timeout(timeout);
   } on TimeoutException {
     req.abort();
-    throw StreamingTimeoutError('请求超时 (${timeout.inMilliseconds}ms)');
+    throw StreamingTimeoutError(
+      currentL10n().streamingErrTimeout(ms: timeout.inMilliseconds),
+    );
   }
 }
 
@@ -50,7 +53,7 @@ void ensureOk(HttpClientResponse res) {
   final status = res.statusCode;
   if (status >= 200 && status < 300) return;
   if (status == 401 || status == 403) {
-    throw StreamingAuthError('HTTP $status');
+    throw StreamingAuthError(currentL10n().httpErrorWithStatus(code: status));
   }
   throw StreamingHttpError(status);
 }

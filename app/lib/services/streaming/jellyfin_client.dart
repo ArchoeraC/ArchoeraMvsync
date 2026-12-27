@@ -13,6 +13,7 @@ library;
 
 import 'dart:convert';
 
+import '../../l10n/l10n.dart' show currentL10n;
 import '../netease/track.dart';
 import '../subsonic/subsonic_local.dart';
 import 'streaming_errors.dart';
@@ -96,7 +97,7 @@ class JellyfinClient {
       if (decoded is Map<String, dynamic>) return decoded;
       return const {};
     } catch (_) {
-      throw StreamingProtocolError('响应不是合法 JSON');
+      throw StreamingProtocolError(currentL10n().streamingErrNotJson);
     }
   }
 
@@ -131,7 +132,9 @@ class JellyfinClient {
         accessToken.isEmpty ||
         userId == null ||
         userId.isEmpty) {
-      throw StreamingProtocolError('登录响应缺少 AccessToken/UserId');
+      throw StreamingProtocolError(
+        currentL10n().streamingErrMissingJellyfinAuth,
+      );
     }
     return StreamingAuthResult(accessToken: accessToken, userId: userId);
   }
@@ -141,7 +144,7 @@ class JellyfinClient {
     final token = config.accessToken;
     final userId = config.userId;
     if (token == null || token.isEmpty || userId == null || userId.isEmpty) {
-      throw StreamingAuthError('缺少 accessToken / userId');
+      throw StreamingAuthError(currentL10n().streamingErrMissingToken);
     }
     return userId;
   }

@@ -188,7 +188,9 @@ mixin _KugouPlaybackMixin on _KugouApiBase, _KugouAuthMixin {
     int page = 1,
     int pagesize = 20,
   }) async {
-    if (hash.isEmpty) throw KgApiException('缺少歌曲 hash，无法获取评论');
+    if (hash.isEmpty) {
+      throw KgApiException(currentL10n().kgErrMissingHashComment);
+    }
     final resp = await kgComments(hash, page: page, pagesize: pagesize);
     final listRaw = resp['list'];
     final list = listRaw is List

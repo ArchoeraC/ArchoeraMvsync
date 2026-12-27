@@ -178,17 +178,21 @@ mixin _PlaybackNotifierQueue on _PlaybackNotifierBase {
       url = await _resolveSource(playTrack, quality: state.quality);
     } catch (e) {
       _log('解析播放源异常: ${playTrack.title}: $e');
-      await _handleTrackFailure(playTrack, '解析播放源异常', error: e);
+      await _handleTrackFailure(
+        playTrack,
+        currentL10n().playbackErrResolveSource,
+        error: e,
+      );
       return;
     }
     if (url == null || url.isEmpty) {
       _log('无法解析播放源: ${playTrack.title}');
-      await _handleTrackFailure(playTrack, '无可用播放源');
+      await _handleTrackFailure(playTrack, currentL10n().playbackErrNoSource);
       return;
     }
     final ok = await _playTrackMeta(url, playTrack);
     if (!ok) {
-      await _handleTrackFailure(playTrack, '播放加载失败');
+      await _handleTrackFailure(playTrack, currentL10n().playbackErrLoadFailed);
     }
   }
 
@@ -345,13 +349,15 @@ mixin _PlaybackNotifierQueue on _PlaybackNotifierBase {
       final url = resolvedUrl ?? await _resolveSource(track);
       if (url == null || url.isEmpty) {
         _log('无法解析播放源: ${track.title}');
-        await _handleTrackFailure(track, '无可用播放源');
+        await _handleTrackFailure(track, currentL10n().playbackErrNoSource);
         return;
       }
       _resetShuffleState();
       state = state.copyWith(queue: [track], queueIndex: 0);
       final ok = await _playTrackMeta(url, track);
-      if (!ok) await _handleTrackFailure(track, '播放加载失败');
+      if (!ok) {
+        await _handleTrackFailure(track, currentL10n().playbackErrLoadFailed);
+      }
       return;
     }
     final existing = _indexOfTrack(q, track);
@@ -367,11 +373,13 @@ mixin _PlaybackNotifierQueue on _PlaybackNotifierBase {
     final url = resolvedUrl ?? await _resolveSource(track);
     if (url == null || url.isEmpty) {
       _log('无法解析播放源: ${track.title}');
-      await _handleTrackFailure(track, '无可用播放源');
+      await _handleTrackFailure(track, currentL10n().playbackErrNoSource);
       return;
     }
     final ok = await _playTrackMeta(url, track);
-    if (!ok) await _handleTrackFailure(track, '播放加载失败');
+    if (!ok) {
+      await _handleTrackFailure(track, currentL10n().playbackErrLoadFailed);
+    }
   }
 
   Future<void> playPrevious() async {
@@ -616,12 +624,20 @@ mixin _PlaybackNotifierQueue on _PlaybackNotifierBase {
     final url = await _resolveSource(track, quality: state.quality);
     if (url == null || url.isEmpty) {
       _log('单曲循环无法解析播放源: ${track.title}');
-      await _handleTrackFailure(track, '单曲循环无可用播放源');
+      await _handleTrackFailure(
+        track,
+        currentL10n().playbackErrRepeatOneNoSource,
+      );
       return;
     }
     _log('单曲循环: ${track.title}');
     final ok = await _playTrackMeta(url, track);
-    if (!ok) await _handleTrackFailure(track, '单曲循环播放失败');
+    if (!ok) {
+      await _handleTrackFailure(
+        track,
+        currentL10n().playbackErrRepeatOneFailed,
+      );
+    }
   }
 
   /// 队列播完即暂停：置暂停态、停引擎并提示（随机本轮播完 / 顺序到队尾共用）。

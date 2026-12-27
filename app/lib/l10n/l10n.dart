@@ -23,6 +23,29 @@ final localeProvider = Provider<Locale>((ref) {
   return PlatformDispatcher.instance.locale;
 });
 
+/// 系统 locale（`zh_CN` / `en-US` 归一成 [Locale]）。
+Locale systemLocale() {
+  final raw = PlatformDispatcher.instance.locale.toLanguageTag();
+  final parts = raw.replaceAll('-', '_').split('_');
+  return parts.length >= 2 ? Locale(parts[0], parts[1]) : Locale(parts[0]);
+}
+
+/// 非 Widget 层（API / 服务 / 通知）读取当前文案。
+///
+/// 设置里的界面语言写进 `appPrefsProvider`，但 API 层没有 Container：
+/// [l10nRef] 由应用启动时注入（`ref.read(l10nProvider)`），这样错误提示
+/// 也能跟随用户选择的语言；测试或无启动注入时回退系统 locale。
+AppLocalizations Function()? l10nRef;
+
+/// 当前界面文案（非 Widget 层用）：优先启动注入的 provider，回退系统语言。
+AppLocalizations currentL10n() =>
+    l10nRef?.call() ?? lookupAppLocalizations(systemLocale());
+
+/// 注入处：启动时把 provider 的读取接上（见 `startup_phases.dart`）。
+void bindL10n(WidgetRef ref) {
+  l10nRef = () => ref.read(l10nProvider);
+}
+
 /// 当前语言的本地化文案（无 BuildContext 场景：controller / notifier）。
 final l10nProvider = Provider<AppLocalizations>(
   (ref) => lookupAppLocalizations(ref.watch(localeProvider)),

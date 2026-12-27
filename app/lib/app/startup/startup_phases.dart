@@ -23,6 +23,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../apis/runtime.dart';
 import '../../l10n/generated/app_localizations.dart';
+import '../../l10n/l10n.dart';
 import '../../services/deeplink/deep_link_router.dart';
 import '../../services/log/log.dart';
 import '../../services/mcp/mcp_key_store.dart';
@@ -332,8 +333,14 @@ void mountApplication(PlatformCapabilities platformCaps, AppPrefs prefs) {
   if (platformCaps.deepLinkAvailable && prefs.registerProtocol) {
     unawaited(platformCaps.deepLink.register('archoera'));
   }
+  // 非 Widget 层的文案（API / 服务错误提示）跟随设置语言：把 l10nProvider
+  // 的读取接到 l10n.dart，并在 ProviderScope 创建后（首帧前）绑定。
   runApp(
-    const ProviderScope(child: TrayIntegration(child: ArchoeraMvsyncApp())),
+    const ProviderScope(
+      child: _L10nBinding(
+        child: TrayIntegration(child: ArchoeraMvsyncApp()),
+      ),
+    ),
   );
   // 缩放排查：首帧后记录引擎实际使用的 DPR 与物理/逻辑尺寸。GTK3 只支持
   // 整数缩放（Flutter Linux 嵌入层读 gtk_widget_get_scale_factor），合成器
@@ -345,4 +352,28 @@ void mountApplication(PlatformCapabilities platformCaps, AppPrefs prefs) {
   WidgetsBinding.instance.addPostFrameCallback(
     (_) => deepLinkRouter.markReady(),
   );
+}
+
+/// 把 `l10nProvider` 接到非 Widget 层（见 `l10n.dart` 的 `currentL10n`）。
+///
+/// 挂载在 `ProviderScope` 内、应用根之上：`initState` 里绑定一次，
+/// 这样 API / 服务拼错误信息时也能跟随「设置 → 界面语言」。
+class _L10nBinding extends ConsumerStatefulWidget {
+  const _L10nBinding({required this.child});
+
+  final Widget child;
+
+  @override
+  ConsumerState<_L10nBinding> createState() => _L10nBindingState();
+}
+
+class _L10nBindingState extends ConsumerState<_L10nBinding> {
+  @override
+  void initState() {
+    super.initState();
+    bindL10n(ref);
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }

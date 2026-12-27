@@ -9,6 +9,7 @@ import 'dart:convert';
 
 import '../core/option.dart';
 import '../core/types.dart';
+import '../../../l10n/l10n.dart' show currentL10n;
 
 NeteaseModule nmCloudSongImport = (query, request) {
   final data = <String, dynamic>{
@@ -18,8 +19,8 @@ NeteaseModule nmCloudSongImport = (query, request) {
         'songId': query['songId'],
         'bitrate': 999000,
         'song': query['song'],
-        'artist': query['artist'] ?? '未知艺术家',
-        'album': query['album'] ?? '未知专辑',
+        'artist': query['artist'] ?? currentL10n().commonUnknownArtist,
+        'album': query['album'] ?? currentL10n().commonUnknownAlbum,
         'fileName': '${query['song']}.${query['fileType']}',
       },
     ]),

@@ -149,9 +149,9 @@ void main() {
         api.like('midX', like: true, songId: '1162906679'),
         throwsA(
           isA<QqApiException>().having(
-            (e) => e.message,
-            'message',
-            contains('登录'),
+            (e) => e.loginRequired,
+            'loginRequired',
+            isTrue,
           ),
         ),
       );
@@ -162,9 +162,9 @@ void main() {
         api.likedSongmids(),
         throwsA(
           isA<QqApiException>().having(
-            (e) => e.message,
-            'message',
-            contains('登录'),
+            (e) => e.loginRequired,
+            'loginRequired',
+            isTrue,
           ),
         ),
       );
@@ -172,9 +172,9 @@ void main() {
         api.likedSongs(),
         throwsA(
           isA<QqApiException>().having(
-            (e) => e.message,
-            'message',
-            contains('登录'),
+            (e) => e.loginRequired,
+            'loginRequired',
+            isTrue,
           ),
         ),
       );

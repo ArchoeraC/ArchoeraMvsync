@@ -64,16 +64,19 @@ mixin _QqAuthMixin on _QqMusicApiBase {
   /// 生成 QM 登录二维码。
   /// 返回 {key, content(data:image/...base64)}。
   Future<Map<String, dynamic>> qrKey() async {
+    final l10n = currentL10n();
     final body = await qmCall('login_qr_key', {'type': 'qq'});
-    if (body is! Map) throw QqApiException('获取二维码失败');
+    if (body is! Map) throw QqApiException(l10n.qqErrQrFetchFailed);
     final code = body['code'];
     if (code != 200) {
-      throw QqApiException('获取二维码失败: ${body['message'] ?? code}');
+      throw QqApiException(
+        l10n.qqErrQrFetchFailedWith(msg: '${body['message'] ?? code}'),
+      );
     }
     final key = body['key']?.toString() ?? '';
     final content = body['content']?.toString() ?? '';
     if (key.isEmpty || content.isEmpty) {
-      throw QqApiException('二维码响应缺少 key/content');
+      throw QqApiException(l10n.qqErrQrBadContent);
     }
     return {'key': key, 'content': content, 'type': body['type'] ?? 'qq'};
   }
@@ -82,7 +85,7 @@ mixin _QqAuthMixin on _QqMusicApiBase {
   /// 返回 {status, nickname?, avatarUrl?}。
   Future<Map<String, dynamic>> qrCheck(String key) async {
     final body = await qmCall('login_qr_check', {'type': 'qq', 'key': key});
-    if (body is! Map) throw QqApiException('二维码状态轮询失败');
+    if (body is! Map) throw QqApiException(currentL10n().qqErrQrCheckFailed);
     final status = (body['status'] as num?)?.toInt() ?? 1;
     return <String, dynamic>{
       'status': status,

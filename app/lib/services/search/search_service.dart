@@ -11,6 +11,7 @@ import 'package:ffi/ffi.dart';
 import 'package:flutter/foundation.dart' show ValueNotifier, visibleForTesting;
 
 import '../../stores/app_prefs.dart';
+import '../../l10n/l10n.dart' show currentL10n;
 import '../log/log.dart';
 import '../scanner/library_scanner.dart';
 import 'data_pack_check.dart';

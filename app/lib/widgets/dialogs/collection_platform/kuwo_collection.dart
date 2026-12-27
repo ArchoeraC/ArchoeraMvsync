@@ -74,12 +74,19 @@ class _KuwoCollection extends CollectionPlatform {
 
   @override
   Future<void> setLiked(dynamic ref, Track t, bool like) async {
+    final l10n = currentL10n();
     if (!loggedIn(ref)) {
-      throw KwApiException('未登录 KW，无法修改「我喜欢」', path: 'cloud/pl3_add');
+      throw KwApiException(
+        l10n.kwErrLikedNotLoggedIn,
+        path: 'cloud/pl3_add',
+      );
     }
     final rid = t.kuwo?.rid ?? (t.source == 'kuwo' ? t.id : '');
     if (rid.isEmpty) {
-      throw KwApiException('缺少 KW 曲目 rid，无法写入', path: 'cloud/pl3_add');
+      throw KwApiException(
+        l10n.kwErrMissingRid,
+        path: 'cloud/pl3_add',
+      );
     }
     await ref.read(kuwoApiProvider).setFavorite(rid, like: like);
   }
@@ -146,6 +153,7 @@ class _KuwoCollection extends CollectionPlatform {
     String tabId,
   ) async {
     if (!loggedIn(ref)) return {tabKey(tabId): const []};
+    final l10n = currentL10n();
     final result = await ref.read(kuwoApiProvider).likedPlaylistCovers();
     if (result.error.isNotEmpty) {
       // `USER_INVALID` = sid 已失效，但本地仍有 uid/sid（页面看到的是「已登录」）。
@@ -153,8 +161,8 @@ class _KuwoCollection extends CollectionPlatform {
       // 并保留登录入口让用户重新扫码。
       throw KwApiException(
         result.error == 'USER_INVALID'
-            ? '登录状态已失效，请重新登录'
-            : '收藏歌单获取失败（${result.error}）',
+            ? l10n.kwErrLoginExpired
+            : l10n.kwErrFavPlaylistFetch(error: result.error),
         path: 'playlist/liked',
       );
     }

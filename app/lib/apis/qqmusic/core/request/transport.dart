@@ -82,7 +82,7 @@ Future<Map<String, dynamic>> _defaultGetTransport(
     final bytes = await res.fold<List<int>>(<int>[], (a, b) => a..addAll(b));
     if (status < 200 || status >= 300) {
       throw QmRequestException(
-        'QM HTTP $status',
+        currentL10n().qqErrHttp(status: status),
         kind: QmErrorKind.transient,
         retryable: true,
       );
@@ -92,7 +92,7 @@ Future<Map<String, dynamic>> _defaultGetTransport(
       decoded = jsonDecode(utf8.decode(bytes, allowMalformed: true));
     } catch (_) {
       throw QmRequestException(
-        'QM 响应不是合法 JSON（HTTP $status）',
+        currentL10n().qqErrResponseNotJson(status: status),
         kind: QmErrorKind.transient,
         retryable: true,
       );
@@ -100,7 +100,7 @@ Future<Map<String, dynamic>> _defaultGetTransport(
     if (decoded is Map<String, dynamic>) return decoded;
     if (decoded is Map) return Map<String, dynamic>.from(decoded);
     throw QmRequestException(
-      'QM 响应结构异常（HTTP $status）',
+      currentL10n().qqErrResponseBadShape(status: status),
       kind: QmErrorKind.transient,
       retryable: true,
     );
@@ -108,7 +108,7 @@ Future<Map<String, dynamic>> _defaultGetTransport(
     rethrow;
   } catch (err) {
     throw QmRequestException(
-      'QM 网络请求失败: $err',
+      currentL10n().qqErrNetworkFailed(err: '$err'),
       kind: QmErrorKind.transient,
       retryable: true,
     );
@@ -141,7 +141,7 @@ Future<Map<String, dynamic>> _defaultTransport(
     final bytes = await res.fold<List<int>>(<int>[], (a, b) => a..addAll(b));
     if (status < 200 || status >= 300) {
       throw QmRequestException(
-        'QM HTTP $status',
+        currentL10n().qqErrHttp(status: status),
         kind: QmErrorKind.transient,
         retryable: true,
       );
@@ -151,7 +151,7 @@ Future<Map<String, dynamic>> _defaultTransport(
       decoded = jsonDecode(utf8.decode(bytes, allowMalformed: true));
     } catch (_) {
       throw QmRequestException(
-        'QM 响应不是合法 JSON（HTTP $status）',
+        currentL10n().qqErrResponseNotJson(status: status),
         kind: QmErrorKind.transient,
         retryable: true,
       );
@@ -159,7 +159,7 @@ Future<Map<String, dynamic>> _defaultTransport(
     if (decoded is Map<String, dynamic>) return decoded;
     if (decoded is Map) return Map<String, dynamic>.from(decoded);
     throw QmRequestException(
-      'QM 响应结构异常（HTTP $status）',
+      currentL10n().qqErrResponseBadShape(status: status),
       kind: QmErrorKind.transient,
       retryable: true,
     );
@@ -167,7 +167,7 @@ Future<Map<String, dynamic>> _defaultTransport(
     rethrow;
   } catch (err) {
     throw QmRequestException(
-      'QM 网络请求失败: $err',
+      currentL10n().qqErrNetworkFailed(err: '$err'),
       kind: QmErrorKind.transient,
       retryable: true,
     );

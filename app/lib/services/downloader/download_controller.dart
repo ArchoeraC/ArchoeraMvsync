@@ -28,6 +28,7 @@ import '../netease/track.dart';
 import '../playback/play_source_resolver.dart';
 import '../../stores/app_prefs.dart';
 import '../../stores/data_dir.dart';
+import '../../l10n/l10n.dart' show currentL10n;
 import '../../stores/providers.dart';
 import '../log/log.dart';
 import 'download_platform.dart';
@@ -176,7 +177,9 @@ class DownloadTask {
   String get displayName {
     final a = artist.trim();
     final t = title.trim();
-    if (a.isEmpty) return t.isEmpty ? '未知名歌曲' : t;
+    if (a.isEmpty) {
+      return t.isEmpty ? currentL10n().downloadUnknownSong : t;
+    }
     return t.isEmpty ? a : '$a - $t';
   }
 

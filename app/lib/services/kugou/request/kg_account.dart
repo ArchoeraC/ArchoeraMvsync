@@ -31,7 +31,7 @@ Future<String> kgQrKey({String? mid}) async {
   final data = body is Map ? body['data'] : null;
   final key = data is Map ? data['qrcode']?.toString() : null;
   if (key == null || key.isEmpty) {
-    throw KgApiException('login_qr_key 未返回 key: $body');
+    throw KgApiException(currentL10n().kgErrQrKeyMissing(body: '$body'));
   }
   return key;
 }

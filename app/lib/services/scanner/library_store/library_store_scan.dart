@@ -16,7 +16,7 @@ mixin _LibraryStoreScan on Notifier<LibraryState>, _LibraryStoreCore {
     state = state.copyWith(
       scanning: true,
       scanPercent: null,
-      scanCurrent: '正在统计文件…',
+      scanCurrent: currentL10n().libraryScanningFiles,
       scanned: 0,
       total: 0,
       scanErrors: 0,

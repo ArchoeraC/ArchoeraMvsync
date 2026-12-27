@@ -100,7 +100,7 @@ mixin _PlaybackNotifierSession
       // 超时放弃当前会话：_stopEngine 负责 engine.stop（join）+ destroy 关联
       // store；随后 load 决定回退 URL 路径或按失败处理。
       await _stopEngine();
-      throw StateError('引擎启动超时（30s），已停止该会话');
+      throw StateError(currentL10n().playbackErrEngineStartTimeout);
     }
     if (gen != 0 && gen != _loadGen) {
       _log('会话被新 load 取代（就绪前/就绪时）');
@@ -252,7 +252,7 @@ mixin _PlaybackNotifierSession
           _log('输出设备已切换');
         } else {
           final err = event.err;
-          _log('切换输出设备失败: ${err ?? '未知错误'}');
+          _log('切换输出设备失败: ${err ?? currentL10n().commonUnknownError}');
           if (err != null && err.isNotEmpty && !_sinkFailureCtrl.isClosed) {
             _sinkFailureCtrl.add(err);
           }

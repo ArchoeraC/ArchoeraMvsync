@@ -64,12 +64,16 @@ Future<String> kgRegisterDevice({
 
   final text = kgAesDecryptString(base64.encode(bytes), secretKey);
   final body = jsonDecode(text);
-  if (body is! Map<String, dynamic>) throw KgApiException('register_dev 响应异常');
+  if (body is! Map<String, dynamic>) {
+    throw KgApiException(
+      currentL10n().kgErrRegisterBadResponse(bytes: bytes.length),
+    );
+  }
   final registered = body['data'] is Map
       ? body['data']['dfid']?.toString()
       : null;
   if (registered == null || registered.isEmpty) {
-    throw KgApiException('register_dev 未返回 dfid: $text');
+    throw KgApiException(currentL10n().kgErrRegisterFailed(decoded: text));
   }
   return registered;
 }

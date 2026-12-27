@@ -41,7 +41,7 @@ mixin _DownloadControllerActions
       taskId,
       (t) => (t ?? DownloadTask(taskId: taskId)).copyWith(
         status: 'canceled',
-        error: '已取消',
+        error: currentL10n().downloadStatusCanceled,
         retryable: false,
       ),
     );

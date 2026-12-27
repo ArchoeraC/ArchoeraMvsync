@@ -20,6 +20,7 @@ import 'dart:io';
 import 'package:material_ui/material_ui.dart' show Color, Colors, IconData;
 import 'package:geolocator/geolocator.dart';
 import 'package:archoera_mvsync/eta/icon/eta_icons.dart';
+import '../../l10n/l10n.dart' show currentL10n;
 
 /// 当前天气快照。
 class WeatherNow {
@@ -113,7 +114,7 @@ Future<WeatherNow> fetchWeather({
   final body = await _getJson(uri);
   final current = body['current'];
   if (current is! Map<String, dynamic>) {
-    throw WeatherException('天气数据为空');
+    throw WeatherException(currentL10n().weatherErrDataEmpty);
   }
   return WeatherNow(
     city: geo.name,
@@ -154,11 +155,11 @@ Future<_GeoPoint> _geocode(String city) async {
   final body = await _getJson(uri);
   final results = body['results'];
   if (results is! List || results.isEmpty) {
-    throw WeatherException('城市未找到: $name');
+    throw WeatherException(currentL10n().weatherErrCityNotFound(name: name));
   }
   final first = results.first;
   if (first is! Map<String, dynamic>) {
-    throw WeatherException('城市未找到: $name');
+    throw WeatherException(currentL10n().weatherErrCityNotFound(name: name));
   }
   return _GeoPoint(
     (first['latitude'] as num).toDouble(),
@@ -178,16 +179,20 @@ Future<_GeoPoint> _locateByIp() async {
   final uri = Uri.parse('https://ipwho.is/');
   final body = await _getJson(uri);
   if (body['success'] != true) {
-    throw WeatherException(body['message']?.toString() ?? 'IP 定位失败');
+    throw WeatherException(
+      body['message']?.toString() ?? currentL10n().weatherErrIpLocateFailed,
+    );
   }
   final lat = body['latitude'];
   final lon = body['longitude'];
   if (lat is! num || lon is! num) {
-    throw WeatherException('IP 定位失败');
+    throw WeatherException(currentL10n().weatherErrIpLocateFailed);
   }
   final city = body['city']?.toString().trim() ?? '';
   final country = body['country']?.toString().trim() ?? '';
-  final name = city.isNotEmpty ? city : (country.isNotEmpty ? country : '未知');
+  final name = city.isNotEmpty
+      ? city
+      : (country.isNotEmpty ? country : currentL10n().weatherUnknownPlace);
   return _GeoPoint(lat.toDouble(), lon.toDouble(), name);
 }
 
@@ -214,7 +219,7 @@ Future<_GeoPoint> _locateBySystem() async {
 /// 名称优先级：city → principalSubdivision（省/州）→ countryName；
 /// 全部缺失或请求失败返回兜底「系统定位」（仅影响展示，天气仍按坐标）。
 Future<String> _reverseName(double lat, double lon) async {
-  const fallback = '系统定位';
+  final fallback = currentL10n().weatherLocalNameSystem;
   final uri =
       Uri.parse('https://api.bigdatacloud.net/data/reverse-geocode-client')
           .replace(
@@ -244,7 +249,7 @@ Future<Map<String, dynamic>> _getJson(Uri uri) async {
     req.headers.set(HttpHeaders.acceptHeader, 'application/json');
     final res = await req.close().timeout(const Duration(seconds: 8));
     if (res.statusCode != 200) {
-      throw WeatherException('HTTP ${res.statusCode}');
+      throw WeatherException(currentL10n().httpErrorWithStatus(code: res.statusCode));
     }
     final bytes = <int>[];
     await for (final chunk in res) {
@@ -252,7 +257,7 @@ Future<Map<String, dynamic>> _getJson(Uri uri) async {
     }
     final decoded = jsonDecode(utf8.decode(bytes, allowMalformed: true));
     if (decoded is! Map<String, dynamic>) {
-      throw WeatherException('响应格式错误');
+      throw WeatherException(currentL10n().weatherErrBadResponse);
     }
     return decoded;
   } finally {

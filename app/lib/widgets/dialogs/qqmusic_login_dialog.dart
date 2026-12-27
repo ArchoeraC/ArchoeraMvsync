@@ -88,7 +88,7 @@ class _QqMusicLoginDialogState extends ConsumerState<_QqMusicLoginDialog> {
       if (!mounted) return;
       final content = qr['content'] as String? ?? '';
       final bytes = _dataUrlToBytes(content);
-      if (bytes == null) throw QqApiException('二维码内容格式异常');
+      if (bytes == null) throw QqApiException(context.l10n.qqErrQrFormat);
       setState(() {
         _key = (qr['key'] ?? '').toString();
         _qrBytes = bytes;

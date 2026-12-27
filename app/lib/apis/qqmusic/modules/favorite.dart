@@ -38,6 +38,7 @@ import '../core/params.dart';
 import '../core/request.dart';
 import '../core/song_map.dart';
 import '../core/types.dart';
+import '../../../l10n/l10n.dart' show currentL10n;
 
 /// 我喜欢的歌曲特殊目录 id（全账号固定）。
 const int _kLikeDirId = 201;
@@ -113,7 +114,7 @@ Future<Map<String, dynamic>> _listFavorites(QmParams params) async {
     return <String, dynamic>{
       'code': 301,
       'loggedIn': false,
-      'message': '未登录 QM 账号',
+      'message': currentL10n().qqErrNotLoggedIn,
       'songs': const [],
       'total': 0,
       'hasMore': false,
@@ -174,7 +175,7 @@ Future<Map<String, dynamic>> _writeFavorite(
       'code': 301,
       'loggedIn': false,
       'ok': false,
-      'message': '未登录 QM 账号',
+      'message': currentL10n().qqErrNotLoggedIn,
     };
   }
   final songId = int.tryParse(params.text('songId')) ?? 0;
@@ -182,7 +183,7 @@ Future<Map<String, dynamic>> _writeFavorite(
     return <String, dynamic>{
       'code': 400,
       'ok': false,
-      'message': '缺少有效 songId（QQ 红心写接口按 songid 而非 songmid 操作）',
+      'message': currentL10n().qqErrMissingSongIdParam,
     };
   }
   final data = await qmRequest<Map<String, dynamic>>(
@@ -203,7 +204,7 @@ Future<Map<String, dynamic>> _writeFavorite(
     'code': 200,
     'loggedIn': true,
     'ok': ok,
-    'message': ok ? '' : 'QM收藏写接口未确认（result.updateTime 缺失）',
+    'message': ok ? '' : currentL10n().qqErrFavWriteUnconfirmed,
   };
 }
 

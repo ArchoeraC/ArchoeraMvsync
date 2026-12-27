@@ -27,6 +27,7 @@ import 'dart:isolate';
 import 'package:ffi/ffi.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../l10n/l10n.dart' show currentL10n;
 import 'scraper_bindings.dart';
 import 'scraper_client.dart';
 

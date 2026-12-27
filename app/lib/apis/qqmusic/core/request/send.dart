@@ -31,8 +31,7 @@ Future<T> qmRequest<T>(
   final cooling = qmRiskCooldownRemaining();
   if (cooling > Duration.zero) {
     throw QmRequestException(
-      'QM已触发风控，冷却中（剩余 ${(cooling.inSeconds + 1)}s），'
-      '请稍后再试',
+      currentL10n().qqErrRiskCooling(seconds: cooling.inSeconds + 1),
       kind: QmErrorKind.risk,
       inner: qmRiskInnerCode,
     );
@@ -85,8 +84,7 @@ Future<T> qmRequest<T>(
           // 让 UI 冷却与「停止自动重试」逻辑一致；真实原因保留在 message。
           qmNoteRisk();
           throw QmRequestException(
-            'QM接口触发额外验证/风控过滤'
-            '（meta.is_filter=$filterValue，结果被过滤为空），已停止自动重试',
+            currentL10n().qqErrRiskFilter(filter: filterValue),
             kind: QmErrorKind.risk,
             outer: outerCode,
             inner: qmRiskInnerCode,
@@ -112,8 +110,7 @@ Future<T> qmRequest<T>(
       if (risk) {
         qmNoteRisk();
         throw QmRequestException(
-          'QM接口拦截：请求过于频繁或触发风控'
-          '（outer=$outerCode inner=$innerCode）',
+          currentL10n().qqErrRiskBlocked(outer: outerCode, inner: innerCode),
           kind: QmErrorKind.risk,
           outer: outerCode,
           inner: innerCode,
@@ -122,7 +119,7 @@ Future<T> qmRequest<T>(
       // 业务码错误不重试：参数错/无权限/资源不存在都不会因为重试而恢复，
       // 重试只会增加风控计数。
       throw QmRequestException(
-        'QM API 错误: outer=$outerCode inner=$innerCode',
+        currentL10n().qqErrApiCode(outer: outerCode, inner: innerCode),
         kind: QmErrorKind.code,
         outer: outerCode,
         inner: innerCode,
@@ -140,7 +137,7 @@ Future<T> qmRequest<T>(
     }
   }
   throw QmRequestException(
-    'QM请求失败: $lastErr',
+    currentL10n().qqErrRequestFailed(err: '$lastErr'),
     kind: QmErrorKind.transient,
     retryable: false,
   );

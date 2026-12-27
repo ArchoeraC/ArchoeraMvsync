@@ -6817,6 +6817,676 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get settingsAppearancePresetDeleted => '已删除预设';
+
+  @override
+  String kwErrHttp({required int code}) {
+    return 'KW 请求失败（HTTP $code）';
+  }
+
+  @override
+  String kwNetErr({required String reason}) {
+    return '网络不可用（$reason）';
+  }
+
+  @override
+  String kwErrNotJson({required String preview}) {
+    return '响应不是 JSON：$preview';
+  }
+
+  @override
+  String kwErrBadShape({required String type}) {
+    return '响应结构异常（$type）';
+  }
+
+  @override
+  String get kwErrLegacyNotJson => '旧版响应解析失败';
+
+  @override
+  String kwErrLegacyBadShape({required String type}) {
+    return '旧版响应结构异常（$type）';
+  }
+
+  @override
+  String get kwErrCloudNotJson => '新云响应不是 JSON';
+
+  @override
+  String kwErrCloudBadShape({required String type}) {
+    return '新云响应结构异常（$type）';
+  }
+
+  @override
+  String get kwErrLikedMissingRid => '红心写入缺少有效 rid';
+
+  @override
+  String get kwErrLikedBadPid => '「我喜欢」列表 pid 无效，无法写入';
+
+  @override
+  String kwErrCommentApi({required int code}) {
+    return '评论接口返回 $code';
+  }
+
+  @override
+  String get kwErrQrTokenEmpty => '扫码 token 为空';
+
+  @override
+  String kwErrSmsSendFailed({required String result}) {
+    return '验证码发送失败（$result）';
+  }
+
+  @override
+  String loginFailedWithMsg({required String msg}) {
+    return '登录失败：$msg';
+  }
+
+  @override
+  String get kwErrLikedNotLoggedIn => '未登录 KW，无法同步「我喜欢」';
+
+  @override
+  String get kwErrMissingRid => '缺少 KW 曲目 rid，无法写入';
+
+  @override
+  String get kwErrLoginExpired => '登录状态已失效，请重新登录';
+
+  @override
+  String kwErrFavPlaylistFetch({required String error}) {
+    return '收藏歌单获取失败（$error）';
+  }
+
+  @override
+  String kwErrLikedSyncFailed({required int errcode, required String reason}) {
+    return '「我喜欢」同步失败（errcode=$errcode$reason）';
+  }
+
+  @override
+  String get kwErrNoLikedList => '云端没有「我喜欢」列表，无法写入';
+
+  @override
+  String kwErrLikedWriteFailed({
+    required String action,
+    required int errcode,
+    required String reason,
+  }) {
+    return '「我喜欢」$action失败（errcode=$errcode$reason）';
+  }
+
+  @override
+  String kwErrLikedFetchFailed({required int errcode, required String reason}) {
+    return '「我喜欢」拉取失败（errcode=$errcode$reason）';
+  }
+
+  @override
+  String kwErrLikedPageFetchFailed({required int page, required int errcode}) {
+    return '「我喜欢」第 $page 页拉取失败（errcode=$errcode）';
+  }
+
+  @override
+  String kwArtistSubtitleWithAlbums({
+    required String songs,
+    required String albums,
+  }) {
+    return '$songs / $albums';
+  }
+
+  @override
+  String streamingErrUnsupportedType({required String type}) {
+    return '不支持的服务器类型: $type';
+  }
+
+  @override
+  String get streamingErrLocalServerMissing =>
+      '未检测到本机 ArchoeraMvsync 服务端：请先启动本机内置服务端，或关闭「连接 ArchoeraMvsync 服务端」开关，手动填写主机和端口';
+
+  @override
+  String streamingErrNoTokenAuth({required String type}) {
+    return '$type 不需要 accessToken 鉴权';
+  }
+
+  @override
+  String get streamingErrNotJson => '响应不是合法 JSON';
+
+  @override
+  String get streamingErrMissingSubsonicWrap => '响应缺少 subsonic-response 包装';
+
+  @override
+  String streamingErrTimeout({required int ms}) {
+    return '请求超时 (${ms}ms)';
+  }
+
+  @override
+  String get streamingErrMissingJellyfinAuth => '登录响应缺少 AccessToken/UserId';
+
+  @override
+  String get streamingErrMissingToken => '缺少 accessToken / userId';
+
+  @override
+  String httpErrorWithStatus({required int code}) {
+    return 'HTTP $code';
+  }
+
+  @override
+  String get songloftErrSessionCreateFailed => 'Songloft 会话创建失败（请检查服务器地址）';
+
+  @override
+  String get songloftErrSessionClosed => 'Songloft 会话已关闭';
+
+  @override
+  String songloftErrEnqueueFailed({required int code}) {
+    return 'Songloft 请求入队失败（$code）';
+  }
+
+  @override
+  String get songloftErrTimeout => 'Songloft 请求超时';
+
+  @override
+  String get songloftErrConnectFailed => 'Songloft 连接失败';
+
+  @override
+  String get songloftErrSessionDisconnected => 'Songloft 会话已断开';
+
+  @override
+  String songloftErrBadPlaylistId({required String id}) {
+    return '无效的 Songloft 歌单 id: $id';
+  }
+
+  @override
+  String songloftErrBadSongId({required String id}) {
+    return '无效的 Songloft 歌曲 id: $id';
+  }
+
+  @override
+  String get songloftErrNoStreamUrl => 'Songloft 未返回播放地址';
+
+  @override
+  String get qqErrLoginRequired => '需要登录 QM 账号';
+
+  @override
+  String get qqErrNotLoggedIn => '未登录 QM 账号';
+
+  @override
+  String get qqErrLikedListBadResponse => 'QM：收藏列表响应异常';
+
+  @override
+  String qqErrFavListWithMsg({required String msg}) {
+    return 'QM收藏：$msg';
+  }
+
+  @override
+  String qqErrFavReadFailed({required int code}) {
+    return 'QM收藏：读取失败 code=$code';
+  }
+
+  @override
+  String get qqErrMissingSongMidFav => 'QM：缺少 songmid，无法收藏';
+
+  @override
+  String get qqErrMissingSongIdFav => 'QM：缺少歌曲数字 id（songId），无法收藏';
+
+  @override
+  String get qqErrMissingSongIdUnfav => 'QM：缺少歌曲数字 id（songId），无法取消收藏';
+
+  @override
+  String get qqErrFavOpBadResponse => 'QM：收藏操作响应异常';
+
+  @override
+  String qqErrFavFailedWithMsg({required String msg}) {
+    return 'QM收藏失败：$msg';
+  }
+
+  @override
+  String get qqErrFavFailedUnconfirmed => 'QM收藏失败（实验接口未确认）';
+
+  @override
+  String get qqErrMissingSongMidPlay => 'QM：缺少 songmid，无法解析播放链接';
+
+  @override
+  String get qqErrPlayResolveFailed => 'QM：播放链接解析失败';
+
+  @override
+  String qqErrWithMsg({required String msg}) {
+    return 'QM：$msg';
+  }
+
+  @override
+  String get qqErrNoPlayableUrl => 'QM：未能获取可播放链接';
+
+  @override
+  String get qqErrNoPlayableUrlHint => 'QM：未能获取可播放链接（可能需要登录/VIP 或无版权）';
+
+  @override
+  String get qqErrQrFetchFailed => '获取二维码失败';
+
+  @override
+  String qqErrQrFetchFailedWith({required String msg}) {
+    return '获取二维码失败: $msg';
+  }
+
+  @override
+  String get qqErrQrBadContent => '二维码响应缺少 key/content';
+
+  @override
+  String get qqErrQrCheckFailed => '二维码状态轮询失败';
+
+  @override
+  String get qqErrQrFormat => '二维码内容格式异常';
+
+  @override
+  String qqErrRiskCooling({required int seconds}) {
+    return 'QM已触发风控，冷却中（剩余 ${seconds}s），请稍后再试';
+  }
+
+  @override
+  String qqErrRiskFilter({required int filter}) {
+    return 'QM接口触发额外验证/风控过滤（meta.is_filter=$filter，结果被过滤为空），已停止自动重试';
+  }
+
+  @override
+  String qqErrRiskBlocked({required int outer, required int inner}) {
+    return 'QM接口拦截：请求过于频繁或触发风控（outer=$outer inner=$inner）';
+  }
+
+  @override
+  String qqErrApiCode({required int outer, required int inner}) {
+    return 'QM API 错误: outer=$outer inner=$inner';
+  }
+
+  @override
+  String qqErrRequestFailed({required String err}) {
+    return 'QM请求失败: $err';
+  }
+
+  @override
+  String qqErrSearchRiskFilter({required int filter}) {
+    return 'QM搜索触发额外验证/风控过滤（meta.is_filter=$filter），已停止自动重试';
+  }
+
+  @override
+  String qqErrSearchBlocked({required int outer, required int inner}) {
+    return 'QM搜索被拦截：请求过于频繁或触发风控（outer=$outer inner=$inner）';
+  }
+
+  @override
+  String qqErrSearchFailed({required int outer, required int inner}) {
+    return 'QM搜索失败（outer=$outer inner=$inner）';
+  }
+
+  @override
+  String qqErrSearchNetwork({required String err}) {
+    return 'QM搜索网络请求失败: $err';
+  }
+
+  @override
+  String qqErrResponseNotJson({required int status}) {
+    return 'QM 响应不是合法 JSON（HTTP $status）';
+  }
+
+  @override
+  String qqErrResponseBadShape({required int status}) {
+    return 'QM 响应结构异常（HTTP $status）';
+  }
+
+  @override
+  String qqErrNetworkFailed({required String err}) {
+    return 'QM 网络请求失败: $err';
+  }
+
+  @override
+  String qqErrHttp({required int status}) {
+    return 'QM HTTP $status';
+  }
+
+  @override
+  String get qqErrMissingSongIdParam =>
+      '缺少有效 songId（QQ 红心写接口按 songid 而非 songmid 操作）';
+
+  @override
+  String get qqErrFavWriteUnconfirmed => 'QM收藏写接口未确认（result.updateTime 缺失）';
+
+  @override
+  String get qqErrMatchNotFound => '未找到匹配的歌曲';
+
+  @override
+  String qqErrPlaylistNotFound({required String err}) {
+    return '歌单不存在或获取失败：$err';
+  }
+
+  @override
+  String get qqErrNoPlayUrlVip => '无法获取播放链接，可能需要 VIP 或无版权';
+
+  @override
+  String qqErrQrHttp({required int status}) {
+    return '获取 QQ 登录二维码失败: HTTP $status';
+  }
+
+  @override
+  String get qqErrQrNoQrsig => '未能获取到 QQ 登录 qrsig';
+
+  @override
+  String qqErrQrBadJump({required String jump}) {
+    return '无效的跳转链接: $jump';
+  }
+
+  @override
+  String get qqErrQrNoPSkey => '获取 p_skey 失败';
+
+  @override
+  String get qqErrQrNoAuthCode => '获取 QQ 授权 code 失败';
+
+  @override
+  String get qqErrQrNoCredential => 'QQ登录响应缺少有效凭据';
+
+  @override
+  String get qqErrQrMissingKey => '缺少二维码 key';
+
+  @override
+  String get kgErrRiskVerify20028 => '酷狗要求完成安全验证（20028），请在酷狗官方客户端完成验证后重试。';
+
+  @override
+  String get kgErrRiskVerifyLater => '酷狗要求完成安全验证，请稍后重试。';
+
+  @override
+  String get kgErrRiskVerifyInfoFailed => '获取酷狗安全验证信息失败，请稍后重试或在酷狗官方客户端完成验证。';
+
+  @override
+  String get kgErrRiskVerifyCancelled => '已取消安全验证，操作未完成。';
+
+  @override
+  String get kgErrRiskVerifyCaptcha =>
+      '酷狗要求腾讯人机验证（TCaptcha），请打开酷狗官方客户端完成安全验证后重试。';
+
+  @override
+  String kgErrRiskVerifyType({required String type}) {
+    return '酷狗要求完成安全验证（类型 $type），请在酷狗官方客户端完成后重试。';
+  }
+
+  @override
+  String get kgErrRiskVerifyFailed => '安全验证未通过，请在酷狗官方客户端完成验证后重试。';
+
+  @override
+  String get kgErrRiskVerifyStillBlocked => '安全验证已通过，但操作仍被拦截。请在酷狗官方客户端完成验证后再试。';
+
+  @override
+  String get kgErrDailyRecommendLogin => '每日推荐需要登录KG账号';
+
+  @override
+  String get kgErrArtistIdEmpty => 'KG 歌手 id 为空';
+
+  @override
+  String kgErrArtistNotFound({required String name}) {
+    return 'KG 歌手「$name」不存在或不可访问';
+  }
+
+  @override
+  String kgErrPlaylistNotFound({required String id}) {
+    return 'KG 歌单 $id 不存在或不可访问';
+  }
+
+  @override
+  String get kgErrLoginRequired => '需要登录KG账号';
+
+  @override
+  String get kgErrNoLikedPlaylist => '未找到「我喜欢」歌单';
+
+  @override
+  String get kgErrMissingHashAdd => '缺少歌曲 hash，无法添加';
+
+  @override
+  String get kgErrMissingHashRemove => '缺少歌曲 hash，无法移除';
+
+  @override
+  String get kgErrMissingFileIdRemove => '缺少歌曲 fileid，无法移除';
+
+  @override
+  String get kgErrMissingHashComment => '缺少歌曲 hash，无法获取评论';
+
+  @override
+  String get kgErrRegisterDevRetry => 'register_dev 失败，暂缓重试';
+
+  @override
+  String kgErrQrKeyMissing({required String body}) {
+    return 'login_qr_key 未返回 key: $body';
+  }
+
+  @override
+  String kgErrSmsSendFailed({required String err}) {
+    return '验证码发送失败：$err';
+  }
+
+  @override
+  String get kgErrLoginBadResponse => '登录响应异常';
+
+  @override
+  String get kgErrWrongPassword => '账号或密码错误';
+
+  @override
+  String get kgErrWrongSmsCode => '验证码错误';
+
+  @override
+  String kgErrRegisterBadResponse({required int bytes}) {
+    return 'KG register_dev 响应异常（$bytes bytes）';
+  }
+
+  @override
+  String kgErrRegisterFailed({required String decoded}) {
+    return 'KG register_dev 失败: $decoded';
+  }
+
+  @override
+  String get kgErrListIncomplete => 'KG 列表数据不完整，请重试';
+
+  @override
+  String kgErrResponseBadShape({required String type}) {
+    return 'KG 响应异常: $type';
+  }
+
+  @override
+  String kgErrNotJson({required String path, required String preview}) {
+    return 'KG $path 响应不是 JSON: $preview';
+  }
+
+  @override
+  String get kgErrAlbumNotFound => 'KG 专辑不存在或不可访问';
+
+  @override
+  String get kgErrCommentBadResponse => 'KG 评论响应异常';
+
+  @override
+  String kgErrCommentApi({required int code, required String msg}) {
+    return 'KG 评论 error_code=$code: $msg';
+  }
+
+  @override
+  String get kgErrQrKeyEmpty => 'KG 二维码 key 缺失';
+
+  @override
+  String get kgErrPlaylistUnavailable => 'KG 歌单不存在或不可访问';
+
+  @override
+  String get kgErrLoginRequiredModule => '需要登录 KG 账号';
+
+  @override
+  String kgErrHttp({required int status}) {
+    return 'KG HTTP $status';
+  }
+
+  @override
+  String kgErrPostHttp({required int status}) {
+    return 'KG POST HTTP $status';
+  }
+
+  @override
+  String kgErrCommentHttp({required int status}) {
+    return 'KG comment HTTP $status';
+  }
+
+  @override
+  String kgErrCommentBadBody({required String body}) {
+    return 'KG comment 响应异常: $body';
+  }
+
+  @override
+  String kgErrRiskEvent({required String eventId}) {
+    return 'KG 要求安全验证（eventid=$eventId）';
+  }
+
+  @override
+  String kgErrGateStatus({
+    required String label,
+    required String codeText,
+    required String detail,
+  }) {
+    return '$label status=0$codeText: $detail';
+  }
+
+  @override
+  String kgErrGateCode({
+    required String label,
+    required int code,
+    required String detail,
+  }) {
+    return '$label error_code=$code: $detail';
+  }
+
+  @override
+  String ntErrSendCommentFailed({required int code}) {
+    return '发送评论失败 code=$code';
+  }
+
+  @override
+  String ntErrOpFailed({required String op, required int code}) {
+    return '$op 失败 code=$code';
+  }
+
+  @override
+  String get ntErrParseFailed => '网易云响应解析失败';
+
+  @override
+  String get ntErrWrongPassword => '账号或密码错误';
+
+  @override
+  String get playbackErrResolveSource => '解析播放源异常';
+
+  @override
+  String get playbackErrNoSource => '无可用播放源';
+
+  @override
+  String get playbackErrLoadFailed => '播放加载失败';
+
+  @override
+  String get playbackErrRepeatOneNoSource => '单曲循环无可用播放源';
+
+  @override
+  String get playbackErrRepeatOneFailed => '单曲循环播放失败';
+
+  @override
+  String get playbackErrEngineStartTimeout => '引擎启动超时（30s），已停止该会话';
+
+  @override
+  String get downloadUnknownSong => '未知名歌曲';
+
+  @override
+  String downloadErrEngineInitCode({required int code}) {
+    return '下载引擎初始化失败（code=$code）';
+  }
+
+  @override
+  String downloadErrEngineInit({required String err}) {
+    return '下载引擎初始化失败：$err';
+  }
+
+  @override
+  String get weatherErrDataEmpty => '天气数据为空';
+
+  @override
+  String weatherErrCityNotFound({required String name}) {
+    return '城市未找到: $name';
+  }
+
+  @override
+  String get weatherErrIpLocateFailed => 'IP 定位失败';
+
+  @override
+  String get weatherErrBadResponse => '响应格式错误';
+
+  @override
+  String get weatherLocalNameSystem => '系统定位';
+
+  @override
+  String get weatherUnknownPlace => '未知';
+
+  @override
+  String get searchIndexBuildFailed => '索引构建失败';
+
+  @override
+  String get searchIndexRebuildFailed => '索引重建失败';
+
+  @override
+  String get searchIndexIncrementalFailed => '索引增量更新失败';
+
+  @override
+  String get searchIndexerModuleMissing => '未找到索引器模块';
+
+  @override
+  String get searchIndexUnavailable => 'EraStore 索引不可用（缺失或元数据不符）';
+
+  @override
+  String get searchIndexerNotLoaded => '索引器模块未加载';
+
+  @override
+  String searchIndexRunExit({required int code}) {
+    return 'era_index_run 退出码 $code';
+  }
+
+  @override
+  String searchQueryRunExit({required int code}) {
+    return 'era_search_run 失败（exit $code）';
+  }
+
+  @override
+  String get scrapeErrRunFailed => 'archoera_scraper_run 失败';
+
+  @override
+  String get fpsNoSamples => 'UI/R 无样本';
+
+  @override
+  String get fpsTierSuffixFull => ' · 满';
+
+  @override
+  String get fpsTierSuffixBalanced => ' · 中';
+
+  @override
+  String get fpsTierSuffixPerformance => ' · 降';
+
+  @override
+  String fpsQueueMs({required String queue, required String tier}) {
+    return '队列 $queue$tier ms（p50/p95）';
+  }
+
+  @override
+  String get commentAnonymousUser => '匿名用户';
+
+  @override
+  String get kwErrEmptyPreview => '(空)';
+
+  @override
+  String libraryErrNoDb({required String path}) {
+    return '曲库尚未建立（缺少 $path）：请先扫描本地音乐';
+  }
+
+  @override
+  String libraryErrBadDb({required String path}) {
+    return '曲库结构缺失（$path）：请重新扫描本地音乐';
+  }
+
+  @override
+  String get libraryErrScanInProgress => '已有扫描在进行中';
+
+  @override
+  String libraryErrScanFailed({required int code}) {
+    return '扫描失败（exit=$code）';
+  }
+
+  @override
+  String get streamingLocalServerDefaultName => '本机 ArchoeraMvsync';
 }
 
 /// The translations for Chinese, as used in China (`zh_CN`).
@@ -13631,6 +14301,676 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
 
   @override
   String get settingsAppearancePresetDeleted => '已删除预设';
+
+  @override
+  String kwErrHttp({required int code}) {
+    return 'KW 请求失败（HTTP $code）';
+  }
+
+  @override
+  String kwNetErr({required String reason}) {
+    return '网络不可用（$reason）';
+  }
+
+  @override
+  String kwErrNotJson({required String preview}) {
+    return '响应不是 JSON：$preview';
+  }
+
+  @override
+  String kwErrBadShape({required String type}) {
+    return '响应结构异常（$type）';
+  }
+
+  @override
+  String get kwErrLegacyNotJson => '旧版响应解析失败';
+
+  @override
+  String kwErrLegacyBadShape({required String type}) {
+    return '旧版响应结构异常（$type）';
+  }
+
+  @override
+  String get kwErrCloudNotJson => '新云响应不是 JSON';
+
+  @override
+  String kwErrCloudBadShape({required String type}) {
+    return '新云响应结构异常（$type）';
+  }
+
+  @override
+  String get kwErrLikedMissingRid => '红心写入缺少有效 rid';
+
+  @override
+  String get kwErrLikedBadPid => '「我喜欢」列表 pid 无效，无法写入';
+
+  @override
+  String kwErrCommentApi({required int code}) {
+    return '评论接口返回 $code';
+  }
+
+  @override
+  String get kwErrQrTokenEmpty => '扫码 token 为空';
+
+  @override
+  String kwErrSmsSendFailed({required String result}) {
+    return '验证码发送失败（$result）';
+  }
+
+  @override
+  String loginFailedWithMsg({required String msg}) {
+    return '登录失败：$msg';
+  }
+
+  @override
+  String get kwErrLikedNotLoggedIn => '未登录 KW，无法同步「我喜欢」';
+
+  @override
+  String get kwErrMissingRid => '缺少 KW 曲目 rid，无法写入';
+
+  @override
+  String get kwErrLoginExpired => '登录状态已失效，请重新登录';
+
+  @override
+  String kwErrFavPlaylistFetch({required String error}) {
+    return '收藏歌单获取失败（$error）';
+  }
+
+  @override
+  String kwErrLikedSyncFailed({required int errcode, required String reason}) {
+    return '「我喜欢」同步失败（errcode=$errcode$reason）';
+  }
+
+  @override
+  String get kwErrNoLikedList => '云端没有「我喜欢」列表，无法写入';
+
+  @override
+  String kwErrLikedWriteFailed({
+    required String action,
+    required int errcode,
+    required String reason,
+  }) {
+    return '「我喜欢」$action失败（errcode=$errcode$reason）';
+  }
+
+  @override
+  String kwErrLikedFetchFailed({required int errcode, required String reason}) {
+    return '「我喜欢」拉取失败（errcode=$errcode$reason）';
+  }
+
+  @override
+  String kwErrLikedPageFetchFailed({required int page, required int errcode}) {
+    return '「我喜欢」第 $page 页拉取失败（errcode=$errcode）';
+  }
+
+  @override
+  String kwArtistSubtitleWithAlbums({
+    required String songs,
+    required String albums,
+  }) {
+    return '$songs / $albums';
+  }
+
+  @override
+  String streamingErrUnsupportedType({required String type}) {
+    return '不支持的服务器类型: $type';
+  }
+
+  @override
+  String get streamingErrLocalServerMissing =>
+      '未检测到本机 ArchoeraMvsync 服务端：请先启动本机内置服务端，或关闭「连接 ArchoeraMvsync 服务端」开关，手动填写主机和端口';
+
+  @override
+  String streamingErrNoTokenAuth({required String type}) {
+    return '$type 不需要 accessToken 鉴权';
+  }
+
+  @override
+  String get streamingErrNotJson => '响应不是合法 JSON';
+
+  @override
+  String get streamingErrMissingSubsonicWrap => '响应缺少 subsonic-response 包装';
+
+  @override
+  String streamingErrTimeout({required int ms}) {
+    return '请求超时 (${ms}ms)';
+  }
+
+  @override
+  String get streamingErrMissingJellyfinAuth => '登录响应缺少 AccessToken/UserId';
+
+  @override
+  String get streamingErrMissingToken => '缺少 accessToken / userId';
+
+  @override
+  String httpErrorWithStatus({required int code}) {
+    return 'HTTP $code';
+  }
+
+  @override
+  String get songloftErrSessionCreateFailed => 'Songloft 会话创建失败（请检查服务器地址）';
+
+  @override
+  String get songloftErrSessionClosed => 'Songloft 会话已关闭';
+
+  @override
+  String songloftErrEnqueueFailed({required int code}) {
+    return 'Songloft 请求入队失败（$code）';
+  }
+
+  @override
+  String get songloftErrTimeout => 'Songloft 请求超时';
+
+  @override
+  String get songloftErrConnectFailed => 'Songloft 连接失败';
+
+  @override
+  String get songloftErrSessionDisconnected => 'Songloft 会话已断开';
+
+  @override
+  String songloftErrBadPlaylistId({required String id}) {
+    return '无效的 Songloft 歌单 id: $id';
+  }
+
+  @override
+  String songloftErrBadSongId({required String id}) {
+    return '无效的 Songloft 歌曲 id: $id';
+  }
+
+  @override
+  String get songloftErrNoStreamUrl => 'Songloft 未返回播放地址';
+
+  @override
+  String get qqErrLoginRequired => '需要登录 QM 账号';
+
+  @override
+  String get qqErrNotLoggedIn => '未登录 QM 账号';
+
+  @override
+  String get qqErrLikedListBadResponse => 'QM：收藏列表响应异常';
+
+  @override
+  String qqErrFavListWithMsg({required String msg}) {
+    return 'QM收藏：$msg';
+  }
+
+  @override
+  String qqErrFavReadFailed({required int code}) {
+    return 'QM收藏：读取失败 code=$code';
+  }
+
+  @override
+  String get qqErrMissingSongMidFav => 'QM：缺少 songmid，无法收藏';
+
+  @override
+  String get qqErrMissingSongIdFav => 'QM：缺少歌曲数字 id（songId），无法收藏';
+
+  @override
+  String get qqErrMissingSongIdUnfav => 'QM：缺少歌曲数字 id（songId），无法取消收藏';
+
+  @override
+  String get qqErrFavOpBadResponse => 'QM：收藏操作响应异常';
+
+  @override
+  String qqErrFavFailedWithMsg({required String msg}) {
+    return 'QM收藏失败：$msg';
+  }
+
+  @override
+  String get qqErrFavFailedUnconfirmed => 'QM收藏失败（实验接口未确认）';
+
+  @override
+  String get qqErrMissingSongMidPlay => 'QM：缺少 songmid，无法解析播放链接';
+
+  @override
+  String get qqErrPlayResolveFailed => 'QM：播放链接解析失败';
+
+  @override
+  String qqErrWithMsg({required String msg}) {
+    return 'QM：$msg';
+  }
+
+  @override
+  String get qqErrNoPlayableUrl => 'QM：未能获取可播放链接';
+
+  @override
+  String get qqErrNoPlayableUrlHint => 'QM：未能获取可播放链接（可能需要登录/VIP 或无版权）';
+
+  @override
+  String get qqErrQrFetchFailed => '获取二维码失败';
+
+  @override
+  String qqErrQrFetchFailedWith({required String msg}) {
+    return '获取二维码失败: $msg';
+  }
+
+  @override
+  String get qqErrQrBadContent => '二维码响应缺少 key/content';
+
+  @override
+  String get qqErrQrCheckFailed => '二维码状态轮询失败';
+
+  @override
+  String get qqErrQrFormat => '二维码内容格式异常';
+
+  @override
+  String qqErrRiskCooling({required int seconds}) {
+    return 'QM已触发风控，冷却中（剩余 ${seconds}s），请稍后再试';
+  }
+
+  @override
+  String qqErrRiskFilter({required int filter}) {
+    return 'QM接口触发额外验证/风控过滤（meta.is_filter=$filter，结果被过滤为空），已停止自动重试';
+  }
+
+  @override
+  String qqErrRiskBlocked({required int outer, required int inner}) {
+    return 'QM接口拦截：请求过于频繁或触发风控（outer=$outer inner=$inner）';
+  }
+
+  @override
+  String qqErrApiCode({required int outer, required int inner}) {
+    return 'QM API 错误: outer=$outer inner=$inner';
+  }
+
+  @override
+  String qqErrRequestFailed({required String err}) {
+    return 'QM请求失败: $err';
+  }
+
+  @override
+  String qqErrSearchRiskFilter({required int filter}) {
+    return 'QM搜索触发额外验证/风控过滤（meta.is_filter=$filter），已停止自动重试';
+  }
+
+  @override
+  String qqErrSearchBlocked({required int outer, required int inner}) {
+    return 'QM搜索被拦截：请求过于频繁或触发风控（outer=$outer inner=$inner）';
+  }
+
+  @override
+  String qqErrSearchFailed({required int outer, required int inner}) {
+    return 'QM搜索失败（outer=$outer inner=$inner）';
+  }
+
+  @override
+  String qqErrSearchNetwork({required String err}) {
+    return 'QM搜索网络请求失败: $err';
+  }
+
+  @override
+  String qqErrResponseNotJson({required int status}) {
+    return 'QM 响应不是合法 JSON（HTTP $status）';
+  }
+
+  @override
+  String qqErrResponseBadShape({required int status}) {
+    return 'QM 响应结构异常（HTTP $status）';
+  }
+
+  @override
+  String qqErrNetworkFailed({required String err}) {
+    return 'QM 网络请求失败: $err';
+  }
+
+  @override
+  String qqErrHttp({required int status}) {
+    return 'QM HTTP $status';
+  }
+
+  @override
+  String get qqErrMissingSongIdParam =>
+      '缺少有效 songId（QQ 红心写接口按 songid 而非 songmid 操作）';
+
+  @override
+  String get qqErrFavWriteUnconfirmed => 'QM收藏写接口未确认（result.updateTime 缺失）';
+
+  @override
+  String get qqErrMatchNotFound => '未找到匹配的歌曲';
+
+  @override
+  String qqErrPlaylistNotFound({required String err}) {
+    return '歌单不存在或获取失败：$err';
+  }
+
+  @override
+  String get qqErrNoPlayUrlVip => '无法获取播放链接，可能需要 VIP 或无版权';
+
+  @override
+  String qqErrQrHttp({required int status}) {
+    return '获取 QQ 登录二维码失败: HTTP $status';
+  }
+
+  @override
+  String get qqErrQrNoQrsig => '未能获取到 QQ 登录 qrsig';
+
+  @override
+  String qqErrQrBadJump({required String jump}) {
+    return '无效的跳转链接: $jump';
+  }
+
+  @override
+  String get qqErrQrNoPSkey => '获取 p_skey 失败';
+
+  @override
+  String get qqErrQrNoAuthCode => '获取 QQ 授权 code 失败';
+
+  @override
+  String get qqErrQrNoCredential => 'QQ登录响应缺少有效凭据';
+
+  @override
+  String get qqErrQrMissingKey => '缺少二维码 key';
+
+  @override
+  String get kgErrRiskVerify20028 => '酷狗要求完成安全验证（20028），请在酷狗官方客户端完成验证后重试。';
+
+  @override
+  String get kgErrRiskVerifyLater => '酷狗要求完成安全验证，请稍后重试。';
+
+  @override
+  String get kgErrRiskVerifyInfoFailed => '获取酷狗安全验证信息失败，请稍后重试或在酷狗官方客户端完成验证。';
+
+  @override
+  String get kgErrRiskVerifyCancelled => '已取消安全验证，操作未完成。';
+
+  @override
+  String get kgErrRiskVerifyCaptcha =>
+      '酷狗要求腾讯人机验证（TCaptcha），请打开酷狗官方客户端完成安全验证后重试。';
+
+  @override
+  String kgErrRiskVerifyType({required String type}) {
+    return '酷狗要求完成安全验证（类型 $type），请在酷狗官方客户端完成后重试。';
+  }
+
+  @override
+  String get kgErrRiskVerifyFailed => '安全验证未通过，请在酷狗官方客户端完成验证后重试。';
+
+  @override
+  String get kgErrRiskVerifyStillBlocked => '安全验证已通过，但操作仍被拦截。请在酷狗官方客户端完成验证后再试。';
+
+  @override
+  String get kgErrDailyRecommendLogin => '每日推荐需要登录KG账号';
+
+  @override
+  String get kgErrArtistIdEmpty => 'KG 歌手 id 为空';
+
+  @override
+  String kgErrArtistNotFound({required String name}) {
+    return 'KG 歌手「$name」不存在或不可访问';
+  }
+
+  @override
+  String kgErrPlaylistNotFound({required String id}) {
+    return 'KG 歌单 $id 不存在或不可访问';
+  }
+
+  @override
+  String get kgErrLoginRequired => '需要登录KG账号';
+
+  @override
+  String get kgErrNoLikedPlaylist => '未找到「我喜欢」歌单';
+
+  @override
+  String get kgErrMissingHashAdd => '缺少歌曲 hash，无法添加';
+
+  @override
+  String get kgErrMissingHashRemove => '缺少歌曲 hash，无法移除';
+
+  @override
+  String get kgErrMissingFileIdRemove => '缺少歌曲 fileid，无法移除';
+
+  @override
+  String get kgErrMissingHashComment => '缺少歌曲 hash，无法获取评论';
+
+  @override
+  String get kgErrRegisterDevRetry => 'register_dev 失败，暂缓重试';
+
+  @override
+  String kgErrQrKeyMissing({required String body}) {
+    return 'login_qr_key 未返回 key: $body';
+  }
+
+  @override
+  String kgErrSmsSendFailed({required String err}) {
+    return '验证码发送失败：$err';
+  }
+
+  @override
+  String get kgErrLoginBadResponse => '登录响应异常';
+
+  @override
+  String get kgErrWrongPassword => '账号或密码错误';
+
+  @override
+  String get kgErrWrongSmsCode => '验证码错误';
+
+  @override
+  String kgErrRegisterBadResponse({required int bytes}) {
+    return 'KG register_dev 响应异常（$bytes bytes）';
+  }
+
+  @override
+  String kgErrRegisterFailed({required String decoded}) {
+    return 'KG register_dev 失败: $decoded';
+  }
+
+  @override
+  String get kgErrListIncomplete => 'KG 列表数据不完整，请重试';
+
+  @override
+  String kgErrResponseBadShape({required String type}) {
+    return 'KG 响应异常: $type';
+  }
+
+  @override
+  String kgErrNotJson({required String path, required String preview}) {
+    return 'KG $path 响应不是 JSON: $preview';
+  }
+
+  @override
+  String get kgErrAlbumNotFound => 'KG 专辑不存在或不可访问';
+
+  @override
+  String get kgErrCommentBadResponse => 'KG 评论响应异常';
+
+  @override
+  String kgErrCommentApi({required int code, required String msg}) {
+    return 'KG 评论 error_code=$code: $msg';
+  }
+
+  @override
+  String get kgErrQrKeyEmpty => 'KG 二维码 key 缺失';
+
+  @override
+  String get kgErrPlaylistUnavailable => 'KG 歌单不存在或不可访问';
+
+  @override
+  String get kgErrLoginRequiredModule => '需要登录 KG 账号';
+
+  @override
+  String kgErrHttp({required int status}) {
+    return 'KG HTTP $status';
+  }
+
+  @override
+  String kgErrPostHttp({required int status}) {
+    return 'KG POST HTTP $status';
+  }
+
+  @override
+  String kgErrCommentHttp({required int status}) {
+    return 'KG comment HTTP $status';
+  }
+
+  @override
+  String kgErrCommentBadBody({required String body}) {
+    return 'KG comment 响应异常: $body';
+  }
+
+  @override
+  String kgErrRiskEvent({required String eventId}) {
+    return 'KG 要求安全验证（eventid=$eventId）';
+  }
+
+  @override
+  String kgErrGateStatus({
+    required String label,
+    required String codeText,
+    required String detail,
+  }) {
+    return '$label status=0$codeText: $detail';
+  }
+
+  @override
+  String kgErrGateCode({
+    required String label,
+    required int code,
+    required String detail,
+  }) {
+    return '$label error_code=$code: $detail';
+  }
+
+  @override
+  String ntErrSendCommentFailed({required int code}) {
+    return '发送评论失败 code=$code';
+  }
+
+  @override
+  String ntErrOpFailed({required String op, required int code}) {
+    return '$op 失败 code=$code';
+  }
+
+  @override
+  String get ntErrParseFailed => '网易云响应解析失败';
+
+  @override
+  String get ntErrWrongPassword => '账号或密码错误';
+
+  @override
+  String get playbackErrResolveSource => '解析播放源异常';
+
+  @override
+  String get playbackErrNoSource => '无可用播放源';
+
+  @override
+  String get playbackErrLoadFailed => '播放加载失败';
+
+  @override
+  String get playbackErrRepeatOneNoSource => '单曲循环无可用播放源';
+
+  @override
+  String get playbackErrRepeatOneFailed => '单曲循环播放失败';
+
+  @override
+  String get playbackErrEngineStartTimeout => '引擎启动超时（30s），已停止该会话';
+
+  @override
+  String get downloadUnknownSong => '未知名歌曲';
+
+  @override
+  String downloadErrEngineInitCode({required int code}) {
+    return '下载引擎初始化失败（code=$code）';
+  }
+
+  @override
+  String downloadErrEngineInit({required String err}) {
+    return '下载引擎初始化失败：$err';
+  }
+
+  @override
+  String get weatherErrDataEmpty => '天气数据为空';
+
+  @override
+  String weatherErrCityNotFound({required String name}) {
+    return '城市未找到: $name';
+  }
+
+  @override
+  String get weatherErrIpLocateFailed => 'IP 定位失败';
+
+  @override
+  String get weatherErrBadResponse => '响应格式错误';
+
+  @override
+  String get weatherLocalNameSystem => '系统定位';
+
+  @override
+  String get weatherUnknownPlace => '未知';
+
+  @override
+  String get searchIndexBuildFailed => '索引构建失败';
+
+  @override
+  String get searchIndexRebuildFailed => '索引重建失败';
+
+  @override
+  String get searchIndexIncrementalFailed => '索引增量更新失败';
+
+  @override
+  String get searchIndexerModuleMissing => '未找到索引器模块';
+
+  @override
+  String get searchIndexUnavailable => 'EraStore 索引不可用（缺失或元数据不符）';
+
+  @override
+  String get searchIndexerNotLoaded => '索引器模块未加载';
+
+  @override
+  String searchIndexRunExit({required int code}) {
+    return 'era_index_run 退出码 $code';
+  }
+
+  @override
+  String searchQueryRunExit({required int code}) {
+    return 'era_search_run 失败（exit $code）';
+  }
+
+  @override
+  String get scrapeErrRunFailed => 'archoera_scraper_run 失败';
+
+  @override
+  String get fpsNoSamples => 'UI/R 无样本';
+
+  @override
+  String get fpsTierSuffixFull => ' · 满';
+
+  @override
+  String get fpsTierSuffixBalanced => ' · 中';
+
+  @override
+  String get fpsTierSuffixPerformance => ' · 降';
+
+  @override
+  String fpsQueueMs({required String queue, required String tier}) {
+    return '队列 $queue$tier ms（p50/p95）';
+  }
+
+  @override
+  String get commentAnonymousUser => '匿名用户';
+
+  @override
+  String get kwErrEmptyPreview => '(空)';
+
+  @override
+  String libraryErrNoDb({required String path}) {
+    return '曲库尚未建立（缺少 $path）：请先扫描本地音乐';
+  }
+
+  @override
+  String libraryErrBadDb({required String path}) {
+    return '曲库结构缺失（$path）：请重新扫描本地音乐';
+  }
+
+  @override
+  String get libraryErrScanInProgress => '已有扫描在进行中';
+
+  @override
+  String libraryErrScanFailed({required int code}) {
+    return '扫描失败（exit=$code）';
+  }
+
+  @override
+  String get streamingLocalServerDefaultName => '本机 ArchoeraMvsync';
 }
 
 /// The translations for Chinese, as used in Taiwan (`zh_TW`).
@@ -20439,4 +21779,674 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get settingsAppearancePresetDeleted => '已删除预设';
+
+  @override
+  String kwErrHttp({required int code}) {
+    return 'KW 請求失敗（HTTP $code）';
+  }
+
+  @override
+  String kwNetErr({required String reason}) {
+    return '網路不可用（$reason）';
+  }
+
+  @override
+  String kwErrNotJson({required String preview}) {
+    return '回應不是 JSON：$preview';
+  }
+
+  @override
+  String kwErrBadShape({required String type}) {
+    return '回應結構異常（$type）';
+  }
+
+  @override
+  String get kwErrLegacyNotJson => '舊版回應解析失敗';
+
+  @override
+  String kwErrLegacyBadShape({required String type}) {
+    return '舊版回應結構異常（$type）';
+  }
+
+  @override
+  String get kwErrCloudNotJson => '新雲回應不是 JSON';
+
+  @override
+  String kwErrCloudBadShape({required String type}) {
+    return '新雲回應結構異常（$type）';
+  }
+
+  @override
+  String get kwErrLikedMissingRid => '紅心寫入缺少有效 rid';
+
+  @override
+  String get kwErrLikedBadPid => '「我喜歡」清單 pid 無效，無法寫入';
+
+  @override
+  String kwErrCommentApi({required int code}) {
+    return '留言介面回傳 $code';
+  }
+
+  @override
+  String get kwErrQrTokenEmpty => '掃碼 token 為空';
+
+  @override
+  String kwErrSmsSendFailed({required String result}) {
+    return '驗證碼發送失敗（$result）';
+  }
+
+  @override
+  String loginFailedWithMsg({required String msg}) {
+    return '登入失敗：$msg';
+  }
+
+  @override
+  String get kwErrLikedNotLoggedIn => '未登入 KW，無法同步「我喜歡」';
+
+  @override
+  String get kwErrMissingRid => '缺少 KW 曲目 rid，無法寫入';
+
+  @override
+  String get kwErrLoginExpired => '登入狀態已失效，請重新登入';
+
+  @override
+  String kwErrFavPlaylistFetch({required String error}) {
+    return '收藏歌單取得失敗（$error）';
+  }
+
+  @override
+  String kwErrLikedSyncFailed({required int errcode, required String reason}) {
+    return '「我喜歡」同步失敗（errcode=$errcode$reason）';
+  }
+
+  @override
+  String get kwErrNoLikedList => '雲端沒有「我喜歡」清單，無法寫入';
+
+  @override
+  String kwErrLikedWriteFailed({
+    required String action,
+    required int errcode,
+    required String reason,
+  }) {
+    return '「我喜歡」$action失敗（errcode=$errcode$reason）';
+  }
+
+  @override
+  String kwErrLikedFetchFailed({required int errcode, required String reason}) {
+    return '「我喜歡」取得失敗（errcode=$errcode$reason）';
+  }
+
+  @override
+  String kwErrLikedPageFetchFailed({required int page, required int errcode}) {
+    return '「我喜歡」第 $page 頁取得失敗（errcode=$errcode）';
+  }
+
+  @override
+  String kwArtistSubtitleWithAlbums({
+    required String songs,
+    required String albums,
+  }) {
+    return '$songs / $albums';
+  }
+
+  @override
+  String streamingErrUnsupportedType({required String type}) {
+    return '不支援的伺服器類型: $type';
+  }
+
+  @override
+  String get streamingErrLocalServerMissing =>
+      '未偵測到本機 ArchoeraMvsync 服務端：請先啟動本機內建服務端，或關閉「連接 ArchoeraMvsync 服務端」開關，手動填寫主機和連接埠';
+
+  @override
+  String streamingErrNoTokenAuth({required String type}) {
+    return '$type 不需要 accessToken 驗證';
+  }
+
+  @override
+  String get streamingErrNotJson => '回應不是合法 JSON';
+
+  @override
+  String get streamingErrMissingSubsonicWrap => '回應缺少 subsonic-response 包裝';
+
+  @override
+  String streamingErrTimeout({required int ms}) {
+    return '請求逾時 (${ms}ms)';
+  }
+
+  @override
+  String get streamingErrMissingJellyfinAuth => '登入回應缺少 AccessToken/UserId';
+
+  @override
+  String get streamingErrMissingToken => '缺少 accessToken / userId';
+
+  @override
+  String httpErrorWithStatus({required int code}) {
+    return 'HTTP $code';
+  }
+
+  @override
+  String get songloftErrSessionCreateFailed => 'Songloft 工作階段建立失敗（請檢查伺服器位址）';
+
+  @override
+  String get songloftErrSessionClosed => 'Songloft 工作階段已關閉';
+
+  @override
+  String songloftErrEnqueueFailed({required int code}) {
+    return 'Songloft 請求入佇列失敗（$code）';
+  }
+
+  @override
+  String get songloftErrTimeout => 'Songloft 請求逾時';
+
+  @override
+  String get songloftErrConnectFailed => 'Songloft 連線失敗';
+
+  @override
+  String get songloftErrSessionDisconnected => 'Songloft 工作階段已中斷';
+
+  @override
+  String songloftErrBadPlaylistId({required String id}) {
+    return '無效的 Songloft 歌單 id: $id';
+  }
+
+  @override
+  String songloftErrBadSongId({required String id}) {
+    return '無效的 Songloft 歌曲 id: $id';
+  }
+
+  @override
+  String get songloftErrNoStreamUrl => 'Songloft 未回傳播放位址';
+
+  @override
+  String get qqErrLoginRequired => '需要登入 QM 帳號';
+
+  @override
+  String get qqErrNotLoggedIn => '未登入 QM 帳號';
+
+  @override
+  String get qqErrLikedListBadResponse => 'QM：收藏列表回應異常';
+
+  @override
+  String qqErrFavListWithMsg({required String msg}) {
+    return 'QM收藏：$msg';
+  }
+
+  @override
+  String qqErrFavReadFailed({required int code}) {
+    return 'QM收藏：讀取失敗 code=$code';
+  }
+
+  @override
+  String get qqErrMissingSongMidFav => 'QM：缺少 songmid，無法收藏';
+
+  @override
+  String get qqErrMissingSongIdFav => 'QM：缺少歌曲數字 id（songId），無法收藏';
+
+  @override
+  String get qqErrMissingSongIdUnfav => 'QM：缺少歌曲數字 id（songId），無法取消收藏';
+
+  @override
+  String get qqErrFavOpBadResponse => 'QM：收藏操作回應異常';
+
+  @override
+  String qqErrFavFailedWithMsg({required String msg}) {
+    return 'QM收藏失敗：$msg';
+  }
+
+  @override
+  String get qqErrFavFailedUnconfirmed => 'QM收藏失敗（實驗介面未確認）';
+
+  @override
+  String get qqErrMissingSongMidPlay => 'QM：缺少 songmid，無法解析播放連結';
+
+  @override
+  String get qqErrPlayResolveFailed => 'QM：播放連結解析失敗';
+
+  @override
+  String qqErrWithMsg({required String msg}) {
+    return 'QM：$msg';
+  }
+
+  @override
+  String get qqErrNoPlayableUrl => 'QM：未能取得可播放連結';
+
+  @override
+  String get qqErrNoPlayableUrlHint => 'QM：未能取得可播放連結（可能需要登入/VIP 或無版權）';
+
+  @override
+  String get qqErrQrFetchFailed => '取得 QR 碼失敗';
+
+  @override
+  String qqErrQrFetchFailedWith({required String msg}) {
+    return '取得 QR 碼失敗: $msg';
+  }
+
+  @override
+  String get qqErrQrBadContent => 'QR 碼回應缺少 key/content';
+
+  @override
+  String get qqErrQrCheckFailed => 'QR 碼狀態輪詢失敗';
+
+  @override
+  String get qqErrQrFormat => 'QR 碼內容格式異常';
+
+  @override
+  String qqErrRiskCooling({required int seconds}) {
+    return 'QM已觸發風控，冷卻中（剩餘 ${seconds}s），請稍後再試';
+  }
+
+  @override
+  String qqErrRiskFilter({required int filter}) {
+    return 'QM介面觸發額外驗證/風控過濾（meta.is_filter=$filter，結果被過濾為空），已停止自動重試';
+  }
+
+  @override
+  String qqErrRiskBlocked({required int outer, required int inner}) {
+    return 'QM介面攔截：請求過於頻繁或觸發風控（outer=$outer inner=$inner）';
+  }
+
+  @override
+  String qqErrApiCode({required int outer, required int inner}) {
+    return 'QM API 錯誤: outer=$outer inner=$inner';
+  }
+
+  @override
+  String qqErrRequestFailed({required String err}) {
+    return 'QM請求失敗: $err';
+  }
+
+  @override
+  String qqErrSearchRiskFilter({required int filter}) {
+    return 'QM搜尋觸發額外驗證/風控過濾（meta.is_filter=$filter），已停止自動重試';
+  }
+
+  @override
+  String qqErrSearchBlocked({required int outer, required int inner}) {
+    return 'QM搜尋被攔截：請求過於頻繁或觸發風控（outer=$outer inner=$inner）';
+  }
+
+  @override
+  String qqErrSearchFailed({required int outer, required int inner}) {
+    return 'QM搜尋失敗（outer=$outer inner=$inner）';
+  }
+
+  @override
+  String qqErrSearchNetwork({required String err}) {
+    return 'QM搜尋網路請求失敗: $err';
+  }
+
+  @override
+  String qqErrResponseNotJson({required int status}) {
+    return 'QM 回應不是合法 JSON（HTTP $status）';
+  }
+
+  @override
+  String qqErrResponseBadShape({required int status}) {
+    return 'QM 回應結構異常（HTTP $status）';
+  }
+
+  @override
+  String qqErrNetworkFailed({required String err}) {
+    return 'QM 網路請求失敗: $err';
+  }
+
+  @override
+  String qqErrHttp({required int status}) {
+    return 'QM HTTP $status';
+  }
+
+  @override
+  String get qqErrMissingSongIdParam =>
+      '缺少有效 songId（QQ 紅心寫介面按 songid 而非 songmid 操作）';
+
+  @override
+  String get qqErrFavWriteUnconfirmed => 'QM收藏寫介面未確認（result.updateTime 缺失）';
+
+  @override
+  String get qqErrMatchNotFound => '找不到符合的歌曲';
+
+  @override
+  String qqErrPlaylistNotFound({required String err}) {
+    return '歌單不存在或取得失敗：$err';
+  }
+
+  @override
+  String get qqErrNoPlayUrlVip => '無法取得播放連結，可能需要 VIP 或無版權';
+
+  @override
+  String qqErrQrHttp({required int status}) {
+    return '取得 QQ 登入 QR 碼失敗: HTTP $status';
+  }
+
+  @override
+  String get qqErrQrNoQrsig => '未能取得 QQ 登入 qrsig';
+
+  @override
+  String qqErrQrBadJump({required String jump}) {
+    return '無效的跳轉連結: $jump';
+  }
+
+  @override
+  String get qqErrQrNoPSkey => '取得 p_skey 失敗';
+
+  @override
+  String get qqErrQrNoAuthCode => '取得 QQ 授權 code 失敗';
+
+  @override
+  String get qqErrQrNoCredential => 'QQ登入回應缺少有效憑證';
+
+  @override
+  String get qqErrQrMissingKey => '缺少 QR 碼 key';
+
+  @override
+  String get kgErrRiskVerify20028 => '酷狗要求完成安全驗證（20028），請在酷狗官方用戶端完成驗證後重試。';
+
+  @override
+  String get kgErrRiskVerifyLater => '酷狗要求完成安全驗證，請稍後重試。';
+
+  @override
+  String get kgErrRiskVerifyInfoFailed => '取得酷狗安全驗證資訊失敗，請稍後重試或在酷狗官方用戶端完成驗證。';
+
+  @override
+  String get kgErrRiskVerifyCancelled => '已取消安全驗證，操作未完成。';
+
+  @override
+  String get kgErrRiskVerifyCaptcha =>
+      '酷狗要求騰訊人機驗證（TCaptcha），請開啟酷狗官方用戶端完成安全驗證後重試。';
+
+  @override
+  String kgErrRiskVerifyType({required String type}) {
+    return '酷狗要求完成安全驗證（類型 $type），請在酷狗官方用戶端完成後重試。';
+  }
+
+  @override
+  String get kgErrRiskVerifyFailed => '安全驗證未通過，請在酷狗官方用戶端完成驗證後重試。';
+
+  @override
+  String get kgErrRiskVerifyStillBlocked => '安全驗證已通過，但操作仍被攔截。請在酷狗官方用戶端完成驗證後再試。';
+
+  @override
+  String get kgErrDailyRecommendLogin => '每日推薦需要登入KG帳號';
+
+  @override
+  String get kgErrArtistIdEmpty => 'KG 歌手 id 為空';
+
+  @override
+  String kgErrArtistNotFound({required String name}) {
+    return 'KG 歌手「$name」不存在或無法存取';
+  }
+
+  @override
+  String kgErrPlaylistNotFound({required String id}) {
+    return 'KG 歌單 $id 不存在或無法存取';
+  }
+
+  @override
+  String get kgErrLoginRequired => '需要登入KG帳號';
+
+  @override
+  String get kgErrNoLikedPlaylist => '找不到「我喜歡」歌單';
+
+  @override
+  String get kgErrMissingHashAdd => '缺少歌曲 hash，無法新增';
+
+  @override
+  String get kgErrMissingHashRemove => '缺少歌曲 hash，無法移除';
+
+  @override
+  String get kgErrMissingFileIdRemove => '缺少歌曲 fileid，無法移除';
+
+  @override
+  String get kgErrMissingHashComment => '缺少歌曲 hash，無法取得評論';
+
+  @override
+  String get kgErrRegisterDevRetry => 'register_dev 失敗，暫緩重試';
+
+  @override
+  String kgErrQrKeyMissing({required String body}) {
+    return 'login_qr_key 未回傳 key: $body';
+  }
+
+  @override
+  String kgErrSmsSendFailed({required String err}) {
+    return '驗證碼傳送失敗：$err';
+  }
+
+  @override
+  String get kgErrLoginBadResponse => '登入回應異常';
+
+  @override
+  String get kgErrWrongPassword => '帳號或密碼錯誤';
+
+  @override
+  String get kgErrWrongSmsCode => '驗證碼錯誤';
+
+  @override
+  String kgErrRegisterBadResponse({required int bytes}) {
+    return 'KG register_dev 回應異常（$bytes bytes）';
+  }
+
+  @override
+  String kgErrRegisterFailed({required String decoded}) {
+    return 'KG register_dev 失敗: $decoded';
+  }
+
+  @override
+  String get kgErrListIncomplete => 'KG 列表資料不完整，請重試';
+
+  @override
+  String kgErrResponseBadShape({required String type}) {
+    return 'KG 回應異常: $type';
+  }
+
+  @override
+  String kgErrNotJson({required String path, required String preview}) {
+    return 'KG $path 回應不是 JSON: $preview';
+  }
+
+  @override
+  String get kgErrAlbumNotFound => 'KG 專輯不存在或無法存取';
+
+  @override
+  String get kgErrCommentBadResponse => 'KG 評論回應異常';
+
+  @override
+  String kgErrCommentApi({required int code, required String msg}) {
+    return 'KG 評論 error_code=$code: $msg';
+  }
+
+  @override
+  String get kgErrQrKeyEmpty => 'KG QR 碼 key 缺失';
+
+  @override
+  String get kgErrPlaylistUnavailable => 'KG 歌單不存在或無法存取';
+
+  @override
+  String get kgErrLoginRequiredModule => '需要登入 KG 帳號';
+
+  @override
+  String kgErrHttp({required int status}) {
+    return 'KG HTTP $status';
+  }
+
+  @override
+  String kgErrPostHttp({required int status}) {
+    return 'KG POST HTTP $status';
+  }
+
+  @override
+  String kgErrCommentHttp({required int status}) {
+    return 'KG comment HTTP $status';
+  }
+
+  @override
+  String kgErrCommentBadBody({required String body}) {
+    return 'KG comment 回應異常: $body';
+  }
+
+  @override
+  String kgErrRiskEvent({required String eventId}) {
+    return 'KG 要求安全驗證（eventid=$eventId）';
+  }
+
+  @override
+  String kgErrGateStatus({
+    required String label,
+    required String codeText,
+    required String detail,
+  }) {
+    return '$label status=0$codeText: $detail';
+  }
+
+  @override
+  String kgErrGateCode({
+    required String label,
+    required int code,
+    required String detail,
+  }) {
+    return '$label error_code=$code: $detail';
+  }
+
+  @override
+  String ntErrSendCommentFailed({required int code}) {
+    return '傳送評論失敗 code=$code';
+  }
+
+  @override
+  String ntErrOpFailed({required String op, required int code}) {
+    return '$op 失敗 code=$code';
+  }
+
+  @override
+  String get ntErrParseFailed => '網易雲回應解析失敗';
+
+  @override
+  String get ntErrWrongPassword => '帳號或密碼錯誤';
+
+  @override
+  String get playbackErrResolveSource => '解析播放來源異常';
+
+  @override
+  String get playbackErrNoSource => '無可用播放來源';
+
+  @override
+  String get playbackErrLoadFailed => '播放載入失敗';
+
+  @override
+  String get playbackErrRepeatOneNoSource => '單曲循環無可用播放來源';
+
+  @override
+  String get playbackErrRepeatOneFailed => '單曲循環播放失敗';
+
+  @override
+  String get playbackErrEngineStartTimeout => '引擎啟動逾時（30s），已停止該工作階段';
+
+  @override
+  String get downloadUnknownSong => '未知名歌曲';
+
+  @override
+  String downloadErrEngineInitCode({required int code}) {
+    return '下載引擎初始化失敗（code=$code）';
+  }
+
+  @override
+  String downloadErrEngineInit({required String err}) {
+    return '下載引擎初始化失敗：$err';
+  }
+
+  @override
+  String get weatherErrDataEmpty => '天氣資料為空';
+
+  @override
+  String weatherErrCityNotFound({required String name}) {
+    return '找不到城市: $name';
+  }
+
+  @override
+  String get weatherErrIpLocateFailed => 'IP 定位失敗';
+
+  @override
+  String get weatherErrBadResponse => '回應格式錯誤';
+
+  @override
+  String get weatherLocalNameSystem => '系統定位';
+
+  @override
+  String get weatherUnknownPlace => '未知';
+
+  @override
+  String get searchIndexBuildFailed => '索引建置失敗';
+
+  @override
+  String get searchIndexRebuildFailed => '索引重建失敗';
+
+  @override
+  String get searchIndexIncrementalFailed => '索引增量更新失敗';
+
+  @override
+  String get searchIndexerModuleMissing => '找不到索引器模組';
+
+  @override
+  String get searchIndexUnavailable => 'EraStore 索引不可用（缺失或中繼資料不符）';
+
+  @override
+  String get searchIndexerNotLoaded => '索引器模組未載入';
+
+  @override
+  String searchIndexRunExit({required int code}) {
+    return 'era_index_run 結束碼 $code';
+  }
+
+  @override
+  String searchQueryRunExit({required int code}) {
+    return 'era_search_run 失敗（exit $code）';
+  }
+
+  @override
+  String get scrapeErrRunFailed => 'archoera_scraper_run 失敗';
+
+  @override
+  String get fpsNoSamples => 'UI/R 無樣本';
+
+  @override
+  String get fpsTierSuffixFull => ' · 滿';
+
+  @override
+  String get fpsTierSuffixBalanced => ' · 中';
+
+  @override
+  String get fpsTierSuffixPerformance => ' · 降';
+
+  @override
+  String fpsQueueMs({required String queue, required String tier}) {
+    return '佇列 $queue$tier ms（p50/p95）';
+  }
+
+  @override
+  String get commentAnonymousUser => '匿名使用者';
+
+  @override
+  String get kwErrEmptyPreview => '(空)';
+
+  @override
+  String libraryErrNoDb({required String path}) {
+    return '曲庫尚未建立（缺少 $path）：請先掃描本機音樂';
+  }
+
+  @override
+  String libraryErrBadDb({required String path}) {
+    return '曲庫結構缺失（$path）：請重新掃描本機音樂';
+  }
+
+  @override
+  String get libraryErrScanInProgress => '已有掃描進行中';
+
+  @override
+  String libraryErrScanFailed({required int code}) {
+    return '掃描失敗（exit=$code）';
+  }
+
+  @override
+  String get streamingLocalServerDefaultName => '本機 ArchoeraMvsync';
 }

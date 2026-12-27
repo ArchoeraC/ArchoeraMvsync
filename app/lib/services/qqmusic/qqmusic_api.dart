@@ -19,6 +19,7 @@ import 'package:flutter/foundation.dart';
 import '../../apis/qqmusic/api.dart';
 import '../../apis/qqmusic/core/config.dart';
 import '../../apis/qqmusic/core/request.dart';
+import '../../l10n/l10n.dart' show currentL10n;
 import '../netease/comment.dart';
 import '../netease/netease_api.dart' show CoverItem, SearchResult;
 import '../netease/track.dart';
@@ -34,12 +35,21 @@ part 'api/qqmusic_api_detail.dart';
 /// [kind]/[code] 仅在请求层归一后携带（kind=risk 表示风控/限流拦截，code 为
 /// outer/inner 业务码），供界面决定本地化文案与重试策略。
 class QqApiException implements Exception {
-  QqApiException(this.message, {this.kind, this.outerCode, this.innerCode});
+  QqApiException(
+    this.message, {
+    this.kind,
+    this.outerCode,
+    this.innerCode,
+    this.loginRequired = false,
+  });
 
   final String message;
   final QmErrorKind? kind;
   final int? outerCode;
   final int? innerCode;
+
+  /// 是否「需要登录」类错误（文案随语言变化，调用方不应匹配 message 文本）。
+  final bool loginRequired;
 
   /// 展示用错误码（优先内码，其次外码）。
   int? get code => innerCode ?? outerCode;

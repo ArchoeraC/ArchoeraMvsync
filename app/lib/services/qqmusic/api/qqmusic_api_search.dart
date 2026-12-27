@@ -86,7 +86,14 @@ mixin _QqSearchMixin on _QqMusicApiBase {
                 title: a['name']?.toString() ?? '',
                 cover: a['cover']?.toString(),
                 subtitle: a['songCount'] != null && a['albumCount'] != null
-                    ? '${a['songCount']} 首 / ${a['albumCount']} 专辑'
+                    ? currentL10n().kwArtistSubtitleWithAlbums(
+                        songs: currentL10n().commonTrackCount(
+                          count: (a['songCount'] as num?)?.toInt() ?? 0,
+                        ),
+                        albums: currentL10n().streamingArtistAlbums(
+                          count: (a['albumCount'] as num?)?.toInt() ?? 0,
+                        ),
+                      )
                     : '',
                 trackCount: (a['songCount'] as num?)?.toInt() ?? 0,
                 source: 'qqmusic',

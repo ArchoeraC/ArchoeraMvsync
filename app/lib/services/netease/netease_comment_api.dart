@@ -26,7 +26,10 @@ mixin NeteaseCommentApi on NeteaseApiBase, NeteaseSearchApi {
     final body = await _call('comment_add', {'id': id, 'content': content});
     final code = body?['code'];
     if (code is num && code != 200) {
-      throw NeteaseApiError('发送评论失败 code=$code', body);
+      throw NeteaseApiError(
+        currentL10n().ntErrSendCommentFailed(code: code.toInt()),
+        body,
+      );
     }
   }
 

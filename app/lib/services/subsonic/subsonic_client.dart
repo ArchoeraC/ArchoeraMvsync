@@ -18,6 +18,7 @@ import 'dart:math';
 
 import 'package:crypto/crypto.dart';
 
+import '../../l10n/l10n.dart' show currentL10n;
 import '../netease/track.dart';
 import '../streaming/streaming_errors.dart';
 import '../streaming/streaming_quality.dart';
@@ -136,11 +137,12 @@ class SubsonicClient {
     final req = await _client.getUrl(Uri.parse(url)).timeout(_requestTimeout);
     final res = await req.close().timeout(_requestTimeout);
     final status = res.statusCode;
+    final l10n = currentL10n();
     if (status == 401 || status == 403) {
-      throw StreamingAuthError('HTTP $status');
+      throw StreamingAuthError(l10n.httpErrorWithStatus(code: status));
     }
     if (status < 200 || status >= 300) {
-      throw StreamingHttpError(status, 'HTTP $status');
+      throw StreamingHttpError(status, l10n.httpErrorWithStatus(code: status));
     }
     final text = await res
         .transform(utf8.decoder)
@@ -150,10 +152,12 @@ class SubsonicClient {
     try {
       json = jsonDecode(text) as Map<String, dynamic>;
     } catch (_) {
-      throw StreamingProtocolError('响应不是合法 JSON');
+      throw StreamingProtocolError(l10n.streamingErrNotJson);
     }
     final wrap = json['subsonic-response'];
-    if (wrap is! Map) throw StreamingProtocolError('响应缺少 subsonic-response 包装');
+    if (wrap is! Map) {
+      throw StreamingProtocolError(l10n.streamingErrMissingSubsonicWrap);
+    }
     final wrapMap = wrap.cast<String, dynamic>();
     if (wrapMap['status'] != 'ok') {
       final err = wrapMap['error'];

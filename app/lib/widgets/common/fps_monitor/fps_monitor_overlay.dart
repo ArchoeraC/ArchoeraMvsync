@@ -18,21 +18,22 @@ extension _FpsOverlayView on _FpsOverlayState {
   /// 队列贵 → 帧调度/线程切换延迟。统计窗口含本浮层自身每秒一次的 setState 帧，
   /// 对分位数是可忽略的稀释项。
   String _detailLine() {
+    final l10n = context.l10n;
     final ui = _stats.statsFor(FrameDurationFamily.build);
     final raster = _stats.statsFor(FrameDurationFamily.raster);
     final queue = _stats.statsFor(FrameDurationFamily.rasterQueue);
-    if (ui == null || raster == null) return 'UI/R 无样本';
+    if (ui == null || raster == null) return l10n.fpsNoSamples;
     String ms(int? us) => ((us ?? 0) / 1000).toStringAsFixed(1);
     final tier = widget.tier;
     final tierLabel = switch (tier) {
       null => '',
-      RenderQualityTier.full => ' · 满',
-      RenderQualityTier.balanced => ' · 中',
-      RenderQualityTier.performance => ' · 降',
+      RenderQualityTier.full => l10n.fpsTierSuffixFull,
+      RenderQualityTier.balanced => l10n.fpsTierSuffixBalanced,
+      RenderQualityTier.performance => l10n.fpsTierSuffixPerformance,
     };
     return 'UI ${ms(ui.p50Us)}/${ms(ui.p95Us)} · '
         'R ${ms(raster.p50Us)}/${ms(raster.p95Us)} · '
-        '队列 ${ms(queue?.p95Us)}$tierLabel ms（p50/p95）';
+        '${l10n.fpsQueueMs(queue: ms(queue?.p95Us), tier: tierLabel)}';
   }
 
   Widget _buildFpsOverlay(BuildContext context) {

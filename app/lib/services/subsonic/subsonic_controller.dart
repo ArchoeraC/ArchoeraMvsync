@@ -16,6 +16,7 @@ import 'dart:ffi';
 
 import 'package:ffi/ffi.dart';
 
+import '../../l10n/l10n.dart' show currentL10n;
 import 'subsonic_bindings.dart';
 
 /// 服务端配置（映射 Go 侧 config.Config JSON）。
@@ -192,14 +193,16 @@ class SubsonicController {
             dbPath: json['dbPath']?.toString() ?? '',
           );
         case 'error':
-          return SubsonicServerError(json['message']?.toString() ?? 'unknown');
+          return SubsonicServerError(
+            json['message']?.toString() ?? currentL10n().commonUnknownError,
+          );
         case 'scan-request':
           return SubsonicScanRequest(json['fullScan'] as bool? ?? false);
         default:
-          return SubsonicServerError('未知事件: $text');
+          return SubsonicServerError('${currentL10n().commonUnknownError}: $text');
       }
     } catch (_) {
-      return SubsonicServerError('事件解析失败: $text');
+      return SubsonicServerError('${currentL10n().commonUnknownError}: $text');
     }
   }
 }

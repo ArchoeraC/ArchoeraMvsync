@@ -5,6 +5,7 @@
 /// 流媒体共享类型（对齐 shared/types/streaming.ts）。
 library;
 
+import '../../l10n/l10n.dart' show currentL10n;
 import 'streaming_errors.dart';
 import 'streaming_session.dart';
 
@@ -155,11 +156,11 @@ class StreamingServerConfig {
     required String host,
     required String username,
     required String password,
-    String name = '本机 ArchoeraMvsync',
+    String name = '',
   }) {
     return StreamingServerConfig(
       id: id,
-      name: name,
+      name: name.isEmpty ? currentL10n().streamingLocalServerDefaultName : name,
       type: StreamingServerType.subsonic,
       host: host,
       isArchoeraServer: true,

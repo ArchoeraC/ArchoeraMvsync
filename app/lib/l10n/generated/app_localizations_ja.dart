@@ -6932,4 +6932,686 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get settingsAppearancePresetDeleted => 'Preset deleted';
+
+  @override
+  String kwErrHttp({required int code}) {
+    return 'KW リクエスト失敗（HTTP $code）';
+  }
+
+  @override
+  String kwNetErr({required String reason}) {
+    return 'ネットワークを利用できません（$reason）';
+  }
+
+  @override
+  String kwErrNotJson({required String preview}) {
+    return 'レスポンスが JSON ではありません：$preview';
+  }
+
+  @override
+  String kwErrBadShape({required String type}) {
+    return 'レスポンスの構造が不正です（$type）';
+  }
+
+  @override
+  String get kwErrLegacyNotJson => '旧形式レスポンスの解析に失敗しました';
+
+  @override
+  String kwErrLegacyBadShape({required String type}) {
+    return '旧形式レスポンスの構造が不正です（$type）';
+  }
+
+  @override
+  String get kwErrCloudNotJson => '新クラウドのレスポンスが JSON ではありません';
+
+  @override
+  String kwErrCloudBadShape({required String type}) {
+    return '新クラウドのレスポンス構造が不正です（$type）';
+  }
+
+  @override
+  String get kwErrLikedMissingRid => 'お気に入り書き込みに有効な rid がありません';
+
+  @override
+  String get kwErrLikedBadPid => '「いいね」リストの pid が無効なため書き込めません';
+
+  @override
+  String kwErrCommentApi({required int code}) {
+    return 'コメント API が $code を返しました';
+  }
+
+  @override
+  String get kwErrQrTokenEmpty => 'QR トークンが空です';
+
+  @override
+  String kwErrSmsSendFailed({required String result}) {
+    return '認証コードの送信に失敗しました（$result）';
+  }
+
+  @override
+  String loginFailedWithMsg({required String msg}) {
+    return 'ログインに失敗しました：$msg';
+  }
+
+  @override
+  String get kwErrLikedNotLoggedIn => 'KW にログインしていないため「いいね」を同期できません';
+
+  @override
+  String get kwErrMissingRid => 'KW 曲目の rid がないため書き込めません';
+
+  @override
+  String get kwErrLoginExpired => 'ログイン状態が無効になりました。再度ログインしてください';
+
+  @override
+  String kwErrFavPlaylistFetch({required String error}) {
+    return 'お気に入りプレイリストの取得に失敗しました（$error）';
+  }
+
+  @override
+  String kwErrLikedSyncFailed({required int errcode, required String reason}) {
+    return '「いいね」の同期に失敗しました（errcode=$errcode$reason）';
+  }
+
+  @override
+  String get kwErrNoLikedList => 'クラウドに「いいね」リストがないため書き込めません';
+
+  @override
+  String kwErrLikedWriteFailed({
+    required String action,
+    required int errcode,
+    required String reason,
+  }) {
+    return '「いいね」の$actionに失敗しました（errcode=$errcode$reason）';
+  }
+
+  @override
+  String kwErrLikedFetchFailed({required int errcode, required String reason}) {
+    return '「いいね」の取得に失敗しました（errcode=$errcode$reason）';
+  }
+
+  @override
+  String kwErrLikedPageFetchFailed({required int page, required int errcode}) {
+    return '「いいね」の $page ページ目の取得に失敗しました（errcode=$errcode）';
+  }
+
+  @override
+  String kwArtistSubtitleWithAlbums({
+    required String songs,
+    required String albums,
+  }) {
+    return '$songs / $albums';
+  }
+
+  @override
+  String streamingErrUnsupportedType({required String type}) {
+    return '未対応のサーバー種類: $type';
+  }
+
+  @override
+  String get streamingErrLocalServerMissing =>
+      'ローカルの ArchoeraMvsync サーバーが検出されません：先に内蔵ローカルサーバーを起動するか、「ArchoeraMvsync サーバーに接続」をオフにしてホストとポートを手動で入力してください';
+
+  @override
+  String streamingErrNoTokenAuth({required String type}) {
+    return '$type は accessToken 認証を必要としません';
+  }
+
+  @override
+  String get streamingErrNotJson => 'レスポンスが有効な JSON ではありません';
+
+  @override
+  String get streamingErrMissingSubsonicWrap =>
+      'レスポンスに subsonic-response ラッパーがありません';
+
+  @override
+  String streamingErrTimeout({required int ms}) {
+    return 'リクエストがタイムアウトしました (${ms}ms)';
+  }
+
+  @override
+  String get streamingErrMissingJellyfinAuth =>
+      'ログインレスポンスに AccessToken/UserId がありません';
+
+  @override
+  String get streamingErrMissingToken => 'accessToken / userId がありません';
+
+  @override
+  String httpErrorWithStatus({required int code}) {
+    return 'HTTP $code';
+  }
+
+  @override
+  String get songloftErrSessionCreateFailed =>
+      'Songloft セッションの作成に失敗しました（サーバーアドレスを確認してください）';
+
+  @override
+  String get songloftErrSessionClosed => 'Songloft セッションは閉じられました';
+
+  @override
+  String songloftErrEnqueueFailed({required int code}) {
+    return 'Songloft リクエストのキュー登録に失敗しました（$code）';
+  }
+
+  @override
+  String get songloftErrTimeout => 'Songloft リクエストがタイムアウトしました';
+
+  @override
+  String get songloftErrConnectFailed => 'Songloft への接続に失敗しました';
+
+  @override
+  String get songloftErrSessionDisconnected => 'Songloft セッションが切断されました';
+
+  @override
+  String songloftErrBadPlaylistId({required String id}) {
+    return '無効な Songloft プレイリスト id: $id';
+  }
+
+  @override
+  String songloftErrBadSongId({required String id}) {
+    return '無効な Songloft 曲 id: $id';
+  }
+
+  @override
+  String get songloftErrNoStreamUrl => 'Songloft が再生 URL を返しませんでした';
+
+  @override
+  String get qqErrLoginRequired => 'QM アカウントへのログインが必要です';
+
+  @override
+  String get qqErrNotLoggedIn => 'QM アカウントに未ログインです';
+
+  @override
+  String get qqErrLikedListBadResponse => 'QM：お気に入りリストのレスポンスが不正です';
+
+  @override
+  String qqErrFavListWithMsg({required String msg}) {
+    return 'QM お気に入り：$msg';
+  }
+
+  @override
+  String qqErrFavReadFailed({required int code}) {
+    return 'QM お気に入り：読み取り失敗 code=$code';
+  }
+
+  @override
+  String get qqErrMissingSongMidFav => 'QM：songmid がありません。お気に入りに追加できません';
+
+  @override
+  String get qqErrMissingSongIdFav => 'QM：曲の数値 id（songId）がありません。お気に入りに追加できません';
+
+  @override
+  String get qqErrMissingSongIdUnfav =>
+      'QM：曲の数値 id（songId）がありません。お気に入りから削除できません';
+
+  @override
+  String get qqErrFavOpBadResponse => 'QM：お気に入り操作のレスポンスが不正です';
+
+  @override
+  String qqErrFavFailedWithMsg({required String msg}) {
+    return 'QM お気に入り失敗：$msg';
+  }
+
+  @override
+  String get qqErrFavFailedUnconfirmed => 'QM お気に入り失敗（実験 API 未確認）';
+
+  @override
+  String get qqErrMissingSongMidPlay => 'QM：songmid がありません。再生 URL を解析できません';
+
+  @override
+  String get qqErrPlayResolveFailed => 'QM：再生 URL の解析に失敗しました';
+
+  @override
+  String qqErrWithMsg({required String msg}) {
+    return 'QM：$msg';
+  }
+
+  @override
+  String get qqErrNoPlayableUrl => 'QM：再生可能な URL を取得できませんでした';
+
+  @override
+  String get qqErrNoPlayableUrlHint =>
+      'QM：再生可能な URL を取得できません（ログイン/VIP または著作権が必要な場合があります）';
+
+  @override
+  String get qqErrQrFetchFailed => 'QR コードの取得に失敗しました';
+
+  @override
+  String qqErrQrFetchFailedWith({required String msg}) {
+    return 'QR コードの取得に失敗しました: $msg';
+  }
+
+  @override
+  String get qqErrQrBadContent => 'QR レスポンスに key/content がありません';
+
+  @override
+  String get qqErrQrCheckFailed => 'QR コードの状態確認に失敗しました';
+
+  @override
+  String get qqErrQrFormat => 'QR コード内容の形式が不正です';
+
+  @override
+  String qqErrRiskCooling({required int seconds}) {
+    return 'QM でリスク制御が作動しました。クールダウン中（残り ${seconds}s）。しばらくしてから再試行してください';
+  }
+
+  @override
+  String qqErrRiskFilter({required int filter}) {
+    return 'QM API で追加認証/リスクフィルタが発生しました（meta.is_filter=$filter、結果は空にフィルタ）。自動再試行を停止しました';
+  }
+
+  @override
+  String qqErrRiskBlocked({required int outer, required int inner}) {
+    return 'QM API ブロック：リクエスト過多またはリスク制御（outer=$outer inner=$inner）';
+  }
+
+  @override
+  String qqErrApiCode({required int outer, required int inner}) {
+    return 'QM API エラー: outer=$outer inner=$inner';
+  }
+
+  @override
+  String qqErrRequestFailed({required String err}) {
+    return 'QM リクエスト失敗: $err';
+  }
+
+  @override
+  String qqErrSearchRiskFilter({required int filter}) {
+    return 'QM 検索で追加認証/リスクフィルタが発生しました（meta.is_filter=$filter）。自動再試行を停止しました';
+  }
+
+  @override
+  String qqErrSearchBlocked({required int outer, required int inner}) {
+    return 'QM 検索がブロックされました：リクエスト過多またはリスク制御（outer=$outer inner=$inner）';
+  }
+
+  @override
+  String qqErrSearchFailed({required int outer, required int inner}) {
+    return 'QM 検索失敗（outer=$outer inner=$inner）';
+  }
+
+  @override
+  String qqErrSearchNetwork({required String err}) {
+    return 'QM 検索のネットワークリクエスト失敗: $err';
+  }
+
+  @override
+  String qqErrResponseNotJson({required int status}) {
+    return 'QM レスポンスが有効な JSON ではありません（HTTP $status）';
+  }
+
+  @override
+  String qqErrResponseBadShape({required int status}) {
+    return 'QM レスポンスの構造が不正です（HTTP $status）';
+  }
+
+  @override
+  String qqErrNetworkFailed({required String err}) {
+    return 'QM ネットワークリクエスト失敗: $err';
+  }
+
+  @override
+  String qqErrHttp({required int status}) {
+    return 'QM HTTP $status';
+  }
+
+  @override
+  String get qqErrMissingSongIdParam =>
+      '有効な songId がありません（QQ お気に入り書き込み API は songmid ではなく songid を使用）';
+
+  @override
+  String get qqErrFavWriteUnconfirmed =>
+      'QM お気に入り書き込み API 未確認（result.updateTime なし）';
+
+  @override
+  String get qqErrMatchNotFound => '一致する曲が見つかりません';
+
+  @override
+  String qqErrPlaylistNotFound({required String err}) {
+    return 'プレイリストが存在しないか取得に失敗しました：$err';
+  }
+
+  @override
+  String get qqErrNoPlayUrlVip => '再生 URL を取得できません。VIP または著作権が必要な場合があります';
+
+  @override
+  String qqErrQrHttp({required int status}) {
+    return 'QQ ログイン QR コードの取得に失敗: HTTP $status';
+  }
+
+  @override
+  String get qqErrQrNoQrsig => 'QQ ログインの qrsig を取得できませんでした';
+
+  @override
+  String qqErrQrBadJump({required String jump}) {
+    return '無効なリダイレクト URL: $jump';
+  }
+
+  @override
+  String get qqErrQrNoPSkey => 'p_skey の取得に失敗しました';
+
+  @override
+  String get qqErrQrNoAuthCode => 'QQ 認証 code の取得に失敗しました';
+
+  @override
+  String get qqErrQrNoCredential => 'QQ ログインレスポンスに有効な認証情報がありません';
+
+  @override
+  String get qqErrQrMissingKey => 'QR コード key がありません';
+
+  @override
+  String get kgErrRiskVerify20028 =>
+      '酷狗（Kugou）はセキュリティ認証（20028）を要求しています。公式クライアントで認証してから再試行してください。';
+
+  @override
+  String get kgErrRiskVerifyLater =>
+      '酷狗（Kugou）はセキュリティ認証を要求しています。しばらくしてから再試行してください。';
+
+  @override
+  String get kgErrRiskVerifyInfoFailed =>
+      '酷狗（Kugou）のセキュリティ認証情報を取得できませんでした。しばらくしてから再試行するか、公式クライアントで認証してください。';
+
+  @override
+  String get kgErrRiskVerifyCancelled => 'セキュリティ認証がキャンセルされました。操作は完了していません。';
+
+  @override
+  String get kgErrRiskVerifyCaptcha =>
+      '酷狗（Kugou）は Tencent CAPTCHA（TCaptcha）を要求しています。公式クライアントを開いて認証してから再試行してください。';
+
+  @override
+  String kgErrRiskVerifyType({required String type}) {
+    return '酷狗（Kugou）はセキュリティ認証（種類 $type）を要求しています。公式クライアントで完了してから再試行してください。';
+  }
+
+  @override
+  String get kgErrRiskVerifyFailed =>
+      'セキュリティ認証に失敗しました。公式クライアントで認証してから再試行してください。';
+
+  @override
+  String get kgErrRiskVerifyStillBlocked =>
+      'セキュリティ認証は通過しましたが、操作はまだブロックされています。公式クライアントで認証してから再試行してください。';
+
+  @override
+  String get kgErrDailyRecommendLogin => 'デイリーおすすめには KG アカウントへのログインが必要です';
+
+  @override
+  String get kgErrArtistIdEmpty => 'KG アーティスト id が空です';
+
+  @override
+  String kgErrArtistNotFound({required String name}) {
+    return 'KG アーティスト「$name」は存在しないかアクセスできません';
+  }
+
+  @override
+  String kgErrPlaylistNotFound({required String id}) {
+    return 'KG プレイリスト $id は存在しないかアクセスできません';
+  }
+
+  @override
+  String get kgErrLoginRequired => 'KG アカウントへのログインが必要です';
+
+  @override
+  String get kgErrNoLikedPlaylist => '「お気に入り」プレイリストが見つかりません';
+
+  @override
+  String get kgErrMissingHashAdd => '曲の hash がありません。追加できません';
+
+  @override
+  String get kgErrMissingHashRemove => '曲の hash がありません。削除できません';
+
+  @override
+  String get kgErrMissingFileIdRemove => '曲の fileid がありません。削除できません';
+
+  @override
+  String get kgErrMissingHashComment => '曲の hash がありません。コメントを取得できません';
+
+  @override
+  String get kgErrRegisterDevRetry => 'register_dev 失敗、再試行を保留';
+
+  @override
+  String kgErrQrKeyMissing({required String body}) {
+    return 'login_qr_key が key を返しませんでした: $body';
+  }
+
+  @override
+  String kgErrSmsSendFailed({required String err}) {
+    return '認証コードの送信に失敗しました：$err';
+  }
+
+  @override
+  String get kgErrLoginBadResponse => 'ログインレスポンスが不正です';
+
+  @override
+  String get kgErrWrongPassword => 'アカウントまたはパスワードが正しくありません';
+
+  @override
+  String get kgErrWrongSmsCode => '認証コードが正しくありません';
+
+  @override
+  String kgErrRegisterBadResponse({required int bytes}) {
+    return 'KG register_dev レスポンスが不正です（$bytes bytes）';
+  }
+
+  @override
+  String kgErrRegisterFailed({required String decoded}) {
+    return 'KG register_dev 失敗: $decoded';
+  }
+
+  @override
+  String get kgErrListIncomplete => 'KG リストデータが不完全です。再試行してください';
+
+  @override
+  String kgErrResponseBadShape({required String type}) {
+    return 'KG レスポンスが不正です: $type';
+  }
+
+  @override
+  String kgErrNotJson({required String path, required String preview}) {
+    return 'KG $path レスポンスが JSON ではありません: $preview';
+  }
+
+  @override
+  String get kgErrAlbumNotFound => 'KG アルバムが存在しないかアクセスできません';
+
+  @override
+  String get kgErrCommentBadResponse => 'KG コメントレスポンスが不正です';
+
+  @override
+  String kgErrCommentApi({required int code, required String msg}) {
+    return 'KG コメント error_code=$code: $msg';
+  }
+
+  @override
+  String get kgErrQrKeyEmpty => 'KG QR コード key がありません';
+
+  @override
+  String get kgErrPlaylistUnavailable => 'KG プレイリストが存在しないかアクセスできません';
+
+  @override
+  String get kgErrLoginRequiredModule => 'KG アカウントへのログインが必要です';
+
+  @override
+  String kgErrHttp({required int status}) {
+    return 'KG HTTP $status';
+  }
+
+  @override
+  String kgErrPostHttp({required int status}) {
+    return 'KG POST HTTP $status';
+  }
+
+  @override
+  String kgErrCommentHttp({required int status}) {
+    return 'KG comment HTTP $status';
+  }
+
+  @override
+  String kgErrCommentBadBody({required String body}) {
+    return 'KG コメントレスポンスが不正です: $body';
+  }
+
+  @override
+  String kgErrRiskEvent({required String eventId}) {
+    return 'KG はセキュリティ認証を要求しています（eventid=$eventId）';
+  }
+
+  @override
+  String kgErrGateStatus({
+    required String label,
+    required String codeText,
+    required String detail,
+  }) {
+    return '$label status=0$codeText: $detail';
+  }
+
+  @override
+  String kgErrGateCode({
+    required String label,
+    required int code,
+    required String detail,
+  }) {
+    return '$label error_code=$code: $detail';
+  }
+
+  @override
+  String ntErrSendCommentFailed({required int code}) {
+    return 'コメント送信失敗 code=$code';
+  }
+
+  @override
+  String ntErrOpFailed({required String op, required int code}) {
+    return '$op 失敗 code=$code';
+  }
+
+  @override
+  String get ntErrParseFailed => '網易雲（NetEase）レスポンスの解析に失敗しました';
+
+  @override
+  String get ntErrWrongPassword => 'アカウントまたはパスワードが正しくありません';
+
+  @override
+  String get playbackErrResolveSource => '再生ソースの解析中にエラー';
+
+  @override
+  String get playbackErrNoSource => '利用可能な再生ソースがありません';
+
+  @override
+  String get playbackErrLoadFailed => '再生の読み込みに失敗しました';
+
+  @override
+  String get playbackErrRepeatOneNoSource => 'リピート1：利用可能な再生ソースがありません';
+
+  @override
+  String get playbackErrRepeatOneFailed => 'リピート1の再生に失敗しました';
+
+  @override
+  String get playbackErrEngineStartTimeout =>
+      'エンジン起動がタイムアウトしました（30s）。このセッションを停止しました';
+
+  @override
+  String get downloadUnknownSong => '不明な曲';
+
+  @override
+  String downloadErrEngineInitCode({required int code}) {
+    return 'ダウンロードエンジンの初期化に失敗しました（code=$code）';
+  }
+
+  @override
+  String downloadErrEngineInit({required String err}) {
+    return 'ダウンロードエンジンの初期化に失敗しました：$err';
+  }
+
+  @override
+  String get weatherErrDataEmpty => '天気データが空です';
+
+  @override
+  String weatherErrCityNotFound({required String name}) {
+    return '都市が見つかりません: $name';
+  }
+
+  @override
+  String get weatherErrIpLocateFailed => 'IP 位置情報の取得に失敗しました';
+
+  @override
+  String get weatherErrBadResponse => 'レスポンス形式が不正です';
+
+  @override
+  String get weatherLocalNameSystem => 'システム位置情報';
+
+  @override
+  String get weatherUnknownPlace => '不明';
+
+  @override
+  String get searchIndexBuildFailed => 'インデックス構築に失敗しました';
+
+  @override
+  String get searchIndexRebuildFailed => 'インデックス再構築に失敗しました';
+
+  @override
+  String get searchIndexIncrementalFailed => 'インデックスの増分更新に失敗しました';
+
+  @override
+  String get searchIndexerModuleMissing => 'インデクサーモジュールが見つかりません';
+
+  @override
+  String get searchIndexUnavailable => 'EraStore インデックスを利用できません（欠落またはメタデータ不一致）';
+
+  @override
+  String get searchIndexerNotLoaded => 'インデクサーモジュールが読み込まれていません';
+
+  @override
+  String searchIndexRunExit({required int code}) {
+    return 'era_index_run 終了コード $code';
+  }
+
+  @override
+  String searchQueryRunExit({required int code}) {
+    return 'era_search_run 失敗（exit $code）';
+  }
+
+  @override
+  String get scrapeErrRunFailed => 'archoera_scraper_run 失敗';
+
+  @override
+  String get fpsNoSamples => 'UI/R サンプルなし';
+
+  @override
+  String get fpsTierSuffixFull => ' · 高';
+
+  @override
+  String get fpsTierSuffixBalanced => ' · 中';
+
+  @override
+  String get fpsTierSuffixPerformance => ' · 低';
+
+  @override
+  String fpsQueueMs({required String queue, required String tier}) {
+    return 'キュー $queue$tier ms（p50/p95）';
+  }
+
+  @override
+  String get commentAnonymousUser => '匿名ユーザー';
+
+  @override
+  String get kwErrEmptyPreview => '(空)';
+
+  @override
+  String libraryErrNoDb({required String path}) {
+    return 'ライブラリ DB が未作成です（$path がありません）：先にローカル音楽をスキャンしてください';
+  }
+
+  @override
+  String libraryErrBadDb({required String path}) {
+    return 'ライブラリ DB の構造がありません（$path）：ローカル音楽を再スキャンしてください';
+  }
+
+  @override
+  String get libraryErrScanInProgress => 'スキャンはすでに実行中です';
+
+  @override
+  String libraryErrScanFailed({required int code}) {
+    return 'スキャン失敗（exit=$code）';
+  }
+
+  @override
+  String get streamingLocalServerDefaultName => 'ローカル ArchoeraMvsync';
 }

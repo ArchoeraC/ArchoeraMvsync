@@ -7,6 +7,7 @@ library;
 
 import '../core/option.dart';
 import '../core/types.dart';
+import '../../../l10n/l10n.dart' show currentL10n;
 
 NeteaseModule nmCloudUploadInfo = (query, request) {
   final data = <String, dynamic>{
@@ -14,8 +15,8 @@ NeteaseModule nmCloudUploadInfo = (query, request) {
     'songid': query['songid'],
     'filename': query['filename'],
     'song': query['song'],
-    'album': query['album'] ?? '未知专辑',
-    'artist': query['artist'] ?? '未知艺术家',
+    'album': query['album'] ?? currentL10n().commonUnknownAlbum,
+    'artist': query['artist'] ?? currentL10n().commonUnknownArtist,
     'bitrate': '999000',
     'resourceId': query['resourceId'],
   };

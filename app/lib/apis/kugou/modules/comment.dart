@@ -17,6 +17,7 @@ import 'dart:convert';
 import '../core/crypto.dart';
 import '../core/request.dart';
 import '../core/types.dart';
+import '../../../l10n/l10n.dart' show currentL10n;
 
 const _commentUrl = 'https://mcomment.kugou.com/index.php';
 const _commentUa = 'Android810-AndroidPhone-10659-14-0-COMMENT-wifi';
@@ -46,11 +47,15 @@ KgModule kgComment = (params) async {
     },
   );
   final body = jsonDecode(kgCleanResponse(text));
-  if (body is! Map) throw KgApiException('KG 评论响应异常');
+  if (body is! Map) {
+    throw KgApiException(currentL10n().kgErrCommentBadResponse);
+  }
 
   final errCode = _intOf(body['err_code']);
   if (errCode != 0 && errCode != 200) {
-    throw KgApiException('KG 评论 error_code=$errCode: ${body['msg'] ?? ''}');
+    throw KgApiException(
+      currentL10n().kgErrCommentApi(code: errCode, msg: '${body['msg'] ?? ''}'),
+    );
   }
 
   final list = body['list'];

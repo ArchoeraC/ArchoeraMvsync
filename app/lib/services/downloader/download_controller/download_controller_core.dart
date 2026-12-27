@@ -205,13 +205,16 @@ mixin _DownloadControllerCore on Notifier<DownloadState> {
         } catch (_) {}
         state = state.copyWith(
           initializing: false,
-          initError: '下载引擎初始化失败（code=$code）',
+          initError: currentL10n().downloadErrEngineInitCode(code: code),
         );
         return;
       }
     } catch (e) {
       if (gen != _gen) return;
-      state = state.copyWith(initializing: false, initError: '下载引擎初始化失败：$e');
+      state = state.copyWith(
+        initializing: false,
+        initError: currentL10n().downloadErrEngineInit(err: '$e'),
+      );
       return;
     }
     _engine = engine;

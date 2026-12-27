@@ -9,6 +9,7 @@
 library;
 
 import '../netease/netease_api.dart' show CoverItem;
+import '../../l10n/l10n.dart' show currentL10n;
 
 /// 歌词结果（lrc 行级 + krc 逐字 + 翻译 + 罗马音）。
 class KugouLyric {
@@ -88,7 +89,7 @@ KugouComment kgCommentFromKg(Map<String, dynamic> c) {
       : const <KugouComment>[];
   return KugouComment(
     id: c['id']?.toString() ?? c['pid']?.toString() ?? '',
-    userName: c['user_name']?.toString() ?? '匿名用户',
+    userName: c['user_name']?.toString() ?? currentL10n().commentAnonymousUser,
     avatar: c['user_pic']?.toString(),
     text: c['content']?.toString() ?? '',
     location: c['location']?.toString(),

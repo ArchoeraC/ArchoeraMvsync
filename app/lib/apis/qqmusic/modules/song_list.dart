@@ -16,6 +16,7 @@ import 'dart:io';
 import '../core/config.dart';
 import '../core/song_map.dart';
 import '../core/types.dart';
+import '../../../l10n/l10n.dart' show currentL10n;
 
 /// 歌单详情端点（主 + 回退，对齐 music-lib/qq）。
 const _songListEndpoints = <String>[
@@ -83,7 +84,10 @@ QmModule qmSongList = (params) async {
       }
     }
     if (data == null) {
-      return {'code': 404, 'message': '歌单不存在或获取失败：$lastErr'};
+      return {
+        'code': 404,
+        'message': currentL10n().qqErrPlaylistNotFound(err: '$lastErr'),
+      };
     }
 
     final cd = (data['cdlist'] as List).first as Map;

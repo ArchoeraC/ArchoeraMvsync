@@ -21,6 +21,7 @@ import '../core/request.dart';
 import '../core/session.dart';
 import '../core/song.dart';
 import '../core/types.dart';
+import '../../../l10n/l10n.dart' show currentL10n;
 
 const _pageSize = 300;
 
@@ -113,7 +114,9 @@ KgModule kgPlaylist = (params) async {
     );
     final data = body['data'];
     globalId = data is Map ? (data['global_specialid'] ?? '').toString() : '';
-    if (globalId.isEmpty) throw KgApiException('KG 歌单不存在或不可访问');
+    if (globalId.isEmpty) {
+      throw KgApiException(currentL10n().kgErrPlaylistUnavailable);
+    }
   }
 
   Map? listInfo;
@@ -167,7 +170,11 @@ Future<Map<String, dynamic>> _personalPlaylist(
   String gid,
 ) async {
   if (!kgLoggedIn) {
-    return {'code': 301, 'loggedIn': false, 'message': '需要登录 KG 账号'};
+    return {
+      'code': 301,
+      'loggedIn': false,
+      'message': currentL10n().kgErrLoginRequiredModule,
+    };
   }
   final result = await kgFetchAllPages<Map>((page) async {
     final resp = await kgGatewayRequest(

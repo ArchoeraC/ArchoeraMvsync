@@ -12,23 +12,26 @@ mixin _QqPlaybackMixin on _QqMusicApiBase {
   /// 高→低顺位自动降级。访客可播免费曲；VIP/无版权按接口语义抛
   /// [QqApiException]（message 走既有 error 呈现，明确"需登录/会员"）。
   Future<String?> resolvePlayUrl(Track track, {String quality = 'hq'}) async {
+    final l10n = currentL10n();
     final q = track.qqmusic;
     final mid = q?.mid.isNotEmpty == true
         ? q!.mid
         : (track.id.isNotEmpty ? track.id : null);
     if (mid == null) {
-      throw QqApiException('QM：缺少 songmid，无法解析播放链接');
+      throw QqApiException(l10n.qqErrMissingSongMidPlay);
     }
     final body = await qmCall('song_url', {
       'mid': mid,
       'mediaMid': q?.mediaMid ?? '',
       'level': quality,
     });
-    if (body is! Map) throw QqApiException('QM：播放链接解析失败');
+    if (body is! Map) throw QqApiException(l10n.qqErrPlayResolveFailed);
     if (body['code'] != 200) {
       final msg = body['message']?.toString();
       throw QqApiException(
-        msg?.isNotEmpty == true ? 'QM：$msg' : 'QM：未能获取可播放链接',
+        msg?.isNotEmpty == true
+            ? l10n.qqErrWithMsg(msg: msg!)
+            : l10n.qqErrNoPlayableUrl,
       );
     }
     final data = body['data'];
@@ -39,6 +42,6 @@ mixin _QqPlaybackMixin on _QqMusicApiBase {
         if (url.isNotEmpty) return url;
       }
     }
-    throw QqApiException('QM：未能获取可播放链接（可能需要登录/VIP 或无版权）');
+    throw QqApiException(l10n.qqErrNoPlayableUrlHint);
   }
 }

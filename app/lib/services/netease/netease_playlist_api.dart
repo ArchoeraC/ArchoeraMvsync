@@ -161,7 +161,10 @@ mixin NeteasePlaylistApi on NeteaseApiBase {
   void _ensureOk(Map<String, dynamic>? body, String op) {
     final code = body?['code'];
     if (code is num && code != 200) {
-      throw NeteaseApiError('$op 失败 code=$code', body);
+      throw NeteaseApiError(
+        currentL10n().ntErrOpFailed(op: op, code: code.toInt()),
+        body,
+      );
     }
   }
 
@@ -224,7 +227,9 @@ mixin NeteasePlaylistApi on NeteaseApiBase {
         cover: withPicSize(pic?.toString()),
         subtitle: (a['albumSize'] as num?)?.toInt() == null
             ? ''
-            : '${a['albumSize']} 张专辑',
+            : currentL10n().streamingArtistAlbums(
+                count: (a['albumSize'] as num).toInt(),
+              ),
       );
     }).toList();
   }

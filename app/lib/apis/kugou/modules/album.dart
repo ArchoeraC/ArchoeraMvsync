@@ -15,6 +15,7 @@ import '../core/pagination.dart';
 import '../core/request.dart';
 import '../core/song.dart';
 import '../core/types.dart';
+import '../../../l10n/l10n.dart' show currentL10n;
 
 const _pageSize = 50;
 
@@ -129,7 +130,9 @@ KgModule kgAlbum = (params) async {
   final detailRaw = detailData is List
       ? (detailData.isEmpty ? null : detailData.first)
       : detailData;
-  if (detailRaw is! Map) throw KgApiException('KG 专辑不存在或不可访问');
+  if (detailRaw is! Map) {
+    throw KgApiException(currentL10n().kgErrAlbumNotFound);
+  }
   final detail = Map<String, dynamic>.from(detailRaw);
 
   var rawSongs = const <Map>[];
@@ -204,7 +207,7 @@ Future<String> _resolveAlbumId(String idOrName) async {
   final lists = data is Map ? data['lists'] : null;
   final first = lists is List && lists.isNotEmpty ? lists.first : null;
   final id = first is Map ? first['albumid']?.toString() ?? '' : '';
-  if (id.isEmpty) throw KgApiException('KG 专辑不存在或不可访问');
+  if (id.isEmpty) throw KgApiException(currentL10n().kgErrAlbumNotFound);
   return id;
 }
 

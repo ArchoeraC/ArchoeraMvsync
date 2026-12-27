@@ -13,6 +13,7 @@ import '../core/config.dart';
 import '../core/crypto.dart';
 import '../core/request.dart';
 import '../core/session.dart';
+import '../../../l10n/l10n.dart' show currentL10n;
 
 /// 扫码登录会话（token + 二维码图片字节）。
 class KwQrSession {
@@ -106,7 +107,9 @@ Future<KwQrSession> kwQrStart({String? devId}) async {
     path: 'qr/token',
   );
   final token = (body['token'] ?? '').toString().trim();
-  if (token.isEmpty) throw KwApiException('扫码 token 为空', path: 'qr/token');
+  if (token.isEmpty) {
+    throw KwApiException(currentL10n().kwErrQrTokenEmpty, path: 'qr/token');
+  }
   final image = await kwHttpGetBytes(
     '$kwQrBase/qrlogin/qrcode/pc/$token',
     timeout: const Duration(seconds: 15),
@@ -231,7 +234,10 @@ Future<String> kwSendSmsCode(String mobile) async {
   final result = (body['result'] ?? '').toString();
   final msg = (body['msg'] ?? body['message'] ?? '').toString();
   if (result == 'succ' || msg.isNotEmpty) return msg;
-  throw KwApiException('验证码发送失败（$result）', path: 'login/send_sms');
+  throw KwApiException(
+    currentL10n().kwErrSmsSendFailed(result: result),
+    path: 'login/send_sms',
+  );
 }
 
 /// 自动登录（本地已有 uid/sid 时免密续期）。
@@ -255,10 +261,11 @@ Future<KwAccount> _requestLogin(
   final body = await kwGetJson('$baseUrl?${_loginQuery(plain)}', path: path);
   final account = _parseLogin(body);
   if (account == null) {
+    final l10n = currentL10n();
     final msg =
-        (body['msg'] ?? body['message'] ?? body['result'] ?? '未知错误')
+        (body['msg'] ?? body['message'] ?? body['result'] ?? l10n.commonUnknownError)
             .toString();
-    throw KwApiException('登录失败：$msg', path: path);
+    throw KwApiException(l10n.loginFailedWithMsg(msg: msg), path: path);
   }
   return account;
 }

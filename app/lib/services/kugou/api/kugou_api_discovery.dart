@@ -9,7 +9,7 @@ mixin _KugouDiscoveryMixin on _KugouApiBase, _KugouPlaybackMixin {
   /// 每日推荐（需登录；未登录抛异常提示）。
   Future<List<Track>> everydayRecommend() async {
     if (session == null) {
-      throw KgApiException('每日推荐需要登录KG账号');
+      throw KgApiException(currentL10n().kgErrDailyRecommendLogin);
     }
     final resp = await _gateway(
       '/everyday_song_recommend',
@@ -371,7 +371,7 @@ mixin _KugouDiscoveryMixin on _KugouApiBase, _KugouPlaybackMixin {
   /// `{error_code: 20010, errcode: 20010, errmsg: "invalid param"}`。
   Future<String> _resolveAuthorId(String idOrName) async {
     final raw = idOrName.trim();
-    if (raw.isEmpty) throw KgApiException('KG 歌手 id 为空');
+    if (raw.isEmpty) throw KgApiException(currentL10n().kgErrArtistIdEmpty);
     if (RegExp(r'^\d+$').hasMatch(raw)) return raw;
     final resp = await _gateway(
       '/v1/search/author',
@@ -398,7 +398,7 @@ mixin _KugouDiscoveryMixin on _KugouApiBase, _KugouPlaybackMixin {
               ''
         : '';
     if (resolved.isEmpty) {
-      throw KgApiException('KG 歌手「$raw」不存在或不可访问');
+      throw KgApiException(currentL10n().kgErrArtistNotFound(name: raw));
     }
     return resolved;
   }

@@ -24,6 +24,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import '../../runtime.dart';
+import '../../../l10n/l10n.dart' show currentL10n;
 import 'config.dart';
 import 'credential.dart';
 import 'device.dart';
