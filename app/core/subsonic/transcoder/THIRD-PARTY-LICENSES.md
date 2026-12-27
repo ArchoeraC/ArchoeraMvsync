@@ -9,8 +9,14 @@
 |---|---|---|---|
 | `symphonia` | 0.6 | **MPL-2.0** | 纯 Rust 媒体容器与音频解码库（weak copyleft，文件级） |
 | `mp3lame-encoder` | 0.3 | **LGPL-3.0** | LAME 编码器高级绑定 |
-| `mp3lame-sys`（传递） | — | **LGPL-3.0** | LAME 的 FFI 绑定，将 LAME 以静态库形式编译链接 |
+| `mp3lame-sys`（传递） | 0.2.1（vendor） | **LGPL-3.0** | LAME 的 FFI 绑定，将 LAME 以静态库形式编译链接；见下方 vendored 说明 |
 | `anyhow` | 1 | MIT | 错误处理 |
+
+## Vendored Rust 源码（`vendor/`）
+
+| 目录 | 上游 | 许可证 | 改动说明 |
+|---|---|---|---|
+| `vendor/mp3lame-sys` | `mp3lame-sys` 0.2.1（含 LAME 4.1） | **LGPL-3.0** | 仅把 macOS x86 的 CPU 特性探测从 `__builtin_cpu_supports()`（引用未定义的 `__cpu_model`，Rust `-nodefaultlibs` 链接失败）改为内联 CPUID，其余与上游一致；`Cargo.toml` 用 `[patch.crates-io]` 指向该目录。升级步骤见 `vendor/mp3lame-sys/VENDOR.md` |
 
 ## LAME 静态链接特别声明（LGPL-2.0-or-later）
 

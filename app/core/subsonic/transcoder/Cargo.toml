@@ -31,3 +31,11 @@ winres = "0.1"
 lto = true
 strip = "symbols"
 opt-level = "s"
+
+[patch.crates-io]
+# mp3lame-sys 0.2.1 在 macOS x86_64 上 __builtin_cpu_supports() 引用
+# libclang_rt.builtins 才提供的隐藏符号 __cpu_model，而 Rust 以 -nodefaultlibs
+# 链接 → `Undefined symbols: ___cpu_model`。vendor/mp3lame-sys 仅把该平台的
+# CPU 特性探测改为内联 CPUID（与 MSVC 分支同逻辑），其余与上游一致；
+# 升级 mp3lame-encoder/mp3lame-sys 时同步重打补丁（见 vendor/mp3lame-sys/VENDOR.md）。
+mp3lame-sys = { path = "vendor/mp3lame-sys" }
