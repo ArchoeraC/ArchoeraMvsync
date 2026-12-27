@@ -5641,6 +5641,24 @@ abstract class AppLocalizations {
   /// **'Subsonic 账号与收藏数据'**
   String get settingsSecurityUserDbDesc;
 
+  /// No description provided for @settingsSecurityIntegrityHashOnly.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'原生库完整性校验：仅摘要（清单未附带签名）'**
+  String get settingsSecurityIntegrityHashOnly;
+
+  /// No description provided for @settingsSecurityIntegrityMissing.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'原生库完整性校验未生效：安装包缺少完整性清单，建议重新安装'**
+  String get settingsSecurityIntegrityMissing;
+
+  /// No description provided for @settingsSecurityIntegrityTampered.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'原生库完整性校验未通过：清单签名无效，建议重新安装'**
+  String get settingsSecurityIntegrityTampered;
+
   /// No description provided for @settingsSecurityLoggedIn.
   ///
   /// In zh_CN, this message translates to:
@@ -6246,6 +6264,18 @@ abstract class AppLocalizations {
   /// In zh_CN, this message translates to:
   /// **'知道了'**
   String get vaultCrashDismiss;
+
+  /// No description provided for @vaultDegradedTitle.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'凭据保险库不可用'**
+  String get vaultDegradedTitle;
+
+  /// No description provided for @vaultDegradedDesc.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'凭据保险库组件缺失、权限不足或被安全软件拦截，当前登录态仅保留在本次会话，重启后需要重新登录。请重新安装应用，或检查安装目录中 native/archoera-vault 是否被隔离、是否具有执行权限。'**
+  String get vaultDegradedDesc;
 
   /// No description provided for @vaultVersionTitle.
   ///

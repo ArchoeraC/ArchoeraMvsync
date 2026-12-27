@@ -3068,6 +3068,18 @@ class AppLocalizationsJa extends AppLocalizations {
   String get settingsSecurityUserDbDesc => 'Subsonic アカウントとお気に入り';
 
   @override
+  String get settingsSecurityIntegrityHashOnly =>
+      'ネイティブライブラリの整合性: ダイジェストのみ（マニフェストに署名がありません）';
+
+  @override
+  String get settingsSecurityIntegrityMissing =>
+      'ネイティブライブラリの整合性チェックが無効です: このインストールには整合性マニフェストがありません。再インストールを推奨します。';
+
+  @override
+  String get settingsSecurityIntegrityTampered =>
+      'ネイティブライブラリの整合性チェックに失敗しました: マニフェストの署名が無効です。再インストールを推奨します。';
+
+  @override
   String get settingsSecurityLoggedIn => 'ログイン中';
 
   @override
@@ -3415,6 +3427,13 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get vaultCrashDismiss => '了解';
+
+  @override
+  String get vaultDegradedTitle => '資格情報ボールトが利用できません';
+
+  @override
+  String get vaultDegradedDesc =>
+      '資格情報ボールトのコンポーネントが見つからないか、実行できず、セキュリティソフトにブロックされています。現在のログイン状態は今回のセッションのみ保持され、再起動後は再ログインが必要です。アプリを再インストールするか、native/archoera-vault が隔離されていないか、実行権限があるかを確認してください。';
 
   @override
   String get vaultVersionTitle => '認証情報 vault のバージョン異常';

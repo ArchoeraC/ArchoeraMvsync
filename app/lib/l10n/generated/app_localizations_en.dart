@@ -3161,6 +3161,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsSecurityUserDbDesc => 'Subsonic accounts and favorites';
 
   @override
+  String get settingsSecurityIntegrityHashOnly =>
+      'Native library integrity: digest-only (manifest is not signed)';
+
+  @override
+  String get settingsSecurityIntegrityMissing =>
+      'Native library integrity check is inactive: this install is missing its integrity manifest. Reinstalling is recommended.';
+
+  @override
+  String get settingsSecurityIntegrityTampered =>
+      'Native library integrity check failed: the manifest signature is invalid. Reinstalling is recommended.';
+
+  @override
   String get settingsSecurityLoggedIn => 'Signed in';
 
   @override
@@ -3523,6 +3535,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get vaultCrashDismiss => 'OK';
+
+  @override
+  String get vaultDegradedTitle => 'Credential vault unavailable';
+
+  @override
+  String get vaultDegradedDesc =>
+      'The credential vault component is missing, not executable, or blocked by security software. Your sign-in state is kept only for this session and will be lost after a restart. Please reinstall the app, or check whether native/archoera-vault was quarantined or lacks execute permission.';
 
   @override
   String get vaultVersionTitle => 'Credential vault version anomaly';

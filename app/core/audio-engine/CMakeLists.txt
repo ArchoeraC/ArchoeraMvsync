@@ -82,7 +82,44 @@ if(NOT APPLE)
     "${FFMPEG_LIBRARY_DIRS}/libavutil.so.*"
     "${FFMPEG_LIBRARY_DIRS}/libswresample.so.*")
   if(FFMPEG_RUNTIME_LIBS)
-    file(COPY ${FFMPEG_RUNTIME_LIBS} DESTINATION ${CMAKE_CURRENT_BINARY_DIR}/ffmpeg)
+    # FFmpeg 每次 major 升级会 bump SONAME（libavformat.so.62→.63）：加载器按
+    # DT_NEEDED 的 SONAME 名解析，故 build/ffmpeg/ 下必须存在 SONAME 名
+    # （链接或实体）。历史上 `file(COPY)` 连链接一起拷（解引用成同名实体）→
+    # 只增不删、多版本实体（.1.101/.1.102/.24.100）累积在 bundle/native 里。
+    # 这里先清空 build/ffmpeg/，再拷**当前**版本的真实文件，并补回相对 SONAME
+    # 符号链接（由打包脚本实体化，或直接由加载器解析）。
+    set(FFMPEG_RUNTIME_CURRENT)
+    set(FFMPEG_RUNTIME_SONAMES)
+    foreach(_soname libavformat.so.63 libavcodec.so.63 libavutil.so.61 libswresample.so.7)
+      set(_link "${FFMPEG_LIBRARY_DIRS}/${_soname}")
+      if(EXISTS "${_link}")
+        file(REAL_PATH "${_link}" _real)
+        list(APPEND FFMPEG_RUNTIME_CURRENT "${_real}")
+        list(APPEND FFMPEG_RUNTIME_SONAMES "${_soname}")
+      endif()
+    endforeach()
+    file(REMOVE_RECURSE ${CMAKE_CURRENT_BINARY_DIR}/ffmpeg)
+    file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/ffmpeg)
+    if(FFMPEG_RUNTIME_CURRENT)
+      file(COPY ${FFMPEG_RUNTIME_CURRENT} DESTINATION ${CMAKE_CURRENT_BINARY_DIR}/ffmpeg)
+      # 以 SONAME 名建**相对**符号链接（libavcodec.so.63 → libavcodec.so.63.24.100）：
+      # `file(COPY)` 会解引用链接拷成同名实体（版本号名），加载名不存在。
+      foreach(_soname IN LISTS FFMPEG_RUNTIME_SONAMES)
+        set(_link "${FFMPEG_LIBRARY_DIRS}/${_soname}")
+        file(REAL_PATH "${_link}" _real)
+        get_filename_component(_real_name "${_real}" NAME)
+        file(CREATE_LINK "${_real_name}" "${CMAKE_CURRENT_BINARY_DIR}/ffmpeg/${_soname}" SYMBOLIC)
+      endforeach()
+    else()
+      # 无 SONAME 链接可用（如直接给版本号文件）：退回拷全部常规文件。
+      set(FFMPEG_RUNTIME_REAL)
+      foreach(_ff IN LISTS FFMPEG_RUNTIME_LIBS)
+        if(NOT IS_SYMLINK "${_ff}")
+          list(APPEND FFMPEG_RUNTIME_REAL "${_ff}")
+        endif()
+      endforeach()
+      file(COPY ${FFMPEG_RUNTIME_REAL} DESTINATION ${CMAKE_CURRENT_BINARY_DIR}/ffmpeg)
+    endif()
     message(STATUS "FFmpeg 内嵌运行库 → ${CMAKE_CURRENT_BINARY_DIR}/ffmpeg/")
   else()
     message(WARNING "FFmpeg 运行库未找到（${FFMPEG_LIBRARY_DIRS}），bundle 将依赖系统 FFmpeg")

@@ -9,13 +9,15 @@
 #
 #  子命令：
 #    build    原生模块（app/core/build-linux.sh）→ pub get → analyze → flutter build
-#    prepare  收拢自包含运行库（RUNPATH=$ORIGIN）+ 许可文本 + 防伪公钥
+#    prepare  收拢自包含运行库（RUNPATH=$ORIGIN）+ 许可文本 + 防伪公钥 +
+#             实体化 FFmpeg SONAME / 符号链接 + 生成完整性清单 + 归一化文件权限
 #    guard    静态依赖守卫：NEEDED / $ORIGIN / 内嵌库实际解析位置 / SONAME /
 #             libssl·libcrypto·libcurl 禁止项 / 伴随库；产出
 #             ARCHOERA-DEPENDENCIES.txt
 #    deb-deps 校验 deb control 的 Depends 在构建机 apt 索引里可安装
 #             （防空包名/虚拟包：如 Ubuntu 24.04 起的 *t64 改名）
-#    verify   guard + 关键伴随库在包内 + Xvfb 下真实启动冒烟（LD_BIND_NOW）
+#    verify   guard + 关键伴随库在包内 + 完整性清单覆盖 + 文件权限守卫 +
+#             Xvfb 下真实启动冒烟（LD_BIND_NOW）
 #    smoke-appimage  对最终 .AppImage 做启动冒烟（--appimage-extract-and-run，
 #                    无需 FUSE）
 #    all      build → prepare → verify（任一步失败即整体失败）
@@ -150,8 +152,50 @@ do_prepare() {
   log "prepare: 防伪公钥"
   cp "$ROOT/app/tool/watermark_pub.pem" "$bundle/ARCHOERA_PUBKEY.pem"
 
-  # 完整性清单（SEC-08）：必须在收拢/改写之后生成
+  # FFmpeg SONAME 实体化：CMake 只装版本号实体（libavcodec.so.63.24.100），
+  # 而 DT_NEEDED 写的是 SONAME（libavcodec.so.63）。install 阶段写下的
+  # ffmpeg-soname-links.txt（"<soname> <实体名>" 每行一条）在此转成同目录
+  # 普通文件（拷贝实体），供加载器与完整性清单使用。幂等：已存在则跳过。
+  if [ -f "$bundle/ffmpeg-soname-links.txt" ]; then
+    while read -r soname real; do
+      [ -n "$soname" ] || continue
+      [ -f "$bundle/native/$real" ] || die "FFmpeg SONAME 链接目标缺失: $real"
+      [ -f "$bundle/native/$soname" ] && continue
+      cp -L "$bundle/native/$real" "$bundle/native/$soname"
+      chmod 644 "$bundle/native/$soname"
+    done < "$bundle/ffmpeg-soname-links.txt"
+    rm -f "$bundle/ffmpeg-soname-links.txt"
+  fi
+
+  # native/ 下 FFmpeg 等库的符号链接指向同目录真实文件；tar/dpkg/AppImage 会
+  # 保留链接，但若解包/搬运链丢了链接（或指向不存在的文件），加载器找不到库、
+  # 完整性清单也缺项。这里直接把链接实体化（拷贝真实文件，不走链接），
+  # 让每个被加载的名字都成为普通文件并计入清单。
+  # 注意：必须在生成清单**之前**实体化（清单按内容哈希），否则链接名不在清单里。
+  # 只处理 native/：Flutter 模板在 lib/ 下建的库符号链接（libflutter_linux_gtk.so
+  # → libflutter_linux_gtk.so.1）必须保留，实体化会让 lib/ 体积翻倍。
+  log "prepare: 实体化 native/ 符号链接（保留原链接名）"
+  for link in "$bundle"/native/*; do
+    [ -L "$link" ] || continue
+    target="$(readlink -f "$link" 2>/dev/null || true)"
+    [ -f "$target" ] || die "native/ 符号链接悬空: $(basename "$link")"
+    rm -f "$link"
+    cp -L "$target" "$link"
+    chmod 644 "$link"
+  done
+
+  # 完整性清单（SEC-08）：必须在收拢/改写/实体化之后生成
   sh "$ROOT/app/tool/gen_native_manifest.sh" "$bundle/native" "$bundle/archoera_mvsync"
+
+  # 权限归一化（最小权限）：去组/其他写位。`cp -a` 会把构建机的 0666 权限带进
+  # 包 → 同机其他用户可改写 FFI 库与清单。目录 0755、可执行 0755、普通文件 0644；
+  # 符号链接不跟随（改链接目标的权限会误伤系统/工作区文件）。
+  log "prepare: 归一化 bundle 文件权限"
+  find "$bundle" -type d -exec chmod 755 {} + 2>/dev/null || true
+  find "$bundle" -type f ! -perm -u+x -exec chmod 644 {} + 2>/dev/null || true
+  find "$bundle" -type f -perm -u+x -exec chmod 755 {} + 2>/dev/null || true
+
+  # 归一化会改变文件 ctime 但**不改内容**，清单摘要不受影响；此处不需重算。
 }
 
 # ─────────────────────────── guard ──────────────────────────
@@ -457,6 +501,29 @@ do_verify() {
   done
   grep -q 'indexer-ffi.so' "$native/ARCHOERA-NATIVE-MANIFEST.txt" \
     || die "完整性清单缺 indexer-ffi.so"
+
+  # SEC-08 清单必须存在且覆盖 native/ 下每个常规文件（含实体化后的 FFmpeg 链接名）。
+  # 缺清单会让运行期整包退回「开发态跳过校验」——发布包不能接受这种降级。
+  manifest="$native/ARCHOERA-NATIVE-MANIFEST.txt"
+  [ -f "$manifest" ] || die "缺少完整性清单：native/ARCHOERA-NATIVE-MANIFEST.txt"
+  for f in "$native"/*; do
+    [ -f "$f" ] || continue
+    base="$(basename "$f")"
+    [ "$base" = "ARCHOERA-NATIVE-MANIFEST.txt" ] && continue
+    case "$base" in ARCHOERA-NATIVE-MANIFEST.txt.tmp.*) continue ;; esac
+    grep -q "  ${base}\$" "$manifest" || die "完整性清单缺 ${base}"
+  done
+
+  # 文件权限守卫（最小权限）：bundle 内文件不得带组/其他用户写权限
+  # （`cp -a` 把构建机的 0666 权限带进包 → 同机其他用户可改写 FFI 库）。
+  # 目录保持 0755（需可穿越），普通文件应 0644/0755。
+  log "verify: 文件权限守卫（组/其他写位）"
+  bad_perm="$(find "$bundle" -type f -perm /022 -print | head -20 || true)"
+  if [ -n "$bad_perm" ]; then
+    echo "::error::以下 bundle 文件权限过宽（组/其他用户可写）：" >&2
+    printf '%s\n' "$bad_perm" >&2
+    die "请修正 bundle 文件权限（应为 0644 或 0755）后重跑 prepare"
+  fi
 
   smoke_run "$bundle/archoera_mvsync"
 }

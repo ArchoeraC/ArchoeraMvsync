@@ -3199,6 +3199,18 @@ class AppLocalizationsDe extends AppLocalizations {
   String get settingsSecurityUserDbDesc => 'Subsonic-Konten und Favoriten';
 
   @override
+  String get settingsSecurityIntegrityHashOnly =>
+      'Integrität der nativen Bibliotheken: nur Prüfsumme (Manifest ist nicht signiert)';
+
+  @override
+  String get settingsSecurityIntegrityMissing =>
+      'Integritätsprüfung der nativen Bibliotheken inaktiv: In dieser Installation fehlt das Integritätsmanifest. Neuinstallation empfohlen.';
+
+  @override
+  String get settingsSecurityIntegrityTampered =>
+      'Integritätsprüfung der nativen Bibliotheken fehlgeschlagen: Die Manifest-Signatur ist ungültig. Neuinstallation empfohlen.';
+
+  @override
   String get settingsSecurityLoggedIn => 'Angemeldet';
 
   @override
@@ -3568,6 +3580,13 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get vaultCrashDismiss => 'OK';
+
+  @override
+  String get vaultDegradedTitle => 'Credential-Tresor nicht verfügbar';
+
+  @override
+  String get vaultDegradedDesc =>
+      'Die Komponente des Credential-Tresors fehlt, ist nicht ausführbar oder wurde von Sicherheitssoftware blockiert. Der Anmeldestatus bleibt nur für diese Sitzung erhalten und geht nach einem Neustart verloren. Bitte installieren Sie die App neu oder prüfen Sie, ob native/archoera-vault unter Quarantäne steht oder die Ausführungsberechtigung fehlt.';
 
   @override
   String get vaultVersionTitle => 'Anormale Version des Anmeldedaten-Tresors';

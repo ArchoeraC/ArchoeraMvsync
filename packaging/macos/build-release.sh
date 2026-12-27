@@ -14,10 +14,10 @@
 #  步骤：
 #    bundle    .app 组装：拷入 native/、dylibbundler 收拢 FFmpeg/TagLib、
 #              install_name 归一化为 @loader_path、许可文本、公钥、ad-hoc 重签、
-#              生成原生完整性清单
+#              归一化文件权限、生成原生完整性清单
 #    verify    依赖守卫（架构单一 / 无构建机绝对路径 / 无 OpenSSL·libcurl /
-#              @loader_path·@rpath 可解析 / 清单齐全）+ dyld 实际 dlopen 每个
-#              FFI 库 + `archoerashell --version`
+#              @loader_path·@rpath 可解析 / 清单齐全）+ 文件权限守卫 +
+#              dyld 实际 dlopen 每个 FFI 库 + `archoerashell --version`
 #    package   DMG（拖拽安装，含「应用程序」链接与首次打开说明）+ zip（ditto）
 #    all       bundle → verify → package；**任一步失败即整体失败**
 #
@@ -450,7 +450,17 @@ do_bundle() {
   # 但必须在整包签名**之前**写入 Contents —— 清单是 `.app` 的 sealed resource，
   # 签名后再新增会让 `codesign --verify` 报 "a sealed resource is missing or
   # invalid"（用户机上即「已损坏」）。
+  # 清掉可能残留的旧清单/旧签名（本地重复 bundle 时避免旧签名绑到新清单）。
+  rm -f "$native/ARCHOERA-NATIVE-MANIFEST.txt" "$native/ARCHOERA-NATIVE-MANIFEST.sig1"
   sh "$ROOT/app/tool/gen_native_manifest.sh" "$native" "$exe"
+
+  # 权限归一化（最小权限）：.app 内不得有组/其他用户写位（本地文件复制
+  # 可能带入 0666/0777）。可执行文件 0755，其余 0644（脚本本身也要可执行）。
+  # 只改权限不改内容：不影响已生成的完整性清单摘要。
+  log "权限归一化（去组/其他写位）"
+  find "$app" -type d -exec chmod 755 {} +
+  find "$app" -type f -perm -u+x -exec chmod 755 {} +
+  find "$app" -type f ! -perm -u+x -exec chmod 644 {} +
 
   # 新增/改写 dylib 使原 ad-hoc 签名失效（Apple Silicon 拒载未签名 dylib）→ 重签整包
   log "codesign --deep --sign -"
@@ -533,6 +543,26 @@ PY
   done
   grep -q 'indexer-ffi.dylib' "$native/ARCHOERA-NATIVE-MANIFEST.txt" \
     || die "完整性清单缺 indexer-ffi.dylib"
+  # 清单必须覆盖 native/ 下每个常规文件（含 Mach-O 与数据文件），否则运行期
+  # 按 basename 查表会 fail-closed 或整包退回「无清单」。
+  manifest="$native/ARCHOERA-NATIVE-MANIFEST.txt"
+  [ -f "$manifest" ] || die "缺少完整性清单：Contents/native/ARCHOERA-NATIVE-MANIFEST.txt"
+  for f in "$native"/*; do
+    [ -f "$f" ] || continue
+    base="$(basename "$f")"
+    [ "$base" = "ARCHOERA-NATIVE-MANIFEST.txt" ] && continue
+    case "$base" in ARCHOERA-NATIVE-MANIFEST.txt.tmp.*) continue ;; esac
+    grep -q "  ${base}\$" "$manifest" || die "完整性清单缺 ${base}"
+  done
+
+  # 权限守卫（最小权限）：.app 内不得带组/其他写位；可执行文件须可执行。
+  log "权限守卫（组/其他写位）"
+  bad_perm="$(find "$app" -type f -perm -022 -print 2>/dev/null | head -20 || true)"
+  if [ -n "$bad_perm" ]; then
+    echo "::error::以下 .app 文件权限过宽（组/其他用户可写）：" >&2
+    printf '%s\n' "$bad_perm" >&2
+    die "请修正 .app 文件权限（应为 0644 或 0755）后重跑 bundle"
+  fi
 
   # 内嵌 CLI：覆盖 Rust staticlib 链入 + 参数分派
   log "archoerashell --version"

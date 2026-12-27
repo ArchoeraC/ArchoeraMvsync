@@ -93,12 +93,15 @@ fn run(args: &[String]) -> Result<i32> {
         }
         "selftest-seccomp" => selftest_seccomp(args),
         "selftest-mem" => {
-            // 内存护栏自检：分配一段敏感缓冲并报告是否真的锁进物理内存
-            // （Linux 可另以 /proc/<pid>/status 的 VmLck 交叉验证）。
-            let buf = memguard::LockedBuffer::new(64);
+            // 内存护栏自检：写入一段缓冲后报告护栏实际生效情况——
+            //   `locked`    = Unix `mlock` 成功（Linux 可另以 /proc/<pid>/status 的 VmLck 交叉验证）；
+            //   `encrypted` = Windows `CryptProtectMemory` 生效（内容以密文态存放）。
+            // 必须用 `take`（写入后加密），`new` 只分配清零区、不进入密文态。
+            let buf = memguard::LockedBuffer::take(vec![0x5au8; 64]);
             println!(
-                "ok memguard locked={} len={}",
+                "ok memguard locked={} encrypted={} len={}",
                 if buf.is_locked() { "true" } else { "false" },
+                if buf.is_encrypted() { "true" } else { "false" },
                 buf.len()
             );
             Ok(EXIT_OK)
@@ -107,8 +110,8 @@ fn run(args: &[String]) -> Result<i32> {
             require_args(args, 2)?;
             let svc = VaultService::new(&args[1])?;
             svc.init_crypto(None)?;
-            let master = svc.load_master_key_into(None, None)?;
-            let t = svc.get_or_create_auth_anchor(master.as_slice())?;
+            let mut master = svc.load_master_key_into(None, None)?;
+            let t = master.with_plain(|k| svc.get_or_create_auth_anchor(k))?;
             println!("ok {}", b64_encode(&t));
             Ok(EXIT_OK)
         }
@@ -142,8 +145,8 @@ fn run(args: &[String]) -> Result<i32> {
             };
             let svc = VaultService::with_store(&args[1], Box::new(FileStore::new(&args[1])));
             svc.init_crypto(injected)?;
-            let master = svc.load_master_key_into(None, None)?;
-            let t = svc.get_or_create_auth_anchor(master.as_slice())?;
+            let mut master = svc.load_master_key_into(None, None)?;
+            let t = master.with_plain(|k| svc.get_or_create_auth_anchor(k))?;
             println!("ok {}", b64_encode(&t));
             Ok(EXIT_OK)
         }
@@ -153,8 +156,8 @@ fn run(args: &[String]) -> Result<i32> {
             let password = Zeroizing::new(read_stdin_line("未读取到口令（stdin 第一行）")?);
             let svc = VaultService::with_store(&args[1], Box::new(NullSecretStore));
             svc.init_slots(password.as_bytes(), Some(kdf))?;
-            let master = svc.load_master_key_into(Some(password.as_bytes()), None)?;
-            let t = svc.get_or_create_auth_anchor(master.as_slice())?;
+            let mut master = svc.load_master_key_into(Some(password.as_bytes()), None)?;
+            let t = master.with_plain(|k| svc.get_or_create_auth_anchor(k))?;
             println!("ok {}", b64_encode(&t));
             Ok(EXIT_OK)
         }
@@ -164,8 +167,8 @@ fn run(args: &[String]) -> Result<i32> {
             let password = Zeroizing::new(read_stdin_line("未读取到口令（stdin 第一行）")?);
             let svc = VaultService::with_store(&args[1], Box::new(NullSecretStore));
             let code = Zeroizing::new(svc.init_m2a(password.as_bytes(), Some(kdf))?);
-            let master = svc.load_master_key_into(Some(password.as_bytes()), None)?;
-            let t = svc.get_or_create_auth_anchor(master.as_slice())?;
+            let mut master = svc.load_master_key_into(Some(password.as_bytes()), None)?;
+            let t = master.with_plain(|k| svc.get_or_create_auth_anchor(k))?;
             // 恢复码仅此一次展示：**直接写句柄**（不经 std 全局行缓冲，避免明文
             // 滞留堆上），写后随 Zeroizing 零化。
             let line = Zeroizing::new(format!("ok {} {}", b64_encode(&t), code.as_str()));
@@ -177,8 +180,8 @@ fn run(args: &[String]) -> Result<i32> {
             require_args(args, 2)?;
             let svc = VaultService::with_store(&args[1], Box::new(NullSecretStore));
             svc.init_m2b()?;
-            let master = svc.load_master_key_into(None, None)?;
-            let t = svc.get_or_create_auth_anchor(master.as_slice())?;
+            let mut master = svc.load_master_key_into(None, None)?;
+            let t = master.with_plain(|k| svc.get_or_create_auth_anchor(k))?;
             println!("ok {}", b64_encode(&t));
             Ok(EXIT_OK)
         }

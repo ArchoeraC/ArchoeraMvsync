@@ -35,6 +35,24 @@ import 'log/log.dart';
 import 'native_lib_paths.dart';
 import '../utils/safe_file.dart';
 
+/// 原生库完整性校验的当前状态（供设置页只读展示，不参与校验决策）。
+enum NativeIntegrityState {
+  /// 清单 + 合法分离签名：完整校验（正常）。
+  signed,
+
+  /// 清单存在但无签名：回退为仅摘要校验（降级，但仍能发现意外损坏）。
+  hashOnly,
+
+  /// 打包布局下找不到清单：校验被跳过（发布包缺件）。
+  missing,
+
+  /// 清单存在但签名非法：后续加载必然 fail-closed（异常）。
+  tampered,
+
+  /// 开发态（无清单且非打包布局）：不校验，界面不提示。
+  unavailableDev,
+}
+
 class NativeIntegrity {
   NativeIntegrity._();
 
@@ -72,6 +90,25 @@ class NativeIntegrity {
   static bool get manifestPresent {
     _locate();
     return _manifestPath != null;
+  }
+
+  /// 当前校验状态（只读；读取清单失败一律按 [NativeIntegrityState.missing] 处理）。
+  ///
+  /// 供设置页展示，**不改变**任何校验行为：真正的放行/拒绝仍只由
+  /// [verifyOrThrow] 决定。
+  static NativeIntegrityState get state {
+    final entries = _locate();
+    if (entries == null) {
+      return _isPackagedLayout()
+          ? NativeIntegrityState.missing
+          : NativeIntegrityState.unavailableDev;
+    }
+    if (_signaturePresent) {
+      return _signatureValid
+          ? NativeIntegrityState.signed
+          : NativeIntegrityState.tampered;
+    }
+    return NativeIntegrityState.hashOnly;
   }
 
   /// 校验单个库文件；无清单时跳过（dev），否则摘要不符即抛 [StateError]。
@@ -229,7 +266,33 @@ class NativeIntegrity {
   static void _warnDisabledOnce() {
     if (_warnedDisabled) return;
     _warnedDisabled = true;
+    // 打包态（可执行文件祖先链存在 native/ 目录）却找不到清单 → 这是**发布包
+    // 缺件**（打包脚本漏生成/漏打进包），不能按「开发态跳过」一笔带过：按
+    // ERROR 级别告警一次，便于用户与维护者定位。开发态（无 native/ 目录）仍
+    // 按 WARN 提示一次即可（flutter run / 测试可用）。
+    if (_isPackagedLayout()) {
+      Log.e(
+        'ffi',
+        '发布包缺少 $manifestName（native/ 目录存在但清单缺失），'
+        '已跳过原生库完整性校验（SEC-08）——请重新打包',
+      );
+      return;
+    }
     Log.w('ffi', '未找到 $manifestName，开发态跳过原生库完整性校验（SEC-08）');
+  }
+
+  /// 是否处于打包布局：可执行文件祖先链里存在 `native/` 目录（但清单缺失）。
+  ///
+  /// 只认祖先链（与 [_findManifest] 同一锚点），不读 cwd——测试/开发态 cwd 下
+  /// 的 `native/` 不算打包布局。
+  static bool _isPackagedLayout() {
+    if (debugTestMode) return false;
+    var dir = File(Platform.resolvedExecutable).parent;
+    for (var i = 0; i < 8; i++) {
+      if (Directory('${dir.path}/native').existsSync()) return true;
+      dir = dir.parent;
+    }
+    return false;
   }
 
   static void _warnUnsignedOnce() {

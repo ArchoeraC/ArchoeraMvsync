@@ -368,7 +368,7 @@ impl ServeSession {
             Ok(v) => v,
             Err(_) => return fail("握手负载非 base64"),
         };
-        let secret = if parts.len() >= 4 {
+        let mut secret = if parts.len() >= 4 {
             match b64_decode(parts[3]) {
                 Ok(v) => Some(LockedBuffer::take(v)),
                 Err(_) => return fail("握手负载非 base64"),
@@ -401,13 +401,16 @@ impl ServeSession {
         }
 
         let unlocked = (|| -> Result<(LockedBuffer, Vec<u8>)> {
-            let master = self
-                .service
-                .load_master_key_into(secret.as_ref().map(|s| s.as_slice()), label.as_deref())?;
-            let anchor = self.service.get_or_create_auth_anchor(master.as_slice())?;
+            let mut master = match secret.as_mut() {
+                Some(s) => {
+                    s.with_plain(|k| self.service.load_master_key_into(Some(k), label.as_deref()))?
+                }
+                None => self.service.load_master_key_into(None, label.as_deref())?,
+            };
+            let anchor = master.with_plain(|k| self.service.get_or_create_auth_anchor(k))?;
             Ok((master, anchor))
         })();
-        let (master, anchor) = match unlocked {
+        let (mut master, anchor) = match unlocked {
             Ok(v) => v,
             Err(VaultError::NeedRecovery(m)) => return fail(&format!("NEED_RECOVERY {m}")),
             Err(e @ VaultError::ShareBackendMismatch { .. }) => {
@@ -441,7 +444,7 @@ impl ServeSession {
                 Err(ReadErr::Timeout) => return 0,
                 Err(ReadErr::Io) => return 0,
             });
-            match self.dispatch(&cmd, master.as_slice(), &mut reader) {
+            match master.with_plain(|k| self.dispatch(&cmd, k, &mut reader)) {
                 DispatchResult::Quit => return 0,
                 DispatchResult::Continue => {}
             }
@@ -496,10 +499,10 @@ impl ServeSession {
         match self.service.get_with(uid, master) {
             Ok(None) => emit("ok null"),
             Ok(Some(got)) => {
-                // 解出的明文进锁定缓冲（mlock/VirtualLock）；base64 响应串用零化包装。
+                // 解出的明文进受保护缓冲（Unix mlock / Windows 按需加密）；base64 响应串用零化包装。
                 // 原先两者均直接 drop，会以明文残留在堆上。
-                let got = LockedBuffer::take(got);
-                let resp = Zeroizing::new(format!("ok {}", b64_encode(got.as_slice())));
+                let mut got = LockedBuffer::take(got);
+                let resp = Zeroizing::new(got.with_plain(|g| format!("ok {}", b64_encode(g))));
                 emit(&resp);
             }
             Err(e) => return err(&e.message()),
@@ -520,11 +523,11 @@ impl ServeSession {
         if payload.is_empty() {
             return err("set 缺少 stdin 负载行（base64）");
         }
-        let plain = LockedBuffer::take(match b64_decode(&payload) {
+        let mut plain = LockedBuffer::take(match b64_decode(&payload) {
             Ok(p) => p,
             Err(_) => return err("set 负载非 base64"),
         });
-        match self.service.set_with(uid, plain.as_slice(), master) {
+        match plain.with_plain(|p| self.service.set_with(uid, p, master)) {
             Ok(()) => emit("ok"),
             Err(e) => return err(&e.message()),
         }

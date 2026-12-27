@@ -3218,6 +3218,18 @@ class AppLocalizationsEs extends AppLocalizations {
   String get settingsSecurityUserDbDesc => 'Cuentas de Subsonic y favoritos';
 
   @override
+  String get settingsSecurityIntegrityHashOnly =>
+      'Integridad de las bibliotecas nativas: solo resumen (el manifiesto no está firmado)';
+
+  @override
+  String get settingsSecurityIntegrityMissing =>
+      'La verificación de integridad de las bibliotecas nativas está inactiva: a esta instalación le falta el manifiesto de integridad. Se recomienda reinstalar.';
+
+  @override
+  String get settingsSecurityIntegrityTampered =>
+      'La verificación de integridad de las bibliotecas nativas ha fallado: la firma del manifiesto no es válida. Se recomienda reinstalar.';
+
+  @override
   String get settingsSecurityLoggedIn => 'Sesión iniciada';
 
   @override
@@ -3591,6 +3603,13 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get vaultCrashDismiss => 'OK';
+
+  @override
+  String get vaultDegradedTitle => 'Bóveda de credenciales no disponible';
+
+  @override
+  String get vaultDegradedDesc =>
+      'Falta el componente de la bóveda de credenciales, no se puede ejecutar o lo bloqueó un software de seguridad. La sesión solo se conserva durante esta sesión y se perderá tras reiniciar. Vuelve a instalar la aplicación o comprueba si native/archoera-vault está en cuarentena o le falta permiso de ejecución.';
 
   @override
   String get vaultVersionTitle =>

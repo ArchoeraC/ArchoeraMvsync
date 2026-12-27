@@ -231,4 +231,35 @@ void main() {
       ),
     );
   });
+
+  test('state 反映设置页展示的四态', () {
+    // 无清单（测试接缝下不算打包布局）→ dev，设置页不提示
+    expect(NativeIntegrity.state, NativeIntegrityState.unavailableDev);
+
+    final lib = File('${nativeDir.path}/libx.so')
+      ..writeAsBytesSync(List<int>.generate(32, (i) => i));
+    final digest = sha256.convert(lib.readAsBytesSync()).toString();
+
+    // 仅摘要清单 → hashOnly（标黄）
+    manifest().writeAsStringSync('$digest  libx.so\n');
+    NativeIntegrity.resetForTest();
+    expect(NativeIntegrity.state, NativeIntegrityState.hashOnly);
+
+    // 附合法签名 → signed（正常，设置页不渲染）
+    NativeIntegrity.debugPublicKeyHex = _pubHexOf(
+      (ECCurve_secp256r1().G * _testD)!,
+    );
+    final text = '# test manifest\n\n$digest  libx.so\n';
+    manifest().writeAsStringSync(text);
+    File('${nativeDir.path}/${NativeIntegrity.manifestSignatureName}')
+        .writeAsBytesSync(_signText(text, _testD));
+    NativeIntegrity.resetForTest();
+    expect(NativeIntegrity.state, NativeIntegrityState.signed);
+
+    // 签名非法 → tampered（设置页报错）
+    File('${nativeDir.path}/${NativeIntegrity.manifestSignatureName}')
+        .writeAsBytesSync(List<int>.filled(8, 1));
+    NativeIntegrity.resetForTest();
+    expect(NativeIntegrity.state, NativeIntegrityState.tampered);
+  });
 }

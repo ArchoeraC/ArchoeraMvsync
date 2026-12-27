@@ -82,7 +82,7 @@ pub fn harden_process() -> Result<()> {
     }
 
     // 内存锁配额：先尽力抬高（RLIMIT_MEMLOCK 软限→硬限 / Windows 工作集下界），
-    // 让主密钥与明文缓冲的 mlock/VirtualLock 更容易成功（见 memguard）。
+    // 让主密钥与明文缓冲的 mlock 更容易成功（Unix；Windows 改用按需加密，见 memguard）。
     crate::memguard::raise_lock_quota();
 
     #[cfg(target_os = "linux")]

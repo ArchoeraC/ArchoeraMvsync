@@ -1542,6 +1542,50 @@ jobs:
           echo "── nightly assets ──"
           ls -lh nightly-assets
 
+      # SEC-08：nightly 走的是同一批目录型产物，也需要对
+      # ARCHOERA-NATIVE-MANIFEST.txt 做 key1 分离签名（与 release 作业同口径），
+      # 否则 nightly 用户机上的清单缺 .sig1，只能回退 hash-only 校验。
+      - name: 签名原生完整性清单（SEC-08）
+        shell: bash
+        env:
+          ARCHOERA_WM_KEY1_PEM: ${{ secrets.ARCHOERA_WM_KEY1_PEM }}
+        run: |
+          set -euo pipefail
+          if [ -z "${ARCHOERA_WM_KEY1_PEM:-}" ]; then
+            echo "未配置 ARCHOERA_WM_KEY1_PEM，跳过原生清单签名（不影响出包）"
+            exit 0
+          fi
+          sign_dir() {
+            if [ -d "$1" ]; then
+              bash app/tool/sign_native_manifest.sh "$1"
+            else
+              echo "跳过（目录不存在）：$1"
+            fi
+          }
+          for a in arm64 x64; do
+            sign_dir "artifacts/ArchoeraMvsync-macos-$a/archoera_mvsync.app/Contents/native"
+          done
+          sign_dir artifacts/ArchoeraMvsync-windows-x64/native
+          sign_dir artifacts/ArchoeraMvsync-linux-x64/native
+          # Windows 便携 zip：解压 → 签名其中清单 → 原地同文件名重压。
+          for z in artifacts/ArchoeraMvsync-windows-extra/*.zip; do
+            [ -f "$z" ] || continue
+            tmp="$(mktemp -d)"
+            unzip -q "$z" -d "$tmp"
+            d="$(dirname "$(find "$tmp" -name ARCHOERA-NATIVE-MANIFEST.txt -print -quit)")"
+            if [ -f "$d/ARCHOERA-NATIVE-MANIFEST.txt" ]; then
+              bash app/tool/sign_native_manifest.sh "$d"
+              zabs="$(readlink -f "$z")"
+              rm -f "$zabs"
+              (cd "$tmp" && zip -q -r "$zabs" .)
+              echo "→ 重签 $z"
+            else
+              echo "跳过（zip 内无清单）：$z"
+            fi
+            rm -rf "$tmp"
+          done
+          echo "── 原生清单签名完成 ──"
+
       - name: Publish / update nightly prerelease
         shell: bash
         env:

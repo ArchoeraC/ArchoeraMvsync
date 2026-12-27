@@ -66,10 +66,58 @@ extension _SecuritySectionView on _SecuritySectionState {
               enabled: _hasUserDb,
               onDestroy: _destroyUserDb,
             ),
+            _buildIntegrityNote(context),
           ],
         ),
         _buildDeviceBindSection(l10n, scheme),
       ],
+    );
+  }
+
+  /// 原生库完整性校验（SEC-08）状态说明：**只在降级/异常时**追加一行小字。
+  ///
+  /// 正常（已签名）与开发态不渲染任何内容——设置页的排版、间距与可点区域
+  /// 保持原样，用户不会因为这条安全检查多出任何操作或视觉噪音。
+  Widget _buildIntegrityNote(BuildContext context) {
+    final l10n = context.l10n;
+    final scheme = Theme.of(context).colorScheme;
+    final muted = scheme.onSurface.withValues(alpha: 0.5);
+    final (IconData? icon, Color color, String text) = switch (NativeIntegrity
+        .state) {
+      NativeIntegrityState.hashOnly => (
+          EtaIcons.shieldOutline,
+          muted,
+          l10n.settingsSecurityIntegrityHashOnly,
+        ),
+      NativeIntegrityState.missing => (
+          EtaIcons.alertOutline,
+          scheme.error,
+          l10n.settingsSecurityIntegrityMissing,
+        ),
+      NativeIntegrityState.tampered => (
+          EtaIcons.alertOutline,
+          scheme.error,
+          l10n.settingsSecurityIntegrityTampered,
+        ),
+      NativeIntegrityState.signed ||
+      NativeIntegrityState.unavailableDev => (null, muted, ''),
+    };
+    if (icon == null) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, size: 14, color: color),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              text,
+              style: TextStyle(fontSize: 11.5, height: 1.35, color: color),
+            ),
+          ),
+        ],
+      ),
     );
   }
 

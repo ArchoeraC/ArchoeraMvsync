@@ -278,8 +278,51 @@ install(FILES "${ENGINE_SRC_DIR}/libarchoera_mediaengine.so"
   DESTINATION "${CMAKE_INSTALL_PREFIX}/native" COMPONENT Runtime OPTIONAL)
 # FFmpeg 内嵌运行库（audio-engine 构建时自系统 FFmpeg 拷入其 build/ffmpeg/；
 # 与引擎同装 native/，引擎 RUNPATH=$ORIGIN 优先解析，系统 FFmpeg 升级不影响）。
-install(DIRECTORY "${ENGINE_SRC_DIR}/ffmpeg/"
-  DESTINATION "${CMAKE_INSTALL_PREFIX}/native" COMPONENT Runtime OPTIONAL)
+# 只装常规文件（实体）；跳过 SONAME 符号链接与 `.tmp` 残留——链接目标实体
+# 已以实体名（如 libavcodec.so.63.24.100）装入，加载器按 DT_NEEDED 的 SONAME
+# 名解析到它；装链接会让 `file(COPY)` 把链接解引用成重复实体（清单重复条目）。
+# 实体名与 SONAME 不同名时补一个同目录符号链接，打包脚本（prepare）会实体化。
+if(EXISTS "${ENGINE_SRC_DIR}/ffmpeg")
+  file(GLOB _FFMPEG_BUNDLE_FILES "${ENGINE_SRC_DIR}/ffmpeg/*")
+  set(_FFMPEG_REAL_FILES "")
+  set(_FFMPEG_NAMES "")
+  foreach(_ff IN LISTS _FFMPEG_BUNDLE_FILES)
+    if(IS_SYMLINK "${_ff}")
+      continue()
+    endif()
+    get_filename_component(_ff_base "${_ff}" NAME)
+    if(_ff_base MATCHES "\\.tmp")
+      continue()
+    endif()
+    list(APPEND _FFMPEG_REAL_FILES "${_ff}")
+    list(APPEND _FFMPEG_NAMES "${_ff_base}")
+  endforeach()
+  if(_FFMPEG_REAL_FILES)
+    install(FILES ${_FFMPEG_REAL_FILES}
+      DESTINATION "${CMAKE_INSTALL_PREFIX}/native" COMPONENT Runtime)
+    # 为每个已装实体补 SONAME 名：FFmpeg 的实体名带完整版本号
+    # （libavcodec.so.63.24.100），而 DT_NEEDED 只写 SONAME（libavcodec.so.63）。
+    # 从实体名前缀推断 SONAME（去掉最后两段版本号）；目标实体名写入
+    # `.ffmpeg-soname-links` 清单，由 packaging/linux/build-release.sh prepare
+    # 在生成完整性清单前实体化（链接本身无法进清单，且 artifact 传输可能丢链接）。
+    set(_FFMPEG_SONAME_LINKS "")
+    foreach(_ff_base IN LISTS _FFMPEG_NAMES)
+      if(_ff_base MATCHES "^(lib[^.]+\\.[^.]+\\.[^.]+)\\.[0-9]+\\.[0-9]+$")
+        set(_soname "${CMAKE_MATCH_1}")
+        if(NOT "${_soname}" STREQUAL "${_ff_base}")
+          list(APPEND _FFMPEG_SONAME_LINKS "${_soname} ${_ff_base}")
+        endif()
+      endif()
+    endforeach()
+    if(_FFMPEG_SONAME_LINKS)
+      string(REPLACE ";" "\n" _ffmpeg_soname_text "${_FFMPEG_SONAME_LINKS}")
+      file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/ffmpeg-soname-links.txt"
+        "${_ffmpeg_soname_text}\n")
+      install(FILES "${CMAKE_CURRENT_BINARY_DIR}/ffmpeg-soname-links.txt"
+        DESTINATION "${CMAKE_INSTALL_PREFIX}" COMPONENT Runtime)
+    endif()
+  endif()
+endif()
 install(FILES "${SCANNER_SRC_DIR}/scanner-ffi.so"
   DESTINATION "${CMAKE_INSTALL_PREFIX}/native" COMPONENT Runtime OPTIONAL)
 # 自研内核元数据桥动态库：scanner-ffi 经 $ORIGIN 加载（zk_metadata_* 无 JSON）；

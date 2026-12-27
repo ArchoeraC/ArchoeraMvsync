@@ -434,8 +434,10 @@ Windows 目标已双架构/双工具链构建，纯函数单测通过。此外�
 [security-review §8.5](security-review-2026-10-11.md)）：
 
 - **内存护栏**（`memguard.rs`）：主密钥 / KEK / 单条明文进 `LockedBuffer` —— Linux `mlock`、
-  Windows `VirtualLock`、Linux `MADV_DONTDUMP`，**每缓冲独占页**（页对齐），drop 时 zeroize + 解锁；
-  启动尽力抬额限，失败如实告警并降级为「仅 zeroize」（`selftest-mem` 可查）。**回归**：会话期 `VmLck>0`；
+  Linux `MADV_DONTDUMP`、**Windows `CryptProtectMemory`（按需原地加密，非 `VirtualLock`）**，
+  **每缓冲独占页**（页对齐），drop 时 zeroize + 解锁；启动尽力抬额限（仅 Unix），
+  失败如实告警并降级为「仅 zeroize」（`selftest-mem` 可查 `locked` / `encrypted`）。**回归**：会话期 `VmLck>0`；
+  Windows 侧明文只经 `with_plain(...)` 闭包短时取得（密文态存放，页落盘即密文）；
 - **zeroize 覆盖**：`get`/`set` 明文、响应串、会话主密钥、读线程行缓冲收口 `LockedBuffer`/`Zeroizing`；
   stdout/stdin 改**原始句柄 + 自有可零化缓冲**（std 全局缓冲会留明文——实测 Windows 内存扫描可命中）。
   修补后复验：**已删除凭据残留 0 命中**；

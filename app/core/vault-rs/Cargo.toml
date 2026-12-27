@@ -31,8 +31,10 @@ libc = "0.2"
 # ── 平台专属依赖（仅对应目标编译；Linux 依赖集保持不变，纯 Rust / 无 OpenSSL）──
 # Windows：DPAPI（CryptProtectData/UnprotectData）+ 进程护栏
 # （NtQueryInformationProcess / OpenProcess / QueryFullProcessImageNameW /
-#  SetProcessMitigationPolicy / GetExitCodeProcess）+ 内存锁
-# （VirtualLock/VirtualUnlock + SetProcessWorkingSetSize；见 src/memguard.rs）。
+#  SetProcessMitigationPolicy / GetExitCodeProcess）+ 内存保护
+# （CryptProtectMemory/CryptUnprotectMemory 按需原地加密；见 src/memguard.rs）。
+# 注意：**不再**导入 VirtualLock/VirtualUnlock/SetProcessWorkingSetSize——那组导入是
+# 杀软「隐藏自身 / 反取证」启发式的直接来源（详见 memguard.rs 模块注释）。
 [target.'cfg(windows)'.dependencies]
 windows = { version = "0.101", features = [
     "Win32_Foundation",
@@ -40,7 +42,6 @@ windows = { version = "0.101", features = [
     "Win32_Storage_FileSystem",
     "Win32_System_Console",
     "Win32_System_IO",
-    "Win32_System_Memory",
     "Win32_System_Threading",
     "Win32_System_ProcessStatus",
 ] }

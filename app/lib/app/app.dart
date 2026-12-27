@@ -25,6 +25,7 @@ import '../theme/theme_sources/theme_source_style.dart';
 import '../widgets/common/app_shortcuts.dart';
 import '../widgets/common/toast.dart';
 import '../widgets/common/vault_crash_gate.dart';
+import '../widgets/common/vault_degraded_gate.dart';
 import '../widgets/common/vault_unlock_gate.dart';
 import '../widgets/common/vault_version_gate.dart';
 import '../widgets/layout/window_controls.dart';
@@ -172,6 +173,10 @@ class ArchoeraMvsyncApp extends ConsumerWidget {
                 // 此前置于 MaterialApp 之上 → context.l10n 空引用崩溃
                 // （2026-08-15 修复实录）。
                 gate = VaultCrashGate(child: gate);
+                // 凭据保险库降级警告门（vault 组件缺失/无权限/数据损坏时
+                // 登录态仅本次会话）：首帧后弹一次显式警告。置于解锁门之外
+                // （不阻挡解锁），与其他门同样在 MaterialApp 之下。
+                gate = VaultDegradedGate(child: gate);
                 // 彩蛋视觉（缩放/镜像/反转/位移）包在最外层：作用于整棵 UI
                 // （Navigator 及以下，含弹窗）；除 #2 外永久生效、不还原。
                 gate = EasterEggVisualHost(child: gate);

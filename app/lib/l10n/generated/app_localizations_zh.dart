@@ -3035,6 +3035,16 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsSecurityUserDbDesc => 'Subsonic 账号与收藏数据';
 
   @override
+  String get settingsSecurityIntegrityHashOnly => '原生库完整性校验：仅摘要（清单未附带签名）';
+
+  @override
+  String get settingsSecurityIntegrityMissing =>
+      '原生库完整性校验未生效：安装包缺少完整性清单，建议重新安装';
+
+  @override
+  String get settingsSecurityIntegrityTampered => '原生库完整性校验未通过：清单签名无效，建议重新安装';
+
+  @override
   String get settingsSecurityLoggedIn => '已登录';
 
   @override
@@ -3375,6 +3385,13 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get vaultCrashDismiss => '知道了';
+
+  @override
+  String get vaultDegradedTitle => '凭据保险库不可用';
+
+  @override
+  String get vaultDegradedDesc =>
+      '凭据保险库组件缺失、权限不足或被安全软件拦截，当前登录态仅保留在本次会话，重启后需要重新登录。请重新安装应用，或检查安装目录中 native/archoera-vault 是否被隔离、是否具有执行权限。';
 
   @override
   String get vaultVersionTitle => '凭据保险库版本异常';
@@ -9832,6 +9849,16 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String get settingsSecurityUserDbDesc => 'Subsonic 账号与收藏数据';
 
   @override
+  String get settingsSecurityIntegrityHashOnly => '原生库完整性校验：仅摘要（清单未附带签名）';
+
+  @override
+  String get settingsSecurityIntegrityMissing =>
+      '原生库完整性校验未生效：安装包缺少完整性清单，建议重新安装';
+
+  @override
+  String get settingsSecurityIntegrityTampered => '原生库完整性校验未通过：清单签名无效，建议重新安装';
+
+  @override
   String get settingsSecurityLoggedIn => '已登录';
 
   @override
@@ -10172,6 +10199,13 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
 
   @override
   String get vaultCrashDismiss => '知道了';
+
+  @override
+  String get vaultDegradedTitle => '凭据保险库不可用';
+
+  @override
+  String get vaultDegradedDesc =>
+      '凭据保险库组件缺失、权限不足或被安全软件拦截，当前登录态仅保留在本次会话，重启后需要重新登录。请重新安装应用，或检查安装目录中 native/archoera-vault 是否被隔离、是否具有执行权限。';
 
   @override
   String get vaultVersionTitle => '凭据保险库版本异常';
@@ -16627,6 +16661,16 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get settingsSecurityUserDbDesc => 'Subsonic 帳號與收藏資料';
+
+  @override
+  String get settingsSecurityIntegrityHashOnly => '原生庫完整性校驗：僅摘要（清單未附帶簽章）';
+
+  @override
+  String get settingsSecurityIntegrityMissing =>
+      '原生庫完整性校驗未生效：安裝包缺少完整性清單，建議重新安裝';
+
+  @override
+  String get settingsSecurityIntegrityTampered => '原生庫完整性校驗未通過：清單簽章無效，建議重新安裝';
 
   @override
   String get settingsSecurityLoggedIn => '已登入';

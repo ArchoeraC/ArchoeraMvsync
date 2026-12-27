@@ -169,12 +169,28 @@ vault 进程**入口即硬化**（`main` 调 `guard::harden_process()`，**覆�
 
 - **内存护栏（Rust 三端，[`app/core/vault-rs/src/memguard.rs`](../app/core/vault-rs/src/memguard.rs)）**：
   主密钥 / KEK / 单条明文（`get` 结果、`set` 负载、握手口令）一律进 **`LockedBuffer`** ——
-  Linux/Unix `mlock`、Windows `VirtualLock`、Linux 另加 `madvise(MADV_DONTDUMP)`，drop 时**先 zeroize 再解锁**；
-  启动时尽力抬高额限（`RLIMIT_MEMLOCK` 软限→硬限 / Windows 工作集下界），仍失败则**如实告警并降级为「仅 zeroize」**
-  （可用 `archoera-vault selftest-mem` 查询 `locked=true|false`）。**每缓冲独占页**（页对齐分配）——
+  Linux/Unix `mlock` + Linux `madvise(MADV_DONTDUMP)`；**Windows 改为按需原地加密
+  `CryptProtectMemory(CRYPTPROTECTMEMORY_SAME_PROCESS)`**（理由见下），drop 时**先 zeroize 再解锁**；
+  启动时尽力抬高额限（`RLIMIT_MEMLOCK` 软限→硬限，仅 Unix），仍失败则**如实告警并降级为「仅 zeroize」**
+  （可用 `archoera-vault selftest-mem` 查询 `locked=true|false` 与 `encrypted=true|false`）。**每缓冲独占页**（页对齐分配）——
   否则相邻小缓冲的 `munlock` 会把仍在使用的缓冲一并解锁（实测会话期 `VmLck` 归零）。
+  明文只经 `LockedBuffer::with_plain(...)` 闭包**短时**取得，没有长期有效的 `&[u8]` 访问器。
   配套：`get`/`set` 明文与响应串、会话主密钥、读线程行缓冲均 `Zeroizing`/`LockedBuffer` 收口；
   stdout/stdin 走**原始句柄 + 自有可零化缓冲**（`std::io::{stdin,stdout}` 的全局缓冲会把明文留在堆上）。
+- **Windows 为何不用 `VirtualLock`（2026-12 变更）**：`VirtualLock` 受工作集配额约束，
+  非管理员进程经常直接失败（`ERROR_WORKING_SET_QUOTA`），而为了让锁定成功必须先调
+  `SetProcessWorkingSetSize(GetCurrentProcess(), …)` 抬高下限——`VirtualLock` +
+  `SetProcessWorkingSetSize` 这组**静态导入**同时出现，正是「隐藏自身 / 反取证」的启发式画像
+  （`SetProcessWorkingSetSize` 配 `(-1,-1)` 是恶意软件清空工作集抹痕迹的经典手法），
+  会让纯静态 ML 检测（VirusTotal 上 `Wacpew.C!ml` 一类）给出高分。
+  改用 `CryptProtectMemory` 后：pagefile 里落下的是**密文**，密钥为「本次开机 + 本进程」作用域，
+  `SAME_PROCESS` 下其它进程（含同用户 / admin）**无法解密**，进程退出即不可解——
+  对「离线取盘 / 抓 pagefile」这一真实威胁**更可靠**（`VirtualLock` 配额不足时是静默全失效）。
+  **如实声明的残留**：MSDN 明言数据在加密前、以及调用方解密期间**仍是明文**，
+  故 Windows 侧是「更可靠但有窗口」，而非 Unix `mlock` 的「成功即窗口为零」；
+  Windows 不再导入 `VirtualLock` / `VirtualUnlock` / `SetProcessWorkingSetSize`。
+  m2a 的 HKDF 输入是 `Argon2id(口令)‖deviceSecret` 的拼接，经 `LockedBuffer::concat` **直接拼进
+  受保护缓冲**（不再产生无保护的中间 `Vec`）。
 - **Linux**：`prctl(PR_SET_PDEATHSIG, SIGTERM)`（父死自动退出）、`RLIMIT_CORE=0`（崩溃不产 core）、`PR_SET_DUMPABLE=0`（禁 `/proc/pid/mem`、ptrace 读取），以及 **seccomp-BPF denylist 过滤器**：命中 `ptrace` / `process_vm_readv|writev` / `execve` / `bpf` / 内核模块 / 命名空间 / `io_uring` 等，以及 **`AF_INET` / `AF_INET6` 的 `socket()`** → `SECCOMP_RET_KILL_PROCESS`（内核以 `SIGSYS` 杀进程）。**`AF_UNIX` 一律放行**，故 libsecret / D-Bus 仍可用；`clone`/`clone3` 等线程创建路径有意放行（避免删 NativeAOT 运行时而自砖）。
 - **denylist 逐条生效性自检**（Linux）：`archoera-vault selftest-seccomp list` 对每条被拒系统调用各 fork 一个
   子进程**实际调用一次**，内核以 `SIGSYS` 终止才算生效（过滤器「装载」≠ 名单真的拦得住）；实测 `killed=33/33`。

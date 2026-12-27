@@ -3223,6 +3223,18 @@ class AppLocalizationsFr extends AppLocalizations {
   String get settingsSecurityUserDbDesc => 'Comptes Subsonic et favoris';
 
   @override
+  String get settingsSecurityIntegrityHashOnly =>
+      'Intégrité des bibliothèques natives : empreinte seule (le manifeste n’est pas signé)';
+
+  @override
+  String get settingsSecurityIntegrityMissing =>
+      'La vérification d’intégrité des bibliothèques natives est inactive : le manifeste d’intégrité manque dans cette installation. Réinstallation recommandée.';
+
+  @override
+  String get settingsSecurityIntegrityTampered =>
+      'La vérification d’intégrité des bibliothèques natives a échoué : la signature du manifeste est invalide. Réinstallation recommandée.';
+
+  @override
   String get settingsSecurityLoggedIn => 'Connecté';
 
   @override
@@ -3597,6 +3609,13 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get vaultCrashDismiss => 'OK';
+
+  @override
+  String get vaultDegradedTitle => 'Coffre de credentials indisponible';
+
+  @override
+  String get vaultDegradedDesc =>
+      'Le composant du coffre de credentials est manquant, non exécutable ou bloqué par un logiciel de sécurité. La connexion n’est conservée que pour cette session et sera perdue après un redémarrage. Veuillez réinstaller l’application, ou vérifier si native/archoera-vault a été mis en quarantaine ou n’a pas le droit d’exécution.';
 
   @override
   String get vaultVersionTitle => 'Version anormale du coffre d\'identifiants';

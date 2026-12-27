@@ -3068,6 +3068,18 @@ class AppLocalizationsKo extends AppLocalizations {
   String get settingsSecurityUserDbDesc => 'Subsonic 계정 및 즐겨찾기 데이터';
 
   @override
+  String get settingsSecurityIntegrityHashOnly =>
+      '네이티브 라이브러리 무결성: 다이제스트만 검증 (매니페스트에 서명이 없음)';
+
+  @override
+  String get settingsSecurityIntegrityMissing =>
+      '네이티브 라이브러리 무결성 검사가 비활성 상태입니다: 이 설치에 무결성 매니페스트가 없습니다. 재설치를 권장합니다.';
+
+  @override
+  String get settingsSecurityIntegrityTampered =>
+      '네이티브 라이브러리 무결성 검사에 실패했습니다: 매니페스트 서명이 유효하지 않습니다. 재설치를 권장합니다.';
+
+  @override
   String get settingsSecurityLoggedIn => '로그인됨';
 
   @override
@@ -3418,6 +3430,13 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get vaultCrashDismiss => '확인';
+
+  @override
+  String get vaultDegradedTitle => '자격 증명 보관소를 사용할 수 없습니다';
+
+  @override
+  String get vaultDegradedDesc =>
+      '자격 증명 보관소 구성 요소가 없거나 실행할 수 없거나 보안 소프트웨어에 의해 차단되었습니다. 현재 로그인 상태는 이번 세션에서만 유지되며 재시작 후에는 다시 로그인해야 합니다. 앱을 다시 설치하거나 native/archoera-vault가 격리되었는지, 실행 권한이 있는지 확인하세요.';
 
   @override
   String get vaultVersionTitle => '자격 증명 vault 버전 이상';

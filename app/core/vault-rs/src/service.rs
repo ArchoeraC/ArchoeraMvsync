@@ -217,15 +217,10 @@ impl VaultService {
         let master = Zeroizing::new(crypto::random_vec(KEY_SIZE)?);
         let salt = crypto::random_vec(format::SALT_SIZE)?;
         let ad = build_slot_ad(&vault_id, SlotKind::Password);
-        let kek = LockedBuffer::take(crypto::argon2id(password, &salt, &ad, kdf, KEY_SIZE)?);
-        let slot = format::wrap_slot(
-            SlotKind::Password,
-            Some(kdf),
-            salt,
-            kek.as_slice(),
-            &master,
-            &ad,
-        )?;
+        let mut kek = LockedBuffer::take(crypto::argon2id(password, &salt, &ad, kdf, KEY_SIZE)?);
+        let slot = kek.with_plain(|k| {
+            format::wrap_slot(SlotKind::Password, Some(kdf), salt, k, &master, &ad)
+        })?;
         let file = VaultFile {
             mode: VaultMode::Slots,
             backend: None,
@@ -265,41 +260,36 @@ impl VaultService {
 
         let build = || -> Result<VaultFile> {
             let pd_ad = build_slot_ad(&vault_id, SlotKind::PasswordDevice);
-            let base_kek =
+            let mut base_kek =
                 LockedBuffer::take(crypto::argon2id(password, &salt, &pd_ad, kdf, KEY_SIZE)?);
-            let mut ikm = Zeroizing::new(base_kek.as_slice().to_vec());
-            ikm.extend_from_slice(&device_secret);
-            let pd_kek = LockedBuffer::take(crypto::hkdf_sha256(
-                &ikm,
-                &salt,
-                PWDEV_INFO.as_bytes(),
-                KEY_SIZE,
-            ));
-            let pd_slot = format::wrap_slot(
-                SlotKind::PasswordDevice,
-                Some(kdf),
-                salt.clone(),
-                pd_kek.as_slice(),
-                &master,
-                &pd_ad,
-            )?;
+            // HKDF 输入 `Argon2id(口令)‖deviceSecret` 直接拼进受保护缓冲，
+            // 不产生无保护的中间 Vec（见 LockedBuffer::concat）。
+            let mut ikm = base_kek.with_plain(|k| LockedBuffer::concat(&[k, &device_secret[..]]));
+            let mut pd_kek = LockedBuffer::take(
+                ikm.with_plain(|i| crypto::hkdf_sha256(i, &salt, PWDEV_INFO.as_bytes(), KEY_SIZE)),
+            );
+            let pd_slot = pd_kek.with_plain(|k| {
+                format::wrap_slot(
+                    SlotKind::PasswordDevice,
+                    Some(kdf),
+                    salt.clone(),
+                    k,
+                    &master,
+                    &pd_ad,
+                )
+            })?;
 
             let rec_salt = crypto::random_vec(format::SALT_SIZE)?;
             let rec_ad = build_slot_ad(&vault_id, SlotKind::Recovery);
-            let rec_kek = LockedBuffer::take(crypto::hkdf_sha256(
+            let mut rec_kek = LockedBuffer::take(crypto::hkdf_sha256(
                 &recovery_bytes,
                 &rec_salt,
                 RECOVERY_INFO.as_bytes(),
                 KEY_SIZE,
             ));
-            let rec_slot = format::wrap_slot(
-                SlotKind::Recovery,
-                None,
-                rec_salt,
-                rec_kek.as_slice(),
-                &master,
-                &rec_ad,
-            )?;
+            let rec_slot = rec_kek.with_plain(|k| {
+                format::wrap_slot(SlotKind::Recovery, None, rec_salt, k, &master, &rec_ad)
+            })?;
 
             Ok(VaultFile {
                 mode: VaultMode::Slots,
@@ -344,15 +334,15 @@ impl VaultService {
         let device_secret = Zeroizing::new(device::create_and_save(&self.data_dir)?);
         let salt = crypto::random_vec(format::SALT_SIZE)?;
         let ad = build_slot_ad(&vault_id, SlotKind::Device);
-        let kek = LockedBuffer::take(crypto::hkdf_sha256(
+        let mut kek = LockedBuffer::take(crypto::hkdf_sha256(
             &device_secret,
             &salt,
             DEVICE_INFO.as_bytes(),
             KEY_SIZE,
         ));
         let build = || -> Result<VaultFile> {
-            let slot =
-                format::wrap_slot(SlotKind::Device, None, salt, kek.as_slice(), &master, &ad)?;
+            let slot = kek
+                .with_plain(|k| format::wrap_slot(SlotKind::Device, None, salt, k, &master, &ad))?;
             Ok(VaultFile {
                 mode: VaultMode::Slots,
                 backend: None,
@@ -419,28 +409,22 @@ impl VaultService {
             None
         };
 
-        let old_base = LockedBuffer::take(crypto::argon2id(
+        let mut old_base = LockedBuffer::take(crypto::argon2id(
             password, &slot.salt, &ad, slot.kdf, KEY_SIZE,
         )?);
-        let old_kek = match &device_secret {
+        let mut old_kek = match &device_secret {
             Some(ds) => {
-                let mut ikm = Zeroizing::new(old_base.as_slice().to_vec());
-                ikm.extend_from_slice(ds);
-                LockedBuffer::take(crypto::hkdf_sha256(
-                    &ikm,
-                    &slot.salt,
-                    PWDEV_INFO.as_bytes(),
-                    KEY_SIZE,
-                ))
+                let mut ikm = old_base.with_plain(|k| LockedBuffer::concat(&[k, &ds[..]]));
+                LockedBuffer::take(ikm.with_plain(|i| {
+                    crypto::hkdf_sha256(i, &slot.salt, PWDEV_INFO.as_bytes(), KEY_SIZE)
+                }))
             }
             None => old_base,
         };
-        let k = Zeroizing::new(crypto::aes256gcm_decrypt(
-            old_kek.as_slice(),
-            &slot.nonce,
-            &slot.wrapped,
-            &ad,
-        )?);
+        let k =
+            Zeroizing::new(old_kek.with_plain(|kek| {
+                crypto::aes256gcm_decrypt(kek, &slot.nonce, &slot.wrapped, &ad)
+            })?);
 
         let mac = format::compute_slots_mac(&k, vault.mac_input.as_ref().unwrap());
         if !bool::from(mac.ct_eq(vault.trailer.as_ref().unwrap().as_slice())) {
@@ -449,22 +433,19 @@ impl VaultService {
             ));
         }
 
-        let new_base =
+        let mut new_base =
             LockedBuffer::take(crypto::argon2id(password, &new_salt, &ad, kdf, KEY_SIZE)?);
-        let new_kek = match &device_secret {
+        let mut new_kek = match &device_secret {
             Some(ds) => {
-                let mut ikm = Zeroizing::new(new_base.as_slice().to_vec());
-                ikm.extend_from_slice(ds);
-                LockedBuffer::take(crypto::hkdf_sha256(
-                    &ikm,
-                    &new_salt,
-                    PWDEV_INFO.as_bytes(),
-                    KEY_SIZE,
-                ))
+                let mut ikm = new_base.with_plain(|k| LockedBuffer::concat(&[k, &ds[..]]));
+                LockedBuffer::take(ikm.with_plain(|i| {
+                    crypto::hkdf_sha256(i, &new_salt, PWDEV_INFO.as_bytes(), KEY_SIZE)
+                }))
             }
             None => new_base,
         };
-        let wrapped = crypto::aes256gcm_encrypt(new_kek.as_slice(), &new_nonce, &k, &ad)?;
+        let wrapped =
+            new_kek.with_plain(|kek| crypto::aes256gcm_encrypt(kek, &new_nonce, &k, &ad))?;
         vault.slots[index] = Slot {
             kind: slot.kind,
             kdf,
@@ -477,7 +458,7 @@ impl VaultService {
 
     // ── 解锁 ────────────────────────────────────────────────────────
 
-    /// 重建主密钥到**锁定缓冲**（mlock/VirtualLock；slots：secret/label 语义随因子模式；
+    /// 重建主密钥到**受保护缓冲**（Unix mlock / Windows 按需加密；slots：secret/label 语义随因子模式；
     /// crypto：整体取回）。返回的 [LockedBuffer] 在 drop 时 zeroize + 解锁。
     pub fn load_master_key_into(
         &self,
@@ -497,15 +478,13 @@ impl VaultService {
             })?;
             let kinds: Vec<SlotKind> = vault.slots.iter().map(|s| s.kind).collect();
             let slot_mode = detect_slots_mode(&kinds);
-            let (slot, kek) = self.select_slot_and_kek(&vault, slot_mode, secret, label)?;
+            let (slot, mut kek) = self.select_slot_and_kek(&vault, slot_mode, secret, label)?;
             let ad = build_slot_ad(&vault_id, slot.kind);
-            let k = LockedBuffer::take(crypto::aes256gcm_decrypt(
-                kek.as_slice(),
-                &slot.nonce,
-                &slot.wrapped,
-                &ad,
-            )?);
-            let mac = format::compute_slots_mac(k.as_slice(), &mac_input);
+            let mut k =
+                LockedBuffer::take(kek.with_plain(|kk| {
+                    crypto::aes256gcm_decrypt(kk, &slot.nonce, &slot.wrapped, &ad)
+                })?);
+            let mac = k.with_plain(|kk| format::compute_slots_mac(kk, &mac_input));
             if !bool::from(mac.ct_eq(trailer.as_slice())) {
                 return Err(VaultError::auth_tag(
                     "slots vault 尾部 HMAC 校验失败（header/条目被篡改）",
@@ -603,21 +582,17 @@ impl VaultService {
                         .clone();
                     let device_secret = Zeroizing::new(device::load(&self.data_dir)?);
                     let ad = build_slot_ad(vault_id, pd_slot.kind);
-                    let base = LockedBuffer::take(crypto::argon2id(
+                    let mut base = LockedBuffer::take(crypto::argon2id(
                         secret,
                         &pd_slot.salt,
                         &ad,
                         pd_slot.kdf,
                         KEY_SIZE,
                     )?);
-                    let mut ikm = Zeroizing::new(base.as_slice().to_vec());
-                    ikm.extend_from_slice(&device_secret);
-                    let kek = LockedBuffer::take(crypto::hkdf_sha256(
-                        &ikm,
-                        &pd_slot.salt,
-                        PWDEV_INFO.as_bytes(),
-                        KEY_SIZE,
-                    ));
+                    let mut ikm = base.with_plain(|k| LockedBuffer::concat(&[k, &device_secret[..]]));
+                    let kek = LockedBuffer::take(ikm.with_plain(|i| {
+                        crypto::hkdf_sha256(i, &pd_slot.salt, PWDEV_INFO.as_bytes(), KEY_SIZE)
+                    }));
                     Ok((pd_slot, kek))
                 }
             }

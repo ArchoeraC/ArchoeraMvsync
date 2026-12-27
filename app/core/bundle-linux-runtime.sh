@@ -93,6 +93,11 @@ done
 
 # 归一化 RUNPATH：native/ 与 lib/ 下的 ELF 一律 $ORIGIN
 # （主可执行 archoera_mvsync 的 $ORIGIN/lib 是必要的，不在处理范围内）
+# 同时清掉构建机路径泄漏（如 $HOME/.local/ffmpeg-minimal/lib、Flutter ephemeral
+# 目录）：这些绝对路径进了 RUNPATH，用户机上不存在 → 引擎/插件按它解析不到
+# 同目录内嵌库，会回退系统库或加载失败；rpm 的 check-rpaths 也会直接报错。
+# 注意：native/ 下的 FFmpeg 实体库**不能**改 RUNPATH——它们只依赖 libc/libm，
+# 且被引擎以 DT_NEEDED 解析，保持 $ORIGIN 或空都行；统一设为 $ORIGIN 即可。
 if command -v patchelf >/dev/null 2>&1; then
   scan_dirs=("$native")
   [[ -d "$bundle/lib" ]] && scan_dirs+=("$bundle/lib")
