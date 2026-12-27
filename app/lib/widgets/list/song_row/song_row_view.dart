@@ -142,7 +142,10 @@ extension _SongRowView on _SongRowState {
                                       titleRanges,
                                       style: theme.textTheme.bodyLarge
                                           ?.copyWith(
-                                            fontWeight: FontWeight.w500,
+                                            // 正在播放的曲目加重字重，与其它行拉开层级。
+                                            fontWeight: isPlaying
+                                                ? FontWeight.w700
+                                                : FontWeight.w500,
                                             color: isPlaying ? primary : null,
                                           ),
                                       maxLines: 1,

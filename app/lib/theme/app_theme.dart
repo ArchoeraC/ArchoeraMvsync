@@ -215,6 +215,15 @@ ThemeData buildAppTheme(
   final onSurfaceVariantColor = highContrast
       ? (dark ? const Color(0xFFD0D0D0) : const Color(0xFF2A2A2A))
       : c.onSurfaceVariant;
+  // 高对比度：次级前景/描边的不透明度与线宽统一收紧（避免各组件各自写死
+  // 0.3~0.7 的淡描边在高对比模式下仍然过淡）。
+  final Color highContrastDivider = outlineColor.withValues(
+    alpha: highContrast ? 0.9 : 0.6,
+  );
+  final Color highContrastOutline = outlineColor.withValues(
+    alpha: highContrast ? 0.9 : 0.5,
+  );
+  final double highContrastBorderWidth = highContrast ? 1.4 : 1;
 
   // 主/次色家族：solid 用中性灰阶（对齐 SOLID_PALETTE）；否则按种子生成
   final Color primary;
@@ -320,7 +329,9 @@ ThemeData buildAppTheme(
         onSurface: c.onSurface,
         onSurfaceVariant: onSurfaceVariantColor,
         outline: outlineColor,
-        outlineVariant: outlineColor.withValues(alpha: 0.55),
+        outlineVariant: outlineColor.withValues(
+          alpha: highContrast ? 0.85 : 0.55,
+        ),
         surfaceContainerLowest: surface,
         surfaceContainerLow: surfaceAlt,
         surfaceContainer: surfacePanel,
@@ -351,8 +362,9 @@ ThemeData buildAppTheme(
     // 统一中英混排度量（消除字体错位）
     fontFamily: fontFamily,
     fontFamilyFallback: _cjkFontFallback,
-    visualDensity:
-        uiDensity == 'compact' ? VisualDensity.compact : VisualDensity.standard,
+    visualDensity: uiDensity == 'compact'
+        ? VisualDensity.compact
+        : VisualDensity.standard,
     materialTapTargetSize: uiDensity == 'compact'
         ? MaterialTapTargetSize.shrinkWrap
         : MaterialTapTargetSize.padded,
@@ -382,9 +394,9 @@ ThemeData buildAppTheme(
       ),
     ),
     // 分隔线
-    dividerColor: outlineColor.withValues(alpha: highContrast ? 0.9 : 0.6),
+    dividerColor: highContrastDivider,
     dividerTheme: DividerThemeData(
-      color: outlineColor.withValues(alpha: highContrast ? 0.9 : 0.6),
+      color: highContrastDivider,
       thickness: highContrast ? 1.5 : 1,
       space: 1,
     ),
@@ -419,23 +431,29 @@ ThemeData buildAppTheme(
       filled: true,
       fillColor: inputFill,
       hintStyle: TextStyle(
-        color: c.onSurfaceVariant.withValues(alpha: 0.7),
+        color: onSurfaceVariantColor.withValues(
+          alpha: highContrast ? 0.95 : 0.7,
+        ),
         fontSize: 13,
       ),
       contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(radius(AppRadius.control)),
-        borderSide: BorderSide.none,
+        borderSide: highContrast
+            ? BorderSide(color: highContrastOutline, width: 1.2)
+            : BorderSide.none,
       ),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(radius(AppRadius.control)),
-        borderSide: BorderSide.none,
+        borderSide: highContrast
+            ? BorderSide(color: highContrastOutline, width: 1.2)
+            : BorderSide.none,
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(radius(AppRadius.control)),
         borderSide: BorderSide(
-          color: scheme.primary.withValues(alpha: 0.7),
-          width: 1.2,
+          color: scheme.primary.withValues(alpha: highContrast ? 1 : 0.7),
+          width: highContrast ? 1.6 : 1.2,
         ),
       ),
     ),
@@ -450,7 +468,10 @@ ThemeData buildAppTheme(
       elevation: 0,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(radius(AppRadius.dialog)),
-        side: BorderSide(color: outlineColor.withValues(alpha: highContrast ? 0.9 : 0.5), width: highContrast ? 1.4 : 1),
+        side: BorderSide(
+          color: highContrastOutline,
+          width: highContrastBorderWidth,
+        ),
       ),
       titleTextStyle: TextStyle(
         color: c.onSurface,
@@ -460,10 +481,12 @@ ThemeData buildAppTheme(
     ),
     // 细滚动条
     scrollbarTheme: ScrollbarThemeData(
-      thickness: const WidgetStatePropertyAll(6),
+      thickness: WidgetStatePropertyAll(highContrast ? 8 : 6),
       thumbColor: WidgetStatePropertyAll(
         c.onSurface.withValues(
-          alpha: brightness == Brightness.dark ? 0.22 : 0.28,
+          alpha: highContrast
+              ? 0.55
+              : (brightness == Brightness.dark ? 0.22 : 0.28),
         ),
       ),
       thumbVisibility: const WidgetStatePropertyAll(true),
@@ -491,7 +514,10 @@ ThemeData buildAppTheme(
       surfaceTintColor: Colors.transparent,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(radius(12)),
-        side: BorderSide(color: outlineColor.withValues(alpha: highContrast ? 0.9 : 0.5), width: highContrast ? 1.4 : 1),
+        side: BorderSide(
+          color: highContrastOutline,
+          width: highContrastBorderWidth,
+        ),
       ),
       textStyle: TextStyle(color: c.onSurface, fontSize: 13),
     ),
@@ -505,18 +531,22 @@ ThemeData buildAppTheme(
     ),
     // 滑块（播放进度条；颜色跟随主题主色——自定义/系统主题色时同步变化）
     sliderTheme: SliderThemeData(
-      trackHeight: 3,
+      trackHeight: highContrast ? 4 : 3,
       activeTrackColor: scheme.primary,
-      inactiveTrackColor: c.onSurface.withValues(alpha: 0.12),
+      inactiveTrackColor: c.onSurface.withValues(
+        alpha: highContrast ? 0.35 : 0.12,
+      ),
       thumbColor: scheme.primary,
-      overlayColor: scheme.primary.withValues(alpha: 0.15),
+      overlayColor: scheme.primary.withValues(
+        alpha: highContrast ? 0.28 : 0.15,
+      ),
       thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6),
       overlayShape: const RoundSliderOverlayShape(overlayRadius: 14),
     ),
     // 进度条
     progressIndicatorTheme: ProgressIndicatorThemeData(
       color: scheme.primary,
-      linearTrackColor: c.onSurface.withValues(alpha: 0.1),
+      linearTrackColor: c.onSurface.withValues(alpha: highContrast ? 0.3 : 0.1),
     ),
   );
 }

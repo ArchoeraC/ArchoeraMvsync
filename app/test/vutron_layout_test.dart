@@ -180,23 +180,35 @@ void main() {
     expect(find.byType(LyricsEdgeFade), findsOneWidget);
     expect(view.currentFontSize, view.fontSize);
 
-    // 播放键：椭圆胶囊（横向长于纵向），实心底色跟随主题色。
+    // 播放键：暂停态插槽随形状收成方形宽（两侧控件跟随收紧）。
     final scheme = Theme.of(tester.element(find.byType(Scaffold))).colorScheme;
     final playButton = tester.widget<PlayPauseButton>(
       find.byType(PlayPauseButton),
     );
     expect(playButton.playing, isFalse);
-    final pill = tester.getSize(find.byType(PlayPauseButton));
-    expect(pill.width, greaterThan(pill.height));
+    final slot = tester.getSize(find.byType(PlayPauseButton));
+    expect(
+      slot.width,
+      closeTo(slot.height, 0.001),
+      reason: '暂停态插槽=方形宽（不再固定按椭圆占位）',
+    );
+    final pillFinder = find.descendant(
+      of: find.byType(PlayPauseButton),
+      matching: find.byType(Container),
+    );
+    final body = tester.getSize(pillFinder.first);
+    expect(body.width, closeTo(body.height, 0.001), reason: '暂停态为 1:1 方形');
+    expect(
+      ((tester.widget<Container>(pillFinder.first).decoration! as BoxDecoration)
+                  .borderRadius!
+              as BorderRadius)
+          .topLeft
+          .x,
+      closeTo(body.height * PlayPauseButton.radiusFactor, 0.001),
+      reason: '暂停态为方圆角（非正圆半圆）',
+    );
     final fill =
-        (tester
-                    .widget<AnimatedContainer>(
-                      find.descendant(
-                        of: find.byType(PlayPauseButton),
-                        matching: find.byType(AnimatedContainer),
-                      ),
-                    )
-                    .decoration!
+        (tester.widget<Container>(pillFinder.first).decoration!
                 as BoxDecoration)
             .color;
     expect(fill, scheme.primary);

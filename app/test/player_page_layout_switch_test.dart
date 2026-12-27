@@ -23,6 +23,7 @@ import 'package:archoera_mvsync/services/playback/playback_notifier.dart';
 import 'package:archoera_mvsync/services/playback/playback_state.dart';
 import 'package:archoera_mvsync/stores/app_prefs.dart';
 import 'package:archoera_mvsync/stores/lyrics_provider.dart';
+import 'package:archoera_mvsync/widgets/player/playback_progress_slider.dart';
 import 'package:archoera_mvsync/widgets/player/player_cover.dart';
 import 'package:archoera_mvsync/widgets/player/player_lyrics_block.dart';
 
@@ -230,5 +231,60 @@ void main() {
     // 经典布局使用自己的封面块，不应再出现默认布局的 PlayerCoverBlock。
     expect(find.byType(PlayerCoverBlock), findsNothing);
     expect(find.byType(PlayerFullscreenCover), findsNothing);
+  });
+
+  testWidgets('自动沉浸下拖动进度条：控件不跟随隐藏超时', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(1200, 720));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final container = _container();
+    addTearDown(container.dispose);
+    container.read(appPrefsProvider.notifier).setAutoImmersive(true);
+    await _pumpPage(tester, container);
+
+    // 基线：不操作，5 秒后底栏控件应淡出。
+    await tester.pump(const Duration(seconds: 6));
+    final baseline = find.byType(PlaybackProgressSlider);
+    expect(baseline, findsOneWidget);
+
+    // 指针抖动唤起控件并开始拖动进度条。
+    final slider = tester.getCenter(baseline);
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: slider);
+    await tester.pump();
+    await mouse.moveTo(slider + const Offset(4, 0));
+    await tester.pump();
+    final drag = await tester.startGesture(slider);
+    await drag.moveBy(const Offset(60, 0));
+    await tester.pump();
+
+    // 拖动期间长时间不操作：控件仍可见（不触发 5 秒隐藏超时）。
+    await tester.pump(const Duration(seconds: 8));
+    expect(
+      tester
+          .widget<IgnorePointer>(
+            find
+                .ancestor(of: baseline, matching: find.byType(IgnorePointer))
+                .first,
+          )
+          .ignoring,
+      isFalse,
+      reason: '拖动中控件必须保持可交互（未隐藏）',
+    );
+
+    await drag.up();
+    await tester.pump();
+    await mouse.removePointer();
+    await tester.pump(const Duration(seconds: 6));
+    expect(
+      tester
+          .widget<IgnorePointer>(
+            find
+                .ancestor(of: baseline, matching: find.byType(IgnorePointer))
+                .first,
+          )
+          .ignoring,
+      isTrue,
+      reason: '松手并超时后控件应恢复隐藏',
+    );
   });
 }

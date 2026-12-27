@@ -2,8 +2,9 @@
 // Copyright (C) 2026 Archoera && BetaStudio2
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-/// 播放/暂停胶囊键（[PlayPauseButton]）的观感与交互契约：
-/// - 形状是椭圆（横向长于纵向），不再是纯圆形；
+/// 播放/暂停键（[PlayPauseButton]）的观感与交互契约：
+/// - 暂停态 = 圆角方形（1:1，方圆角），播放态 = 横向椭圆（1.45:1，胶囊）；
+/// - 插槽随形状收紧/展开、按钮居中 → 两侧控件跟随让位且左右间距对称；
 /// - 字形随播放状态切换（三角 / 双竖线），缓冲时换成进度圈；
 /// - 无内容时不可点，有内容时点击回调 toggle。
 library;
@@ -39,34 +40,151 @@ Future<void> _pump(
   await tester.pump(const Duration(milliseconds: 400));
 }
 
-void main() {
-  testWidgets('形状为椭圆：横向长于纵向，且主题色实心底', (tester) async {
-    await _pump(tester, playing: false, onPressed: () {});
-    final size = tester.getSize(find.byType(PlayPauseButton));
-    expect(size.width, greaterThan(size.height));
-    expect(
-      size.width / size.height,
-      closeTo(PlayPauseButton.widthFactor, 0.001),
-    );
-    final pill = tester.widget<AnimatedContainer>(
-      find.descendant(
-        of: find.byType(PlayPauseButton),
-        matching: find.byType(AnimatedContainer),
-      ),
-    );
-    final decoration = pill.decoration! as BoxDecoration;
-    final scheme = Theme.of(tester.element(find.byType(PlayPauseButton)))
-        .colorScheme;
-    expect(decoration.color, scheme.primary);
-  });
+/// 按钮本体（带底色与边框的容器）的矩形；槽位是外层 [AnimatedSize]。
+Rect _pillRect(WidgetTester tester) {
+  final container = find.descendant(
+    of: find.byType(PlayPauseButton),
+    matching: find.byType(Container),
+  );
+  return tester.getRect(container.first);
+}
 
-  testWidgets('字形随播放状态切换', (tester) async {
+/// 按钮本体的底色/圆角装饰。
+BoxDecoration _pillDecoration(WidgetTester tester) {
+  final container = find.descendant(
+    of: find.byType(PlayPauseButton),
+    matching: find.byType(Container),
+  );
+  return tester.widget<Container>(container.first).decoration! as BoxDecoration;
+}
+
+void main() {
+  testWidgets('暂停态为圆角方形，播放态为横向椭圆，且主题色实心底', (tester) async {
     await _pump(tester, playing: false, onPressed: () {});
-    expect(find.byIcon(EtaIcons.play), findsOneWidget);
+    final paused = _pillRect(tester);
+    expect(paused.width, closeTo(paused.height, 0.001), reason: '暂停时应为 1:1 方形');
+    final pausedRadius =
+        (_pillDecoration(tester).borderRadius! as BorderRadius).topLeft.x;
+    expect(
+      pausedRadius,
+      closeTo(paused.height * PlayPauseButton.radiusFactor, 0.001),
+      reason: '暂停态为方圆角而非半圆（正圆）',
+    );
+    expect(pausedRadius, lessThan(paused.height / 2));
 
     await _pump(tester, playing: true, onPressed: () {});
-    expect(find.byIcon(EtaIcons.pause), findsOneWidget);
-    expect(find.byIcon(EtaIcons.play), findsNothing);
+    final playing = _pillRect(tester);
+    expect(playing.width, greaterThan(playing.height), reason: '播放时应为横向椭圆');
+    expect(
+      playing.width / playing.height,
+      closeTo(PlayPauseButton.ellipseFactor, 0.001),
+    );
+    expect(
+      playing.width,
+      closeTo(
+        PlayPauseButton.widthOf(playing: true, height: playing.height),
+        0.001,
+      ),
+    );
+    final playingRadius =
+        (_pillDecoration(tester).borderRadius! as BorderRadius).topLeft.x;
+    expect(playingRadius, greaterThan(pausedRadius), reason: '播放态圆角展开为胶囊半圆');
+
+    final scheme = Theme.of(tester.element(find.byType(PlayPauseButton)))
+        .colorScheme;
+    expect(_pillDecoration(tester).color, scheme.primary);
+  });
+
+  testWidgets('插槽随形状收紧/展开，两侧控件跟随让位（左右对称）', (tester) async {
+    Widget build(bool playing) => MaterialApp(
+      home: Scaffold(
+        body: Center(
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const SizedBox(width: 20, height: 20, key: ValueKey('left')),
+              PlayPauseButton(playing: playing, onPressed: () {}),
+              const SizedBox(width: 20, height: 20, key: ValueKey('right')),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    await tester.pumpWidget(build(false));
+    await tester.pump(const Duration(milliseconds: 400));
+    final leftPaused = tester.getRect(find.byKey(const ValueKey('left')));
+    final rightPaused = tester.getRect(find.byKey(const ValueKey('right')));
+    final slotPaused = tester.getRect(find.byType(PlayPauseButton));
+    expect(
+      slotPaused.width,
+      closeTo(slotPaused.height, 0.001),
+      reason: '暂停插槽=正圆',
+    );
+
+    await tester.pumpWidget(build(true));
+    // 首帧：didUpdateWidget 启动动画（尺寸尚未变化）；次帧开始推进。
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 60));
+    await tester.pump(const Duration(milliseconds: 60));
+    final leftMid = tester.getRect(find.byKey(const ValueKey('left')));
+    final rightMid = tester.getRect(find.byKey(const ValueKey('right')));
+    // 中途：两侧控件已在跟随移动（插槽正在展开）。
+    expect(leftMid.left, lessThan(leftPaused.left));
+    expect(rightMid.left, greaterThan(rightPaused.left));
+
+    await tester.pump(const Duration(milliseconds: 400));
+    final leftPlay = tester.getRect(find.byKey(const ValueKey('left')));
+    final rightPlay = tester.getRect(find.byKey(const ValueKey('right')));
+    final slotPlay = tester.getRect(find.byType(PlayPauseButton));
+    expect(
+      slotPlay.width,
+      closeTo(slotPlay.height * PlayPauseButton.ellipseFactor, 0.001),
+      reason: '播放插槽=椭圆宽',
+    );
+    // 左右控件各让出相同距离 → 按钮始终居中。
+    final leftDelta = leftPaused.left - leftPlay.left;
+    final rightDelta = rightPlay.left - rightPaused.left;
+    expect(leftDelta, greaterThan(0));
+    expect(leftDelta, closeTo(rightDelta, 0.001));
+    expect(
+      slotPlay.center.dx,
+      closeTo((leftPlay.right + rightPlay.left) / 2, 0.001),
+      reason: '按钮插槽在两侧控件间居中',
+    );
+  });
+
+  testWidgets('形状切换有过渡：中途宽度介于方形与椭圆之间', (tester) async {
+    Widget build(bool playing) => MaterialApp(
+      home: Scaffold(
+        body: Center(
+          child: PlayPauseButton(playing: playing, onPressed: () {}),
+        ),
+      ),
+    );
+    await tester.pumpWidget(build(false));
+    await tester.pump(const Duration(milliseconds: 400));
+    final circle = _pillRect(tester).width;
+
+    await tester.pumpWidget(build(true));
+    // 首帧：didUpdateWidget 启动动画（尺寸尚未变化）；次帧开始推进。
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 60));
+    final mid = _pillRect(tester).width;
+    expect(mid, greaterThan(circle), reason: '应从方形开始展开');
+    expect(
+      mid,
+      lessThan(
+        PlayPauseButton.widthOf(
+          playing: true,
+          height: _pillRect(tester).height,
+        ),
+      ),
+    );
+
+    await tester.pump(const Duration(milliseconds: 400));
+    final ellipse = _pillRect(tester).width;
+    expect(ellipse, greaterThan(mid), reason: '最终展开成椭圆');
   });
 
   testWidgets('缓冲中显示进度圈且不可点', (tester) async {
@@ -93,14 +211,18 @@ void main() {
     await tester.tap(find.byType(PlayPauseButton));
     expect(taps, 1);
     // 禁用态压成低对比，避免看起来像可点的实心主色按钮。
-    final pill = tester.widget<AnimatedContainer>(
-      find.descendant(
-        of: find.byType(PlayPauseButton),
-        matching: find.byType(AnimatedContainer),
-      ),
-    );
+    final decoration =
+        tester
+                .widget<Container>(
+                  find.descendant(
+                    of: find.byType(PlayPauseButton),
+                    matching: find.byType(Container),
+                  ),
+                )
+                .decoration!
+            as BoxDecoration;
     final scheme = Theme.of(tester.element(find.byType(PlayPauseButton)))
         .colorScheme;
-    expect((pill.decoration! as BoxDecoration).color, isNot(scheme.primary));
+    expect(decoration.color, isNot(scheme.primary));
   });
 }
