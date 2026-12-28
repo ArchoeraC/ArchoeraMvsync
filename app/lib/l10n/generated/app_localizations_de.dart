@@ -6838,6 +6838,63 @@ class AppLocalizationsDe extends AppLocalizations {
       'Geräteschlüssel fehlt: bitte mit dem Wiederherstellungscode entsperren';
 
   @override
+  String get vaultErrNotFound =>
+      'Anmeldedatenmodul nicht gefunden. Bitte die App neu installieren.';
+
+  @override
+  String get vaultErrUnavailable =>
+      'Anmeldedaten-Tresor nicht verfügbar (Startprüfung fehlgeschlagen)';
+
+  @override
+  String get vaultErrStartTimeout =>
+      'Zeitüberschreitung beim Start des Anmeldedatenmoduls';
+
+  @override
+  String get vaultErrStartFailed =>
+      'Start des Anmeldedatenmoduls fehlgeschlagen';
+
+  @override
+  String get vaultErrCommTimeout => 'Anmeldedatenmodul antwortet nicht';
+
+  @override
+  String get vaultErrCommFailed =>
+      'Kommunikation mit dem Anmeldedatenmodul fehlgeschlagen';
+
+  @override
+  String get vaultErrHandshake =>
+      'Handshake des Anmeldedaten-Tresors fehlgeschlagen';
+
+  @override
+  String get vaultErrPasswordRequired => 'Dieser Modus erfordert ein Passwort';
+
+  @override
+  String get vaultErrRecoveryRequired =>
+      'Dieser Modus erfordert ein Passwort oder einen Wiederherstellungscode';
+
+  @override
+  String get vaultErrAnchorInvalid =>
+      'Ankerdatei des Anmeldedaten-Tresors ist anormal; Dienst verweigert';
+
+  @override
+  String get vaultErrAnchorMismatch =>
+      'Anmeldedaten-Tresor stimmt nicht mit dem lokalen Anker überein; möglicherweise ersetzt; Dienst verweigert';
+
+  @override
+  String get vaultErrProcessExited => 'Anmeldedatenmodul abnormal beendet';
+
+  @override
+  String get vaultErrSelfVerify =>
+      'Selbstprüfung des neuen Tresors fehlgeschlagen; zurückgerollt, alter Tresor unverändert';
+
+  @override
+  String get vaultErrInitResponse =>
+      'Initialisierungsantwort des Anmeldedaten-Tresors ist anormal';
+
+  @override
+  String get vaultErrGeneric =>
+      'Vorgang des Anmeldedaten-Tresors fehlgeschlagen';
+
+  @override
   String get settingsKdfTitle => 'Argon2id-Stärke';
 
   @override

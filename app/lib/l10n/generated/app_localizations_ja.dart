@@ -6566,6 +6566,52 @@ class AppLocalizationsJa extends AppLocalizations {
   String get vaultUnlockNeedRecovery => 'デバイスキーがありません。復旧コードで解錠してください';
 
   @override
+  String get vaultErrNotFound => '認証情報モジュールが見つかりません。アプリを再インストールしてください';
+
+  @override
+  String get vaultErrUnavailable => '資格情報ボールトが利用できません（起動チェックに失敗）';
+
+  @override
+  String get vaultErrStartTimeout => '認証情報モジュールの起動がタイムアウトしました';
+
+  @override
+  String get vaultErrStartFailed => '認証情報モジュールの起動に失敗しました';
+
+  @override
+  String get vaultErrCommTimeout => '認証情報モジュールが応答しません';
+
+  @override
+  String get vaultErrCommFailed => '認証情報モジュールとの通信に失敗しました';
+
+  @override
+  String get vaultErrHandshake => '資格情報ボールトのハンドシェイクに失敗しました';
+
+  @override
+  String get vaultErrPasswordRequired => 'このモードにはパスワードが必要です';
+
+  @override
+  String get vaultErrRecoveryRequired => 'このモードにはパスワードまたは復旧コードが必要です';
+
+  @override
+  String get vaultErrAnchorInvalid => '資格情報ボールトのアンカーファイルが異常なため、サービスを拒否しました';
+
+  @override
+  String get vaultErrAnchorMismatch =>
+      '資格情報ボールトがローカルアンカーと一致しません。置き換えられた可能性があるため、サービスを拒否しました';
+
+  @override
+  String get vaultErrProcessExited => '認証情報モジュールが異常終了しました';
+
+  @override
+  String get vaultErrSelfVerify => '新しいボールトの自己検証に失敗しました。ロールバック済みで、旧ボールトは未変更です';
+
+  @override
+  String get vaultErrInitResponse => '資格情報ボールトの初期化応答が異常です';
+
+  @override
+  String get vaultErrGeneric => '資格情報ボールトの操作に失敗しました';
+
+  @override
   String get settingsKdfTitle => 'Argon2id 強度';
 
   @override

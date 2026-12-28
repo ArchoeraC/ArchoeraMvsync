@@ -11930,6 +11930,96 @@ abstract class AppLocalizations {
   /// **'设备密钥缺失，需使用恢复码解锁'**
   String get vaultUnlockNeedRecovery;
 
+  /// No description provided for @vaultErrNotFound.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'未找到凭据模块，请重新安装应用'**
+  String get vaultErrNotFound;
+
+  /// No description provided for @vaultErrUnavailable.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'凭据保险库不可用（启动校验未通过）'**
+  String get vaultErrUnavailable;
+
+  /// No description provided for @vaultErrStartTimeout.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'凭据模块启动超时'**
+  String get vaultErrStartTimeout;
+
+  /// No description provided for @vaultErrStartFailed.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'凭据模块启动失败'**
+  String get vaultErrStartFailed;
+
+  /// No description provided for @vaultErrCommTimeout.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'凭据模块无响应'**
+  String get vaultErrCommTimeout;
+
+  /// No description provided for @vaultErrCommFailed.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'凭据模块通信失败'**
+  String get vaultErrCommFailed;
+
+  /// No description provided for @vaultErrHandshake.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'凭据保险库握手失败'**
+  String get vaultErrHandshake;
+
+  /// No description provided for @vaultErrPasswordRequired.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'此模式需要输入口令'**
+  String get vaultErrPasswordRequired;
+
+  /// No description provided for @vaultErrRecoveryRequired.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'此模式需要输入口令或恢复码'**
+  String get vaultErrRecoveryRequired;
+
+  /// No description provided for @vaultErrAnchorInvalid.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'凭据保险库锚点文件异常，已拒绝服务'**
+  String get vaultErrAnchorInvalid;
+
+  /// No description provided for @vaultErrAnchorMismatch.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'凭据保险库与本地锚点不一致，可能已被替换，已拒绝服务'**
+  String get vaultErrAnchorMismatch;
+
+  /// No description provided for @vaultErrProcessExited.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'凭据模块异常退出'**
+  String get vaultErrProcessExited;
+
+  /// No description provided for @vaultErrSelfVerify.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'新库自验证失败，已回滚，旧库未改动'**
+  String get vaultErrSelfVerify;
+
+  /// No description provided for @vaultErrInitResponse.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'凭据保险库初始化响应异常'**
+  String get vaultErrInitResponse;
+
+  /// No description provided for @vaultErrGeneric.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'凭据保险库操作失败'**
+  String get vaultErrGeneric;
+
   /// No description provided for @settingsKdfTitle.
   ///
   /// In zh_CN, this message translates to:

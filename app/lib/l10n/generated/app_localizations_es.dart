@@ -6864,6 +6864,64 @@ class AppLocalizationsEs extends AppLocalizations {
       'Falta la clave del dispositivo: desbloquea con tu código de recuperación';
 
   @override
+  String get vaultErrNotFound =>
+      'No se encontró el módulo de credenciales. Vuelve a instalar la aplicación.';
+
+  @override
+  String get vaultErrUnavailable =>
+      'Bóveda de credenciales no disponible (falló la verificación de inicio)';
+
+  @override
+  String get vaultErrStartTimeout =>
+      'El módulo de credenciales agotó el tiempo de inicio';
+
+  @override
+  String get vaultErrStartFailed =>
+      'El módulo de credenciales no pudo iniciarse';
+
+  @override
+  String get vaultErrCommTimeout => 'El módulo de credenciales no responde';
+
+  @override
+  String get vaultErrCommFailed =>
+      'Falló la comunicación con el módulo de credenciales';
+
+  @override
+  String get vaultErrHandshake =>
+      'Falló el apretón de manos de la bóveda de credenciales';
+
+  @override
+  String get vaultErrPasswordRequired => 'Este modo requiere una contraseña';
+
+  @override
+  String get vaultErrRecoveryRequired =>
+      'Este modo requiere una contraseña o un código de recuperación';
+
+  @override
+  String get vaultErrAnchorInvalid =>
+      'El archivo anclaje de la bóveda de credenciales es anómalo; servicio denegado';
+
+  @override
+  String get vaultErrAnchorMismatch =>
+      'La bóveda de credenciales no coincide con el anclaje local; puede haber sido reemplazada; servicio denegado';
+
+  @override
+  String get vaultErrProcessExited =>
+      'El módulo de credenciales terminó de forma anómala';
+
+  @override
+  String get vaultErrSelfVerify =>
+      'Falló la autoverificación de la nueva bóveda; se revirtió y la bóveda anterior quedó intacta';
+
+  @override
+  String get vaultErrInitResponse =>
+      'La respuesta de inicialización de la bóveda de credenciales es anómala';
+
+  @override
+  String get vaultErrGeneric =>
+      'Falló la operación de la bóveda de credenciales';
+
+  @override
   String get settingsKdfTitle => 'Fuerza de Argon2id';
 
   @override

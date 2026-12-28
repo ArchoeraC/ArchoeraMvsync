@@ -9,6 +9,7 @@ import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../services/security/vault_process.dart' show VaultErrorReason, VaultException;
 import '../stores/app_prefs.dart';
 import 'generated/app_localizations.dart';
 
@@ -86,5 +87,43 @@ String l10nRepeatModeLabel(AppLocalizations l10n, String mode) {
       return l10n.repeatModeOne;
     default:
       return mode;
+  }
+}
+
+/// 凭据保险库错误 → 用户可读文案（按结构化原因映射，不直接展示
+/// [VaultException.message] 里的中文技术信息）。
+String vaultErrorText(AppLocalizations l10n, VaultException e) {
+  switch (e.reason) {
+    case VaultErrorReason.notFound:
+      return l10n.vaultErrNotFound;
+    case VaultErrorReason.unavailable:
+      return l10n.vaultErrUnavailable;
+    case VaultErrorReason.processStartTimeout:
+      return l10n.vaultErrStartTimeout;
+    case VaultErrorReason.processStartFailed:
+      return l10n.vaultErrStartFailed;
+    case VaultErrorReason.processCommTimeout:
+      return l10n.vaultErrCommTimeout;
+    case VaultErrorReason.processCommFailed:
+      return l10n.vaultErrCommFailed;
+    case VaultErrorReason.handshakeFailed:
+      return l10n.vaultErrHandshake;
+    case VaultErrorReason.passwordRequired:
+      return l10n.vaultErrPasswordRequired;
+    case VaultErrorReason.passwordOrRecoveryRequired:
+      return l10n.vaultErrRecoveryRequired;
+    case VaultErrorReason.anchorInvalid:
+      return l10n.vaultErrAnchorInvalid;
+    case VaultErrorReason.anchorMismatch:
+      return l10n.vaultErrAnchorMismatch;
+    case VaultErrorReason.processExited:
+      return l10n.vaultErrProcessExited;
+    case VaultErrorReason.selfVerifyFailed:
+      return l10n.vaultErrSelfVerify;
+    case VaultErrorReason.initResponseInvalid:
+      return l10n.vaultErrInitResponse;
+    case VaultErrorReason.unknown:
+    case null:
+      return l10n.vaultErrGeneric;
   }
 }

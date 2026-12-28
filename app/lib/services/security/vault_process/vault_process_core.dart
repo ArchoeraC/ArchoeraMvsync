@@ -87,7 +87,10 @@ String _resolveBinary() {
     return null;
   }();
   if (found == null) {
-    throw VaultException('未找到 $_exeName（bundle/native 或 core/vault-rs/build）');
+    throw VaultException(
+      '未找到 $_exeName（bundle/native 或 core/vault-rs/build）',
+      reason: VaultErrorReason.notFound,
+    );
   }
   // SEC-08：加载/执行（--version）前先校验原生完整性清单——签名存在则
   // fail-closed 验签 + 摘要，避免执行可能被篡改的 vault 字节。
@@ -179,11 +182,17 @@ Future<bool> _prepareVaultBinary() async {
 Future<String> _spawnBinary() async {
   final ok = await _prepareVaultBinary();
   if (!ok) {
-    throw const VaultException('凭据保险库不可用（启动校验未通过）');
+    throw const VaultException(
+      '凭据保险库不可用（启动校验未通过）',
+      reason: VaultErrorReason.unavailable,
+    );
   }
   final path = _binary;
   if (path == null || (!_binaryFromEnv && _verifiedBinary != path)) {
-    throw const VaultException('凭据保险库二进制未通过启动校验');
+    throw const VaultException(
+      '凭据保险库二进制未通过启动校验',
+      reason: VaultErrorReason.unavailable,
+    );
   }
   return path;
 }
@@ -269,7 +278,10 @@ String _parseSync(int code, String out, String err) {
     final msg = line.startsWith('err ')
         ? line.substring(4)
         : (line.isEmpty ? err.trim() : line);
-    throw _asException(msg.isEmpty ? 'vault 进程异常退出（code=$code）' : msg);
+    throw _asException(
+      msg.isEmpty ? 'vault 进程异常退出（code=$code）' : msg,
+      reason: msg.isEmpty ? VaultErrorReason.processExited : null,
+    );
   }
   return line.startsWith('ok ') ? line.substring(3) : '';
 }
@@ -280,7 +292,7 @@ String _parseSync(int code, String out, String err) {
 ///   `SHARE_MISSING` → [VaultShareMissingException]（授权侧份额缺失）
 ///   `SHARE_MISMATCH` → [VaultShareMismatchException]（GCM 认证失败，份额/口令不配对）
 ///   其余 → [VaultException]。
-VaultException _asException(String message) {
+VaultException _asException(String message, {VaultErrorReason? reason}) {
   if (message.startsWith('NEED_RECOVERY ')) {
     return VaultNeedRecoveryException(message);
   }
@@ -293,7 +305,7 @@ VaultException _asException(String message) {
   if (message.startsWith('SHARE_MISMATCH ')) {
     return VaultShareMismatchException(message);
   }
-  return VaultException(message);
+  return VaultException(message, reason: reason);
 }
 
 /// 锚点校验/保存：首次（无本地文件）保存；已有 → 必须一致
@@ -314,7 +326,10 @@ Future<void> _verifyAnchor(String dataDir, List<int> t) async {
   // 直接 fail-closed —— 否则 `readAsBytesSync` 会阻塞（FIFO）或顺着链接读别处。
   final raw = SafeFile.readBytes(f.path, maxBytes: 4096, allowSymlink: false);
   if (raw == null) {
-    throw VaultException('vault 锚点文件异常（$kind）：拒绝服务');
+    throw VaultException(
+      'vault 锚点文件异常（$kind）：拒绝服务',
+      reason: VaultErrorReason.anchorInvalid,
+    );
   }
   List<int>? saved;
   try {
@@ -323,7 +338,10 @@ Future<void> _verifyAnchor(String dataDir, List<int> t) async {
     saved = raw; // 旧格式（二进制锚点）：按原始字节比对
   }
   if (!_eqBytes(saved, t)) {
-    throw VaultException('vault 锚点不一致：凭据库可能已被替换，拒绝服务');
+    throw VaultException(
+      'vault 锚点不一致：凭据库可能已被替换，拒绝服务',
+      reason: VaultErrorReason.anchorMismatch,
+    );
   }
 }
 

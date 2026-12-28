@@ -65,11 +65,17 @@ Future<_ExecResult> _execVault(
   } on TimeoutException {
     Log.e('vault', startTimeout(logLabel));
     if (tripBreaker) _tripVaultBreaker('$errorLabel启动超时');
-    throw VaultException(startTimeout(errorLabel));
+    throw VaultException(
+      startTimeout(errorLabel),
+      reason: VaultErrorReason.processStartTimeout,
+    );
   } on ProcessException catch (e) {
     final detail = spawnFailLog?.call(e);
     if (detail != null) Log.e('vault', detail);
-    throw VaultException('$spawnFailPrefix：${e.message}');
+    throw VaultException(
+      '$spawnFailPrefix：${e.message}',
+      reason: VaultErrorReason.processStartFailed,
+    );
   }
   try {
     if (stdinLine != null) {
@@ -95,11 +101,17 @@ Future<_ExecResult> _execVault(
     _killProcess(p);
     Log.e('vault', noResponse(logLabel));
     if (tripBreaker) _tripVaultBreaker('$errorLabel无响应');
-    throw VaultException(noResponse(errorLabel));
+    throw VaultException(
+      noResponse(errorLabel),
+      reason: VaultErrorReason.processCommTimeout,
+    );
   } catch (e) {
     _killProcess(p);
     if (commFailPrefix == null || e is VaultException) rethrow;
-    throw VaultException('$commFailPrefix：$e');
+    throw VaultException(
+      '$commFailPrefix：$e',
+      reason: VaultErrorReason.processCommFailed,
+    );
   }
 }
 

@@ -6759,6 +6759,59 @@ class AppLocalizationsEn extends AppLocalizations {
       'Device key missing: unlock with your recovery code';
 
   @override
+  String get vaultErrNotFound =>
+      'Credential module not found. Please reinstall the app.';
+
+  @override
+  String get vaultErrUnavailable =>
+      'Credential vault unavailable (startup check failed)';
+
+  @override
+  String get vaultErrStartTimeout =>
+      'Credential module timed out during startup';
+
+  @override
+  String get vaultErrStartFailed => 'Credential module failed to start';
+
+  @override
+  String get vaultErrCommTimeout => 'Credential module not responding';
+
+  @override
+  String get vaultErrCommFailed => 'Credential module communication failed';
+
+  @override
+  String get vaultErrHandshake => 'Credential vault handshake failed';
+
+  @override
+  String get vaultErrPasswordRequired => 'This mode requires a password';
+
+  @override
+  String get vaultErrRecoveryRequired =>
+      'This mode requires a password or recovery code';
+
+  @override
+  String get vaultErrAnchorInvalid =>
+      'Credential vault anchor file is invalid; refusing to serve';
+
+  @override
+  String get vaultErrAnchorMismatch =>
+      'Credential vault does not match the local anchor; it may have been replaced; refusing to serve';
+
+  @override
+  String get vaultErrProcessExited => 'Credential module exited abnormally';
+
+  @override
+  String get vaultErrSelfVerify =>
+      'New vault self-check failed; rolled back, old vault untouched';
+
+  @override
+  String get vaultErrInitResponse =>
+      'Credential vault returned an invalid init response';
+
+  @override
+  String get vaultErrGeneric => 'Credential vault operation failed';
+
+  @override
   String get settingsKdfTitle => 'Argon2id strength';
 
   @override

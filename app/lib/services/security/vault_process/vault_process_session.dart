@@ -70,9 +70,13 @@ class _VaultSession {
       Log.e('vault', 'vault serve 启动超时（超过 ${_cmdTimeout.inSeconds}s）');
       throw VaultException(
         'vault 进程启动超时（超过 ${_cmdTimeout.inSeconds}s）',
+        reason: VaultErrorReason.processStartTimeout,
       );
     } on ProcessException catch (e) {
-      throw VaultException('vault 进程启动失败：${e.message}');
+      throw VaultException(
+        'vault 进程启动失败：${e.message}',
+        reason: VaultErrorReason.processStartFailed,
+      );
     }
     final s = _VaultSession._(p, dataDir);
     // 宽松 UTF-8 解码（allowMalformed）：vault 侧已强制 UTF-8 输出，但若
@@ -123,7 +127,10 @@ class _VaultSession {
       if (!_eqBytes(mac, expected)) {
         p.kill(ProcessSignal.sigkill);
         await _record(dataDir, -1, normal: false);
-        throw VaultException('vault 握手应答校验失败');
+        throw VaultException(
+          'vault 握手应答校验失败',
+          reason: VaultErrorReason.handshakeFailed,
+        );
       }
       // 握手版本指纹（默认路径二进制校验，fail-closed）：
       // 应答第 5 字段 = 构建标记（BuildInfo.Marker）。默认路径解析的 vault
@@ -157,7 +164,10 @@ class _VaultSession {
       // 握手超时：vault 挂起/异常 → 非预期
       p.kill(ProcessSignal.sigkill);
       await _record(dataDir, -1, normal: false);
-      throw VaultException('vault 握手超时');
+      throw VaultException(
+        'vault 握手超时',
+        reason: VaultErrorReason.handshakeFailed,
+      );
     } catch (e) {
       // 其他失败（锚点不一致等主动拒绝 / 未知异常）：终止会话进程防泄漏。
       // - VaultException = vault 侧健康、主进程主动拒绝 → fail 标记（不联动）
@@ -166,7 +176,10 @@ class _VaultSession {
       _killProcess(p);
       await _record(dataDir, refusal ? 1 : -1, normal: refusal);
       if (e is VaultException) rethrow;
-      throw VaultException('vault 握手失败：$e');
+      throw VaultException(
+        'vault 握手失败：$e',
+        reason: VaultErrorReason.handshakeFailed,
+      );
     }
   }
 
@@ -189,7 +202,12 @@ class _VaultSession {
     }
     switch (mode) {
       case 'm1':
-        if (b64pw == null) throw VaultException('m1 vault 解锁需要口令');
+        if (b64pw == null) {
+          throw const VaultException(
+            'm1 vault 解锁需要口令',
+            reason: VaultErrorReason.passwordRequired,
+          );
+        }
         return 'handshake $h $c $b64pw\n';
       case 'm2a':
         if (recoveryCode != null && recoveryCode.isNotEmpty) {
@@ -198,7 +216,10 @@ class _VaultSession {
           return 'handshake $h $c $code $label\n';
         }
         if (b64pw == null) {
-          throw VaultException('m2a vault 解锁需要口令或恢复码');
+          throw const VaultException(
+            'm2a vault 解锁需要口令或恢复码',
+            reason: VaultErrorReason.passwordOrRecoveryRequired,
+          );
         }
         return 'handshake $h $c $b64pw\n';
       default:

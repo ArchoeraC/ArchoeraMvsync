@@ -14,11 +14,51 @@ typedef VaultInitM2a = ({String anchor, String recoveryCode});
 ///   - [markerMismatch]：握手应答构建标记非官方生产（PROD）标记。
 enum VaultFatalReason { binaryReplaced, markerMissing, markerMismatch }
 
+/// vault 操作失败的结构化原因（UI 按此映射 l10n 文案，避免把
+/// [VaultException.message] 里的中文技术信息直接 toast 上屏）：
+///   - [notFound]：二进制未找到（bundle/native 或 dev 产物路径）；
+///   - [unavailable]：启动校验未通过 / 二进制未校验；
+///   - [processStartTimeout]：进程启动超时；
+///   - [processStartFailed]：进程启动失败（ProcessException）；
+///   - [processCommTimeout]：进程无响应超时；
+///   - [processCommFailed]：进程通信失败（收尾阶段非预期异常）；
+///   - [handshakeFailed]：握手应答校验失败 / 握手超时 / 握手异常；
+///   - [passwordRequired]：m1 解锁未提供口令；
+///   - [passwordOrRecoveryRequired]：m2a 解锁未提供口令或恢复码；
+///   - [anchorInvalid]：锚点文件异常（非普通文件 / 读取失败）；
+///   - [anchorMismatch]：锚点不一致（凭据库可能已被替换）；
+///   - [processExited]：vault 进程异常退出（非 err 应答）；
+///   - [selfVerifyFailed]：新库自验证失败（口令与写入因子不一致）；
+///   - [initResponseInvalid]：m2a 初始化响应缺少锚点或恢复码；
+///   - [unknown]：其他未分类失败（UI 用通用文案兜底）。
+enum VaultErrorReason {
+  notFound,
+  unavailable,
+  processStartTimeout,
+  processStartFailed,
+  processCommTimeout,
+  processCommFailed,
+  handshakeFailed,
+  passwordRequired,
+  passwordOrRecoveryRequired,
+  anchorInvalid,
+  anchorMismatch,
+  processExited,
+  selfVerifyFailed,
+  initResponseInvalid,
+  unknown,
+}
+
 /// vault 操作失败（进程退出非零 / `err` 响应 / 二进制缺失 / 握手/锚点校验失败）。
 class VaultException implements Exception {
-  const VaultException(this.message);
+  const VaultException(this.message, {this.reason});
 
+  /// 原始技术信息（含 vault 进程 err 文本 / 路径等）：只用于日志，不上屏。
   final String message;
+
+  /// 面向用户的结构化原因（UI 按此映射 l10n 文案）；null = 非预期失败，
+  /// UI 用通用文案兜底（如 `vaultErrGeneric`）。
+  final VaultErrorReason? reason;
 
   @override
   String toString() => 'VaultException: $message';

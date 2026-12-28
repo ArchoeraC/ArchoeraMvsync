@@ -6568,6 +6568,53 @@ class AppLocalizationsKo extends AppLocalizations {
   String get vaultUnlockNeedRecovery => '기기 키가 없습니다. 복구 코드로 잠금 해제하세요';
 
   @override
+  String get vaultErrNotFound => '자격 증명 모듈을 찾을 수 없습니다. 앱을 다시 설치하세요';
+
+  @override
+  String get vaultErrUnavailable => '자격 증명 보관소를 사용할 수 없습니다(시작 검증 실패)';
+
+  @override
+  String get vaultErrStartTimeout => '자격 증명 모듈 시작 시간이 초과되었습니다';
+
+  @override
+  String get vaultErrStartFailed => '자격 증명 모듈 시작에 실패했습니다';
+
+  @override
+  String get vaultErrCommTimeout => '자격 증명 모듈이 응답하지 않습니다';
+
+  @override
+  String get vaultErrCommFailed => '자격 증명 모듈 통신에 실패했습니다';
+
+  @override
+  String get vaultErrHandshake => '자격 증명 보관소 핸드셰이크에 실패했습니다';
+
+  @override
+  String get vaultErrPasswordRequired => '이 모드에는 비밀번호가 필요합니다';
+
+  @override
+  String get vaultErrRecoveryRequired => '이 모드에는 비밀번호 또는 복구 코드가 필요합니다';
+
+  @override
+  String get vaultErrAnchorInvalid => '자격 증명 보관소의 앵커 파일이 비정상이어서 서비스를 거부했습니다';
+
+  @override
+  String get vaultErrAnchorMismatch =>
+      '자격 증명 보관소가 로컬 앵커와 일치하지 않습니다. 교체되었을 수 있어 서비스를 거부했습니다';
+
+  @override
+  String get vaultErrProcessExited => '자격 증명 모듈이 비정상 종료되었습니다';
+
+  @override
+  String get vaultErrSelfVerify =>
+      '새 보관소 자체 검증에 실패했습니다. 롤백되었으며 기존 보관소는 변경되지 않았습니다';
+
+  @override
+  String get vaultErrInitResponse => '자격 증명 보관소 초기화 응답이 비정상입니다';
+
+  @override
+  String get vaultErrGeneric => '자격 증명 보관소 작업에 실패했습니다';
+
+  @override
   String get settingsKdfTitle => 'Argon2id 강도';
 
   @override

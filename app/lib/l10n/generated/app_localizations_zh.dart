@@ -6457,6 +6457,51 @@ class AppLocalizationsZh extends AppLocalizations {
   String get vaultUnlockNeedRecovery => '设备密钥缺失，需使用恢复码解锁';
 
   @override
+  String get vaultErrNotFound => '未找到凭据模块，请重新安装应用';
+
+  @override
+  String get vaultErrUnavailable => '凭据保险库不可用（启动校验未通过）';
+
+  @override
+  String get vaultErrStartTimeout => '凭据模块启动超时';
+
+  @override
+  String get vaultErrStartFailed => '凭据模块启动失败';
+
+  @override
+  String get vaultErrCommTimeout => '凭据模块无响应';
+
+  @override
+  String get vaultErrCommFailed => '凭据模块通信失败';
+
+  @override
+  String get vaultErrHandshake => '凭据保险库握手失败';
+
+  @override
+  String get vaultErrPasswordRequired => '此模式需要输入口令';
+
+  @override
+  String get vaultErrRecoveryRequired => '此模式需要输入口令或恢复码';
+
+  @override
+  String get vaultErrAnchorInvalid => '凭据保险库锚点文件异常，已拒绝服务';
+
+  @override
+  String get vaultErrAnchorMismatch => '凭据保险库与本地锚点不一致，可能已被替换，已拒绝服务';
+
+  @override
+  String get vaultErrProcessExited => '凭据模块异常退出';
+
+  @override
+  String get vaultErrSelfVerify => '新库自验证失败，已回滚，旧库未改动';
+
+  @override
+  String get vaultErrInitResponse => '凭据保险库初始化响应异常';
+
+  @override
+  String get vaultErrGeneric => '凭据保险库操作失败';
+
+  @override
   String get settingsKdfTitle => 'Argon2id 强度';
 
   @override
@@ -13941,6 +13986,51 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String get vaultUnlockNeedRecovery => '设备密钥缺失，需使用恢复码解锁';
 
   @override
+  String get vaultErrNotFound => '未找到凭据模块，请重新安装应用';
+
+  @override
+  String get vaultErrUnavailable => '凭据保险库不可用（启动校验未通过）';
+
+  @override
+  String get vaultErrStartTimeout => '凭据模块启动超时';
+
+  @override
+  String get vaultErrStartFailed => '凭据模块启动失败';
+
+  @override
+  String get vaultErrCommTimeout => '凭据模块无响应';
+
+  @override
+  String get vaultErrCommFailed => '凭据模块通信失败';
+
+  @override
+  String get vaultErrHandshake => '凭据保险库握手失败';
+
+  @override
+  String get vaultErrPasswordRequired => '此模式需要输入口令';
+
+  @override
+  String get vaultErrRecoveryRequired => '此模式需要输入口令或恢复码';
+
+  @override
+  String get vaultErrAnchorInvalid => '凭据保险库锚点文件异常，已拒绝服务';
+
+  @override
+  String get vaultErrAnchorMismatch => '凭据保险库与本地锚点不一致，可能已被替换，已拒绝服务';
+
+  @override
+  String get vaultErrProcessExited => '凭据模块异常退出';
+
+  @override
+  String get vaultErrSelfVerify => '新库自验证失败，已回滚，旧库未改动';
+
+  @override
+  String get vaultErrInitResponse => '凭据保险库初始化响应异常';
+
+  @override
+  String get vaultErrGeneric => '凭据保险库操作失败';
+
+  @override
   String get settingsKdfTitle => 'Argon2id 强度';
 
   @override
@@ -21417,6 +21507,51 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get vaultUnlockNeedRecovery => '裝置金鑰遺失，需使用復原碼解鎖';
+
+  @override
+  String get vaultErrNotFound => '找不到憑證模組，請重新安裝應用';
+
+  @override
+  String get vaultErrUnavailable => '憑證保險庫不可用（啟動校驗未通過）';
+
+  @override
+  String get vaultErrStartTimeout => '憑證模組啟動逾時';
+
+  @override
+  String get vaultErrStartFailed => '憑證模組啟動失敗';
+
+  @override
+  String get vaultErrCommTimeout => '憑證模組無回應';
+
+  @override
+  String get vaultErrCommFailed => '憑證模組通訊失敗';
+
+  @override
+  String get vaultErrHandshake => '憑證保險庫握手失敗';
+
+  @override
+  String get vaultErrPasswordRequired => '此模式需要輸入口令';
+
+  @override
+  String get vaultErrRecoveryRequired => '此模式需要輸入口令或復原碼';
+
+  @override
+  String get vaultErrAnchorInvalid => '憑證保險庫錨點檔案異常，已拒絕服務';
+
+  @override
+  String get vaultErrAnchorMismatch => '憑證保險庫與本機錨點不一致，可能已被替換，已拒絕服務';
+
+  @override
+  String get vaultErrProcessExited => '憑證模組異常結束';
+
+  @override
+  String get vaultErrSelfVerify => '新庫自校驗失敗，已回復，舊庫未更動';
+
+  @override
+  String get vaultErrInitResponse => '憑證保險庫初始化回應異常';
+
+  @override
+  String get vaultErrGeneric => '憑證保險庫操作失敗';
 
   @override
   String get settingsKdfTitle => 'Argon2id 強度';

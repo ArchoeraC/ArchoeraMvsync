@@ -6871,6 +6871,64 @@ class AppLocalizationsFr extends AppLocalizations {
       'Clé device.key absente : déverrouillez avec votre code de récupération';
 
   @override
+  String get vaultErrNotFound =>
+      'Module d\'identifiants introuvable. Veuillez réinstaller l\'application.';
+
+  @override
+  String get vaultErrUnavailable =>
+      'Coffre d\'identifiants indisponible (échec de la vérification au démarrage)';
+
+  @override
+  String get vaultErrStartTimeout =>
+      'Délai dépassé lors du démarrage du module d\'identifiants';
+
+  @override
+  String get vaultErrStartFailed =>
+      'Échec du démarrage du module d\'identifiants';
+
+  @override
+  String get vaultErrCommTimeout => 'Le module d\'identifiants ne répond pas';
+
+  @override
+  String get vaultErrCommFailed =>
+      'Échec de la communication avec le module d\'identifiants';
+
+  @override
+  String get vaultErrHandshake =>
+      'Échec de la poignée de main du coffre d\'identifiants';
+
+  @override
+  String get vaultErrPasswordRequired => 'Ce mode nécessite un mot de passe';
+
+  @override
+  String get vaultErrRecoveryRequired =>
+      'Ce mode nécessite un mot de passe ou un code de récupération';
+
+  @override
+  String get vaultErrAnchorInvalid =>
+      'Fichier d\'ancrage du coffre anormal ; service refusé';
+
+  @override
+  String get vaultErrAnchorMismatch =>
+      'Le coffre d\'identifiants ne correspond pas à l\'ancrage local ; il a peut-être été remplacé ; service refusé';
+
+  @override
+  String get vaultErrProcessExited =>
+      'Le module d\'identifiants s\'est terminé anormalement';
+
+  @override
+  String get vaultErrSelfVerify =>
+      'Échec de l\'auto-vérification du nouveau coffre ; restauration effectuée, ancien coffre intact';
+
+  @override
+  String get vaultErrInitResponse =>
+      'Réponse d\'initialisation du coffre d\'identifiants anormale';
+
+  @override
+  String get vaultErrGeneric =>
+      'Échec de l\'opération du coffre d\'identifiants';
+
+  @override
   String get settingsKdfTitle => 'Force d\'Argon2id';
 
   @override

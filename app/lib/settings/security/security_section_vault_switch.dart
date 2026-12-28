@@ -33,7 +33,7 @@ extension _SecuritySectionVaultSwitchActions on _SecuritySectionState {
       toast(l10n.toastKdfRepacked, type: ToastType.success);
     } on VaultException catch (e) {
       if (!mounted) return;
-      toast(e.message, type: ToastType.error);
+      toast(vaultErrorText(l10n, e), type: ToastType.error);
     } finally {
       if (mounted) setState(() => _deviceBusy = false);
       await _refreshVault();
@@ -157,12 +157,16 @@ extension _SecuritySectionVaultSwitchActions on _SecuritySectionState {
     } on VaultException catch (e) {
       snapshot?.restore(); // 回滚到切换前（旧方案继续可用）
       toast(
-        '${e.message}\n${l10n.toastSchemeSwitchFailedKept}',
+        '${vaultErrorText(l10n, e)}\n${l10n.toastSchemeSwitchFailedKept}',
         type: ToastType.error,
       );
     } catch (e) {
       snapshot?.restore();
-      toast('$e\n${l10n.toastSchemeSwitchFailedKept}', type: ToastType.error);
+      Log.w('vault', '切换加密方案失败：$e');
+      toast(
+        '${l10n.vaultErrGeneric}\n${l10n.toastSchemeSwitchFailedKept}',
+        type: ToastType.error,
+      );
     } finally {
       if (mounted) setState(() => _deviceBusy = false);
       await _refreshVault();
