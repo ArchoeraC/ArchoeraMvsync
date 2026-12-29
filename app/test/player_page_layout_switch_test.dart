@@ -46,6 +46,11 @@ class _StubPrefs extends AppPrefsNotifier {
       followCoverColor: followCoverColor,
     );
   }
+
+  @override
+  void setAutoImmersive(bool value) {
+    state = state.copyWithAutoImmersive(value);
+  }
 }
 
 class _StubPlayback extends PlaybackNotifier {
