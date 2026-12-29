@@ -40,6 +40,7 @@ class _MediaSessionHostState extends ConsumerState<MediaSessionHost> {
   StreamSubscription<PlatformCapabilityFailure>? _failSub;
 
   String? _trackKey;
+  int _lastDurationMs = 0;
   MediaPlaybackState _lastState = MediaPlaybackState.stopped;
   String? _lastSessionId;
   int _lastPosMs = 0;
@@ -119,12 +120,26 @@ class _MediaSessionHostState extends ConsumerState<MediaSessionHost> {
     }
   }
 
+  /// 元数据时长：引擎上报的 duration 优先；尚未就绪时回退曲目自带的时长，
+  /// 避免切歌瞬间把「时长未知」推给系统（mpris:length / SMTC 时间轴缺失）。
+  static int _durationMsOf(PlaybackState s) {
+    if (s.duration.inMilliseconds > 0) return s.duration.inMilliseconds;
+    final trackMs = s.track?.duration ?? 0;
+    return trackMs > 0 ? trackMs : 0;
+  }
+
   /// 同步曲目元数据 + 播放态；位置仅在状态/会话变化或跳变 >1.5s 时推送，
   /// 避免 50ms 位置事件反复刷 PropertiesChanged（原生侧自行外推位置）。
   void _sync(PlaybackState s) {
     final trackKey = '${s.source}|${s.title}|${s.subtitle}|${s.trackId}';
-    if (trackKey != _trackKey) {
+    final durationMs = _durationMsOf(s);
+    final trackChanged = trackKey != _trackKey;
+    // 时长常在切歌后才由引擎回填（load 先把 duration 归零），必须单独检测，
+    // 否则首个 setNowPlaying 的 duration 为 null，系统侧时长永久缺失。
+    if (trackChanged ||
+        (s.source != null && durationMs != _lastDurationMs)) {
       _trackKey = trackKey;
+      _lastDurationMs = durationMs;
       if (s.source == null) {
         unawaited(_media.clearNowPlaying());
       } else {
@@ -134,15 +149,13 @@ class _MediaSessionHostState extends ConsumerState<MediaSessionHost> {
               title: s.title ?? s.source ?? '',
               artist: s.subtitle,
               album: s.track?.album?.name,
-              durationMs: s.duration.inMilliseconds > 0
-                  ? s.duration.inMilliseconds
-                  : null,
+              durationMs: durationMs > 0 ? durationMs : null,
               artUrl: s.track?.cover ?? s.track?.album?.cover,
             ),
           ),
         );
       }
-      // 切歌即推送一次播放态（含新位置基准）
+      // 切歌/时长补齐即推送一次播放态（含新位置基准：原生 set_track 会把位置重置为 0）
       _pushPlayback(s);
       return;
     }
