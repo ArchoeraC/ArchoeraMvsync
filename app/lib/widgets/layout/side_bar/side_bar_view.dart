@@ -46,8 +46,10 @@ extension _SideBarView on _SideBarState {
                 child: Tooltip(
                   message: l10n.sidebarBackHome,
                   waitDuration: const Duration(milliseconds: 500),
-                  child: InkWell(
+                  child: SStateLayer(
                     borderRadius: BorderRadius.circular(10),
+                    stateColor: colorScheme.primary,
+                    excludeFromSemantics: true,
                     onTap: () => _goBranch(0),
                     child: TweenAnimationBuilder<double>(
                       duration: animDuration(

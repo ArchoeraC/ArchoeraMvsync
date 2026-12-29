@@ -275,11 +275,13 @@ class _ExcludeRulesEditorState extends State<_ExcludeRulesEditor> {
         children: [
           Text(text, style: const TextStyle(fontSize: 12.5)),
           const SizedBox(width: 4),
-          InkWell(
-            customBorder: const CircleBorder(),
+          SStateLayer(
             onTap: onDelete,
+            borderRadius: BorderRadius.circular(100),
+            stateColor: scheme.onSurfaceVariant,
+            excludeFromSemantics: true,
             child: Padding(
-              padding: const EdgeInsets.all(2),
+              padding: const EdgeInsets.all(4),
               child: Icon(
                 EtaIcons.close,
                 size: 14,

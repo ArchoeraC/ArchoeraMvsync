@@ -27,6 +27,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../theme/app_theme.dart';
 import '../common/anim.dart';
+import '../common/press_feedback.dart';
 
 import 'package:archoera_mvsync/eta/icon/eta_icons.dart';
 
@@ -132,67 +133,61 @@ class _PlayPauseButtonState extends State<PlayPauseButton>
     BorderRadius borderRadiusAt(double t) =>
         BorderRadius.circular(PlayPauseButton.radiusAt(t, h));
 
-    Widget button = MouseRegion(
-      cursor: interactive ? SystemMouseCursors.click : SystemMouseCursors.basic,
-      child: Semantics(
-        button: true,
-        enabled: interactive,
-        label: widget.tooltip,
-        child: Material(
-          color: Colors.transparent,
-          child: AnimatedBuilder(
-            animation: _shape,
-            builder: (context, child) {
-              final t = _shape.value;
-              final width =
-                  h * (1.0 + (PlayPauseButton.ellipseFactor - 1.0) * t);
-              return InkWell(
+    Widget button = Semantics(
+      button: true,
+      enabled: interactive,
+      label: widget.tooltip,
+      child: AnimatedBuilder(
+        animation: _shape,
+        builder: (context, child) {
+          final t = _shape.value;
+          final width = h * (1.0 + (PlayPauseButton.ellipseFactor - 1.0) * t);
+          return SStateLayer(
+            enabled: interactive,
+            onTap: interactive ? widget.onPressed : null,
+            borderRadius: borderRadiusAt(t),
+            stateColor: glyph,
+            hoverColor: glyph.withValues(alpha: interactive ? 0.12 : 0),
+            pressedColor: glyph.withValues(alpha: interactive ? 0.18 : 0),
+            focusColor: glyph.withValues(alpha: interactive ? 0.12 : 0),
+            excludeFromSemantics: true,
+            child: Container(
+              width: width,
+              height: h,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: fill,
                 borderRadius: borderRadiusAt(t),
-                hoverColor: glyph.withValues(alpha: interactive ? 0.12 : 0),
-                splashColor: glyph.withValues(alpha: 0.16),
-                onTap: interactive ? widget.onPressed : null,
-                child: Container(
-                  width: width,
-                  height: h,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: fill,
-                    borderRadius: borderRadiusAt(t),
-                  ),
-                  child: child,
-                ),
-              );
-            },
-            child: AnimatedSwitcher(
-              duration: animDuration(
-                context,
-                const Duration(milliseconds: 160),
               ),
-              switchInCurve: Curves.easeOut,
-              switchOutCurve: Curves.easeIn,
-              transitionBuilder: (child, animation) => FadeTransition(
-                opacity: animation,
-                child: ScaleTransition(scale: animation, child: child),
-              ),
-              child: widget.buffering
-                  ? SizedBox(
-                      key: const ValueKey('buffering'),
-                      width: h * 0.42,
-                      height: h * 0.42,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2.4,
-                        color: glyph,
-                      ),
-                    )
-                  : Icon(
-                      widget.playing ? EtaIcons.pause : EtaIcons.play,
-                      key: ValueKey(widget.playing),
-                      // 播放三角视觉偏轻，稍稍放大一点与暂停双竖线等重。
-                      size: h * (widget.playing ? 0.55 : 0.57),
-                      color: glyph,
-                    ),
+              child: child,
             ),
+          );
+        },
+        child: AnimatedSwitcher(
+          duration: animDuration(context, const Duration(milliseconds: 160)),
+          switchInCurve: Curves.easeOut,
+          switchOutCurve: Curves.easeIn,
+          transitionBuilder: (child, animation) => FadeTransition(
+            opacity: animation,
+            child: ScaleTransition(scale: animation, child: child),
           ),
+          child: widget.buffering
+              ? SizedBox(
+                  key: const ValueKey('buffering'),
+                  width: h * 0.42,
+                  height: h * 0.42,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2.4,
+                    color: glyph,
+                  ),
+                )
+              : Icon(
+                  widget.playing ? EtaIcons.pause : EtaIcons.play,
+                  key: ValueKey(widget.playing),
+                  // 播放三角视觉偏轻，稍稍放大一点与暂停双竖线等重。
+                  size: h * (widget.playing ? 0.55 : 0.57),
+                  color: glyph,
+                ),
         ),
       ),
     );

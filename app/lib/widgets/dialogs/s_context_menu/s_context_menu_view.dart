@@ -114,41 +114,39 @@ extension _MenuItemView on _MenuItem {
               ? scheme.onSurfaceVariant.withValues(alpha: 0.4)
               : scheme.onSurface);
 
-    return MouseRegion(
-      cursor: (item.disabled || item.onTap == null)
-          ? SystemMouseCursors.basic
-          : SystemMouseCursors.click,
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          borderRadius: BorderRadius.circular(6),
-          hoverColor: item.disabled
-              ? Colors.transparent
-              : scheme.onSurface.withValues(alpha: 0.06),
-          onTap: (item.disabled || item.onTap == null)
-              ? null
-              : () {
-                  onClose();
-                  item.onTap!();
-                },
-          child: SizedBox(
-            height: SContextMenu.itemHeight,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              child: Row(
-                children: [
-                  if (item.icon != null) ...[
-                    Icon(
-                      item.icon,
-                      size: 17,
-                      color: fg.withValues(alpha: 0.85),
-                    ),
-                    const SizedBox(width: 10),
-                  ] else
-                    const SizedBox(width: 27),
-                  Text(item.label, style: TextStyle(fontSize: 13.5, color: fg)),
-                ],
-              ),
+    final enabled = !item.disabled && item.onTap != null;
+    return Material(
+      color: Colors.transparent,
+      child: SStateLayer(
+        enabled: enabled,
+        borderRadius: BorderRadius.circular(6),
+        stateColor: item.danger ? scheme.error : scheme.onSurface,
+        hoverColor: enabled
+            ? scheme.onSurface.withValues(alpha: 0.06)
+            : Colors.transparent,
+        pressedColor: item.danger
+            ? scheme.error.withValues(alpha: 0.10)
+            : scheme.onSurface.withValues(alpha: 0.08),
+        onTap: enabled
+            ? () {
+                onClose();
+                item.onTap!();
+              }
+            : null,
+        excludeFromSemantics: true,
+        child: SizedBox(
+          height: SContextMenu.itemHeight,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: Row(
+              children: [
+                if (item.icon != null) ...[
+                  Icon(item.icon, size: 17, color: fg.withValues(alpha: 0.85)),
+                  const SizedBox(width: 10),
+                ] else
+                  const SizedBox(width: 27),
+                Text(item.label, style: TextStyle(fontSize: 13.5, color: fg)),
+              ],
             ),
           ),
         ),

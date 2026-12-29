@@ -38,12 +38,18 @@ extension _FpsOverlayView on _FpsOverlayState {
 
   Widget _buildFpsOverlay(BuildContext context) {
     final color = _fpsColor();
-    return Material(
-      color: Colors.black.withValues(alpha: 0.6),
+    return SStateLayer(
+      onTap: _toggleVisible,
       borderRadius: BorderRadius.circular(8),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(8),
-        onTap: _toggleVisible,
+      stateColor: Colors.white,
+      hoverColor: Colors.white.withValues(alpha: 0.08),
+      pressedColor: Colors.white.withValues(alpha: 0.14),
+      excludeFromSemantics: true,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: Colors.black.withValues(alpha: 0.6),
+          borderRadius: BorderRadius.circular(8),
+        ),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
           child: _visible

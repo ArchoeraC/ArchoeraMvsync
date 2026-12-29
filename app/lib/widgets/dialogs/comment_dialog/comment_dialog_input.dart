@@ -55,13 +55,18 @@ class _CommentInputBar extends StatelessWidget {
                       ),
                     ),
                   ),
-                  InkResponse(
+                  SStateLayer(
                     onTap: onCancelReply,
-                    radius: 14,
-                    child: Icon(
-                      EtaIcons.close,
-                      size: 16,
-                      color: scheme.onSurfaceVariant,
+                    borderRadius: BorderRadius.circular(14),
+                    stateColor: scheme.onSurfaceVariant,
+                    excludeFromSemantics: true,
+                    child: Padding(
+                      padding: const EdgeInsets.all(4),
+                      child: Icon(
+                        EtaIcons.close,
+                        size: 16,
+                        color: scheme.onSurfaceVariant,
+                      ),
                     ),
                   ),
                 ],
@@ -165,9 +170,10 @@ class _LikeButton extends StatelessWidget {
       ],
     );
     if (onTap == null) return content;
-    return InkWell(
+    return SStateLayer(
       onTap: onTap,
       borderRadius: BorderRadius.circular(6),
+      excludeFromSemantics: true,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
         child: content,

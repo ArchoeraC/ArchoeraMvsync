@@ -123,7 +123,13 @@ class SettingCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(AppRadius.card),
         border: Border.all(color: scheme.outline.withValues(alpha: 0.3)),
       ),
-      child: Column(children: children),
+      // 透明 Material 放在卡片底色之上：卡片内 InkWell / DropdownButton 等
+      // 的 ink 才不会被本容器底色盖住（点击无反馈的根因之一）。
+      child: Material(
+        type: MaterialType.transparency,
+        textStyle: DefaultTextStyle.of(context).style,
+        child: Column(children: children),
+      ),
     );
   }
 }

@@ -132,8 +132,10 @@ class _WeatherMiniState extends ConsumerState<_WeatherMini> {
     return Tooltip(
       message: tooltip,
       waitDuration: const Duration(milliseconds: 600),
-      child: InkWell(
+      child: SStateLayer(
         borderRadius: BorderRadius.circular(8),
+        stateColor: colorScheme.onSurfaceVariant,
+        excludeFromSemantics: true,
         onTap: () => ref
             .read(weatherProvider)
             .refresh(autoLocate: loc.autoLocate, city: loc.city),

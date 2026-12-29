@@ -40,6 +40,7 @@ import '../widgets/player/spectrum_view/styles/spectrum_style.dart';
 import '../widgets/player/spectrum_view/styles/spectrum_style_registry.dart';
 import '../widgets/common/toast.dart';
 import '../widgets/common/anim.dart';
+import '../widgets/common/press_feedback.dart';
 import '../widgets/layout/window_controls.dart';
 
 import 'package:archoera_mvsync/eta/icon/eta_icons.dart';

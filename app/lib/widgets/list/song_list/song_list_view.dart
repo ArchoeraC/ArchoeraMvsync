@@ -272,9 +272,11 @@ class _SongListHeader extends StatelessWidget {
             width: 28,
             child: Tooltip(
               message: l10n.batchSelectHint,
-              child: InkResponse(
-                radius: 14,
+              child: SStateLayer(
                 onTap: onEnterBatch,
+                borderRadius: BorderRadius.circular(14),
+                stateColor: scheme.onSurfaceVariant,
+                excludeFromSemantics: true,
                 child: Padding(
                   padding: const EdgeInsets.all(4),
                   child: Icon(

@@ -223,9 +223,11 @@ class _SearchDropdown extends ConsumerWidget {
   Widget _buildSuggestBody(BuildContext context, ColorScheme scheme) {
     final l10n = context.l10n;
     final children = <Widget>[
-      InkWell(
+      SStateLayer(
         onTap: () => onSearch(query),
         borderRadius: BorderRadius.circular(8),
+        stateColor: scheme.onSurface,
+        excludeFromSemantics: true,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
           child: Row(

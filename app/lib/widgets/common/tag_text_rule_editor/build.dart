@@ -228,10 +228,13 @@ class _CustomPresetChip extends StatelessWidget {
         ),
         Tooltip(
           message: l10n.tagEditorRulePresets,
-          child: GestureDetector(
+          child: SStateLayer(
             onTapDown: (d) => onMenu(d.globalPosition),
+            borderRadius: BorderRadius.circular(8),
+            stateColor: scheme.onSurfaceVariant,
+            excludeFromSemantics: true,
             child: Padding(
-              padding: const EdgeInsets.all(2),
+              padding: const EdgeInsets.all(4),
               child: Icon(
                 EtaIcons.dotsVertical,
                 size: 15,

@@ -15,6 +15,7 @@ class _PlaybackSliderState extends State<PlaybackSlider>
   bool _hovered = false;
   bool _dragging = false;
   bool _barDragging = false;
+  bool _pressing = false;
   double _barValue = 0;
 
   /// 交互态进度（0 = 静止简洁细条，1 = 悬停/拖动展开）。
@@ -440,31 +441,53 @@ class _PlaybackSliderState extends State<PlaybackSlider>
       ],
     );
     if (widget.onChanged == null && widget.onChangeEnd == null) return stack;
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTapUp: (d) {
-        final v = valueAt(d.localPosition.dx);
-        widget.onChanged?.call(v);
-        widget.onChangeEnd?.call(v);
-      },
-      onHorizontalDragStart: (d) {
-        _hoverDx = d.localPosition.dx;
-        _barValue = valueAt(d.localPosition.dx);
-        setState(() => _barDragging = true);
-        _syncActive();
-        _syncTip();
-        widget.onChanged?.call(_barValue);
-      },
-      onHorizontalDragUpdate: (d) {
-        _hoverDx = d.localPosition.dx;
-        _barValue = valueAt(d.localPosition.dx);
-        // 拖动位置变化需让 Overlay 气泡跟随：更新即触发重建。
-        setState(() {});
-        widget.onChanged?.call(_barValue);
-      },
-      onHorizontalDragEnd: (d) => endBarDrag(valueAt(d.localPosition.dx)),
-      onHorizontalDragCancel: () => endBarDrag(_barValue),
-      child: stack,
+    // 细条交互：点按/拖动都有可见反馈（按下色层 + 拖动加粗）。
+    final bandTop = (rect.center.dy - 14).clamp(0.0, double.infinity);
+    final bandBottom = (widget.height - rect.center.dy - 14).clamp(
+      0.0,
+      double.infinity,
+    );
+    return SStateOverlay(
+      pressed: _pressing || _barDragging,
+      hovered: _hovered,
+      borderRadius: BorderRadius.circular(8),
+      overlayPadding: EdgeInsets.only(top: bandTop, bottom: bandBottom),
+      stateColor: scheme.primary,
+      pressedColor: scheme.primary.withValues(alpha: 0.08),
+      hoverColor: scheme.primary.withValues(alpha: 0.04),
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTapDown: (_) {
+          if (!_pressing) setState(() => _pressing = true);
+        },
+        onTapUp: (d) {
+          if (_pressing) setState(() => _pressing = false);
+          final v = valueAt(d.localPosition.dx);
+          widget.onChanged?.call(v);
+          widget.onChangeEnd?.call(v);
+        },
+        onTapCancel: () {
+          if (_pressing) setState(() => _pressing = false);
+        },
+        onHorizontalDragStart: (d) {
+          _hoverDx = d.localPosition.dx;
+          _barValue = valueAt(d.localPosition.dx);
+          setState(() => _barDragging = true);
+          _syncActive();
+          _syncTip();
+          widget.onChanged?.call(_barValue);
+        },
+        onHorizontalDragUpdate: (d) {
+          _hoverDx = d.localPosition.dx;
+          _barValue = valueAt(d.localPosition.dx);
+          // 拖动位置变化需让 Overlay 气泡跟随：更新即触发重建。
+          setState(() {});
+          widget.onChanged?.call(_barValue);
+        },
+        onHorizontalDragEnd: (d) => endBarDrag(valueAt(d.localPosition.dx)),
+        onHorizontalDragCancel: () => endBarDrag(_barValue),
+        child: stack,
+      ),
     );
   }
 

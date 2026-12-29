@@ -86,74 +86,73 @@ class _Line extends StatelessWidget {
           )
         : null;
 
-    return MouseRegion(
-      cursor: onTap == null
-          ? SystemMouseCursors.basic
-          : SystemMouseCursors.click,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: onTap,
-        child: AnimatedDefaultTextStyle(
-          // 与 `lyric-dom` 的行激活 / 失活过渡同量级（250ms 左右）：
-          // 颜色、字重、字号一起缓动，换行时不再有整行瞬切。
+    return SStateLayer(
+      enabled: onTap != null,
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(8),
+      stateColor: isCurrent ? lineColor : dimColor,
+      semanticsButton: false,
+      excludeFromSemantics: true,
+      child: AnimatedDefaultTextStyle(
+        // 与 `lyric-dom` 的行激活 / 失活过渡同量级（250ms 左右）：
+        // 颜色、字重、字号一起缓动，换行时不再有整行瞬切。
+        duration: animDuration(context, const Duration(milliseconds: 260)),
+        curve: Curves.easeOutCubic,
+        style: isCurrent
+            ? TextStyle(
+                fontSize: currentFontSize ?? fontSize * kActiveLineFontScale,
+                fontWeight: fontWeight,
+                color: lineColor,
+              )
+            : TextStyle(
+                fontSize: fontSize,
+                fontWeight: inactiveFontWeight,
+                color: dimColor,
+              ),
+        child: AnimatedScale(
           duration: animDuration(context, const Duration(milliseconds: 260)),
           curve: Curves.easeOutCubic,
-          style: isCurrent
-              ? TextStyle(
-                  fontSize: currentFontSize ?? fontSize * kActiveLineFontScale,
-                  fontWeight: fontWeight,
-                  color: lineColor,
-                )
-              : TextStyle(
-                  fontSize: fontSize,
-                  fontWeight: inactiveFontWeight,
-                  color: dimColor,
-                ),
-          child: AnimatedScale(
-            duration: animDuration(context, const Duration(milliseconds: 260)),
-            curve: Curves.easeOutCubic,
-            // 左/右对齐时以对应边为缩放原点，避免文字整体向内缩。
-            alignment: switch (textAlign) {
-              TextAlign.left || TextAlign.start => Alignment.centerLeft,
-              TextAlign.right || TextAlign.end => Alignment.centerRight,
-              _ => Alignment.center,
-            },
-            scale: isCurrent ? 1.0 : inactiveScale,
-            child: Container(
-              alignment: textAlign == TextAlign.left
-                  ? Alignment.centerLeft
+          // 左/右对齐时以对应边为缩放原点，避免文字整体向内缩。
+          alignment: switch (textAlign) {
+            TextAlign.left || TextAlign.start => Alignment.centerLeft,
+            TextAlign.right || TextAlign.end => Alignment.centerRight,
+            _ => Alignment.center,
+          },
+          scale: isCurrent ? 1.0 : inactiveScale,
+          child: Container(
+            alignment: textAlign == TextAlign.left
+                ? Alignment.centerLeft
+                : textAlign == TextAlign.right
+                ? Alignment.centerRight
+                : Alignment.center,
+            // 固定行高改为最小行高：长行换行后可自然增高，不再截断。
+            constraints: BoxConstraints(minHeight: lineHeight),
+            padding: const EdgeInsets.symmetric(vertical: 2),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              mainAxisSize: MainAxisSize.min,
+              // TextAlign 只作用于单个 Text 内部；原文/音译/翻译跨行排列时
+              // 还要让 Column 的交叉轴跟随同一方向，否则译文仍会居中。
+              crossAxisAlignment: textAlign == TextAlign.left
+                  ? CrossAxisAlignment.start
                   : textAlign == TextAlign.right
-                  ? Alignment.centerRight
-                  : Alignment.center,
-              // 固定行高改为最小行高：长行换行后可自然增高，不再截断。
-              constraints: BoxConstraints(minHeight: lineHeight),
-              padding: const EdgeInsets.symmetric(vertical: 2),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                mainAxisSize: MainAxisSize.min,
-                // TextAlign 只作用于单个 Text 内部；原文/音译/翻译跨行排列时
-                // 还要让 Column 的交叉轴跟随同一方向，否则译文仍会居中。
-                crossAxisAlignment: textAlign == TextAlign.left
-                    ? CrossAxisAlignment.start
-                    : textAlign == TextAlign.right
-                    ? CrossAxisAlignment.end
-                    : CrossAxisAlignment.center,
-                children: [
-                  original,
-                  if (romanization != null) ...[
-                    SizedBox(
-                      height: math.max(2, fontSize * kMainTranslationGapEm),
-                    ),
-                    romanization,
-                  ],
-                  if (translation != null) ...[
-                    SizedBox(
-                      height: math.max(2, fontSize * kMainTranslationGapEm),
-                    ),
-                    translation,
-                  ],
+                  ? CrossAxisAlignment.end
+                  : CrossAxisAlignment.center,
+              children: [
+                original,
+                if (romanization != null) ...[
+                  SizedBox(
+                    height: math.max(2, fontSize * kMainTranslationGapEm),
+                  ),
+                  romanization,
                 ],
-              ),
+                if (translation != null) ...[
+                  SizedBox(
+                    height: math.max(2, fontSize * kMainTranslationGapEm),
+                  ),
+                  translation,
+                ],
+              ],
             ),
           ),
         ),

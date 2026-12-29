@@ -13,6 +13,7 @@ import '../../services/spotlight/spotlight.dart';
 import '../../stores/providers.dart';
 import '../../stores/spotlight_provider.dart';
 import '../common/toast.dart';
+import '../common/press_feedback.dart';
 import '../layout/adaptive_layout.dart';
 import '../list/cover_image.dart';
 import '../player/s_controls.dart';
@@ -253,10 +254,11 @@ class _SpotlightPreviewRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    return InkWell(
+    return SStateLayer(
       onTap: onTap,
       borderRadius: BorderRadius.circular(8),
-      mouseCursor: SystemMouseCursors.click,
+      stateColor: scheme.onSurface,
+      excludeFromSemantics: true,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
         child: Row(

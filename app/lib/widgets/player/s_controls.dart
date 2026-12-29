@@ -11,6 +11,7 @@ import '../../easter_egg/mouse_dodge.dart';
 import '../../l10n/l10n.dart';
 import '../../theme/app_theme.dart';
 import '../common/anim.dart';
+import '../common/press_feedback.dart';
 
 import 'package:archoera_mvsync/eta/icon/eta_icons.dart';
 
@@ -73,109 +74,116 @@ class SButton extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final enabled = onPressed != null && !loading;
 
-    final (Color bg, Color fg, Color hoverBg) = switch (variant) {
+    final (Color bg, Color fg, Color stateColor) = switch (variant) {
       SButtonVariant.primary => (
         scheme.primary,
         scheme.onPrimary,
-        scheme.primary.withValues(alpha: 0.85),
+        scheme.onPrimary,
       ),
       SButtonVariant.secondary => (
         scheme.surfaceContainerHighest,
         scheme.onSurface,
-        scheme.onSurface.withValues(alpha: 0.1),
+        scheme.onSurface,
       ),
       SButtonVariant.ghost => (
         Colors.transparent,
         scheme.onSurfaceVariant,
-        scheme.onSurface.withValues(alpha: 0.07),
+        scheme.onSurface,
       ),
-      SButtonVariant.error => (
-        scheme.error,
-        scheme.onError,
-        scheme.error.withValues(alpha: 0.85),
-      ),
+      SButtonVariant.error => (scheme.error, scheme.onError, scheme.onError),
     };
 
-    final Widget button = MouseRegion(
-      cursor: enabled ? SystemMouseCursors.click : SystemMouseCursors.basic,
-      child: Semantics(
-        button: true,
+    final radius = BorderRadius.circular(
+      circle || round ? AppRadius.pill : AppRadius.control,
+    );
+    final Widget button = Semantics(
+      button: true,
+      enabled: enabled,
+      label: label,
+      child: SStateLayer(
         enabled: enabled,
-        label: label,
-        child: Material(
-          color: Colors.transparent,
-          child: InkWell(
-            borderRadius: BorderRadius.circular(
-              circle || round ? AppRadius.pill : AppRadius.control,
-            ),
-            hoverColor: enabled ? hoverBg : Colors.transparent,
-            onTap: enabled ? onPressed : null,
-            child: AnimatedContainer(
-              duration: animDuration(
-                context,
-                const Duration(milliseconds: 150),
-              ),
-              width: block ? double.infinity : (circle ? _height : null),
-              height: _height,
-              padding: circle
-                  ? EdgeInsets.zero
-                  : const EdgeInsets.symmetric(horizontal: 14),
-              decoration: BoxDecoration(
-                // `Colors.transparent.withValues(alpha: 1)` 会变成不透明黑，
-                // 幽灵按钮（无底色）必须原样保留透明。
-                color: bg.a == 0
-                    ? bg
-                    : bg.withValues(alpha: enabled ? 1 : 0.45),
-                borderRadius: BorderRadius.circular(
-                  circle || round ? AppRadius.pill : AppRadius.control,
+        onTap: enabled ? onPressed : null,
+        borderRadius: radius,
+        stateColor: stateColor,
+        hoverColor: enabled
+            ? stateColor.withValues(
+                alpha: variant == SButtonVariant.primary ||
+                        variant == SButtonVariant.error
+                    ? 0.10
+                    : 0.06,
+              )
+            : Colors.transparent,
+        pressedColor: enabled
+            ? stateColor.withValues(
+                alpha: variant == SButtonVariant.primary ||
+                        variant == SButtonVariant.error
+                    ? 0.18
+                    : 0.08,
+              )
+            : Colors.transparent,
+        excludeFromSemantics: true,
+        child: AnimatedContainer(
+          duration: animDuration(
+            context,
+            const Duration(milliseconds: 150),
+          ),
+          width: block ? double.infinity : (circle ? _height : null),
+          height: _height,
+          padding: circle
+              ? EdgeInsets.zero
+              : const EdgeInsets.symmetric(horizontal: 14),
+          decoration: BoxDecoration(
+            // `Colors.transparent.withValues(alpha: 1)` 会变成不透明黑，
+            // 幽灵按钮（无底色）必须原样保留透明。
+            color: bg.a == 0
+                ? bg
+                : bg.withValues(alpha: enabled ? 1 : 0.45),
+            borderRadius: radius,
+          ),
+          child: Row(
+            mainAxisSize: circle || block
+                ? MainAxisSize.max
+                : MainAxisSize.min,
+            mainAxisAlignment: circle
+                ? MainAxisAlignment.center
+                : MainAxisAlignment.center,
+            children: [
+              if (loading) ...[
+                SizedBox(
+                  width: _iconSize,
+                  height: _iconSize,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: fg.withValues(alpha: 0.85),
+                  ),
                 ),
-              ),
-              child: Row(
-                mainAxisSize: circle || block
-                    ? MainAxisSize.max
-                    : MainAxisSize.min,
-                mainAxisAlignment: circle
-                    ? MainAxisAlignment.center
-                    : MainAxisAlignment.center,
-                children: [
-                  if (loading) ...[
-                    SizedBox(
-                      width: _iconSize,
-                      height: _iconSize,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: fg.withValues(alpha: 0.85),
-                      ),
+                const SizedBox(width: 8),
+              ] else if (icon != null) ...[
+                Icon(
+                  icon,
+                  size: _iconSize,
+                  color: (iconColor ?? fg).withValues(
+                    alpha: enabled ? 1 : 0.7,
+                  ),
+                ),
+                if (!circle) const SizedBox(width: 6),
+              ],
+              if (!circle)
+                Flexible(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: fg.withValues(alpha: enabled ? 1 : 0.7),
+                      fontSize: _fontSize,
+                      fontWeight: variant == SButtonVariant.primary
+                          ? FontWeight.w600
+                          : FontWeight.w500,
                     ),
-                    const SizedBox(width: 8),
-                  ] else if (icon != null) ...[
-                    Icon(
-                      icon,
-                      size: _iconSize,
-                      color: (iconColor ?? fg).withValues(
-                        alpha: enabled ? 1 : 0.7,
-                      ),
-                    ),
-                    if (!circle) const SizedBox(width: 6),
-                  ],
-                  if (!circle)
-                    Flexible(
-                      child: Text(
-                        label,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: fg.withValues(alpha: enabled ? 1 : 0.7),
-                          fontSize: _fontSize,
-                          fontWeight: variant == SButtonVariant.primary
-                              ? FontWeight.w600
-                              : FontWeight.w500,
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-            ),
+                  ),
+                ),
+            ],
           ),
         ),
       ),
@@ -347,28 +355,28 @@ class SSegmented<T> extends StatelessWidget {
   ) {
     final isSelected = selected == o.value;
     final fg = isSelected ? scheme.primary : scheme.onSurfaceVariant;
-    final Widget item = MouseRegion(
-      cursor: SystemMouseCursors.click,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: () => onChanged(o.value),
-        child: AnimatedContainer(
-          duration: animDuration(context, const Duration(milliseconds: 150)),
-          curve: Curves.easeOut,
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-          decoration: BoxDecoration(
-            color: isSelected
-                ? scheme.primary.withValues(alpha: 0.12)
-                : Colors.transparent,
-            borderRadius: BorderRadius.circular(AppRadius.pill),
-          ),
-          child: Text(
-            o.label,
-            style: TextStyle(
-              fontSize: 13,
-              fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
-              color: fg,
-            ),
+    final Widget item = SStateLayer(
+      borderRadius: BorderRadius.circular(AppRadius.pill),
+      onTap: () => onChanged(o.value),
+      selected: isSelected,
+      semanticsButton: false,
+      stateColor: fg,
+      child: AnimatedContainer(
+        duration: animDuration(context, const Duration(milliseconds: 150)),
+        curve: Curves.easeOut,
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+        decoration: BoxDecoration(
+          color: isSelected
+              ? scheme.primary.withValues(alpha: 0.12)
+              : Colors.transparent,
+          borderRadius: BorderRadius.circular(AppRadius.pill),
+        ),
+        child: Text(
+          o.label,
+          style: TextStyle(
+            fontSize: 13,
+            fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
+            color: fg,
           ),
         ),
       ),
@@ -417,15 +425,13 @@ class SDropdown<T> extends StatelessWidget {
     final value = options.any((o) => o.value == selected)
         ? selected
         : (options.isEmpty ? null : options.first.value);
-    final Widget bar = Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-      decoration: BoxDecoration(
-        color: scheme.onSurface.withValues(alpha: 0.06),
-        borderRadius: BorderRadius.circular(AppRadius.pill),
-      ),
-      child: DropdownButtonHideUnderline(
-        child: MouseRegion(
-          cursor: SystemMouseCursors.click,
+    final Widget bar = Material(
+      color: scheme.onSurface.withValues(alpha: 0.06),
+      borderRadius: BorderRadius.circular(AppRadius.pill),
+      clipBehavior: Clip.antiAlias,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+        child: DropdownButtonHideUnderline(
           child: DropdownButton<T>(
             value: value,
             isDense: true,

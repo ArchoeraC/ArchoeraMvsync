@@ -13,6 +13,7 @@ library;
 import 'package:material_ui/material_ui.dart';
 
 import '../common/anim.dart';
+import '../common/press_feedback.dart';
 
 /// 导航项的内容规格（不含视觉参数）。
 class NavItemRowSpec {
@@ -111,67 +112,66 @@ class NavItemRow extends StatelessWidget {
               : Colors.transparent,
           borderRadius: BorderRadius.circular(8),
         ),
-        child: Material(
-          color: Colors.transparent,
-          child: InkWell(
-            borderRadius: BorderRadius.circular(8),
-            hoverColor: selected
-                ? Colors.transparent
-                : colorScheme.onSurface.withValues(alpha: 0.05),
-            onTap: spec.onTap,
-            child: SizedBox(
-              height: 40,
-              // 内容行需垂直居中：Stack 默认 topStart 对齐会把内容行顶到容器
-              // 顶部（指示条用 Positioned 不受影响）
-              child: Stack(
-                alignment: Alignment.center,
-                children: [
-                  // 左侧选中指示条（静态样式）；滑动样式交给容器级指示条
-                  Positioned(
-                    left: 0,
-                    top: 10,
-                    bottom: 10,
-                    child: AnimatedContainer(
-                      duration: animDuration(context, duration),
-                      curve: indicatorCurve,
-                      width: 3,
-                      decoration: BoxDecoration(
-                        color: !indicatorHidden && selected
-                            ? colorScheme.primary
-                            : Colors.transparent,
-                        borderRadius: BorderRadius.circular(2),
-                      ),
+        child: SStateLayer(
+          borderRadius: BorderRadius.circular(8),
+          selected: selected,
+          semanticsButton: false,
+          hoverColor: selected
+              ? Colors.transparent
+              : colorScheme.onSurface.withValues(alpha: 0.05),
+          onTap: spec.onTap,
+          child: SizedBox(
+            height: 40,
+            // 内容行需垂直居中：Stack 默认 topStart 对齐会把内容行顶到容器
+            // 顶部（指示条用 Positioned 不受影响）
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                // 左侧选中指示条（静态样式）；滑动样式交给容器级指示条
+                Positioned(
+                  left: 0,
+                  top: 10,
+                  bottom: 10,
+                  child: AnimatedContainer(
+                    duration: animDuration(context, duration),
+                    curve: indicatorCurve,
+                    width: 3,
+                    decoration: BoxDecoration(
+                      color: !indicatorHidden && selected
+                          ? colorScheme.primary
+                          : Colors.transparent,
+                      borderRadius: BorderRadius.circular(2),
                     ),
                   ),
-                  // 内容行：折叠时只留图标并居中（否则透明文字仍占宽，会把
-                  // 图标挤到边缘）
-                  Row(
-                    mainAxisAlignment: collapsed
-                        ? MainAxisAlignment.center
-                        : MainAxisAlignment.start,
-                    children: [
-                      if (!collapsed) SizedBox(width: leadingPadding),
-                      Icon(
-                        selected ? (spec.selectedIcon ?? spec.icon) : spec.icon,
-                        size: iconSize,
-                        color: foreground,
-                      ),
-                      if (!collapsed)
-                        Expanded(
-                          child: Padding(
-                            padding: EdgeInsets.only(left: labelGap),
-                            child: Text(
-                              spec.label,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: style,
-                            ),
+                ),
+                // 内容行：折叠时只留图标并居中（否则透明文字仍占宽，会把
+                // 图标挤到边缘）
+                Row(
+                  mainAxisAlignment: collapsed
+                      ? MainAxisAlignment.center
+                      : MainAxisAlignment.start,
+                  children: [
+                    if (!collapsed) SizedBox(width: leadingPadding),
+                    Icon(
+                      selected ? (spec.selectedIcon ?? spec.icon) : spec.icon,
+                      size: iconSize,
+                      color: foreground,
+                    ),
+                    if (!collapsed)
+                      Expanded(
+                        child: Padding(
+                          padding: EdgeInsets.only(left: labelGap),
+                          child: Text(
+                            spec.label,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: style,
                           ),
                         ),
-                    ],
-                  ),
-                ],
-              ),
+                      ),
+                  ],
+                ),
+              ],
             ),
           ),
         ),

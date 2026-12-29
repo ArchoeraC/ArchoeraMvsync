@@ -218,10 +218,11 @@ extension _TrayIntegrationLogic on _TrayIntegrationState {
                 'quit',
               ),
               const SizedBox(height: 12),
-              InkWell(
+              SStateLayer(
                 borderRadius: BorderRadius.circular(6),
                 onTap: () =>
                     setDialogState(() => _closeRemember = !_closeRemember),
+                excludeFromSemantics: true,
                 child: Padding(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 2,
@@ -276,12 +277,16 @@ extension _TrayIntegrationLogic on _TrayIntegrationState {
     String value,
   ) {
     final scheme = Theme.of(dialogContext).colorScheme;
-    return Material(
-      color: scheme.onSurface.withValues(alpha: 0.06),
+    return SStateLayer(
+      onTap: () => Navigator.of(dialogContext).pop((value, _closeRemember)),
       borderRadius: BorderRadius.circular(10),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(10),
-        onTap: () => Navigator.of(dialogContext).pop((value, _closeRemember)),
+      stateColor: scheme.onSurface,
+      excludeFromSemantics: true,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: scheme.onSurface.withValues(alpha: 0.06),
+          borderRadius: BorderRadius.circular(10),
+        ),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           child: Row(

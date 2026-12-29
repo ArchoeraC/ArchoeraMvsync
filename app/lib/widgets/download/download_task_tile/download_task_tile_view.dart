@@ -15,9 +15,13 @@ extension _DownloadTaskTileView on DownloadTaskTile {
     // 手机竖屏：行内只保留主操作（暂停/继续），其余操作收进「更多」菜单，
     // 避免任务名被一排图标按钮挤没。
     final phone = isPhoneWidth(MediaQuery.sizeOf(context).width);
-    return InkWell(
+    return SStateLayer(
+      enabled: onToggle != null,
       onTap: onToggle,
       borderRadius: BorderRadius.circular(12),
+      selected: selected,
+      stateColor: scheme.primary,
+      excludeFromSemantics: true,
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
         decoration: BoxDecoration(

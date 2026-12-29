@@ -62,10 +62,13 @@ class _RuleCheckbox extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      child: GestureDetector(
-        onTap: () => onChanged(!value),
+    return SStateLayer(
+      onTap: () => onChanged(!value),
+      borderRadius: BorderRadius.circular(8),
+      stateColor: scheme.onSurface,
+      excludeFromSemantics: true,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [

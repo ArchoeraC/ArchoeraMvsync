@@ -71,8 +71,9 @@ extension _SongRowView on _SongRowState {
             horizontal: phone ? 8 : 12,
             vertical: 4,
           ),
-          child: InkWell(
+          child: SStateLayer(
             borderRadius: BorderRadius.circular(phone ? 10 : 12),
+            excludeFromSemantics: true,
             // 批量模式：行点击切换选择（不做播放）
             onTap: () {
               // 长按已弹上下文菜单：吞掉这次松手 tap。
@@ -380,9 +381,11 @@ class _LikeButton extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     return Tooltip(
       message: liked ? context.l10n.commonUnlike : context.l10n.commonLike,
-      child: InkResponse(
-        radius: 18,
+      child: SStateLayer(
         onTap: onTap,
+        borderRadius: BorderRadius.circular(18),
+        stateColor: liked ? Colors.redAccent : scheme.onSurfaceVariant,
+        excludeFromSemantics: true,
         child: Padding(
           padding: const EdgeInsets.all(4),
           child: AnimatedSwitcher(
@@ -462,11 +465,15 @@ class _IndexCell extends StatelessWidget {
             color: primary,
           ),
         ),
-        // 整个单元格可点击播放
+        // 整个单元格可点击播放（带按压状态层）
         Positioned.fill(
-          child: MouseRegion(
-            cursor: SystemMouseCursors.click,
-            child: GestureDetector(onTap: onPlay),
+          child: SStateLayer(
+            onTap: onPlay,
+            borderRadius: BorderRadius.circular(8),
+            stateColor: primary,
+            semanticsButton: false,
+            excludeFromSemantics: true,
+            child: const SizedBox.expand(),
           ),
         ),
       ],
@@ -489,9 +496,11 @@ class _SelectCell extends StatelessWidget {
         message: selected
             ? context.l10n.batchSelectAll
             : context.l10n.batchInvert,
-        child: InkResponse(
-          radius: 18,
+        child: SStateLayer(
           onTap: onTap,
+          borderRadius: BorderRadius.circular(18),
+          stateColor: scheme.primary,
+          excludeFromSemantics: true,
           child: AnimatedContainer(
             duration: animDuration(context, const Duration(milliseconds: 150)),
             width: 18,

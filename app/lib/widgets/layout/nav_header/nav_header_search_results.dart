@@ -89,8 +89,10 @@ class _HotSearchTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return InkWell(
+    return SStateLayer(
       onTap: () => onSearch(item.keyword),
+      stateColor: scheme.onSurface,
+      excludeFromSemantics: true,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
         child: Row(
@@ -146,8 +148,10 @@ class _SuggestSongRow extends StatelessWidget {
       if (song.artist != null && song.artist!.isNotEmpty) song.artist!,
       if (song.album != null && song.album!.isNotEmpty) song.album!,
     ].join(' · ');
-    return InkWell(
+    return SStateLayer(
       onTap: onTap,
+      stateColor: scheme.onSurface,
+      excludeFromSemantics: true,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
         child: Row(
@@ -239,7 +243,7 @@ class _SuggestSimpleRow extends StatelessWidget {
       fontSize: 11.5,
       color: scheme.onSurfaceVariant.withValues(alpha: 0.7),
     );
-    return InkWell(
+    return SStateLayer(
       onTap: () {
         switch (icon) {
           case EtaIcons.userOutline:
@@ -250,6 +254,8 @@ class _SuggestSimpleRow extends StatelessWidget {
             onPickPlaylist(item);
         }
       },
+      stateColor: scheme.onSurface,
+      excludeFromSemantics: true,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
         child: LayoutBuilder(

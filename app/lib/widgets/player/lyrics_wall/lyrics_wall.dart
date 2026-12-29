@@ -24,6 +24,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../l10n/l10n.dart';
 import '../../../services/lyrics/lyric_line.dart';
+import '../../common/press_feedback.dart';
 import '../lyrics_shared/lyrics_blur_budget.dart';
 import '../lyrics_shared/lyrics_duet.dart';
 import 'lyrics_wall_painter.dart';
@@ -134,6 +135,7 @@ class LyricsWallState extends State<LyricsWall>
   bool _metricsDirty = true;
   bool _hovering = false;
   bool _dragging = false;
+  bool _pressing = false;
   bool _blurDegraded = false;
 
   WallBlurMode? _debugModeOverride;
@@ -273,25 +275,41 @@ class LyricsWallState extends State<LyricsWall>
                 _armUserReset();
               }
             },
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTapUp: (d) => _seekAt(d.localPosition.dy),
-              onVerticalDragStart: (d) {
-                _beginUserScroll();
-                _pushUserTargets(snap: true);
-                _armUserReset();
-              },
-              onVerticalDragUpdate: (d) {
-                final delta = d.primaryDelta ?? d.delta.dy;
-                _user = (_user + delta).clamp(_userMin, _userMax);
-                _pushUserTargets(snap: true);
-                _armUserReset();
-              },
-              onVerticalDragEnd: (_) => _armUserReset(),
-              onVerticalDragCancel: () => _armUserReset(),
-              child: CustomPaint(
-                size: Size(w, h),
-                painter: LyricsWallPainter(_f, _repaint),
+            child: SStateOverlay(
+              pressed: _pressing,
+              stateColor: widget.playedColor,
+              pressedColor: widget.playedColor.withValues(alpha: 0.06),
+              hoverColor: Colors.transparent,
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTapDown: (_) {
+                  if (!_pressing) setState(() => _pressing = true);
+                },
+                onTapUp: (d) {
+                  if (_pressing) setState(() => _pressing = false);
+                  _seekAt(d.localPosition.dy);
+                },
+                onTapCancel: () {
+                  if (_pressing) setState(() => _pressing = false);
+                },
+                onVerticalDragStart: (d) {
+                  if (_pressing) setState(() => _pressing = false);
+                  _beginUserScroll();
+                  _pushUserTargets(snap: true);
+                  _armUserReset();
+                },
+                onVerticalDragUpdate: (d) {
+                  final delta = d.primaryDelta ?? d.delta.dy;
+                  _user = (_user + delta).clamp(_userMin, _userMax);
+                  _pushUserTargets(snap: true);
+                  _armUserReset();
+                },
+                onVerticalDragEnd: (_) => _armUserReset(),
+                onVerticalDragCancel: () => _armUserReset(),
+                child: CustomPaint(
+                  size: Size(w, h),
+                  painter: LyricsWallPainter(_f, _repaint),
+                ),
               ),
             ),
           ),

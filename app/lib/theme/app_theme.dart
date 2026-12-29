@@ -124,6 +124,15 @@ abstract final class AppRadius {
   static const pill = 100.0;
 }
 
+/// 交互状态层 token（对齐 ArchoeraMusic-UI `references/tokens.md`）：
+/// hover `onSurface @ 5%`、pressed `onSurface @ 8%`、focus `onSurface @ 10%`。
+abstract final class AppStateLayer {
+  static const double hoverAlpha = 0.05;
+  static const double pressedAlpha = 0.08;
+  static const double focusAlpha = 0.10;
+  static const Duration duration = Duration(milliseconds: 150);
+}
+
 /// 应用扩展色：暴露不受图片背景样式影响的常驻 UI 底色。
 @immutable
 class AppChromeColors extends ThemeExtension<AppChromeColors> {
@@ -189,8 +198,9 @@ const List<String> _cjkFontFallback = [
 /// 让底层背景图透出且内容可读（对齐原版 global.css data-appearance-style=image 规则：
 /// 常规内容 22%、悬浮层 55%；可读性由 AppBackground 的 dim 遮罩保证，弹窗保持实底）。
 /// [fontFamily] 界面字体（设置「界面字体」，默认内置 MiSans）。
-/// [performanceMode] 性能模式：InkWell 点击水波纹/高亮改透明（NoSplash），
-/// 与 MediaQuery.disableAnimations 一起实现全局无动效。
+/// [performanceMode] 性能模式：去掉水波纹动画（NoSplash），但保留静态按下
+/// 色块（highlightColor = onSurface 8%），与 MediaQuery.disableAnimations
+/// 一起实现全局无动效且点击仍有反馈。
 ThemeData buildAppTheme(
   AppPalette c,
   Brightness brightness, {
@@ -376,10 +386,17 @@ ThemeData buildAppTheme(
   return base.copyWith(
     scaffoldBackgroundColor: surface,
     canvasColor: surface,
-    // 性能模式：点击水波纹/高亮改透明（NoSplash + 透明 highlight），
-    // 全局消除 InkWell/IconButton/ListTile 的按下动效
+    // 交互状态色统一对齐 UI 基准 token（hover 5% / pressed 8% / focus 10%）。
+    // 性能模式：保留静态按下色块（不再把 highlight 设成透明，否则
+    // InkWell/IconButton/ListTile 在性能模式下点击完全没反馈），仅去掉
+    // 水波纹动画（NoSplash）。
     splashFactory: performanceMode ? NoSplash.splashFactory : null,
-    highlightColor: performanceMode ? Colors.transparent : null,
+    hoverColor: c.onSurface.withValues(alpha: AppStateLayer.hoverAlpha),
+    highlightColor: c.onSurface.withValues(alpha: AppStateLayer.pressedAlpha),
+    splashColor: performanceMode
+        ? Colors.transparent
+        : c.onSurface.withValues(alpha: AppStateLayer.pressedAlpha),
+    focusColor: c.onSurface.withValues(alpha: AppStateLayer.focusAlpha),
     // 文本统一前景色 + 回退字体链 + 行内 leading 均匀分布
     //
     // leadingDistribution=even：中文字体 ascent 通常大于 descent，
@@ -419,11 +436,19 @@ ThemeData buildAppTheme(
           ),
         ),
         foregroundColor: WidgetStatePropertyAll(c.onSurface),
-        overlayColor: WidgetStateProperty.resolveWith(
-          (states) => states.contains(WidgetState.pressed)
-              ? c.onSurface.withValues(alpha: 0.08)
-              : c.onSurface.withValues(alpha: 0.06),
-        ),
+        overlayColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.disabled)) return Colors.transparent;
+          if (states.contains(WidgetState.pressed)) {
+            return c.onSurface.withValues(alpha: AppStateLayer.pressedAlpha);
+          }
+          if (states.contains(WidgetState.focused)) {
+            return c.onSurface.withValues(alpha: AppStateLayer.focusAlpha);
+          }
+          if (states.contains(WidgetState.hovered)) {
+            return c.onSurface.withValues(alpha: AppStateLayer.hoverAlpha);
+          }
+          return Colors.transparent;
+        }),
       ),
     ),
     // 输入框：填充、无边框、圆角

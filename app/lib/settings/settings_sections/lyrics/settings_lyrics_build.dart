@@ -451,9 +451,12 @@ extension _LyricsBuildSections on _LyricsSectionState {
         for (final v in _LyricsSectionState._lyricColorPresets)
           Tooltip(
             message: '#${(v & 0xFFFFFF).toRadixString(16).toUpperCase()}',
-            child: InkWell(
-              customBorder: const CircleBorder(),
+            child: SStateLayer(
               onTap: () => onChanged(v),
+              borderRadius: BorderRadius.circular(100),
+              selected: current == v,
+              stateColor: Color(v),
+              excludeFromSemantics: true,
               child: SettingSwatchCircle(
                 color: Color(v),
                 selected: current == v,

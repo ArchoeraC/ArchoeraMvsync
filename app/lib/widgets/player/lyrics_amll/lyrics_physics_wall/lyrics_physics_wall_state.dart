@@ -64,6 +64,7 @@ class _AmllPhysicsWallState extends State<AmllPhysicsWall>
   double _user = 0; // 用户浏览偏移（并入行弹簧目标，停滚后回弹）
   Timer? _userReset;
   bool _dragging = false;
+  bool _pressing = false;
 
   /// 高速换行降级：整墙共用一个滚动偏移平滑上移（不再逐行级联）。
   bool _glide = false;
@@ -400,33 +401,49 @@ class _AmllPhysicsWallState extends State<AmllPhysicsWall>
                 _armUserReset();
               }
             },
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTapUp: (d) => _seekAt(d.localPosition.dy),
-              onVerticalDragStart: (d) {
-                _beginUserScroll();
-                // 触摸按下即与目标对齐，避免第一帧跳变。
-                _pushUserTargets(snap: true);
-                _armUserReset();
-              },
-              onVerticalDragUpdate: (d) {
-                // 累积每次移动的增量（primaryDelta 是「相对上一帧」的增量），
-                // 不能用起点 + 单次增量，否则多事件拖拽几乎不动。
-                // 触摸拖拽直接跟手（对齐 AMLL ContinuousScroll 的 snapPosY）。
-                final delta = d.primaryDelta ?? d.delta.dy;
-                _user = (_user + delta).clamp(_userMin, _userMax);
-                _pushUserTargets(snap: true);
-                _armUserReset();
-              },
-              onVerticalDragEnd: (_) {
-                _armUserReset();
-              },
-              onVerticalDragCancel: () {
-                _armUserReset();
-              },
-              child: CustomPaint(
-                size: Size(w, h),
-                painter: _Painter(_c, _repaint),
+            child: SStateOverlay(
+              pressed: _pressing,
+              stateColor: widget.playedColor,
+              pressedColor: widget.playedColor.withValues(alpha: 0.06),
+              hoverColor: Colors.transparent,
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTapDown: (_) {
+                  if (!_pressing) setState(() => _pressing = true);
+                },
+                onTapUp: (d) {
+                  if (_pressing) setState(() => _pressing = false);
+                  _seekAt(d.localPosition.dy);
+                },
+                onTapCancel: () {
+                  if (_pressing) setState(() => _pressing = false);
+                },
+                onVerticalDragStart: (d) {
+                  if (_pressing) setState(() => _pressing = false);
+                  _beginUserScroll();
+                  // 触摸按下即与目标对齐，避免第一帧跳变。
+                  _pushUserTargets(snap: true);
+                  _armUserReset();
+                },
+                onVerticalDragUpdate: (d) {
+                  // 累积每次移动的增量（primaryDelta 是「相对上一帧」的增量），
+                  // 不能用起点 + 单次增量，否则多事件拖拽几乎不动。
+                  // 触摸拖拽直接跟手（对齐 AMLL ContinuousScroll 的 snapPosY）。
+                  final delta = d.primaryDelta ?? d.delta.dy;
+                  _user = (_user + delta).clamp(_userMin, _userMax);
+                  _pushUserTargets(snap: true);
+                  _armUserReset();
+                },
+                onVerticalDragEnd: (_) {
+                  _armUserReset();
+                },
+                onVerticalDragCancel: () {
+                  _armUserReset();
+                },
+                child: CustomPaint(
+                  size: Size(w, h),
+                  painter: _Painter(_c, _repaint),
+                ),
               ),
             ),
           ),
