@@ -74,8 +74,8 @@ class LyricsWallPainter extends CustomPainter {
     );
   }
 
-  /// 行中心 y：逐行弹簧位置 + 激活行的挤压偏移（仅绘制层）。
-  double _lineY(int index) => f.yAt(index) + f.visuals.pushOffsetAt(index);
+  /// 行中心 y：只使用整墙运动层的位置，不额外推开相邻行。
+  double _lineY(int index) => f.yAt(index);
 
   @override
   void paint(Canvas canvas, Size size) {

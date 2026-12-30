@@ -34,6 +34,7 @@ class _AmllPhysicsWallState extends State<AmllPhysicsWall>
   /// 视口外的远行先用 [estimateLineHeight] 估算、进视口时再实测（按需测量），
   /// 避免拖字号/改宽度时为整首歌逐行排版。
   List<double> _heights = const [];
+
   List<bool> _measured = const [];
 
   /// 鼠标是否悬停在歌词区（悬停时取消失焦，对齐 AMLL）。
@@ -158,7 +159,8 @@ class _AmllPhysicsWallState extends State<AmllPhysicsWall>
     } else {
       final last = _lastPosMs ?? widget.positionMs;
       final delta = widget.positionMs - last;
-      if (delta > 2000 || delta < -100) _seekSnap = true;
+      // 倒向时仍走正常的墙体过渡；仅明显的大跨度回退才视为 seek。
+      if (delta > 2000 || delta < -2000) _seekSnap = true;
     }
     _lastPosMs = widget.positionMs;
     if (old.fontSize != widget.fontSize ||
@@ -170,7 +172,7 @@ class _AmllPhysicsWallState extends State<AmllPhysicsWall>
       _metricsDirty = true;
     }
     // 位置事件驱动的换行：走级联（对齐 AMLL PlaybackTick）；seek 不带级联。
-    _maybeRetarget(stagger: !_seekSnap);
+    if (!_metricsDirty) _maybeRetarget(stagger: !_seekSnap);
     _ensureTicker();
     _repaint.notify();
   }
@@ -241,13 +243,13 @@ class _AmllPhysicsWallState extends State<AmllPhysicsWall>
     // 由后续 ticker 帧在静止时恢复（D2a）。
     _c.staticIdle = false;
     // 锚点位移超过一屏视作跨屏跳转：所有行同步位移（无级联），
-    // 保证行距不塌陷、不产生“炸动画”或重叠伪影。仅触摸拖拽/性能模式瞬移。
+    // 保证行距不塌陷、不产生“炸动画”或重叠伪影。跨屏跳转也保留平滑过渡。
     final shift = (_c.centers[anchor] - _c.centers[oldAnchor]).abs();
     final h = _c.h > 0 ? _c.h : 400.0;
     final multiStep = (anchor - oldAnchor).abs() != 1;
     final bigShift = shift > h * kFastLineChangeMaxShiftRatio;
-    // 只保留「拖拽/性能模式」与「禁用动画」的硬切；高速换行改走**整墙刚性
-    // 平滑滚动**（见下）——不再把多条来不及安顿的逐行弹簧叠在一起。
+    // 只保留「拖拽/性能模式」与「禁用动画」的硬切；高速换行和长时跳转都
+    // 使用平滑的整墙/逐行弹簧路径。
     final snap = snapNow || !widget.animate;
     final noCascade = !stagger || (oldAnchor != anchor && shift > _c.h);
     _ever = true;
@@ -259,8 +261,7 @@ class _AmllPhysicsWallState extends State<AmllPhysicsWall>
     _updateWindow();
 
     // 高速换行降级：取消逐行级联，整墙共用一条偏移弹簧平滑上移。
-    // 只在「正常播放推进一行 + 位移不超过 0.4 屏」时启用；seek、跨屏跳转、
-    // 间奏、拖拽、性能模式仍走原来的慢速/瞬移路径。
+    // 正常推进和长时跳转都不硬切；跨屏/多行跳转由后面的逐行弹簧平滑追赶。
     final oldAligned =
         (_c.y[oldAnchor] - _targetForUser(oldAnchor, oldAnchor)).abs() <=
         kFastLineChangeSettlePx;
@@ -282,12 +283,7 @@ class _AmllPhysicsWallState extends State<AmllPhysicsWall>
       // 退出条件已满足：交互/跳转立即交回；正常段落等共享弹簧收敛后再交回，
       // 避免在半途硬切速度。
       final immediate =
-          snap ||
-          force ||
-          seekSnap ||
-          interludeIdx >= 0 ||
-          multiStep ||
-          bigShift;
+          snap || force || interludeIdx >= 0 || multiStep || bigShift;
       if (immediate) {
         _finishGlide();
       } else {
@@ -307,7 +303,7 @@ class _AmllPhysicsWallState extends State<AmllPhysicsWall>
     final ws = _winStart;
     final we = _winEnd;
     if (snap) {
-      // 整墙瞬移（跨屏跳转/性能模式）：窗口内重建求解器，窗口外只停驻。
+      // 仅拖拽跟手/性能模式瞬移；大跨度跳转不走这里。
       for (var i = 0; i < n; i++) {
         final spring = _y[i];
         if (i >= ws && i < we) {
@@ -379,9 +375,16 @@ class _AmllPhysicsWallState extends State<AmllPhysicsWall>
         if (w != _c.w || h != _c.h || _metricsDirty) {
           _c.w = w;
           _c.h = h;
+          final entering = _flyIn;
+          _finishGlide();
           _rebuildMetrics();
-          _anchorIdx = -1;
-          _maybeRetarget(force: true);
+          // 新尺寸会生成一套新的行高/中心，不能让旧弹簧位置跨着两套
+          // 几何追赶，否则压缩窗口时会短暂出现行距不一致。
+          if (_dragging) {
+            _pushUserTargets(snap: true);
+          } else {
+            _maybeRetarget(force: true, snapNow: !entering);
+          }
         }
         _c.positionMs = _clock.valueMs;
         _syncStyle();

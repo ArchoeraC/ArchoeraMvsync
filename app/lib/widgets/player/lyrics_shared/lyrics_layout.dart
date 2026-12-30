@@ -286,7 +286,9 @@ double _textHeight(
     textDirection: TextDirection.ltr,
     textAlign: TextAlign.center,
   )..layout(maxWidth: maxWidth);
-  return tp.height;
+  final height = tp.height;
+  tp.dispose();
+  return height;
 }
 
 /// 由行高列表推每行中心（自然中心）的累计纵坐标。

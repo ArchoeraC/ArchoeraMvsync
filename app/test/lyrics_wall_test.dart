@@ -180,101 +180,23 @@ void main() {
     });
   });
 
-  group('WallLineMotion', () {
-    test('逐行跟随收敛到目标且无过冲', () {
-      final motion = WallLineMotion();
-      const centers = [0.0, 100.0, 200.0];
-      motion.hardSetAll(centers: centers, offset: 0);
-      motion.setTargets(
-        centers: centers,
-        targetOffset: -50,
-        anchor: 1,
-        from: 0,
-        to: 3,
-        tuning: const WallFollowTuning(tau: 0.12),
-        cascade: false,
-      );
-      for (var i = 0; i < 240; i++) {
-        motion.update(1 / 60, from: 0, to: 3);
-      }
-      expect(motion.y[0], closeTo(-50, 0.5));
-      expect(motion.y[1], closeTo(50, 0.5));
-      expect(motion.y[2], closeTo(150, 0.5));
-    });
-
-    test('逐行跟随单调逼近目标（无回弹过冲）', () {
-      final motion = WallLineMotion();
-      const centers = [0.0, 100.0];
-      motion.hardSetAll(centers: centers, offset: 0);
-      motion.setTargets(
-        centers: centers,
-        targetOffset: -50,
-        anchor: 0,
-        from: 0,
-        to: 2,
-        tuning: const WallFollowTuning(tau: 0.16),
-        cascade: false,
-      );
-      var previous = motion.y[0];
-      for (var i = 0; i < 120; i++) {
-        motion.update(1 / 60, from: 0, to: 2);
-        expect(motion.y[0], lessThanOrEqualTo(previous + 1e-9));
-        previous = motion.y[0];
-      }
-      expect(motion.y[0], closeTo(-50, 0.01));
-    });
-
-    test('锚点先行，远处行晚起步', () {
-      final motion = WallLineMotion();
-      const centers = [0.0, 100.0, 200.0, 300.0];
-      motion.hardSetAll(centers: centers, offset: 0);
-      motion.setTargets(
-        centers: centers,
-        targetOffset: -100, // 上移：锚点与上下邻行形成挤压。
-        anchor: 1,
-        from: 0,
-        to: 4,
-        tuning: const WallFollowTuning(tau: 0.12),
-        cascade: true,
-      );
-      for (var i = 0; i < 2; i++) {
-        motion.update(1 / 60, from: 0, to: 4);
-      }
-      // 锚点行比上方邻行更接近目标（挤压），最远的行还在级联延迟里。
-      expect((motion.y[1] - 0).abs(), lessThan((motion.y[0] - -100).abs()));
-      expect(motion.y[3], closeTo(300, 1e-6));
-    });
-
-    test('级联步长按位移/行距自适应，挤压不压穿行距', () {
-      // 普通单行歌词（位移 ≈ 2.2em）：保留满步长，挤压效果不变。
-      expect(
-        wallCascadeStepMs(shiftPx: 70, visualGapPx: 32, tau: 0.13),
-        closeTo(kWallCascadeStepMs, 1e-9),
-      );
-      // 长行 / 大字号：步长自动缩短，锚点在邻行起步前最多吃掉预算行距。
-      for (final (shift, gap, tau) in [
-        (450.0, 60.0, 0.11),
-        (325.0, 32.0, 0.11),
-        (130.0, 32.0, 0.13),
-      ]) {
-        final step = wallCascadeStepMs(
-          shiftPx: shift,
-          visualGapPx: gap,
-          tau: tau,
-        );
-        expect(step, lessThanOrEqualTo(kWallCascadeStepMs));
-        final shrink = shift * (1 - math.exp(-step / 1000 / tau));
+  test('整墙偏移往返时单调收敛且不越过目标', () {
+    final motion = WallSmoother();
+    for (final target in [-900.0, 80.0]) {
+      for (var i = 0; i < 180; i++) {
+        final before = motion.value;
+        motion.step(target, 1 / 60, 0.13);
         expect(
-          shrink,
-          lessThanOrEqualTo(gap * kWallCascadeSqueezeRatio + 1e-6),
-          reason: 'shift=$shift gap=$gap 挤压超出预算',
+          motion.value,
+          inInclusiveRange(math.min(before, target), math.max(before, target)),
         );
       }
-      // 行距为 0 时不允许挤压，直接同步。
-      expect(wallCascadeStepMs(shiftPx: 1000, visualGapPx: 0, tau: 0.13), 0);
-    });
+      expect(motion.value, target);
+    }
+  });
 
-    test('激活行放大并把邻行推开，远处衰减', () {
+  group('WallVisuals', () {
+    test('激活行保留缩放，但不推开相邻行', () {
       final v = WallVisuals();
       v.ensureRange(from: 0, to: 6, active: 1, blurTarget: (_) => 0);
       // 激活行整行放大 6%；开启非激活行缩小时，非激活行缩到 0.97。
@@ -282,10 +204,6 @@ void main() {
       expect(v.scaleAt(0, enableScale: false), closeTo(1, 1e-9));
       expect(v.scaleAt(1, enableScale: true), closeTo(1.06, 1e-9));
       expect(v.scaleAt(0, enableScale: true), closeTo(0.97, 1e-9));
-      expect(v.pushOffsetAt(1), 0);
-      expect(v.pushOffsetAt(0), lessThan(0));
-      expect(v.pushOffsetAt(2), greaterThan(0));
-      expect(v.pushOffsetAt(2).abs(), greaterThan(v.pushOffsetAt(3).abs()));
     });
 
     test('缩放水平锚点跟随声明式对齐', () {
@@ -344,13 +262,64 @@ void main() {
   });
 
   group('LyricsWall', () {
+    for (final amll in [false, true]) {
+      testWidgets('连续缩窄再放宽，未播放的折行和译文也保持净间距 amll=$amll', (tester) async {
+        final groups = [
+          for (var i = 0; i < 9; i++)
+            LyricGroup(
+              original: LyricLine(
+                timeMs: i * 1000,
+                text: i.isEven ? '短句' : '用于检查多行文字边界和间距的测试内容',
+              ),
+              translation: '翻译文本也会在窄窗口内折行',
+              endMs: (i + 1) * 1000,
+            ),
+        ];
+        double? initialHeight;
+        for (final width in [540.0, 230.0, 130.0, 540.0]) {
+          await tester.pumpWidget(
+            MaterialApp(
+              home: Scaffold(
+                body: SizedBox(
+                  width: width,
+                  height: 500,
+                  child: amll
+                      ? AmllPhysicsWall(
+                          groups: groups,
+                          positionMs: 4100,
+                          onSeek: (_) {},
+                        )
+                      : LyricsWall(
+                          groups: groups,
+                          positionMs: 4100,
+                          onSeek: (_) {},
+                        ),
+                ),
+              ),
+            ),
+          );
+          if (initialHeight == null) await tester.pumpAndSettle();
+          final dynamic state = tester.state(
+            find.byType(amll ? AmllPhysicsWall : LyricsWall),
+          );
+          final y = state.debugY() as List<double>;
+          final h = state.debugHeights() as List<double>;
+          initialHeight ??= h[5];
+          expect(y[4], closeTo(250, 0.1));
+          if (width == 130) expect(h[5], greaterThan(initialHeight));
+          if (width == 540) expect(h[5], initialHeight);
+          for (var i = 3; i <= 6; i++) {
+            final gap = y[i] - y[i - 1] - (h[i] + h[i - 1]) / 2;
+            expect(gap, closeTo(18, 0.01), reason: 'width=$width pair=$i');
+          }
+        }
+      });
+    }
     testWidgets('整墙刚性滚动：任意行间距恒等于几何间距', (tester) async {
       final groups = buildGroups(30);
       await tester.pumpWidget(buildWall(groups, 10000));
       await settle(tester, frames: 180);
-      final state = tester.state<LyricsWallState>(
-        find.byType(LyricsWall),
-      );
+      final state = tester.state<LyricsWallState>(find.byType(LyricsWall));
       expect(state.debugActive(), 10);
       expect(state.debugAnchor(), 10);
       final y = state.debugY();
@@ -409,9 +378,7 @@ void main() {
       await settle(tester, frames: 30);
       await tester.pumpWidget(buildWall(groups, 25000));
       await tester.pump(const Duration(milliseconds: 16));
-      final state = tester.state<LyricsWallState>(
-        find.byType(LyricsWall),
-      );
+      final state = tester.state<LyricsWallState>(find.byType(LyricsWall));
       expect(state.debugActive(), 25);
       expect(state.debugAnchor(), 25);
       await settle(tester);
@@ -419,20 +386,18 @@ void main() {
       expect(state.debugOffset(), closeTo(250 - c[25], 1.5));
     });
 
-    testWidgets('正常推进为逐行差分，收敛后行距回到几何值', (tester) async {
+    testWidgets('正常推进为整墙同步，收敛后行距回到几何值', (tester) async {
       final groups = buildGroups(20, stepMs: 400, durationMs: 400);
       var pos = 200;
       Widget wall() => buildWall(groups, pos, playing: true);
       await tester.pumpWidget(wall());
       await settle(tester, frames: 60);
 
-      // 跨过一行：中段应能看到「有人先动、有人还没动」的差分。
+      // 跨过一行：中段所有行保持同一滚动偏移。
       pos = 600;
       await tester.pumpWidget(wall());
       await tester.pump(const Duration(milliseconds: 16));
-      var state = tester.state<LyricsWallState>(
-        find.byType(LyricsWall),
-      );
+      var state = tester.state<LyricsWallState>(find.byType(LyricsWall));
       final mid = state.debugY();
       final c = state.debugCenters();
       var differential = false;
@@ -442,7 +407,7 @@ void main() {
           break;
         }
       }
-      expect(differential, isTrue, reason: '换行中段应为逐行差分，而不是整墙平移');
+      expect(differential, isFalse, reason: '换行中段应为整墙平移，而不是逐行挤压');
 
       await settle(tester, frames: 90);
       state = tester.state<LyricsWallState>(find.byType(LyricsWall));
@@ -472,9 +437,7 @@ void main() {
         pos += 16;
         await tester.pumpWidget(buildWall(groups, pos, playing: true));
         await tester.pump(const Duration(milliseconds: 16));
-        final state = tester.state<LyricsWallState>(
-          find.byType(LyricsWall),
-        );
+        final state = tester.state<LyricsWallState>(find.byType(LyricsWall));
         final y = state.debugY();
         final h = state.debugHeights();
         for (var i = 1; i < math.min(y.length, 20); i++) {
@@ -485,8 +448,8 @@ void main() {
           final visual = y[i] - y[i - 1] - (h[i] + h[i - 1]) / 2;
           expect(
             visual,
-            greaterThanOrEqualTo(-0.5),
-            reason: 'frame=$f pair=$i 行距被压到重叠（$visual）',
+            closeTo(18, 0.01),
+            reason: 'frame=$f pair=$i 净间距发生变化（$visual）',
           );
         }
       }
@@ -495,9 +458,7 @@ void main() {
     testWidgets('悬停时整层失焦强度平滑归零', (tester) async {
       await tester.pumpWidget(buildWall(buildGroups(20), 5000));
       await settle(tester);
-      final state = tester.state<LyricsWallState>(
-        find.byType(LyricsWall),
-      );
+      final state = tester.state<LyricsWallState>(find.byType(LyricsWall));
       expect(state.debugPanelBlur(), greaterThan(0.9));
 
       final gesture = await tester.createGesture(kind: PointerDeviceKind.mouse);
@@ -511,9 +472,7 @@ void main() {
     testWidgets('自动档连续掉帧后关闭失焦', (tester) async {
       await tester.pumpWidget(buildWall(buildGroups(20), 5000, playing: true));
       await tester.pump(const Duration(milliseconds: 16));
-      final state = tester.state<LyricsWallState>(
-        find.byType(LyricsWall),
-      );
+      final state = tester.state<LyricsWallState>(find.byType(LyricsWall));
       expect(state.debugBlurMode(), WallBlurMode.panel);
       for (var i = 0; i < 48; i++) {
         state.debugNoteFrame(rasterMs: 20, uiMs: 3);
@@ -526,9 +485,7 @@ void main() {
     testWidgets('拖拽浏览偏移有界且不破坏行距', (tester) async {
       await tester.pumpWidget(buildWall(buildGroups(30), 10000));
       await settle(tester);
-      final state = tester.state<LyricsWallState>(
-        find.byType(LyricsWall),
-      );
+      final state = tester.state<LyricsWallState>(find.byType(LyricsWall));
       final center = tester.getCenter(find.byType(LyricsWall));
       final gesture = await tester.startGesture(center);
       await gesture.moveBy(const Offset(0, -120));
@@ -548,9 +505,7 @@ void main() {
     testWidgets('滚轮浏览改变整墙偏移且保持浏览态', (tester) async {
       await tester.pumpWidget(buildWall(buildGroups(30), 10000));
       await settle(tester);
-      final state = tester.state<LyricsWallState>(
-        find.byType(LyricsWall),
-      );
+      final state = tester.state<LyricsWallState>(find.byType(LyricsWall));
       final before = state.debugOffset();
       final center = tester.getCenter(find.byType(LyricsWall));
       await tester.sendEventToBinding(
@@ -662,9 +617,7 @@ void main() {
     testWidgets('稳态帧走烘焙贴图路径', (tester) async {
       await tester.pumpWidget(buildWall(buildGroups(30), 2500));
       await tester.pumpAndSettle();
-      final state = tester.state<LyricsWallState>(
-        find.byType(LyricsWall),
-      );
+      final state = tester.state<LyricsWallState>(find.byType(LyricsWall));
       expect(state.debugStaticIdle(), isTrue);
       expect(state.debugBakeActive(), isTrue);
       expect(state.debugBakedLineCount(), greaterThan(0));
@@ -674,9 +627,7 @@ void main() {
       final groups = buildGroups(30);
       await tester.pumpWidget(buildWall(groups, 2500));
       await tester.pumpAndSettle();
-      final state = tester.state<LyricsWallState>(
-        find.byType(LyricsWall),
-      );
+      final state = tester.state<LyricsWallState>(find.byType(LyricsWall));
       expect(state.debugBakeActive(), isTrue);
 
       // 推进一行（1000ms，不触发 seek 吸附）：弹簧开始滚动。
@@ -691,9 +642,7 @@ void main() {
     testWidgets('悬停时取消烘焙贴图', (tester) async {
       await tester.pumpWidget(buildWall(buildGroups(20), 5000));
       await tester.pumpAndSettle();
-      final state = tester.state<LyricsWallState>(
-        find.byType(LyricsWall),
-      );
+      final state = tester.state<LyricsWallState>(find.byType(LyricsWall));
       expect(state.debugBakeActive(), isTrue);
 
       final gesture = await tester.createGesture(kind: PointerDeviceKind.mouse);
@@ -707,9 +656,7 @@ void main() {
     testWidgets('关闭烘焙开关后不再走贴图路径', (tester) async {
       await tester.pumpWidget(buildWall(buildGroups(20), 5000));
       await tester.pumpAndSettle();
-      final state = tester.state<LyricsWallState>(
-        find.byType(LyricsWall),
-      );
+      final state = tester.state<LyricsWallState>(find.byType(LyricsWall));
       expect(state.debugBakeActive(), isTrue);
       state.debugSetBakeEnabled(false);
       await tester.pumpAndSettle();

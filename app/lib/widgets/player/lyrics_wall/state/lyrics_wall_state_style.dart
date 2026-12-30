@@ -10,10 +10,6 @@ part of '../lyrics_wall.dart';
 /// 字段仍由 State 持有（同一 library 可见）。
 extension _WallStyleParts on LyricsWallState {
   void _syncStyle() {
-    // 每次同步样式都重新绑定：热重载会保留旧 State，initState 不会重跑，
-    // 只在 initState 绑定会让旧实例的 painter 永远读空位置（歌词停在顶部、
-    // 滚轮/拖拽看起来没反应）。
-    _f.y = _motion.y;
     _f.fontSize = widget.fontSize;
     _f.fontFamily = widget.fontFamily;
     _f.fontWeight = widget.fontWeight;

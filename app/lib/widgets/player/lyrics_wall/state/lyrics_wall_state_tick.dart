@@ -52,12 +52,11 @@ extension _WallTickParts on LyricsWallState {
       if (_syncTimeline()) moving = true;
       moving = true;
     }
-    if (_motion.update(dt, from: _winStart, to: _winEnd)) {
+    if (_geometry != null &&
+        _anchorIdx >= 0 &&
+        _motion.step(_targetOffsetFor(_anchorIdx), dt, _follow.tau)) {
       springsMoved = true;
       moving = true;
-    }
-    if (_geometry != null && _anchorIdx >= 0) {
-      _f.offset = _motion.offsetFor(_geometry!.centers, _anchorIdx);
     }
     if (_syncWindow()) moving = true;
     final visualsMoved = _f.visuals.step(
