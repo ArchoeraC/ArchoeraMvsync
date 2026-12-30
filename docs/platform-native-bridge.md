@@ -413,7 +413,7 @@ MPRIS `Volume` / `Shuffle` / `LoopStatus` 的 `Properties.Set`，交
 
 | 平台 | 触发源 | 说明 |
 | --- | --- | --- |
-| Linux | `SIGTERM` | systemd/logind 终止用户会话时投递；处理器只置原子位，泵线程派发 |
+| Linux | logind `PrepareForShutdown(true)` / `SIGTERM` | 系统总线提前通知关机或重启，申请有时限的 shutdown delay 锁，桥接收尾时释放；注销或总线不可用时由 SIGTERM 兜底，泵线程去重派发 |
 | Windows | `WM_QUERYENDSESSION` / `WM_ENDSESSION` | `WM_QUERYENDSESSION` 返回 `TRUE` 允许关机 |
 | macOS | `NSWorkspaceWillPowerOffNotification` | 关机 / 重启 / 注销 |
 

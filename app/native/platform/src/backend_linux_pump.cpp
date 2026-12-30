@@ -154,12 +154,83 @@ DBusConnection* ensureConn() {
 
 void applyInhibit(DBusConnection* c);
 
+namespace {
+// logind is on the system bus. Keep its queue separate from MPRIS and GTK.
+class ShutdownWatch {
+    DBusConnection* bus = nullptr;
+    int delay = -1;
+
+public:
+    ShutdownWatch() {
+        bus = dbus_bus_get_private(DBUS_BUS_SYSTEM, nullptr);
+        if (!bus) return;
+        dbus_connection_set_exit_on_disconnect(bus, FALSE);
+        DBusError error = DBUS_ERROR_INIT;
+        dbus_bus_add_match(bus,
+            "type='signal',sender='org.freedesktop.login1',"
+            "path='/org/freedesktop/login1',interface='org.freedesktop.login1.Manager',"
+            "member='PrepareForShutdown'", &error);
+        if (dbus_error_is_set(&error)) {
+            dbus_error_free(&error);
+            return;
+        }
+        // A delay lock gives Dart time to persist before the compositor exits.
+        // If policy denies it, keep listening for the early notification.
+        if (!dbus_connection_can_send_type(bus, DBUS_TYPE_UNIX_FD)) return;
+        auto* call = dbus_message_new_method_call("org.freedesktop.login1",
+            "/org/freedesktop/login1", "org.freedesktop.login1.Manager", "Inhibit");
+        if (!call) return;
+        const char *what = "shutdown", *who = "ArchoeraMvsync",
+                   *why = "Save playback session", *mode = "delay";
+        if (dbus_message_append_args(call, DBUS_TYPE_STRING, &what,
+                DBUS_TYPE_STRING, &who, DBUS_TYPE_STRING, &why,
+                DBUS_TYPE_STRING, &mode, DBUS_TYPE_INVALID)) {
+            auto* reply = dbus_connection_send_with_reply_and_block(bus, call, 1000, nullptr);
+            if (reply) {
+                dbus_message_get_args(reply, nullptr, DBUS_TYPE_UNIX_FD, &delay,
+                                      DBUS_TYPE_INVALID);
+                dbus_message_unref(reply);
+            }
+        }
+        dbus_message_unref(call);
+    }
+
+    ~ShutdownWatch() {
+        if (delay >= 0) ::close(delay);
+        if (bus) {
+            dbus_connection_close(bus);
+            dbus_connection_unref(bus);
+        }
+    }
+
+    bool requested() {
+        if (!bus) return false;
+        dbus_connection_read_write(bus, 0);
+        bool shutdown = false;
+        while (auto* msg = dbus_connection_pop_message(bus)) {
+            dbus_bool_t active = FALSE;
+            if (!dbus_message_get_destination(msg) &&
+                dbus_message_is_signal(msg, "org.freedesktop.login1.Manager", "PrepareForShutdown") &&
+                dbus_message_get_args(msg, nullptr, DBUS_TYPE_BOOLEAN, &active, DBUS_TYPE_INVALID)) {
+                shutdown = active;
+            }
+            dbus_message_unref(msg);
+        }
+        return shutdown;
+    }
+};
+}  // namespace
+
 void pumpLoop() {
+    ShutdownWatch shutdown;
+    bool ending = false;
     while (g_running.load(std::memory_order_acquire)) {
         // 会话结束（SIGTERM，见 onSessionEndSignal）：信号处理器只置位，这里
         // 负责派发到 Dart。只发一次，避免重复触发退出流程。
-        if (g_session_end_requested.exchange(false, std::memory_order_acq_rel)) {
-            log(1, "platform", "收到 SIGTERM（系统关机/注销）→ 会话结束");
+        const bool term = g_session_end_requested.exchange(false, std::memory_order_acq_rel);
+        if (!ending && (term || shutdown.requested())) {
+            ending = true;
+            log(1, "platform", term ? "SIGTERM" : "logind PrepareForShutdown");
             dispatch(makeSessionEnd());
         }
         DBusConnection* c = nullptr;

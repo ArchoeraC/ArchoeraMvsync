@@ -11,7 +11,7 @@
 /// 保存播放现场 → flush 凭据队列 → 平台桥接收尾 → exit(0)。
 ///
 /// 事件边界（见 `archoera_platform.h` 的 `APL_EVENT_SESSION_END`）：
-/// - Linux：SIGTERM（systemd/logind 终止用户会话时投递）；
+/// - Linux：logind PrepareForShutdown(true) / SIGTERM；
 /// - Windows：WM_QUERYENDSESSION / WM_ENDSESSION；
 /// - macOS：NSWorkspaceWillPowerOffNotification。
 /// **休眠 / 待机 / 锁屏 / 熄屏不产生该事件**，仍由节能服务降频处理。
