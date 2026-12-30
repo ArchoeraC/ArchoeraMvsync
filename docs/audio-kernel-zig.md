@@ -842,6 +842,8 @@ kernel.Registry（主控：簿记 + 限额 + 懒加载，全局一份）
    └─ 模块 OGG/OPUS …         （每实例 = Decoder：Reader + 私有解码状态）
 ```
 
+> 后续设计提案：[EraAudio 首块 PCM 启动与线程调度优化](eraaudio-startup-and-scheduling.md)，含冷启动计时校正、合并首读、Worker 状态所有权与超时隔离。尚未实现。
+
 **不变量（多路隔离的生命线，对照 FFmpeg 做不到之处）**：
 
 1. **模块全局只读、实例私有可变**：模块只含函数指针与 `comptime const` 查表，零可变成员；
