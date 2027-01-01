@@ -15,7 +15,7 @@
 | Windows | **Inno Setup 安装器** | `packaging/windows/build-release.ps1` + `archoera_mvsync.iss` | `ArchoeraMvsync-<ver>-windows-x64-setup.exe` |
 | Windows | 便携 zip | 同上 | `ArchoeraMvsync-<ver>-windows-x64-portable.zip` |
 
-所有资产在 release 作业里由 `app/tool/sign_release.sh` 逐个生成 `<asset>.sig1`（ECDSA P-256 / SHA-256），汇总为 `SHA256SUMS`；另有 `ARCHOERA-SBOM.cdx.json` 与构建溯源 attestation。
+所有资产在 release 作业里由 `app/tool/sign_release.sh` 逐个生成 `<asset>.sig1`（ECDSA P-256 / SHA-256），汇总为 `SHA256SUMS`；另有 `ARCHOERA-SBOM.cdx.json` 与构建溯源 attestation。发布流水线采用 **build → sign → package**：tag 发版时受保护 `release` environment 的 `sign` 作业先给原始产物注入原生完整性清单 `.sig1`，package 作业再封包，因此各安装包内同样带签名清单（手动 workflow_dispatch / Nightly 不签名，回退 hash-only）。
 ## 2. Linux
 构建与自包含统一入口 `packaging/linux/build-release.sh`（Linux 专用）：
 ```bash

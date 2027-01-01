@@ -82,6 +82,8 @@ function Invoke-Bundle {
         Stop-WithError "缺少 native 目录：$nativeDir（CMake install 未产出原生模块）"
     }
     $manifestPath = Join-Path $nativeDir 'ARCHOERA-NATIVE-MANIFEST.txt'
+    # 旧分离签名绑定旧清单，重生成前先清理（签名由 release 的 sign 阶段在打包前注入）
+    Remove-Item (Join-Path $nativeDir 'ARCHOERA-NATIVE-MANIFEST.sig1') -Force -ErrorAction SilentlyContinue
     $lines = New-Object System.Collections.Generic.List[string]
     Get-ChildItem $nativeDir -File | ForEach-Object {
         if ($_.Name -eq 'ARCHOERA-NATIVE-MANIFEST.txt') { return }
@@ -160,6 +162,7 @@ function Invoke-Verify {
     $nativeFiles = @(Get-ChildItem (Join-Path $Release 'native') -File)
     foreach ($f in $nativeFiles) {
         if ($f.Name -eq 'ARCHOERA-NATIVE-MANIFEST.txt') { continue }
+        if ($f.Name -eq 'ARCHOERA-NATIVE-MANIFEST.sig1') { continue }
         if ($f.Name -like 'ARCHOERA-NATIVE-MANIFEST.txt.tmp.*') { continue }
         $h = (Get-FileHash -Algorithm SHA256 -Path $f.FullName).Hash.ToLowerInvariant()
         if (-not $manifestEntries.ContainsKey($f.Name)) {

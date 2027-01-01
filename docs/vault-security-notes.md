@@ -80,7 +80,7 @@ vault 进程**入口即硬化**（`main` 调 `guard::harden_process()`，**覆�
 ## 应用层信任根：key1 签名的原生完整性清单（F5 · 取代 OS 代码签名承诺）
 - **原生完整性清单 `ARCHOERA-NATIVE-MANIFEST.txt`**（构建期对 `native/` 全部文件生成 SHA-256）由 **key1 签名**为 `ARCHOERA-NATIVE-MANIFEST.sig1`（ECDSA P-256 / SHA-256）。
 - 运行期 `NativeIntegrity` 用**二进制内嵌公钥**（`app/lib/app/watermark.dart`）**先验签、再比对摘要**：签名存在但不合法 → **fail-closed**（抛错、拒绝加载该库）；无签名（仅摘要）回退为 hash-only 并提示一次；开发态 / 无清单跳过并警告（保证 `flutter run` 与测试可用）。**vault 二进制在 spawn 前**亦经该清单校验（`VaultProcess._resolveBinary`），不再依靠可伪造的 `PROD-*` marker 作主防线。
-- **CI 覆盖面**：`release` 作业对**可被 release 控制的目录型产物**签名清单——macOS / Windows tar、Linux 原始 bundle、Windows 便携 zip；**deb / rpm / AppImage / flatpak / pkg.tar.zst / nixos** 依赖**各发行版包管理器签名**、Inno `.exe` 依赖**外层 `.sig1`**，**不在此重签**。
+- **CI 覆盖面**：流水线为 **build → sign → package** 三段；tag 发版时受保护 `release` 环境的 `sign` 作业先给原始产物注入 `.sig1`，随后 package 作业再封包，故 **deb / rpm / AppImage / flatpak / pkg.tar.zst / nixos tar / macOS DMG+zip / Windows Inno `.exe`+便携 zip** 全部内含已签名清单（外层 `<asset>.sig1` 仍由 release 作业签发）。手动 `workflow_dispatch` / Nightly 不经 release environment 签名，回退为 hash-only。
 - **硬上限（如实）**：验证逻辑本身运行在**可被替换的进程**里，且 `ARCHOERA_VAULT_BIN` 显式指定时清单若缺失（dev）会跳过——**替换主程序 / 同用户运行期注入主程序不可防**，需要 OS 代码签名或硬件根（TPM / Secure Enclave）。**OS 代码签名当前不推进**（见 [supply-chain.md §2](supply-chain.md)）——因此**应用层 key1 签名清单是当前的真实性机制**：用户可用分发公钥**离线**核验 `.sig1` 与清单。
 
 ## 信任根边界（威胁模型声明）

@@ -22,6 +22,7 @@
 set -eu
 
 MANIFEST_NAME="ARCHOERA-NATIVE-MANIFEST.txt"
+SIG_NAME="ARCHOERA-NATIVE-MANIFEST.sig1"
 
 if [ "$#" -lt 1 ]; then
   echo "用法: $0 <native_dir> [extra_file ...]" >&2
@@ -55,8 +56,9 @@ add_file() {
   f="$1"
   [ -f "$f" ] || return 0
   base=$(basename "$f")
-  # 跳过清单自身与其临时文件。
+  # 跳过清单自身、其分离签名与临时文件（签名清单由签名阶段生成，不纳入自身哈希）。
   [ "$base" = "$MANIFEST_NAME" ] && return 0
+  [ "$base" = "$SIG_NAME" ] && return 0
   case "$base" in
     "$MANIFEST_NAME".tmp.*) return 0 ;;
   esac

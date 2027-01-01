@@ -13,19 +13,22 @@
 | SEC-26 | **各生态漏洞扫描**（`cargo audit` / `govulncheck` / `dotnet list package --vulnerable`）；Dependabot 配置保留但**版本更新已停用**（见 §3） | `.github/dependabot.yml`、`security-audit.yml` |
 | SEC-27 | CI 跑**完整 `flutter test`** + vault 用例（指向测试二进制）+ songloft 的 `go test` | `actions/build-linux/action.yml` |
 | SEC-28 | **发布依赖门禁**：Linux 打包前逐 ELF 校验 NEEDED / `$ORIGIN` / 内嵌库实际解析位置，未登记系统依赖与 `libssl/libcrypto` 直接依赖即失败；随后 Xvfb + 临时 HOME/XDG 真实启动（`LD_BIND_NOW`）；报告写入 `ARCHOERA-DEPENDENCIES.txt` | `packaging/linux/build-release.sh`、`packaging/macos/build-release.sh`、`packaging/windows/build-release.ps1`、`actions/build-linux/action.yml`、`packaging/linux/package.sh`、[依赖门禁](release-dependency-guard.md) |
-| SEC-08 | 对目录型产物的 `ARCHOERA-NATIVE-MANIFEST.txt` 做 **key1 ECDSA/SHA-256 分离签名**（`.sig1`），运行期内嵌公钥验签 + 摘要 | `build-all.yml` release 作业 + `app/tool/sign_native_manifest.sh` |
+| SEC-08 | **build → sign → package** 三段：受保护 environment 的 `sign` 作业在封包前对原始产物的 `ARCHOERA-NATIVE-MANIFEST.txt` 做 **key1 ECDSA/SHA-256 分离签名**（`.sig1`），随后 package 作业把带签名的原始产物打进全部安装包；运行期内嵌公钥验签 + 摘要 | `build-all.yml` 的 `sign` 作业 + `app/tool/sign_native_manifest.sh` |
 | 作者确认 | `protect-main` 要求 **`author-confirm` 必需检查**：PR 作者本人评论 `/confirm` 后工作流在最新 head commit 写入 `author-confirm` 成功状态（commit status）；Code Owner 批准不能替代，新提交需重新确认 | `.github/workflows/pr-author-confirm.yml` + GitHub ruleset |
 ## 2. 信任根：应用层 key1 清单 + 分发渠道（2026-10 定稿）
 **OS 代码签名不推进**：Windows **Authenticode**、macOS **公证（notarization）** 因成本与步骤不可得，已**不再列为计划项**。
 ### 2.1 应用层 key1 签名的原生完整性清单（F5）
-- `native/` 全部文件（含 vault 二进制）构建期生成 SHA-256 清单 `ARCHOERA-NATIVE-MANIFEST.txt`，由 **key1（ECDSA P-256 / SHA-256）** 签为 `ARCHOERA-NATIVE-MANIFEST.sig1`；
-  `release` 作业在**可被 release 控制的目录型产物**内注入（macOS / Windows tar、Linux 原始 bundle、Windows 便携 zip）。
+- `native/` 全部文件（含 vault 二进制）构建期生成 SHA-256 清单 `ARCHOERA-NATIVE-MANIFEST.txt`，由 **key1（ECDSA P-256 / SHA-256）** 签为 `ARCHOERA-NATIVE-MANIFEST.sig1`。
+- 流水线按 **build → sign → package** 拆段：
+  1. build 作业只产出未封包原始产物（Linux bundle / macOS `.app` / Windows Release）并上传 artifact；
+  2. 受保护 `release` environment 的 `sign` 作业（仅 tag 发版、九项全选）对原始产物的清单签名，产出 `*-signed` artifact；
+  3. package 作业在签名之后才封包（deb / rpm / pkg.tar.zst / AppImage / flatpak / nixos tar / DMG+zip / Windows Inno + 便携 zip），因此**所有正式发布包内均含 `.sig1` 与公钥**。
 - 运行期 `NativeIntegrity` 用**二进制内嵌公钥**（`app/lib/app/watermark.dart`）**先验签、再逐文件比对摘要**，**fail-closed**；vault 二进制在 spawn 前亦经该校验（取代可伪造的
   `PROD-*` marker 作主防线）。**用户可离线核验**：用随发布分发的公钥（`ARCHOERA_PUBKEY.pem` / `watermark_pub.pem`）验 `.sig1` 与清单，无需信任服务器。
-- 覆盖面边界：清单只覆盖 **release 作业能自行打包的产物**；`ARCHOERA_VAULT_BIN` 显式指定且 dev 无清单时跳过。
+- 非发版路径边界：手动 `workflow_dispatch` 与 Nightly 没有 release environment 的 key1，不运行 `sign` 作业，package 作业回退未签名原始产物（运行期 hash-only 提示）；`ARCHOERA_VAULT_BIN` 显式指定且 dev 无清单时跳过。
 ### 2.2 分发渠道信任
-deb / rpm / AppImage / flatpak / pkg.tar.zst / nixos 依赖**各发行版包管理器签名**，不在 release 内重签；Windows Inno `.exe` 安装器依赖**外层 `.sig1`** 在安装前核验，不对其内部清单
-重签；官方产物仅以本仓库 GitHub Releases 为准，非官方渠道产物不背书。
+正式发布的 deb / rpm / AppImage / flatpak / pkg.tar.zst / nixos tar / DMG / zip / Windows Inno `.exe` 均在签名阶段**之后**封包，内部已带 key1 签名的原生完整性清单；
+发行版包管理器签名（deb / rpm / flatpak 等）与全部资产的外层 `<asset>.sig1` 仍作为分发渠道校验保留。官方产物仅以本仓库 GitHub Releases 为准，非官方渠道产物不背书。
 ### 2.3 残余（如实声明，勿误判为已防护）
 - **硬上限**：验证逻辑运行在**可被替换的进程**里——**替换主程序 / 同用户运行期注入主程序**无法用应用层清单防住；无 OS 代码签名、无硬件根（TPM / Secure Enclave）时无解。
 - `.sig1` / 清单只证明「**key1 签了这份字节**」且「**这些文件与签名清单一致**」，**不证明构建来源可复现**。

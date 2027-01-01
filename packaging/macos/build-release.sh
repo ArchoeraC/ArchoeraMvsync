@@ -551,6 +551,7 @@ PY
     [ -f "$f" ] || continue
     base="$(basename "$f")"
     [ "$base" = "ARCHOERA-NATIVE-MANIFEST.txt" ] && continue
+    [ "$base" = "ARCHOERA-NATIVE-MANIFEST.sig1" ] && continue
     case "$base" in ARCHOERA-NATIVE-MANIFEST.txt.tmp.*) continue ;; esac
     grep -q "  ${base}\$" "$manifest" || die "完整性清单缺 ${base}"
   done
@@ -601,6 +602,16 @@ do_package() {
   require_tools ditto hdiutil
   [ -d "$app" ] || die "找不到 .app: $app"
   app="$(cd "$(dirname "$app")" && pwd)/$(basename "$app")"
+
+  # 若 native/ 已带 key1 分离签名（release：签名阶段注入后再交本阶段打包），
+  # 该 .sig1 是 .app 初始 ad-hoc 签名之后的 sealed resource；打包前重签整包，
+  # 否则 codesign --verify / arm64 dyld 会报资源封印不匹配。
+  if [ -f "$app/Contents/native/ARCHOERA-NATIVE-MANIFEST.sig1" ]; then
+    log "package: 检测到已签名完整性清单，重新 ad-hoc 签名 .app"
+    codesign --force --deep --sign - "$app"
+    codesign --verify --deep --strict "$app" \
+      || die "注入 .sig1 后重新 ad-hoc 签名校验失败"
+  fi
 
   dist="$ROOT/dist/macos"
   mkdir -p "$dist"

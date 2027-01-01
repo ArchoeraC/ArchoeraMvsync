@@ -184,7 +184,9 @@ do_prepare() {
     chmod 644 "$link"
   done
 
-  # 完整性清单（SEC-08）：必须在收拢/改写/实体化之后生成
+  # 完整性清单（SEC-08）：必须在收拢/改写/实体化之后生成；旧的分离签名
+  # 绑定旧清单，重生成前先清理（签名由 release 的 sign 阶段在打包前注入）。
+  rm -f "$bundle/native/ARCHOERA-NATIVE-MANIFEST.sig1"
   sh "$ROOT/app/tool/gen_native_manifest.sh" "$bundle/native" "$bundle/archoera_mvsync"
 
   # 权限归一化（最小权限）：去组/其他写位。`cp -a` 会把构建机的 0666 权限带进
@@ -510,6 +512,7 @@ do_verify() {
     [ -f "$f" ] || continue
     base="$(basename "$f")"
     [ "$base" = "ARCHOERA-NATIVE-MANIFEST.txt" ] && continue
+    [ "$base" = "ARCHOERA-NATIVE-MANIFEST.sig1" ] && continue
     case "$base" in ARCHOERA-NATIVE-MANIFEST.txt.tmp.*) continue ;; esac
     grep -q "  ${base}\$" "$manifest" || die "完整性清单缺 ${base}"
   done

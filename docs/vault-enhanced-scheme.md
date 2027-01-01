@@ -94,7 +94,7 @@ vault = header{magic,ver,vaultId,kdf,salt,alg} + entries(AEAD_K) + trailer(HMAC_
 - **vault 二进制**在 spawn 前用该清单校验（取代可伪造的 `ARCHOERA-VAULT-PROD-*` marker 作为主防线；marker 仅保留"防误用测试构建"的原有用途）。
 - **硬上限（如实）**：**替换主程序 / 在进程内注入**不可防——验证逻辑本身在可被替换的进程里。无 OS 代码签名 / 无 TPM·SecureEnclave 时，任何"自证"都可被绕过。
 
-> 覆盖说明：release 作业能自行打包的产物（macOS/Windows tar、原始 bundle、便携 zip）可注入签名清单；deb/rpm/AppImage/flatpak 由**发行版包管理器签名**承担、Windows 安装器由发布 `.sig1` 在安装前核验。无法注入签名的产物在应用内退化为**哈希仅检**。
+> 覆盖说明：发布流水线按 **build → sign → package** 执行——sign 作业（受保护 `release` environment）先对原始 bundle / `.app` / Release 注入签名清单，package 作业再生成 deb/rpm/AppImage/flatpak/pkg.tar.zst/nixos/DMG/zip/Inno `.exe`，因此正式发布包均含已签名清单；无法/未经签名的构建（手动 workflow_dispatch、Nightly）在应用内退化为**哈希仅检**。
 
 ## 7. 防爆 / 防丢失
 - **参数**：`VaultLimits` 同时设上限与**下限**（`m∈[8192 KiB, 256 MiB]`、`t∈[1,16]`、`p∈[1,8]`），越界/低于下限 → 解密前拒绝（防"替换成弱 KDF 槽"降级，也防解锁前 DoS）。

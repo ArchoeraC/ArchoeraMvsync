@@ -806,48 +806,60 @@ jobs:
             --dart-define=ARCHOERA_CHANNEL=$env:ARCHOERA_CHANNEL `
             --dart-define=ARCHOERA_BUILD_TIME=$env:ARCHOERA_BUILD_TIME
 
-      # ─────────── Windows：装配 + 校验 + 打包（单脚本）───────────
+      # ─────────── Windows：装配 + 校验（打包在 sign 之后）───────────
       # 逻辑全部在 packaging/windows/build-release.ps1（**Windows 专用**）：
-      #   bundle  : 放入防伪公钥（native/ 由 CMake install 填充）
+      #   bundle  : 放入防伪公钥（native/ 由 CMake install 填充）+ 生成完整性清单
       #   verify  : 必需文件齐全 + 完整性清单覆盖 + dumpbin 导入表无构建机路径
-      #   package : 便携 zip + Inno Setup 安装器（默认 per-user 免 UAC）
-      - name: Install Inno Setup (Windows)
+      # package 阶段见 package-windows job（消费已签名 Release 目录）。
+      - name: Bundle Windows release
         if: matrix.os == 'windows'
         shell: pwsh
-        run: choco install innosetup -y --no-progress
+        run: pwsh -NoProfile -File packaging/windows/build-release.ps1 bundle
 
-      - name: Build Windows release (bundle + verify + package)
+      - name: Verify Windows release
         if: matrix.os == 'windows'
         shell: pwsh
-        run: |
-          pwsh -NoProfile -File packaging/windows/build-release.ps1 all
-          Get-ChildItem build/windows-extra
+        run: pwsh -NoProfile -File packaging/windows/build-release.ps1 verify
 
-      # ─────────────── macOS：装配 .app + 依赖守卫 + 打包 ──────────────
+      # ─────────────── macOS：装配 .app + 依赖守卫（打包在 sign 之后）─────
       # 全部逻辑收敛在 packaging/macos/build-release.sh（**macOS 专用**，只在
       # Mac 上跑，只用 macOS 自带工具），workflow 只负责调用，避免内联 bash
       # 片段与 Linux 脚本混在一起、也避免 macOS 自带 bash 3.2 的语法差异。
       #   bundle  : 拷入 native/、dylibbundler 收拢 FFmpeg/TagLib、install_name
       #             归一化、许可文本、公钥、ad-hoc 重签、生成完整性清单
       #   verify  : Mach-O 依赖守卫 + dyld 实际 dlopen 全部 FFI 库 + archoerashell
-      #   package : DMG（拖拽安装）+ zip（ditto）
-      - name: Build macOS release (bundle + verify + package)
+      # package 阶段见 package-macos job（消费已签名 .app）。
+      - name: Bundle macOS release
+        if: matrix.os == 'macos'
+        shell: bash
+        run: bash packaging/macos/build-release.sh bundle --arch "${{ matrix.arch }}"
+
+      - name: Verify macOS release
+        if: matrix.os == 'macos'
+        shell: bash
+        run: bash packaging/macos/build-release.sh verify --arch "${{ matrix.arch }}"
+
+      - name: Pack raw macOS .app for artifact transfer
         if: matrix.os == 'macos'
         shell: bash
         run: |
           set -euo pipefail
-          bash packaging/macos/build-release.sh all --arch "${{ matrix.arch }}"
-          ls -la dist/macos
+          APP_DIR="app/build/macos/Build/Products/Release"
+          ARCH="${{ matrix.arch }}"
+          mkdir -p dist/macos/raw
+          tar -czf "dist/macos/raw/ArchoeraMvsync-${ARCH}-macos-app.tar.gz" \
+            -C "$APP_DIR" archoera_mvsync.app
+          ls -la dist/macos/raw
 
-      - name: Upload artifact (macOS DMG + zip)
+      - name: Upload raw artifact (macOS .app tar.gz)
         if: matrix.os == 'macos'
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
-          name: ArchoeraMvsync-${{ matrix.artifact }}
-          path: dist/macos/*
+          name: ArchoeraMvsync-${{ matrix.artifact }}-raw
+          path: dist/macos/raw/*.tar.gz
           if-no-files-found: error
 
-      - name: Upload artifact (Windows runner Release)
+      - name: Upload raw artifact (Windows runner Release)
         if: matrix.os == 'windows'
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
@@ -855,8 +867,95 @@ jobs:
           path: app/build/windows/x64/runner/Release
           if-no-files-found: error
 
+  # =====================================================================
+  #  package-macos / package-windows：消费 sign 阶段产出的已签名原始产物，
+  #  完成平台专用打包（DMG/zip、Inno 安装器/便携 zip）。release 标签构建
+  #  走签名版本；手动 workflow_dispatch（无 release secret）回退未签名原始产物。
+  # =====================================================================
+  package-macos:
+    name: Package macOS (${{ matrix.arch }})
+    needs: [preflight, build, sign]
+    if: >-
+      always() &&
+      needs.preflight.outputs.macos == 'true' &&
+      needs.build.result == 'success' &&
+      (needs.sign.result == 'success' || needs.sign.result == 'skipped')
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: macos-15, arch: arm64, artifact: macos-arm64 }
+          - { runner: macos-15-intel, arch: x86_64, artifact: macos-x64 }
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - name: Download signed raw .app
+        if: needs.sign.result == 'success'
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: ArchoeraMvsync-${{ matrix.artifact }}-raw-signed
+          path: raw
+      - name: Download raw .app (unsigned manual builds)
+        if: needs.sign.result != 'success'
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: ArchoeraMvsync-${{ matrix.artifact }}-raw
+          path: raw
+      - name: Extract .app
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p work
+          tarball="$(find raw -maxdepth 1 -name '*.tar.gz' -print -quit)"
+          [ -n "$tarball" ] || { echo "::error::未找到 raw .app 归档"; exit 1; }
+          tar -xzf "$tarball" -C work
+          app="$(find work -maxdepth 2 -name '*.app' -type d -print -quit)"
+          [ -n "$app" ] || { echo "::error::未找到 .app 目录"; exit 1; }
+          echo "APP=$app" >> "$GITHUB_ENV"
+      - name: Package macOS release (DMG + zip)
+        shell: bash
+        run: |
+          bash packaging/macos/build-release.sh package \
+            --arch "${{ matrix.arch }}" --app "$APP"
+      - name: Upload artifact (macOS DMG + zip)
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: ArchoeraMvsync-${{ matrix.artifact }}
+          path: dist/macos/*
+          if-no-files-found: error
+
+  package-windows:
+    name: Package windows (x64)
+    needs: [preflight, build, sign]
+    if: >-
+      always() &&
+      needs.preflight.outputs.windows == 'true' &&
+      needs.build.result == 'success' &&
+      (needs.sign.result == 'success' || needs.sign.result == 'skipped')
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - name: Download signed Release
+        if: needs.sign.result == 'success'
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: ArchoeraMvsync-windows-x64-signed
+          path: app/build/windows/x64/runner/Release
+      - name: Download raw Release (unsigned manual builds)
+        if: needs.sign.result != 'success'
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: ArchoeraMvsync-windows-x64
+          path: app/build/windows/x64/runner/Release
+      - name: Install Inno Setup (Windows)
+        shell: pwsh
+        run: choco install innosetup -y --no-progress
+      - name: Package Windows release (installer + portable)
+        shell: pwsh
+        run: |
+          pwsh -NoProfile -File packaging/windows/build-release.ps1 package
+          Get-ChildItem build/windows-extra
       - name: Upload artifact (Windows installer + portable)
-        if: matrix.os == 'windows'
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: ArchoeraMvsync-windows-extra
@@ -871,9 +970,9 @@ jobs:
   #  公共构建逻辑收敛在 .github/actions/build-linux（复合 action）。
   # =====================================================================
 
-  # ── Debian/Ubuntu：.deb + tar.gz（并上传原始 bundle 供 AppImage/Flatpak/Nix）──
+  # ── Debian/Ubuntu：构建原始 bundle（打包由签名后的 package 阶段完成）──
   linux-deb:
-    name: Linux deb (Ubuntu 24.04)
+    name: Build Linux bundle (Ubuntu 24.04)
     needs: preflight
     if: needs.preflight.outputs.linux_deb == 'true'
     runs-on: ubuntu-24.04
@@ -896,40 +995,20 @@ jobs:
       - uses: ./.github/actions/build-linux
         with:
           cache_key_suffix: ubuntu2404
-      - name: Resolve version (from pubspec.yaml)
-        id: version
-        run: |
-          VER="$(grep '^version:' app/pubspec.yaml | awk '{print $2}')"
-          echo "version=${VER}" >> "$GITHUB_OUTPUT"
-          echo "resolved version: ${VER}"
-      - name: Package tar.gz (纯二进制)
-        run: bash packaging/linux/package.sh tar app/build/linux/x64/release/bundle "${{ steps.version.outputs.version }}"
-        env:
-          DISTRO_TAG: linux
-      - name: Package .deb (Ubuntu 24.04)
-        run: bash packaging/linux/package.sh deb app/build/linux/x64/release/bundle "${{ steps.version.outputs.version }}"
-        env:
-          DISTRO_TAG: ubuntu24.04
-      - name: Upload bundle artifact (原始 bundle)
+      - name: Upload raw bundle artifact
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: ArchoeraMvsync-linux-x64
           path: app/build/linux/x64/release/bundle
           if-no-files-found: error
-      - name: Upload packages artifact
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
-        with:
-          name: ArchoeraMvsync-linux-deb
-          path: dist/linux/*
-          if-no-files-found: error
 
-  # ── Deepin：单独开包（老基线 glibc）────────────────────────────────────
+  # ── Deepin：单独构建原始 bundle（老基线 glibc）──────────────────────
   # Deepin 基于 Debian，系统库较旧：Ubuntu 24.04 产物（glibc 2.39）在 Deepin 上
   # 起不来。此 job 在**最老的可行基线**（Ubuntu 20.04 / glibc 2.31，即 Flutter
   # 要求的地板）上从源码构建，产出单独的 .deb（DISTRO_TAG=deepin）。若仍无法在
   # Deepin 运行且不可解决，则放弃该 job 与 Deepin 支持。
   linux-deepin:
-    name: Linux deb (Deepin 25)
+    name: Build Linux bundle (Deepin 25)
     needs: preflight
     if: needs.preflight.outputs.linux_deepin == 'true'
     runs-on: ubuntu-24.04
@@ -964,27 +1043,16 @@ jobs:
       - uses: ./.github/actions/build-linux
         with:
           cache_key_suffix: deepin25
-      - name: Resolve version (from pubspec.yaml)
-        id: version
-        run: |
-          VER="$(grep '^version:' app/pubspec.yaml | awk '{print $2}')"
-          echo "version=${VER}" >> "$GITHUB_OUTPUT"
-          echo "resolved version: ${VER}"
-      - name: Package .deb (Deepin 25)
-        run: bash packaging/linux/package.sh deb app/build/linux/x64/release/bundle "${{ steps.version.outputs.version }}"
-        env:
-          DISTRO_TAG: deepin25
-          DISTRO_NOTE: 仅 Deepin 25（glibc 2.38）；其它发行版请安装对应包
-      - name: Upload packages artifact
+      - name: Upload raw bundle artifact
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
-          name: ArchoeraMvsync-linux-deepin
-          path: dist/linux/*
+          name: ArchoeraMvsync-linux-deepin-raw
+          path: app/build/linux/x64/release/bundle
           if-no-files-found: error
 
-  # ── Fedora/RHEL：.rpm（fedora 容器内从源码构建）───────────────────────
+  # ── Fedora/RHEL：构建原始 bundle（fedora 容器内从源码构建）────────────
   linux-rpm:
-    name: Linux rpm (Fedora)
+    name: Build Linux bundle (Fedora)
     needs: preflight
     if: needs.preflight.outputs.linux_rpm == 'true'
     runs-on: ubuntu-24.04
@@ -1013,26 +1081,16 @@ jobs:
       - uses: ./.github/actions/build-linux
         with:
           cache_key_suffix: fedora
-      - name: Resolve version (from pubspec.yaml)
-        id: version
-        run: |
-          VER="$(grep '^version:' app/pubspec.yaml | awk '{print $2}')"
-          echo "version=${VER}" >> "$GITHUB_OUTPUT"
-          echo "resolved version: ${VER}"
-      - name: Package .rpm (Fedora/RHEL/openSUSE)
-        run: bash packaging/linux/package.sh rpm app/build/linux/x64/release/bundle "${{ steps.version.outputs.version }}"
-        env:
-          DISTRO_TAG: fedora
-      - name: Upload packages artifact
+      - name: Upload raw bundle artifact
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
-          name: ArchoeraMvsync-linux-rpm
-          path: dist/linux/*
+          name: ArchoeraMvsync-linux-rpm-raw
+          path: app/build/linux/x64/release/bundle
           if-no-files-found: error
 
-  # ── Arch Linux：.pkg.tar.zst（archlinux 容器内从源码构建）─────────────
+  # ── Arch Linux：构建原始 bundle（archlinux 容器内从源码构建）──────────
   linux-arch:
-    name: Linux pkg.tar.zst (Arch)
+    name: Build Linux bundle (Arch)
     needs: preflight
     if: needs.preflight.outputs.linux_arch == 'true'
     runs-on: ubuntu-24.04
@@ -1058,23 +1116,260 @@ jobs:
       - uses: ./.github/actions/build-linux
         with:
           cache_key_suffix: arch
+      - name: Upload raw bundle artifact
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: ArchoeraMvsync-linux-arch-raw
+          path: app/build/linux/x64/release/bundle
+          if-no-files-found: error
+
+  # ── NixOS：独立源构建 flake（nixpkgs 工具链，脱离 Ubuntu 预构建 bundle）──
+  # 用仓库根 flake.nix 从源码编译 FFmpeg(自建最小纯 LGPL·仅音频) + 全部原生
+  # 模块 + Flutter；产物为纯 Nix store 依赖，不依赖宿主发行版（真正脱离 Ubuntu）。
+  # 构建需联网（pub / NuGet / crates.io / go modules / FFmpeg 源码），故关沙箱。
+  linux-nix:
+    name: Build Linux NixOS tree (source flake)
+    needs: preflight
+    if: needs.preflight.outputs.linux_nix == 'true'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: DeterminateSystems/nix-installer-action@e50d5f73bfe71c2dd0aa4218de8f4afa59f8f81d # v16
+        with:
+          extra-conf: |
+            sandbox = false
+            substituters = https://cache.nixos.org
+      - name: Build NixOS (source flake)
+        run: nix build .#default --option sandbox false --print-build-logs
+      - name: Prepare raw NixOS tree (manifest + archive)
+        shell: bash
+        run: |
+          set -euo pipefail
+          rm -rf nixos-raw
+          mkdir -p nixos-raw
+          cp -a result/. nixos-raw/
+          chmod -R u+w nixos-raw
+          native="nixos-raw/lib/archoera-mvsync/native"
+          [ -d "$native" ] || { echo "::error::nix 产物缺少 lib/archoera-mvsync/native"; exit 1; }
+          sh app/tool/gen_native_manifest.sh "$native" \
+            nixos-raw/lib/archoera-mvsync/archoera_mvsync
+          mkdir -p dist/linux
+          tar -czf dist/linux/nixos-raw.tar.gz -C nixos-raw .
+          ls -la dist/linux/nixos-raw.tar.gz
+      - name: Upload raw NixOS artifact
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: ArchoeraMvsync-linux-nix-raw
+          path: dist/linux/nixos-raw.tar.gz
+          if-no-files-found: error
+
+  # =====================================================================
+  #  Linux package 阶段：sign 之后消费已签名（或手动未签名）原始 bundle，
+  #  按发行版格式封包；release/nightly 只收集这些最终安装包。
+  # =====================================================================
+  linux-deb-package:
+    name: Package deb/tar.gz (Ubuntu 24.04)
+    needs: [preflight, linux-deb, sign]
+    if: >-
+      always() &&
+      needs.preflight.outputs.linux_deb == 'true' &&
+      needs['linux-deb'].result == 'success' &&
+      (needs.sign.result == 'success' || needs.sign.result == 'skipped')
+    runs-on: ubuntu-24.04
+    env:
+      BUILD_BASE: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
       - name: Resolve version (from pubspec.yaml)
         id: version
         run: |
           VER="$(grep '^version:' app/pubspec.yaml | awk '{print $2}')"
           echo "version=${VER}" >> "$GITHUB_OUTPUT"
           echo "resolved version: ${VER}"
+      - name: Download signed bundle
+        if: needs.sign.result == 'success'
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: ArchoeraMvsync-linux-x64-signed
+          path: bundle
+      - name: Download raw bundle (unsigned manual builds)
+        if: needs.sign.result != 'success'
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: ArchoeraMvsync-linux-x64
+          path: bundle
+      - name: Restore executable bits (artifact 上传丢失权限)
+        run: |
+          find bundle -type f -exec file {} + \
+            | grep -i 'ELF.*executable' | cut -d: -f1 | xargs -r chmod +x
+      - name: Package tar.gz (纯二进制)
+        run: bash packaging/linux/package.sh tar "$PWD/bundle" "${{ steps.version.outputs.version }}"
+        env:
+          DISTRO_TAG: linux
+      - name: Package .deb (Ubuntu 24.04)
+        run: bash packaging/linux/package.sh deb "$PWD/bundle" "${{ steps.version.outputs.version }}"
+        env:
+          DISTRO_TAG: ubuntu24.04
+      - name: Upload packages artifact
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: ArchoeraMvsync-linux-deb
+          path: dist/linux/*
+          if-no-files-found: error
+
+  linux-deepin-package:
+    name: Package deb (Deepin 25)
+    needs: [preflight, linux-deepin, sign]
+    if: >-
+      always() &&
+      needs.preflight.outputs.linux_deepin == 'true' &&
+      needs['linux-deepin'].result == 'success' &&
+      (needs.sign.result == 'success' || needs.sign.result == 'skipped')
+    runs-on: ubuntu-24.04
+    env:
+      BUILD_BASE: deepin-25
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - name: Resolve version (from pubspec.yaml)
+        id: version
+        run: |
+          VER="$(grep '^version:' app/pubspec.yaml | awk '{print $2}')"
+          echo "version=${VER}" >> "$GITHUB_OUTPUT"
+          echo "resolved version: ${VER}"
+      - name: Download signed bundle
+        if: needs.sign.result == 'success'
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: ArchoeraMvsync-linux-deepin-raw-signed
+          path: bundle
+      - name: Download raw bundle (unsigned manual builds)
+        if: needs.sign.result != 'success'
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: ArchoeraMvsync-linux-deepin-raw
+          path: bundle
+      - name: Restore executable bits (artifact 上传丢失权限)
+        run: |
+          find bundle -type f -exec file {} + \
+            | grep -i 'ELF.*executable' | cut -d: -f1 | xargs -r chmod +x
+      - name: Package .deb (Deepin 25)
+        run: bash packaging/linux/package.sh deb "$PWD/bundle" "${{ steps.version.outputs.version }}"
+        env:
+          DISTRO_TAG: deepin25
+          DISTRO_NOTE: 仅 Deepin 25（glibc 2.38）；其它发行版请安装对应包
+      - name: Upload packages artifact
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: ArchoeraMvsync-linux-deepin
+          path: dist/linux/*
+          if-no-files-found: error
+
+  linux-rpm-package:
+    name: Package rpm (Fedora)
+    needs: [preflight, linux-rpm, sign]
+    if: >-
+      always() &&
+      needs.preflight.outputs.linux_rpm == 'true' &&
+      needs['linux-rpm'].result == 'success' &&
+      (needs.sign.result == 'success' || needs.sign.result == 'skipped')
+    runs-on: ubuntu-24.04
+    container: fedora:43
+    env:
+      BUILD_BASE: fedora
+    steps:
+      - name: Install packaging tools
+        run: |
+          dnf install -y --setopt=install_weak_deps=False \
+            git tar gzip file binutils rpm-build findutils glibc-common coreutils
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - name: Git safe directory (容器属主)
+        run: git config --global --add safe.directory '*'
+      - name: Resolve version (from pubspec.yaml)
+        id: version
+        run: |
+          VER="$(grep '^version:' app/pubspec.yaml | awk '{print $2}')"
+          echo "version=${VER}" >> "$GITHUB_OUTPUT"
+          echo "resolved version: ${VER}"
+      - name: Download signed bundle
+        if: needs.sign.result == 'success'
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: ArchoeraMvsync-linux-rpm-raw-signed
+          path: bundle
+      - name: Download raw bundle (unsigned manual builds)
+        if: needs.sign.result != 'success'
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: ArchoeraMvsync-linux-rpm-raw
+          path: bundle
+      - name: Restore executable bits (artifact 上传丢失权限)
+        run: |
+          find bundle -type f -exec file {} + \
+            | grep -i 'ELF.*executable' | cut -d: -f1 | xargs -r chmod +x
+      - name: Package .rpm (Fedora/RHEL/openSUSE)
+        run: bash packaging/linux/package.sh rpm "$PWD/bundle" "${{ steps.version.outputs.version }}"
+        env:
+          DISTRO_TAG: fedora
+      - name: Upload packages artifact
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: ArchoeraMvsync-linux-rpm
+          path: dist/linux/*
+          if-no-files-found: error
+
+  linux-arch-package:
+    name: Package pkg.tar.zst (Arch)
+    needs: [preflight, linux-arch, sign]
+    if: >-
+      always() &&
+      needs.preflight.outputs.linux_arch == 'true' &&
+      needs['linux-arch'].result == 'success' &&
+      (needs.sign.result == 'success' || needs.sign.result == 'skipped')
+    runs-on: ubuntu-24.04
+    container: archlinux:latest
+    env:
+      BUILD_BASE: archlinux
+    steps:
+      - name: Install packaging tools
+        run: |
+          pacman -Sy --noconfirm --needed \
+            base-devel fakeroot debugedit bzip2 gettext gnupg ncurses \
+            git tar zstd which findutils file libarchive shadow
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - name: Git safe directory (容器属主)
+        run: git config --global --add safe.directory '*'
+      - name: Resolve version (from pubspec.yaml)
+        id: version
+        run: |
+          VER="$(grep '^version:' app/pubspec.yaml | awk '{print $2}')"
+          echo "version=${VER}" >> "$GITHUB_OUTPUT"
+          echo "resolved version: ${VER}"
+      - name: Download signed bundle
+        if: needs.sign.result == 'success'
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: ArchoeraMvsync-linux-arch-raw-signed
+          path: bundle
+      - name: Download raw bundle (unsigned manual builds)
+        if: needs.sign.result != 'success'
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: ArchoeraMvsync-linux-arch-raw
+          path: bundle
+      - name: Restore executable bits (artifact 上传丢失权限)
+        run: |
+          find bundle -type f -exec file {} + \
+            | grep -i 'ELF.*executable' | cut -d: -f1 | xargs -r chmod +x
       - name: Package Arch pkg.tar.zst (makepkg as nobody)
         env:
           DISTRO_TAG: arch
         run: |
-          bash packaging/linux/package.sh arch app/build/linux/x64/release/bundle "${{ steps.version.outputs.version }}"
+          bash packaging/linux/package.sh arch "$PWD/bundle" "${{ steps.version.outputs.version }}"
           # makepkg 拒绝 root 运行；nobody 需先解除镜像预设的账户过期
           chown -R nobody:nobody packaging/linux/work/arch
           chage -E -1 nobody
           su nobody -s /bin/bash -c \
             'cd packaging/linux/work/arch && HOME=/tmp makepkg -f --skipinteg --nocheck --nodeps'
-          # 统一命名为显著标识发行版的文件名（pkg 内部元数据不变）
           cp packaging/linux/work/arch/*.pkg.tar.zst \
             "dist/linux/ArchoeraMvsync-v${{ steps.version.outputs.version }}-arch-x86_64.pkg.tar.zst"
           echo "→ dist/linux/"*.pkg.tar.zst
@@ -1085,13 +1380,15 @@ jobs:
           path: dist/linux/*
           if-no-files-found: error
 
-  # ── AppImage：消费 linux-deb 的原始 bundle，linuxdeploy 收拢依赖后装配 ──
-  # 与发行版包分开：AppImage 需在「构建机同系」环境用 linuxdeploy 把 GTK /
-  # FFmpeg / TagLib 等动态依赖收进镜像并改写 RUNPATH，才能跨发行版运行。
+  # ── AppImage：消费签名后的 Ubuntu bundle，linuxdeploy 收拢依赖后装配 ──
   linux-appimage:
     name: Linux AppImage (通用)
-    needs: [preflight, linux-deb]
-    if: needs.preflight.outputs.linux_appimage == 'true'
+    needs: [preflight, linux-deb, sign]
+    if: >-
+      always() &&
+      needs.preflight.outputs.linux_appimage == 'true' &&
+      needs['linux-deb'].result == 'success' &&
+      (needs.sign.result == 'success' || needs.sign.result == 'skipped')
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
@@ -1101,7 +1398,14 @@ jobs:
           VER="$(grep '^version:' app/pubspec.yaml | awk '{print $2}')"
           echo "version=${VER}" >> "$GITHUB_OUTPUT"
           echo "resolved version: ${VER}"
-      - name: Download bundle artifact
+      - name: Download signed bundle
+        if: needs.sign.result == 'success'
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: ArchoeraMvsync-linux-x64-signed
+          path: bundle
+      - name: Download raw bundle (unsigned manual builds)
+        if: needs.sign.result != 'success'
         uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
         with:
           name: ArchoeraMvsync-linux-x64
@@ -1173,11 +1477,15 @@ jobs:
           path: dist/linux/*.AppImage
           if-no-files-found: error
 
-  # ── Flatpak：消费 linux-deb 的原始 bundle（包装预构建方式，无需 flatpak-builder）──
+  # ── Flatpak：消费签名后的 Ubuntu bundle（包装预构建方式）──────────────
   linux-flatpak:
     name: Linux Flatpak (通用)
-    needs: [preflight, linux-deb]
-    if: needs.preflight.outputs.linux_flatpak == 'true'
+    needs: [preflight, linux-deb, sign]
+    if: >-
+      always() &&
+      needs.preflight.outputs.linux_flatpak == 'true' &&
+      needs['linux-deb'].result == 'success' &&
+      (needs.sign.result == 'success' || needs.sign.result == 'skipped')
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
@@ -1187,7 +1495,14 @@ jobs:
           VER="$(grep '^version:' app/pubspec.yaml | awk '{print $2}')"
           echo "version=${VER}" >> "$GITHUB_OUTPUT"
           echo "resolved version: ${VER}"
-      - name: Download bundle artifact
+      - name: Download signed bundle
+        if: needs.sign.result == 'success'
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: ArchoeraMvsync-linux-x64-signed
+          path: bundle
+      - name: Download raw bundle (unsigned manual builds)
+        if: needs.sign.result != 'success'
         uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
         with:
           name: ArchoeraMvsync-linux-x64
@@ -1213,40 +1528,195 @@ jobs:
           path: dist/linux/*.flatpak
           if-no-files-found: error
 
-  # ── NixOS：独立源构建 flake（nixpkgs 工具链，脱离 Ubuntu 预构建 bundle）──
-  # 用仓库根 flake.nix 从源码编译 FFmpeg(自建最小纯 LGPL·仅音频) + 全部原生
-  # 模块 + Flutter；产物为纯 Nix store 依赖，不依赖宿主发行版（真正脱离 Ubuntu）。
-  # 构建需联网（pub / NuGet / crates.io / go modules / FFmpeg 源码），故关沙箱。
-  linux-nix:
-    name: Linux NixOS (source flake)
-    needs: preflight
-    if: needs.preflight.outputs.linux_nix == 'true'
+  linux-nix-package:
+    name: Package NixOS tar.gz
+    needs: [preflight, linux-nix, sign]
+    if: >-
+      always() &&
+      needs.preflight.outputs.linux_nix == 'true' &&
+      needs['linux-nix'].result == 'success' &&
+      (needs.sign.result == 'success' || needs.sign.result == 'skipped')
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
-      - uses: DeterminateSystems/nix-installer-action@e50d5f73bfe71c2dd0aa4218de8f4afa59f8f81d # v16
-        with:
-          extra-conf: |
-            sandbox = false
-            substituters = https://cache.nixos.org
       - name: Resolve version (from pubspec.yaml)
         id: version
         run: |
           VER="$(grep '^version:' app/pubspec.yaml | awk '{print $2}')"
           echo "version=${VER}" >> "$GITHUB_OUTPUT"
           echo "resolved version: ${VER}"
-      - name: Build NixOS (source flake)
-        run: nix build .#default --option sandbox false --print-build-logs
+      - name: Download signed raw NixOS archive
+        if: needs.sign.result == 'success'
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: ArchoeraMvsync-linux-nix-raw-signed
+          path: raw
+      - name: Download raw NixOS archive (unsigned manual builds)
+        if: needs.sign.result != 'success'
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: ArchoeraMvsync-linux-nix-raw
+          path: raw
       - name: Package result
         run: |
+          set -euo pipefail
           mkdir -p dist/linux
-          tar -czf "dist/linux/ArchoeraMvsync-v${{ steps.version.outputs.version }}-nixos-x86_64.tar.gz" -C result .
+          cp raw/nixos-raw.tar.gz \
+            "dist/linux/ArchoeraMvsync-v${{ steps.version.outputs.version }}-nixos-x86_64.tar.gz"
           ls -la dist/linux/*nixos*.tar.gz
       - name: Upload artifact
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: ArchoeraMvsync-linux-nix
           path: dist/linux/*nixos*.tar.gz
+          if-no-files-found: error
+
+  # =====================================================================
+  #  sign：受保护 release 环境持有 key1；只在 tag 发版（九项全选）时运行。
+  #  对 build 阶段产出的原始 bundle / .app / Release 注入
+  #  ARCHOERA-NATIVE-MANIFEST.sig1，产出 *-signed artifact 供 package 阶段
+  #  消费（key 不出现在 build/package 作业）。手动 workflow_dispatch 跳过
+  #  本作业，package 阶段回退原始产物（hash-only，与旧手动构建行为一致）。
+  # =====================================================================
+  sign:
+    name: Sign native manifest (key1)
+    needs: [preflight, build, linux-deb, linux-deepin, linux-rpm, linux-arch, linux-nix]
+    if: >-
+      github.event_name == 'push' &&
+      startsWith(github.ref, 'refs/tags/') &&
+      needs.preflight.outputs.all_selected == 'true'
+    runs-on: ubuntu-latest
+    environment: release
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      # SEC-23：使用 key1 前校验 tag 指向受保护分支（与 release 作业同口径）
+      - name: 校验发版 tag 指向受保护分支（SEC-23）
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          ok=0
+          for base in main ArchoeraOS; do
+            status=$(gh api "repos/$GITHUB_REPOSITORY/compare/${base}...${GITHUB_SHA}" \
+              --jq .status 2>/dev/null || echo error)
+            echo "compare ${base}...${GITHUB_SHA} => ${status}"
+            case "$status" in
+              behind|identical) echo "OK：tag 指向 ${base} 的祖先提交"; ok=1; break ;;
+            esac
+          done
+          if [ "$ok" != 1 ]; then
+            echo "::error::发版 tag 未指向 main/ArchoeraOS 的已合并提交，拒绝构建/签名（SEC-23）"
+            exit 1
+          fi
+      - name: Download raw build artifacts
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          path: raw
+      - name: 签名原始产物的原生完整性清单（SEC-08）
+        shell: bash
+        env:
+          ARCHOERA_WM_KEY1_PEM: ${{ secrets.ARCHOERA_WM_KEY1_PEM }}
+        run: |
+          set -euo pipefail
+          key_ok=0
+          if [ -n "${ARCHOERA_WM_KEY1_PEM:-}" ]; then
+            key_ok=1
+          else
+            echo "::warning::未配置 ARCHOERA_WM_KEY1_PEM，跳过原生清单签名（产出将回退 hash-only）"
+          fi
+          sign_bundle() {
+            local dir="$1"
+            [ -f "$dir/native/ARCHOERA-NATIVE-MANIFEST.txt" ] || {
+              echo "::error::缺少完整性清单：$dir/native/ARCHOERA-NATIVE-MANIFEST.txt"
+              exit 1
+            }
+            if [ "$key_ok" = 1 ]; then
+              bash app/tool/sign_native_manifest.sh "$dir/native"
+            fi
+          }
+          for n in \
+            ArchoeraMvsync-linux-x64 \
+            ArchoeraMvsync-linux-deepin-raw \
+            ArchoeraMvsync-linux-rpm-raw \
+            ArchoeraMvsync-linux-arch-raw \
+            ArchoeraMvsync-windows-x64; do
+            [ -d "raw/$n" ] || { echo "::error::缺少原始产物 raw/$n"; exit 1; }
+            sign_bundle "raw/$n"
+          done
+          # NixOS raw archive：解包 → 签 native 清单 → 重打包
+          nix_tar="raw/ArchoeraMvsync-linux-nix-raw/nixos-raw.tar.gz"
+          [ -f "$nix_tar" ] || { echo "::error::缺少 NixOS 原始归档 $nix_tar"; exit 1; }
+          tmp="$(mktemp -d)"
+          tar -xzf "$nix_tar" -C "$tmp"
+          sign_bundle "$tmp/lib/archoera-mvsync"
+          rm -f "$nix_tar"
+          tar -czf "$nix_tar" -C "$tmp" .
+          rm -rf "$tmp"
+          # macOS raw .app archive：解包 → 签 Contents/native 清单 → 重打包
+          for a in arm64 x64; do
+            art="ArchoeraMvsync-macos-${a}-raw"
+            tarball="$(find "raw/$art" -maxdepth 1 -name '*.tar.gz' -print -quit 2>/dev/null || true)"
+            [ -n "$tarball" ] || { echo "::error::缺少 macOS 原始归档 raw/$art/*.tar.gz"; exit 1; }
+            tmp="$(mktemp -d)"
+            tar -xzf "$tarball" -C "$tmp"
+            manifest="$(find "$tmp" -name ARCHOERA-NATIVE-MANIFEST.txt -print -quit)"
+            [ -n "$manifest" ] || { echo "::error::macOS 原始产物缺少完整性清单"; exit 1; }
+            sign_bundle "$(dirname "$manifest")"
+            rm -f "$tarball"
+            tar -czf "$tarball" -C "$tmp" .
+            rm -rf "$tmp"
+          done
+          echo "── 原始产物原生清单签名完成 ──"
+      - name: Upload signed Ubuntu bundle
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: ArchoeraMvsync-linux-x64-signed
+          path: raw/ArchoeraMvsync-linux-x64
+          if-no-files-found: error
+      - name: Upload signed Deepin bundle
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: ArchoeraMvsync-linux-deepin-raw-signed
+          path: raw/ArchoeraMvsync-linux-deepin-raw
+          if-no-files-found: error
+      - name: Upload signed Fedora bundle
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: ArchoeraMvsync-linux-rpm-raw-signed
+          path: raw/ArchoeraMvsync-linux-rpm-raw
+          if-no-files-found: error
+      - name: Upload signed Arch bundle
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: ArchoeraMvsync-linux-arch-raw-signed
+          path: raw/ArchoeraMvsync-linux-arch-raw
+          if-no-files-found: error
+      - name: Upload signed NixOS archive
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: ArchoeraMvsync-linux-nix-raw-signed
+          path: raw/ArchoeraMvsync-linux-nix-raw/nixos-raw.tar.gz
+          if-no-files-found: error
+      - name: Upload signed macOS arm64 archive
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: ArchoeraMvsync-macos-arm64-raw-signed
+          path: raw/ArchoeraMvsync-macos-arm64-raw
+          if-no-files-found: error
+      - name: Upload signed macOS x64 archive
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: ArchoeraMvsync-macos-x64-raw-signed
+          path: raw/ArchoeraMvsync-macos-x64-raw
+          if-no-files-found: error
+      - name: Upload signed Windows Release
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: ArchoeraMvsync-windows-x64-signed
+          path: raw/ArchoeraMvsync-windows-x64
           if-no-files-found: error
 
   # =====================================================================
@@ -1260,7 +1730,18 @@ jobs:
   # =====================================================================
   release:
     name: Release ${{ github.ref_name }}
-    needs: [preflight, build, linux-deb, linux-rpm, linux-arch, linux-deepin, linux-appimage, linux-flatpak, linux-nix]
+    needs:
+      - preflight
+      - sign
+      - package-macos
+      - package-windows
+      - linux-deb-package
+      - linux-deepin-package
+      - linux-rpm-package
+      - linux-arch-package
+      - linux-appimage
+      - linux-flatpak
+      - linux-nix-package
     # 仅 push tag v*；且「点菜」必须九项全选（未全选绝不放行 release）。
     if: >-
       github.event_name == 'push' &&
@@ -1308,53 +1789,6 @@ jobs:
         with:
           path: artifacts
 
-      # SEC-08：在目录被压缩成 assets/*.tar.gz 之前，对已打包 native/ 的
-      # ARCHOERA-NATIVE-MANIFEST.txt 做 key1 分离签名（<manifest>.sig1），
-      # 运行期 NativeIntegrity 用二进制内嵌公钥验签（防「换库+重算摘要」）。
-      # 注：Inno Setup .exe 与已构建的发行版安装包（deb/rpm/AppImage/flatpak/
-      # pkg.tar.zst/nixos）**不在此重签**——它们各自依赖包管理器签名 / 外层
-      # .sig1 校验；此处只覆盖会被运行期清单校验读取的目录型产物与便携 zip。
-      - name: 签名原生完整性清单（SEC-08）
-        shell: bash
-        env:
-          ARCHOERA_WM_KEY1_PEM: ${{ secrets.ARCHOERA_WM_KEY1_PEM }}
-        run: |
-          set -euo pipefail
-          if [ -z "${ARCHOERA_WM_KEY1_PEM:-}" ]; then
-            echo "未配置 ARCHOERA_WM_KEY1_PEM，跳过原生清单签名（不影响出包）"
-            exit 0
-          fi
-          sign_dir() {
-            if [ -d "$1" ]; then
-              bash app/tool/sign_native_manifest.sh "$1"
-            else
-              echo "跳过（目录不存在）：$1"
-            fi
-          }
-          for a in arm64 x64; do
-            sign_dir "artifacts/ArchoeraMvsync-macos-$a/archoera_mvsync.app/Contents/native"
-          done
-          sign_dir artifacts/ArchoeraMvsync-windows-x64/native
-          sign_dir artifacts/ArchoeraMvsync-linux-x64/native
-          # Windows 便携 zip：解压 → 签名其中清单 → 原地同文件名重压。
-          for z in artifacts/ArchoeraMvsync-windows-extra/*.zip; do
-            [ -f "$z" ] || continue
-            tmp="$(mktemp -d)"
-            unzip -q "$z" -d "$tmp"
-            d="$(dirname "$(find "$tmp" -name ARCHOERA-NATIVE-MANIFEST.txt -print -quit)")"
-            if [ -f "$d/ARCHOERA-NATIVE-MANIFEST.txt" ]; then
-              bash app/tool/sign_native_manifest.sh "$d"
-              zabs="$(readlink -f "$z")"
-              rm -f "$zabs"
-              (cd "$tmp" && zip -q -r "$zabs" .)
-              echo "→ 重签 $z"
-            else
-              echo "跳过（zip 内无清单）：$z"
-            fi
-            rm -rf "$tmp"
-          done
-          echo "── 原生清单签名完成 ──"
-
       - name: Assemble release assets
         shell: bash
         run: |
@@ -1393,9 +1827,12 @@ jobs:
           # 拖入「应用程序」，zip 便于不支持挂载的环境），直接作为独立 asset。
           cp artifacts/ArchoeraMvsync-macos-arm64/* assets/
           cp artifacts/ArchoeraMvsync-macos-x64/* assets/
-          # Windows 目录型产物压成单文件归档（tar 三端可解）
+          # Windows 目录型产物压成单文件归档（tar 三端可解）；优先使用签名后的
+          # Release 目录（sign 阶段产出 *-signed）。
+          WIN_RAW=artifacts/ArchoeraMvsync-windows-x64-signed
+          [ -d "$WIN_RAW" ] || WIN_RAW=artifacts/ArchoeraMvsync-windows-x64
           tar -czf "assets/ArchoeraMvsync-${VER}-windows-x64.tar.gz" \
-            -C artifacts/ArchoeraMvsync-windows-x64 .
+            -C "$WIN_RAW" .
           # Linux 原始 bundle 与 package.sh tar 纯二进制内容一致，不再重复出包
           echo "── release assets ──"
           ls -la assets
@@ -1505,7 +1942,17 @@ jobs:
   # =====================================================================
   nightly:
     name: Nightly rolling preview
-    needs: [preflight, build, linux-deb, linux-rpm, linux-arch, linux-deepin, linux-appimage, linux-flatpak, linux-nix]
+    needs:
+      - preflight
+      - package-macos
+      - package-windows
+      - linux-deb-package
+      - linux-deepin-package
+      - linux-rpm-package
+      - linux-arch-package
+      - linux-appimage
+      - linux-flatpak
+      - linux-nix-package
     if: >-
       (github.event_name == 'schedule' ||
        (github.event_name == 'workflow_dispatch' &&
@@ -1531,60 +1978,24 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p nightly-assets
-          find artifacts -type f \
-            \( -name '*.deb' -o -name '*.rpm' -o -name '*.pkg.tar.zst' \
-               -o -name '*.AppImage' -o -name '*.flatpak' -o -name '*.dmg' \
-               -o -name '*.zip' -o -name '*.exe' -o -name '*.tar.gz' \) \
-            -exec cp -t nightly-assets {} +
+          # 只收 package 阶段产出的最终安装包/归档；排除 *-raw / *-signed 原始产物。
+          for d in             ArchoeraMvsync-linux-deb ArchoeraMvsync-linux-deepin \
+            ArchoeraMvsync-linux-rpm ArchoeraMvsync-linux-arch \
+            ArchoeraMvsync-linux-appimage ArchoeraMvsync-linux-flatpak \
+            ArchoeraMvsync-linux-nix ArchoeraMvsync-macos-arm64 \
+            ArchoeraMvsync-macos-x64 ArchoeraMvsync-windows-extra; do
+            [ -d "artifacts/$d" ] || continue
+            find "artifacts/$d" -maxdepth 1 -type f \
+              \( -name '*.deb' -o -name '*.rpm' -o -name '*.pkg.tar.zst' \
+                 -o -name '*.AppImage' -o -name '*.flatpak' -o -name '*.dmg' \
+                 -o -name '*.zip' -o -name '*.exe' -o -name '*.tar.gz' \) \
+              -exec cp -t nightly-assets {} +
+          done
           # 去掉纯日志/调试压缩包（Windows 构建日志等）
           find nightly-assets -type f -name '*logs*' -delete
           test "$(find nightly-assets -type f | wc -l)" -gt 0
           echo "── nightly assets ──"
           ls -lh nightly-assets
-
-      # SEC-08：nightly 走的是同一批目录型产物，也需要对
-      # ARCHOERA-NATIVE-MANIFEST.txt 做 key1 分离签名（与 release 作业同口径），
-      # 否则 nightly 用户机上的清单缺 .sig1，只能回退 hash-only 校验。
-      - name: 签名原生完整性清单（SEC-08）
-        shell: bash
-        env:
-          ARCHOERA_WM_KEY1_PEM: ${{ secrets.ARCHOERA_WM_KEY1_PEM }}
-        run: |
-          set -euo pipefail
-          if [ -z "${ARCHOERA_WM_KEY1_PEM:-}" ]; then
-            echo "未配置 ARCHOERA_WM_KEY1_PEM，跳过原生清单签名（不影响出包）"
-            exit 0
-          fi
-          sign_dir() {
-            if [ -d "$1" ]; then
-              bash app/tool/sign_native_manifest.sh "$1"
-            else
-              echo "跳过（目录不存在）：$1"
-            fi
-          }
-          for a in arm64 x64; do
-            sign_dir "artifacts/ArchoeraMvsync-macos-$a/archoera_mvsync.app/Contents/native"
-          done
-          sign_dir artifacts/ArchoeraMvsync-windows-x64/native
-          sign_dir artifacts/ArchoeraMvsync-linux-x64/native
-          # Windows 便携 zip：解压 → 签名其中清单 → 原地同文件名重压。
-          for z in artifacts/ArchoeraMvsync-windows-extra/*.zip; do
-            [ -f "$z" ] || continue
-            tmp="$(mktemp -d)"
-            unzip -q "$z" -d "$tmp"
-            d="$(dirname "$(find "$tmp" -name ARCHOERA-NATIVE-MANIFEST.txt -print -quit)")"
-            if [ -f "$d/ARCHOERA-NATIVE-MANIFEST.txt" ]; then
-              bash app/tool/sign_native_manifest.sh "$d"
-              zabs="$(readlink -f "$z")"
-              rm -f "$zabs"
-              (cd "$tmp" && zip -q -r "$zabs" .)
-              echo "→ 重签 $z"
-            else
-              echo "跳过（zip 内无清单）：$z"
-            fi
-            rm -rf "$tmp"
-          done
-          echo "── 原生清单签名完成 ──"
 
       - name: Publish / update nightly prerelease
         shell: bash
