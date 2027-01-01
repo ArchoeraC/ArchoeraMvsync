@@ -31,7 +31,12 @@ const Stream = struct {
     /// **不拥有生命周期**——所有权在会话 cb_owner，[zk_engine_close] 经
     /// `Session.destroy` 调用 `urlStreamDestroy` 关闭。
     http: ?*net.HttpStream = null,
+    /// M4：独立有界暂存（不借用调用方栈缓冲）。Worker 写入这里，调用线程在
+    /// 有效结果交付时转换拷出；流关闭时释放。首读时按需分配。
+    read_stage: []u8 = &.{},
 };
+
+const read_stage_bytes: usize = 65536;
 
 /// 打开流式会话（在池 worker 上 probe+open 一次）。失败返回 NULL 并写 errbuf。
 /// F9：先经 `host.streamOpen()` 做 §6.3 max_streams 硬计数——已达上限直接返回 NULL
@@ -46,13 +51,39 @@ pub export fn zk_engine_open(
     errbuf: [*]u8,
     errbuf_size: usize,
 ) ?*Stream {
+    return zkEngineOpenPrime(h, path, info, errbuf, errbuf_size, false, 0);
+}
+
+/// 方案 A：本地路径起播 open+prime（同一 Worker 任务体内完成 open 与首读）。
+/// `prime_frames` = 首读请求帧数（0 等价 [zk_engine_open]）。
+pub export fn zk_engine_open_prime(
+    h: ?*khost.Host,
+    path: [*:0]const u8,
+    info: ?*engine.ZkInfo,
+    errbuf: [*]u8,
+    errbuf_size: usize,
+    prime_frames: usize,
+) ?*Stream {
+    return zkEngineOpenPrime(h, path, info, errbuf, errbuf_size, false, prime_frames);
+}
+
+fn zkEngineOpenPrime(
+    h: ?*khost.Host,
+    path: [*:0]const u8,
+    info: ?*engine.ZkInfo,
+    errbuf: [*]u8,
+    errbuf_size: usize,
+    pinned: bool,
+    prime_frames: usize,
+) ?*Stream {
     const host = h orelse return null;
     if (!host.streamOpen()) return null; // max_streams 满 → InstanceLimit（errbuf 语义不变）
     const sess = session.Session.create(std.heap.c_allocator, std.mem.span(path)) catch {
         host.streamClose();
         return null;
     };
-    return streamAdopt(host, sess, info, errbuf, errbuf_size, false, null);
+    sess.prime_request_frames = prime_frames;
+    return streamAdopt(host, sess, info, errbuf, errbuf_size, pinned, null);
 }
 
 /// AS2：打开**专属 worker（pinned 1:1）**流式会话（契约同 [zk_engine_open]）。
@@ -65,13 +96,19 @@ pub export fn zk_engine_open_pinned(
     errbuf: [*]u8,
     errbuf_size: usize,
 ) ?*Stream {
-    const host = h orelse return null;
-    if (!host.streamOpen()) return null;
-    const sess = session.Session.create(std.heap.c_allocator, std.mem.span(path)) catch {
-        host.streamClose();
-        return null;
-    };
-    return streamAdopt(host, sess, info, errbuf, errbuf_size, true, null);
+    return zkEngineOpenPrime(h, path, info, errbuf, errbuf_size, true, 0);
+}
+
+/// AS2 + 方案 A：pinned 起播 open+prime（无空闲 worker 自动回退全局队列）。
+pub export fn zk_engine_open_pinned_prime(
+    h: ?*khost.Host,
+    path: [*:0]const u8,
+    info: ?*engine.ZkInfo,
+    errbuf: [*]u8,
+    errbuf_size: usize,
+    prime_frames: usize,
+) ?*Stream {
+    return zkEngineOpenPrime(h, path, info, errbuf, errbuf_size, true, prime_frames);
 }
 
 /// 打开**内存源**流式会话（契约同 [zk_engine_open]）；`data` 所有权归调用方，
@@ -84,12 +121,38 @@ pub export fn zk_engine_open_mem(
     errbuf: [*]u8,
     errbuf_size: usize,
 ) ?*Stream {
+    return zkEngineOpenMemPrime(h, data, len, info, errbuf, errbuf_size, 0);
+}
+
+/// 方案 A：驻留内存源起播 open+prime（`prime_frames` = 首读请求帧数；0 等价 [_mem]）。
+pub export fn zk_engine_open_mem_prime(
+    h: ?*khost.Host,
+    data: [*]const u8,
+    len: usize,
+    info: ?*engine.ZkInfo,
+    errbuf: [*]u8,
+    errbuf_size: usize,
+    prime_frames: usize,
+) ?*Stream {
+    return zkEngineOpenMemPrime(h, data, len, info, errbuf, errbuf_size, prime_frames);
+}
+
+fn zkEngineOpenMemPrime(
+    h: ?*khost.Host,
+    data: [*]const u8,
+    len: usize,
+    info: ?*engine.ZkInfo,
+    errbuf: [*]u8,
+    errbuf_size: usize,
+    prime_frames: usize,
+) ?*Stream {
     const host = h orelse return null;
     if (!host.streamOpen()) return null;
     const sess = session.Session.createMem(std.heap.c_allocator, data[0..len]) catch {
         host.streamClose();
         return null;
     };
+    sess.prime_request_frames = prime_frames;
     return streamAdopt(host, sess, info, errbuf, errbuf_size, false, null);
 }
 
@@ -225,21 +288,21 @@ fn streamAdopt(
     };
     st.* = .{ .host = host, .s = sess, .http = http };
     var started = false;
-    if (pinned) started = sess.startPinned(host.rt);
-    if (!started) started = sess.start(host.rt);
+    if (pinned) started = sess.startPinnedPrime(host.rt, sess.prime_request_frames);
+    if (!started) started = sess.startPrime(host.rt, sess.prime_request_frames);
     if (!started) {
         sess.destroy();
         std.heap.c_allocator.destroy(st);
         host.streamClose();
         return null;
     }
-    task.wait(&sess.step);
+    task.wait(sess.step);
     if (sess.state != session.SessState.playing) {
         sess.releasePin(host.rt); // AS2：pinned 启动失败时归还专属 worker
         if (info) |zi| {
             zi.* = std.mem.zeroes(engine.ZkInfo);
         }
-        fillErrStatus(errbuf, errbuf_size, @intFromEnum(err.statusOf(sess.step.err orelse error.DecodeFailed)));
+        fillErrStatus(errbuf, errbuf_size, @backingInt(err.statusOf(sess.step.err orelse error.DecodeFailed)));
         sess.destroy();
         std.heap.c_allocator.destroy(st);
         host.streamClose();
@@ -257,27 +320,73 @@ pub export fn zk_engine_read(
     max_frames: usize,
     out_channels: *c_int,
 ) isize {
-    const st = h orelse return -@as(isize, @intFromEnum(err.Status.io_error));
-    if (st.host.isStopping()) return -@as(isize, @intFromEnum(err.Status.io_error));
+    const st = h orelse return -@as(isize, @backingInt(err.Status.io_error));
+    if (st.host.isStopping()) return -@as(isize, @backingInt(err.Status.io_error));
     const sess = st.s;
+    if (sess.state != session.SessState.playing or sess.dec == null) {
+        return -@as(isize, @backingInt(err.statusOf(sess.step.err orelse error.DecodeFailed)));
+    }
     const ch = sess.info.channels;
     out_channels.* = @intCast(ch);
     const bytes_per = @as(usize, sess.info.bits_per_sample) / 8;
-    if (ch == 0 or bytes_per == 0) return -@as(isize, @intFromEnum(err.Status.corrupt));
+    if (ch == 0 or bytes_per == 0) return -@as(isize, @backingInt(err.Status.corrupt));
     const frame_bytes: usize = @as(usize, ch) * bytes_per;
 
-    var raw: [65536]u8 = undefined;
+    if (st.read_stage.len == 0) {
+        st.read_stage = std.heap.c_allocator.alloc(u8, read_stage_bytes) catch {
+            return -@as(isize, @backingInt(err.Status.out_of_memory));
+        };
+    }
+    const raw = st.read_stage;
+    // 独立有界暂存：Worker 写入 read_stage；即使任务被撤销/迟到，也不写调用方栈。
     var produced: usize = 0;
+
+    // 方案 A：先消费起播 Prime（已由 open 任务在 Worker 内读好的原始样本）。
+    // 取消/失败会话不走 Prime，保持原派发语义（步首 fail-fast → Aborted）。
+    // 契约顺序：同一回调内若 Prime 有剩余就保留游标；不足时按原契约补读；
+    // 部分成功后的错误按原接口顺序传播（已产出帧 > 0 时优先返回帧数，
+    // 终态在后续调用传播——与原实现 n>0 即 break 的顺序一致）。
+    var prime_terminal: ?session.PrimeStep = null;
+    if (!sess.isCancelled()) {
+        while (produced < max_frames and sess.hasPrime()) {
+            const room_frames = @min(max_frames - produced, @as(usize, 1 << 20));
+            const step = sess.consumePrime(
+                out[produced * @as(usize, ch) .. (produced + room_frames) * @as(usize, ch)],
+                room_frames,
+            );
+            if (step.produced > 0) {
+                produced += step.produced;
+                continue;
+            }
+            if (step.err != null or step.eof or step.exhausted) {
+                prime_terminal = step;
+                break;
+            }
+            break;
+        }
+    } else {
+        sess.dropPrime();
+    }
+    if (produced >= max_frames) return @intCast(produced);
+    if (prime_terminal) |term| {
+        if (term.err) |e| {
+            sess.state = session.SessState.failed;
+            return -@as(isize, @backingInt(err.statusOf(e)));
+        }
+        if (term.eof) return @intCast(produced);
+        // exhausted：继续按原契约派发普通 read 补读
+    }
+
     while (produced < max_frames) {
         const room = raw.len / frame_bytes;
         const chunk = @min(@min(room, max_frames - produced), @as(usize, 4096));
         if (chunk == 0) break;
         if (!sess.read(st.host.rt, raw[0 .. chunk * frame_bytes], chunk)) {
-            return -@as(isize, @intFromEnum(err.Status.io_error));
+            return -@as(isize, @backingInt(err.Status.io_error));
         }
-        task.wait(&sess.step);
+        task.wait(sess.step);
         if (sess.state != session.SessState.playing) {
-            const code = @intFromEnum(err.statusOf(sess.step.err orelse error.DecodeFailed));
+            const code = @backingInt(err.statusOf(sess.step.err orelse error.DecodeFailed));
             return -@as(isize, code);
         }
         const n = sess.got_frames;
@@ -298,13 +407,16 @@ pub export fn zk_engine_read(
 
 /// 跳到毫秒位置；0 = 成功，非 0 = ZkStatus。
 pub export fn zk_engine_seek_ms(st: ?*Stream, ms: i64) c_int {
-    const s = (st orelse return @intFromEnum(err.Status.io_error));
-    if (s.host.isStopping()) return @intFromEnum(err.Status.io_error);
+    const s = (st orelse return @backingInt(err.Status.io_error));
+    if (s.host.isStopping()) return @backingInt(err.Status.io_error);
     const sess = s.s;
-    if (!sess.seekMs(s.host.rt, ms)) return @intFromEnum(err.Status.io_error);
-    task.wait(&sess.step);
+    if (sess.state != session.SessState.playing or sess.dec == null) {
+        return @backingInt(err.statusOf(sess.step.err orelse error.DecodeFailed));
+    }
+    if (!sess.seekMs(s.host.rt, ms)) return @backingInt(err.Status.io_error);
+    task.wait(sess.step);
     if (sess.state != session.SessState.playing) {
-        return @intFromEnum(err.statusOf(sess.step.err orelse error.DecodeFailed));
+        return @backingInt(err.statusOf(sess.step.err orelse error.DecodeFailed));
     }
     return 0;
 }
@@ -312,6 +424,11 @@ pub export fn zk_engine_seek_ms(st: ?*Stream, ms: i64) c_int {
 /// 当前播放位置（毫秒）。
 pub export fn zk_engine_position_ms(st: ?*Stream) i64 {
     const s = st orelse return 0;
+    if (s.s.hasPrime() and s.s.info.sample_rate > 0) {
+        // Prime 未消费完：对外位置 = 下一个待输出样本（decoder 已读 Prime 帧）
+        const ps = primeAdjustedSamples(s.s);
+        if (ps >= 0) return @intCast(@divTrunc(ps * 1000, @as(i64, s.s.info.sample_rate)));
+    }
     if (s.s.dec) |*d| return d.positionMs();
     return 0;
 }
@@ -319,8 +436,25 @@ pub export fn zk_engine_position_ms(st: ?*Stream) i64 {
 /// 当前解码位置（样本，自文件开头计）；-1 = 未提供（调用方不应裁剪）。
 pub export fn zk_engine_position_samples(st: ?*Stream) i64 {
     const s = st orelse return -1;
+    if (s.s.hasPrime()) return primeAdjustedSamples(s.s);
     if (s.s.dec) |*d| return d.positionSamples();
     return -1;
+}
+
+/// 含 Prime 时的样本位置：decoder 已推进到 Prime 尾，对外应回报下一个待输出
+/// 样本 = decoder位置 - 尚未消费的 Prime 帧数。
+fn primeAdjustedSamples(sess: *session.Session) i64 {
+    const d = &(sess.dec orelse return -1);
+    const pos = d.positionSamples();
+    if (pos < 0) return -1;
+    const remaining: i64 = @intCast(sess.prime.frames -| sess.prime.cursor);
+    return @max(@as(i64, 0), pos - remaining);
+}
+
+/// 本流式会话已提交到池的步骤任务数（open/read/seek/close；open+prime 合并 = 1）。
+pub export fn zk_engine_stream_tasks(st: ?*Stream) c_ulonglong {
+    const s = st orelse return 0;
+    return @intCast(s.s.taskCount());
 }
 
 /// AS2：该流式会话是否命中专属 worker（pinned 1:1）；1 = 是，0 = 否/NULL。
@@ -336,21 +470,41 @@ pub export fn zk_engine_close(st: ?*Stream) void {
     const s = st orelse return;
     if (s.host.isStopping()) {
         // 停机后 rt 已不可提交任务：直接释放解码器与会话壳（不再走池任务）
+        s.s.dropPrime();
         s.s.releasePin(s.host.rt); // AS2：归还专属 worker（幂等）
         if (s.s.dec) |*d| d.deinit();
         s.s.dec = null;
         s.s.state = .closed;
     } else if (s.s.state == session.SessState.playing or s.s.state == session.SessState.new) {
-        _ = s.s.close(s.host.rt);
-        task.wait(&s.s.step);
+        if (!s.s.close(s.host.rt)) {
+            // 提交失败（队列满/竞态停机）：会话无在途步骤，就地把资源收尾，
+            // 不等待一个永远不会 set 的完工事件。
+            s.s.dropPrime();
+            s.s.releasePin(s.host.rt);
+            if (s.s.dec) |*d| d.deinit();
+            s.s.dec = null;
+            s.s.state = .closed;
+        } else {
+            task.wait(s.s.step);
+            if (s.s.state != .closed) {
+                // 关闭步骤已接收但未运行（无执行者/取消/停机）：就地收尾。
+                s.s.dropPrime();
+                s.s.releasePin(s.host.rt);
+                if (s.s.dec) |*d| d.deinit();
+                s.s.dec = null;
+                s.s.state = .closed;
+            }
+        }
     } else if (s.s.state == session.SessState.failed or s.s.state == session.SessState.fatal) {
         // 失败/致命会话（如原生 URL 流被 abort）：state 已非 playing，不再派发
         // close 步骤，就地释放解码器与会话壳（否则 deinit 断言 state==closed 会崩）。
+        s.s.dropPrime();
         s.s.releasePin(s.host.rt); // AS2：归还专属 worker（幂等）
         if (s.s.dec) |*d| d.deinit();
         s.s.dec = null;
         s.s.state = .closed;
     }
+    if (s.read_stage.len > 0) std.heap.c_allocator.free(s.read_stage);
     s.s.deinit(); // Session.deinit 自释放会话壳
     s.host.streamClose(); // 最后一个流关闭时若停机待收尾 → 释放 host/rt
     std.heap.c_allocator.destroy(s);

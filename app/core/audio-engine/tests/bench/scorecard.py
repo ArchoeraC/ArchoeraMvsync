@@ -22,9 +22,12 @@
     skip_encoder（不编码 Opus），输出 float32 WAV、跟随源采样率/声道 → 本质是
     「解码→(恒等)重采样→float 落盘」，去掉 Opus 编码对解码耗时测量的主导污染；
   * 独立工具 / FFmpeg CLI 直接解码到 s16 raw / wav；
-  * wall=time.monotonic；user+sys=getrusage(RUSAGE_CHILDREN) 差值；
+  * wall=time.monotonic（阻塞 waitpid 计时，不做 50ms 轮询量化）；
+    user+sys=getrusage(RUSAGE_CHILDREN) 差值；
     峰值 RSS=/proc/<pid>/status VmRSS 轮询（thread，约 2ms）；
   * ×RT（文中列）= 墙钟 / 源时长（越小越快）；实时倍数 R = 1/×RT。
+  * 公平口径开关：`--ffmpeg-f32 --ffmpeg-threads 1` 让 ffmpeg 速度行解码→pcm_f32le/f32le
+    （与 era/stable 的 f32 输出同口径）且单流单线程；CSV 记录 ff_f32 / ff_threads 列。
 
 正确性口径
 ----------
@@ -102,9 +105,16 @@ def main():
     ap.add_argument("--timeout-s", type=float, default=180.0)
     ap.add_argument("--no-gen", action="store_true", help="不自动生成缺失语料")
     ap.add_argument("--build-tag", default="")
+    ap.add_argument("--ffmpeg-f32", action="store_true",
+                    help="公平口径：ffmpeg 速度行解码输出 pcm_f32le/f32le（与 era/stable 的 "
+                         "f32 输出对齐；lossless 逐位直接用它判等）")
+    ap.add_argument("--ffmpeg-threads", default="",
+                    help="公平口径：ffmpeg 命令加 -threads N（置于 -i 前限制解码线程数，如 1）")
     a = ap.parse_args()
 
     scorecard_measure.PIN = a.pin
+    scorecard_measure.FFMPEG_F32 = a.ffmpeg_f32
+    scorecard_measure.FFMPEG_THREADS = a.ffmpeg_threads
     engine = os.path.abspath(a.engine)
     if not os.path.isfile(engine):
         print(f"错误：引擎不存在 {engine}", file=sys.stderr)
@@ -136,7 +146,8 @@ def main():
               "dur_s", "engine", "takeover", "rc", "wall_s", "user_s", "rss_kb",
               "frames", "ref_frames", "len_abs", "xrt", "speed", "corr",
               "rms16", "max16", "bit_exact", "mem_floor_kb", "memory",
-              "correctness", "coverage", "total", "grade", "note"]
+              "correctness", "coverage", "total", "grade", "note",
+              "ff_f32", "ff_threads"]
     os.makedirs(a.workdir, exist_ok=True)
     t_run = time.monotonic()
     run_dir = tempfile.mkdtemp(prefix="sc_run_", dir=a.workdir)
@@ -160,10 +171,13 @@ def main():
             extra_f32 = None
             if res["rc"] == 0 and fmt["cls"] == "lossless" and eng in ("ffmpeg", "era", "stable"):
                 if eng == "ffmpeg":
-                    argv2, k2, o2 = build_cmd("ffmpeg-f32", path, outp + ".f32", engine)
-                    r2 = (measure_reps(argv2, a.reps, a.timeout_s, err_path=o2 + ".stderr")
-                          if a.reps > 1 else measure_adaptive(argv2, a.timeout_s, err_path=o2 + ".stderr"))
-                    extra_f32 = (r2, o2)
+                    if scorecard_measure.FFMPEG_F32:
+                        extra_f32 = (res, outfile)  # 速度行本身即 f32le raw
+                    else:
+                        argv2, k2, o2 = build_cmd("ffmpeg-f32", path, outp + ".f32", engine)
+                        r2 = (measure_reps(argv2, a.reps, a.timeout_s, err_path=o2 + ".stderr")
+                              if a.reps > 1 else measure_adaptive(argv2, a.timeout_s, err_path=o2 + ".stderr"))
+                        extra_f32 = (r2, o2)
                 else:
                     extra_f32 = (res, outfile)  # f32wav 本身即 f32
             # 解析 takeover
@@ -204,6 +218,9 @@ def main():
 
     md_lines = header_lines(tag, engine, a.corpus, tool_ver)
     csv_rows = build_measurement_rows(date, tag, FORMATS, a.corpus, measured, floor_kb)
+    for row in csv_rows:
+        row["ff_f32"] = "1" if scorecard_measure.FFMPEG_F32 else "0"
+        row["ff_threads"] = scorecard_measure.FFMPEG_THREADS or ""
     apply_lossless_bit_exact(csv_rows, FORMATS, measured, a.corpus, run_dir)
     apply_lossy_corr(csv_rows, FORMATS, measured)
     finalize_scores(csv_rows)

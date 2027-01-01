@@ -11,7 +11,6 @@ library;
 import '../../l10n/l10n.dart' show currentL10n;
 import '../netease/track.dart';
 import '../subsonic/subsonic_client.dart';
-import '../subsonic/subsonic_local.dart';
 import 'jellyfin_client.dart';
 import 'songloft/songloft_client.dart';
 import 'streaming_models.dart';
@@ -105,16 +104,6 @@ class StreamingClient {
 
   /// Ping 服务器拿版本号。
   Future<StreamingPingResult> ping() {
-    // 本机内置服务端（isArchoeraServer）协商不可用：先给明确提示，
-    // 避免连接落到默认端口报笼统的网络错误。
-    if (config.isArchoeraServer && SubsonicLocalServer.port == null) {
-      return Future.value(
-        StreamingPingResult(
-          ok: false,
-          error: currentL10n().streamingErrLocalServerMissing,
-        ),
-      );
-    }
     final sub = _sub;
     if (sub != null) return sub.ping();
     final jelly = _jelly;

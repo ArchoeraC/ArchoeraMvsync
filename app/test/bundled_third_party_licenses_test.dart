@@ -49,12 +49,9 @@ void main() {
     );
     expect(names, contains('SQLite3'));
     expect(names, contains('nlohmann_json'));
-    // subsonic / transcoder
-    expect(names, contains('symphonia'));
-    expect(names, contains('mp3lame-encoder / mp3lame-sys'));
-    // shell / subsonic（Go）分组条目
+    // shell（Rust）/ songloft（Go 运行时）分组条目
     expect(names.any((n) => n.startsWith('shell —')), isTrue);
-    expect(names.any((n) => n.startsWith('subsonic（Go）')), isTrue);
+    expect(names.any((n) => n.startsWith('songloft —')), isTrue);
     expect(names, contains('memchr'));
     expect(names, contains('ncm-api-rs'));
   });

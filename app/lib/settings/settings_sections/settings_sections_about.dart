@@ -127,12 +127,6 @@ class _AboutSectionState extends ConsumerState<AboutSection> {
           subtitle: l10n.settingsAudioEngineDesc,
           trailing: const SizedBox.shrink(),
         ),
-        SettingTile(
-          icon: EtaIcons.serverOutline,
-          title: l10n.settingsSubsonicServer,
-          subtitle: l10n.settingsSubsonicDesc,
-          trailing: const SizedBox.shrink(),
-        ),
       ],
     );
   }

@@ -90,12 +90,11 @@ app/core/scanner/scanner-ffi/obj/
 # ============================================================================
 app/core/downloader/target/
 app/core/shell/target/
-app/core/subsonic/transcoder/target/
 app/core/vault-rs/target/
+app/core/audio-engine/tempo-rs/target/
 app/core/vault-rs/build/
 # scraper 加密后端（Rust staticlib，链入 archoera_scraper）
 app/core/scraper-crypto/target/
-app/core/audio-engine/tempo-rs/target/
 
 # ============================================================================
 # 7. Zig（音频内核）
@@ -132,11 +131,11 @@ app/native/platform/build/
 app/native/log/build/
 app/native/log/*.obj
 
-# subsonic（Go c-shared；build/ 由 build.sh 产出）
-app/core/subsonic/build/
+# songloft（Go c-shared；build/ 由 build.sh 产出）
+app/core/songloft/build/
 # build_windows.bat 生成的 Go Windows 版本资源（仅 windows/amd64 生效）
-app/core/subsonic/version_windows_amd64.rc
-app/core/subsonic/version_windows_amd64.syso
+app/core/songloft/version_windows_amd64.rc
+app/core/songloft/version_windows_amd64.syso
 
 # ============================================================================
 # 9. 打包 / 发布产物

@@ -10,7 +10,6 @@
 /// 覆盖清单（本项目实际含凭据的本地文件）：
 /// - 流媒体服务器凭据 [streamingServersPath]
 /// - 第三方账号会话 [sessionStorePath]
-/// - 本地用户库 [userDbPath]
 ///
 /// 所有销毁均要求输入确认词（settingsSecurityConfirmWord）二次确认；
 /// 曲库 library.db / 历史 history.db / 下载文件不在销毁范围。
@@ -73,7 +72,6 @@ class _SecuritySectionState extends ConsumerState<SecuritySection> {
   int _sessionBytes = 0;
   bool _neteaseOnline = false;
   bool _kugouOnline = false;
-  int _userDbBytes = 0;
 
   String? _vaultMode;
   String? _vaultBackend;
@@ -85,7 +83,6 @@ class _SecuritySectionState extends ConsumerState<SecuritySection> {
 
   bool get _hasStreaming => _streamingBytes > 0;
   bool get _hasSession => _sessionBytes > 0 || _neteaseOnline || _kugouOnline;
-  bool get _hasUserDb => _userDbBytes > 0;
 
   bool get _needsRecovery {
     final s = getRuntime().sessionStore;
@@ -161,7 +158,6 @@ class _SecuritySectionState extends ConsumerState<SecuritySection> {
   void _refresh() {
     final streaming = File(streamingServersPath());
     final vault = File(vaultFilePath());
-    final userDb = File(userDbPath());
     setState(() {
       _streamingBytes = streaming.existsSync() ? streaming.lengthSync() : 0;
       _streamingCount = _streamingBytes > 0
@@ -170,7 +166,6 @@ class _SecuritySectionState extends ConsumerState<SecuritySection> {
       _sessionBytes = vault.existsSync() ? vault.lengthSync() : 0;
       _neteaseOnline = ref.read(neteaseAuthProvider) != null;
       _kugouOnline = ref.read(kugouApiProvider).isLoggedIn;
-      _userDbBytes = userDb.existsSync() ? userDb.lengthSync() : 0;
     });
     _refreshVault();
   }

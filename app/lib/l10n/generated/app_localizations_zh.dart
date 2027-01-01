@@ -3009,7 +3009,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get settingsSecurityNote =>
-      '不可逆删除本机全部账号凭据与登录会话（流媒体服务器密码、NT/KG登录态、本地 Subsonic 账号），并主动失效平台 token；不影响曲库、历史与下载文件。';
+      '不可逆删除本机全部账号凭据与登录会话（流媒体服务器密码、NT/KG登录态），并主动失效平台 token；不影响曲库、历史与下载文件。';
 
   @override
   String get settingsSecurityStreaming => '流媒体服务器凭据';
@@ -3027,12 +3027,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get settingsSecuritySessionDesc => 'NT / KG 登录状态';
-
-  @override
-  String get settingsSecurityUserDb => '本地用户库';
-
-  @override
-  String get settingsSecurityUserDbDesc => 'Subsonic 账号与收藏数据';
 
   @override
   String get settingsSecurityIntegrityHashOnly => '原生库完整性校验：仅摘要（清单未附带签名）';
@@ -3448,12 +3442,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get settingsAudioEngineDesc => '内置 C 引擎（miniaudio）· 原生 FFI';
-
-  @override
-  String get settingsSubsonicServer => 'Subsonic 服务端';
-
-  @override
-  String get settingsSubsonicDesc => 'Go FFI · 曲库自托管';
 
   @override
   String get settingsAboutDesc => '自研音乐播放器：本地曲库、直连音源、自托管 Subsonic、原生音频引擎。';
@@ -4006,9 +3994,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsSearchStorageSubtitle => '媒体库 · 用户数据库路径';
 
   @override
-  String get settingsSearchAboutSubtitle => '音频引擎 · Subsonic 服务端';
-
-  @override
   String get repeatModeList => '列表循环';
 
   @override
@@ -4172,7 +4157,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get streamingHintDetail =>
-      '添加流媒体服务器，浏览并播放服务器上的音乐（支持 Subsonic 家族 / Jellyfin / Emby，含本机内置 Subsonic 服务端）。';
+      '添加流媒体服务器，浏览并播放服务器上的音乐（支持 Subsonic 家族 / Jellyfin / Emby / Songloft）。';
 
   @override
   String get streamingServerAdd => '添加服务器';
@@ -4268,12 +4253,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String streamingServerPortNote({required Object port, required Object type}) {
     return '默认端口：$port（$type）；留空则使用协议默认端口。';
   }
-
-  @override
-  String get streamingServerLocalTitle => '本机内置服务端';
-
-  @override
-  String get streamingServerLocalDesc => '使用内置 Subsonic 服务端（本机媒体库）';
 
   @override
   String get streamingServerUsername => '用户名';
@@ -6978,10 +6957,6 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get streamingErrLocalServerMissing =>
-      '未检测到本机 ArchoeraMvsync 服务端：请先启动本机内置服务端，或关闭「连接 ArchoeraMvsync 服务端」开关，手动填写主机和端口';
-
-  @override
   String streamingErrNoTokenAuth({required String type}) {
     return '$type 不需要 accessToken 鉴权';
   }
@@ -7529,9 +7504,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String libraryErrScanFailed({required int code}) {
     return '扫描失败（exit=$code）';
   }
-
-  @override
-  String get streamingLocalServerDefaultName => '本机 ArchoeraMvsync';
 }
 
 /// The translations for Chinese, as used in China (`zh_CN`).
@@ -10538,7 +10510,7 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
 
   @override
   String get settingsSecurityNote =>
-      '不可逆删除本机全部账号凭据与登录会话（流媒体服务器密码、NT/KG登录态、本地 Subsonic 账号），并主动失效平台 token；不影响曲库、历史与下载文件。';
+      '不可逆删除本机全部账号凭据与登录会话（流媒体服务器密码、NT/KG登录态），并主动失效平台 token；不影响曲库、历史与下载文件。';
 
   @override
   String get settingsSecurityStreaming => '流媒体服务器凭据';
@@ -10556,12 +10528,6 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
 
   @override
   String get settingsSecuritySessionDesc => 'NT / KG 登录状态';
-
-  @override
-  String get settingsSecurityUserDb => '本地用户库';
-
-  @override
-  String get settingsSecurityUserDbDesc => 'Subsonic 账号与收藏数据';
 
   @override
   String get settingsSecurityIntegrityHashOnly => '原生库完整性校验：仅摘要（清单未附带签名）';
@@ -10977,12 +10943,6 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
 
   @override
   String get settingsAudioEngineDesc => '内置 C 引擎（miniaudio）· 原生 FFI';
-
-  @override
-  String get settingsSubsonicServer => 'Subsonic 服务端';
-
-  @override
-  String get settingsSubsonicDesc => 'Go FFI · 曲库自托管';
 
   @override
   String get settingsAboutDesc => '自研音乐播放器：本地曲库、直连音源、自托管 Subsonic、原生音频引擎。';
@@ -11535,9 +11495,6 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String get settingsSearchStorageSubtitle => '媒体库 · 用户数据库路径';
 
   @override
-  String get settingsSearchAboutSubtitle => '音频引擎 · Subsonic 服务端';
-
-  @override
   String get repeatModeList => '列表循环';
 
   @override
@@ -11701,7 +11658,7 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
 
   @override
   String get streamingHintDetail =>
-      '添加流媒体服务器，浏览并播放服务器上的音乐（支持 Subsonic 家族 / Jellyfin / Emby，含本机内置 Subsonic 服务端）。';
+      '添加流媒体服务器，浏览并播放服务器上的音乐（支持 Subsonic 家族 / Jellyfin / Emby / Songloft）。';
 
   @override
   String get streamingServerAdd => '添加服务器';
@@ -11797,12 +11754,6 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String streamingServerPortNote({required Object port, required Object type}) {
     return '默认端口：$port（$type）；留空则使用协议默认端口。';
   }
-
-  @override
-  String get streamingServerLocalTitle => '本机内置服务端';
-
-  @override
-  String get streamingServerLocalDesc => '使用内置 Subsonic 服务端（本机媒体库）';
 
   @override
   String get streamingServerUsername => '用户名';
@@ -14507,10 +14458,6 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   }
 
   @override
-  String get streamingErrLocalServerMissing =>
-      '未检测到本机 ArchoeraMvsync 服务端：请先启动本机内置服务端，或关闭「连接 ArchoeraMvsync 服务端」开关，手动填写主机和端口';
-
-  @override
   String streamingErrNoTokenAuth({required String type}) {
     return '$type 不需要 accessToken 鉴权';
   }
@@ -15058,9 +15005,6 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String libraryErrScanFailed({required int code}) {
     return '扫描失败（exit=$code）';
   }
-
-  @override
-  String get streamingLocalServerDefaultName => '本机 ArchoeraMvsync';
 }
 
 /// The translations for Chinese, as used in Taiwan (`zh_TW`).
@@ -18067,7 +18011,7 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get settingsSecurityNote =>
-      '不可逆地刪除本機全部帳號憑證與登入會話（串流伺服器密碼、網易雲/KG登入態、本機 Subsonic 帳號），並主動失效平台 token；不影響曲庫、歷史與下載檔案。';
+      '不可逆地刪除本機全部帳號憑證與登入會話（串流伺服器密碼、網易雲/KG登入態），並主動失效平台 token；不影響曲庫、歷史與下載檔案。';
 
   @override
   String get settingsSecurityStreaming => '串流伺服器憑證';
@@ -18085,12 +18029,6 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get settingsSecuritySessionDesc => '網易雲 / KG 登入狀態';
-
-  @override
-  String get settingsSecurityUserDb => '本機使用者庫';
-
-  @override
-  String get settingsSecurityUserDbDesc => 'Subsonic 帳號與收藏資料';
 
   @override
   String get settingsSecurityIntegrityHashOnly => '原生庫完整性校驗：僅摘要（清單未附帶簽章）';
@@ -18499,12 +18437,6 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get settingsAudioEngineDesc => '內建 C 引擎（miniaudio）· 原生 FFI';
-
-  @override
-  String get settingsSubsonicServer => 'Subsonic 伺服端';
-
-  @override
-  String get settingsSubsonicDesc => 'Go FFI · 曲庫自託管';
 
   @override
   String get settingsAboutDesc => '自研音樂播放器：本機曲庫、直連音源、自託管 Subsonic、原生音訊引擎。';
@@ -19057,9 +18989,6 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get settingsSearchStorageSubtitle => '媒體庫 · 使用者資料庫路徑';
 
   @override
-  String get settingsSearchAboutSubtitle => '音訊引擎 · Subsonic 伺服端';
-
-  @override
   String get repeatModeList => '列表循環';
 
   @override
@@ -19223,7 +19152,7 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get streamingHintDetail =>
-      '新增串流媒體伺服器，瀏覽並播放伺服器上的音樂（支援 Subsonic 家族 / Jellyfin / Emby，含本機內建 Subsonic 伺服器）。';
+      '新增串流媒體伺服器，瀏覽並播放伺服器上的音樂（支援 Subsonic 家族 / Jellyfin / Emby / Songloft）。';
 
   @override
   String get streamingServerAdd => '新增伺服器';
@@ -19319,12 +19248,6 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String streamingServerPortNote({required Object port, required Object type}) {
     return '預設連接埠：$port（$type）；留空則使用協定預設連接埠。';
   }
-
-  @override
-  String get streamingServerLocalTitle => '本機內建伺服器';
-
-  @override
-  String get streamingServerLocalDesc => '使用內建 Subsonic 伺服器（本機媒體庫）';
 
   @override
   String get streamingServerUsername => '使用者名稱';
@@ -22030,10 +21953,6 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   }
 
   @override
-  String get streamingErrLocalServerMissing =>
-      '未偵測到本機 ArchoeraMvsync 服務端：請先啟動本機內建服務端，或關閉「連接 ArchoeraMvsync 服務端」開關，手動填寫主機和連接埠';
-
-  @override
   String streamingErrNoTokenAuth({required String type}) {
     return '$type 不需要 accessToken 驗證';
   }
@@ -22581,7 +22500,4 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String libraryErrScanFailed({required int code}) {
     return '掃描失敗（exit=$code）';
   }
-
-  @override
-  String get streamingLocalServerDefaultName => '本機 ArchoeraMvsync';
 }

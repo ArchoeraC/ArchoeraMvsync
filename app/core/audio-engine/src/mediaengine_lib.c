@@ -239,6 +239,7 @@ typedef struct ArchoeraMediaEngine {
     float   spec_max_hz;       /* 实际分析上限（min(16k, 0.95·Nyquist)） */
     EraPcmFileReader *pcm_reader; /* 文件模式 stream.pcm 读取器（频谱线程用） */
     pthread_mutex_t pcm_reader_lock; /* 读取器生命周期/重置 vs 频谱线程读 */
+    pthread_mutex_t p_lock; /* e->p 指针读/换/销毁跨线程保护（destroy 线程 signal、频谱线程 position） */
     float  *spec_ring_l;
     float  *spec_ring_r;
     int     spec_ring_cap;     /* 帧容量（约 0.5s，至少 8192） */
@@ -826,11 +827,14 @@ static int spec_position_cb(void *ctx)
         }
         return (int)llround((double)e->p_start_ms + pos_ms);
     }
+    int pos = -1;
+    pthread_mutex_lock(&e->p_lock);
     if (e->p) {
-        return (int)llround((double)e->p_start_ms
-                            + pipeline_get_position(e->p) * 1000.0);
+        pos = (int)llround((double)e->p_start_ms
+                           + pipeline_get_position(e->p) * 1000.0);
     }
-    return -1;
+    pthread_mutex_unlock(&e->p_lock);
+    return pos;
 }
 
 /* 按播放位置取窗（生产路径）：内存模式走块列表（try_lock）；流式走环形
@@ -1760,9 +1764,11 @@ static void handle_commit_source(ArchoeraMediaEngine *e)
     /* 新源转正：回调切回正常输出（内存/文件/ring），保持流式小块语义。 */
     pipeline_set_pcm_out_cb(e->p_next, on_pcm_out, e);
     pipeline_set_playback_streaming(e->p_next, true);
+    pthread_mutex_lock(&e->p_lock);
     pipeline_signal_shutdown(e->p);
     pipeline_destroy(e->p);
     e->p = e->p_next;
+    pthread_mutex_unlock(&e->p_lock);
     e->p_next = NULL;
     /* 活动源同步为**新档位**（关键修复）：此后 seek 的 mediaengine_stream_rebuild
        必须用新源 URL；否则会重建旧档位源——在线直链（Subsonic 等）常带时效/会话，
@@ -2491,7 +2497,9 @@ static int mediaengine_stream_rebuild(ArchoeraMediaEngine *e, int64_t abs_start_
     if (e->player && e->player_stream_mode) {
         player_stream_seek_reset(e->player); /* 停设备、清缓冲、游标归零 */
     }
+    pthread_mutex_lock(&e->p_lock);
     if (e->p) { pipeline_destroy(e->p); e->p = NULL; }
+    pthread_mutex_unlock(&e->p_lock);
     if (e->wav) { fclose(e->wav); e->wav = NULL; }
     if (e->pcm) { fclose(e->pcm); e->pcm = NULL; }
     if (e->mem_mode) mem_reset(e); /* 内存模式：清块列表 + epoch++（对齐文件截断） */
@@ -2500,7 +2508,9 @@ static int mediaengine_stream_rebuild(ArchoeraMediaEngine *e, int64_t abs_start_
     if (e->pcm_reader) era_pcm_file_reader_reset(e->pcm_reader); /* 文件截断重建 */
     pthread_mutex_unlock(&e->pcm_reader_lock);
 
+    pthread_mutex_lock(&e->p_lock);
     e->p = np;
+    pthread_mutex_unlock(&e->p_lock);
     e->p_start_ms = abs_start_ms; /* 新管线起点绝对 ms（prepare 的绝对 cursor 基准） */
     if (e->mem_mode) {
         pipeline_set_pcm_out_cb(e->p, on_pcm_out, e);
@@ -2872,10 +2882,23 @@ static void *engine_thread(void *arg)
        返回 EINTR，FFmpeg 网络层直接失败）。pthread 线程不接收 Dart VM 信号，安全。
        store 会话（整曲已驻留内存）经 pipeline_create_store → AVIO-mem 解码。 */
     int open_status = 0;
-    e->p = e->store
-        ? pipeline_create_store(e->store, &e->cfg, dummy_output, NULL)
-        : pipeline_create_with_headers_status(e->source, e->headers, &e->cfg,
+    /* 方案 A：会话初始建源是播放入口（内部起播意图，零偏移时合并 open+首读）。
+     * 预取暂存 / seek 重建（非零偏移）仍走原路径；批处理无播放器不走此入口。 */
+    AudioPipeline *created = NULL;
+    if (e->player_file) {
+        created = e->store
+            ? pipeline_create_store_playback(e->store, &e->cfg, dummy_output, NULL)
+            : pipeline_create_playback_status(e->source, e->headers, &e->cfg,
                                               dummy_output, NULL, &open_status);
+    } else {
+        created = e->store
+            ? pipeline_create_store(e->store, &e->cfg, dummy_output, NULL)
+            : pipeline_create_with_headers_status(e->source, e->headers, &e->cfg,
+                                                  dummy_output, NULL, &open_status);
+    }
+    pthread_mutex_lock(&e->p_lock);
+    e->p = created;
+    pthread_mutex_unlock(&e->p_lock);
     if (!e->p) {
         char err[512];
         if (e->store) {
@@ -3092,7 +3115,9 @@ static void *engine_thread(void *arg)
     if (e->wav) { fclose(e->wav); e->wav = NULL; }
     if (e->pcm) { fclose(e->pcm); e->pcm = NULL; }
     mediaengine_discard_next(e); /* 丢弃未提交的暂存源（管线/缓冲） */
+    pthread_mutex_lock(&e->p_lock);
     if (e->p) { pipeline_destroy(e->p); e->p = NULL; }
+    pthread_mutex_unlock(&e->p_lock);
 
 mem_exit:
     /* 汇合点统一收尾。S1 池会话须先关流再停池：内存播放模式路径以 goto 直达此
@@ -3100,11 +3125,16 @@ mem_exit:
      * native_decoder_close（→zk_engine_close）先于 native_decoder_pool_end
      * （→zk_engine_shutdown）。非池会话此处 e->p 已在上方销毁，恒为空操作。 */
     mediaengine_discard_next(e); /* 暂存源（若仍未提交）同样先于 pool_end 关闭 */
-    if (pool_on && e->p) { pipeline_destroy(e->p); e->p = NULL; }
+    /* 内存播放模式 goto 直达此处时 e->p 尚未销毁（非池会话也须收尾，避免泄漏解码器/管线）。 */
+    pthread_mutex_lock(&e->p_lock);
+    if (e->p) { pipeline_destroy(e->p); e->p = NULL; }
+    pthread_mutex_unlock(&e->p_lock);
     char exited[64];
     snprintf(exited, sizeof(exited), "{\"type\":\"exited\",\"code\":%d}", code);
     ev_enqueue(e, exited);
-    if (pool_on) native_decoder_pool_end();
+    /* 正常收尾允许温存（默认 warm=0 时仍立即停池，行为不变）；失败路径仍走
+       native_decoder_pool_end() 不延长驻留。 */
+    if (pool_on) native_decoder_pool_end_ex(1);
 
     QA_STORE_REL(&e->done, 1);
     return NULL;
@@ -3180,6 +3210,7 @@ static ArchoeraMediaEngine *mediaengine_create_impl(const char *source,
     pthread_mutex_init(&e->stage_lock, NULL);
     pthread_mutex_init(&e->spec_ring_lock, NULL);
     pthread_mutex_init(&e->pcm_reader_lock, NULL);
+    pthread_mutex_init(&e->p_lock, NULL);
     pthread_mutex_init(&e->reverb_lock, NULL);
     pthread_cond_init(&e->cmd_cond, NULL);
     pthread_cond_init(&e->ev_cond, NULL);
@@ -3234,6 +3265,7 @@ static ArchoeraMediaEngine *mediaengine_create_impl(const char *source,
         pthread_mutex_destroy(&e->stage_lock);
         pthread_mutex_destroy(&e->spec_ring_lock);
         pthread_mutex_destroy(&e->pcm_reader_lock);
+        pthread_mutex_destroy(&e->p_lock);
         pthread_cond_destroy(&e->cmd_cond);
         pthread_cond_destroy(&e->ev_cond);
         pthread_cond_destroy(&e->ev_drain_cond);
@@ -3433,9 +3465,11 @@ void archoera_mediaengine_destroy(ArchoeraMediaEngine *e)
     /* 1) 置销毁标志并唤醒全部阻塞中的 wait_event（立即返 -1）。
         先于 join：阻塞的接收线程尽快退场，不被慢 join（网络 IO 中断）拖住。 */
     QA_STORE_REL(&e->stop_requested, 1);
+    pthread_mutex_lock(&e->p_lock);
     if (e->p) {
         pipeline_signal_shutdown(e->p); /* 转码中 → 优雅中断退出 */
     }
+    pthread_mutex_unlock(&e->p_lock);
     pthread_mutex_lock(&e->ev_mutex);
     e->destroyed = 1;
     pthread_cond_broadcast(&e->ev_cond);
@@ -3469,7 +3503,13 @@ void archoera_mediaengine_destroy(ArchoeraMediaEngine *e)
             }
         }
     }
+    const int waiters_left = e->waiters;
     pthread_mutex_unlock(&e->ev_mutex);
+    if (waiters_left > 0) {
+        /* 仍有 wait_event 使用者持有 e：不能销毁 mutex/cond 或 free(e)（§R14）。
+         * 安全地留给最后离开的等待者/进程退出，避免悬垂引用。 */
+        return;
+    }
 
     /* 频谱服务先停线程再释放源/缓冲：避免频谱线程读已释放的环/块列表。 */
     if (e->spectrum) {
@@ -3505,6 +3545,7 @@ void archoera_mediaengine_destroy(ArchoeraMediaEngine *e)
     pthread_mutex_destroy(&e->stage_lock);
     pthread_mutex_destroy(&e->spec_ring_lock);
     pthread_mutex_destroy(&e->pcm_reader_lock);
+    pthread_mutex_destroy(&e->p_lock);
     pthread_mutex_destroy(&e->reverb_lock);
     pthread_cond_destroy(&e->cmd_cond);
     pthread_cond_destroy(&e->ev_cond);

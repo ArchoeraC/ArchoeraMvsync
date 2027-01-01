@@ -158,17 +158,19 @@ void lowfreq_process(LowFreq *lf, float *pcm, int samples)
 {
     if (!lf || !pcm || samples <= 0) return;
 
+    /* C 侧镜像门控（与内核 era_lowfreq_process 的首两行判定一致）：默认禁用
+     * 或 HPF/bass 均未启用时直接返回，免去每块内核 FFI 调用。 */
+    if (!lf->enabled) return;
+    bool hpf_active = lf->hpf_enabled;
+    bool bass_active = lf->bass_gain_db != 0.0f;
+    if (!hpf_active && !bass_active) return;
+
 #if defined(HAS_ARCHOERA_KERNEL)
     if (lf->zk) {
         zk_dsp_lowfreq_process(lf->zk, pcm, samples);
         return;
     }
 #endif
-
-    if (!lf->enabled) return;
-    bool hpf_active = lf->hpf_enabled;
-    bool bass_active = lf->bass_gain_db != 0.0f;
-    if (!hpf_active && !bass_active) return;
 
     for (int ch = 0; ch < lf->channels; ch++) {
         EraBiquadState *hf = (lf->hpf_order == 1) ? &lf->hpf1[ch] : &lf->hpf2[ch];

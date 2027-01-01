@@ -6,7 +6,6 @@
 library;
 
 import '../netease/track.dart';
-import '../subsonic/subsonic_local.dart';
 import 'streaming_http.dart';
 import 'streaming_types.dart';
 

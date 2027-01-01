@@ -46,7 +46,6 @@ jobs:
         dir:
           - app/core/vault-rs
           - app/core/shell
-          - app/core/subsonic/transcoder
           - app/core/audio-engine/tempo-rs
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
@@ -59,15 +58,15 @@ jobs:
           ignore: RUSTSEC-2023-0071
 
   govulncheck:
-    name: govulncheck (subsonic)
+    name: govulncheck (songloft)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
       - uses: golang/govulncheck-action@032d45514ae346b1db93c04b0c90b841c370344f # v1
         with:
           go-version-input: '1.26'
-          work-dir: app/core/subsonic
-          cache-dependency-path: app/core/subsonic/go.sum
+          work-dir: app/core/songloft
+          cache-dependency-path: app/core/songloft/go.sum
           repo-checkout: false
 
   dotnet-audit:

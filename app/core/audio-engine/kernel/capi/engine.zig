@@ -61,9 +61,9 @@ pub export fn zk_engine_decode_once(
     out_channels: *c_int,
     info: ?*engine.ZkInfo,
 ) isize {
-    const host = h orelse return -@as(isize, @intFromEnum(err.Status.io_error));
+    const host = h orelse return -@as(isize, @backingInt(err.Status.io_error));
     const holder = std.heap.c_allocator.create(DecOnce) catch
-        return -@as(isize, @intFromEnum(err.Status.out_of_memory));
+        return -@as(isize, @backingInt(err.Status.out_of_memory));
     holder.* = .{
         .path = std.mem.span(path),
         .out = out,
@@ -72,12 +72,17 @@ pub export fn zk_engine_decode_once(
     };
     if (host.submit(&holder.task) == null) {
         std.heap.c_allocator.destroy(holder);
-        return -@as(isize, @intFromEnum(err.Status.io_error));
+        return -@as(isize, @backingInt(err.Status.io_error));
     }
     task.wait(&holder.task);
     const frames = holder.frames;
+    const outcome = holder.task.outcome;
+    const terr = holder.task.err;
     out_channels.* = @intCast(holder.ch);
     std.heap.c_allocator.destroy(holder);
+    if (frames == 0 and (outcome == .failed or outcome == .fatal)) {
+        return -@as(isize, @backingInt(err.statusOf(terr orelse error.DecodeFailed)));
+    }
     return frames;
 }
 
@@ -94,6 +99,21 @@ const CEngineStats = extern struct {
     spawn_failed_count: c_ulonglong,
     stream_count: c_ulonglong,
 };
+
+/// M7 试验 A：池是否处于可安全温存（空闲保留）状态；1=可保留，0=不可/NULL。
+/// 仅复核内核状态（未停机、无待交付任务/隔离/创建中、无流会话），不改动池。
+pub export fn zk_engine_idle_retainable(h: ?*khost.Host) c_int {
+    const host = h orelse return 0;
+    return if (host.idleRetainable()) 1 else 0;
+}
+
+/// M7 试验 A：等待 worker 尾部簿记收敛后判定可温存（无流/无占用槽时在既有
+/// idle_cv 上等待 inflight/delivering 归零；否则立即返回 0）。调用方须保证
+/// 等待期间无新提交（C 侧持池锁）。
+pub export fn zk_engine_wait_idle_retainable(h: ?*khost.Host) c_int {
+    const host = h orelse return 0;
+    return if (host.waitIdleRetainable()) 1 else 0;
+}
 
 /// AS6：聚合内核池计数（runtime.Stats）+ 流式会话数写入 out；h/out 为空时空操作。
 pub export fn zk_engine_stats(h: ?*khost.Host, out: ?*CEngineStats) void {

@@ -135,23 +135,23 @@ target_link_libraries(${BINARY_NAME} PRIVATE "${SHELL_STATIC_LIB}")
 # Rust std 在 Linux 上的系统依赖。
 target_link_libraries(${BINARY_NAME} PRIVATE pthread dl m rt util)
 
-# === ArchoeraMvsync subsonic：内嵌 Go + cargo 构建链（一键构建）===
-# flutter build / flutter run 时自动调用 build.sh（cargo cdylib 转码器 +
-# go build -buildmode=c-shared 服务端库 + 产物拷贝到 subsonic/build/），
-# 与 downloader 一致，无需手动预构建；go/cargo 自身增量，无变更时仅 ~0.1s。
-# 产物路径固定 subsonic/build/（Go c-shared 不分构建模式），供下方 OPTIONAL
-# install 拷贝进 bundle（subsonic_bindings.dart 按 exe 祖先链 dlopen）。
+# === ArchoeraMvsync songloft：内嵌 Go 构建链（一键构建）===
+# flutter build / flutter run 时自动调用 build.sh（go build -buildmode=c-shared
+# 产出 libarchoera_songloft.so 到 songloft/build/），与 downloader 一致，
+# 无需手动预构建；go 自身增量，无变更时仅 ~0.1s。
+# 产物路径固定 songloft/build/（Go c-shared 不分构建模式），供下方 OPTIONAL
+# install 拷贝进 bundle（songloft_bindings.dart 按 exe 祖先链 dlopen）。
 # GO 缺失时跳过自动构建，保持原 OPTIONAL 语义（现成产物仍可打包）。
 find_program(GO go)
 find_program(BASH bash REQUIRED)
-set(SUBSONIC_BUILD_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/../core/subsonic/build.sh")
+set(SONGLOFT_BUILD_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/../core/songloft/build.sh")
 if(GO)
-  add_custom_target(subsonic_go ALL
-    COMMAND ${BASH} "${SUBSONIC_BUILD_SCRIPT}"
-    COMMENT "build archoera-subsonic (cargo transcoder + go c-shared)"
+  add_custom_target(songloft_go ALL
+    COMMAND ${BASH} "${SONGLOFT_BUILD_SCRIPT}"
+    COMMENT "build archoera-songloft (go c-shared)"
     VERBATIM
   )
-  add_dependencies(${BINARY_NAME} subsonic_go)
+  add_dependencies(${BINARY_NAME} songloft_go)
 endif()
 
 # === ArchoeraMvsync audio-engine：内嵌 CMake 构建链（一键构建）===
@@ -253,24 +253,24 @@ if(NOT CMAKE_BUILD_TYPE MATCHES "Debug")
 endif()
 
 # === ArchoeraMvsync 原生产物打包（FFI 直连，降低运行时依赖）===
-# 引擎模块位于 app/core/{audio-engine,scanner,indexer,scraper,subsonic}（app 内部，
+# 引擎模块位于 app/core/{audio-engine,scanner,indexer,scraper,songloft}（app 内部，
 # 路径关系固定，可随 app 独立部署），产物统一安装进 bundle/native/ 平铺（对齐
 # ffi-libs-layout 计划；NativeLibPaths 祖先链优先查 native/，随后回退旧 <module>/build 布局）：
 #   bundle/native/{archoera-audio-engine,libarchoera_mediaengine.so}
 #   bundle/native/{scanner-ffi.so,libe_sqlite3.so}
 #   bundle/native/{indexer-ffi.so}（libe_sqlite3.so 已由 scanner 提供，indexer 仅兜底）
 #   bundle/native/{libarchoera_scraper.so}
-#   bundle/native/{libarchoera_subsonic.so,libarchoera_transcoder.so}
+#   bundle/native/libarchoera_songloft.so
 #   bundle/native/{archoera-vault}
 #   bundle/native/libarchoera_downloader.so
 # 产物由独立构建链产出（audio-engine/scraper: cmake; scanner/indexer: dotnet publish;
-# subsonic: build.sh 即 cargo + go; downloader: cargo; vault(Linux): cargo vault-rs）。
-# OPTIONAL：源产物缺失时跳过（如未构建 subsonic 仍可跑 Flutter 构建）。
+# songloft: build.sh 即 go; downloader: cargo; vault(Linux): cargo vault-rs）。
+# OPTIONAL：源产物缺失时跳过（如未构建 songloft 仍可跑 Flutter 构建）。
 set(ENGINE_SRC_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../core/audio-engine/build")
 set(SCANNER_SRC_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../core/scanner/build")
 set(INDEXER_SRC_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../core/indexer/build")
 set(SCRAPER_SRC_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../core/scraper/build")
-set(SUBSONIC_SRC_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../core/subsonic/build")
+set(SONGLOFT_SRC_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../core/songloft/build")
 
 install(PROGRAMS "${ENGINE_SRC_DIR}/archoera-audio-engine"
   DESTINATION "${CMAKE_INSTALL_PREFIX}/native" COMPONENT Runtime OPTIONAL)
@@ -343,9 +343,7 @@ if(NOT EXISTS "${SCANNER_SRC_DIR}/libe_sqlite3.so")
 endif()
 install(FILES "${SCRAPER_SRC_DIR}/libarchoera_scraper.so"
   DESTINATION "${CMAKE_INSTALL_PREFIX}/native" COMPONENT Runtime OPTIONAL)
-install(FILES "${SUBSONIC_SRC_DIR}/libarchoera_subsonic.so"
-  DESTINATION "${CMAKE_INSTALL_PREFIX}/native" COMPONENT Runtime OPTIONAL)
-install(FILES "${SUBSONIC_SRC_DIR}/libarchoera_transcoder.so"
+install(FILES "${SONGLOFT_SRC_DIR}/libarchoera_songloft.so"
   DESTINATION "${CMAKE_INSTALL_PREFIX}/native" COMPONENT Runtime OPTIONAL)
 
 # vault（凭据保险库）：Linux 用 vault-rs 的 **Rust 静态单文件**（+crt-static，CI 走

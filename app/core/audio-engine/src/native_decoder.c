@@ -18,6 +18,10 @@
  * （decoder.zig 的 read() 对 mp3/wv/ape/m4a 等整读），大文件存在 OOM 风险；
  * 本阶段仅打通功能链路，streaming 分块解码由后续内核侧改造另行跟进。
  */
+#if !defined(_WIN32) && !defined(_POSIX_C_SOURCE)
+#define _POSIX_C_SOURCE 200809L /* clock_gettime（-std=c11 严格模式下的 glibc） */
+#endif
+
 #include "native_decoder.h"
 
 #include <stdio.h>
@@ -27,6 +31,15 @@
 
 #include "compat/qatomic.h"
 #include "era_log.h"
+
+#if defined(_WIN32)
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h> /* QueryPerformanceCounter（单调时钟，无 POSIX 依赖） */
+#else
+#include <time.h>
+#endif
 
 #define LOG_TAG "[audio-engine:native-decoder]"
 
@@ -38,10 +51,40 @@
  * native_decoder_pool_begin/end 托管；g_pool 非 NULL 时 native_decoder_open 改走
  * zk_engine_open 流式 seam（同一 ZkInfo/errbuf 契约），否则沿用 zk_decoder_*。 */
 static ZkEngine *g_pool;
-/* 进程级池可被多个 mediaengine 实例共享（同一 .so 内全局）。用引用计数 + 互斥：
+/* M7 试验 A：已过期但仍有临时借用未归还的旧池（最多一个；借用归还后立即停机）。
+ * 新池可先建立，但旧池不再开放给新业务/临时借用。 */
+static ZkEngine *g_pool_retired;
+/* 进程级池可被多个 mediaengine 实例共享（同一 .so 内全局）。业务引用
+ * （pool_begin/end）与临时借用（pool_acquire/release：open/查询）分开计数：
  * 任一实例 pool_end 不得在其它实例仍持有时 shutdown，否则其流读会因 rt 停机失败
- * （概率性「自研内核解码错误」/崩溃）。仅当计数归零才真正 shutdown。 */
-static int g_pool_refs;
+ * （概率性「自研内核解码错误」/崩溃）。 */
+static int g_biz_refs;
+static int g_temp_refs;
+static int g_retired_temp_refs;
+/* 已打开的池 stream 句柄数，覆盖 open 返回后的 read/seek 生命周期。 */
+static int g_stream_refs;
+/* M7 温存（空闲保留）状态（全部受 g_pool_mu 保护）：
+ *   g_pool_gen        当前池代际（每次新建递增，零保留；无池时对外报 0）
+ *   g_warm_epoch      温存轮次代际（每次武装/撤销/命中递增，零保留）
+ *   g_warm_deadline   本轮 idle deadline（单调时钟纳秒；仅 state==2 有效）
+ *   g_warm_state      0=none 1=active 2=warm 3=expired_pending
+ *   g_warm_ms         运行时温存超时（毫秒；<=0 禁用）；默认 0 = 行为不变
+ *   g_warm_ms_inited  环境变量 ARCHOERA_ERA_WARM_MS 仅首次 begin 读取一次 */
+static uint64_t g_pool_gen;
+static uint64_t g_warm_epoch;
+static uint64_t g_warm_deadline_ns;
+static uint64_t g_warm_started_ns;
+static int g_warm_state;
+static int g_warm_ms;
+static int g_warm_ms_inited;
+/* 观测计数：只在锁内累计次数/时长，不记录路径/音频。 */
+static unsigned long long g_warm_hits;
+static unsigned long long g_warm_misses;
+static unsigned long long g_warm_reaps;
+static unsigned long long g_warm_stale;
+static unsigned long long g_warm_expired;
+static unsigned long long g_warm_retained_ns;
+
 /* 进程池锁惰性初始化：CRITICAL_SECTION(MSVC compat) 不支持静态初始化，
  * POSIX 亦经 pthread_once 统一一次 init（见 segstore.c 同法）。 */
 static pthread_mutex_t g_pool_mu;
@@ -53,17 +96,140 @@ static void pool_lock(void) {
 }
 static void pool_unlock(void) { pthread_mutex_unlock(&g_pool_mu); }
 
-/* 加锁读取 g_pool。返回非 NULL 时调用方「必须已持有一份池引用」
- * （native_decoder_pool_begin 之后、native_decoder_pool_end 之前，引擎线程的
- * open 均落在该区间内）：池仅在引用计数归零时 shutdown 并置 g_pool=NULL，故
- * 只要本调用方持引用，返回的指针在本次解引用期间不会被 shutdown。*/
+/* 单调时钟（纳秒）：C 温存截止判定/观测用；Windows 走 QPC，其余走 monotonic。 */
+static uint64_t pool_now_ns(void)
+{
+#if defined(_WIN32)
+    LARGE_INTEGER freq;
+    LARGE_INTEGER cnt;
+    QueryPerformanceFrequency(&freq);
+    QueryPerformanceCounter(&cnt);
+    uint64_t f = (uint64_t)freq.QuadPart;
+    if (f == 0) return 0;
+    uint64_t t = (uint64_t)cnt.QuadPart;
+    uint64_t sec = t / f;
+    uint64_t rem = t % f;
+    return sec * 1000000000ULL + (rem * 1000000000ULL) / f;
+#else
+    struct timespec ts;
+    if (clock_gettime(CLOCK_MONOTONIC, &ts) != 0) return 0;
+    return (uint64_t)ts.tv_sec * 1000000000ULL + (uint64_t)ts.tv_nsec;
+#endif
+}
+
+/* 温存轮次代际递增（零保留）。调用方持 g_pool_mu。 */
+static void warm_bump_epoch(void)
+{
+    g_warm_epoch++;
+    if (g_warm_epoch == 0) g_warm_epoch = 1;
+}
+
+/* 结束当前温存计时并累计保留时长（调用方持 g_pool_mu；非温存态为空操作）。 */
+static void warm_note_retained(uint64_t now)
+{
+    if (g_warm_state == 2 && g_warm_started_ns != 0 && now >= g_warm_started_ns) {
+        g_warm_retained_ns += (unsigned long long)(now - g_warm_started_ns);
+    }
+    g_warm_started_ns = 0;
+}
+
+/* 新建并安装当前池（调用方持 g_pool_mu；旧池须已摘除/迁移）。 */
+static int pool_create_locked(int min_w, int max_w, int cap)
+{
+    ZkEngine *p = zk_engine_init(min_w, max_w, cap);
+    if (!p) return -1;
+    g_pool = p;
+    g_pool_gen++;
+    if (g_pool_gen == 0) g_pool_gen = 1;
+    g_biz_refs = 1;
+    g_temp_refs = 0;
+    g_warm_state = 1;
+    g_warm_deadline_ns = 0;
+    g_warm_started_ns = 0;
+    warm_bump_epoch();
+    if (g_warm_ms > 0) g_warm_misses++;
+    return 0;
+}
+
+/* 加锁读取 g_pool 并临时增加一份借用（返回非 NULL 时调用方必须 pool_release）。
+ * 在持锁期间完成 +1，使并发的 pool_end 不会在本次 open/查询期间把最后一份引用
+ * 归零并 shutdown；旧实现只读指针存在 TOCTOU。
+ * M7：临时借用不续期；到期/已撤销资格的池不再开放（返回 NULL）。 */
 static ZkEngine *pool_acquire(void)
 {
-    ZkEngine *p;
+    ZkEngine *p = NULL;
+    ZkEngine *old = NULL;
     pool_lock();
-    p = g_pool;
+    if (g_pool && g_warm_state == 2) {
+        uint64_t now = pool_now_ns();
+        if (now >= g_warm_deadline_ns) {
+            /* 截止后不再开放：撤销保留资格；无借用才锁外停机，否则待归还 */
+            g_warm_expired++;
+            warm_note_retained(now);
+            warm_bump_epoch();
+            g_warm_deadline_ns = 0;
+            if (g_temp_refs == 0 && g_stream_refs == 0) {
+                old = g_pool;
+                g_pool = NULL;
+                g_warm_state = 0;
+                g_warm_reaps++;
+            } else {
+                g_warm_state = 3;
+            }
+        }
+    }
+    if (g_pool && (g_warm_state == 1 || g_warm_state == 2)) {
+        g_temp_refs++;
+        p = g_pool;
+    }
     pool_unlock();
+    if (old) zk_engine_shutdown(old);
     return p;
+}
+
+/* 归还 pool_acquire 的临时借用；若恰为最后一份引用，按状态锁外停池（锁不跨等待）。
+ * 温存期内（未到期）归还借用不续期、不重新计时。 */
+static void pool_release(ZkEngine *p)
+{
+    ZkEngine *old = NULL;
+    if (!p) return;
+    pool_lock();
+    if (g_pool == p) {
+        if (g_temp_refs > 0) g_temp_refs--;
+        if (g_biz_refs == 0 && g_temp_refs == 0 && g_stream_refs == 0) {
+            if (g_warm_state == 2) {
+                uint64_t now = pool_now_ns();
+                if (now >= g_warm_deadline_ns) {
+                    g_warm_expired++;
+                    warm_note_retained(now);
+                    warm_bump_epoch();
+                    g_warm_deadline_ns = 0;
+                    g_warm_state = 0;
+                    old = g_pool;
+                    g_pool = NULL;
+                    g_warm_reaps++;
+                }
+            } else if (g_warm_state == 3 || g_warm_state == 0) {
+                if (g_warm_state == 3) {
+                    warm_bump_epoch();
+                    g_warm_reaps++;
+                }
+                g_warm_deadline_ns = 0;
+                g_warm_state = 0;
+                old = g_pool;
+                g_pool = NULL;
+            }
+        }
+    } else if (g_pool_retired == p) {
+        if (g_retired_temp_refs > 0) g_retired_temp_refs--;
+        if (g_retired_temp_refs == 0) {
+            old = g_pool_retired;
+            g_pool_retired = NULL;
+            g_warm_reaps++;
+        }
+    }
+    pool_unlock();
+    if (old) zk_engine_shutdown(old);
 }
 
 static qa_size g_stream_opens; /* 池路径 open 累计（测试访问器，单调递增） */
@@ -103,50 +269,252 @@ struct NativeDecoder {
      * 请求目标之间）。仅当内核提供样本级位置（zk_*_position_samples >= 0）时
      * 非零；read 路径按交错声道丢弃，跨块保持。 */
     int64_t trim_samples;
+    /* 基准/诊断计数：native_decoder_read 调用次数（每次 = 管线一次拉块）。 */
+    long long read_calls;
 };
+
+/* 首次 begin 读取温存环境变量默认值（未设/非法/<=0 = 关闭；只读一次）。
+ * setter 会先置 g_warm_ms_inited，因此 setter 优先且可覆盖 env。调用方持 g_pool_mu。 */
+static void warm_env_init_locked(void)
+{
+    if (g_warm_ms_inited) return;
+    const char *v = getenv("ARCHOERA_ERA_WARM_MS");
+    g_warm_ms = 0;
+    if (v && v[0]) {
+        char *end = NULL;
+        long ms = strtol(v, &end, 10);
+        if (end != v && ms > 0 && ms <= 2147483647L) g_warm_ms = (int)ms;
+    }
+    g_warm_ms_inited = 1;
+}
 
 int native_decoder_pool_begin(int min_w, int max_w, int cap)
 {
+    ZkEngine *old = NULL;
+    int rc = 0;
     pool_lock();
-    if (g_pool) { /* 已存在：共享，仅增引用 */
-        g_pool_refs++;
+    warm_env_init_locked();
+    if (g_pool && g_warm_state == 1) { /* 已存在且活跃：共享，仅增业务引用 */
+        g_biz_refs++;
         pool_unlock();
         return 0;
     }
-    /* N4：进程级流缓冲策略经宿主 env 注入（与既有 ARCHOERA_* 读取同法；失败不影响打开）。
-     * 0/未设 = 默认（预算不限、每路 16 KiB），行为与既往逐字节一致。 */
-    const char *sb = getenv("ARCHOERA_STREAM_BUDGET");
-    if (sb && sb[0]) zk_stream_mem_set_budget(strtoull(sb, NULL, 10));
-    const char *sp = getenv("ARCHOERA_STREAM_PEEK_BYTES");
-    if (sp && sp[0]) zk_stream_peek_set_bytes((unsigned)strtoul(sp, NULL, 10));
-    g_pool = zk_engine_init(min_w, max_w, cap);
-    if (!g_pool) {
+    if (g_pool && g_warm_state == 2) {
+        uint64_t now = pool_now_ns();
+        if (now < g_warm_deadline_ns) {
+            /* 截止前新业务请求：同锁取消本次回收并复用原池（温存命中） */
+            g_warm_hits++;
+            warm_note_retained(now);
+            warm_bump_epoch();
+            g_warm_state = 1;
+            g_warm_deadline_ns = 0;
+            g_biz_refs = 1;
+            pool_unlock();
+            return 0;
+        }
+        /* 已到期：撤销资格、不再开放旧池 */
+        g_warm_expired++;
+        warm_note_retained(now);
+        warm_bump_epoch();
+        g_warm_state = 0;
+        g_warm_deadline_ns = 0;
+        if (g_temp_refs == 0 && g_stream_refs == 0) {
+            old = g_pool;
+            g_pool = NULL;
+            g_warm_reaps++;
+        } else if (!g_pool_retired) {
+            g_pool_retired = g_pool;
+            g_retired_temp_refs = g_temp_refs;
+            g_temp_refs = 0;
+            g_pool = NULL;
+        } else {
+            pool_unlock();
+            return -1; /* 已有更早的待收尾旧池：本次回退非池路径 */
+        }
+    } else if (g_pool && g_warm_state == 3) {
+        /* 已过期待收尾：不重新开放，迁移旧池后新建 */
+        if (g_temp_refs == 0 && g_stream_refs == 0) {
+            old = g_pool;
+            g_pool = NULL;
+            g_warm_state = 0;
+            g_warm_deadline_ns = 0;
+            g_warm_reaps++;
+        } else if (!g_pool_retired) {
+            g_pool_retired = g_pool;
+            g_retired_temp_refs = g_temp_refs;
+            g_temp_refs = 0;
+            g_pool = NULL;
+            g_warm_state = 0;
+            g_warm_deadline_ns = 0;
+        } else {
+            pool_unlock();
+            return -1;
+        }
+    } else if (g_pool && g_warm_state == 0) {
+        g_biz_refs++;
         pool_unlock();
-        return -1;
+        return 0;
     }
-    g_pool_refs = 1;
+    if (!g_pool) {
+        /* N4：进程级流缓冲策略经宿主 env 注入（与既有 ARCHOERA_* 读取同法；失败不影响打开）。
+         * 0/未设 = 默认（预算不限、每路 16 KiB），行为与既往逐字节一致。 */
+        const char *sb = getenv("ARCHOERA_STREAM_BUDGET");
+        if (sb && sb[0]) zk_stream_mem_set_budget(strtoull(sb, NULL, 10));
+        const char *sp = getenv("ARCHOERA_STREAM_PEEK_BYTES");
+        if (sp && sp[0]) zk_stream_peek_set_bytes((unsigned)strtoul(sp, NULL, 10));
+        rc = pool_create_locked(min_w, max_w, cap);
+    }
     pool_unlock();
+    if (old) zk_engine_shutdown(old);
+    return rc;
+}
+
+int native_decoder_pool_end_ex(int allow_warm)
+{
+    ZkEngine *old = NULL;
+    pool_lock();
+    if (!g_pool || g_biz_refs <= 0) {
+        pool_unlock();
+        return 0;
+    }
+    g_biz_refs--;
+    if (g_biz_refs == 0) {
+        if (allow_warm && g_warm_ms > 0 && g_temp_refs == 0 && g_stream_refs == 0 && g_warm_state == 1 &&
+            zk_engine_wait_idle_retainable(g_pool)) {
+            uint64_t now = pool_now_ns();
+            uint64_t delta = (uint64_t)g_warm_ms * 1000000ULL;
+            g_warm_state = 2;
+            warm_bump_epoch();
+            g_warm_started_ns = now;
+            g_warm_deadline_ns = (now > UINT64_MAX - delta) ? UINT64_MAX : now + delta;
+        } else {
+            warm_bump_epoch();
+            g_warm_deadline_ns = 0;
+            if (g_temp_refs == 0 && g_stream_refs == 0) {
+                g_warm_state = 0;
+                old = g_pool;
+                g_pool = NULL;
+            } else {
+                /* 有临时借用：不温存、不续期；标过期待借用归还后立即摘除 */
+                g_warm_state = 3;
+            }
+        }
+    }
+    pool_unlock();
+    if (old) zk_engine_shutdown(old); /* 锁外停池：pool 锁不跨等待/回调/旧代回收 */
     return 0;
 }
 
 void native_decoder_pool_end(void)
 {
-    pool_lock();
-    if (!g_pool || g_pool_refs <= 0) {
-        pool_unlock();
-        return;
-    }
-    g_pool_refs--;
-    if (g_pool_refs == 0) { /* 最后一个持有者：真正停池 */
-        zk_engine_shutdown(g_pool);
-        g_pool = NULL;
-    }
-    pool_unlock();
+    (void)native_decoder_pool_end_ex(0); /* 兼容既有语义：不允许温存 */
 }
 
 int native_decoder_pool_active(void)
 {
-    return pool_acquire() ? 1 : 0;
+    int active;
+    pool_lock();
+    active = (g_pool != NULL);
+    pool_unlock();
+    return active;
+}
+
+int native_decoder_pool_set_warm_ms(int ms)
+{
+    ZkEngine *old = NULL;
+    pool_lock();
+    g_warm_ms_inited = 1; /* setter 优先于 env */
+    g_warm_ms = (ms > 0) ? ms : 0;
+    if (g_pool && g_warm_state == 2 && g_warm_ms == 0) {
+        /* 禁用：当前空闲温存立即撤销；有临时借用则标过期，归还后立即停机 */
+        uint64_t now = pool_now_ns();
+        g_warm_expired++;
+        warm_note_retained(now);
+        warm_bump_epoch();
+        g_warm_deadline_ns = 0;
+        if (g_temp_refs == 0 && g_stream_refs == 0) {
+            g_warm_state = 0;
+            old = g_pool;
+            g_pool = NULL;
+            g_warm_reaps++;
+        } else {
+            g_warm_state = 3;
+        }
+    }
+    pool_unlock();
+    if (old) zk_engine_shutdown(old);
+    return 0;
+}
+
+int native_decoder_pool_warm_info(uint64_t *gen, uint64_t *epoch,
+                                  uint64_t *deadline_ns, uint64_t *now_ns,
+                                  int *state)
+{
+    int armed;
+    pool_lock();
+    uint64_t now = pool_now_ns();
+    uint64_t g = g_pool ? g_pool_gen : 0;
+    uint64_t e = g_pool ? g_warm_epoch : 0;
+    uint64_t d = g_pool ? g_warm_deadline_ns : 0;
+    int st = g_pool ? g_warm_state : 0;
+    armed = (g_pool != NULL && g_warm_state == 2) ? 1 : 0;
+    pool_unlock();
+    if (gen) *gen = g;
+    if (epoch) *epoch = e;
+    if (deadline_ns) *deadline_ns = d;
+    if (now_ns) *now_ns = now;
+    if (state) *state = st;
+    return armed;
+}
+
+int native_decoder_pool_reap_due(uint64_t gen, uint64_t epoch,
+                                 uint64_t deadline_ns, uint64_t now_ns)
+{
+    ZkEngine *old = NULL;
+    int removed = 0;
+    uint64_t now = now_ns ? now_ns : pool_now_ns();
+    pool_lock();
+    if (!g_pool || gen == 0 || gen != g_pool_gen || g_warm_state != 2 ||
+        epoch != g_warm_epoch || deadline_ns != g_warm_deadline_ns) {
+        /* 旧代际/旧轮次/已摘除/已取消的迟到通知：不得清退新池 */
+        if (gen != 0 || epoch != 0 || deadline_ns != 0) g_warm_stale++;
+        pool_unlock();
+        return 0;
+    }
+    if (now < g_warm_deadline_ns) {
+        pool_unlock();
+        return 0; /* 未到期：不做动作 */
+    }
+    g_warm_expired++;
+    warm_note_retained(now);
+    warm_bump_epoch();
+    g_warm_deadline_ns = 0;
+    if (g_temp_refs == 0 && g_stream_refs == 0 && g_biz_refs == 0) {
+        g_warm_state = 0;
+        old = g_pool;
+        g_pool = NULL;
+        g_warm_reaps++;
+        removed = 1;
+    } else {
+        /* 仍有临时借用：只撤销开放资格，借用归还后立即摘除 */
+        g_warm_state = 3;
+    }
+    pool_unlock();
+    if (old) zk_engine_shutdown(old);
+    return removed;
+}
+
+void native_decoder_pool_warm_get_stats(NativeDecoderWarmStats *out)
+{
+    if (!out) return;
+    pool_lock();
+    out->warm_hits = g_warm_hits;
+    out->warm_misses = g_warm_misses;
+    out->reaps = g_warm_reaps;
+    out->stale = g_warm_stale;
+    out->expired = g_warm_expired;
+    out->retained_ns = g_warm_retained_ns;
+    pool_unlock();
 }
 
 long long native_decoder_stream_opens(void)
@@ -159,6 +527,15 @@ long long native_decoder_stream_opens(void)
 static int pool_pinned_enabled(void)
 {
     const char *v = getenv("ARCHOERA_ERA_POOL_PINNED");
+    return v && v[0] == '1' && v[1] == '\0';
+}
+
+/* 方案 A：open+prime 合并派发策略。默认关（首轮实测三种格式冷池 T7 p50
+ * 仅改善 0–5%，未达 10% 门槛，按设计稿保留普通派发）；`ARCHOERA_ERA_PRIME=1`
+ * 显式开启（用于基准对照 / 后续复测；旧 open+read 路径始终保留）。 */
+static int pool_prime_enabled(void)
+{
+    const char *v = getenv("ARCHOERA_ERA_PRIME");
     return v && v[0] == '1' && v[1] == '\0';
 }
 
@@ -227,9 +604,9 @@ static NativeDecoder *decoder_wrap_open(ZkDecoder *zk, ZkEngineStream *st,
     return d;
 }
 
-NativeDecoder *native_decoder_open(const char *path, NativeInfo *info,
-                                   int *status_out,
-                                   char *errbuf, int errbuf_size)
+static NativeDecoder *native_decoder_open_impl(const char *path, int prime_frames,
+                                               NativeInfo *info, int *status_out,
+                                               char *errbuf, int errbuf_size)
 {
     if (!path) return NULL;
     QA_FETCH_ADD_RELAXED(&g_takeover_attempts, 1);
@@ -245,13 +622,24 @@ NativeDecoder *native_decoder_open(const char *path, NativeInfo *info,
     pool = pool_acquire();
     if (pool) {
         /* S1 池路径：流式 seam（同一 errbuf 契约：errbuf[0..4] LE int32 状态码）。
-         * AS2：ARCHOERA_ERA_POOL_PINNED=1 时优先专属 worker（pinned 1:1）。 */
-        st = pool_pinned_enabled()
-                 ? zk_engine_open_pinned(pool, path, &zinfo, eb, sizeof(eb))
-                 : zk_engine_open(pool, path, &zinfo, eb, sizeof(eb));
+         * AS2：ARCHOERA_ERA_POOL_PINNED=1 时优先专属 worker（pinned 1:1）。
+         * 方案 A：内部播放入口且策略开启时合并 open+prime 为一次派发。 */
+        const int use_prime = (prime_frames > 0 && pool_prime_enabled());
+        if (pool_pinned_enabled()) {
+            st = use_prime
+                     ? zk_engine_open_pinned_prime(pool, path, &zinfo, eb, sizeof(eb),
+                                                   (size_t)prime_frames)
+                     : zk_engine_open_pinned(pool, path, &zinfo, eb, sizeof(eb));
+        } else {
+            st = use_prime
+                     ? zk_engine_open_prime(pool, path, &zinfo, eb, sizeof(eb),
+                                            (size_t)prime_frames)
+                     : zk_engine_open(pool, path, &zinfo, eb, sizeof(eb));
+        }
         if (!st) {
             if (read_le32_status(eb) == 1) QA_FETCH_ADD_RELAXED(&g_takeover_misses, 1);
             report_open_failure(eb, status_out, errbuf, errbuf_size);
+            pool_release(pool);
             return NULL;
         }
         QA_FETCH_ADD_RELAXED(&g_stream_opens, 1);
@@ -264,13 +652,36 @@ NativeDecoder *native_decoder_open(const char *path, NativeInfo *info,
         }
     }
     QA_FETCH_ADD_RELAXED(&g_takeover_hits, 1); /* 打开成功 = 接管命中 */
+    if (st) { pool_lock(); g_stream_refs++; pool_unlock(); }
+    pool_release(pool);
 
-    return decoder_wrap_open(zk, st, &zinfo, 0, info, status_out, errbuf, errbuf_size);
+    NativeDecoder *opened = decoder_wrap_open(zk, st, &zinfo, 0, info, status_out, errbuf, errbuf_size);
+    if (!opened && st) {
+        pool_lock();
+        if (g_stream_refs > 0) g_stream_refs--;
+        pool_unlock();
+    }
+    return opened;
 }
 
-NativeDecoder *native_decoder_open_mem(const void *data, size_t len, NativeInfo *info,
-                                       int *status_out,
-                                       char *errbuf, int errbuf_size)
+NativeDecoder *native_decoder_open(const char *path, NativeInfo *info,
+                                   int *status_out,
+                                   char *errbuf, int errbuf_size)
+{
+    return native_decoder_open_impl(path, 0, info, status_out, errbuf, errbuf_size);
+}
+
+NativeDecoder *native_decoder_open_playback(const char *path, int prime_frames,
+                                            NativeInfo *info, int *status_out,
+                                            char *errbuf, int errbuf_size)
+{
+    return native_decoder_open_impl(path, prime_frames, info, status_out, errbuf, errbuf_size);
+}
+
+static NativeDecoder *native_decoder_open_mem_impl(const void *data, size_t len,
+                                                   int prime_frames,
+                                                   NativeInfo *info, int *status_out,
+                                                   char *errbuf, int errbuf_size)
 {
     if (!data || len == 0) return NULL;
 
@@ -285,10 +696,15 @@ NativeDecoder *native_decoder_open_mem(const void *data, size_t len, NativeInfo 
     /* 池启用时走 zk_engine 流式 seam（与路径打开同法）；否则直连 decoder。 */
     pool = pool_acquire();
     if (pool) {
-        st = zk_engine_open_mem(pool, (const unsigned char *)data, len,
-                                &zinfo, eb, sizeof(eb));
+        const int use_prime = (prime_frames > 0 && pool_prime_enabled());
+        st = use_prime
+                 ? zk_engine_open_mem_prime(pool, (const unsigned char *)data, len,
+                                            &zinfo, eb, sizeof(eb), (size_t)prime_frames)
+                 : zk_engine_open_mem(pool, (const unsigned char *)data, len,
+                                      &zinfo, eb, sizeof(eb));
         if (!st) {
             report_open_failure(eb, status_out, errbuf, errbuf_size);
+            pool_release(pool);
             return NULL;
         }
         QA_FETCH_ADD_RELAXED(&g_stream_opens, 1);
@@ -300,8 +716,25 @@ NativeDecoder *native_decoder_open_mem(const void *data, size_t len, NativeInfo 
             return NULL;
         }
     }
+    NativeDecoder *opened = decoder_wrap_open(zk, st, &zinfo, 0, info, status_out, errbuf, errbuf_size);
+    if (opened && st) { pool_lock(); g_stream_refs++; pool_unlock(); }
+    pool_release(pool);
+    return opened;
+}
 
-    return decoder_wrap_open(zk, st, &zinfo, 0, info, status_out, errbuf, errbuf_size);
+NativeDecoder *native_decoder_open_mem(const void *data, size_t len, NativeInfo *info,
+                                       int *status_out,
+                                       char *errbuf, int errbuf_size)
+{
+    return native_decoder_open_mem_impl(data, len, 0, info, status_out, errbuf, errbuf_size);
+}
+
+NativeDecoder *native_decoder_open_mem_playback(const void *data, size_t len, int prime_frames,
+                                                NativeInfo *info, int *status_out,
+                                                char *errbuf, int errbuf_size)
+{
+    return native_decoder_open_mem_impl(data, len, prime_frames, info, status_out,
+                                       errbuf, errbuf_size);
 }
 
 NativeDecoder *native_decoder_open_cb(void *ctx,
@@ -328,6 +761,7 @@ NativeDecoder *native_decoder_open_cb(void *ctx,
                                &zinfo, eb, sizeof(eb));
         if (!st) {
             report_open_failure(eb, status_out, errbuf, errbuf_size);
+            pool_release(pool);
             return NULL;
         }
         QA_FETCH_ADD_RELAXED(&g_stream_opens, 1);
@@ -339,8 +773,10 @@ NativeDecoder *native_decoder_open_cb(void *ctx,
             return NULL;
         }
     }
-
-    return decoder_wrap_open(zk, st, &zinfo, 0, info, status_out, errbuf, errbuf_size);
+    NativeDecoder *opened = decoder_wrap_open(zk, st, &zinfo, 0, info, status_out, errbuf, errbuf_size);
+    if (opened && st) { pool_lock(); g_stream_refs++; pool_unlock(); }
+    pool_release(pool);
+    return opened;
 }
 
 /* 从 EraAudio 原生 HTTP(S) 打开（内核自研请求/响应解析，不经宿主 FFmpeg AVIO）。
@@ -369,6 +805,7 @@ NativeDecoder *native_decoder_open_url(const char *url, const char *headers, Nat
                  : zk_engine_open_url(pool, url, &zinfo, eb, sizeof(eb));
         if (!st) {
             report_open_failure(eb, status_out, errbuf, errbuf_size);
+            pool_release(pool);
             return NULL;
         }
         QA_FETCH_ADD_RELAXED(&g_stream_opens, 1);
@@ -383,6 +820,7 @@ NativeDecoder *native_decoder_open_url(const char *url, const char *headers, Nat
         }
         ERA_LOGD(NULL, "%s 原生 URL 直连 decoder 打开: %s\n", LOG_TAG, url);
     }
+    pool_release(pool);
 
     return decoder_wrap_open(zk, st, &zinfo, 1, info, status_out, errbuf, errbuf_size);
 }
@@ -416,6 +854,7 @@ int native_decoder_read(NativeDecoder *d, float *out, int max_frames,
      * 此时按 trim_samples 丢弃前导样本（跨块保持），使首帧严格从目标样本起
      * （跨档无缝切换拼接不产生一帧内的内容前移）。整块被裁剪时继续读下一块，
      * 不得返回 0（0 对调用方 = EOF）。 */
+    d->read_calls++;
     while (total < max_frames) {
         long long frames = native_read_raw(d,
             out + (size_t)total * (size_t)ch,
@@ -507,6 +946,22 @@ const char *native_decoder_codec_name(const NativeDecoder *d)
     return d->info.codec_name;
 }
 
+int native_decoder_is_stream(const NativeDecoder *d)
+{
+    return d ? d->is_stream : 0;
+}
+
+long long native_decoder_task_count(const NativeDecoder *d)
+{
+    if (!d || !d->is_stream || !d->stream) return 0;
+    return (long long)zk_engine_stream_tasks(d->stream);
+}
+
+long long native_decoder_read_count(const NativeDecoder *d)
+{
+    return d ? d->read_calls : 0;
+}
+
 void native_decoder_abort(NativeDecoder *d)
 {
     if (!d) return;
@@ -523,6 +978,19 @@ void native_decoder_close(NativeDecoder *d)
     if (!d) return;
     if (d->is_stream) {
         if (d->stream) zk_engine_close(d->stream);
+        ZkEngine *old = NULL;
+        pool_lock();
+        if (g_stream_refs > 0) g_stream_refs--;
+        if (g_pool && g_biz_refs == 0 && g_temp_refs == 0 && g_stream_refs == 0 &&
+            (g_warm_state == 0 || g_warm_state == 3)) {
+            old = g_pool;
+            g_pool = NULL;
+            g_warm_state = 0;
+            g_warm_deadline_ns = 0;
+            g_warm_reaps++;
+        }
+        pool_unlock();
+        if (old) zk_engine_shutdown(old);
     } else if (d->zk) {
         zk_decoder_close(d->zk);
     }
@@ -543,9 +1011,46 @@ void native_decoder_pool_end(void)
 {
 }
 
+int native_decoder_pool_end_ex(int allow_warm)
+{
+    (void)allow_warm;
+    return 0;
+}
+
 int native_decoder_pool_active(void)
 {
     return 0;
+}
+
+int native_decoder_pool_set_warm_ms(int ms)
+{
+    (void)ms;
+    return -1; /* 无内核：温存不可用 */
+}
+
+int native_decoder_pool_warm_info(uint64_t *gen, uint64_t *epoch,
+                                  uint64_t *deadline_ns, uint64_t *now_ns,
+                                  int *state)
+{
+    if (gen) *gen = 0;
+    if (epoch) *epoch = 0;
+    if (deadline_ns) *deadline_ns = 0;
+    if (now_ns) *now_ns = 0;
+    if (state) *state = 0;
+    return 0;
+}
+
+int native_decoder_pool_reap_due(uint64_t gen, uint64_t epoch,
+                                 uint64_t deadline_ns, uint64_t now_ns)
+{
+    (void)gen; (void)epoch; (void)deadline_ns; (void)now_ns;
+    return 0;
+}
+
+void native_decoder_pool_warm_get_stats(NativeDecoderWarmStats *out)
+{
+    if (!out) return;
+    memset(out, 0, sizeof(*out));
 }
 
 long long native_decoder_stream_opens(void)
@@ -583,6 +1088,14 @@ NativeDecoder *native_decoder_open(const char *path, NativeInfo *info,
     return NULL;
 }
 
+NativeDecoder *native_decoder_open_playback(const char *path, int prime_frames,
+                                            NativeInfo *info, int *status_out,
+                                            char *errbuf, int errbuf_size)
+{
+    (void)prime_frames;
+    return native_decoder_open(path, info, status_out, errbuf, errbuf_size);
+}
+
 NativeDecoder *native_decoder_open_mem(const void *data, size_t len, NativeInfo *info,
                                        int *status_out,
                                        char *errbuf, int errbuf_size)
@@ -593,6 +1106,32 @@ NativeDecoder *native_decoder_open_mem(const void *data, size_t len, NativeInfo 
         snprintf(errbuf, errbuf_size, "archoera_kernel 未链接（构建时无 zig）");
     }
     return NULL;
+}
+
+NativeDecoder *native_decoder_open_mem_playback(const void *data, size_t len, int prime_frames,
+                                                NativeInfo *info, int *status_out,
+                                                char *errbuf, int errbuf_size)
+{
+    (void)prime_frames;
+    return native_decoder_open_mem(data, len, info, status_out, errbuf, errbuf_size);
+}
+
+int native_decoder_is_stream(const NativeDecoder *d)
+{
+    (void)d;
+    return 0;
+}
+
+long long native_decoder_task_count(const NativeDecoder *d)
+{
+    (void)d;
+    return 0;
+}
+
+long long native_decoder_read_count(const NativeDecoder *d)
+{
+    (void)d;
+    return 0;
 }
 
 NativeDecoder *native_decoder_open_cb(void *ctx,

@@ -11,7 +11,7 @@
 /// 门禁语义：调用方负责「仅在媒体播放中抑制」（见 power_saver 的
 /// setPlaying 双条件），本接口不内嵌播放状态机。
 ///
-/// 见 docs/platform-capability-facade.md §2.1 / §7.2。
+/// 见 docs/archive/platform-capability-facade.md §2.1 / §7.2。
 library;
 
 import 'dart:async';

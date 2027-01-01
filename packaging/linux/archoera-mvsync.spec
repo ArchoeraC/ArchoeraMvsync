@@ -18,8 +18,8 @@ Requires:       glibc, libstdc++, zlib, gtk3, dbus-libs, libepoxy, fontconfig, f
 
 %description
 ArchoeraMvsync is an open-source music player that connects to alternative
-music services, supports offline playback, local library scanning and a
-built-in subsonic-compatible server.
+music services, supports offline playback, local library scanning and
+streaming server aggregation (Subsonic family / Jellyfin / Emby / Songloft).
 
 %prep
 

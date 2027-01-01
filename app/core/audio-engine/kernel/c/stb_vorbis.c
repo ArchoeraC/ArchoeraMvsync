@@ -621,6 +621,18 @@ enum STBVorbisError
    #endif
 #endif
 
+// 可移植的 noinline / restrict 限定（MSVC 与 GCC/Clang 语法不同）
+#if defined(_MSC_VER)
+   #define STB_VORBIS_NOINLINE __declspec(noinline)
+   #define STB_VORBIS_RESTRICT __restrict
+#elif defined(__GNUC__)
+   #define STB_VORBIS_NOINLINE __attribute__((noinline))
+   #define STB_VORBIS_RESTRICT restrict
+#else
+   #define STB_VORBIS_NOINLINE
+   #define STB_VORBIS_RESTRICT
+#endif
+
 #if STB_VORBIS_MAX_CHANNELS > 256
 #error "Value of STB_VORBIS_MAX_CHANNELS outside of allowed range"
 #endif
@@ -695,6 +707,9 @@ typedef struct
    #else
     int32  fast_huffman[FAST_HUFFMAN_TABLE_SIZE];
    #endif
+   // 与 fast_huffman 同索引的码字长度表（0 = 无表项，需走慢路径）：
+   // 让"取符号 + 取长度"变成两次互不依赖的加载，缩短逐码字依赖链
+   uint8  fast_huffman_len[FAST_HUFFMAN_TABLE_SIZE];
    uint32 *sorted_codewords;
    int    *sorted_values;
    int     sorted_entries;
@@ -1134,8 +1149,10 @@ static int compute_codewords(Codebook *c, uint8 *len, int n, uint32 *values)
 static void compute_accelerated_huffman(Codebook *c)
 {
    int i, len;
-   for (i=0; i < FAST_HUFFMAN_TABLE_SIZE; ++i)
+   for (i=0; i < FAST_HUFFMAN_TABLE_SIZE; ++i) {
       c->fast_huffman[i] = -1;
+      c->fast_huffman_len[i] = 0;   // 0 表示"需走慢路径"
+   }
 
    len = c->sparse ? c->sorted_entries : c->entries;
    #ifdef STB_VORBIS_FAST_HUFFMAN_SHORT
@@ -1147,6 +1164,8 @@ static void compute_accelerated_huffman(Codebook *c)
          // set table entries for all bit combinations in the higher bits
          while (z < FAST_HUFFMAN_TABLE_SIZE) {
              c->fast_huffman[z] = i;
+             // 并行长度表：与 fast_huffman 同索引，可同时发射，省掉一次依赖加载
+             c->fast_huffman_len[z] = c->codeword_lengths[i];
              z += 1 << c->codeword_lengths[i];
          }
       }
@@ -1560,7 +1579,7 @@ static int next_segment(vorb *f)
 #define EOP    (-1)
 #define INVALID_BITS  (-1)
 
-static int get8_packet_raw(vorb *f)
+static __forceinline int get8_packet_raw(vorb *f)
 {
    if (!f->bytes_in_seg) {  // CLANG!
       if (f->last_seg) return EOP;
@@ -1635,6 +1654,27 @@ static __forceinline void prep_huffman(vorb *f)
 {
    if (f->valid_bits <= 24) {
       if (f->valid_bits == 0) f->acc = 0;
+      if (f->valid_bits >= 0) {
+         // 快路径：段内剩余字节与流缓冲足够时，一次性补足到 >24 位（与逐字节累加等价）
+         int need = ((24 - f->valid_bits) >> 3) + 1;
+         if (f->bytes_in_seg >= need && f->stream + need <= f->stream_end) {
+            const uint8 *s = f->stream;
+            uint32 acc = f->acc;
+            int shift = f->valid_bits;
+            switch (need) {
+               case 4: acc += (uint32) s[3] << (shift + 24); /* fallthrough */
+               case 3: acc += (uint32) s[2] << (shift + 16); /* fallthrough */
+               case 2: acc += (uint32) s[1] << (shift + 8);  /* fallthrough */
+               default: acc += (uint32) s[0] << shift; break;
+            }
+            f->acc = acc;
+            f->valid_bits = shift + need * 8;
+            f->stream += need;
+            f->bytes_in_seg -= need;
+            f->packet_bytes += need;
+            return;
+         }
+      }
       do {
          int z;
          if (f->last_seg && !f->bytes_in_seg) return;
@@ -1714,18 +1754,24 @@ static int codebook_decode_scalar_raw(vorb *f, Codebook *c)
 
 #ifndef STB_VORBIS_NO_INLINE_DECODE
 
+// 码字长度改从与 fast_huffman 同索引的并行长度表读取：两次加载互不依赖，
+// 省掉 codeword_lengths[symbol] 这一次串行依赖加载（逐码字依赖链少一级 L1 命中）。
+// compute_accelerated_huffman 保证 fast_huffman_len[z]==0 iff fast_huffman[z]==-1
+// （码字长度恒在 1..31，未命中项两者同时是哨兵），因此回落条件与原逻辑等价。
 #define DECODE_RAW(var, f,c)                                  \
    if (f->valid_bits < STB_VORBIS_FAST_HUFFMAN_LENGTH)        \
       prep_huffman(f);                                        \
    var = f->acc & FAST_HUFFMAN_TABLE_MASK;                    \
-   var = c->fast_huffman[var];                                \
-   if (var >= 0) {                                            \
-      int n = c->codeword_lengths[var];                       \
-      f->acc >>= n;                                           \
-      f->valid_bits -= n;                                     \
-      if (f->valid_bits < 0) { f->valid_bits = 0; var = -1; } \
-   } else {                                                   \
-      var = codebook_decode_scalar_raw(f,c);                  \
+   {                                                          \
+      int n_ = c->fast_huffman_len[var];                      \
+      var = c->fast_huffman[var];                             \
+      if (n_) {                                               \
+         f->acc >>= n_;                                       \
+         f->valid_bits -= n_;                                 \
+         if (f->valid_bits < 0) { f->valid_bits = 0; var = -1; } \
+      } else {                                                \
+         var = codebook_decode_scalar_raw(f,c);                \
+      }                                                       \
    }
 
 #else
@@ -1816,15 +1862,18 @@ static int codebook_decode(vorb *f, Codebook *c, float *output, int len)
    z *= c->dimensions;
    if (c->sequence_p) {
       float last = CODEBOOK_ELEMENT_BASE(c);
+      float minv = c->minimum_value;
+      const float *mp = c->multiplicands + z;
       for (i=0; i < len; ++i) {
-         float val = CODEBOOK_ELEMENT_FAST(c,z+i) + last;
+         float val = *mp++ + last;
          output[i] += val;
-         last = val + c->minimum_value;
+         last = val + minv;
       }
    } else {
       float last = CODEBOOK_ELEMENT_BASE(c);
+      const float *mp = c->multiplicands + z;
       for (i=0; i < len; ++i) {
-         output[i] += CODEBOOK_ELEMENT_FAST(c,z+i) + last;
+         output[i] += *mp++ + last;
       }
    }
 
@@ -1853,14 +1902,175 @@ static int codebook_decode_step(vorb *f, Codebook *c, float *output, int len, in
 #endif
 
    z *= c->dimensions;
-   for (i=0; i < len; ++i) {
-      float val = CODEBOOK_ELEMENT_FAST(c,z+i) + last;
-      output[i*step] += val;
-      if (c->sequence_p) last = val;
+   if (c->sequence_p) {
+      const float *mp = c->multiplicands + z;
+      for (i=0; i < len; ++i) {
+         float val = *mp++ + last;
+         output[i*step] += val;
+         last = val;
+      }
+   } else {
+      const float *mp = c->multiplicands + z;
+      for (i=0; i < len; ++i) {
+         output[i*step] += *mp++ + last;
+      }
    }
 
    return TRUE;
 }
+
+#ifndef STB_VORBIS_DIVIDES_IN_CODEBOOK
+// 立体声对齐快路径的位解码步骤：位流游标（acc/valid_bits/stream/bytes_in_seg/packet_bytes）
+// 全部为局部缓存，热路径补位不再往返 f 结构体；仅慢路径与出错时才同步回 f。
+// 符号与码字长度取自两张同索引表（两次独立加载），长度 0 表示表项缺失、需走慢路径。
+#define CB_SYNC_OUT()                                                  \
+   do {                                                                \
+      f->acc = acc; f->valid_bits = valid_bits;                         \
+      f->stream = stream; f->stream_end = stream_end;                   \
+      f->bytes_in_seg = (uint8) bytes_in_seg;                           \
+      f->packet_bytes = packet_bytes;                                   \
+   } while (0)
+
+#define CB_SYNC_IN()                                                   \
+   do {                                                                \
+      acc = f->acc; valid_bits = f->valid_bits;                         \
+      stream = f->stream; stream_end = f->stream_end;                   \
+      bytes_in_seg = f->bytes_in_seg;                                   \
+      packet_bytes = f->packet_bytes;                                   \
+   } while (0)
+
+// 内联补位快路径：need 计算、乱序累加顺序、游标推进与 prep_huffman 的快路径逐位等价；
+// 条件不满足（段内字节不足 / valid_bits 非法 / 越过缓冲末尾）时回落到 prep_huffman。
+#define CB_REFILL()                                                    \
+   do {                                                                \
+      if (valid_bits < STB_VORBIS_FAST_HUFFMAN_LENGTH) {                \
+         int cb_need_ = ((24 - valid_bits) >> 3) + 1;                   \
+         if (valid_bits >= 0 && bytes_in_seg >= cb_need_ &&             \
+             stream + cb_need_ <= stream_end) {                         \
+            uint32 cb_acc_ = valid_bits ? acc : 0;                      \
+            int cb_sh_ = valid_bits;                                    \
+            switch (cb_need_) {                                         \
+               case 4: cb_acc_ += (uint32) stream[3] << (cb_sh_ + 24);  /* fallthrough */ \
+               case 3: cb_acc_ += (uint32) stream[2] << (cb_sh_ + 16);  /* fallthrough */ \
+               case 2: cb_acc_ += (uint32) stream[1] << (cb_sh_ + 8);   /* fallthrough */ \
+               default: cb_acc_ += (uint32) stream[0] << cb_sh_; break; \
+            }                                                           \
+            acc = cb_acc_;                                              \
+            valid_bits = cb_sh_ + cb_need_ * 8;                         \
+            stream += cb_need_;                                         \
+            bytes_in_seg -= cb_need_;                                   \
+            packet_bytes += cb_need_;                                   \
+         } else {                                                       \
+            CB_SYNC_OUT();                                              \
+            prep_huffman(f);                                            \
+            CB_SYNC_IN();                                               \
+         }                                                              \
+      }                                                                 \
+   } while (0)
+
+#define CB_DECODE_FAST(z, acc, valid)                                  \
+   do {                                                                \
+      int cb_i_;                                                       \
+      int cb_n_;                                                       \
+      CB_REFILL();                                                     \
+      cb_i_ = (acc) & FAST_HUFFMAN_TABLE_MASK;                         \
+      (z) = fast_huf[cb_i_];                                           \
+      cb_n_ = fast_hlen[cb_i_];                                        \
+      if (cb_n_) {                                                     \
+         (acc) >>= cb_n_;                                              \
+         (valid) -= cb_n_;                                             \
+         if ((valid) < 0) { (valid) = 0; (z) = -1; }                    \
+      } else {                                                         \
+         CB_SYNC_OUT();                                                \
+         (z) = codebook_decode_scalar_raw(f, c);                        \
+         CB_SYNC_IN();                                                 \
+      }                                                                \
+      if ((z) < 0) {                                                   \
+         CB_SYNC_OUT();                                                \
+         if (!f->bytes_in_seg)                                         \
+            if (f->last_seg) return -1;                                \
+         error(f, VORBIS_invalid_stream);                              \
+         return -1;                                                     \
+      }                                                                \
+   } while (0)
+
+// 说明：本函数只在非 sequence_p 且 CODEBOOK_ELEMENT_BASE(c)==0 的路径上使用，
+// 因此逐元素累加里的 "+ last"（即 "+0.0f"）被省略。与 mp[i]+0.0f 的唯一区别出现在
+// mp[i] 为 -0.0f 时（-0.0f+0.0f=+0.0f）——而这里的输出缓冲区是 decode_residue 中
+// memset 成 +0.0f 的 residue 缓冲区、之后只做 += 累加，永远不可能变成 -0.0f
+// （+0.0f 加任何值都不会得到 -0.0f），故省略加零与逐位等价。
+static STB_VORBIS_NOINLINE int codebook_decode_stereo_fast(vorb *f, Codebook *c, float *out0, float *out1,
+                                       int p_inter, int len, int total_decode,
+                                       int *p_inter_io, int *total_decode_io)
+{
+   int dims = c->dimensions;
+   int shift, len2, fit, words, done, z;
+   uint32 acc = f->acc;
+   int valid_bits = f->valid_bits;
+   // 位流游标局部缓存（CB_SYNC_IN 同步、循环结束/慢路径再同步回 f）
+   uint8 *stream = f->stream;
+   uint8 *stream_end = f->stream_end;
+   int bytes_in_seg = f->bytes_in_seg;
+   int packet_bytes = f->packet_bytes;
+   const float *mult = c->multiplicands;
+   #ifdef STB_VORBIS_FAST_HUFFMAN_SHORT
+   const int16 *fast_huf = c->fast_huffman;
+   #else
+   const int32 *fast_huf = c->fast_huffman;
+   #endif
+   const uint8 *fast_hlen = c->fast_huffman_len;
+
+   shift = dims == 2 ? 1 : (dims == 4 ? 2 : 3);
+   len2 = len * 2;
+   fit = (len2 - p_inter * 2) >> shift;
+   words = (total_decode + dims - 1) >> shift;
+   if (fit <= 0 || words <= 0) return 0;
+   if (words > fit) words = fit;
+   done = words;
+   out0 += p_inter;
+   out1 += p_inter;
+   if (dims == 2) {
+      while (words > 0) {
+         const float *mp;
+         CB_DECODE_FAST(z, acc, valid_bits);
+         mp = mult + z * 2;
+         out0[0] += mp[0];
+         out1[0] += mp[1];
+         ++out0; ++out1; --words;
+      }
+   } else if (dims == 4) {
+      while (words > 0) {
+         const float *mp;
+         CB_DECODE_FAST(z, acc, valid_bits);
+         mp = mult + z * 4;
+         out0[0] += mp[0];
+         out1[0] += mp[1];
+         out0[1] += mp[2];
+         out1[1] += mp[3];
+         out0 += 2; out1 += 2; --words;
+      }
+   } else {
+      while (words > 0) {
+         const float *mp;
+         CB_DECODE_FAST(z, acc, valid_bits);
+         mp = mult + z * 8;
+         out0[0] += mp[0];
+         out1[0] += mp[1];
+         out0[1] += mp[2];
+         out1[1] += mp[3];
+         out0[2] += mp[4];
+         out1[2] += mp[5];
+         out0[3] += mp[6];
+         out1[3] += mp[7];
+         out0 += 4; out1 += 4; --words;
+      }
+   }
+   CB_SYNC_OUT();
+   *p_inter_io = p_inter + done * (dims >> 1);
+   *total_decode_io = total_decode - done * dims;
+   return *total_decode_io <= 0 ? 1 : 0;
+}
+#endif
 
 static int codebook_decode_deinterleave_repeat(vorb *f, Codebook *c, float **outputs, int ch, int *c_inter_p, int *p_inter_p, int len, int total_decode)
 {
@@ -1870,6 +2080,23 @@ static int codebook_decode_deinterleave_repeat(vorb *f, Codebook *c, float **out
 
    // type 0 is only legal in a scalar context
    if (c->lookup_type == 0)   return error(f, VORBIS_invalid_stream);
+
+#ifndef STB_VORBIS_DIVIDES_IN_CODEBOOK
+   if (ch == 2 && outputs[0] && outputs[1] && !c->sequence_p && c_inter == 0 &&
+       (c->dimensions == 2 || c->dimensions == 4 || c->dimensions == 8)) {
+      // 立体声对齐快路径：双声道输出非空、无 sequence_p、码字维数 2/4/8。
+      // 按整码字预算可容纳数量解码；未解完（越界截断）时回落到下方通用循环。
+      int ret = codebook_decode_stereo_fast(f, c, outputs[0], outputs[1],
+                                            p_inter, len, total_decode,
+                                            &p_inter, &total_decode);
+      if (ret < 0) return FALSE;
+      if (ret > 0) {
+         *c_inter_p = 0;
+         *p_inter_p = p_inter;
+         return TRUE;
+      }
+   }
+#endif
 
    while (total_decode > 0) {
       float last = CODEBOOK_ELEMENT_BASE(c);
@@ -1906,21 +2133,83 @@ static int codebook_decode_deinterleave_repeat(vorb *f, Codebook *c, float **out
       } else
    #endif
       {
+         const float *mp;
          z *= c->dimensions;
-         if (c->sequence_p) {
-            for (i=0; i < effective; ++i) {
-               float val = CODEBOOK_ELEMENT_FAST(c,z+i) + last;
-               if (outputs[c_inter])
-                  outputs[c_inter][p_inter] += val;
-               if (++c_inter == ch) { c_inter = 0; ++p_inter; }
-               last = val;
+         // 指针提升：multiplicands 基址与声道指针只取一次，逐元素递增
+         mp = c->multiplicands + z;
+         if (ch == 2) {
+            // 立体声常见路径：两声道指针驻留寄存器，按对展开（语义与原逐元素循环逐位等价）
+            float *out0 = outputs[0];
+            float *out1 = outputs[1];
+            int k = effective;
+            if (c_inter) {
+               float val = *mp++ + last;
+               if (out1)
+                  out1[p_inter] += val;
+               if (c->sequence_p) last = val;
+               c_inter = 0;
+               ++p_inter;
+               --k;
+            }
+            if (c->sequence_p) {
+               while (k >= 2) {
+                  float val0, val1;
+                  val0 = *mp++ + last;
+                  if (out0)
+                     out0[p_inter] += val0;
+                  last = val0;
+                  val1 = *mp++ + last;
+                  if (out1)
+                     out1[p_inter] += val1;
+                  last = val1;
+                  ++p_inter;
+                  k -= 2;
+               }
+               if (k > 0) {
+                  float val = *mp++ + last;
+                  if (out0)
+                     out0[p_inter] += val;
+                  last = val;
+                  c_inter = 1;
+               }
+            } else {
+               while (k >= 2) {
+                  float val0, val1;
+                  val0 = *mp++ + last;
+                  if (out0)
+                     out0[p_inter] += val0;
+                  val1 = *mp++ + last;
+                  if (out1)
+                     out1[p_inter] += val1;
+                  ++p_inter;
+                  k -= 2;
+               }
+               if (k > 0) {
+                  float val = *mp++ + last;
+                  if (out0)
+                     out0[p_inter] += val;
+                  c_inter = 1;
+               }
             }
          } else {
-            for (i=0; i < effective; ++i) {
-               float val = CODEBOOK_ELEMENT_FAST(c,z+i) + last;
-               if (outputs[c_inter])
-                  outputs[c_inter][p_inter] += val;
-               if (++c_inter == ch) { c_inter = 0; ++p_inter; }
+            float *dst = outputs[c_inter];
+            if (c->sequence_p) {
+               for (i=0; i < effective; ++i) {
+                  float val = *mp++ + last;
+                  if (dst)
+                     dst[p_inter] += val;
+                  if (++c_inter == ch) { c_inter = 0; ++p_inter; dst = outputs[0]; }
+                  else dst = outputs[c_inter];
+                  last = val;
+               }
+            } else {
+               for (i=0; i < effective; ++i) {
+                  float val = *mp++ + last;
+                  if (dst)
+                     dst[p_inter] += val;
+                  if (++c_inter == ch) { c_inter = 0; ++p_inter; dst = outputs[0]; }
+                  else dst = outputs[c_inter];
+               }
             }
          }
       }
@@ -1931,6 +2220,8 @@ static int codebook_decode_deinterleave_repeat(vorb *f, Codebook *c, float **out
    *p_inter_p = p_inter;
    return TRUE;
 }
+
+#undef CB_DECODE_FAST
 
 static int predict_point(int x, int x0, int x1, int y0, int y1)
 {
@@ -2031,7 +2322,7 @@ static float inverse_db_table[256] =
 int8 integer_divide_table[DIVTAB_NUMER][DIVTAB_DENOM]; // 2KB
 #endif
 
-static __forceinline void draw_line(float *output, int x0, int y0, int x1, int y1, int n)
+static STB_VORBIS_NOINLINE void draw_line(float *output, int x0, int y0, int x1, int y1, int n)
 {
    int dy = y1 - y0;
    int adx = x1 - x0;
@@ -2066,16 +2357,78 @@ static __forceinline void draw_line(float *output, int x0, int y0, int x1, int y
 #endif
    ady -= abs(base) * adx;
    if (x1 > n) x1 = n;
-   if (x < x1) {
-      LINE_OP(output[x], inverse_db_table[y&255]);
-      for (++x; x < x1; ++x) {
+   if (ady == 0 && base == 0) {
+      // 水平线（dy==0）：err 每步只加 0、base 也是 0 ⇒ y 全程不变，乘子恒定。
+      // 写成连续乘（或赋值）后编译器可整体向量化；与逐元素推进的结果逐位相同。
+      // 注意：ady==0 但 base!=0 时通用路径每步仍 y+=base，不能走这里。
+      int cnt = x1 - x;
+      if (cnt > 0) {
+         float *out = output + x;
+         float gain = inverse_db_table[y&255];
+         int i;
+         for (i = 0; i < cnt; ++i)
+            LINE_OP(out[i], gain);
+      }
+   } else if (base == 0) {
+      // 常见缓坡：|dy| < dx ⇒ base=0，y 每步仅可能 ±sy（sy=±1）
+      if (x < x1) {
+         float *out = output + x;
+         int cnt = x1 - x;
+         LINE_OP(*out, inverse_db_table[y&255]);
+         ++out; --cnt;
+         while (cnt >= 16) {
+            err += ady; if (err >= adx) { err -= adx; y += sy; }
+            LINE_OP(*out, inverse_db_table[y&255]);
+            err += ady; if (err >= adx) { err -= adx; y += sy; }
+            LINE_OP(out[1], inverse_db_table[y&255]);
+            err += ady; if (err >= adx) { err -= adx; y += sy; }
+            LINE_OP(out[2], inverse_db_table[y&255]);
+            err += ady; if (err >= adx) { err -= adx; y += sy; }
+            LINE_OP(out[3], inverse_db_table[y&255]);
+            err += ady; if (err >= adx) { err -= adx; y += sy; }
+            LINE_OP(out[4], inverse_db_table[y&255]);
+            err += ady; if (err >= adx) { err -= adx; y += sy; }
+            LINE_OP(out[5], inverse_db_table[y&255]);
+            err += ady; if (err >= adx) { err -= adx; y += sy; }
+            LINE_OP(out[6], inverse_db_table[y&255]);
+            err += ady; if (err >= adx) { err -= adx; y += sy; }
+            LINE_OP(out[7], inverse_db_table[y&255]);
+            err += ady; if (err >= adx) { err -= adx; y += sy; }
+            LINE_OP(out[8], inverse_db_table[y&255]);
+            err += ady; if (err >= adx) { err -= adx; y += sy; }
+            LINE_OP(out[9], inverse_db_table[y&255]);
+            err += ady; if (err >= adx) { err -= adx; y += sy; }
+            LINE_OP(out[10], inverse_db_table[y&255]);
+            err += ady; if (err >= adx) { err -= adx; y += sy; }
+            LINE_OP(out[11], inverse_db_table[y&255]);
+            err += ady; if (err >= adx) { err -= adx; y += sy; }
+            LINE_OP(out[12], inverse_db_table[y&255]);
+            err += ady; if (err >= adx) { err -= adx; y += sy; }
+            LINE_OP(out[13], inverse_db_table[y&255]);
+            err += ady; if (err >= adx) { err -= adx; y += sy; }
+            LINE_OP(out[14], inverse_db_table[y&255]);
+            err += ady; if (err >= adx) { err -= adx; y += sy; }
+            LINE_OP(out[15], inverse_db_table[y&255]);
+            out += 16; cnt -= 16;
+         }
+         while (cnt > 0) {
+            err += ady;
+            if (err >= adx) { err -= adx; y += sy; }
+            LINE_OP(*out, inverse_db_table[y&255]);
+            ++out; --cnt;
+         }
+      }
+   } else if (x < x1) {
+      float *out = output + x;
+      LINE_OP(*out, inverse_db_table[y&255]);
+      for (++x, ++out; x < x1; ++x, ++out) {
+         // 无分支化：take_sy 为 0/1，整数结果与原 if/else 完全一致
+         int take_sy;
          err += ady;
-         if (err >= adx) {
-            err -= adx;
-            y += sy;
-         } else
-            y += base;
-         LINE_OP(output[x], inverse_db_table[y&255]);
+         take_sy = (err >= adx);
+         err -= adx * take_sy;
+         y += base + (sy - base) * take_sy;
+         LINE_OP(*out, inverse_db_table[y&255]);
       }
    }
 }
@@ -2106,13 +2459,19 @@ static void decode_residue(vorb *f, float *residue_buffers[], int ch, int n, int
    int i,j,pass;
    Residue *r = f->residue_config + rn;
    int rtype = f->residue_types[rn];
+   // 循环不变量提升：r 与 f->codebooks 在本次解码内不变
+   uint32 rbegin = r->begin;
+   uint32 rpart  = r->part_size;
+   int16 (*rbooks)[8] = r->residue_books;
+   Codebook *codebooks = f->codebooks;
+   Codebook *classbook = codebooks + r->classbook;
    int c = r->classbook;
-   int classwords = f->codebooks[c].dimensions;
+   int classwords = codebooks[c].dimensions;
    unsigned int actual_size = rtype == 2 ? n*2 : n;
-   unsigned int limit_r_begin = (r->begin < actual_size ? r->begin : actual_size);
-   unsigned int limit_r_end   = (r->end   < actual_size ? r->end   : actual_size);
+   unsigned int limit_r_begin = (rbegin < actual_size ? rbegin : actual_size);
+   unsigned int limit_r_end   = (r->end < actual_size ? r->end : actual_size);
    int n_read = limit_r_end - limit_r_begin;
-   int part_read = n_read / r->part_size;
+   int part_read = n_read / rpart;
    int temp_alloc_point = temp_alloc_save(f);
    #ifndef STB_VORBIS_DIVIDES_IN_RESIDUE
    uint8 ***part_classdata = (uint8 ***) temp_block_array(f,f->channels, part_read * sizeof(**part_classdata));
@@ -2136,16 +2495,21 @@ static void decode_residue(vorb *f, float *residue_buffers[], int ch, int n, int
       for (pass=0; pass < 8; ++pass) {
          int pcount = 0, class_set = 0;
          if (ch == 2) {
+            int z = rbegin;
             while (pcount < part_read) {
-               int z = r->begin + pcount*r->part_size;
                int c_inter = (z & 1), p_inter = z>>1;
+               int i_lim = part_read - pcount;
+               #ifndef STB_VORBIS_DIVIDES_IN_RESIDUE
+               uint8 *class_set_data = part_classdata[0][class_set];
+               #endif
                if (pass == 0) {
-                  Codebook *c = f->codebooks+r->classbook;
+                  Codebook *c = classbook;
                   int q;
                   DECODE(q,f,c);
                   if (q == EOP) goto done;
                   #ifndef STB_VORBIS_DIVIDES_IN_RESIDUE
                   part_classdata[0][class_set] = r->classdata[q];
+                  class_set_data = part_classdata[0][class_set];
                   #else
                   for (i=classwords-1; i >= 0; --i) {
                      classifications[0][i+pcount] = q % r->classifications;
@@ -2153,45 +2517,50 @@ static void decode_residue(vorb *f, float *residue_buffers[], int ch, int n, int
                   }
                   #endif
                }
-               for (i=0; i < classwords && pcount < part_read; ++i, ++pcount) {
-                  int z = r->begin + pcount*r->part_size;
+               if (i_lim > classwords) i_lim = classwords;
+               for (i=0; i < i_lim; ++i) {
                   #ifndef STB_VORBIS_DIVIDES_IN_RESIDUE
-                  int c = part_classdata[0][class_set][i];
+                  int c = class_set_data[i];
                   #else
-                  int c = classifications[0][pcount];
+                  int c = classifications[0][pcount+i];
                   #endif
-                  int b = r->residue_books[c][pass];
+                  int b = rbooks[c][pass];
                   if (b >= 0) {
-                     Codebook *book = f->codebooks + b;
+                     Codebook *book = codebooks + b;
                      #ifdef STB_VORBIS_DIVIDES_IN_CODEBOOK
-                     if (!codebook_decode_deinterleave_repeat(f, book, residue_buffers, ch, &c_inter, &p_inter, n, r->part_size))
+                     if (!codebook_decode_deinterleave_repeat(f, book, residue_buffers, ch, &c_inter, &p_inter, n, rpart))
                         goto done;
                      #else
                      // saves 1%
-                     if (!codebook_decode_deinterleave_repeat(f, book, residue_buffers, ch, &c_inter, &p_inter, n, r->part_size))
+                     if (!codebook_decode_deinterleave_repeat(f, book, residue_buffers, ch, &c_inter, &p_inter, n, rpart))
                         goto done;
                      #endif
                   } else {
-                     z += r->part_size;
-                     c_inter = z & 1;
-                     p_inter = z >> 1;
+                     c_inter = (z + rpart) & 1;
+                     p_inter = (z + rpart) >> 1;
                   }
+                  z += rpart;
                }
+               pcount += i_lim;
                #ifndef STB_VORBIS_DIVIDES_IN_RESIDUE
                ++class_set;
                #endif
             }
          } else if (ch > 2) {
             while (pcount < part_read) {
-               int z = r->begin + pcount*r->part_size;
+               int z = rbegin + pcount*rpart;
                int c_inter = z % ch, p_inter = z/ch;
+               #ifndef STB_VORBIS_DIVIDES_IN_RESIDUE
+               uint8 *class_set_data = part_classdata[0][class_set];
+               #endif
                if (pass == 0) {
-                  Codebook *c = f->codebooks+r->classbook;
+                  Codebook *c = classbook;
                   int q;
                   DECODE(q,f,c);
                   if (q == EOP) goto done;
                   #ifndef STB_VORBIS_DIVIDES_IN_RESIDUE
                   part_classdata[0][class_set] = r->classdata[q];
+                  class_set_data = part_classdata[0][class_set];
                   #else
                   for (i=classwords-1; i >= 0; --i) {
                      classifications[0][i+pcount] = q % r->classifications;
@@ -2200,21 +2569,20 @@ static void decode_residue(vorb *f, float *residue_buffers[], int ch, int n, int
                   #endif
                }
                for (i=0; i < classwords && pcount < part_read; ++i, ++pcount) {
-                  int z = r->begin + pcount*r->part_size;
                   #ifndef STB_VORBIS_DIVIDES_IN_RESIDUE
-                  int c = part_classdata[0][class_set][i];
+                  int c = class_set_data[i];
                   #else
                   int c = classifications[0][pcount];
                   #endif
-                  int b = r->residue_books[c][pass];
+                  int b = rbooks[c][pass];
                   if (b >= 0) {
-                     Codebook *book = f->codebooks + b;
-                     if (!codebook_decode_deinterleave_repeat(f, book, residue_buffers, ch, &c_inter, &p_inter, n, r->part_size))
+                     Codebook *book = codebooks + b;
+                     if (!codebook_decode_deinterleave_repeat(f, book, residue_buffers, ch, &c_inter, &p_inter, n, rpart))
                         goto done;
                   } else {
-                     z += r->part_size;
-                     c_inter = z % ch;
-                     p_inter = z / ch;
+                     int z_next = rbegin + pcount*rpart + rpart;
+                     c_inter = z_next % ch;
+                     p_inter = z_next / ch;
                   }
                }
                #ifndef STB_VORBIS_DIVIDES_IN_RESIDUE
@@ -2233,7 +2601,7 @@ static void decode_residue(vorb *f, float *residue_buffers[], int ch, int n, int
          if (pass == 0) {
             for (j=0; j < ch; ++j) {
                if (!do_not_decode[j]) {
-                  Codebook *c = f->codebooks+r->classbook;
+                  Codebook *c = classbook;
                   int temp;
                   DECODE(temp,f,c);
                   if (temp == EOP) goto done;
@@ -2249,6 +2617,7 @@ static void decode_residue(vorb *f, float *residue_buffers[], int ch, int n, int
             }
          }
          for (i=0; i < classwords && pcount < part_read; ++i, ++pcount) {
+            int offset_i = rbegin + pcount * rpart;  // 与 j 无关，提到 j 循环外
             for (j=0; j < ch; ++j) {
                if (!do_not_decode[j]) {
                   #ifndef STB_VORBIS_DIVIDES_IN_RESIDUE
@@ -2256,13 +2625,13 @@ static void decode_residue(vorb *f, float *residue_buffers[], int ch, int n, int
                   #else
                   int c = classifications[j][pcount];
                   #endif
-                  int b = r->residue_books[c][pass];
+                  int b = rbooks[c][pass];
                   if (b >= 0) {
                      float *target = residue_buffers[j];
-                     int offset = r->begin + pcount * r->part_size;
-                     int n = r->part_size;
-                     Codebook *book = f->codebooks + b;
-                     if (!residue_decode(f, book, target, offset, n, rtype))
+                     int offset = offset_i;
+                     int psize = rpart;
+                     Codebook *book = codebooks + b;
+                     if (!residue_decode(f, book, target, offset, psize, rtype))
                         goto done;
                   }
                }
@@ -2414,43 +2783,58 @@ static void imdct_step3_iter0_loop(int n, float *e, int i_off, int k_off, float 
    assert((n & 3) == 0);
    for (i=(n>>2); i > 0; --i) {
       float k00_20, k01_21;
-      k00_20  = ee0[ 0] - ee2[ 0];
-      k01_21  = ee0[-1] - ee2[-1];
-      ee0[ 0] += ee2[ 0];//ee0[ 0] = ee0[ 0] + ee2[ 0];
-      ee0[-1] += ee2[-1];//ee0[-1] = ee0[-1] + ee2[-1];
-      ee2[ 0] = k00_20 * A[0] - k01_21 * A[1];
-      ee2[-1] = k01_21 * A[0] + k00_20 * A[1];
+      float a0, a1;
+      float x0, x1, y0, y1;
+      // A[0]/A[1] 与 ee0/ee2 的读数提前到写回之前，避免重复加载（各缓冲区不重叠）
+      a0 = A[0]; a1 = A[1];
+      x0 = ee0[ 0]; x1 = ee2[ 0];
+      y0 = ee0[-1]; y1 = ee2[-1];
+      k00_20  = x0 - x1;
+      k01_21  = y0 - y1;
+      ee0[ 0] = x0 + x1;
+      ee0[-1] = y0 + y1;
+      ee2[ 0] = k00_20 * a0 - k01_21 * a1;
+      ee2[-1] = k01_21 * a0 + k00_20 * a1;
       A += 8;
 
-      k00_20  = ee0[-2] - ee2[-2];
-      k01_21  = ee0[-3] - ee2[-3];
-      ee0[-2] += ee2[-2];//ee0[-2] = ee0[-2] + ee2[-2];
-      ee0[-3] += ee2[-3];//ee0[-3] = ee0[-3] + ee2[-3];
-      ee2[-2] = k00_20 * A[0] - k01_21 * A[1];
-      ee2[-3] = k01_21 * A[0] + k00_20 * A[1];
+      a0 = A[0]; a1 = A[1];
+      x0 = ee0[-2]; x1 = ee2[-2];
+      y0 = ee0[-3]; y1 = ee2[-3];
+      k00_20  = x0 - x1;
+      k01_21  = y0 - y1;
+      ee0[-2] = x0 + x1;
+      ee0[-3] = y0 + y1;
+      ee2[-2] = k00_20 * a0 - k01_21 * a1;
+      ee2[-3] = k01_21 * a0 + k00_20 * a1;
       A += 8;
 
-      k00_20  = ee0[-4] - ee2[-4];
-      k01_21  = ee0[-5] - ee2[-5];
-      ee0[-4] += ee2[-4];//ee0[-4] = ee0[-4] + ee2[-4];
-      ee0[-5] += ee2[-5];//ee0[-5] = ee0[-5] + ee2[-5];
-      ee2[-4] = k00_20 * A[0] - k01_21 * A[1];
-      ee2[-5] = k01_21 * A[0] + k00_20 * A[1];
+      a0 = A[0]; a1 = A[1];
+      x0 = ee0[-4]; x1 = ee2[-4];
+      y0 = ee0[-5]; y1 = ee2[-5];
+      k00_20  = x0 - x1;
+      k01_21  = y0 - y1;
+      ee0[-4] = x0 + x1;
+      ee0[-5] = y0 + y1;
+      ee2[-4] = k00_20 * a0 - k01_21 * a1;
+      ee2[-5] = k01_21 * a0 + k00_20 * a1;
       A += 8;
 
-      k00_20  = ee0[-6] - ee2[-6];
-      k01_21  = ee0[-7] - ee2[-7];
-      ee0[-6] += ee2[-6];//ee0[-6] = ee0[-6] + ee2[-6];
-      ee0[-7] += ee2[-7];//ee0[-7] = ee0[-7] + ee2[-7];
-      ee2[-6] = k00_20 * A[0] - k01_21 * A[1];
-      ee2[-7] = k01_21 * A[0] + k00_20 * A[1];
+      a0 = A[0]; a1 = A[1];
+      x0 = ee0[-6]; x1 = ee2[-6];
+      y0 = ee0[-7]; y1 = ee2[-7];
+      k00_20  = x0 - x1;
+      k01_21  = y0 - y1;
+      ee0[-6] = x0 + x1;
+      ee0[-7] = y0 + y1;
+      ee2[-6] = k00_20 * a0 - k01_21 * a1;
+      ee2[-7] = k01_21 * a0 + k00_20 * a1;
       A += 8;
       ee0 -= 8;
       ee2 -= 8;
    }
 }
 
-static void imdct_step3_inner_r_loop(int lim, float *e, int d0, int k_off, float *A, int k1)
+static __forceinline void imdct_step3_inner_r_loop(int lim, float *e, int d0, int k_off, float *A, int k1)
 {
    int i;
    float k00_20, k01_21;
@@ -2459,39 +2843,53 @@ static void imdct_step3_inner_r_loop(int lim, float *e, int d0, int k_off, float
    float *e2 = e0 + k_off;
 
    for (i=lim >> 2; i > 0; --i) {
-      k00_20 = e0[-0] - e2[-0];
-      k01_21 = e0[-1] - e2[-1];
-      e0[-0] += e2[-0];//e0[-0] = e0[-0] + e2[-0];
-      e0[-1] += e2[-1];//e0[-1] = e0[-1] + e2[-1];
-      e2[-0] = (k00_20)*A[0] - (k01_21) * A[1];
-      e2[-1] = (k01_21)*A[0] + (k00_20) * A[1];
+      float a0, a1;
+      float x0, x1, y0, y1;
+      a0 = A[0]; a1 = A[1];
+      x0 = e0[-0]; x1 = e2[-0];
+      y0 = e0[-1]; y1 = e2[-1];
+      k00_20 = x0 - x1;
+      k01_21 = y0 - y1;
+      e0[-0] = x0 + x1;
+      e0[-1] = y0 + y1;
+      e2[-0] = (k00_20)*a0 - (k01_21) * a1;
+      e2[-1] = (k01_21)*a0 + (k00_20) * a1;
 
       A += k1;
 
-      k00_20 = e0[-2] - e2[-2];
-      k01_21 = e0[-3] - e2[-3];
-      e0[-2] += e2[-2];//e0[-2] = e0[-2] + e2[-2];
-      e0[-3] += e2[-3];//e0[-3] = e0[-3] + e2[-3];
-      e2[-2] = (k00_20)*A[0] - (k01_21) * A[1];
-      e2[-3] = (k01_21)*A[0] + (k00_20) * A[1];
+      a0 = A[0]; a1 = A[1];
+      x0 = e0[-2]; x1 = e2[-2];
+      y0 = e0[-3]; y1 = e2[-3];
+      k00_20 = x0 - x1;
+      k01_21 = y0 - y1;
+      e0[-2] = x0 + x1;
+      e0[-3] = y0 + y1;
+      e2[-2] = (k00_20)*a0 - (k01_21) * a1;
+      e2[-3] = (k01_21)*a0 + (k00_20) * a1;
 
       A += k1;
 
-      k00_20 = e0[-4] - e2[-4];
-      k01_21 = e0[-5] - e2[-5];
-      e0[-4] += e2[-4];//e0[-4] = e0[-4] + e2[-4];
-      e0[-5] += e2[-5];//e0[-5] = e0[-5] + e2[-5];
-      e2[-4] = (k00_20)*A[0] - (k01_21) * A[1];
-      e2[-5] = (k01_21)*A[0] + (k00_20) * A[1];
+      a0 = A[0]; a1 = A[1];
+      x0 = e0[-4]; x1 = e2[-4];
+      y0 = e0[-5]; y1 = e2[-5];
+      k00_20 = x0 - x1;
+      k01_21 = y0 - y1;
+      e0[-4] = x0 + x1;
+      e0[-5] = y0 + y1;
+      e2[-4] = (k00_20)*a0 - (k01_21) * a1;
+      e2[-5] = (k01_21)*a0 + (k00_20) * a1;
 
       A += k1;
 
-      k00_20 = e0[-6] - e2[-6];
-      k01_21 = e0[-7] - e2[-7];
-      e0[-6] += e2[-6];//e0[-6] = e0[-6] + e2[-6];
-      e0[-7] += e2[-7];//e0[-7] = e0[-7] + e2[-7];
-      e2[-6] = (k00_20)*A[0] - (k01_21) * A[1];
-      e2[-7] = (k01_21)*A[0] + (k00_20) * A[1];
+      a0 = A[0]; a1 = A[1];
+      x0 = e0[-6]; x1 = e2[-6];
+      y0 = e0[-7]; y1 = e2[-7];
+      k00_20 = x0 - x1;
+      k01_21 = y0 - y1;
+      e0[-6] = x0 + x1;
+      e0[-7] = y0 + y1;
+      e2[-6] = (k00_20)*a0 - (k01_21) * a1;
+      e2[-7] = (k01_21)*a0 + (k00_20) * a1;
 
       e0 -= 8;
       e2 -= 8;
@@ -2518,31 +2916,40 @@ static void imdct_step3_inner_s_loop(int n, float *e, int i_off, int k_off, floa
    float *ee2 = ee0+k_off;
 
    for (i=n; i > 0; --i) {
-      k00     = ee0[ 0] - ee2[ 0];
-      k11     = ee0[-1] - ee2[-1];
-      ee0[ 0] =  ee0[ 0] + ee2[ 0];
-      ee0[-1] =  ee0[-1] + ee2[-1];
+      float x0, x1, y0, y1;
+      x0 = ee0[ 0]; x1 = ee2[ 0];
+      y0 = ee0[-1]; y1 = ee2[-1];
+      k00     = x0 - x1;
+      k11     = y0 - y1;
+      ee0[ 0] =  x0 + x1;
+      ee0[-1] =  y0 + y1;
       ee2[ 0] = (k00) * A0 - (k11) * A1;
       ee2[-1] = (k11) * A0 + (k00) * A1;
 
-      k00     = ee0[-2] - ee2[-2];
-      k11     = ee0[-3] - ee2[-3];
-      ee0[-2] =  ee0[-2] + ee2[-2];
-      ee0[-3] =  ee0[-3] + ee2[-3];
+      x0 = ee0[-2]; x1 = ee2[-2];
+      y0 = ee0[-3]; y1 = ee2[-3];
+      k00     = x0 - x1;
+      k11     = y0 - y1;
+      ee0[-2] =  x0 + x1;
+      ee0[-3] =  y0 + y1;
       ee2[-2] = (k00) * A2 - (k11) * A3;
       ee2[-3] = (k11) * A2 + (k00) * A3;
 
-      k00     = ee0[-4] - ee2[-4];
-      k11     = ee0[-5] - ee2[-5];
-      ee0[-4] =  ee0[-4] + ee2[-4];
-      ee0[-5] =  ee0[-5] + ee2[-5];
+      x0 = ee0[-4]; x1 = ee2[-4];
+      y0 = ee0[-5]; y1 = ee2[-5];
+      k00     = x0 - x1;
+      k11     = y0 - y1;
+      ee0[-4] =  x0 + x1;
+      ee0[-5] =  y0 + y1;
       ee2[-4] = (k00) * A4 - (k11) * A5;
       ee2[-5] = (k11) * A4 + (k00) * A5;
 
-      k00     = ee0[-6] - ee2[-6];
-      k11     = ee0[-7] - ee2[-7];
-      ee0[-6] =  ee0[-6] + ee2[-6];
-      ee0[-7] =  ee0[-7] + ee2[-7];
+      x0 = ee0[-6]; x1 = ee2[-6];
+      y0 = ee0[-7]; y1 = ee2[-7];
+      k00     = x0 - x1;
+      k11     = y0 - y1;
+      ee0[-6] =  x0 + x1;
+      ee0[-7] =  y0 + y1;
       ee2[-6] = (k00) * A6 - (k11) * A7;
       ee2[-7] = (k11) * A6 + (k00) * A7;
 
@@ -2626,6 +3033,43 @@ static void imdct_step3_inner_s_loop_ld654(int n, float *e, int i_off, float *A,
    }
 }
 
+// step 7 的蝶形核：d/e 各 4 个值由调用方给出（融合路径直接从位反转数据取），
+// 逐元素表达式与原先的 step 7 完全一致，故结果逐位相同。
+static __forceinline void imdct_step7_pair(float *d, float *e, const float *C,
+      float d0, float d1, float d2, float d3,
+      float e0, float e1, float e2, float e3)
+{
+   float a02, a11, b0, b1, b2, b3;
+
+   a02 = d0 - e2;
+   a11 = d1 + e3;
+
+   b0 = C[1]*a02 + C[0]*a11;
+   b1 = C[1]*a11 - C[0]*a02;
+
+   b2 = d0 + e2;
+   b3 = d1 - e3;
+
+   d[0] = b2 + b0;
+   d[1] = b3 + b1;
+   e[2] = b2 - b0;
+   e[3] = b1 - b3;
+
+   a02 = d2 - e0;
+   a11 = d3 + e1;
+
+   b0 = C[3]*a02 + C[2]*a11;
+   b1 = C[3]*a11 - C[2]*a02;
+
+   b2 = d2 + e0;
+   b3 = d3 - e1;
+
+   d[2] = b2 + b0;
+   d[3] = b3 + b1;
+   e[0] = b2 - b0;
+   e[1] = b1 - b3;
+}
+
 static void inverse_mdct(float *buffer, int n, vorb *f, int blocktype)
 {
    int n2 = n >> 1, n4 = n >> 2, n8 = n >> 3, l;
@@ -2657,26 +3101,56 @@ static void inverse_mdct(float *buffer, int n, vorb *f, int blocktype)
    // are 1/2 too small, and need to be compensated for.
 
    {
-      float *d,*e, *AA, *e_stop;
+      float *STB_VORBIS_RESTRICT d;
+      float *STB_VORBIS_RESTRICT e;
+      float *STB_VORBIS_RESTRICT AA;
       d = &buf2[n2-2];
       AA = A;
       e = &buffer[0];
-      e_stop = &buffer[n2];
-      while (e != e_stop) {
-         d[1] = (e[0] * AA[0] - e[2]*AA[1]);
-         d[0] = (e[0] * AA[1] + e[2]*AA[0]);
-         d -= 2;
-         AA += 2;
-         e += 4;
+      // 2 路展开（n2>>2 次迭代分组）；d/e/AA 三缓冲区互不重叠，逐元素表达式顺序不变
+      {
+         int cnt = n2 >> 2;
+         if (cnt & 1) {
+            float e0 = e[0], e2 = e[2];
+            float a0 = AA[0], a1 = AA[1];
+            d[1] = (e0 * a0 - e2*a1);
+            d[0] = (e0 * a1 + e2*a0);
+            d -= 2; AA += 2; e += 4; --cnt;
+         }
+         for (cnt >>= 1; cnt > 0; --cnt) {
+            float e0 = e[0], e2 = e[2];
+            float a0 = AA[0], a1 = AA[1];
+            float f0 = e[4], f2 = e[6];
+            float b0 = AA[2], b1 = AA[3];
+            d[1] = (e0 * a0 - e2*a1);
+            d[0] = (e0 * a1 + e2*a0);
+            d[-1] = (f0 * b0 - f2*b1);
+            d[-2] = (f0 * b1 + f2*b0);
+            d -= 4; AA += 4; e += 8;
+         }
       }
 
       e = &buffer[n2-3];
-      while (d >= buf2) {
-         d[1] = (-e[2] * AA[0] - -e[0]*AA[1]);
-         d[0] = (-e[2] * AA[1] + -e[0]*AA[0]);
-         d -= 2;
-         AA += 2;
-         e -= 4;
+      {
+         int cnt = n2 >> 2;
+         if (cnt & 1) {
+            float e0 = -e[0], e2 = -e[2];
+            float a0 = AA[0], a1 = AA[1];
+            d[1] = (e2 * a0 - e0*a1);
+            d[0] = (e2 * a1 + e0*a0);
+            d -= 2; AA += 2; e -= 4; --cnt;
+         }
+         for (cnt >>= 1; cnt > 0; --cnt) {
+            float e0 = -e[0], e2 = -e[2];
+            float a0 = AA[0], a1 = AA[1];
+            float f0 = -e[-4], f2 = -e[-2];
+            float b0 = AA[2], b1 = AA[3];
+            d[1] = (e2 * a0 - e0*a1);
+            d[0] = (e2 * a1 + e0*a0);
+            d[-1] = (f2 * b0 - f0*b1);
+            d[-2] = (f2 * b1 + f0*b0);
+            d -= 4; AA += 4; e -= 8;
+         }
       }
    }
 
@@ -2702,20 +3176,24 @@ static void inverse_mdct(float *buffer, int n, vorb *f, int blocktype)
 
       while (AA >= A) {
          float v40_20, v41_21;
+         // 写回 d0/d1 前读取 e0/e1/AA（与 u 写入不重叠），消除重复加载
+         float s0 = e0[0], s1 = e0[1], t0 = e1[0], t1 = e1[1];
+         float w4 = AA[4], w5 = AA[5], w0 = AA[0], w1 = AA[1];
+         float p2 = e0[2], p3 = e0[3], q2 = e1[2], q3 = e1[3];
 
-         v41_21 = e0[1] - e1[1];
-         v40_20 = e0[0] - e1[0];
-         d0[1]  = e0[1] + e1[1];
-         d0[0]  = e0[0] + e1[0];
-         d1[1]  = v41_21*AA[4] - v40_20*AA[5];
-         d1[0]  = v40_20*AA[4] + v41_21*AA[5];
+         v41_21 = s1 - t1;
+         v40_20 = s0 - t0;
+         d0[1]  = s1 + t1;
+         d0[0]  = s0 + t0;
+         d1[1]  = v41_21*w4 - v40_20*w5;
+         d1[0]  = v40_20*w4 + v41_21*w5;
 
-         v41_21 = e0[3] - e1[3];
-         v40_20 = e0[2] - e1[2];
-         d0[3]  = e0[3] + e1[3];
-         d0[2]  = e0[2] + e1[2];
-         d1[3]  = v41_21*AA[0] - v40_20*AA[1];
-         d1[2]  = v40_20*AA[0] + v41_21*AA[1];
+         v41_21 = p3 - q3;
+         v40_20 = p2 - q2;
+         d0[3]  = p3 + q3;
+         d0[2]  = p2 + q2;
+         d1[3]  = v41_21*w0 - v40_20*w1;
+         d1[2]  = v40_20*w0 + v41_21*w1;
 
          AA -= 8;
 
@@ -2778,6 +3256,46 @@ static void inverse_mdct(float *buffer, int n, vorb *f, int blocktype)
 
    // output is u
 
+   // step 4, 5, 6, 7（融合实现）：原实现先把位反转数据拷进 v（step 4/5/6），
+   // 再对 v 做原地蝶形（step 7）。两者恰好按 g <-> (n4/8-1-g) 对称配对，因此这里
+   // 直接从 u 的位反转位置取数、在寄存器里完成蝶形后只写一次 v：
+   // 省掉 n2 次中间写 + n2 次中间读，逐元素表达式与原来一一对应（逐位相同）。
+   // n4 为 16 的整数倍时（Vorbis 块长恒为 2 的幂，故实际总成立）走融合路径。
+   if ((n4 & 15) == 0) {
+      // u 仍然执行到这里（step 3 的输出），此时对 v 只有写入、没有读取
+      float *STB_VORBIS_RESTRICT vv = v;
+      uint16 *brev = f->bit_reverse[blocktype];
+      float *CC = f->C[blocktype];
+      uint16 *bl = brev;                     // -> bitrev[4g]，自低位组递增
+      uint16 *bh = brev + (n4 >> 1) - 4;     // -> bitrev[4g']，g' = n4/8-1-g，自高位组递减
+      float *dA = vv + n4 - 8;               // 组 g 自身的 d 区（高索引半区）
+      float *eA = vv + n4;                   // 配对组 g' 提供的 e 区（紧接其后）
+      float *CA = CC + n4 - 8;
+      float *dB = vv;                        // 组 g' 自身的 d 区（低索引半区）
+      float *eB = vv + n2 - 8;               // 配对组 g 提供的 e 区（末尾区）
+      float *CB = CC;
+      int cntg = n4 >> 4;
+      while (cntg-- > 0) {
+         imdct_step7_pair(dA, eA + 4, CA,
+               u[bl[3]+3], u[bl[3]+2], u[bl[2]+3], u[bl[2]+2],
+               u[bh[1]+1], u[bh[1]+0], u[bh[0]+1], u[bh[0]+0]);
+         // 与上一条共用 bl[3]/bl[2] 与 bh[1]/bh[0] 的全部 4 个分量（仅调整语句顺序，目标区互不重叠）
+         imdct_step7_pair(dB + 4, eB, CB + 4,
+               u[bh[1]+3], u[bh[1]+2], u[bh[0]+3], u[bh[0]+2],
+               u[bl[3]+1], u[bl[3]+0], u[bl[2]+1], u[bl[2]+0]);
+         imdct_step7_pair(dA + 4, eA, CA + 4,
+               u[bl[1]+3], u[bl[1]+2], u[bl[0]+3], u[bl[0]+2],
+               u[bh[3]+1], u[bh[3]+0], u[bh[2]+1], u[bh[2]+0]);
+         imdct_step7_pair(dB, eB + 4, CB,
+               u[bh[3]+3], u[bh[3]+2], u[bh[2]+3], u[bh[2]+2],
+               u[bl[1]+1], u[bl[1]+0], u[bl[0]+1], u[bl[0]+0]);
+         bl += 4; bh -= 4;
+         dA -= 8; eA += 8; CA -= 8;
+         dB += 8; eB -= 8; CB += 8;
+      }
+   } else {
+   // 回退分支：保留原实现（n4 不是 16 的倍数时才会走到；Vorbis 块长恒为 2 的幂，
+   // 实际不会有合法码流落到这里）
    // step 4, 5, and 6
    // cannot be in-place because of step 5
    {
@@ -2789,24 +3307,37 @@ static void inverse_mdct(float *buffer, int n, vorb *f, int blocktype)
 
       float *d0 = &v[n4-4];
       float *d1 = &v[n2-4];
-      while (d0 >= v) {
-         int k4;
-
-         k4 = bitrev[0];
-         d1[3] = u[k4+0];
-         d1[2] = u[k4+1];
-         d0[3] = u[k4+2];
-         d0[2] = u[k4+3];
-
-         k4 = bitrev[1];
-         d1[1] = u[k4+0];
-         d1[0] = u[k4+1];
-         d0[1] = u[k4+2];
-         d0[0] = u[k4+3];
-
-         d0 -= 4;
-         d1 -= 4;
-         bitrev += 2;
+      // 先读入局部量再写回（u 与 v 缓冲区不重叠）；每轮并行处理 2 个 bitrev 项
+      {
+         int cnt = n4 >> 2;
+         while (cnt >= 2) {
+            int k4;
+            float a0,a1,a2,a3;
+            k4 = bitrev[0];
+            a0 = u[k4+0]; a1 = u[k4+1]; a2 = u[k4+2]; a3 = u[k4+3];
+            d1[3] = a0; d1[2] = a1; d0[3] = a2; d0[2] = a3;
+            k4 = bitrev[1];
+            a0 = u[k4+0]; a1 = u[k4+1]; a2 = u[k4+2]; a3 = u[k4+3];
+            d1[1] = a0; d1[0] = a1; d0[1] = a2; d0[0] = a3;
+            k4 = bitrev[2];
+            a0 = u[k4+0]; a1 = u[k4+1]; a2 = u[k4+2]; a3 = u[k4+3];
+            d1[-1] = a0; d1[-2] = a1; d0[-1] = a2; d0[-2] = a3;
+            k4 = bitrev[3];
+            a0 = u[k4+0]; a1 = u[k4+1]; a2 = u[k4+2]; a3 = u[k4+3];
+            d1[-3] = a0; d1[-4] = a1; d0[-3] = a2; d0[-4] = a3;
+            d0 -= 8; d1 -= 8; bitrev += 4; cnt -= 2;
+         }
+         while (cnt > 0) {
+            int k4;
+            float a0,a1,a2,a3;
+            k4 = bitrev[0];
+            a0 = u[k4+0]; a1 = u[k4+1]; a2 = u[k4+2]; a3 = u[k4+3];
+            d1[3] = a0; d1[2] = a1; d0[3] = a2; d0[2] = a3;
+            k4 = bitrev[1];
+            a0 = u[k4+0]; a1 = u[k4+1]; a2 = u[k4+2]; a3 = u[k4+3];
+            d1[1] = a0; d1[0] = a1; d0[1] = a2; d0[0] = a3;
+            d0 -= 4; d1 -= 4; bitrev += 2; --cnt;
+         }
       }
    }
    // (paper output is u, now v)
@@ -2860,6 +3391,7 @@ static void inverse_mdct(float *buffer, int n, vorb *f, int blocktype)
          e -= 4;
       }
    }
+   }
 
    // data must be in buf2
 
@@ -2880,47 +3412,81 @@ static void inverse_mdct(float *buffer, int n, vorb *f, int blocktype)
       d1 = &buffer[n2-4];
       d2 = &buffer[n2];
       d3 = &buffer[n-4];
-      while (e >= v) {
+      // 2 路展开：n2 为 2 的幂，n2>>3 计数恒为偶数；逐元素表达式顺序不变
+      int cnt = n2 >> 3;
+      while (cnt >= 2) {
          float p0,p1,p2,p3;
+         float e0 = e[0], e1 = e[1], e2 = e[2], e3 = e[3];
+         float e4 = e[4], e5 = e[5], e6 = e[6], e7 = e[7];
+         float b0 = B[0], b1 = B[1], b2 = B[2], b3 = B[3];
+         float b4 = B[4], b5 = B[5], b6 = B[6], b7 = B[7];
 
-         p3 =  e[6]*B[7] - e[7]*B[6];
-         p2 = -e[6]*B[6] - e[7]*B[7];
+         p3 =  e6*b7 - e7*b6;
+         p2 = -e6*b6 - e7*b7;
+         d0[0] =   p3; d1[3] = - p3; d2[0] =   p2; d3[3] =   p2;
 
-         d0[0] =   p3;
-         d1[3] = - p3;
-         d2[0] =   p2;
-         d3[3] =   p2;
+         p1 =  e4*b5 - e5*b4;
+         p0 = -e4*b4 - e5*b5;
+         d0[1] =   p1; d1[2] = - p1; d2[1] =   p0; d3[2] =   p0;
 
-         p1 =  e[4]*B[5] - e[5]*B[4];
-         p0 = -e[4]*B[4] - e[5]*B[5];
+         p3 =  e2*b3 - e3*b2;
+         p2 = -e2*b2 - e3*b3;
+         d0[2] =   p3; d1[1] = - p3; d2[2] =   p2; d3[1] =   p2;
 
-         d0[1] =   p1;
-         d1[2] = - p1;
-         d2[1] =   p0;
-         d3[2] =   p0;
+         p1 =  e0*b1 - e1*b0;
+         p0 = -e0*b0 - e1*b1;
+         d0[3] =   p1; d1[0] = - p1; d2[3] =   p0; d3[0] =   p0;
 
-         p3 =  e[2]*B[3] - e[3]*B[2];
-         p2 = -e[2]*B[2] - e[3]*B[3];
+         e0 = e[-8]; e1 = e[-7]; e2 = e[-6]; e3 = e[-5];
+         e4 = e[-4]; e5 = e[-3]; e6 = e[-2]; e7 = e[-1];
+         b0 = B[-8]; b1 = B[-7]; b2 = B[-6]; b3 = B[-5];
+         b4 = B[-4]; b5 = B[-3]; b6 = B[-2]; b7 = B[-1];
 
-         d0[2] =   p3;
-         d1[1] = - p3;
-         d2[2] =   p2;
-         d3[1] =   p2;
+         p3 =  e6*b7 - e7*b6;
+         p2 = -e6*b6 - e7*b7;
+         d0[4] =   p3; d1[-1] = - p3; d2[4] =   p2; d3[-1] =   p2;
 
-         p1 =  e[0]*B[1] - e[1]*B[0];
-         p0 = -e[0]*B[0] - e[1]*B[1];
+         p1 =  e4*b5 - e5*b4;
+         p0 = -e4*b4 - e5*b5;
+         d0[5] =   p1; d1[-2] = - p1; d2[5] =   p0; d3[-2] =   p0;
 
-         d0[3] =   p1;
-         d1[0] = - p1;
-         d2[3] =   p0;
-         d3[0] =   p0;
+         p3 =  e2*b3 - e3*b2;
+         p2 = -e2*b2 - e3*b3;
+         d0[6] =   p3; d1[-3] = - p3; d2[6] =   p2; d3[-3] =   p2;
 
-         B -= 8;
-         e -= 8;
-         d0 += 4;
-         d2 += 4;
-         d1 -= 4;
-         d3 -= 4;
+         p1 =  e0*b1 - e1*b0;
+         p0 = -e0*b0 - e1*b1;
+         d0[7] =   p1; d1[-4] = - p1; d2[7] =   p0; d3[-4] =   p0;
+
+         B -= 16;
+         e -= 16;
+         d0 += 8;
+         d2 += 8;
+         d1 -= 8;
+         d3 -= 8;
+         cnt -= 2;
+      }
+      while (cnt > 0) {
+         float p0,p1,p2,p3;
+         float e0 = e[0], e1 = e[1], e2 = e[2], e3 = e[3];
+         float e4 = e[4], e5 = e[5], e6 = e[6], e7 = e[7];
+         float b0 = B[0], b1 = B[1], b2 = B[2], b3 = B[3];
+         float b4 = B[4], b5 = B[5], b6 = B[6], b7 = B[7];
+
+         p3 =  e6*b7 - e7*b6;
+         p2 = -e6*b6 - e7*b7;
+         d0[0] =   p3; d1[3] = - p3; d2[0] =   p2; d3[3] =   p2;
+         p1 =  e4*b5 - e5*b4;
+         p0 = -e4*b4 - e5*b5;
+         d0[1] =   p1; d1[2] = - p1; d2[1] =   p0; d3[2] =   p0;
+         p3 =  e2*b3 - e3*b2;
+         p2 = -e2*b2 - e3*b3;
+         d0[2] =   p3; d1[1] = - p3; d2[2] =   p2; d3[1] =   p2;
+         p1 =  e0*b1 - e1*b0;
+         p0 = -e0*b0 - e1*b1;
+         d0[3] =   p1; d1[0] = - p1; d2[3] =   p0; d3[0] =   p0;
+         B -= 8; e -= 8; d0 += 4; d2 += 4; d1 -= 4; d3 -= 4;
+         --cnt;
       }
    }
 
@@ -3328,21 +3894,20 @@ static int vorbis_decode_packet_rest(vorb *f, int *len, Mode *m, int left_start,
 
 // INVERSE COUPLING
    for (i = map->coupling_steps-1; i >= 0; --i) {
-      int n2 = n >> 1;
       float *m = f->channel_buffers[map->chan[i].magnitude];
       float *a = f->channel_buffers[map->chan[i].angle    ];
       for (j=0; j < n2; ++j) {
+         float mj = m[j];  // 每个样本只加载一次，判定与运算复用同一值
+         float aj = a[j];
          float a2,m2;
-         if (m[j] > 0)
-            if (a[j] > 0)
-               m2 = m[j], a2 = m[j] - a[j];
-            else
-               a2 = m[j], m2 = m[j] + a[j];
-         else
-            if (a[j] > 0)
-               m2 = m[j], a2 = m[j] + a[j];
-            else
-               a2 = m[j], m2 = m[j] - a[j];
+         // 等价改写：aj>0 时 m 不变、a 按 mj 符号加减 aj；否则 a 不变、m 按 mj 符号加减 aj
+         if (aj > 0) {
+            m2 = mj;
+            a2 = (mj > 0) ? mj - aj : mj + aj;
+         } else {
+            a2 = mj;
+            m2 = (mj > 0) ? mj + aj : mj - aj;
+         }
          m[j] = m2;
          a[j] = a2;
       }

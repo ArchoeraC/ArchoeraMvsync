@@ -110,6 +110,7 @@ pub fn parseHeader(br: *BitReader) Error!FrameHeader {
 
     // CRC-8：读掉 CRC 字节后，累加器应回到 0
     _ = try br.readBits(8);
+    br.flushCrc(); // 懒 CRC：把已消费字节（含 CRC 字节）补计入
     if (br.crc8 != 0) return error.Corrupt;
 
     return .{

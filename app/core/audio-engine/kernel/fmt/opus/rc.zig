@@ -113,6 +113,26 @@ fn ffSqrt(a: u32) u32 {
     return @intFromFloat(@sqrt(@as(f64, @floatFromInt(a))));
 }
 
+/// tellFrac 的 3 位小数部分查找表：索引 = 归一化 16 位尾数 v - 32768，
+/// 值 = 原迭代（3 次 `r = r*r>>15; bit = r>>16; r >>= bit`）依次取出的 3 位。
+/// 由 comptime 用同一迭代直接生成，因此与逐次计算逐位等价。
+const tell_frac_tail: [32768]u8 = blk: {
+    @setEvalBranchQuota(4_000_000);
+    var t: [32768]u8 = undefined;
+    for (0..32768) |idx| {
+        var r: u32 = @intCast(32768 + idx);
+        var bits: u32 = 0;
+        for (0..3) |_| {
+            r = (r * r) >> 15;
+            const bit = r >> 16;
+            bits = (bits << 1) | bit;
+            r >>= @as(u5, @intCast(bit));
+        }
+        t[idx] = @intCast(bits);
+    }
+    break :blk t;
+};
+
 pub const Rc = struct {
     gb: BitReader,
     rb: RawBits = .{},
@@ -347,16 +367,16 @@ pub const Rc = struct {
     }
 
     /// opus_rc_tell_frac（1/8 位精度）
+    ///
+    /// 原实现把 range 归一化为 16 位尾数 v ∈ [32768, 65535] 后做 3 次
+    /// 「平方取高位」迭代，取出 3 个小数位。该 3 位只依赖 v，故预先按同一
+    /// 迭代离线生成 32768 项查表（见 `tell_frac_tail`）：结果逐位一致，
+    /// 热路径由「3 次 imul 串行链」降为「lzcnt + 移位 + 查表」。
     pub fn tellFrac(self: *const Rc) u32 {
         const total_bits = self.total_bits << 3;
-        var rcbuffer: u32 = @as(u32, 31 - @clz(self.range)) + 1;
-        var range = self.range >> @as(u5, @intCast(rcbuffer - 16));
-        for (0..3) |_| {
-            range = range * range >> 15;
-            const bit = range >> 16;
-            rcbuffer = rcbuffer << 1 | bit;
-            range >>= @as(u5, @intCast(bit));
-        }
+        const ilog: u32 = 32 - @clz(self.range); // = 31 - clz + 1
+        const v = (self.range >> @as(u5, @intCast(ilog - 16))) - 32768;
+        const rcbuffer = (ilog << 3) | @as(u32, tell_frac_tail[v]);
         return total_bits - rcbuffer;
     }
 };
@@ -405,6 +425,42 @@ test "opus rc: tell / tell_frac 单调性" {
     rc.range = 0x40000000;
     try testing.expect(rc.tell() > t0);
     try testing.expect(rc.tellFrac() > tf0);
+}
+
+test "opus rc: tellFrac 查表与逐次迭代一致（全 16 位尾数 + 随机 range）" {
+    // 参考实现（原 3 次平方迭代），与查表版逐值比对
+    const Ref = struct {
+        fn frac(range_in: u32, total_bits: u32) u32 {
+            var rcbuffer: u32 = @as(u32, 31 - @clz(range_in)) + 1;
+            var range = range_in >> @as(u5, @intCast(rcbuffer - 16));
+            for (0..3) |_| {
+                range = range * range >> 15;
+                const bit = range >> 16;
+                rcbuffer = rcbuffer << 1 | bit;
+                range >>= @as(u5, @intCast(bit));
+            }
+            return (total_bits << 3) - rcbuffer;
+        }
+    };
+    var prng = std.Random.DefaultPrng.init(0x0bad_c0de);
+    const rnd = prng.random();
+    var round: usize = 0;
+    while (round < 200_000) : (round += 1) {
+        // 实际路径中 decNormalize 后恒有 range > RC_BOT(2^23)，测试只覆盖该域
+        const lo: u32 = (@as(u32, 1) << 23) + 1;
+        var range: u32 = undefined;
+        switch (round % 4) {
+            0 => range = lo + rnd.int(u32) % ((@as(u32, 1) << 23) * 3),
+            1 => range = lo + rnd.int(u32) % 1024,
+            2 => range = (@as(u32, 1) << 31) | rnd.int(u32),
+            else => range = lo + rnd.int(u32) % ((@as(u32, 1) << 31) - lo),
+        }
+        if (range == 0) range = lo;
+        // total_bits 需 ≥ ⌈rcbuffer/8⌉（真实路径 decInit 后 total_bits ≥ 33 且 range 归一化）
+        const total_bits: u32 = 40 + rnd.int(u32) % 100000;
+        var rc = Rc{ .gb = undefined, .range = range, .total_bits = total_bits };
+        try testing.expectEqual(Ref.frac(range, total_bits), rc.tellFrac());
+    }
 }
 
 test "opus rc: dec_log 二分读取一致性" {

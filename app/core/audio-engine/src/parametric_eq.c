@@ -141,6 +141,24 @@ void parametric_eq_set_bands(ParametricEq *eq, const float *flat, int band_count
     if (band_count > eq->max_bands) band_count = eq->max_bands;
     eq->band_count = band_count;
 
+    /* C 侧段表镜像（passthrough 门控与纯 C 路径共用）：内核路径也须维护，
+     * 使 C 侧直通判定与内核 era_peq_* 保持一致。 */
+    for (int i = 0; i < band_count; i++) {
+        int kind = (int)flat[i * 4 + 0];
+        PeqBand *b = &eq->bands[i];
+        if (kind != PEQ_KIND_PEAK && kind != PEQ_KIND_LOW_SHELF &&
+            kind != PEQ_KIND_HIGH_SHELF) {
+            b->enabled = false;
+            continue;
+        }
+        b->kind = kind;
+        b->freq = era_dsp_clamp_freq(flat[i * 4 + 1], eq->sample_rate, PEQ_MIN_FREQ);
+        b->q = peq_clamp_q(flat[i * 4 + 2]);
+        b->gain_db = era_dsp_sanitize_gain(flat[i * 4 + 3]);
+        b->enabled = true;
+    }
+    peq_recompute_passthrough(eq);
+
 #if defined(HAS_ARCHOERA_KERNEL)
     if (eq->zk) {
         zk_dsp_peq_clear(eq->zk);
@@ -159,23 +177,9 @@ void parametric_eq_set_bands(ParametricEq *eq, const float *flat, int band_count
     for (int j = 0; j < eq->max_bands * eq->channels; j++) {
         era_biquad_reset(&eq->filters[j]);
     }
-
     for (int i = 0; i < band_count; i++) {
-        int kind = (int)flat[i * 4 + 0];
-        PeqBand *b = &eq->bands[i];
-        if (kind != PEQ_KIND_PEAK && kind != PEQ_KIND_LOW_SHELF &&
-            kind != PEQ_KIND_HIGH_SHELF) {
-            b->enabled = false;
-            continue;
-        }
-        b->kind = kind;
-        b->freq = era_dsp_clamp_freq(flat[i * 4 + 1], eq->sample_rate, PEQ_MIN_FREQ);
-        b->q = peq_clamp_q(flat[i * 4 + 2]);
-        b->gain_db = era_dsp_sanitize_gain(flat[i * 4 + 3]);
-        b->enabled = true;
-        peq_recompute_band(eq, i);
+        if (eq->bands[i].enabled) peq_recompute_band(eq, i);
     }
-    peq_recompute_passthrough(eq);
 }
 
 void parametric_eq_set_enabled(ParametricEq *eq, bool enabled)
@@ -194,18 +198,21 @@ void parametric_eq_set_preamp(ParametricEq *eq, float preamp_db)
 {
     if (!eq) return;
     eq->preamp_db = era_dsp_sanitize_gain(preamp_db);
+    peq_recompute_passthrough(eq);
 #if defined(HAS_ARCHOERA_KERNEL)
     if (eq->zk) {
         zk_dsp_peq_set_preamp(eq->zk, preamp_db);
         return;
     }
 #endif
-    peq_recompute_passthrough(eq);
 }
 
 void parametric_eq_process(ParametricEq *eq, float *pcm, int samples)
 {
     if (!eq || !pcm || samples <= 0) return;
+    /* 未启用 / 无有效段且 preamp=0：与内核 era_peq_process 首两行一致，
+     * 直接返回，免去每块内核 FFI 调用（默认旁通）。 */
+    if (!eq->enabled || eq->passthrough) return;
 
 #if defined(HAS_ARCHOERA_KERNEL)
     if (eq->zk) {
@@ -213,8 +220,6 @@ void parametric_eq_process(ParametricEq *eq, float *pcm, int samples)
         return;
     }
 #endif
-
-    if (!eq->enabled || eq->passthrough) return;
 
     float preamp = powf(10.0f, eq->preamp_db / 20.0f);
 

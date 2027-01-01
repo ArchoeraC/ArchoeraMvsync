@@ -1229,6 +1229,9 @@ void reverb_reset(Reverb *rv)
 void reverb_process(Reverb *rv, float *pcm, int samples)
 {
     if (!rv || !pcm || samples <= 0) return;
+    /* 默认旁通 / 未绑定 IR：与内核 isActive 判定一致（enabled && ir != NULL），
+     * 直接返回，免去每块内核 FFI 调用。 */
+    if (!rv->enabled || !rv->ir) return;
 #if defined(HAS_ARCHOERA_KERNEL)
     if (rv->zk) zk_dsp_reverb_process(rv->zk, pcm, samples);
 #endif

@@ -27,6 +27,18 @@ const kio = @import("io.zig");
 const kerr = @import("error.zig");
 const streambuf = @import("streambuf.zig");
 const probe = @import("probe.zig");
+const convert = @import("pcm/convert.zig");
+const common = @import("capi/common.zig");
+const tables = @import("tables.zig");
+
+var stream_id_seq = std.atomic.Value(u64).init(1);
+
+pub const StepJob = struct {
+    cell: task.Task = .{ .run = Session.noopBody },
+    sess: *Session = undefined,
+    token: u64 = 0,
+    prev: ?*StepJob = null,
+};
 
 pub const SessState = enum(u8) {
     new, // 已 open 壳，未 start
@@ -49,6 +61,33 @@ pub const CallbackOwner = struct {
     destroy: *const fn (ctx: *anyopaque, allocator: std.mem.Allocator) void,
 };
 
+/// 首块预读容量上限（字节；有界 Prime，仅命中会话分配）。与设计稿 64 KiB 一致。
+pub const prime_capacity_bytes: usize = 64 * 1024;
+/// 默认首读请求帧数（现行 native_process_chunk 请求；方案 C 再单独比较）。
+pub const prime_default_frames: usize = 2048;
+
+/// 有界首块预读（方案 A：open 与首次 read 合并到同一 Worker 任务体）。
+/// 保存原始（原生位深）样本与消费游标/终态；只在命中的起播会话分配。
+/// 消费方经 `consumePrime` 按 `zk_engine_read` 的转换规则输出 float32。
+pub const PrimeState = struct {
+    buf: []u8 = &.{},
+    frames: usize = 0,
+    cursor: usize = 0,
+    eof: bool = false,
+    err: ?kerr.Error = null,
+    valid: bool = false,
+    gen: u64 = 0,
+    stream_id: u64 = 0,
+};
+
+pub const PrimeStep = struct {
+    produced: usize = 0,
+    eof: bool = false,
+    err: ?kerr.Error = null,
+    /// Prime 已耗尽且无终态（调用方按原契约派发普通 read 补读）。
+    exhausted: bool = false,
+};
+
 pub const Session = struct {
     state: SessState = .new,
     allocator: std.mem.Allocator,
@@ -63,6 +102,11 @@ pub const Session = struct {
 
     /// AS2：专属 worker 槽（pinned 1:1；null = 全局队列模式）。释放见 releasePin/close。
     pinned_id: ?usize = null,
+    /// 专属绑定令牌（BindingKey）：旧会话的 release 对新绑定无效。
+    bind: ?runtime.PinnedBinding = null,
+    /// 流身份 StreamKey = (stream_id, epoch)。
+    stream_id: u64 = 0,
+    stream_epoch: u64 = 1,
     /// 会话运行所在的 runtime（pinned close 步骤内释放专属 worker 用；start 时记录）。
     rt: ?*runtime.Runtime = null,
     /// AS4：格式提示（C ABI ZkFormatHint 数值；0=auto → 常规 probe）。
@@ -71,8 +115,21 @@ pub const Session = struct {
     /// AS5：会话级取消请求（原子；read 步首观察到 → failed(error.Aborted)，不抢占运行中的块）。
     cancel_flag: std.atomic.Value(bool) = std.atomic.Value(bool).init(false),
 
-    /// 当前步的完工槽（open/read/seek/close 复用同一会话级事件）
-    step: task.Task = .{ .run = noopBody },
+    /// 方案 A：起播预读（open+prime 合并派发）；默认不启用（valid=false）。
+    prime: PrimeState = .{},
+    /// 起播任务请求的首读帧数（0 = 不预读，走普通 open 后 read）。
+    prime_request_frames: usize = 0,
+    /// 会话代际：seek/close/start 递增，用于阻绝不匹配的 prime 发布/消费。
+    gen: u64 = 0,
+    /// 已成功提交到池的步骤任务数（含 open/prime 合并后的单任务；基准/测试观测）。
+    task_count: usize = 0,
+
+    /// 当前步的完成单元（指向独立 StepJob.cell；旧步骤单元不会被新步骤覆盖）。
+    step: *task.Task = undefined,
+    step_jobs: ?*StepJob = null,
+    current_job: ?*StepJob = null,
+    next_step_token: u64 = 1,
+    active_step: std.atomic.Value(u64) = std.atomic.Value(u64).init(0),
 
     /// 步骤参数（由调用方在触发前写入；worker 读；一次一步，串行）
     req_frames: usize = 0,
@@ -82,17 +139,34 @@ pub const Session = struct {
 
     fn noopBody(_: *task.Task) void {}
 
+    /// 已接收但未运行的步骤失败（无执行者/停机/取消）：回写会话状态并发出完成事件。
+    fn stepFail(ctx: *anyopaque, cause: runtime.Cause) void {
+        const t: *task.Task = @ptrCast(@alignCast(ctx));
+        const job: *StepJob = @fieldParentPtr("cell", t);
+        const sess = job.sess;
+        if (sess.isStepCurrent(job)) {
+            sess.state = .failed;
+        }
+        task.finishWithoutRunAndSignal(t, cause);
+    }
+
     /// 分配会话壳（path 必须调用方持有到 start 完成）
     pub fn create(allocator: std.mem.Allocator, path: []const u8) !*Session {
         const s = try allocator.create(Session);
+        errdefer allocator.destroy(s);
         s.* = .{ .allocator = allocator, .source = .{ .path = path } };
+        s.initIdentity();
+        try s.initStep();
         return s;
     }
 
     /// 内存源会话（data 所有权归调用方，须覆盖会话生命周期）。
     pub fn createMem(allocator: std.mem.Allocator, data: []const u8) !*Session {
         const s = try allocator.create(Session);
+        errdefer allocator.destroy(s);
         s.* = .{ .allocator = allocator, .source = .{ .mem = data } };
+        s.initIdentity();
+        try s.initStep();
         return s;
     }
 
@@ -109,6 +183,13 @@ pub const Session = struct {
             return e;
         };
         s.* = .{ .allocator = allocator, .source = .{ .cb = cb }, .cb_buffer = buf, .cb_owner = owner };
+        s.initIdentity();
+        s.initStep() catch |e| {
+            streambuf.release(peek);
+            allocator.free(buf);
+            allocator.destroy(s);
+            return e;
+        };
         return s;
     }
 
@@ -119,6 +200,14 @@ pub const Session = struct {
 
     /// 释放会话壳与自有缓冲（不要求 `state==closed`；用于 start 失败清理）。
     pub fn destroy(self: *Session) void {
+        self.dropPrime();
+        var j = self.step_jobs;
+        while (j) |job| {
+            const next = job.prev;
+            self.allocator.destroy(job);
+            j = next;
+        }
+        self.step_jobs = null;
         if (self.cb_owner) |o| o.destroy(o.ctx, self.allocator);
         if (self.cb_buffer.len > 0) {
             streambuf.release(self.cb_buffer.len); // N4：归还预算记账（与 createCallback 成对）
@@ -127,37 +216,120 @@ pub const Session = struct {
         self.allocator.destroy(self);
     }
 
-    fn resetStep(self: *Session) void {
-        // 逐字段复位，**不整struct覆写**：`cancel()` 可从任意线程原子写
-        // `step.cancel_requested`，整struct赋值会与之竞争并可能清掉取消请求（A3）。
-        self.step.run = noopBody;
-        self.step.outcome = .pending;
-        self.step.err = null;
-        self.step.event = .unset;
-        // 保留 cancel_requested（会话级取消由 cancel_flag + 本字段共同承载）。
+    fn initIdentity(self: *Session) void {
+        const sid = stream_id_seq.fetchAdd(1, .monotonic);
+        self.stream_id = if (sid == 0) stream_id_seq.fetchAdd(1, .monotonic) else sid;
+        self.stream_epoch = 1;
+        self.gen = 1;
+    }
+
+    fn initStep(self: *Session) !void {
+        const job = try self.allocator.create(StepJob);
+        job.* = .{ .sess = self, .token = 0 };
+        job.cell.run = noopBody;
+        self.step_jobs = job;
+        self.step = &job.cell;
+    }
+
+    pub fn streamKey(self: *const Session) tables.StreamKey {
+        return .{ .stream_id = self.stream_id, .epoch = self.stream_epoch };
+    }
+
+    fn advanceStreamEpoch(self: *Session) void {
+        self.stream_epoch +%= 1;
+        if (self.stream_epoch == 0) self.stream_epoch = 1;
+        self.gen = self.stream_epoch;
+    }
+
+    fn isStepCurrent(self: *const Session, job: *const StepJob) bool {
+        return job.sess == self and self.active_step.load(.acquire) == job.token;
+    }
+
+    fn resetStep(self: *Session) bool {
+        var pick: ?*StepJob = null;
+        var j = self.step_jobs;
+        while (j) |job| {
+            if (job.cell.outcome != .pending) {
+                pick = job;
+                break;
+            }
+            j = job.prev;
+        }
+        if (pick == null) {
+            const job = self.allocator.create(StepJob) catch return false;
+            job.* = .{ .sess = self, .token = 0, .prev = self.step_jobs };
+            job.cell.run = noopBody;
+            self.step_jobs = job;
+            pick = job;
+        }
+        const job = pick.?;
+        self.next_step_token +%= 1;
+        if (self.next_step_token == 0) self.next_step_token = 1;
+        job.sess = self;
+        job.token = self.next_step_token;
+        job.cell.run = noopBody;
+        job.cell.outcome = .pending;
+        job.cell.err = null;
+        job.cell.event = .unset;
+        job.cell.cancel_requested.store(false, .release);
+        self.current_job = job;
+        self.step = &job.cell;
+        self.active_step.store(job.token, .release);
+        return true;
     }
 
     /// 在池 worker 上建实例（probe+open，一次）
     pub fn start(self: *Session, rt: *runtime.Runtime) bool {
+        return self.startPrime(rt, 0);
+    }
+
+    /// 方案 A：起播启动——open 与首次 read 合并到同一 Worker 任务体。
+    /// `prime_frames` 为请求的首读帧数（0 = 与 `start` 完全一致）。
+    pub fn startPrime(self: *Session, rt: *runtime.Runtime, prime_frames: usize) bool {
         std.debug.assert(self.state == .new);
         self.rt = rt;
         self.state = .playing;
+        self.prime_request_frames = prime_frames;
+        if (!self.resetStep()) {
+            self.state = .new;
+            return false;
+        }
         self.prepareStart();
-        return self.dispatch(rt);
+        if (!self.dispatch(rt)) {
+            self.state = .new;
+            return false;
+        }
+        return true;
     }
 
     /// AS2：pinned 启动——先预留一个专属 worker（1 流 : 1 pinned worker，§6.3），
     /// 该会话的所有步骤只在此 worker 上串行执行（不进全局队列、不被回收）。无空闲
     /// worker 时返回 false（调用方回退 `start`/全局队列；默认路径不受影响）。
     pub fn startPinned(self: *Session, rt: *runtime.Runtime) bool {
+        return self.startPinnedPrime(rt, 0);
+    }
+
+    /// AS2 + 方案 A：pinned 起播（open+prime 单任务）。
+    pub fn startPinnedPrime(self: *Session, rt: *runtime.Runtime, prime_frames: usize) bool {
         std.debug.assert(self.state == .new);
-        const id = rt.acquirePinned() orelse return false;
+        const b = rt.acquirePinnedEx() orelse return false;
+        const id = b.slotId();
         self.pinned_id = id;
+        self.bind = b;
         self.rt = rt;
         self.state = .playing;
+        self.prime_request_frames = prime_frames;
+        if (!self.resetStep()) {
+            rt.releasePinnedEx(b);
+            self.bind = null;
+            self.pinned_id = null;
+            self.state = .new;
+            return false;
+        }
         self.prepareStart();
         if (!self.dispatch(rt)) {
-            rt.releasePinned(id);
+            rt.releasePinnedEx(b);
+            self.bind = null;
             self.pinned_id = null;
             self.state = .new;
             return false;
@@ -184,6 +356,12 @@ pub const Session = struct {
 
     /// 显式释放专属 worker（幂等；供停机等非 close-step 路径调用）。
     pub fn releasePin(self: *Session, rt: *runtime.Runtime) void {
+        if (self.bind) |b| {
+            rt.releasePinnedEx(b);
+            self.bind = null;
+            self.pinned_id = null;
+            return;
+        }
         if (self.pinned_id) |id| {
             rt.releasePinned(id);
             self.pinned_id = null;
@@ -191,10 +369,14 @@ pub const Session = struct {
     }
 
     fn prepareStart(self: *Session) void {
-        self.resetStep();
         self.step.run = struct {
             fn f(t: *task.Task) void {
-                const sess: *Session = @fieldParentPtr("step", t);
+                const job: *StepJob = @fieldParentPtr("cell", t);
+                const sess: *Session = job.sess;
+                if (!sess.isStepCurrent(job)) {
+                    t.fail(error.Aborted);
+                    return;
+                }
                 var info: decoder.Info = undefined;
                 // AS4：仅 hint != 0 时走免 probe 直分派（失败内部回退 probe）。
                 const hint: ?probe.Format = if (sess.format_hint != 0)
@@ -223,29 +405,154 @@ pub const Session = struct {
                 };
                 sess.info = info;
                 sess.state = .playing;
+
+                // 方案 A：在**同一个任务体**里完成首读（不向同池再次提交）。
+                // 只对显式请求 prime 的会话生效；open 失败按原逻辑（不预读）。
+                if (sess.prime_request_frames > 0 and !sess.isCancelled() and !t.isCancelled()) {
+                    sess.runPrimeRead(t);
+                }
             }
         }.f;
     }
 
+    /// 起播任务体内首读：分配有界 Prime 缓冲（失败则在读之前退回普通路径），
+    /// 读一次并保存原始样本与终态；EOF/错误留给第一次 read 消费，不误报 open 失败。
+    fn runPrimeRead(self: *Session, t: *task.Task) void {
+        const ch = self.info.channels;
+        const bytes_per = @as(usize, self.info.bits_per_sample) / 8;
+        if (ch == 0 or ch > 16 or bytes_per == 0 or bytes_per > 8) return;
+        const frame_bytes = std.math.mul(usize, ch, bytes_per) catch return;
+        if (frame_bytes == 0) return;
+        const cap_frames_by_bytes = prime_capacity_bytes / frame_bytes;
+        const want_frames = @min(self.prime_request_frames, cap_frames_by_bytes);
+        if (want_frames == 0) return;
+        const total_bytes = std.math.mul(usize, want_frames, frame_bytes) catch return;
+        const buf = self.allocator.alloc(u8, total_bytes) catch return;
+
+        const gen_before = self.gen;
+        const sid_before = self.stream_id;
+        var ch_out: u8 = 0;
+        const read_result = (&self.dec.?).read(buf, want_frames, &ch_out) catch |e| {
+            if (self.gen != gen_before or self.stream_id != sid_before) {
+                self.allocator.free(buf);
+                return;
+            }
+            self.prime = .{ .buf = buf, .frames = 0, .eof = false, .err = e, .valid = true, .gen = gen_before, .stream_id = sid_before };
+            return;
+        };
+        var got = read_result;
+        if (got > want_frames) got = want_frames;
+        if (self.gen != gen_before or self.stream_id != sid_before) {
+            self.allocator.free(buf);
+            return;
+        }
+        // 短读/EOF：Prime 保存已读样本；不足部分由后续普通 read 补读（除非 EOF）。
+        self.prime = .{
+            .buf = buf,
+            .frames = got,
+            .cursor = 0,
+            .eof = (got == 0),
+            .err = null,
+            .valid = true,
+            .gen = gen_before,
+            .stream_id = sid_before,
+        };
+        _ = t;
+    }
+
+    /// 方案 A：消费 Prime 到 float32 输出缓冲；返回本步产出与终态。
+    /// 仅在 Prime 有效/代际匹配时消费；耗尽且无终态返回 exhausted=true。
+    pub fn consumePrime(self: *Session, out: []f32, max_frames: usize) PrimeStep {
+        if (!self.prime.valid) return .{};
+        if (self.prime.gen != self.gen or self.prime.stream_id != self.stream_id) {
+            self.dropPrime();
+            return .{};
+        }
+        const ch = self.info.channels;
+        const bytes_per = @as(usize, self.info.bits_per_sample) / 8;
+        if (ch == 0 or bytes_per == 0) {
+            self.dropPrime();
+            return .{};
+        }
+        const frame_bytes = @as(usize, ch) * bytes_per;
+        const avail = self.prime.frames -| self.prime.cursor;
+        const take = @min(avail, max_frames);
+        if (take > 0) {
+            const off = self.prime.cursor * frame_bytes;
+            const samples = take * @as(usize, ch);
+            const src = self.prime.buf[off .. off + take * frame_bytes];
+            // M6：不再逐块无条件 `@memset(out[0..samples], 0)`——合法位深下 toFloat 写满全部
+            // samples，清零只是白付一次整块写；仅当 toFloat 未写满（位深不受支持等异常路径）
+            // 才补齐尾部，保持与原「先清零」逐字节等价。
+            const n = convert.toFloat(
+                out[0..samples],
+                src,
+                self.info.bits_per_sample,
+                self.info.is_float,
+                common.endianOfCodec(self.info.codec_name),
+            );
+            if (n < samples) @memset(out[n..samples], 0);
+            self.prime.cursor += take;
+        }
+        if (take > 0) {
+            // 先交付已产出的帧；终态/耗尽由下一次调用判定。
+            return .{ .produced = take };
+        }
+        // produced == 0 且缓冲耗尽：传播终态
+        const err = self.prime.err;
+        const eof = self.prime.eof;
+        self.dropPrime();
+        if (err) |e| return .{ .err = e };
+        if (eof) return .{ .eof = true };
+        return .{ .exhausted = true };
+    }
+
+    /// 释放并作废 Prime（seek/close/销毁/取消）。
+    pub fn dropPrime(self: *Session) void {
+        if (self.prime.buf.len > 0) self.allocator.free(self.prime.buf);
+        self.prime = .{};
+    }
+
+    /// 当前是否有可用 Prime 状态（含终态待消费）。
+    pub fn hasPrime(self: *const Session) bool {
+        return self.prime.valid;
+    }
+
     /// 步骤派发：pinned 会话定向到专属 worker；否则（或 pinned 槽失效）走全局队列。
     fn dispatch(self: *Session, rt: *runtime.Runtime) bool {
-        if (self.pinned_id) |id| {
-            if (rt.submitPinned(id, task.jobFor(&self.step))) return true;
-            self.pinned_id = null; // 槽失效 → 退化全局（会话仍可继续，仅失去亲和）
+        if (self.bind) |b| {
+            if (rt.submitPinnedEx(b, task.jobForWithFail(self.step, Session.stepFail))) {
+                self.task_count += 1;
+                return true;
+            }
+            rt.releasePinnedEx(b); // 令牌仍有效则归还；旧令牌 release 无副作用
+            self.bind = null;
+            self.pinned_id = null; // 槽失效/旧绑定 → 退化全局（会话仍可继续，仅失去亲和）
         }
-        return task.spawnInto(rt, &self.step);
+        const ok = rt.submit(task.jobForWithFail(self.step, Session.stepFail));
+        if (ok) self.task_count += 1;
+        return ok;
+    }
+
+    /// 本会话已提交的步骤任务数（基准/测试观测；open+prime 合并 = 1）。
+    pub fn taskCount(self: *const Session) usize {
+        return self.task_count;
     }
 
     /// 一次拉块：解到 out（字节缓冲）至多 req_frames 帧；wait 后读 got_frames
     pub fn read(self: *Session, rt: *runtime.Runtime, out: []u8, max_frames: usize) bool {
-        std.debug.assert(self.state == .playing);
+        if (self.state != .playing or self.dec == null) return false;
         self.out = out;
         self.req_frames = max_frames;
-        self.resetStep();
+        if (!self.resetStep()) return false;
         self.step.run = struct {
             fn f(t: *task.Task) void {
-                const sess: *Session = @fieldParentPtr("step", t);
-                // AS5：步首 fail-fast——已取消（会话级或本步 Task）→ Aborted 收尾。
+                const job: *StepJob = @fieldParentPtr("cell", t);
+                const sess: *Session = job.sess;
+                if (!sess.isStepCurrent(job)) {
+                    t.fail(error.Aborted);
+                    return;
+                }
                 if (sess.isCancelled() or t.isCancelled()) {
                     sess.state = .failed;
                     t.fail(error.Aborted);
@@ -253,10 +560,14 @@ pub const Session = struct {
                 }
                 var ch: u8 = 0;
                 const n = (&sess.dec.?).read(sess.out, sess.req_frames, &ch) catch |e| {
-                    sess.state = .failed;
+                    if (sess.isStepCurrent(job)) sess.state = .failed;
                     t.fail(e);
                     return;
                 };
+                if (!sess.isStepCurrent(job)) {
+                    t.fail(error.Aborted);
+                    return;
+                }
                 sess.got_frames = n;
                 sess.req_frames = 0;
             }
@@ -266,14 +577,21 @@ pub const Session = struct {
 
     /// 跳到毫秒位置
     pub fn seekMs(self: *Session, rt: *runtime.Runtime, ms: i64) bool {
-        std.debug.assert(self.state == .playing);
+        if (self.state != .playing or self.dec == null) return false;
+        self.dropPrime();
+        self.advanceStreamEpoch();
         self.req_ms = ms;
-        self.resetStep();
+        if (!self.resetStep()) return false;
         self.step.run = struct {
             fn f(t: *task.Task) void {
-                const sess: *Session = @fieldParentPtr("step", t);
+                const job: *StepJob = @fieldParentPtr("cell", t);
+                const sess: *Session = job.sess;
+                if (!sess.isStepCurrent(job)) {
+                    t.fail(error.Aborted);
+                    return;
+                }
                 (&sess.dec.?).seekMs(sess.req_ms) catch |e| {
-                    sess.state = .failed;
+                    if (sess.isStepCurrent(job)) sess.state = .failed;
                     t.fail(e);
                     return;
                 };
@@ -284,15 +602,21 @@ pub const Session = struct {
 
     /// 关闭实例（释放 ctx/文件句柄）
     pub fn close(self: *Session, rt: *runtime.Runtime) bool {
-        std.debug.assert(self.state == .playing or self.state == .new);
-        self.resetStep();
+        if (self.state != .playing and self.state != .new) return false;
+        self.dropPrime();
+        self.advanceStreamEpoch();
+        if (!self.resetStep()) return false;
         self.step.run = struct {
             fn f(t: *task.Task) void {
-                const sess: *Session = @fieldParentPtr("step", t);
+                const job: *StepJob = @fieldParentPtr("cell", t);
+                const sess: *Session = job.sess;
+                if (!sess.isStepCurrent(job)) {
+                    t.fail(error.Aborted);
+                    return;
+                }
                 if (sess.dec) |*d| d.deinit();
                 sess.dec = null;
                 sess.state = .closed;
-                // AS2：会话收尾即释放专属 worker（回全局队列，可被回收复用）
                 if (sess.rt) |r| sess.releasePin(r);
             }
         }.f;
@@ -361,7 +685,7 @@ test "session: 分块长流解码 == 一次性解码（帧数/顺序一致，逐
         sess.deinit();
     }
     try testing.expect(sess.start(rt));
-    task.wait(&sess.step);
+    task.wait(sess.step);
     try testing.expectEqual(SessState.playing, sess.state);
     try testing.expectEqual(@as(u32, 8000), sess.info.sample_rate);
 
@@ -371,7 +695,7 @@ test "session: 分块长流解码 == 一次性解码（帧数/顺序一致，逐
     var out_frames: usize = 0;
     for (chunk_sizes) |sz| {
         try testing.expect(sess.read(rt, buf[0 .. sz * 2], sz));
-        task.wait(&sess.step);
+        task.wait(sess.step);
         try testing.expectEqual(SessState.playing, sess.state);
         const n = sess.got_frames;
         for (0..n) |k| {
@@ -383,13 +707,13 @@ test "session: 分块长流解码 == 一次性解码（帧数/顺序一致，逐
     try testing.expectEqual(@as(usize, 16), out_frames);
 
     try testing.expect(sess.seekMs(rt, 0));
-    task.wait(&sess.step);
+    task.wait(sess.step);
     try testing.expect(sess.read(rt, buf[0..16], 8));
-    task.wait(&sess.step);
+    task.wait(sess.step);
     try testing.expectEqual(@as(usize, 8), sess.got_frames);
 
     try testing.expect(sess.close(rt));
-    task.wait(&sess.step);
+    task.wait(sess.step);
     try testing.expectEqual(SessState.closed, sess.state);
 }
 
@@ -413,7 +737,7 @@ test "session: AS2 pinned 启动——专属 worker 串行分块解码 == 一次
     }
     try testing.expect(sess.startPinned(rt));
     try testing.expect(sess.isPinned());
-    task.wait(&sess.step);
+    task.wait(sess.step);
     try testing.expectEqual(SessState.playing, sess.state);
 
     // 分块串行（全程同一 pinned worker）：6+6+4 == 16 帧
@@ -421,21 +745,21 @@ test "session: AS2 pinned 启动——专属 worker 串行分块解码 == 一次
     var total: usize = 0;
     for ([_]usize{ 6, 6, 4 }) |sz| {
         try testing.expect(sess.read(rt, buf[0 .. sz * 2], sz));
-        task.wait(&sess.step);
+        task.wait(sess.step);
         try testing.expectEqual(SessState.playing, sess.state);
         total += sess.got_frames;
     }
     try testing.expectEqual(@as(usize, 16), total);
 
     try testing.expect(sess.seekMs(rt, 0));
-    task.wait(&sess.step);
+    task.wait(sess.step);
     try testing.expect(sess.read(rt, buf[0..16], 8));
-    task.wait(&sess.step);
+    task.wait(sess.step);
     try testing.expectEqual(@as(usize, 8), sess.got_frames);
 
     // close 在 pinned worker 上收尾并归还专属 worker
     try testing.expect(sess.close(rt));
-    task.wait(&sess.step);
+    task.wait(sess.step);
     try testing.expectEqual(SessState.closed, sess.state);
     try testing.expect(!sess.isPinned());
 }
@@ -461,7 +785,7 @@ test "session: 不可解码文件 start → failed（error 收尾，不 panic）
         sess.allocator.destroy(sess);
     }
     try testing.expect(sess.start(rt));
-    task.wait(&sess.step);
+    task.wait(sess.step);
     try testing.expectEqual(SessState.failed, sess.state);
     try testing.expectEqual(task.Outcome.failed, sess.step.outcome);
 }
@@ -485,14 +809,14 @@ test "AS5 session: cancel 后 read 步首观察到 → failed(error.Aborted；�
         sess.destroy();
     }
     try testing.expect(sess.start(rt));
-    task.wait(&sess.step);
+    task.wait(sess.step);
     try testing.expectEqual(SessState.playing, sess.state);
 
     sess.cancel();
     try testing.expect(sess.isCancelled());
     var buf: [64]u8 = undefined;
     try testing.expect(sess.read(rt, buf[0..16], 8));
-    task.wait(&sess.step);
+    task.wait(sess.step);
     try testing.expectEqual(SessState.failed, sess.state);
     try testing.expectEqual(task.Outcome.failed, sess.step.outcome);
     try testing.expectEqual(error.Aborted, sess.step.err.?);
@@ -520,14 +844,14 @@ test "AS4 session: format_hint 路由——正确提示免 probe；错误提示�
         }
         sess.format_hint = 1;
         try testing.expect(sess.start(rt));
-        task.wait(&sess.step);
+        task.wait(sess.step);
         try testing.expectEqual(SessState.playing, sess.state);
         var buf: [64]u8 = undefined;
         try testing.expect(sess.read(rt, buf[0..16], 8));
-        task.wait(&sess.step);
+        task.wait(sess.step);
         try testing.expectEqual(@as(usize, 8), sess.got_frames);
         try testing.expect(sess.close(rt));
-        task.wait(&sess.step);
+        task.wait(sess.step);
     }
 
     // 错误提示（flac=2）：分派失败 → 回退 probe → 仍能 start/read
@@ -539,13 +863,214 @@ test "AS4 session: format_hint 路由——正确提示免 probe；错误提示�
         }
         sess.format_hint = 2;
         try testing.expect(sess.start(rt));
-        task.wait(&sess.step);
+        task.wait(sess.step);
         try testing.expectEqual(SessState.playing, sess.state);
         var buf: [64]u8 = undefined;
         try testing.expect(sess.read(rt, buf[0..16], 8));
-        task.wait(&sess.step);
+        task.wait(sess.step);
         try testing.expectEqual(@as(usize, 8), sess.got_frames);
         try testing.expect(sess.close(rt));
-        task.wait(&sess.step);
+        task.wait(sess.step);
     }
+}
+
+test "方案A: open+prime 与普通 open+read 逐样本等价；跨块部分消费保持游标" {
+    var tmp = testing.tmpDir(.{});
+    defer tmp.cleanup();
+    const ioinst = std.Io.Threaded.global_single_threaded.io();
+    const path = try writeGold(&tmp, ioinst, "pr.wav");
+    defer testing.allocator.free(path);
+
+    // 参考：一次 read 不要 prime，读全部 16 帧
+    const rt = try runtime.Runtime.init(std.heap.c_allocator, .{ .min_workers = 2, .max_workers = 4 });
+    defer {
+        rt.shutdown();
+        rt.deinit();
+    }
+
+    var ref: [16]f32 = undefined;
+    {
+        const s = try Session.create(std.heap.c_allocator, path);
+        defer {
+            std.debug.assert(s.state == .closed);
+            s.deinit();
+        }
+        try testing.expect(s.start(rt));
+        task.wait(s.step);
+        try testing.expectEqual(SessState.playing, s.state);
+        var got: usize = 0;
+        while (got < 16) {
+            var raw: [16]u8 = undefined;
+            try testing.expect(s.read(rt, &raw, 4));
+            task.wait(s.step);
+            const n = s.got_frames;
+            if (n == 0) break;
+            for (0..n) |k| {
+                ref[got + k] = @as(f32, @floatFromInt(std.mem.readInt(i16, raw[k * 2 ..][0..2], .little))) / 32768.0;
+            }
+            got += n;
+        }
+        try testing.expectEqual(@as(usize, 16), got);
+        try testing.expect(s.close(rt));
+        task.wait(s.step);
+    }
+
+    // 候选：open+prime 请求 6 帧（小于整曲），随后分块消费 Prime 并补读
+    const s2 = try Session.create(std.heap.c_allocator, path);
+    defer {
+        std.debug.assert(s2.state == .closed);
+        s2.deinit();
+    }
+    try testing.expect(s2.startPrime(rt, 6));
+    task.wait(s2.step);
+    try testing.expectEqual(SessState.playing, s2.state);
+    try testing.expect(s2.hasPrime());
+    // Prime 已由起播任务在 Worker 内读好 6 帧；对外位置应仍是 0
+    try testing.expectEqual(@as(usize, 6), s2.prime.frames);
+    var out: [4]f32 = undefined;
+    var total: usize = 0;
+    while (total < 16) {
+        const step = s2.consumePrime(&out, 4);
+        if (step.produced == 0) break;
+        for (0..step.produced) |k| {
+            try testing.expectEqual(ref[total + k], out[k]);
+        }
+        total += step.produced;
+    }
+    try testing.expectEqual(@as(usize, 6), total);
+    // Prime 耗尽后：补读剩余 10 帧（用普通 read 验证原契约）
+    var raw2: [16]u8 = undefined;
+    var got2: usize = total;
+    while (got2 < 16) {
+        try testing.expect(s2.read(rt, &raw2, 16 - got2));
+        task.wait(s2.step);
+        const n = s2.got_frames;
+        if (n == 0) break;
+        for (0..n) |k| {
+            const v = @as(f32, @floatFromInt(std.mem.readInt(i16, raw2[k * 2 ..][0..2], .little))) / 32768.0;
+            try testing.expectEqual(ref[got2 + k], v);
+        }
+        got2 += n;
+    }
+    try testing.expectEqual(@as(usize, 16), got2);
+    try testing.expect(s2.close(rt));
+    task.wait(s2.step);
+}
+
+test "方案A: prime 后立即 seek/close 作废旧代际；短文件 EOF 终态由消费侧传播" {
+    var tmp = testing.tmpDir(.{});
+    defer tmp.cleanup();
+    const ioinst = std.Io.Threaded.global_single_threaded.io();
+    const path = try writeGold(&tmp, ioinst, "pr2.wav");
+    defer testing.allocator.free(path);
+
+    const rt = try runtime.Runtime.init(std.heap.c_allocator, .{ .min_workers = 1, .max_workers = 2 });
+    defer {
+        rt.shutdown();
+        rt.deinit();
+    }
+
+    // 1) seek 作废 prime：seek 回 0 后必须从帧 0 重新解码（不能混入旧 Prime 游标）
+    const s = try Session.create(std.heap.c_allocator, path);
+    defer {
+        std.debug.assert(s.state == .closed);
+        s.deinit();
+    }
+    try testing.expect(s.startPrime(rt, 8));
+    task.wait(s.step);
+    try testing.expectEqual(@as(usize, 8), s.prime.frames);
+    try testing.expect(s.seekMs(rt, 0));
+    task.wait(s.step);
+    try testing.expect(!s.hasPrime());
+    var raw: [16]u8 = undefined;
+    try testing.expect(s.read(rt, &raw, 4));
+    task.wait(s.step);
+    try testing.expectEqual(@as(usize, 4), s.got_frames);
+    // 首帧应为 0
+    try testing.expectEqual(@as(i16, 0), std.mem.readInt(i16, raw[0..2], .little));
+
+    // 2) prime 后直接 close：不泄漏、不崩溃
+    try testing.expect(s.close(rt));
+    task.wait(s.step);
+    try testing.expectEqual(SessState.closed, s.state);
+
+    // 3) 短文件（8 帧）请求 2048 帧：prime 保存实际 8 帧并带 EOF 语义；补读返回 0
+    var tmp2 = testing.tmpDir(.{});
+    defer tmp2.cleanup();
+    var bytes = std.ArrayList(u8).empty;
+    defer bytes.deinit(testing.allocator);
+    try bytes.appendSlice(testing.allocator, "RIFF\x28\x00\x00\x00WAVE");
+    try bytes.appendSlice(testing.allocator, "fmt ");
+    try bytes.appendSlice(testing.allocator, &[_]u8{ 0x10, 0x00, 0x00, 0x00 });
+    try bytes.appendSlice(testing.allocator, &[_]u8{ 0x01, 0x00, 0x01, 0x00, 0x40, 0x1F, 0x00, 0x00, 0x00, 0x3E, 0x00, 0x00, 0x02, 0x00, 0x10, 0x00 });
+    try bytes.appendSlice(testing.allocator, "data");
+    try bytes.appendSlice(testing.allocator, &[_]u8{ 0x10, 0x00, 0x00, 0x00 });
+    var samples: [16]u8 = undefined;
+    for (0..8) |i| std.mem.writeInt(i16, samples[2 * i ..][0..2], @as(i16, @intCast(i)), .little);
+    try bytes.appendSlice(testing.allocator, &samples);
+    const f = try tmp2.dir.createFile(ioinst, "short.wav", .{});
+    try std.Io.File.writeStreamingAll(f, ioinst, bytes.items);
+    std.Io.File.close(f, ioinst);
+    const p2 = try std.fs.path.join(testing.allocator, &.{ ".zig-cache", "tmp", tmp2.sub_path[0..], "short.wav" });
+    defer testing.allocator.free(p2);
+
+    const s3 = try Session.create(std.heap.c_allocator, p2);
+    defer {
+        if (s3.state == .closed) s3.deinit() else s3.destroy();
+    }
+    try testing.expect(s3.startPrime(rt, 2048));
+    task.wait(s3.step);
+    try testing.expectEqual(@as(usize, 8), s3.prime.frames);
+    var out: [16]f32 = undefined;
+    const step = s3.consumePrime(&out, 16);
+    try testing.expectEqual(@as(usize, 8), step.produced);
+    const tail = s3.consumePrime(&out, 16);
+    try testing.expectEqual(@as(usize, 0), tail.produced);
+    try testing.expect(tail.eof or tail.exhausted);
+    try testing.expect(s3.close(rt));
+    task.wait(s3.step);
+}
+
+test "session: M2 StreamKey 在 seek/close 递增；旧步骤完成单元不覆盖新步骤事件" {
+    var tmp = testing.tmpDir(.{});
+    defer tmp.cleanup();
+    const ioinst = std.Io.Threaded.global_single_threaded.io();
+    const path = try writeGold(&tmp, ioinst, "sk.wav");
+    defer testing.allocator.free(path);
+    const rt = try runtime.Runtime.init(std.heap.c_allocator, .{ .min_workers = 2, .max_workers = 4 });
+    defer {
+        rt.shutdown();
+        rt.deinit();
+    }
+    const sess = try Session.create(std.heap.c_allocator, path);
+    defer {
+        if (sess.state == .closed) sess.deinit() else sess.destroy();
+    }
+    const k0 = sess.streamKey();
+    try testing.expect(k0.isValid());
+    try testing.expect(sess.start(rt));
+    task.wait(sess.step);
+    try testing.expectEqual(task.Outcome.done, sess.step.outcome);
+    const first_cell = sess.step;
+    try testing.expect(sess.seekMs(rt, 0));
+    const k1 = sess.streamKey();
+    try testing.expect(!k1.eql(k0));
+    try testing.expectEqual(@as(u64, k1.epoch), k0.epoch + 1);
+    task.wait(sess.step);
+    // 新步骤可复用旧 cell（已完成），但旧 cell 内容已重置为新步骤；旧代际令牌不再当前。
+    try testing.expectEqual(task.Outcome.done, sess.step.outcome);
+    _ = first_cell;
+    // 构造未完成旧单元：新步骤必须另租完成单元，且旧单元事件不被重置/覆盖。
+    const pending_cell = sess.step;
+    pending_cell.outcome = .pending;
+    var dummy: [8]u8 = undefined;
+    try testing.expect(sess.read(rt, &dummy, 0));
+    task.wait(sess.step);
+    try testing.expect(sess.step != pending_cell);
+    try testing.expectEqual(task.Outcome.pending, pending_cell.outcome);
+    try testing.expect(sess.close(rt));
+    const k2 = sess.streamKey();
+    try testing.expect(!k2.eql(k1));
+    task.wait(sess.step);
+    try testing.expectEqual(SessState.closed, sess.state);
 }

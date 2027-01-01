@@ -505,6 +505,32 @@ add_test(NAME test_engine_pool COMMAND test_engine_pool)
 set_tests_properties(test_engine_pool PROPERTIES
     PASS_REGULAR_EXPRESSION "ALL PASS")
 
+# M7 试验 A：常驻池温存（warm idle retention）C API 回归：显式时钟/事件屏障，
+# 覆盖默认关闭、截止前复用、到期回收、迟到旧通知、临时借用延后停机、禁用与失败路径。
+if(HAS_ARCHOERA_KERNEL)
+    add_executable(test_pool_warm test_pool_warm.c)
+    target_link_libraries(test_pool_warm PRIVATE audio_engine_static)
+    if(TARGET Threads::Threads)
+        target_link_libraries(test_pool_warm PRIVATE Threads::Threads)
+    endif()
+    if(UNIX)
+        target_link_libraries(test_pool_warm PRIVATE m)
+    endif()
+    target_include_directories(test_pool_warm PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/../include
+        ${CMAKE_CURRENT_SOURCE_DIR}/../src
+    )
+    add_test(NAME test_pool_warm
+             COMMAND test_pool_warm ${CMAKE_CURRENT_SOURCE_DIR}/native_seek_fixture.flac)
+    set_tests_properties(test_pool_warm PROPERTIES
+        PASS_REGULAR_EXPRESSION "ALL PASS" TIMEOUT 30)
+    # 环境变量默认值 ARCHOERA_ERA_WARM_MS（首次 begin 读取一次；setter 可覆盖）
+    add_test(NAME test_pool_warm_env COMMAND test_pool_warm env)
+    set_tests_properties(test_pool_warm_env PROPERTIES
+        ENVIRONMENT "ARCHOERA_ERA_WARM_MS=60000"
+        PASS_REGULAR_EXPRESSION "ALL PASS" TIMEOUT 30)
+endif()
+
 # S1 常驻内核池（zk_engine 流式 seam）接线回归（headless）：同一 fixture 跑两遍
 # headless 内存模式引擎（ARCHOERA_MEMORY_HEADLESS、engine_mode=1、无设备）——
 # 一遍 ARCHOERA_ERA_POOL=1（池路径）、一遍不设（默认 zk_decoder 参照），断言

@@ -69,10 +69,9 @@ copy_manifest "$ROOT/app/core/downloader/Cargo.lock"              rust/downloade
 copy_manifest "$ROOT/app/core/shell/Cargo.lock"                   rust/shell
 copy_manifest "$ROOT/app/core/vault-rs/Cargo.lock"                rust/vault
 copy_manifest "$ROOT/app/core/audio-engine/tempo-rs/Cargo.lock"   rust/tempo
-copy_manifest "$ROOT/app/core/subsonic/transcoder/Cargo.lock"     rust/transcoder
 copy_manifest "$ROOT/app/core/scraper-crypto/Cargo.lock"          rust/scraper-crypto
-copy_manifest "$ROOT/app/core/subsonic/go.mod"                    go/subsonic
-copy_manifest "$ROOT/app/core/subsonic/go.sum"                    go/subsonic
+copy_manifest "$ROOT/app/core/songloft/go.mod"                    go/songloft
+copy_manifest "$ROOT/app/core/songloft/go.sum"                    go/songloft
 copy_manifest "$ROOT/app/core/scanner/packages.lock.json"         nuget/scanner
 copy_manifest "$ROOT/app/core/indexer/packages.lock.json"         nuget/indexer
 

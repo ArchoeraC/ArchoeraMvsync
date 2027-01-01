@@ -124,7 +124,7 @@ app_paths() {
 }
 
 # ─────────────────── install_name 归一化（内置）───────────────────
-# dylibbundler 只处理 -x 指定的库；downloader / transcoder / log / platform /
+# dylibbundler 只处理 -x 指定的库；downloader / songloft / log / platform /
 # scanner / indexer 等模块的 install_name 仍带构建机路径，用户机加载必失败。
 # 统一把 LC_ID_DYLIB 与同目录可解析的 LC_LOAD_DYLIB 改写为 @loader_path/<name>。
 normalize_loadpaths() {
@@ -400,7 +400,7 @@ do_bundle() {
   copy_optional "$ROOT/app/core/scanner/build/*.dylib"
   copy_optional "$ROOT/app/core/indexer/build/indexer-ffi.dylib"
   copy_optional "$ROOT/app/core/scraper/build/*.dylib"
-  copy_optional "$ROOT/app/core/subsonic/build/*.dylib"
+  copy_optional "$ROOT/app/core/songloft/build/*.dylib"
   copy_optional "$ROOT/app/core/vault-rs/build/archoera-vault"
   # libe_sqlite3：scanner 通常会带，缺失时由 indexer 兜底（同名同版本）
   if [ ! -f "$native/libe_sqlite3.dylib" ]; then
@@ -421,7 +421,7 @@ do_bundle() {
   [ -f "$native/archoera-vault" ] && codesign --force --sign - "$native/archoera-vault"
 
   # install_name 归一化：dylibbundler 只覆盖上面几个库，其余模块
-  # （downloader / transcoder / log / platform / scanner / indexer …）的
+  # （downloader / songloft / log / platform / scanner / indexer …）的
   # install_name 仍带 /Users/... 构建机路径，用户机加载必失败。
   log "install_name 归一化"
   normalize_loadpaths "$native"

@@ -15,7 +15,7 @@
 /// 桥接未置能力位（纯 Wayland 等）时由工厂注入 [NoopSystemWindow]，调用方
 /// 可回退既有路径（Noop 全部控制返回 false、事件为空流）。
 ///
-/// 见 docs/platform-capability-facade.md §2.1 / docs/platform-native-bridge.md §3.4。
+/// 见 docs/archive/platform-capability-facade.md §2.1 / docs/platform-native-bridge.md §3.4。
 library;
 
 import 'dart:async';

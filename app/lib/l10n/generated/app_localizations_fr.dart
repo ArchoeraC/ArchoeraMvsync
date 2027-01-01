@@ -3195,7 +3195,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get settingsSecurityNote =>
-      'Supprime de façon irréversible tous les identifiants et sessions de compte (mots de passe des serveurs de streaming, sessions NT/KG, comptes Subsonic locaux) et invalide les jetons de la plateforme. La bibliothèque, l\'historique et les téléchargements ne sont pas affectés.';
+      'Supprime de façon irréversible tous les identifiants et sessions de compte (mots de passe des serveurs de streaming, sessions NT/KG) et invalide les jetons de la plateforme. La bibliothèque, l\'historique et les téléchargements ne sont pas affectés.';
 
   @override
   String get settingsSecurityStreaming =>
@@ -3215,12 +3215,6 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get settingsSecuritySessionDesc => 'État de connexion NT / KG';
-
-  @override
-  String get settingsSecurityUserDb => 'Base d\'utilisateurs locale';
-
-  @override
-  String get settingsSecurityUserDbDesc => 'Comptes Subsonic et favoris';
 
   @override
   String get settingsSecurityIntegrityHashOnly =>
@@ -3675,13 +3669,6 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get settingsAudioEngineDesc =>
       'Moteur C intégré（miniaudio）· FFI de transcodage/scan natif';
-
-  @override
-  String get settingsSubsonicServer => 'Serveur Subsonic';
-
-  @override
-  String get settingsSubsonicDesc =>
-      'Go FFI（intégré）· Bibliothèque musicale auto-hébergée';
 
   @override
   String get settingsAboutDesc =>
@@ -4291,9 +4278,6 @@ class AppLocalizationsFr extends AppLocalizations {
       'Chemins bibliothèque multimédia · BD utilisateur';
 
   @override
-  String get settingsSearchAboutSubtitle => 'Moteur audio · Serveur Subsonic';
-
-  @override
   String get repeatModeList => 'Répéter la liste';
 
   @override
@@ -4464,7 +4448,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get streamingHintDetail =>
-      'Ajoutez un serveur de streaming pour parcourir et écouter sa musique (famille Subsonic / Jellyfin / Emby, y compris le serveur Subsonic local intégré).';
+      'Ajoutez un serveur de streaming pour parcourir et écouter sa musique (famille Subsonic / Jellyfin / Emby / Songloft).';
 
   @override
   String get streamingServerAdd => 'Ajouter un serveur';
@@ -4563,13 +4547,6 @@ class AppLocalizationsFr extends AppLocalizations {
   String streamingServerPortNote({required Object port, required Object type}) {
     return 'Port par défaut : $port ($type) ; laissez vide pour le port par défaut du protocole.';
   }
-
-  @override
-  String get streamingServerLocalTitle => 'Serveur local intégré';
-
-  @override
-  String get streamingServerLocalDesc =>
-      'Utiliser le serveur Subsonic intégré (bibliothèque locale)';
 
   @override
   String get streamingServerUsername => 'Nom d\'utilisateur';
@@ -7420,10 +7397,6 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
-  String get streamingErrLocalServerMissing =>
-      'Serveur local ArchoeraMvsync introuvable : démarrez dabord le serveur local intégré, ou désactivez « Se connecter au serveur ArchoeraMvsync » et saisissez lhôte et le port manuellement';
-
-  @override
   String streamingErrNoTokenAuth({required String type}) {
     return '$type ne nécessite pas dauthentification accessToken';
   }
@@ -8009,7 +7982,4 @@ class AppLocalizationsFr extends AppLocalizations {
   String libraryErrScanFailed({required int code}) {
     return 'Échec de lanalyse (exit=$code)';
   }
-
-  @override
-  String get streamingLocalServerDefaultName => 'ArchoeraMvsync local';
 }

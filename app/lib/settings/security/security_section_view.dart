@@ -8,7 +8,7 @@ extension _SecuritySectionView on _SecuritySectionState {
   Widget _buildSecuritySection(BuildContext context) {
     final l10n = context.l10n;
     final scheme = Theme.of(context).colorScheme;
-    final hasAny = _hasStreaming || _hasSession || _hasUserDb;
+    final hasAny = _hasStreaming || _hasSession;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -56,15 +56,6 @@ extension _SecuritySectionView on _SecuritySectionState {
                   '${_neteaseOnline || _kugouOnline ? ' · ${l10n.settingsSecurityLoggedIn}' : ''}',
               enabled: _hasSession,
               onDestroy: _destroySession,
-            ),
-            _buildDestroyRow(
-              context,
-              icon: EtaIcons.storageOutline,
-              title: l10n.settingsSecurityUserDb,
-              info:
-                  '${userDbPath()}\n${_formatBytes(_userDbBytes)} · ${l10n.settingsSecurityUserDbDesc}',
-              enabled: _hasUserDb,
-              onDestroy: _destroyUserDb,
             ),
             _buildIntegrityNote(context),
           ],

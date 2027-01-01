@@ -9,7 +9,7 @@ rem    3. scraper      : CMake + vcpkg toolchain（Windows 保留 CMake）
 rem    4. scanner      : dotnet publish (NativeAOT) + e_sqlite3.dll
 rem    4b. indexer     : dotnet publish (NativeAOT, indexer-ffi) + e_sqlite3.dll
 rem    5. downloader   : cargo build --release (cdylib)
-rem    6. subsonic     : cargo transcoder + go c-shared + go standalone
+rem    6. songloft     : go c-shared（Songloft 客户端 FFI）
 rem    7. vault        : cargo build（vault-rs，Rust 静态链接凭据保险库）
 rem    8. shell        : cargo staticlib（内嵌原生 CLI archoerashell，链入 Windows runner）
 rem
@@ -260,20 +260,14 @@ if errorlevel 1 exit /b 1
 popd
 
 rem =====================================================================
-rem  6. subsonic：cargo transcoder + go c-shared + go standalone
+rem  6. songloft：go c-shared（Songloft 客户端 FFI）
 rem =====================================================================
-echo [build_windows] ===== subsonic =====
-pushd "%ROOT%subsonic"
+echo [build_windows] ===== songloft =====
+pushd "%ROOT%songloft"
 if not exist build mkdir build
 
-echo [build_windows] 构建转码器 (cargo cdylib)...
-pushd transcoder
-cargo build --release
-if errorlevel 1 exit /b 1
-popd
-
 echo [build_windows] 生成 Go 版本资源 (windows/amd64 .syso)...
-call :write_version_rc "version_windows_amd64.rc" "libarchoera_subsonic.dll" "ArchoeraMvsync Subsonic server" "archoera_subsonic" "2"
+call :write_version_rc "version_windows_amd64.rc" "libarchoera_songloft.dll" "ArchoeraMvsync Songloft client" "archoera_songloft" "2"
 del /q version_windows_amd64.syso 2>nul
 where windres >nul 2>nul
 if errorlevel 1 (
@@ -286,22 +280,10 @@ if errorlevel 1 (
     )
 )
 
-echo [build_windows] 构建服务端 (go c-shared)...
+echo [build_windows] 构建客户端 FFI 库 (go c-shared)...
 set CGO_ENABLED=1
-go build -buildmode=c-shared -o build\libarchoera_subsonic.dll .
+go build -buildmode=c-shared -o build\libarchoera_songloft.dll .
 if errorlevel 1 exit /b 1
-
-echo [build_windows] 构建独立可执行 (go -tags standalone)...
-go build -tags standalone -o build\archoera-subsonic.exe .
-if errorlevel 1 exit /b 1
-
-rem Windows 下 cdylib 无 lib 前缀
-set "TRANS_SRC=transcoder\target\release\archoera_transcoder.dll"
-if not exist "%TRANS_SRC%" (
-    echo [build_windows] ERROR: transcoder 产物缺失
-    exit /b 1
-)
-copy /y "%TRANS_SRC%" build\ >nul
 popd
 
 rem =====================================================================

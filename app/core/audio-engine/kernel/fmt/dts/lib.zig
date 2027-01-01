@@ -393,8 +393,58 @@ const DtsCtx = struct {
     }
 };
 
+/// 23bit 定点样本 → s16（右移 8 位并饱和到 i16 范围）。
+/// 与 std.math.clamp 逐值等价（整数无 NaN，故 @min/@max 写法与 clamp 完全一致），
+/// 但避免 clamp 的 assert 与"上界用真实分支"的代码生成：@min/@max 落成两条 cmov。
 fn toS16(v: i32) i16 {
-    return @intCast(stdio.math.clamp(v >> 8, -32768, 32767));
+    return @intCast(@min(@max(v >> 8, -32768), 32767));
+}
+
+test "dts: toS16 边界值与原 clamp 写法逐值一致" {
+    // 参考实现 = 改造前的原写法（std.math.clamp），逐值比对。
+    const ref = struct {
+        fn f(v: i32) i16 {
+            return @intCast(stdio.math.clamp(v >> 8, -32768, 32767));
+        }
+    }.f;
+
+    // 关键边界：饱和上下沿、正好不饱和的两侧、i32 极值、移位零点。
+    const edges = [_]i32{
+        std.math.minInt(i32), std.math.maxInt(i32),
+        // 右移 8 位后恰好 -32768 / -32769 的两侧
+        -8388608, -8388609, -8388607, -8388352, -8388608 - 255, -8388608 - 1,
+        // 右移 8 位后恰好 32767 / 32768 的两侧
+        8388607, 8388608, 8388352, 8388353, 8388607 - 255,
+        // 0 附近：算术右移是向下取整
+        0, 1, 255, 256, 257, -1, -255, -256, -257,
+        -32768, 32767, -32768 << 8, 32767 << 8,
+    };
+    for (edges) |v| try testing.expectEqual(ref(v), toS16(v));
+
+    // 稀疏全域扫描 + 边界附近的稠密扫描，覆盖各分支组合。
+    var v: i32 = std.math.minInt(i32);
+    while (true) {
+        if (ref(v) != toS16(v)) {
+            std.debug.print("toS16 不一致 @ {d}: ref={d} got={d}\n", .{ v, ref(v), toS16(v) });
+            return error.TestUnexpectedResult;
+        }
+        if (v > std.math.maxInt(i32) - 65537) break;
+        v += 65537;
+    }
+    var w: i32 = -8388608 - 600;
+    while (w <= -8388608 + 600) : (w += 1) {
+        if (ref(w) != toS16(w)) {
+            std.debug.print("toS16 不一致 @ {d}: ref={d} got={d}\n", .{ w, ref(w), toS16(w) });
+            return error.TestUnexpectedResult;
+        }
+    }
+    w = 8388607 - 600;
+    while (w <= 8388607 + 600) : (w += 1) {
+        if (ref(w) != toS16(w)) {
+            std.debug.print("toS16 不一致 @ {d}: ref={d} got={d}\n", .{ w, ref(w), toS16(w) });
+            return error.TestUnexpectedResult;
+        }
+    }
 }
 
 const dts_vtable = decoder2.Decoder.VTable{
@@ -716,11 +766,39 @@ const StreamCtx = struct {
             self.decoded_upto += frame.nsamples;
             const il = frame.nsamples * frame.nch;
             if (il > self.queue.len) return error.Corrupt;
-            var p: usize = 0;
-            for (0..frame.nsamples) |nn| {
-                for (0..frame.nch) |c| {
-                    self.queue[p] = toS16(frame.planes[c][nn]);
-                    p += 1;
+            // 每帧只取一次队列基址与各声道平面指针：原实现逐样本重载
+            // self.queue.ptr 与 planes[c] 的切片头（16 字节滑动寻址），并把
+            // 声道选择做成每样本一次的内层循环。2 声道（绝大多数片源）单独展开
+            // 成一次写两个 i16，省掉内层循环与索引自增；其余声道数保持原
+            // 样本外 / 声道内写出顺序，取值与写出位置逐样本一致。
+            const qp: [*]i16 = self.queue.ptr;
+            const nch = frame.nch;
+            var src: [8][*]const i32 = undefined;
+            for (frame.planes[0..nch], 0..) |pl, c| src[c] = pl.ptr;
+            const sp: []const [*]const i32 = src[0..nch];
+            if (nch == 2) {
+                const s0 = sp[0];
+                const s1 = sp[1];
+                if (frame.clip_safe) {
+                    // 平面已全部落在 clip23 范围（见 DecodedFrame.clip_safe），
+                    // v>>8 必然在 i16 内，省掉逐样本两次比较 + 两次 cmov。
+                    for (0..frame.nsamples) |nn| {
+                        qp[2 * nn] = @intCast(s0[nn] >> 8);
+                        qp[2 * nn + 1] = @intCast(s1[nn] >> 8);
+                    }
+                } else {
+                    for (0..frame.nsamples) |nn| {
+                        qp[2 * nn] = toS16(s0[nn]);
+                        qp[2 * nn + 1] = toS16(s1[nn]);
+                    }
+                }
+            } else {
+                var p: usize = 0;
+                for (0..frame.nsamples) |nn| {
+                    for (sp) |s| {
+                        qp[p] = toS16(s[nn]);
+                        p += 1;
+                    }
                 }
             }
             self.q_len = frame.nsamples;
@@ -1746,6 +1824,24 @@ test "dts 生产: 裸 .dts core 载荷（无容器、无 EXSS）→ 既有路径
     }
     try stdio.testing.expectEqual(@as(usize, 6 * 512), nsamp);
     try stdio.testing.expectEqual(@as(usize, 6 * 512 * 6), list.items.len); // 每声道 3072 × 6 声道交错
+    // 除了样本数，用独立参考实现逐样本比对多声道交织顺序：参考侧走原始
+    // 「样本外 / 声道内」双层公式 + 独立 DcaDecoder 逐帧解码，被测侧走
+    // StreamCtx.decodeNextFrame（nch != 2 分支）。锁定交织顺序与取值不变。
+    var ref_list = stdio.ArrayList(i16).empty;
+    defer ref_list.deinit(a);
+    {
+        var it = Iterator.init(core51_payload, .be16);
+        var dref = core.DcaDecoder.init(a);
+        defer dref.deinit();
+        var f: core.DecodedFrame = undefined;
+        while (it.next()) |fr| {
+            try dref.decode(core51_payload[fr.offset..][0..fr.header.frame_size], &f);
+            for (0..f.nsamples) |nn| {
+                for (0..f.nch) |c| try ref_list.append(a, toS16(f.planes[c][nn]));
+            }
+        }
+    }
+    try stdio.testing.expectEqualSlices(i16, ref_list.items, list.items);
 }
 
 test "dts 生产: 裸 core seek 后 PCM 与顺序解码对应位置一致（含回退重解）" {

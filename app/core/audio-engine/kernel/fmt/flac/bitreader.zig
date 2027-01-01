@@ -12,6 +12,36 @@ const Error = @import("../../error.zig").Error;
 const io = @import("../../io.zig");
 const crc = @import("crc.zig");
 
+/// 随机访问源（文件 / 内存）的 peek 窗口容量：按帧大小取整块读入，
+/// 避免逐窗口 peek/read（每 16 字节一次）的分摊开销。
+/// 回调流保持原有 16 字节小窗口（不放大流式预读）。
+const win_rw_cap: usize = 16 * 1024;
+const win_seq_cap: usize = 16;
+
+/// CRC 切片表（slicing-by-8）：按 8 字节批量推进 CRC-8 / CRC-16。
+/// 表项均由 crc.zig 的逐字节更新函数在 comptime 推出，结果与逐字节完全一致。
+/// crc8_slice[k][x] = A^(8*(k+1))(x)，A 为一次字节更新（含零字节后续）；
+/// crc16_slice[k][x] = L^k(table[x])，L 为零字节更新。
+const crc8_slice: [8 * 256]u8 = blk: {
+    @setEvalBranchQuota(100000);
+    var t: [8 * 256]u8 = undefined;
+    for (0..256) |i| t[i] = crc.crc8Update(0, @intCast(i));
+    for (1..8) |k| {
+        for (0..256) |i| t[k * 256 + i] = crc.crc8Update(t[(k - 1) * 256 + i], 0);
+    }
+    break :blk t;
+};
+
+const crc16_slice: [8 * 256]u16 = blk: {
+    @setEvalBranchQuota(200000);
+    var t: [8 * 256]u16 = undefined;
+    for (0..256) |i| t[i] = crc.crc16Update(0, @intCast(i));
+    for (1..8) |k| {
+        for (0..256) |i| t[k * 256 + i] = crc.crc16Update(t[(k - 1) * 256 + i], 0);
+    }
+    break :blk t;
+};
+
 pub const BitReader = struct {
     /// 底层字节流（借用；生命周期由拥有者保证）
     reader: *io.Reader,
@@ -21,18 +51,23 @@ pub const BitReader = struct {
     bits_avail: u7 = 0,
     /// 滚动 CRC-8（帧头校验：含 CRC-8 字节后应 == 0）
     crc8: u8 = 0,
+    /// 是否继续维护 CRC-8（帧头校验通过后即可关闭，整帧只校 CRC-16）
+    crc8_on: bool = true,
     /// 滚动 CRC-16（整帧校验：含 CRC-16 尾部后应 == 0）
     crc16: u16 = 0,
+    /// 已计入 CRC 的字节数（懒 CRC：只对已消费的完整字节更新，预取字节不计）
+    crc_done: usize = 0,
 
-    /// 已 append 进 cache 的字节总数（已按位流顺序计入 CRC）
+    /// 已 append 进 cache 的字节总数（其中仅前 `consumedBits()>>3` 字节计入 CRC）
     loaded: usize = 0,
     /// 已从底层 `read`（reader.pos 已前移）的字节数
     drained: usize = 0,
 
-    /// peek 窗口：win[0] 为帧内第 `win_base` 字节（peek 不消费 pos，故需自持一块）
-    win: [16]u8 = undefined,
+    /// peek 窗口：win[0] 为帧内第 `win_base` 字节（peek 不消费 pos，故需自持一块）。
+    /// 尾部多留 8 字节余量，供 fillCache 做固定宽度 8 字节批量装入（多读字节被移位丢弃）。
+    win: [win_rw_cap + 8]u8 = undefined,
     win_base: usize = 0,
-    win_len: u8 = 0,
+    win_len: usize = 0,
 
     pub fn init(reader: *io.Reader) BitReader {
         return .{ .reader = reader };
@@ -41,11 +76,90 @@ pub const BitReader = struct {
     /// 重置滚动 CRC（每帧开头调用）
     pub fn resetCrc(self: *BitReader) void {
         self.crc8 = 0;
+        self.crc8_on = true;
         self.crc16 = 0;
+        self.crc_done = 0;
+    }
+
+    /// 把已消费的完整字节（crc_done .. consumedBits>>3）补计入 CRC。
+    /// 必须保证这些字节仍在当前 peek 窗口内（窗口在 refill 前会先 flush）。
+    pub fn flushCrc(self: *BitReader) void {
+        const passed: usize = @intCast(self.consumedBits() >> 3);
+        if (passed <= self.crc_done) return;
+        const start = self.crc_done - self.win_base;
+        const end = passed - self.win_base;
+        const bytes = self.win[start..end];
+        var c8 = self.crc8;
+        var c16 = self.crc16;
+        var i: usize = 0;
+        const n8 = bytes.len & ~@as(usize, 7);
+        if (self.crc8_on) {
+            // 8 字节批量：一次查表推进 8 字节（CRC-8 / CRC-16 共用同一批字节）
+            while (i < n8) : (i += 8) {
+                const b0 = bytes[i];
+                const b1 = bytes[i + 1];
+                const b2 = bytes[i + 2];
+                const b3 = bytes[i + 3];
+                const b4 = bytes[i + 4];
+                const b5 = bytes[i + 5];
+                const b6 = bytes[i + 6];
+                const b7 = bytes[i + 7];
+                const hi: u8 = @truncate(c16 >> 8);
+                const lo: u8 = @truncate(c16);
+                c8 = crc8_slice[7 * 256 + @as(usize, c8 ^ b0)] ^
+                    crc8_slice[6 * 256 + @as(usize, b1)] ^
+                    crc8_slice[5 * 256 + @as(usize, b2)] ^
+                    crc8_slice[4 * 256 + @as(usize, b3)] ^
+                    crc8_slice[3 * 256 + @as(usize, b4)] ^
+                    crc8_slice[2 * 256 + @as(usize, b5)] ^
+                    crc8_slice[1 * 256 + @as(usize, b6)] ^
+                    crc8_slice[@as(usize, b7)];
+                c16 = crc16_slice[7 * 256 + @as(usize, hi ^ b0)] ^
+                    crc16_slice[6 * 256 + @as(usize, lo ^ b1)] ^
+                    crc16_slice[5 * 256 + @as(usize, b2)] ^
+                    crc16_slice[4 * 256 + @as(usize, b3)] ^
+                    crc16_slice[3 * 256 + @as(usize, b4)] ^
+                    crc16_slice[2 * 256 + @as(usize, b5)] ^
+                    crc16_slice[1 * 256 + @as(usize, b6)] ^
+                    crc16_slice[@as(usize, b7)];
+            }
+            while (i < bytes.len) : (i += 1) {
+                c8 = crc.crc8Update(c8, bytes[i]);
+                c16 = crc.crc16Update(c16, bytes[i]);
+            }
+        } else {
+            // 帧头 CRC-8 已验完：之后只需 CRC-16（减少一半查表）
+            while (i < n8) : (i += 8) {
+                const b0 = bytes[i];
+                const b1 = bytes[i + 1];
+                const b2 = bytes[i + 2];
+                const b3 = bytes[i + 3];
+                const b4 = bytes[i + 4];
+                const b5 = bytes[i + 5];
+                const b6 = bytes[i + 6];
+                const b7 = bytes[i + 7];
+                const hi: u8 = @truncate(c16 >> 8);
+                const lo: u8 = @truncate(c16);
+                c16 = crc16_slice[7 * 256 + @as(usize, hi ^ b0)] ^
+                    crc16_slice[6 * 256 + @as(usize, lo ^ b1)] ^
+                    crc16_slice[5 * 256 + @as(usize, b2)] ^
+                    crc16_slice[4 * 256 + @as(usize, b3)] ^
+                    crc16_slice[3 * 256 + @as(usize, b4)] ^
+                    crc16_slice[2 * 256 + @as(usize, b5)] ^
+                    crc16_slice[1 * 256 + @as(usize, b6)] ^
+                    crc16_slice[@as(usize, b7)];
+            }
+            while (i < bytes.len) : (i += 1) {
+                c16 = crc.crc16Update(c16, bytes[i]);
+            }
+        }
+        self.crc8 = c8;
+        self.crc16 = c16;
+        self.crc_done = passed;
     }
 
     /// (1<<n)-1 掩码表（comptime；n∈0..64，n=64 为全 1）
-    const MASKS: [65]u64 = blk: {
+    pub const MASKS: [65]u64 = blk: {
         var m: [65]u64 = undefined;
         for (0..64) |i| m[i] = (@as(u64, 1) << @intCast(i)) - 1;
         m[64] = ~@as(u64, 0);
@@ -61,8 +175,16 @@ pub const BitReader = struct {
         self.bits_avail -= n;
     }
 
-    /// 用 `read` 把底层 `pos` 推进到 target 字节（数据已在 peek 缓冲/前瞻缓存中，无新 I/O）
+    /// 用 `read` 把底层 `pos` 推进到 target 字节（数据已在 peek 缓冲/前瞻缓存中，无新 I/O）。
+    /// 随机访问源（文件 / 内存）：pos 是纯逻辑偏移，直接 seek 前进（零拷贝、零系统调用）；
+    /// 回调流：保持 read 逐段消费，语义与旧实现完全一致。
     fn drainTo(self: *BitReader, target: usize) Error!void {
+        if (self.reader.kind != .callback) {
+            if (self.drained >= target) return;
+            try self.reader.seek(@intCast(target - self.drained), .current);
+            self.drained = target;
+            return;
+        }
         while (self.drained < target) {
             var scratch: [16]u8 = undefined;
             const want: usize = @min(target - self.drained, scratch.len);
@@ -72,26 +194,88 @@ pub const BitReader = struct {
         }
     }
 
-    /// 加载一字节到 cache（必要时 refill peek 窗口）。EOF/截断 → false。
-    /// 字节在此处（位流顺序）计入滚动 CRC（懒 CRC）。
-    fn loadByte(self: *BitReader) Error!bool {
-        if (self.loaded - self.win_base >= self.win_len) {
-            // 窗口耗尽：先把已消费字节推进底层 pos，再 peek 新窗口
-            const passed: usize = @intCast(self.consumedBits() >> 3);
+    /// 补齐 peek 窗口（窗口耗尽时先 flush 旧窗口 CRC，再取下一段数据）。
+    fn refillWin(self: *BitReader) Error!void {
+        self.flushCrc(); // 旧窗口即将失效，先把已消费字节计入 CRC
+        const passed: usize = @intCast(self.consumedBits() >> 3);
+        if (self.reader.kind == .callback) {
+            // 流式源：保持 16 字节小窗口 + read 推进 pos（不放大预读幅度）
             try self.drainTo(passed);
-            const n = try self.reader.peek(&self.win);
+            const n = try self.reader.peek(self.win[0..win_seq_cap]);
             self.win_base = passed; // 新窗口起点 = 已消费字节（已 drain 到此处）
-            self.win_len = @intCast(n);
+            const len: usize = @min(n, win_seq_cap);
+            self.win_len = len;
+            @memset(self.win[len .. len + 8], 0);
+        } else {
+            // 随机访问源：按绝对偏移批量读入整块窗口，reader.pos 只在 drain 时推进。
+            // 预读字节不消耗、不计入 CRC（懒 CRC 仅按已消费字节推进）。
+            const base_abs: u64 = self.reader.pos - @as(u64, self.drained);
+            const n = try self.reader.readAt(self.win[0..win_rw_cap], base_abs + @as(u64, passed));
+            self.win_base = passed;
+            const len: usize = @min(n, win_rw_cap);
+            self.win_len = len;
+            @memset(self.win[len .. len + 8], 0);
         }
-        const idx = self.loaded - self.win_base;
-        if (idx >= self.win_len) return false; // 截断
-        const b = self.win[idx];
-        self.crc8 = crc.crc8Update(self.crc8, b);
-        self.crc16 = crc.crc16Update(self.crc16, b);
-        self.cache = (self.cache << 8) | b;
-        self.bits_avail += 8;
-        self.loaded += 1;
-        return true;
+    }
+
+    /// 热路径内联快路径：窗口内尚有整 8 字节余量时直接装入缓存（无 refill/错误路径）；
+    /// 否则退回完整 fillCacheSlow。返回本次加载字节数（0 = 截断/窗口无数据）。
+    pub inline fn fillCacheFast(self: *BitReader) Error!usize {
+        const idx: usize = self.loaded - self.win_base;
+        if (self.win_len >= 8 and idx + 8 <= self.win_len) {
+            const room_bits: usize = 64 - @as(usize, self.bits_avail);
+            const room_bytes: usize = room_bits >> 3;
+            const can: usize = @min(room_bytes, 8);
+            if (can == 0) return 0;
+            const p: *align(1) const u64 = @ptrCast(&self.win[idx]);
+            const raw: u64 = @byteSwap(p.*) >> @intCast((8 - can) * 8);
+            if (can == 8) {
+                self.cache = raw;
+            } else {
+                self.cache = (self.cache << @intCast(can * 8)) | raw;
+            }
+            self.bits_avail += @intCast(can * 8);
+            self.loaded += can;
+            return can;
+        }
+        return self.fillCacheSlow();
+    }
+
+    /// 把当前缓存补到至少 `need` 位（不足且无更多字节 → error.Corrupt）。
+    pub fn fillTo(self: *BitReader, need: u7) Error!void {
+        while (self.bits_avail < need) {
+            if (try self.fillCacheFast() == 0) return error.Corrupt;
+        }
+    }
+
+    /// 把 `self.win` 中 [loaded-win_base, win_len) 的可用字节批量塞进 cache，
+    /// 直至 cache 满 64 位 / 窗口用尽（预取；CRC 在消费时按字节补计入）。
+    /// 返回本次加载的字节数（0 = 截断/窗口无数据）。
+    fn fillCacheSlow(self: *BitReader) Error!usize {
+        // 注意：`win_len == 0` 表示"尚未 refill 过"（或上次 peek 为 0）。
+        if (self.win_len == 0 or self.loaded - self.win_base >= self.win_len) {
+            try self.refillWin();
+        }
+        const idx: usize = self.loaded - self.win_base;
+        const avail_total: usize = self.win_len;
+        if (idx >= avail_total) return 0; // 截断（EOF 由调用方按 bits_avail 判断）
+        const avail_bytes: usize = avail_total - idx;
+        const room_bits: usize = (64 -| @as(usize, self.bits_avail));
+        const room_bytes: usize = room_bits >> 3;
+        const can: usize = @min(@min(avail_bytes, room_bytes), 8);
+        if (can == 0) return 0;
+        // 固定宽度读取 8 字节（大端），多读的尾部字节由右移丢弃；窗口尾部有 8 字节余量
+        const p: *align(1) const u64 = @ptrCast(&self.win[idx]);
+        const raw: u64 = @byteSwap(p.*) >> @intCast((8 - can) * 8);
+        if (can == 8) {
+            // 仅当 bits_avail == 0 时才会一次装 8 字节；移位 64 位非法，直接覆盖
+            self.cache = raw;
+        } else {
+            self.cache = (self.cache << @intCast(can * 8)) | raw;
+        }
+        self.bits_avail += @intCast(can * 8);
+        self.loaded += can;
+        return can;
     }
 
     /// 把位游标已消费的字节推进底层 `reader.pos`（帧末/错误路径调用）。
@@ -102,13 +286,15 @@ pub const BitReader = struct {
 
     /// 读取 n 位（0..=32），MSB-first 组装为无符号整数。
     /// 流截断（不足 n 位）→ error.Corrupt。
-    pub fn readBits(self: *BitReader, n: u6) Error!u32 {
+    pub inline fn readBits(self: *BitReader, n: u6) Error!u32 {
         if (n == 0) return 0;
         if (n > 32) return error.Corrupt;
 
         if (n > self.bits_avail) {
+            // 首次 refill 后仍不足 → 重复补到够（最多一次 reload 就足够 n ≤ 32）
             while (self.bits_avail < n) {
-                if (!try self.loadByte()) return error.Corrupt;
+                if (try self.fillCacheFast() == 0) return error.Corrupt;
+                if (self.bits_avail >= n) break;
             }
         }
         self.bits_avail -= n;
@@ -117,9 +303,9 @@ pub const BitReader = struct {
     }
 
     /// 读取 1 位（Huffman / unary 高频路径）
-    pub fn readBit(self: *BitReader) Error!u1 {
+    pub inline fn readBit(self: *BitReader) Error!u1 {
         if (self.bits_avail == 0) {
-            if (!try self.loadByte()) return error.Corrupt;
+            if (try self.fillCacheFast() == 0) return error.Corrupt;
         }
         self.bits_avail -= 1;
         const sh: u6 = @intCast(self.bits_avail); // 消费后 ≤ 63
@@ -161,11 +347,12 @@ pub const BitReader = struct {
     /// 批量数一元前缀（stop=1）：在 **u64 位缓存**内一次数出前导零，缓存不足时补字节
     /// （懒 CRC：未消费字节不计）。返回首个 1 之前的 0 个数；超过 `max` 时返回 >max 的
     /// 计数（由调用方判 Corrupt）。Rice 残差热路径专用。
-    pub fn readUnary1(self: *BitReader, max: u32) Error!u32 {
+    pub inline fn readUnary1(self: *BitReader, max: u32) Error!u32 {
         var count: u32 = 0;
         while (true) {
             if (self.bits_avail == 0) {
-                if (!try self.loadByte()) return error.Corrupt;
+                const can = try self.fillCacheFast();
+                if (can == 0) return error.Corrupt;
             }
             const avail: u7 = self.bits_avail;
             const bits: u64 = self.cache & MASKS[avail];
@@ -359,6 +546,7 @@ test "bitreader: 帧头 CRC-8 即时校验为 0" {
     _ = try br.readBits(9);
     _ = try br.readBits(11);
     _ = try br.readBits(5);
+    br.flushCrc();
     try testing.expectEqual(@as(u8, 0), br.crc8);
 }
 
@@ -382,6 +570,7 @@ test "bitreader: 整帧 CRC-16 为 0 且不预读下一帧" {
     }
     br.alignToByte(); // 丢弃 3 位 padding
     _ = try br.readBits(16); // CRC-16
+    br.flushCrc();
     try testing.expectEqual(@as(u16, 0), br.crc16);
     try br.drain(); // 帧末把消费字节推进 pos
     // 关键：恰好读入帧内字节，未预读下一帧
@@ -400,6 +589,7 @@ test "bitreader: 懒 CRC 不把预读的下一帧字节计入" {
     _ = try br.readBits(32); // body
     br.alignToByte();
     _ = try br.readBits(16); // CRC-16
+    br.flushCrc();
     try testing.expectEqual(@as(u16, 0), br.crc16);
     try br.drain();
     try testing.expectEqual(@as(usize, body.len + 2), r.pos);

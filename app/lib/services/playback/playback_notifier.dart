@@ -21,6 +21,7 @@ import 'fft_frame.dart';
 import '../../widgets/common/toast.dart';
 import '../../widgets/dialogs/memory_alert.dart';
 import 'engine_bindings.dart';
+import 'era_warm_keeper.dart';
 import 'play_source_resolver.dart';
 import 'playback_session.dart';
 import 'playback_state.dart';

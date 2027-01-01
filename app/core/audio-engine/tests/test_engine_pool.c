@@ -443,6 +443,16 @@ int main(int argc, char **argv) {
         }
         zk_task_free(mt);
 
+        req.path = "missing-era-metadata-file-for-test.wav";
+        mt = zk_submit(h, &req);
+        if (!mt || zk_task_wait(mt) != -ZK_OPEN_FAILED ||
+            zk_task_wait(mt) != -ZK_OPEN_FAILED || zk_task_status(mt) != ZK_OPEN_FAILED ||
+            zk_task_outcome(mt) != ZK_SUBMIT_ERROR) {
+            fprintf(stderr, "metadata failure must not be reported as EOF\n");
+            return 1;
+        }
+        zk_task_free(mt);
+
         /* 参数非法：metadata + mem 源 → NULL；flags != 0 → NULL */
         memset(&req, 0, sizeof req);
         req.kind = ZK_KIND_METADATA;
@@ -488,6 +498,47 @@ int main(int argc, char **argv) {
         if (got != FRAMES) { fprintf(stderr, "pinned frames %lld\n", got); return 1; }
         zk_engine_close(ps);
         printf("engine open_pinned == sync: %lld frames OK\n", got);
+    }
+
+    /* 12) 方案 A：open_prime 与普通 open+read 逐样本一致（跨块部分消费/seek 后一致） */
+    {
+        ZkInfo pi;
+        char peb[64];
+        ZkEngineStream *ps = zk_engine_open_prime(h, path, &pi, peb, sizeof peb, 4);
+        if (!ps) { fprintf(stderr, "zk_engine_open_prime failed\n"); return 1; }
+        if (pi.sample_rate != SR || pi.channels != 1) {
+            fprintf(stderr, "open_prime info sr=%d ch=%d\n", pi.sample_rate, pi.channels);
+            return 1;
+        }
+        float chunk[8];
+        long long got = 0;
+        /* 先拉 2 帧（只消费 Prime 4 帧的一半），再拉其余全部 */
+        for (;;) {
+            int c2 = 0;
+            long long want = (got == 0) ? 2 : 8;
+            long long n2 = zk_engine_read(ps, chunk, (size_t)want, &c2);
+            if (n2 < 0) { fprintf(stderr, "open_prime read err %lld\n", n2); return 1; }
+            if (n2 == 0) break;
+            for (long long k = 0; k < n2; k++) {
+                if (chunk[k] != ref[got + k]) {
+                    fprintf(stderr, "open_prime mismatch at %lld\n", got + k);
+                    return 1;
+                }
+            }
+            got += n2;
+            if (got == FRAMES) break;
+        }
+        if (got != FRAMES) { fprintf(stderr, "open_prime frames %lld\n", got); return 1; }
+        /* seek 回 0（作废 Prime 代际）再读与参考一致 */
+        if (zk_engine_seek_ms(ps, 0) != 0) { fprintf(stderr, "open_prime seek failed\n"); return 1; }
+        int c3 = 0;
+        long long ns = zk_engine_read(ps, chunk, 4, &c3);
+        if (ns != 4) { fprintf(stderr, "open_prime post-seek read %lld\n", ns); return 1; }
+        for (int k = 0; k < 4; k++) {
+            if (chunk[k] != ref[k]) { fprintf(stderr, "open_prime post-seek mismatch %d\n", k); return 1; }
+        }
+        zk_engine_close(ps);
+        printf("open_prime == sync (partial consume + seek): %lld frames OK\n", got);
     }
 
     zk_engine_shutdown(h);

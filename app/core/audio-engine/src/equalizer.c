@@ -44,11 +44,24 @@ struct Equalizer {
     int channels;
     float gains[EQ_BANDS];
     float preamp_db;
+    bool passthrough;       /* 全零增益且 preamp=0：逐位旁通（C/内核一致） */
     BiquadFilter *filters;  /* [bands * channels]；内核路径下为 NULL */
 #if defined(HAS_ARCHOERA_KERNEL)
     ZkDspEq *zk;            /* 非 NULL → 内核实现（优先） */
 #endif
 };
+
+/* 重算直通标志（与内核 era_eq_set_* 的 passthrough 判定同式）。 */
+static void eq_update_passthrough(Equalizer *eq)
+{
+    bool zero = (eq->preamp_db == 0.0f);
+    if (zero) {
+        for (int i = 0; i < EQ_BANDS; i++) {
+            if (eq->gains[i] != 0.0f) { zero = false; break; }
+        }
+    }
+    eq->passthrough = zero;
+}
 
 
 /* 计算 Biquad peaking EQ 系数 */
@@ -86,6 +99,7 @@ Equalizer* equalizer_create(int sample_rate, int channels)
     for (int i = 0; i < EQ_BANDS; i++) {
         eq->gains[i] = 0.0f;
     }
+    eq->passthrough = true;
 
 #if defined(HAS_ARCHOERA_KERNEL)
     /* 优先内核实现；失败（非法参数/OOM）→ 下方 C 回退 */
@@ -119,6 +133,7 @@ void equalizer_set_gains(Equalizer *eq, const float gains[EQ_BANDS])
     if (!eq || !gains) return;
 
     memcpy(eq->gains, gains, sizeof(eq->gains));
+    eq_update_passthrough(eq);
 
 #if defined(HAS_ARCHOERA_KERNEL)
     if (eq->zk) {
@@ -144,6 +159,7 @@ void equalizer_set_preamp(Equalizer *eq, float preamp_db)
 {
     if (!eq) return;
     eq->preamp_db = preamp_db;
+    eq_update_passthrough(eq);
 #if defined(HAS_ARCHOERA_KERNEL)
     if (eq->zk) {
         zk_dsp_eq_set_preamp(eq->zk, preamp_db);
@@ -155,6 +171,7 @@ void equalizer_set_preamp(Equalizer *eq, float preamp_db)
 void equalizer_process(Equalizer *eq, float *pcm, int samples)
 {
     if (!eq || !pcm || samples <= 0) return;
+    if (eq->passthrough) return; /* 直通模式，不进入内核/滤波循环 */
 
 #if defined(HAS_ARCHOERA_KERNEL)
     if (eq->zk) {
@@ -162,19 +179,6 @@ void equalizer_process(Equalizer *eq, float *pcm, int samples)
         return;
     }
 #endif
-
-    /* 检查是否所有频段都是 0dB（直通模式） */
-    bool passthrough = true;
-    for (int i = 0; i < EQ_BANDS; i++) {
-        if (eq->gains[i] != 0.0f) {
-            passthrough = false;
-            break;
-        }
-    }
-
-    if (passthrough && eq->preamp_db == 0.0f) {
-        return;  /* 直通模式，不处理 */
-    }
 
     /* 前级增益 */
     float preamp = powf(10.0f, eq->preamp_db / 20.0f);

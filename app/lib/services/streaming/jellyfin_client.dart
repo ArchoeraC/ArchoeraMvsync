@@ -15,7 +15,6 @@ import 'dart:convert';
 
 import '../../l10n/l10n.dart' show currentL10n;
 import '../netease/track.dart';
-import '../subsonic/subsonic_local.dart';
 import 'streaming_errors.dart';
 import 'streaming_http.dart';
 import 'streaming_models.dart';

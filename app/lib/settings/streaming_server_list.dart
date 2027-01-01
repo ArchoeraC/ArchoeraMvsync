@@ -224,7 +224,6 @@ class _ServerFormState extends ConsumerState<_ServerForm> {
   late final TextEditingController _userCtrl;
   late final TextEditingController _passCtrl;
   late StreamingServerType _type;
-  late bool _isLocal;
   late bool _useHttps;
 
   bool _testing = false;
@@ -237,7 +236,6 @@ class _ServerFormState extends ConsumerState<_ServerForm> {
     super.initState();
     final e = widget.existing;
     _type = e?.type ?? StreamingServerType.navidrome;
-    _isLocal = e?.isArchoeraServer ?? false;
     _useHttps = e?.useHttps ?? false;
     _nameCtrl = TextEditingController(text: e?.name ?? '');
     _hostCtrl = TextEditingController(text: e?.host ?? '');
@@ -284,9 +282,8 @@ class _ServerFormState extends ConsumerState<_ServerForm> {
   StreamingServerInput get _input => StreamingServerInput(
     name: _nameCtrl.text.trim(),
     type: _type,
-    host: _isLocal ? 'localhost' : _hostCtrl.text.trim(),
+    host: _hostCtrl.text.trim(),
     port: int.tryParse(_portCtrl.text.trim()),
-    isArchoeraServer: _isLocal,
     useHttps: _useHttps,
     username: _userCtrl.text.trim(),
     password: _passCtrl.text,
@@ -307,10 +304,6 @@ class _ServerFormState extends ConsumerState<_ServerForm> {
     setState(() => _submitting = submitting);
   }
 
-  void _setLocal(bool value) {
-    setState(() => _isLocal = value);
-  }
-
   void _setHttps(bool value) {
     setState(() => _useHttps = value);
   }
@@ -320,10 +313,6 @@ class _ServerFormState extends ConsumerState<_ServerForm> {
     setState(() {
       final current = _portCtrl.text.trim();
       _type = value;
-      if (value == StreamingServerType.songloft) {
-        // Songloft 没有「本机内置服务端」概念。
-        _isLocal = false;
-      }
       // 用户没改过端口（空 / 仍是上一个类型的默认值）时跟随类型更新；
       // 自定义端口保持不变。
       if (current.isEmpty || current == oldDefault) {
@@ -334,9 +323,6 @@ class _ServerFormState extends ConsumerState<_ServerForm> {
 
   /// 当前类型的展示名（品牌名不翻译）。
   String get _typeLabel => streamingTypeLabels[_type] ?? _type.name;
-
-  /// 本机内置服务端开关只对 Subsonic 服务端有意义。
-  bool get _supportsLocal => _type != StreamingServerType.songloft;
 
   Future<void> _handleTest(AppLocalizations l10n) async {
     final invalid = _validate(l10n);

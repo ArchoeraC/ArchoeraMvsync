@@ -4,7 +4,7 @@
 
 /// 本地搜索**查询日志**的纯策略层（无 FFI / 无 IO / 无 Flutter 依赖，可单测）。
 ///
-/// 目的：为设计文档 `docs/cross-lingual-search-upgrade-plan.md` 的 **T2-7 助词容错矩阵**
+/// 目的：为设计文档 `docs/archive/cross-lingual-search-upgrade-plan.md` 的 **T2-7 助词容错矩阵**
 /// 提供数据前提——该项要求「T1-2 上线后用**真实查询日志**确认 は/へ/を 双写是否足够」，
 /// 而此前代码里**没有任何查询日志**，闭环缺失。
 ///

@@ -81,18 +81,6 @@ extension _SecuritySectionActions on _SecuritySectionState {
     await _restartApp();
   }
 
-  Future<void> _destroyUserDb() async {
-    final l10n = context.l10n;
-    final ok = await _confirmShred(
-      context,
-      l10n.settingsSecurityConfirmTitle(name: l10n.settingsSecurityUserDb),
-      l10n.settingsSecurityConfirmDesc(word: l10n.settingsSecurityConfirmWord),
-    );
-    if (ok != true || !context.mounted) return;
-    final r = destroySensitiveFiles(sqliteFilePaths(userDbPath()));
-    _afterDestroyed(l10n.settingsSecurityUserDb, r);
-  }
-
   Future<void> _destroyAll() async {
     final l10n = context.l10n;
     final ok = await _confirmShred(
@@ -113,7 +101,6 @@ extension _SecuritySectionActions on _SecuritySectionState {
       streamingServersPath(),
       vaultFilePath(),
       sessionStorePath(),
-      ...sqliteFilePaths(userDbPath()),
     ]);
     _afterDestroyed(null, r);
   }

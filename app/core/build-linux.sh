@@ -9,7 +9,7 @@
 #    4. indexer      : dotnet publish (NativeAOT, indexer-ffi) + libe_sqlite3
 #    5. vault        : cargo build（vault-rs，Rust 静态链接凭据保险库）
 #    6. downloader   : cargo build --release (cdylib)
-#    7. subsonic     : cargo transcoder + go c-shared + go standalone
+#    7. songloft     : go c-shared（Songloft 客户端 FFI）
 #    8. platform     : CMake（平台能力桥接 libarchoera_platform，app/native/platform）
 #    9. shell        : cargo staticlib（内嵌原生 CLI archoerashell，链入 Linux runner）
 #
@@ -24,7 +24,7 @@ JOBS="$(nproc)"
 
 # 自研内核（EraAudio, Zig 静态库）须先于 audio-engine cmake 编译并落 zig-out/
 # （engine CMake 复制 zig-out/lib/libarchoera_kernel.a 链接；kernel 改动后
-#   必须重跑本步，否则陈旧产物会让 EraAudio 行为异常——见 docs/engine-integration-bench.md）
+#   必须重跑本步，否则陈旧产物会让 EraAudio 行为异常——见 docs/archive/engine-integration-bench.md）
 # ── 设置搜索索引：由设置源码生成（声明式，无需手工登记）─────────────
 # 必须在 flutter build / dart analyze 之前生成，否则索引会落后于设置页。
 if command -v dart >/dev/null 2>&1 && [ -f "$ROOT/../tool/gen_settings_search_index.dart" ]; then
@@ -90,8 +90,8 @@ bash "$ROOT/vault-rs/build.sh"
 echo "[build-linux] ===== downloader (Rust cdylib) ====="
 cargo build --release --manifest-path "$ROOT/downloader/Cargo.toml"
 
-echo "[build-linux] ===== subsonic (Go + Rust transcoder) ====="
-bash "$ROOT/subsonic/build.sh"
+echo "[build-linux] ===== songloft (Go c-shared) ====="
+bash "$ROOT/songloft/build.sh"
 
 # 平台能力桥接（SystemPower/SystemMedia/SystemWindow，apl_* C ABI，Dart FFI 直连；
 # 见 docs/platform-native-bridge.md）。CMake 构建（C++ + libdbus + dlopen GTK）。

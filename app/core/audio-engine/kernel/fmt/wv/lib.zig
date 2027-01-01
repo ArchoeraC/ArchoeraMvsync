@@ -221,9 +221,11 @@ const BlockCtx = struct {
 // 熵解码
 // ---------------------------------------------------------------------------
 
-/// 区间尾部：k 个符号的 zigzag 编码（LSB-first 位流）
-fn getTail(br: *BitReader, k: u32) Error!u32 {
+/// 区间尾部：k 个符号的 zigzag 编码（LSB-first 位流）。
+/// 与 getValueLossless 一并内联进 unpack 循环：位读取状态可留在寄存器，避免逐样本往返内存。
+inline fn getTail(br: *BitReader, k: u32) Error!u32 {
     if (k < 1) return 0;
+    if (k == 1) return @intCast(try br.readBit()); // p=0,e=0：等价于读 1 位
     const p = log2Floor(k);
     const e: u32 = (@as(u32, 1) << @intCast(p + 1)) -% k -% 1;
     var res = try br.readBits(@intCast(p));
@@ -238,23 +240,65 @@ inline fn getMed(c: *const WvChannel, n: u3) i32 {
     return (c.median[n] >> 4) + 1;
 }
 
+/// GET_MED(n) 的裸中位数数组版本（供本地化熵解码快路径使用）
+inline fn getMedIn(m: *const [3]i32, n: u3) i32 {
+    return (m[n] >> 4) + 1;
+}
+
+/// 有符号截断除法（除数为 2 的幂 1<<k，k∈0..7）。
+/// 负值先补 (div-1) 再算术右移 = floor((x+div-1)/div) = trunc(x/div)，
+/// 与 @divTrunc 逐位一致，同时避开运行期变量除法的 idiv（热点每样本 1~3 次）。
+inline fn divTruncPow2(x: i32, k: u5) i32 {
+    const div: i32 = @as(i32, 1) << k;
+    return (x + ((x >> 31) & (div - 1))) >> k;
+}
+
+/// DEC_MED(n) 裸数组版本：以 2 的幂收敛（C 语义：u32 回绕 + 截断除法）。
+/// 标 inline 且 n 为常量时 k/div 全部常量折叠。
+/// acc >= 0 时截断除法即算术右移（合法码流中中位数恒非负），负值走冷分支
+/// 保持逐位一致；predict-never 分支既缩短中位数更新依赖链，也少若干调整指令。
+inline fn decMedIn(m: *[3]i32, n: u3) void {
+    const k: u5 = @intCast(7 - @as(u32, n));
+    const div: i32 = @as(i32, 1) << k;
+    const v: i32 = m[n];
+    const acc: i32 = @bitCast(@as(u32, @bitCast(v)) +% (@as(u32, @intCast(div)) -% 2));
+    var quot: i32 = undefined;
+    if (acc >= 0) {
+        quot = acc >> k;
+    } else {
+        @branchHint(.unlikely);
+        quot = divTruncPow2(acc, k);
+    }
+    m[n] = @bitCast(@as(u32, @bitCast(v)) -% (@as(u32, @bitCast(quot)) *% 2));
+}
+
+/// INC_MED(n) 裸数组版本：以 5 的幂放大
+inline fn incMedIn(m: *[3]i32, n: u3) void {
+    const k: u5 = @intCast(7 - @as(u32, n));
+    const div: i32 = @as(i32, 1) << k;
+    const v: i32 = m[n];
+    const acc: i32 = @bitCast(@as(u32, @bitCast(v)) +% @as(u32, @intCast(div)));
+    var quot: i32 = undefined;
+    if (acc >= 0) {
+        quot = acc >> k;
+    } else {
+        @branchHint(.unlikely);
+        quot = divTruncPow2(acc, k);
+    }
+    m[n] = @bitCast(@as(u32, @bitCast(v)) +% (@as(u32, @bitCast(quot)) *% 5));
+}
+
 /// DEC_MED(n)：以 2 的幂收敛（C 语义：u32 回绕 + 截断除法）
 fn decMed(c: *WvChannel, n: u3) void {
-    const div: i32 = @as(i32, 128) >> @intCast(n);
-    const acc: u32 = @as(u32, @bitCast(c.median[n])) +% (@as(u32, @intCast(div)) -% 2);
-    const quot = @divTrunc(@as(i32, @bitCast(acc)), div);
-    c.median[n] = @bitCast(@as(u32, @bitCast(c.median[n])) -% (@as(u32, @bitCast(quot)) *% 2));
+    decMedIn(&c.median, n);
 }
 
 /// INC_MED(n)：以 5 的幂放大
 fn incMed(c: *WvChannel, n: u3) void {
-    const div: i32 = @as(i32, 128) >> @intCast(n);
-    const acc: u32 = @as(u32, @bitCast(c.median[n])) +% @as(u32, @intCast(div));
-    const quot = @divTrunc(@as(i32, @bitCast(acc)), div);
-    c.median[n] = @bitCast(@as(u32, @bitCast(c.median[n])) +% (@as(u32, @bitCast(quot)) *% 5));
+    incMedIn(&c.median, n);
 }
 
-/// 混合模式错误上限更新（仅声道 0 触发，见 getValue）
+/// 混合模式错误上限更新（仅声道 0 触发，见 getValueGeneral）
 fn updateErrorLimit(b: *BlockCtx) Error!void {
     var brv: [2]i32 = undefined;
     var sl: [2]i32 = undefined;
@@ -288,7 +332,8 @@ fn updateErrorLimit(b: *BlockCtx) Error!void {
 }
 
 /// 熵解码一个样本（未去相关）。位流不足 → Corrupt。
-fn getValue(b: *BlockCtx, br: *BitReader, channel: usize) Error!i32 {
+/// 普通/混合通用路径（hybrid 或 hybrid_bitrate 开启时）。
+fn getValueGeneral(b: *BlockCtx, br: *BitReader, channel: usize) Error!i32 {
     const c = &b.ch[channel];
     var t: i32 = 0;
 
@@ -301,12 +346,9 @@ fn getValue(b: *BlockCtx, br: *BitReader, channel: usize) Error!i32 {
                 return 0;
             }
         } else {
-            var z: u32 = try br.readUnary0(33);
-            if (z >= 2) {
-                if (z >= 32) return error.Corrupt;
-                z = (try br.readBits(@intCast(z - 1))) | (@as(u32, 1) << @intCast(z - 1));
-            }
-            b.zeroes = z;
+            const zr = try readZeroRun(br.*);
+            br.* = zr.br;
+            b.zeroes = zr.z;
             if (b.zeroes != 0) {
                 b.ch[0].median = [_]i32{ 0, 0, 0 };
                 b.ch[1].median = [_]i32{ 0, 0, 0 };
@@ -317,30 +359,7 @@ fn getValue(b: *BlockCtx, br: *BitReader, channel: usize) Error!i32 {
     }
 
     // 主 unary 前缀（含 16 → 32 位扩展的逃逸路径）
-    if (b.zero) {
-        t = 0;
-        b.zero = false;
-    } else {
-        t = @intCast(try br.readUnary0(33));
-        if (t == 16) {
-            const t2: u32 = try br.readUnary0(33);
-            if (t2 < 2) {
-                t += @intCast(t2);
-            } else {
-                if (t2 >= 32) return error.Corrupt;
-                const ext: u32 = (try br.readBits(@intCast(t2 - 1))) | (@as(u32, 1) << @intCast(t2 - 1));
-                t +%= @as(i32, @bitCast(ext));
-            }
-        }
-        if (b.one) {
-            b.one = (t & 1) != 0;
-            t = (t >> 1) + 1;
-        } else {
-            b.one = (t & 1) != 0;
-            t >>= 1;
-        }
-        b.zero = !b.one;
-    }
+    t = try readUnaryCode(b, br);
 
     // 混合模式：每对样本（声道 0）更新错误上限
     if (b.hybrid and channel == 0) {
@@ -351,27 +370,27 @@ fn getValue(b: *BlockCtx, br: *BitReader, channel: usize) Error!i32 {
     var base: i32 = 0;
     var add: i32 = 0;
     if (t == 0) {
-        add = getMed(c, 0) - 1;
-        decMed(c, 0);
+        add = getMedIn(&c.median, 0) - 1;
+        decMedIn(&c.median, 0);
     } else if (t == 1) {
-        base = getMed(c, 0);
-        add = getMed(c, 1) - 1;
-        incMed(c, 0);
-        decMed(c, 1);
+        base = getMedIn(&c.median, 0);
+        add = getMedIn(&c.median, 1) - 1;
+        incMedIn(&c.median, 0);
+        decMedIn(&c.median, 1);
     } else if (t == 2) {
-        base = getMed(c, 0) + getMed(c, 1);
-        add = getMed(c, 2) - 1;
-        incMed(c, 0);
-        incMed(c, 1);
-        decMed(c, 2);
+        base = getMedIn(&c.median, 0) + getMedIn(&c.median, 1);
+        add = getMedIn(&c.median, 2) - 1;
+        incMedIn(&c.median, 0);
+        incMedIn(&c.median, 1);
+        decMedIn(&c.median, 2);
     } else {
         const t_u: u32 = @bitCast(t);
-        base = @bitCast(@as(u32, @bitCast(getMed(c, 0))) +% @as(u32, @bitCast(getMed(c, 1))) +%
-            @as(u32, @bitCast(getMed(c, 2))) *% (t_u -% 2));
-        add = getMed(c, 2) - 1;
-        incMed(c, 0);
-        incMed(c, 1);
-        incMed(c, 2);
+        base = @bitCast(@as(u32, @bitCast(getMedIn(&c.median, 0))) +% @as(u32, @bitCast(getMedIn(&c.median, 1))) +%
+            @as(u32, @bitCast(getMedIn(&c.median, 2))) *% (t_u -% 2));
+        add = getMedIn(&c.median, 2) - 1;
+        incMedIn(&c.median, 0);
+        incMedIn(&c.median, 1);
+        incMedIn(&c.median, 2);
     }
 
     // 误差限路径：error_limit==0 走区间尾部，否则逐位二分逼近
@@ -398,6 +417,198 @@ fn getValue(b: *BlockCtx, br: *BitReader, channel: usize) Error!i32 {
         c.slow_level +%= wpLog2(@bitCast(ret)) - levelDecay(c.slow_level);
     }
     return if (sign != 0) ~ret else ret;
+}
+
+/// 无损熵解码的本地化状态：中位数/挂起位/游程计数全部落在栈局部变量上。
+/// 避免逐样本经 BlockCtx 指针读写（与位流写指针存在别名顾虑，难以常驻寄存器）。
+const FastEntropy = struct {
+    med: [2][3]i32,
+    slow: [2]i32,
+    /// 挂起位状态：0 = 无挂起，1 = 下一调用先消费零位（返回 0），2 = 下一调用 +1 并消费一位
+    /// （原 zero/one 两标志恒互斥，合并为单一状态减少逐样本判断与状态槽）
+    pending: u8,
+    zeroes: u32,
+};
+
+/// 写回块上下文（循环结束后一次性提交，语义与逐样本原地修改一致）
+inline fn commitFastEntropy(b: *BlockCtx, st: *const FastEntropy) void {
+    b.ch[0].median = st.med[0];
+    b.ch[1].median = st.med[1];
+    b.ch[0].slow_level = st.slow[0];
+    b.ch[1].slow_level = st.slow[1];
+    b.zero = st.pending == 1;
+    b.one = st.pending == 2;
+    b.zeroes = st.zeroes;
+}
+
+/// 无损专用熵解码快路径（hybrid 与 hybrid_bitrate 均关闭的块）。
+/// 语义与 getValueGeneral 完全一致：此模式 error_limit 恒为 0（仅混合模式更新），
+/// 故尾部恒走 getTail、无 slow_level 跟踪；热路径少两处标志判断。
+/// 状态走 FastEntropy 局部变量，channel 为编译期常量。
+inline fn getValueLossless(st: *FastEntropy, br: *BitReader, comptime channel: usize) Error!i32 {
+    const c = &st.med[channel];
+
+    // 零块压缩：两声道 median[0] 均 < 2 且无挂起位时，游程编码
+    if (st.med[0][0] < 2 and st.med[1][0] < 2 and st.pending == 0) {
+        if (st.zeroes != 0) {
+            st.zeroes -= 1;
+            if (st.zeroes != 0) {
+                st.slow[channel] -= levelDecay(st.slow[channel]);
+                return 0;
+            }
+        } else {
+            const zr = try readZeroRun(br.*);
+            br.* = zr.br;
+            st.zeroes = zr.z;
+            if (st.zeroes != 0) {
+                st.med[0] = .{ 0, 0, 0 };
+                st.med[1] = .{ 0, 0, 0 };
+                st.slow[channel] -= levelDecay(st.slow[channel]);
+                return 0;
+            }
+        }
+    }
+
+    // 主 unary 前缀（含 16 → 32 位扩展的逃逸路径）
+    const t = try readUnaryLossless(st, br);
+
+    // median 区间 → base/add
+    var base: i32 = 0;
+    var add: i32 = 0;
+    if (t == 0) {
+        add = getMedIn(c, 0) - 1;
+        decMedIn(c, 0);
+    } else if (t == 1) {
+        base = getMedIn(c, 0);
+        add = getMedIn(c, 1) - 1;
+        incMedIn(c, 0);
+        decMedIn(c, 1);
+    } else if (t == 2) {
+        base = getMedIn(c, 0) + getMedIn(c, 1);
+        add = getMedIn(c, 2) - 1;
+        incMedIn(c, 0);
+        incMedIn(c, 1);
+        decMedIn(c, 2);
+    } else {
+        const t_u: u32 = @bitCast(t);
+        base = @bitCast(@as(u32, @bitCast(getMedIn(c, 0))) +% @as(u32, @bitCast(getMedIn(c, 1))) +%
+            @as(u32, @bitCast(getMedIn(c, 2))) *% (t_u -% 2));
+        add = getMedIn(c, 2) - 1;
+        incMedIn(c, 0);
+        incMedIn(c, 1);
+        incMedIn(c, 2);
+    }
+
+    // 区间尾部 + 符号位（error_limit 恒 0，无混合码率慢电平）
+    // 尾部与符号位合并读取：连续两位一次取出，减少位缓存移位与分支
+    return getTailSigned(br, @intCast(add), base);
+}
+
+/// 尾部 + 符号位合并解码（语义与 getTail 后接 readBit 逐位一致）。
+/// k==1 与 res>=e 两处原本连续调用两次 readBit，合并为一次 readBits(2)。
+inline fn getTailSigned(br: *BitReader, k: u32, base: i32) Error!i32 {
+    // 热路径是 k≥2（常规区间尾部）；k<2 的短区间与尾部符号合并放冷分支，
+    // 每样本少两次比较/分支。
+    if (k >= 2) {
+        const p = log2Floor(k);
+        const e: u32 = (@as(u32, 1) << @intCast(p + 1)) -% k -% 1;
+        const res0 = try br.readBits(@intCast(p));
+        if (res0 >= e) {
+            @branchHint(.likely);
+            // 额外 1 位与符号位合并：一次读 2 位（v 低 2 位：bit0 额外位，bit1 符号位）
+            const v = try br.readBits(2);
+            const res = res0 *% 2 -% e +% (v & 1);
+            const ret: i32 = @bitCast(@as(u32, @bitCast(base)) +% res);
+            return if ((v & 2) != 0) ~ret else ret;
+        }
+        const s = try br.readBit();
+        const ret: i32 = @bitCast(@as(u32, @bitCast(base)) +% res0);
+        return if (s != 0) ~ret else ret;
+    }
+    if (k == 1) {
+        @branchHint(.unlikely);
+        const v = try br.readBits(2);
+        const ret: i32 = @bitCast(@as(u32, @bitCast(base)) +% (v & 1));
+        return if ((v & 2) != 0) ~ret else ret;
+    }
+    const s = try br.readBit();
+    return if (s != 0) ~base else base;
+}
+
+/// 无损快路径 unary 前缀：与 readUnaryCode 逐位一致，但状态走 FastEntropy
+inline fn readUnaryLossless(st: *FastEntropy, br: *BitReader) Error!i32 {
+    if (st.pending == 1) {
+        st.pending = 0;
+        return 0;
+    }
+    var t: i32 = @intCast(try br.readUnary0(33));
+    if (t == 16) {
+        const e = try readUnaryEscape(br.*, t);
+        br.* = e.br;
+        t = e.t;
+    }
+    const odd: u8 = @intCast(t & 1);
+    // pending 此时只能是 0 或 2（2 表示上一奇数位待加 1）
+    t = (t >> 1) + @as(i32, st.pending >> 1);
+    st.pending = 1 + odd; // odd=0 → 1（下一调用先返回 0），odd=1 → 2（下一调用 +1）
+    return t;
+}
+
+/// 零块游程读取的返回值：带出更新后的位流状态（按值传递，避免取局部位流地址）
+const ZeroRun = struct { br: BitReader, z: u32 };
+
+/// 零块游程长度读取（冷路径：游程起始时调用，从热循环抽离）
+/// 按值收进位流状态：调用点无需取局部 BitReader 地址，热循环状态可完全 SROA 进寄存器。
+noinline fn readZeroRun(br: BitReader) Error!ZeroRun {
+    var b = br;
+    var z: u32 = try b.readUnary0(33);
+    if (z >= 2) {
+        if (z >= 32) return error.Corrupt;
+        z = (try b.readBits(@intCast(z - 1))) | (@as(u32, 1) << @intCast(z - 1));
+    }
+    return .{ .br = b, .z = z };
+}
+
+/// 主 unary 前缀取到 16 时的 32 位扩展解码返回值（带出更新后的位流状态）
+const UnaryEscape = struct { br: BitReader, t: i32 };
+
+/// 主 unary 前缀取到 16 时的 32 位扩展解码（冷路径，从热循环抽离，避免内联膨胀）
+noinline fn readUnaryEscape(br: BitReader, t_in: i32) Error!UnaryEscape {
+    var b = br;
+    var t: i32 = t_in;
+    const t2: u32 = try b.readUnary0(33);
+    if (t2 < 2) {
+        t += @intCast(t2);
+    } else {
+        if (t2 >= 32) return error.Corrupt;
+        const ext: u32 = (try b.readBits(@intCast(t2 - 1))) | (@as(u32, 1) << @intCast(t2 - 1));
+        t +%= @as(i32, @bitCast(ext));
+    }
+    return .{ .br = b, .t = t };
+}
+
+/// 主 unary 前缀解码（含 16 → 32 位扩展逃逸路径）：
+/// 消费 b.zero/b.one 挂起位并写回下一挂起位状态。
+inline fn readUnaryCode(b: *BlockCtx, br: *BitReader) Error!i32 {
+    if (b.zero) {
+        b.zero = false;
+        return 0;
+    }
+    var t: i32 = @intCast(try br.readUnary0(33));
+    if (t == 16) {
+        const e = try readUnaryEscape(br.*, t);
+        br.* = e.br;
+        t = e.t;
+    }
+    const odd = (t & 1) != 0;
+    if (b.one) {
+        t = (t >> 1) + 1;
+    } else {
+        t >>= 1;
+    }
+    b.one = odd;
+    b.zero = !odd;
+    return t;
 }
 
 /// 整数样本成形：extrabits 补全 → 符号/位深调整 → 混合限幅 → post_shift 顶对齐
@@ -503,173 +714,565 @@ inline fn updateWeightClip(w: *i32, delta: i32) void {
     }
 }
 
-/// UPDATE_WEIGHT_CLIP 语义：samples 与 input 异号 → -delta，同号 → +delta，钳位 ±1024
-inline fn updateWeightClipSigned(w: *i32, delta: i32, samples: i32, input: i32) void {
-    if (samples != 0 and input != 0) {
-        if ((samples ^ input) < 0) {
-            w.* -= delta;
-            if (w.* < -1024) w.* = -1024;
+/// UPDATE_WEIGHT_CLIP 语义（值形式）：samples 与 input 异号 → -delta，同号 → +delta，钳位 ±1024。
+/// 全分支消除（cmov 形式）：样本符号分支在音频数据上约 50% 不可预测，分支版
+/// 在 cross/self 项上是主要周期开销；标量选择 + 无条件钳位与分支版逐位一致
+/// （输入权重初始化与更新后均落在 ±1024 内，钳位对未更新情形为恒等）。
+inline fn updateWeightClipSigned(w_in: i32, delta: i32, samples: i32, input: i32) i32 {
+    const nz: i32 = -@as(i32, @intFromBool(samples != 0 and input != 0));
+    const sgn: i32 = (input ^ samples) >> 31; // 同号 0，异号 -1
+    const step: i32 = ((delta ^ sgn) - sgn) & nz; // 异号 -delta，同号 +delta，任一为零则 0
+    const w = w_in + step;
+    return @min(@max(w, -1024), 1024);
+}
+
+/// t>0 项的无钳位权重更新（与原逐样本内联表达式逐位一致）
+inline fn updateWeightNoClip(w_in: i32, delta: i32, samples: i32, input: i32) i32 {
+    const nz: i32 = -@as(i32, @intFromBool(samples != 0 and input != 0));
+    const step: i32 = (((@as(i32, (input ^ samples) >> 30)) & 2) - 1) * delta;
+    return w_in - (step & nz);
+}
+
+/// 编译期常量 delta 的权重更新（delta=1/2 时 `*delta` 折叠为 lea/取反，每更新省 1 条指令）
+inline fn updateWeightNoClipS(comptime spec: bool, comptime spec_delta: i32, w_in: i32, delta: i32, samples: i32, input: i32) i32 {
+    const d: i32 = if (spec) spec_delta else delta;
+    const nz: i32 = -@as(i32, @intFromBool(samples != 0 and input != 0));
+    const step: i32 = (((@as(i32, (input ^ samples) >> 30)) & 2) - 1) * d;
+    return w_in - (step & nz);
+}
+
+/// 编译期常量 delta 的带钳位权重更新（语义同 updateWeightClipSigned）
+inline fn updateWeightClipSignedS(comptime spec: bool, comptime spec_delta: i32, w_in: i32, delta: i32, samples: i32, input: i32) i32 {
+    const d: i32 = if (spec) spec_delta else delta;
+    const nz: i32 = -@as(i32, @intFromBool(samples != 0 and input != 0));
+    const sgn: i32 = (input ^ samples) >> 31;
+    const step: i32 = ((d ^ sgn) - sgn) & nz;
+    const w = w_in + step;
+    return @min(@max(w, -1024), 1024);
+}
+
+// ---------------------------------------------------------------------------
+// 样本解包（熵解码 → 去相关逐项遍历 → joint + CRC + 成形）
+// ---------------------------------------------------------------------------
+
+/// 去相关加权（按输出格式 comptime 分派：s16 走模乘技巧，s32/float 走 i64 精确路径）
+inline fn applyWeight(comptime fmt: OutFmt, weight: i32, sample: i32) i32 {
+    return if (fmt == .s16) applyWeightS16(weight, sample) else applyWeightWide(weight, sample);
+}
+
+/// 历史递推预测（t>8 且奇/偶）：与原始 u32 回绕表达式逐位一致
+inline fn histOdd(s0: i32, s1: i32) i32 {
+    return @bitCast(@as(u32, @bitCast(s0)) *% 2 -% @as(u32, @bitCast(s1)));
+}
+inline fn histEven(s0: i32, s1: i32) i32 {
+    return @as(i32, @bitCast(@as(u32, @bitCast(s0)) *% 3 -% @as(u32, @bitCast(s1)))) >> 1;
+}
+
+/// 去相关项类型（块内恒定：d.value 在块解析后不变，逐样本循环外一次分类）
+const StereoTermMode = enum { hist_odd, hist_even, indexed, self_pred, cross, cross3 };
+
+/// stereo 单去相关项遍历整块平面：权重/历史样本全部驻留局部变量，
+/// 每样本无 d.value 分支；项间仍按原顺序串行（每项依赖前一项同一样本输出）。
+fn decorrStereoPass(
+    comptime fmt: OutFmt,
+    comptime mode: StereoTermMode,
+    comptime spec: bool,
+    comptime spec_delta: i32,
+    d: *Decorr,
+    samples: usize,
+    pl: [*]i32,
+    pr: [*]i32,
+) void {
+    const delta = d.delta;
+    var wa = d.weightA;
+    var wb = d.weightB;
+    switch (mode) {
+        .hist_odd, .hist_even => {
+            var sa0 = d.samplesA[0];
+            var sa1 = d.samplesA[1];
+            var sb0 = d.samplesB[0];
+            var sb1 = d.samplesB[1];
+            var i: usize = 0;
+            while (i < samples) : (i += 1) {
+                const a = if (comptime mode == .hist_odd) histOdd(sa0, sa1) else histEven(sa0, sa1);
+                const bv = if (comptime mode == .hist_odd) histOdd(sb0, sb1) else histEven(sb0, sb1);
+                const l_val = pl[i];
+                const r_val = pr[i];
+                const l2 = l_val + applyWeight(fmt, wa, a);
+                const r2 = r_val + applyWeight(fmt, wb, bv);
+                wa = updateWeightNoClipS(spec, spec_delta, wa, delta, a, l_val);
+                wb = updateWeightNoClipS(spec, spec_delta, wb, delta, bv, r_val);
+                sa1 = sa0;
+                sa0 = l2;
+                sb1 = sb0;
+                sb0 = r2;
+                pl[i] = l2;
+                pr[i] = r2;
+            }
+            d.samplesA[0] = sa0;
+            d.samplesA[1] = sa1;
+            d.samplesB[0] = sb0;
+            d.samplesB[1] = sb1;
+        },
+        .indexed => {
+            const t_usize: usize = @intCast(d.value);
+            // 历史样本定位：前 t 个样本取块头历史 samplesA/B[0..t]，
+            // 其后第 i 个样本的历史即本项在 i-t 处已就地写回的输出（pl/pr[i-t]）。
+            // 与 8 槽环形缓冲语义逐位一致，但省去环形读写的偏移计算与额外访存。
+            const init_n = @min(samples, t_usize);
+            var i: usize = 0;
+            while (i < init_n) : (i += 1) {
+                const a = d.samplesA[i];
+                const bv = d.samplesB[i];
+                const l_val = pl[i];
+                const r_val = pr[i];
+                const l2 = l_val + applyWeight(fmt, wa, a);
+                const r2 = r_val + applyWeight(fmt, wb, bv);
+                wa = updateWeightNoClipS(spec, spec_delta, wa, delta, a, l_val);
+                wb = updateWeightNoClipS(spec, spec_delta, wb, delta, bv, r_val);
+                pl[i] = l2;
+                pr[i] = r2;
+            }
+            if (i < samples) {
+                // 主循环（i ≥ t）：延迟样本直接读本项已写回的平面（指针回退 t 个样本）
+                const lag_bytes = t_usize * @sizeOf(i32);
+                const pl_lag: [*]i32 = @ptrFromInt(@intFromPtr(pl) - lag_bytes);
+                const pr_lag: [*]i32 = @ptrFromInt(@intFromPtr(pr) - lag_bytes);
+                // 8 样本展开：读写下标均为编译期常量偏移，无逐样本掩码/回绕
+                while (i + 8 <= samples) : (i += 8) {
+                    inline for (0..8) |k| {
+                        const a = pl_lag[i + k];
+                        const bv = pr_lag[i + k];
+                        const l_val = pl[i + k];
+                        const r_val = pr[i + k];
+                        const l2 = l_val + applyWeight(fmt, wa, a);
+                        const r2 = r_val + applyWeight(fmt, wb, bv);
+                        wa = updateWeightNoClipS(spec, spec_delta, wa, delta, a, l_val);
+                        wb = updateWeightNoClipS(spec, spec_delta, wb, delta, bv, r_val);
+                        pl[i + k] = l2;
+                        pr[i + k] = r2;
+                    }
+                }
+                while (i < samples) : (i += 1) {
+                    const a = pl_lag[i];
+                    const bv = pr_lag[i];
+                    const l_val = pl[i];
+                    const r_val = pr[i];
+                    const l2 = l_val + applyWeight(fmt, wa, a);
+                    const r2 = r_val + applyWeight(fmt, wb, bv);
+                    wa = updateWeightNoClipS(spec, spec_delta, wa, delta, a, l_val);
+                    wb = updateWeightNoClipS(spec, spec_delta, wb, delta, bv, r_val);
+                    pl[i] = l2;
+                    pr[i] = r2;
+                }
+            }
+        },
+        .self_pred => {
+            // 自预测：L 用上一 R；R 用更新后的 L2；保存 R
+            var sa0 = d.samplesA[0];
+            var i: usize = 0;
+            while (i < samples) : (i += 1) {
+                const a = sa0;
+                const l_val = pl[i];
+                const r_val = pr[i];
+                const l2 = l_val + applyWeight(fmt, wa, a);
+                wa = updateWeightClipSignedS(spec, spec_delta, wa, delta, a, l_val);
+                const r2 = r_val + applyWeight(fmt, wb, l2);
+                wb = updateWeightClipSignedS(spec, spec_delta, wb, delta, l2, r_val);
+                sa0 = r2;
+                pl[i] = l2;
+                pr[i] = r2;
+            }
+            d.samplesA[0] = sa0;
+        },
+        .cross => {
+            // t=-2 及未识别负项：R 用 samplesB[0]；L 用更新后的 R2；samplesB[0] = L
+            var sb0 = d.samplesB[0];
+            var i: usize = 0;
+            while (i < samples) : (i += 1) {
+                const bv = sb0;
+                const l_val = pl[i];
+                const r_val = pr[i];
+                const r2 = r_val + applyWeight(fmt, wb, bv);
+                wb = updateWeightClipSignedS(spec, spec_delta, wb, delta, bv, r_val);
+                const l2 = l_val + applyWeight(fmt, wa, r2);
+                wa = updateWeightClipSignedS(spec, spec_delta, wa, delta, r2, l_val);
+                sb0 = l2;
+                pl[i] = l2;
+                pr[i] = r2;
+            }
+            d.samplesB[0] = sb0;
+        },
+        .cross3 => {
+            // t=-3：L 用旧 samplesA[0]；samplesA[0] = R
+            var sa0 = d.samplesA[0];
+            var sb0 = d.samplesB[0];
+            var i: usize = 0;
+            while (i < samples) : (i += 1) {
+                const bv = sb0;
+                const l_val = pl[i];
+                const r_val = pr[i];
+                const r2 = r_val + applyWeight(fmt, wb, bv);
+                wb = updateWeightClipSignedS(spec, spec_delta, wb, delta, bv, r_val);
+                const pred_a = sa0;
+                sa0 = r2;
+                const l2 = l_val + applyWeight(fmt, wa, pred_a);
+                wa = updateWeightClipSignedS(spec, spec_delta, wa, delta, pred_a, l_val);
+                sb0 = l2;
+                pl[i] = l2;
+                pr[i] = r2;
+            }
+            d.samplesA[0] = sa0;
+            d.samplesB[0] = sb0;
+        },
+    }
+    d.weightA = wa;
+    d.weightB = wb;
+}
+
+/// delta 特化分派：s16 立体声热路径按 delta=1/2 实例化（覆盖实测样本 99.6%+），
+/// 其余 delta 与 s32/float 走通用实例（不增加这些格式的代码体积）。
+inline fn decorrStereoPassDispatch(
+    comptime fmt: OutFmt,
+    comptime mode: StereoTermMode,
+    d: *Decorr,
+    samples: usize,
+    pl: [*]i32,
+    pr: [*]i32,
+) void {
+    if (comptime fmt == .s16) {
+        switch (d.delta) {
+            1 => decorrStereoPass(fmt, mode, true, 1, d, samples, pl, pr),
+            2 => decorrStereoPass(fmt, mode, true, 2, d, samples, pl, pr),
+            else => decorrStereoPass(fmt, mode, false, 0, d, samples, pl, pr),
+        }
+    } else {
+        decorrStereoPass(fmt, mode, false, 0, d, samples, pl, pr);
+    }
+}
+
+/// stereo 去相关总调度：仅在项循环外分类一次 d.value
+fn decorrStereo(comptime fmt: OutFmt, b: *BlockCtx, plane_l: []i32, plane_r: []i32) void {
+    const samples: usize = b.samples;
+    const pl = plane_l.ptr;
+    const pr = plane_r.ptr;
+    var ti: usize = 0;
+    while (ti < b.terms) : (ti += 1) {
+        const d = &b.decorr[ti];
+        const t = d.value;
+        if (t > 8) {
+            if ((t & 1) != 0) {
+                decorrStereoPassDispatch(fmt, .hist_odd, d, samples, pl, pr);
+            } else {
+                decorrStereoPassDispatch(fmt, .hist_even, d, samples, pl, pr);
+            }
+        } else if (t > 0) {
+            decorrStereoPassDispatch(fmt, .indexed, d, samples, pl, pr);
+        } else if (t == -1) {
+            decorrStereoPassDispatch(fmt, .self_pred, d, samples, pl, pr);
+        } else if (t == -3) {
+            decorrStereoPassDispatch(fmt, .cross3, d, samples, pl, pr);
         } else {
-            w.* += delta;
-            if (w.* > 1024) w.* = 1024;
+            decorrStereoPassDispatch(fmt, .cross, d, samples, pl, pr);
         }
     }
 }
 
-// ---------------------------------------------------------------------------
-// 样本解包（熵解码 + 去相关 + joint + CRC）
-// ---------------------------------------------------------------------------
+/// mono 去相关项类型
+const MonoTermMode = enum { hist_odd, hist_even, indexed };
+
+/// mono 单去相关项遍历整块平面
+fn decorrMonoPass(
+    comptime fmt: OutFmt,
+    comptime mode: MonoTermMode,
+    d: *Decorr,
+    samples: usize,
+    pp: [*]i32,
+) void {
+    const delta = d.delta;
+    var wa = d.weightA;
+    switch (mode) {
+        .hist_odd, .hist_even => {
+            var sa0 = d.samplesA[0];
+            var sa1 = d.samplesA[1];
+            var i: usize = 0;
+            while (i < samples) : (i += 1) {
+                const a = if (comptime mode == .hist_odd) histOdd(sa0, sa1) else histEven(sa0, sa1);
+                const t_val = pp[i];
+                const s_val = t_val + applyWeight(fmt, wa, a);
+                wa = updateWeightNoClip(wa, delta, a, t_val);
+                sa1 = sa0;
+                sa0 = s_val;
+                pp[i] = s_val;
+            }
+            d.samplesA[0] = sa0;
+            d.samplesA[1] = sa1;
+        },
+        .indexed => {
+            const t_usize: usize = @intCast(d.value);
+            var sa = d.samplesA;
+            var pos: usize = 0;
+            var i: usize = 0;
+            while (i < samples) : (i += 1) {
+                const a = sa[pos];
+                const j = (pos + t_usize) & 7;
+                const t_val = pp[i];
+                const s_val = t_val + applyWeight(fmt, wa, a);
+                wa = updateWeightNoClip(wa, delta, a, t_val);
+                sa[j] = s_val;
+                pp[i] = s_val;
+                pos = (pos + 1) & 7;
+            }
+            d.samplesA = sa;
+        },
+    }
+    d.weightA = wa;
+}
+
+/// mono 去相关总调度
+fn decorrMono(comptime fmt: OutFmt, b: *BlockCtx, plane: []i32) void {
+    const samples: usize = b.samples;
+    const pp = plane.ptr;
+    var ti: usize = 0;
+    while (ti < b.terms) : (ti += 1) {
+        const d = &b.decorr[ti];
+        const t = d.value;
+        if (t > 8) {
+            if ((t & 1) != 0) {
+                decorrMonoPass(fmt, .hist_odd, d, samples, pp);
+            } else {
+                decorrMonoPass(fmt, .hist_even, d, samples, pp);
+            }
+        } else {
+            decorrMonoPass(fmt, .indexed, d, samples, pp);
+        }
+    }
+}
+
+/// stereo 熵解码阶段：两平面写入去相关前的原始样本
+fn decodeEntropyStereo(b: *BlockCtx, br: *BitReader, plane_l: []i32, plane_r: []i32) Error!void {
+    const samples: usize = b.samples;
+    const pl = plane_l.ptr;
+    const pr = plane_r.ptr;
+    if (!b.hybrid and !b.hybrid_bitrate) {
+        var st = FastEntropy{
+            .med = .{ b.ch[0].median, b.ch[1].median },
+            .slow = .{ b.ch[0].slow_level, b.ch[1].slow_level },
+            .pending = 0,
+            .zeroes = 0,
+        };
+        var lbr = br.*;
+        // 计数式遍历：剩余样本数兼作循环变量（指针自增推平寻址的 4 倍缩放），
+        // 每样本少一次「索引 vs 上界」比较，且不再需要同时常驻索引与上界两个寄存器
+        var left: usize = samples;
+        var pw_l = pl;
+        var pw_r = pr;
+        // 2 帧展开：L/R 内联副本由 2 份增至 4 份，位缓存/中位数状态的寄存器
+        // 映射在展开体间保持一致，显著减少循环回边与跨声道状态搬移（实测耗时 −10%+）
+        while (left >= 2) : (left -= 2) {
+            pw_l[0] = try getValueLossless(&st, &lbr, 0);
+            pw_r[0] = try getValueLossless(&st, &lbr, 1);
+            pw_l[1] = try getValueLossless(&st, &lbr, 0);
+            pw_r[1] = try getValueLossless(&st, &lbr, 1);
+            pw_l += 2;
+            pw_r += 2;
+        }
+        if (left != 0) {
+            pw_l[0] = try getValueLossless(&st, &lbr, 0);
+            pw_r[0] = try getValueLossless(&st, &lbr, 1);
+        }
+        br.* = lbr;
+        commitFastEntropy(b, &st);
+    } else {
+        b.zero = false;
+        b.one = false;
+        b.zeroes = 0;
+        var i: usize = 0;
+        while (i < samples) : (i += 1) {
+            pl[i] = try getValueGeneral(b, br, 0);
+            pr[i] = try getValueGeneral(b, br, 1);
+        }
+    }
+}
+
+/// mono 熵解码阶段
+fn decodeEntropyMono(b: *BlockCtx, br: *BitReader, plane: []i32) Error!void {
+    const samples: usize = b.samples;
+    const pp = plane.ptr;
+    if (!b.hybrid and !b.hybrid_bitrate) {
+        var st = FastEntropy{
+            .med = .{ b.ch[0].median, b.ch[1].median },
+            .slow = .{ b.ch[0].slow_level, b.ch[1].slow_level },
+            .pending = 0,
+            .zeroes = 0,
+        };
+        var lbr = br.*;
+        var i: usize = 0;
+        // 2 样本展开：与 stereo 同理减少状态寄存器的循环回边搬移
+        while (i + 2 <= samples) : (i += 2) {
+            pp[i] = try getValueLossless(&st, &lbr, 0);
+            pp[i + 1] = try getValueLossless(&st, &lbr, 0);
+        }
+        while (i < samples) : (i += 1) {
+            pp[i] = try getValueLossless(&st, &lbr, 0);
+        }
+        br.* = lbr;
+        commitFastEntropy(b, &st);
+    } else {
+        b.zero = false;
+        b.one = false;
+        b.zeroes = 0;
+        var i: usize = 0;
+        while (i < samples) : (i += 1) {
+            pp[i] = try getValueGeneral(b, br, 0);
+        }
+    }
+}
+
+/// stereo 收尾阶段：s16 越界防护 → joint 反变换 → CRC → 样本成形（原地覆盖平面）
+fn finishStereo(comptime fmt: OutFmt, b: *BlockCtx, plane_l: []i32, plane_r: []i32) Error!void {
+    const samples: usize = b.samples;
+    const joint = b.joint;
+    const extra_bits = b.extra_bits;
+    var plain_int: bool = if (comptime fmt == .float) false else (!b.hybrid and b.and_ == 0 and b.or_ == 0 and b.shift == 0 and
+        (extra_bits == 0 or (!b.got_extra_bits and extra_bits < 32)));
+    var plain_shift: u5 = b.post_shift;
+    if (comptime fmt != .float) {
+        if (plain_int and extra_bits != 0) {
+            const total: u32 = extra_bits + @as(u32, b.post_shift);
+            if (total >= 32) {
+                plain_int = false;
+            } else {
+                plain_shift = @intCast(total);
+            }
+        }
+    }
+    const pl = plane_l.ptr;
+    const pr = plane_r.ptr;
+    // joint 为块级常量：按 comptime 展开两份循环，避免逐样本 cmov 选择 joint 结果
+    const pair = if (joint)
+        try finishStereoLoop(fmt, true, b, plain_int, plain_shift, pl, pr, samples)
+    else
+        try finishStereoLoop(fmt, false, b, plain_int, plain_shift, pl, pr, samples);
+    try checkCrc(b, pair.crc, pair.crc_extra);
+}
+
+const CrcPair = struct { crc: u32, crc_extra: u32 };
+
+/// finishStereo 的逐样本主体（joint 为编译期常量）
+fn finishStereoLoop(
+    comptime fmt: OutFmt,
+    comptime joint: bool,
+    b: *BlockCtx,
+    plain_int: bool,
+    plain_shift: u5,
+    pl: [*]i32,
+    pr: [*]i32,
+    samples: usize,
+) Error!CrcPair {
+    var crc: u32 = 0xFFFFFFFF;
+    var crc_extra: u32 = 0xFFFFFFFF;
+    var i: usize = 0;
+    while (i < samples) : (i += 1) {
+        var l_val = pl[i];
+        var r_val = pr[i];
+        // s16 大样本越界防护（对齐参考：decorr 之后、joint 之前）
+        if (comptime fmt == .s16) {
+            const big: i64 = @as(i64, @abs(l_val)) + @as(i64, @abs(r_val));
+            if (big > (1 << 19)) return error.Corrupt;
+        }
+        // joint 反变换（对齐参考：L += (R -= L>>1)，算术右移）
+        if (comptime joint) {
+            r_val = r_val - (l_val >> 1);
+            l_val = l_val + r_val;
+        }
+        // 两声道 CRC 合并为一次乘 9：与原 crc*3+l 再 *3+r 模 2^32 逐位等价
+        crc = crc *% 9 +% (@as(u32, @bitCast(l_val)) *% 3 +% @as(u32, @bitCast(r_val)));
+        if (plain_int) {
+            if (plain_shift == 0) {
+                pl[i] = l_val;
+                pr[i] = r_val;
+            } else {
+                pl[i] = @bitCast(@as(u32, @bitCast(l_val)) << plain_shift);
+                pr[i] = @bitCast(@as(u32, @bitCast(r_val)) << plain_shift);
+            }
+        } else switch (fmt) {
+            .s16, .s32 => {
+                pl[i] = try valueToInteger(b, &crc_extra, l_val);
+                pr[i] = try valueToInteger(b, &crc_extra, r_val);
+            },
+            .float => {
+                pl[i] = @bitCast(valueToFloat(b, &crc_extra, l_val));
+                pr[i] = @bitCast(valueToFloat(b, &crc_extra, r_val));
+            },
+        }
+    }
+    return .{ .crc = crc, .crc_extra = crc_extra };
+}
+
+/// mono 收尾阶段：CRC → 样本成形（原地覆盖平面）
+fn finishMono(comptime fmt: OutFmt, b: *BlockCtx, plane: []i32) Error!void {
+    const samples: usize = b.samples;
+    const extra_bits = b.extra_bits;
+    var plain_int: bool = if (comptime fmt == .float) false else (!b.hybrid and b.and_ == 0 and b.or_ == 0 and b.shift == 0 and
+        (extra_bits == 0 or (!b.got_extra_bits and extra_bits < 32)));
+    var plain_shift: u5 = b.post_shift;
+    if (comptime fmt != .float) {
+        if (plain_int and extra_bits != 0) {
+            const total: u32 = extra_bits + @as(u32, b.post_shift);
+            if (total >= 32) {
+                plain_int = false;
+            } else {
+                plain_shift = @intCast(total);
+            }
+        }
+    }
+    const pp = plane.ptr;
+    var crc: u32 = 0xFFFFFFFF;
+    var crc_extra: u32 = 0xFFFFFFFF;
+    var i: usize = 0;
+    while (i < samples) : (i += 1) {
+        const s_val = pp[i];
+        crc = crc *% 3 +% @as(u32, @bitCast(s_val));
+        if (plain_int) {
+            if (plain_shift == 0) {
+                pp[i] = s_val;
+            } else {
+                pp[i] = @bitCast(@as(u32, @bitCast(s_val)) << plain_shift);
+            }
+        } else switch (fmt) {
+            .s16, .s32 => pp[i] = try valueToInteger(b, &crc_extra, s_val),
+            .float => pp[i] = @bitCast(valueToFloat(b, &crc_extra, s_val)),
+        }
+    }
+    try checkCrc(b, crc, crc_extra);
+}
 
 /// stereo 解包。planes 已按 packet_samples 分块（plane_l/plane_r 各一独立块）。
-/// 输出前对去相关原始值做 CRC 累计（crc 为块头校验值，crc_extra 为 extrabits 流）。
+/// 三阶段：熵解码（原始值）→ 逐项去相关遍历 → joint + CRC + 成形。
+/// fmt 为 comptime 参数：格式判断从逐样本循环提到函数实例化期。
 fn unpackStereo(
+    comptime fmt: OutFmt,
     b: *BlockCtx,
     br: *BitReader,
     plane_l: []i32,
     plane_r: []i32,
-    fmt: OutFmt,
 ) Error!void {
-    var pos: usize = 0;
-    var crc: u32 = 0xFFFFFFFF;
-    var crc_extra: u32 = 0xFFFFFFFF;
-    var count: usize = 0;
-    b.zero = false;
-    b.one = false;
-    b.zeroes = 0;
-    while (count < b.samples) {
-        var l_val: i32 = try getValue(b, br, 0);
-        var r_val: i32 = try getValue(b, br, 1);
-        for (0..b.terms) |i| {
-            const d = &b.decorr[i];
-            const t = d.value;
-            if (t > 0) {
-                var a: i32 = 0;
-                var bv: i32 = 0;
-                var j: usize = 0;
-                if (t > 8) {
-                    if (t & 1 != 0) {
-                        a = @bitCast(@as(u32, @bitCast(d.samplesA[0])) *% 2 -% @as(u32, @bitCast(d.samplesA[1])));
-                        bv = @bitCast(@as(u32, @bitCast(d.samplesB[0])) *% 2 -% @as(u32, @bitCast(d.samplesB[1])));
-                    } else {
-                        a = @as(i32, @bitCast(@as(u32, @bitCast(d.samplesA[0])) *% 3 -% @as(u32, @bitCast(d.samplesA[1])))) >> 1;
-                        bv = @as(i32, @bitCast(@as(u32, @bitCast(d.samplesB[0])) *% 3 -% @as(u32, @bitCast(d.samplesB[1])))) >> 1;
-                    }
-                    d.samplesA[1] = d.samplesA[0];
-                    d.samplesB[1] = d.samplesB[0];
-                    j = 0;
-                } else {
-                    a = d.samplesA[pos];
-                    bv = d.samplesB[pos];
-                    j = (pos + @as(usize, @intCast(t))) & 7;
-                }
-                const l2 = l_val + (if (fmt == .s16) applyWeightS16(d.weightA, a) else applyWeightWide(d.weightA, a));
-                const r2 = r_val + (if (fmt == .s16) applyWeightS16(d.weightB, bv) else applyWeightWide(d.weightB, bv));
-                if (a != 0 and l_val != 0)
-                    d.weightA -= ((@as(i32, (l_val ^ a) >> 30) & 2) - 1) * d.delta;
-                if (bv != 0 and r_val != 0)
-                    d.weightB -= ((@as(i32, (r_val ^ bv) >> 30) & 2) - 1) * d.delta;
-                d.samplesA[j] = l2;
-                d.samplesB[j] = r2;
-                l_val = l2;
-                r_val = r2;
-            } else if (t == -1) {
-                // 自预测：L 用 samplesA[0]；R 用更新后的 L2；samplesA[0] = R
-                const l2 = l_val + (if (fmt == .s16) applyWeightS16(d.weightA, d.samplesA[0]) else applyWeightWide(d.weightA, d.samplesA[0]));
-                updateWeightClipSigned(&d.weightA, d.delta, d.samplesA[0], l_val);
-                const r2 = r_val + (if (fmt == .s16) applyWeightS16(d.weightB, l2) else applyWeightWide(d.weightB, l2));
-                updateWeightClipSigned(&d.weightB, d.delta, l2, r_val);
-                d.samplesA[0] = r2;
-                l_val = l2;
-                r_val = r2;
-            } else {
-                // t = -2/-3：R 用 samplesB[0]；L 用更新后的 R2（t=-3 时用旧 samplesA[0]）；samplesB[0] = L
-                const r2 = r_val + (if (fmt == .s16) applyWeightS16(d.weightB, d.samplesB[0]) else applyWeightWide(d.weightB, d.samplesB[0]));
-                updateWeightClipSigned(&d.weightB, d.delta, d.samplesB[0], r_val);
-                var pred_a = r2;
-                if (t == -3) {
-                    pred_a = d.samplesA[0];
-                    d.samplesA[0] = r2;
-                }
-                const l2 = l_val + (if (fmt == .s16) applyWeightS16(d.weightA, pred_a) else applyWeightWide(d.weightA, pred_a));
-                updateWeightClipSigned(&d.weightA, d.delta, pred_a, l_val);
-                d.samplesB[0] = l2;
-                l_val = l2;
-                r_val = r2;
-            }
-        }
-        // s16 大样本越界防护（对齐参考：decorr 之后、joint 之前）
-        if (fmt == .s16) {
-            const big: i64 = @as(i64, @abs(l_val)) + @as(i64, @abs(r_val));
-            if (big > (1 << 19)) return error.Corrupt;
-        }
-        pos = (pos + 1) & 7;
-
-        // joint 反变换（对齐参考：L += (R -= L>>1)，算术右移）
-        if (b.joint) {
-            r_val = r_val - (l_val >> 1);
-            l_val = l_val + r_val;
-        }
-
-        crc = crc *% 3 +% @as(u32, @bitCast(l_val));
-        crc = crc *% 3 +% @as(u32, @bitCast(r_val));
-
-        plane_l[count] = switch (fmt) {
-            .s16, .s32 => try valueToInteger(b, &crc_extra, l_val),
-            .float => @bitCast(valueToFloat(b, &crc_extra, l_val)),
-        };
-        plane_r[count] = switch (fmt) {
-            .s16, .s32 => try valueToInteger(b, &crc_extra, r_val),
-            .float => @bitCast(valueToFloat(b, &crc_extra, r_val)),
-        };
-        count += 1;
-    }
-    try checkCrc(b, crc, crc_extra);
+    try decodeEntropyStereo(b, br, plane_l, plane_r);
+    decorrStereo(fmt, b, plane_l, plane_r);
+    try finishStereo(fmt, b, plane_l, plane_r);
 }
 
 /// mono 解包（单平面）
-fn unpackMono(b: *BlockCtx, br: *BitReader, plane: []i32, fmt: OutFmt) Error!void {
-    var pos: usize = 0;
-    var crc: u32 = 0xFFFFFFFF;
-    var crc_extra: u32 = 0xFFFFFFFF;
-    var count: usize = 0;
-    b.zero = false;
-    b.one = false;
-    b.zeroes = 0;
-    while (count < b.samples) {
-        var t_val: i32 = try getValue(b, br, 0);
-        var s_val: i32 = 0;
-        for (0..b.terms) |i| {
-            const d = &b.decorr[i];
-            const t = d.value;
-            var a_val: i32 = 0;
-            var j: usize = 0;
-            if (t > 8) {
-                if (t & 1 != 0) {
-                    a_val = @bitCast(@as(u32, @bitCast(d.samplesA[0])) *% 2 -% @as(u32, @bitCast(d.samplesA[1])));
-                } else {
-                    a_val = @as(i32, @bitCast(@as(u32, @bitCast(d.samplesA[0])) *% 3 -% @as(u32, @bitCast(d.samplesA[1])))) >> 1;
-                }
-                d.samplesA[1] = d.samplesA[0];
-                j = 0;
-            } else {
-                a_val = d.samplesA[pos];
-                j = (pos + @as(usize, @intCast(t))) & 7;
-            }
-            s_val = t_val + (if (fmt == .s16) applyWeightS16(d.weightA, a_val) else applyWeightWide(d.weightA, a_val));
-            if (a_val != 0 and t_val != 0)
-                d.weightA -= ((@as(i32, (t_val ^ a_val) >> 30) & 2) - 1) * d.delta;
-            t_val = s_val;
-            d.samplesA[j] = t_val;
-        }
-        pos = (pos + 1) & 7;
-        crc = crc *% 3 +% @as(u32, @bitCast(s_val));
-        plane[count] = switch (fmt) {
-            .s16, .s32 => try valueToInteger(b, &crc_extra, s_val),
-            .float => @bitCast(valueToFloat(b, &crc_extra, s_val)),
-        };
-        count += 1;
-    }
-    try checkCrc(b, crc, crc_extra);
+fn unpackMono(
+    comptime fmt: OutFmt,
+    b: *BlockCtx,
+    br: *BitReader,
+    plane: []i32,
+) Error!void {
+    try decodeEntropyMono(b, br, plane);
+    decorrMono(fmt, b, plane);
+    try finishMono(fmt, b, plane);
 }
 
 /// CRC 校验（数据流 + extrabits 流）
@@ -1070,15 +1673,17 @@ fn decodePacket(ctx: *WvCtx) Error!bool {
         if (ctx.planes.len < planes_need) ctx.planes = try ctx.allocator.realloc(ctx.planes, planes_need);
         const base = ch_offset * packet_samples;
         if (b.stereo_in) {
-            try unpackStereo(
-                &b,
-                &b.data_br,
-                ctx.planes[base..][0..packet_samples],
-                ctx.planes[base + packet_samples ..][0..packet_samples],
-                blk_fmt,
-            );
+            switch (blk_fmt) {
+                .s16 => try unpackStereo(.s16, &b, &b.data_br, ctx.planes[base..][0..packet_samples], ctx.planes[base + packet_samples ..][0..packet_samples]),
+                .s32 => try unpackStereo(.s32, &b, &b.data_br, ctx.planes[base..][0..packet_samples], ctx.planes[base + packet_samples ..][0..packet_samples]),
+                .float => try unpackStereo(.float, &b, &b.data_br, ctx.planes[base..][0..packet_samples], ctx.planes[base + packet_samples ..][0..packet_samples]),
+            }
         } else {
-            try unpackMono(&b, &b.data_br, ctx.planes[base..][0..packet_samples], blk_fmt);
+            switch (blk_fmt) {
+                .s16 => try unpackMono(.s16, &b, &b.data_br, ctx.planes[base..][0..packet_samples]),
+                .s32 => try unpackMono(.s32, &b, &b.data_br, ctx.planes[base..][0..packet_samples]),
+                .float => try unpackMono(.float, &b, &b.data_br, ctx.planes[base..][0..packet_samples]),
+            }
             if (b.stereo) // 伪立体声：单声道样本复制到第二平面
                 @memcpy(ctx.planes[base + packet_samples ..][0..packet_samples], ctx.planes[base..][0..packet_samples]);
         }
@@ -1113,17 +1718,42 @@ fn decodePacket(ctx: *WvCtx) Error!bool {
 
 /// 平面 → 交错原生 PCM（小端；float 为 IEEE 位模式）
 fn interleavePkt(ctx: *WvCtx, samples: usize, channels: usize, fmt: OutFmt) void {
+    const planes = ctx.planes;
+    const pkt = ctx.pkt;
+    if (channels == 2) {
+        const pl = planes.ptr;
+        const pr = planes.ptr + samples;
+        switch (fmt) {
+            .s16 => {
+                const dst: [*]align(1) i16 = @ptrCast(pkt.ptr);
+                var i: usize = 0;
+                while (i < samples) : (i += 1) {
+                    dst[i * 2] = @truncate(pl[i]);
+                    dst[i * 2 + 1] = @truncate(pr[i]);
+                }
+            },
+            .s32, .float => {
+                const dst: [*]align(1) i32 = @ptrCast(pkt.ptr);
+                var i: usize = 0;
+                while (i < samples) : (i += 1) {
+                    dst[i * 2] = pl[i];
+                    dst[i * 2 + 1] = pr[i];
+                }
+            },
+        }
+        return;
+    }
     const bpp: usize = if (fmt == .s16) 2 else 4;
     const stride = samples;
     const frame = channels * bpp;
     for (0..samples) |i| {
         for (0..channels) |c| {
-            const v: i32 = ctx.planes[c * stride + i];
+            const v: i32 = planes[c * stride + i];
             const off = i * frame + c * bpp;
             switch (fmt) {
-                .s16 => std.mem.writeInt(i16, ctx.pkt[off..][0..2], @truncate(v), .little),
-                .s32 => std.mem.writeInt(i32, ctx.pkt[off..][0..4], v, .little),
-                .float => std.mem.writeInt(u32, ctx.pkt[off..][0..4], @bitCast(v), .little),
+                .s16 => std.mem.writeInt(i16, pkt[off..][0..2], @truncate(v), .little),
+                .s32 => std.mem.writeInt(i32, pkt[off..][0..4], v, .little),
+                .float => std.mem.writeInt(u32, pkt[off..][0..4], @bitCast(v), .little),
             }
         }
     }

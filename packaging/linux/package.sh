@@ -152,7 +152,7 @@ Homepage: $REPO_URL
 Depends: libc6, libstdc++6, zlib1g, libgtk-3-0t64 | libgtk-3-0, libdbus-1-3, libsqlite3-0, liblzma5
 Description: An open-source music player
  Connect to alternative music services, support offline playback, local
- library scanning and a built-in subsonic-compatible server.
+ library scanning and streaming server aggregation (Subsonic family / Jellyfin / Emby / Songloft).
 EOF
   # 发行版专属适用性说明（如「仅 Deepin 25」），作为 Description 的续行
   if [[ -n "$DISTRO_NOTE" ]]; then

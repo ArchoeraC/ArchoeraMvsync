@@ -18,7 +18,7 @@ ArchoeraMvsync 是一个开源的**多平台音乐播放器**
 
 - 本地音乐库扫描与元数据刮削
 - 内置统一 C 音频引擎
-- 可选 Subsonic 兼容服务端，并支持 Subsonic / Jellyfin 流媒体服务器聚合
+- 支持 Subsonic / Jellyfin / Emby / Songloft 流媒体服务器聚合
 
 ## 快速开始
 
@@ -41,8 +41,7 @@ flutter run -d linux      # 或 windows / macos
 - [疑难解答](docs/troubleshooting.md) —— 按现象排查：启动 / 播放 / 扫描 / 歌词 / 流媒体 / 凭据库
 - [本地曲库：扫描与刮削](docs/local-library.md) —— 音乐库扫描 / 元数据刮削 / 目录整理
 - [多重奏](docs/multi-play.md) —— 我真求你了
-- [平台能力外观层](docs/platform-capability-facade.md) —— 防休眠 / 媒体会话 / 系统定位的能力接口
-- [解码基准（EraAudio vs FFmpeg）](docs/benchmark-2026-09-21.md) —— 出厂最小 FFmpeg 基线 + 多轮稳定性
+- [平台能力原生桥接](docs/platform-native-bridge.md) —— 防休眠 / 媒体会话 / 系统定位的能力接口与 `apl_*` ABI
 - [音频 Zig 解码内核路线图](docs/audio-kernel-zig.md) —— 内核架构 / 第三方来源登记
 - [许可与授权](docs/licensing.md) —— AGPL-3.0-or-later / 贡献者授权 / 第三方代码约束
 - [CLA 签署流程](docs/cla.md) —— 贡献者许可协议 / 签署 / 存量贡献者 / 排障

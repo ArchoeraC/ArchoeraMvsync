@@ -47,10 +47,13 @@ pub const JitterRng = struct {
 };
 
 /// 分组尾数状态
+/// 尾数以 f32 直存：bap1/2/4 的组内取值都是 |v| <= 2^24 的表常量，
+/// i32→f32 精确，故与「先存整数、反量化时再转换」逐位一致（见 mantissa.zig 单测），
+/// 但省掉每个系数一次 cvtsi2ss。
 pub const MantGroups = struct {
-    b1_mant: [2]i32 = .{ 0, 0 },
-    b2_mant: [2]i32 = .{ 0, 0 },
-    b4_mant: i32 = 0,
+    b1_mant: [2]f32 = .{ 0, 0 },
+    b2_mant: [2]f32 = .{ 0, 0 },
+    b4_mant: f32 = 0,
     b1: i32 = 0,
     b2: i32 = 0,
     b4: i32 = 0,

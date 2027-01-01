@@ -10,6 +10,7 @@ import 'dart:io';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../apis/runtime.dart';
+import '../services/playback/era_warm_keeper.dart';
 import '../services/playback/playback_notifier.dart';
 import '../services/log/log.dart';
 import '../services/platform/platform_capabilities.dart';
@@ -58,6 +59,9 @@ Future<void> quitApplicationWith(
   // 必须在 exit(0) 前（此时 COM 仍初始化），否则 WinRT 对象会在进程退出时
   // 晚于 COM uninit 释放 → 崩溃；同时避免内存泄漏。
   await container.read(platformCapabilitiesProvider).dispose();
+  // M7：撤销未触发的温存回收单次定时器（不在这里同步调用 C 回收/释放库引用：
+  // 退出路径不得阻塞，也不能在池线程仍运行时 dlclose；进程退出由 OS 回收）。
+  EraWarmKeeper.instance.onAppExit();
   // 给引擎 FFI / 后台 isolate 短暂收尾后退出
   await Future<void>.delayed(const Duration(milliseconds: 200));
   exit(0);

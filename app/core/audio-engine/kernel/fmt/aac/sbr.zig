@@ -805,32 +805,125 @@ fn readInvf(self: *Sbr, ch_data: *SbrData, gb: *BitReader) !void {
     }
 }
 
-/// VLC 解码（规范哈夫曼，逐位匹配）。码字按 ff_vlc_init_from_lengths 算法
-/// 即时生成：(len, symbol) 升序，code 左对齐累加。
-fn getVlc(gb: *BitReader, table_idx: usize) Error!i32 {
-    const nb = huff.sbr_huff_nb_codes[table_idx];
-    const offset = huff.sbr_vlc_offsets[table_idx];
-    // 累计偏移（各表大小不同）
+/// SBR Huffman 码表的编译期前缀查表结构。
+/// 码字分配与原逐位匹配版完全同源（表项按长度升序，每项 code += 1<<(32-l)，
+/// 即标准 canonical：同长度连续、首码 = 前面各长度码字累加），因此：
+///   - 前 fast_bits 位命中短码 → 查表 O(1) 出符号；
+///   - 未命中（长码）→ 按「首码 + 计数」逐长度判定，无需再遍历整张表。
+const SbrVlc = struct {
+    /// 前缀查表位宽：覆盖 99.3% ~ 100% 的码字概率质量（按 Kraft 权重）
+    const fast_bits = 10;
+    const fast_size = 1 << fast_bits;
+    /// 表项打包：低 8 位 = 符号值 + bias，高 4 位 = 码长（0 = 未命中）
+    const bias = 64;
+    const fast_mask: u16 = 0x0f00;
+    const num_tables = huff.sbr_huff_nb_codes.len;
+    const max_syms = 121;
+    const max_len_cap = 20;
+
+    fast: [num_tables][fast_size]u16,
+    max_len: [num_tables]u8,
+    count: [num_tables][max_len_cap + 1]u8,
+    first_code: [num_tables][max_len_cap + 1]u32,
+    sym_start: [num_tables][max_len_cap + 1]u8,
+    syms: [num_tables][max_syms]i16,
+};
+
+/// 编译期生成全部 10 张 SBR Huffman 表的前缀查表与规范解码参数
+const sbr_vlc: SbrVlc = blk: {
+    @setEvalBranchQuota(4_000_000);
+    var out: SbrVlc = .{
+        .fast = @splat(@splat(0)),
+        .max_len = @splat(0),
+        .count = @splat(@splat(0)),
+        .first_code = @splat(@splat(0)),
+        .sym_start = @splat(@splat(0)),
+        .syms = @splat(@splat(0)),
+    };
     var base: usize = 0;
-    for (0..table_idx) |t| base += huff.sbr_huff_nb_codes[t];
-    var acc: u32 = 0;
-    var len: usize = 1;
-    while (len <= huff.sbr_vlc_max_len) : (len += 1) {
-        const bit = gb.readBits(1) catch return error.Corrupt;        acc = (acc << 1) | bit;
-        // 遍历表项，计算每个匹配 len 的项的规范码字
+    var ti: usize = 0;
+    while (ti < SbrVlc.num_tables) : (ti += 1) {
+        const nb: usize = huff.sbr_huff_nb_codes[ti];
+        const offset: i32 = huff.sbr_vlc_offsets[ti];
         var code: u64 = 0;
-        var i: usize = 0;
-        while (i < nb) : (i += 1) {
-            const l = huff.sbr_huff_lengths[base + i];
+        var ml: u8 = 0;
+        var last_l: u8 = 0;
+        var k: usize = 0;
+        while (k < nb) : (k += 1) {
+            const l: u8 = huff.sbr_huff_lengths[base + k];
             if (l == 0) continue;
-            if (l == len) {
-                // code 是 32 位左对齐码字，acc 是 len 位；比较码字高 len 位
-                const c_hi = @as(u32, @intCast(code >> @intCast(32 - len)));
-                if (c_hi == acc) {
-                    return @as(i32, huff.sbr_huff_symbols[base + i]) + offset;
-                }
+            if (l < last_l) @compileError("sbr_huff 码长须按长度升序（canonical 前提）");
+            last_l = l;
+            const sym: i32 = @as(i32, huff.sbr_huff_symbols[base + k]) + offset;
+            const sval: i32 = sym + SbrVlc.bias;
+            if (sval < 0 or sval > 255) @compileError("sbr_vlc 符号超出 8 位打包范围");
+            const hi: u32 = @intCast(code >> @intCast(32 - @as(u6, @intCast(l))));
+            if (out.count[ti][l] == 0) {
+                out.first_code[ti][l] = hi;
+                out.sym_start[ti][l] = @intCast(k);
             }
-            code += @as(u64, 1) << @intCast(32 - @as(u6, @intCast(l)));
+            out.count[ti][l] += 1;
+            out.syms[ti][k] = @intCast(sym);
+            if (l > ml) ml = l;
+            if (l <= SbrVlc.fast_bits) {
+                const span: usize = @as(usize, 1) << @intCast(SbrVlc.fast_bits - l);
+                const start: usize = @as(usize, hi) << @intCast(SbrVlc.fast_bits - l);
+                const packed_e: u16 = (@as(u16, l) << 8) | @as(u16, @intCast(sval));
+                var j: usize = 0;
+                while (j < span) : (j += 1) out.fast[ti][start + j] = packed_e;
+            }
+            code += @as(u64, 1) << @intCast(32 - l);
+        }
+        out.max_len[ti] = ml;
+        base += nb;
+    }
+    break :blk out;
+};
+
+/// 从 byte_pos 起大端加载 8 字节（尾部不足右补 0 对齐最高位）
+fn loadVlcWindow(data: []const u8, byte_pos: usize) u64 {
+    if (byte_pos + 8 <= data.len) {
+        return std.mem.readInt(u64, data[byte_pos..][0..8], .big);
+    }
+    var v: u64 = 0;
+    var i: usize = 0;
+    while (i < 8 and byte_pos + i < data.len) : (i += 1) {
+        v = (v << 8) | data[byte_pos + i];
+    }
+    return v << @intCast((8 - i) * 8);
+}
+
+/// SBR VLC 解码（规范哈夫曼前缀查表，与原逐位/逐项匹配等价）。
+/// 短码一次 8 字节窗口加载 + 前缀表命中；长码按规范首码逐长度判定。
+/// 无匹配或越界 → error.Corrupt（调用方按整段 SBR 解析失败处理）。
+fn getVlc(gb: *BitReader, table_idx: usize) Error!i32 {
+    const bp = gb.bit_pos;
+    const total = gb.data.len * 8;
+    if (bp >= total) return error.Corrupt;
+    const rem = total - bp;
+    const window: u64 = loadVlcWindow(gb.data, bp >> 3) << @intCast(bp & 7);
+    const idx: usize = @intCast(window >> (64 - SbrVlc.fast_bits));
+    const e = sbr_vlc.fast[table_idx][idx];
+    const flen: usize = @intCast((e & SbrVlc.fast_mask) >> 8);
+    // 尾部不足时只接受能完整落在剩余位内的命中
+    if (flen != 0 and flen <= rem) {
+        gb.bit_pos = bp + flen;
+        return @as(i32, e & 0x00ff) - SbrVlc.bias;
+    }
+    const ml: usize = sbr_vlc.max_len[table_idx];
+    const bits: u32 = @truncate(window >> @intCast(64 - @as(u7, @intCast(ml))));
+    const limit: usize = @min(ml, rem);
+    var len: usize = SbrVlc.fast_bits + 1;
+    while (len <= limit) : (len += 1) {
+        const cnt: usize = sbr_vlc.count[table_idx][len];
+        if (cnt != 0) {
+            const acc: u32 = bits >> @intCast(ml - len);
+            const fc = sbr_vlc.first_code[table_idx][len];
+            if (acc >= fc and acc < fc + @as(u32, @intCast(cnt))) {
+                gb.bit_pos = bp + len;
+                const si: usize = @as(usize, sbr_vlc.sym_start[table_idx][len]) + @as(usize, acc - fc);
+                return sbr_vlc.syms[table_idx][si];
+            }
         }
     }
     return error.Corrupt;
@@ -1144,28 +1237,32 @@ fn hfInverseFilter(self: *Sbr, k0: u32) void {
 }
 
 fn autocorrelate(self: *Sbr, k: u32, phi: *[3][2][2]f32) void {
-    const x: *const [40][2]f32 = &self.X_low[k];
-    var real_sum2 = x[0][0] * x[2][0] + x[0][1] * x[2][1];
-    var imag_sum2 = x[0][0] * x[2][1] - x[0][1] * x[2][0];
+    // 多元素指针：[40][2] 平铺为连续 f32（实部 2j、虚部 2j+1），去掉边界检查
+    const x: [*]const f32 = @ptrCast(&self.X_low[k][0][0]);
+    var real_sum2 = x[0] * x[4] + x[1] * x[5];
+    var imag_sum2 = x[0] * x[5] - x[1] * x[4];
     var real_sum0: f32 = 0;
     var real_sum1: f32 = 0;
     var imag_sum1: f32 = 0;
     var i: usize = 1;
-    while (i < 38) : (i += 1) {
-        real_sum0 += x[i][0] * x[i][0] + x[i][1] * x[i][1];
-        real_sum1 += x[i][0] * x[i + 1][0] + x[i][1] * x[i + 1][1];
-        imag_sum1 += x[i][0] * x[i + 1][1] - x[i][1] * x[i + 1][0];
-        real_sum2 += x[i][0] * x[i + 2][0] + x[i][1] * x[i + 2][1];
-        imag_sum2 += x[i][0] * x[i + 2][1] - x[i][1] * x[i + 2][0];
+    while (38 > i) : (i += 1) {
+        const c0 = i * 2;
+        const c1 = c0 + 2;
+        const c2 = c0 + 4;
+        real_sum0 += x[c0] * x[c0] + x[c0 + 1] * x[c0 + 1];
+        real_sum1 += x[c0] * x[c1] + x[c0 + 1] * x[c1 + 1];
+        imag_sum1 += x[c0] * x[c1 + 1] - x[c0 + 1] * x[c1];
+        real_sum2 += x[c0] * x[c2] + x[c0 + 1] * x[c2 + 1];
+        imag_sum2 += x[c0] * x[c2 + 1] - x[c0 + 1] * x[c2];
     }
     phi.*[0][1][0] = real_sum2;
     phi.*[0][1][1] = imag_sum2;
-    phi.*[2][1][0] = real_sum0 + x[0][0] * x[0][0] + x[0][1] * x[0][1];
-    phi.*[1][0][0] = real_sum0 + x[38][0] * x[38][0] + x[38][1] * x[38][1];
-    phi.*[1][1][0] = real_sum1 + x[0][0] * x[1][0] + x[0][1] * x[1][1];
-    phi.*[1][1][1] = imag_sum1 + x[0][0] * x[1][1] - x[0][1] * x[1][0];
-    phi.*[0][0][0] = real_sum1 + x[38][0] * x[39][0] + x[38][1] * x[39][1];
-    phi.*[0][0][1] = imag_sum1 + x[38][0] * x[39][1] - x[38][1] * x[39][0];
+    phi.*[2][1][0] = real_sum0 + x[0] * x[0] + x[1] * x[1];
+    phi.*[1][0][0] = real_sum0 + x[76] * x[76] + x[77] * x[77];
+    phi.*[1][1][0] = real_sum1 + x[0] * x[2] + x[1] * x[3];
+    phi.*[1][1][1] = imag_sum1 + x[0] * x[3] - x[1] * x[2];
+    phi.*[0][0][0] = real_sum1 + x[76] * x[78] + x[77] * x[79];
+    phi.*[0][0][1] = imag_sum1 + x[76] * x[79] - x[77] * x[78];
 }
 
 /// sbr_chirp
@@ -1204,12 +1301,9 @@ fn sbrHfGen(self: *Sbr, ch_data: *SbrData, t_env: *const [9]u8, bs_num_env: u32)
     }
     if (k < self.m[1] + self.kx[1]) {
         const n = self.m[1] + self.kx[1] - k;
-        for (0..n) |i| {
-            for (0..40) |t| {
-                self.X_high[k + i][t][0] = 0;
-                self.X_high[k + i][t][1] = 0;
-            }
-        }
+        // X_high[k..k+n][40][2] 连续：整段清零替代逐元素双循环
+        const xp: [*]f32 = @ptrCast(&self.X_high[k][0][0]);
+        @memset(xp[0 .. @as(usize, n) * 80], 0);
     }
 }
 
@@ -1222,106 +1316,110 @@ fn hfGen(self: *Sbr, ch_data: *SbrData, out_idx: u32, in_idx: u32, g: u32, start
     const a1 = alpha1[1] * bw * bw;
     const a2 = alpha0[0] * bw;
     const a3 = alpha0[1] * bw;
-    const X_low = self.X_low[in_idx];
-    var X_high: *[40][2]f32 = &self.X_high[out_idx];
+    // 多元素指针：[40][2] 平铺（实部 2j、虚部 2j+1），避免整块拷贝与边界检查
+    const xlow: [*]const f32 = @ptrCast(&self.X_low[in_idx][0][0]);
+    const xhigh: [*]f32 = @ptrCast(&self.X_high[out_idx][0][0]);
     // C 传入的是预偏移 ENV_OFF 的指针：完整数组索引 = i + ENV_OFF
     var i: i32 = @intCast(start);
     while (i < @as(i32, @intCast(end))) : (i += 1) {
         const j = @as(usize, @intCast(i + ENV_OFF));
         const j1 = @as(usize, @intCast(i + ENV_OFF - 1));
         const j2 = @as(usize, @intCast(i + ENV_OFF - 2));
-        X_high[j][0] = X_low[j2][0] * a0 - X_low[j2][1] * a1 + X_low[j1][0] * a2 - X_low[j1][1] * a3 + X_low[j][0];
-        X_high[j][1] = X_low[j2][1] * a0 + X_low[j2][0] * a1 + X_low[j1][1] * a2 + X_low[j1][0] * a3 + X_low[j][1];
+        const r2 = j2 * 2;
+        const r1 = j1 * 2;
+        const r0 = j * 2;
+        xhigh[r0] = xlow[r2] * a0 - xlow[r2 + 1] * a1 + xlow[r1] * a2 - xlow[r1 + 1] * a3 + xlow[r0];
+        xhigh[r0 + 1] = xlow[r2 + 1] * a0 + xlow[r2] * a1 + xlow[r1 + 1] * a2 + xlow[r1] * a3 + xlow[r0 + 1];
     }
 }
 
 
 // ---------------- DSP：QMF 分析/合成与 HF 处理 ----------------
 
-/// vector_fmul_reverse：z[i] = a[i] * b[n-1-i]
+/// vector_fmul_reverse：z[i] = a[i] * b[n-1-i]（多元素指针访存，去掉内层边界检查）
 fn vecFmulReverse(z: []f32, a: []const f32, b: []const f32, n: usize) void {
+    const zp: [*]f32 = z.ptr;
+    const ap: [*]const f32 = a.ptr;
+    const bp: [*]const f32 = b.ptr;
     var i: usize = 0;
-    while (i < n) : (i += 1) z[i] = a[i] * b[n - 1 - i];
+    while (i < n) : (i += 1) zp[i] = ap[i] * bp[n - 1 - i];
 }
 
-/// vector_fmul：z[i] = a[i] * b[i]
-fn vecFmul(z: []f32, a: []const f32, b: []const f32, n: usize) void {
-    var i: usize = 0;
-    while (i < n) : (i += 1) z[i] = a[i] * b[i];
-}
-
-/// vector_fmul_add：z[i] = a[i] * b[i] + c[i]
-fn vecFmulAdd(z: []f32, a: []const f32, b: []const f32, c: []const f32, n: usize) void {
-    var i: usize = 0;
-    while (i < n) : (i += 1) z[i] = a[i] * b[i] + c[i];
-}
-
-/// sbr_sum64x5：z[k] = Σ_{s=0..4} z[k+64*s]
+/// sbr_sum64x5：z[k] = Σ_{s=0..4} z[k+64*s]（累加次序不变）
 fn sum64x5(z: []f32) void {
+    const zp: [*]f32 = z.ptr;
     var k: usize = 0;
     while (k < 64) : (k += 1) {
-        z[k] = z[k] + z[k + 64] + z[k + 128] + z[k + 192] + z[k + 256];
+        zp[k] = zp[k] + zp[k + 64] + zp[k + 128] + zp[k + 192] + zp[k + 256];
     }
 }
 
 /// sbr_qmf_pre_shuffle（分析：64→128）
 fn qmfPreShuffle(z: []f32) void {
-    z[64] = z[0];
-    z[65] = z[1];
+    const zp: [*]f32 = z.ptr;
+    zp[64] = zp[0];
+    zp[65] = zp[1];
     var k: usize = 1;
     while (k < 31) : (k += 2) {
-        z[64 + 2 * k + 0] = -z[64 - k];
-        z[64 + 2 * k + 1] = z[k + 1];
-        z[64 + 2 * k + 2] = -z[63 - k];
-        z[64 + 2 * k + 3] = z[k + 2];
+        zp[64 + 2 * k + 0] = -zp[64 - k];
+        zp[64 + 2 * k + 1] = zp[k + 1];
+        zp[64 + 2 * k + 2] = -zp[63 - k];
+        zp[64 + 2 * k + 3] = zp[k + 2];
     }
-    z[64 + 62] = -z[33];
-    z[64 + 63] = z[32];
+    zp[64 + 62] = -zp[33];
+    zp[64 + 63] = zp[32];
 }
 
 /// sbr_qmf_post_shuffle（分析：64 float 平铺 → W[32][2] 复数）
 /// C 版把 W[32][2] 按 64 个 float 平铺访问 Wi[2k..2k+3]。
 fn qmfPostShuffle(W: *[32][2]f32, z: []const f32) void {
     const Wi: [*]f32 = @ptrCast(W);
+    const zp: [*]const f32 = z.ptr;
     var k: usize = 0;
     while (k < 32) : (k += 2) {
-        Wi[2 * k + 0] = -z[63 - k];
-        Wi[2 * k + 1] = z[k + 0];
-        Wi[2 * k + 2] = -z[62 - k];
-        Wi[2 * k + 3] = z[k + 1];
+        Wi[2 * k + 0] = -zp[63 - k];
+        Wi[2 * k + 1] = zp[k + 0];
+        Wi[2 * k + 2] = -zp[62 - k];
+        Wi[2 * k + 3] = zp[k + 1];
     }
 }
 
 /// sbr_neg_odd_64（合成全速率：虚部奇序取负）
 fn negOdd64(x: []f32) void {
+    const xp: [*]f32 = x.ptr;
     var i: usize = 1;
     while (i < 64) : (i += 4) {
-        x[i] *= -1;
-        x[i + 2] *= -1;
+        xp[i] *= -1;
+        xp[i + 2] *= -1;
     }
 }
 
 /// sbr_qmf_deint_bfly（合成全速率：128 输出）
 fn qmfDeintBfly(v: []f32, src0: []const f32, src1: []const f32) void {
+    const vp: [*]f32 = v.ptr;
+    const s0: [*]const f32 = src0.ptr;
+    const s1: [*]const f32 = src1.ptr;
     var i: usize = 0;
     while (i < 64) : (i += 1) {
-        v[i] = src0[i] - src1[63 - i];
-        v[127 - i] = src0[i] + src1[63 - i];
+        vp[i] = s0[i] - s1[63 - i];
+        vp[127 - i] = s0[i] + s1[63 - i];
     }
 }
 
 /// sbr_qmf_deint_neg（合成下采样：64 输出）
 fn qmfDeintNeg(v: []f32, src: []const f32) void {
+    const vp: [*]f32 = v.ptr;
+    const sp: [*]const f32 = src.ptr;
     var i: usize = 0;
     while (i < 32) : (i += 1) {
-        v[i] = src[63 - 2 * i];
-        v[63 - i] = -src[63 - 2 * i - 1];
+        vp[i] = sp[63 - 2 * i];
+        vp[63 - i] = -sp[63 - 2 * i - 1];
     }
 }
 
 /// sbr_sum_square：复数能量（n 必须偶数）。累加顺序对齐 验收基准
 /// sbr_sum_square_c：sum0 逐个累加实部（i、i+1 分两次 +=），sum1 累加虚部。
-fn sumSquare(x: []const f32, n: usize) f32 {
+fn sumSquare(x: [*]const f32, n: usize) f32 {
     var sum0: f32 = 0;
     var sum1: f32 = 0;
     var i: usize = 0;
@@ -1339,21 +1437,30 @@ fn sbrLfGen(self: *Sbr, ch_data: *SbrData, buf_idx: usize, num_time_slots: u32) 
     const t_hfgen: usize = 8;
     const i_f = num_time_slots * 2;
     @memset(@as([*]u8, @ptrCast(&self.X_low))[0 .. 32 * 40 * 2 * 4], 0);
+    // W[buf][t][k][c] 平铺：t 步长 64，k 步长 2；X_low[k][i][c] 行指针步长 2
+    const wp: [*]const f32 = @ptrCast(&ch_data.W[buf_idx][0][0][0]);
     var k: u32 = 0;
     while (k < self.kx[1]) : (k += 1) {
+        const xrow: [*]f32 = @ptrCast(&self.X_low[k][0][0]);
+        const k2: usize = @as(usize, k) * 2;
         var i: usize = t_hfgen;
         while (i < i_f + t_hfgen) : (i += 1) {
-            self.X_low[k][i][0] = ch_data.W[buf_idx][i - t_hfgen][k][0];
-            self.X_low[k][i][1] = ch_data.W[buf_idx][i - t_hfgen][k][1];
+            const woff = (i - t_hfgen) * 64 + k2;
+            xrow[i * 2] = wp[woff];
+            xrow[i * 2 + 1] = wp[woff + 1];
         }
     }
     const prev_idx: usize = 1 - buf_idx;
+    const wprev: [*]const f32 = @ptrCast(&ch_data.W[prev_idx][0][0][0]);
     k = 0;
     while (k < self.kx[0]) : (k += 1) {
+        const xrow: [*]f32 = @ptrCast(&self.X_low[k][0][0]);
+        const k2: usize = @as(usize, k) * 2;
         var i: usize = 0;
         while (i < t_hfgen) : (i += 1) {
-            self.X_low[k][i][0] = ch_data.W[prev_idx][i + i_f - t_hfgen][k][0];
-            self.X_low[k][i][1] = ch_data.W[prev_idx][i + i_f - t_hfgen][k][1];
+            const woff = (i + i_f - t_hfgen) * 64 + k2;
+            xrow[i * 2] = wprev[woff];
+            xrow[i * 2 + 1] = wprev[woff + 1];
         }
     }
 }
@@ -1366,18 +1473,17 @@ fn qmfAnalysis(self: *Sbr, in: []const f32, ch_data: *SbrData, num_time_slots: u
     @memcpy(ch_data.analysis_filterbank_samples[288 .. 288 + nb], in[0..nb]);
     var x_off: usize = 0;
     var i: usize = 0;
+    // 工作数组提到循环外：每槽全量覆写，语义不变（省去逐槽栈重置）
+    var z: [320]f32 = undefined;
+    var out: [64]f32 = undefined;
+    var scratch: [32]mdct_mod.Mdct(f32).Cplx = undefined;
     while (i < num_time_slots * 2) : (i += 1) {
-        var z: [320]f32 = undefined;
-        var zz: [320]f32 = undefined;
         // vector_fmul_reverse(z, window, x, 320)：z[k]=window[k]*x[319-k]
-        const xbuf = ch_data.analysis_filterbank_samples[x_off .. x_off + 320];
-        vecFmulReverse(&zz, &st.sbr_qmf_window_ds, xbuf, 320);
-        @memcpy(z[0..320], zz[0..320]);
+        // （原地写 z，省去中间 zz 与每槽 320 元素拷贝）
+        vecFmulReverse(&z, &st.sbr_qmf_window_ds, ch_data.analysis_filterbank_samples[x_off..][0..320], 320);
         sum64x5(&z);
         qmfPreShuffle(&z);
         // MDCT：输入 z[64..128]，输出 z[0..64]
-        var out: [64]f32 = undefined;
-        var scratch: [32]mdct_mod.Mdct(f32).Cplx = undefined;
         self.mdct_ana.transform(&out, z[64..128], &scratch);
         @memcpy(z[0..64], out[0..64]);
         qmfPostShuffle(&ch_data.W[@intCast(ch_data.Ypos)][i], z[0..64]);
@@ -1389,52 +1495,97 @@ fn qmfAnalysis(self: *Sbr, in: []const f32, ch_data: *SbrData, num_time_slots: u
 fn qmfSynthesis(self: *Sbr, out: []f32, X: *const [2][38][64]f32, ch_data: *SbrData, num_time_slots: u32, div: u32) void {
     const window: []const f32 = if (div != 0) &st.sbr_qmf_window_ds else &st.sbr_qmf_window_us;
     const step: usize = @as(usize, 128) >> @intCast(div);
+    const n: usize = @as(usize, 64) >> @intCast(div);
+    // 10 段窗口累加的 v/窗口偏移按 div 一次算好（内层不再逐槽移位与切片重建）
+    const dshift: u5 = @intCast(div);
+    const vo1: usize = @as(usize, 192) >> dshift;
+    const vo2: usize = @as(usize, 256) >> dshift;
+    const vo3: usize = @as(usize, 448) >> dshift;
+    const vo4: usize = @as(usize, 512) >> dshift;
+    const vo5: usize = @as(usize, 704) >> dshift;
+    const vo6: usize = @as(usize, 768) >> dshift;
+    const vo7: usize = @as(usize, 960) >> dshift;
+    const vo8: usize = @as(usize, 1024) >> dshift;
+    const vo9: usize = @as(usize, 1216) >> dshift;
+    const wo1: usize = @as(usize, 64) >> dshift;
+    const wo2: usize = @as(usize, 128) >> dshift;
+    const wo3: usize = @as(usize, 192) >> dshift;
+    const wo4: usize = @as(usize, 256) >> dshift;
+    const wo5: usize = @as(usize, 320) >> dshift;
+    const wo6: usize = @as(usize, 384) >> dshift;
+    const wo7: usize = @as(usize, 448) >> dshift;
+    const wo8: usize = @as(usize, 512) >> dshift;
+    const wo9: usize = @as(usize, 576) >> dshift;
+    const vp: [*]f32 = @ptrCast(&ch_data.synthesis_filterbank_samples);
+    const wp: [*]const f32 = window.ptr;
+    const outp: [*]f32 = out.ptr;
     var v_off: i32 = ch_data.synthesis_filterbank_samples_offset;
     var out_off: usize = 0;
     var i: usize = 0;
+    var mdct_buf: [2][64]f32 = undefined;
+    var scratch: [32]mdct_mod.Mdct(f32).Cplx = undefined;
     while (i < num_time_slots * 2) : (i += 1) {
-        var v0 = &ch_data.synthesis_filterbank_samples;
         if (v_off < @as(i32, @intCast(step))) {
-            const saved_samples: usize = @as(usize, 1280 - 128) >> @intCast(div);
-            @memcpy(v0[SYN_BUF_SIZE - saved_samples ..][0..saved_samples], v0[0..saved_samples]);
+            const saved_samples: usize = @as(usize, 1280 - 128) >> dshift;
+            @memcpy(vp[SYN_BUF_SIZE - saved_samples ..][0..saved_samples], vp[0..saved_samples]);
             v_off = @as(i32, @intCast(SYN_BUF_SIZE - saved_samples - step));
         } else {
             v_off -= @as(i32, @intCast(step));
         }
         const voff: usize = @intCast(v_off);
-        var mdct_buf: [2][64]f32 = undefined;
         if (div != 0) {
             var Xrow: [64]f32 = undefined;
-            for (0..32) |n| {
-                Xrow[n] = -X[0][i][n];
-                Xrow[32 + n] = X[1][i][31 - n];
+            for (0..32) |n_| {
+                Xrow[n_] = -X[0][i][n_];
+                Xrow[32 + n_] = X[1][i][31 - n_];
             }
-            var scratch: [32]mdct_mod.Mdct(f32).Cplx = undefined;
             self.mdct.transform(mdct_buf[0][0..64], &Xrow, &scratch);
-            qmfDeintNeg(v0[voff..][0..64], &mdct_buf[0]);
+            qmfDeintNeg(vp[voff..][0..64], &mdct_buf[0]);
         } else {
             var X1: [64]f32 = undefined;
             @memcpy(X1[0..64], X[1][i][0..64]);
             negOdd64(&X1);
-            var scratch: [32]mdct_mod.Mdct(f32).Cplx = undefined;
             self.mdct.transform(mdct_buf[0][0..64], X[0][i][0..64], &scratch);
             self.mdct.transform(mdct_buf[1][0..64], X1[0..64], &scratch);
-            qmfDeintBfly(v0[voff..][0..128], &mdct_buf[1], &mdct_buf[0]);
+            qmfDeintBfly(vp[voff..][0..128], &mdct_buf[1], &mdct_buf[0]);
         }
-        // 10 段窗口累加
-        const n: usize = @as(usize, 64) >> @intCast(div);
-        var o: [64]f32 = undefined;
-        vecFmul(o[0..n], v0[voff..][0..n], window[0..n], n);
-        vecFmulAdd(o[0..n], v0[voff + (@as(usize, 192) >> @intCast(div))..][0..n], window[(@as(usize, 64) >> @intCast(div))..][0..n], o[0..n], n);
-        vecFmulAdd(o[0..n], v0[voff + (@as(usize, 256) >> @intCast(div))..][0..n], window[(@as(usize, 128) >> @intCast(div))..][0..n], o[0..n], n);
-        vecFmulAdd(o[0..n], v0[voff + (@as(usize, 448) >> @intCast(div))..][0..n], window[(@as(usize, 192) >> @intCast(div))..][0..n], o[0..n], n);
-        vecFmulAdd(o[0..n], v0[voff + (@as(usize, 512) >> @intCast(div))..][0..n], window[(@as(usize, 256) >> @intCast(div))..][0..n], o[0..n], n);
-        vecFmulAdd(o[0..n], v0[voff + (@as(usize, 704) >> @intCast(div))..][0..n], window[(@as(usize, 320) >> @intCast(div))..][0..n], o[0..n], n);
-        vecFmulAdd(o[0..n], v0[voff + (@as(usize, 768) >> @intCast(div))..][0..n], window[(@as(usize, 384) >> @intCast(div))..][0..n], o[0..n], n);
-        vecFmulAdd(o[0..n], v0[voff + (@as(usize, 960) >> @intCast(div))..][0..n], window[(@as(usize, 448) >> @intCast(div))..][0..n], o[0..n], n);
-        vecFmulAdd(o[0..n], v0[voff + (@as(usize, 1024) >> @intCast(div))..][0..n], window[(@as(usize, 512) >> @intCast(div))..][0..n], o[0..n], n);
-        vecFmulAdd(o[0..n], v0[voff + (@as(usize, 1216) >> @intCast(div))..][0..n], window[(@as(usize, 576) >> @intCast(div))..][0..n], o[0..n], n);
-        @memcpy(out[out_off .. out_off + n], o[0..n]);
+        // 10 段窗口累加：逐样本在寄存器内按段序累加（与逐段 vecFmul/vecFmulAdd
+        // 的加法次序完全一致 → 逐样本逐位同值），省去中间 o[] 的反复读写。
+        // 手动 4 路展开：各 k 样本互相独立（lane 内运算次序不变、逐位同值），
+        // 摊薄循环计数/分支开销（编译器未自动展开该 33 指令大循环）。
+        const vb: [*]f32 = vp + voff;
+        const ok: [*]f32 = outp + out_off;
+        var k: usize = 0;
+        while (k + 4 <= n) : (k += 4) {
+            comptime var u: usize = 0;
+            inline while (u < 4) : (u += 1) {
+                const kk = k + u;
+                var acc = vb[kk] * wp[kk];
+                acc = vb[vo1 + kk] * wp[wo1 + kk] + acc;
+                acc = vb[vo2 + kk] * wp[wo2 + kk] + acc;
+                acc = vb[vo3 + kk] * wp[wo3 + kk] + acc;
+                acc = vb[vo4 + kk] * wp[wo4 + kk] + acc;
+                acc = vb[vo5 + kk] * wp[wo5 + kk] + acc;
+                acc = vb[vo6 + kk] * wp[wo6 + kk] + acc;
+                acc = vb[vo7 + kk] * wp[wo7 + kk] + acc;
+                acc = vb[vo8 + kk] * wp[wo8 + kk] + acc;
+                acc = vb[vo9 + kk] * wp[wo9 + kk] + acc;
+                ok[kk] = acc;
+            }
+        }
+        while (k < n) : (k += 1) {
+            var acc = vb[k] * wp[k];
+            acc = vb[vo1 + k] * wp[wo1 + k] + acc;
+            acc = vb[vo2 + k] * wp[wo2 + k] + acc;
+            acc = vb[vo3 + k] * wp[wo3 + k] + acc;
+            acc = vb[vo4 + k] * wp[wo4 + k] + acc;
+            acc = vb[vo5 + k] * wp[wo5 + k] + acc;
+            acc = vb[vo6 + k] * wp[wo6 + k] + acc;
+            acc = vb[vo7 + k] * wp[wo7 + k] + acc;
+            acc = vb[vo8 + k] * wp[wo8 + k] + acc;
+            acc = vb[vo9 + k] * wp[wo9 + k] + acc;
+            ok[k] = acc;
+        }
         out_off += n;
     }
     ch_data.synthesis_filterbank_samples_offset = v_off;
@@ -1443,49 +1594,65 @@ fn qmfSynthesis(self: *Sbr, out: []f32, X: *const [2][38][64]f32, ch_data: *SbrD
 /// sbr_mapping
 fn sbrMapping(self: *Sbr, ch_data: *SbrData, e_a: *const [2]i32) bool {
     @memset(ch_data.s_indexmapped[1][0..7], 0);
+    const kx1 = self.kx[1];
+    const n1 = self.n[1];
+    const n_q = self.n_q;
+    const fh: [*]const u16 = &self.f_tablehigh;
+    const fl: [*]const u16 = &self.f_tablelow;
+    const ftn: [*]const u16 = &self.f_tablenoise;
     var e: u32 = 0;
     while (e < ch_data.bs_num_env) : (e += 1) {
         const ilim = self.n[ch_data.bs_freq_res[e + 1]];
-        const table: []const u16 = if (ch_data.bs_freq_res[e + 1] != 0) &self.f_tablehigh else &self.f_tablelow;
+        const table: [*]const u16 = if (ch_data.bs_freq_res[e + 1] != 0) fh else fl;
         if (self.kx[1] != table[0]) {
             self.turnoff();
             return false;
         }
+        const eo: [*]f32 = &self.e_origmapped[e];
+        const qm: [*]f32 = &self.q_mapped[e];
+        const sm: [*]u8 = &self.s_mapped[e];
+        const envf: [*]const f32 = &ch_data.env_facs[e + 1];
+        const simrow: [*]u8 = &ch_data.s_indexmapped[e + 1];
         var i: u32 = 0;
         while (i < ilim) : (i += 1) {
             var m: u32 = table[i];
-            while (m < table[i + 1]) : (m += 1) {
-                self.e_origmapped[e][m - self.kx[1]] = ch_data.env_facs[e + 1][i];
+            const mend: u32 = table[i + 1];
+            while (m < mend) : (m += 1) {
+                eo[m - kx1] = envf[i];
             }
         }
         const k: u32 = @intFromBool(ch_data.bs_num_noise > 1 and ch_data.t_env[e] >= ch_data.t_q[1]);
+        const nf: [*]const f32 = &ch_data.noise_facs[k + 1];
         i = 0;
-        while (i < self.n_q) : (i += 1) {
-            var m: u32 = self.f_tablenoise[i];
-            while (m < self.f_tablenoise[i + 1]) : (m += 1) {
-                self.q_mapped[e][m - self.kx[1]] = ch_data.noise_facs[k + 1][i];
+        while (i < n_q) : (i += 1) {
+            var m: u32 = ftn[i];
+            const mend: u32 = ftn[i + 1];
+            while (m < mend) : (m += 1) {
+                qm[m - kx1] = nf[i];
             }
         }
         i = 0;
-        while (i < self.n[1]) : (i += 1) {
+        while (i < n1) : (i += 1) {
             if (ch_data.bs_add_harmonic_flag != 0) {
-                const m_midpoint = (self.f_tablehigh[i] + self.f_tablehigh[i + 1]) >> 1;
-                const idx = m_midpoint - self.kx[1];
+                const m_midpoint = (fh[i] + fh[i + 1]) >> 1;
+                const idx = m_midpoint - kx1;
                 const prev_cond: u32 = @as(u32, @intFromBool(@as(i32, @intCast(e)) >= e_a[1] or ch_data.s_indexmapped[0][idx] == 1));
-                ch_data.s_indexmapped[e + 1][idx] = ch_data.bs_add_harmonic[i] * @as(u8, @intCast(prev_cond));
+                simrow[idx] = ch_data.bs_add_harmonic[i] * @as(u8, @intCast(prev_cond));
             }
         }
         i = 0;
         while (i < ilim) : (i += 1) {
             var additional_sinusoid_present: u8 = 0;
-            var m: u32 = table[i];
-            while (m < table[i + 1]) : (m += 1) {
-                if (ch_data.s_indexmapped[e + 1][m - self.kx[1]] != 0) {
+            const mlo: u32 = table[i];
+            const mend: u32 = table[i + 1];
+            var m: u32 = mlo;
+            while (m < mend) : (m += 1) {
+                if (simrow[m - kx1] != 0) {
                     additional_sinusoid_present = 1;
                     break;
                 }
             }
-            @memset(self.s_mapped[e][table[i] - self.kx[1] ..][0 .. table[i + 1] - table[i]], additional_sinusoid_present);
+            @memset(sm[mlo - kx1 .. mend - kx1], additional_sinusoid_present);
         }
     }
     @memcpy(ch_data.s_indexmapped[0][0..48], ch_data.s_indexmapped[ch_data.bs_num_env][0..48]);
@@ -1502,12 +1669,14 @@ fn sbrEnvEstimate(self: *Sbr, ch_data: *SbrData) void {
             const ilb: usize = @as(usize, ch_data.t_env[e]) * 2 + ENV_OFF;
             const iub: usize = @as(usize, ch_data.t_env[e + 1]) * 2 + ENV_OFF;
             if (ilb >= 40) return;
+            const ecurr: [*]f32 = &self.e_curr[e];
+            const n_complex = iub - ilb;
             var m: u32 = 0;
             while (m < self.m[1]) : (m += 1) {
                 // 对齐 验收基准 sbr_env_estimate：用 sum_square（特定累加顺序）
-                const seg: []const f32 = @as([*]const f32, @ptrCast(&self.X_high[m + kx1][ilb][0]))[0 .. 2 * (iub - ilb)];
-                const sum: f32 = sumSquare(seg, iub - ilb);
-                self.e_curr[e][m] = sum * recip_env_size;
+                const seg: [*]const f32 = @ptrCast(&self.X_high[m + kx1][ilb][0]);
+                const sum: f32 = sumSquare(seg, n_complex);
+                ecurr[m] = sum * recip_env_size;
             }
         }
     } else {
@@ -1517,24 +1686,29 @@ fn sbrEnvEstimate(self: *Sbr, ch_data: *SbrData) void {
             const ilb: usize = @as(usize, ch_data.t_env[e]) * 2 + ENV_OFF;
             const iub: usize = @as(usize, ch_data.t_env[e + 1]) * 2 + ENV_OFF;
             if (ilb >= 40) return;
-            const table: []const u16 = if (ch_data.bs_freq_res[e + 1] != 0) &self.f_tablehigh else &self.f_tablelow;
+            const table: [*]const u16 = if (ch_data.bs_freq_res[e + 1] != 0) &self.f_tablehigh else &self.f_tablelow;
+            const ecurr: [*]f32 = &self.e_curr[e];
+            const n_t = iub - ilb;
             var p: u32 = 0;
             while (p < self.n[ch_data.bs_freq_res[e + 1]]) : (p += 1) {
                 var sum: f32 = 0;
-                const den = env_size * (table[p + 1] - table[p]);
-                var k: u32 = table[p];
-                while (k < table[p + 1]) : (k += 1) {
-                    var t: usize = ilb;
-                    while (t < iub) : (t += 1) {
-                        const re = self.X_high[k][t][0];
-                        const im = self.X_high[k][t][1];
+                const klo: u32 = table[p];
+                const khi: u32 = table[p + 1];
+                const den = env_size * (khi - klo);
+                var k: u32 = klo;
+                while (k < khi) : (k += 1) {
+                    const row: [*]const f32 = @ptrCast(&self.X_high[k][ilb][0]);
+                    var t: usize = 0;
+                    while (t < n_t) : (t += 1) {
+                        const re = row[t * 2];
+                        const im = row[t * 2 + 1];
                         sum += re * re + im * im;
                     }
                 }
                 sum /= @as(f32, @floatFromInt(den));
-                k = table[p];
-                while (k < table[p + 1]) : (k += 1) {
-                    self.e_curr[e][k - kx1] = sum;
+                k = klo;
+                while (k < khi) : (k += 1) {
+                    ecurr[k - kx1] = sum;
                 }
             }
         }
@@ -1543,51 +1717,66 @@ fn sbrEnvEstimate(self: *Sbr, ch_data: *SbrData) void {
 
 /// sbr_gain_calc
 fn sbrGainCalc(self: *Sbr, ch_data: *SbrData, e_a: *const [2]i32) void {
+    const fl: [*]const u16 = &self.f_tablelim;
+    const kx1 = self.kx[1];
+    const n_lim = self.n_lim;
+    const lg = limgain[self.bs_limiter_gains];
     var e: u32 = 0;
     while (e < ch_data.bs_num_env) : (e += 1) {
         const delta: u32 = @as(u32, @intFromBool(!(@as(i32, @intCast(e)) == e_a[1] or @as(i32, @intCast(e)) == e_a[0])));
+        // 行指针外提：内层 m 循环不再反复做 e 级数组下标与边界检查
+        const eo: [*]const f32 = &self.e_origmapped[e];
+        const qmp: [*]const f32 = &self.q_mapped[e];
+        const qm: [*]f32 = &self.q_m[e];
+        const sm: [*]f32 = &self.s_m[e];
+        const gain: [*]f32 = &self.gain[e];
+        const smap: [*]const u8 = &self.s_mapped[e];
+        const ecur: [*]const f32 = &self.e_curr[e];
+        const sim: [*]const u8 = &ch_data.s_indexmapped[e + 1];
         var k: u32 = 0;
-        while (k < self.n_lim) : (k += 1) {
+        while (k < n_lim) : (k += 1) {
+            const lo: u32 = @as(u32, fl[k]) - kx1;
+            const hi: u32 = @as(u32, fl[k + 1]) - kx1;
             var sum: [2]f32 = .{ 0, 0 };
-            var m: u32 = self.f_tablelim[k] - self.kx[1];
-            while (m < self.f_tablelim[k + 1] - self.kx[1]) : (m += 1) {
-                const temp = self.e_origmapped[e][m] / (1.0 + self.q_mapped[e][m]);
-                self.q_m[e][m] = @sqrt(temp * self.q_mapped[e][m]);
-                self.s_m[e][m] = @sqrt(temp * @as(f32, @floatFromInt(ch_data.s_indexmapped[e + 1][m])));
-                if (self.s_mapped[e][m] == 0) {
-                    self.gain[e][m] = @sqrt(self.e_origmapped[e][m] / ((1.0 + self.e_curr[e][m]) * (1.0 + self.q_mapped[e][m] * @as(f32, @floatFromInt(delta)))));
+            var m: u32 = lo;
+            while (m < hi) : (m += 1) {
+                const temp = eo[m] / (1.0 + qmp[m]);
+                qm[m] = @sqrt(temp * qmp[m]);
+                sm[m] = @sqrt(temp * @as(f32, @floatFromInt(sim[m])));
+                if (smap[m] == 0) {
+                    gain[m] = @sqrt(eo[m] / ((1.0 + ecur[m]) * (1.0 + qmp[m] * @as(f32, @floatFromInt(delta)))));
                 } else {
-                    self.gain[e][m] = @sqrt(self.e_origmapped[e][m] * self.q_mapped[e][m] / ((1.0 + self.e_curr[e][m]) * (1.0 + self.q_mapped[e][m])));
+                    gain[m] = @sqrt(eo[m] * qmp[m] / ((1.0 + ecur[m]) * (1.0 + qmp[m])));
                 }
-                self.gain[e][m] += 1.1754943508222875e-38;
+                gain[m] += 1.1754943508222875e-38;
             }
-            m = self.f_tablelim[k] - self.kx[1];
-            while (m < self.f_tablelim[k + 1] - self.kx[1]) : (m += 1) {
-                sum[0] += self.e_origmapped[e][m];
-                sum[1] += self.e_curr[e][m];
+            m = lo;
+            while (m < hi) : (m += 1) {
+                sum[0] += eo[m];
+                sum[1] += ecur[m];
             }
-            var gain_max = limgain[self.bs_limiter_gains] * @sqrt((1.1920928955078125e-07 + sum[0]) / (1.1920928955078125e-07 + sum[1]));
+            var gain_max = lg * @sqrt((1.1920928955078125e-07 + sum[0]) / (1.1920928955078125e-07 + sum[1]));
             gain_max = @min(100000.0, gain_max);
-            m = self.f_tablelim[k] - self.kx[1];
-            while (m < self.f_tablelim[k + 1] - self.kx[1]) : (m += 1) {
-                const q_m_max = self.q_m[e][m] * gain_max / self.gain[e][m];
-                self.q_m[e][m] = @min(self.q_m[e][m], q_m_max);
-                self.gain[e][m] = @min(self.gain[e][m], gain_max);
+            m = lo;
+            while (m < hi) : (m += 1) {
+                const q_m_max = qm[m] * gain_max / gain[m];
+                qm[m] = @min(qm[m], q_m_max);
+                gain[m] = @min(gain[m], gain_max);
             }
             sum[0] = 0;
             sum[1] = 0;
-            m = self.f_tablelim[k] - self.kx[1];
-            while (m < self.f_tablelim[k + 1] - self.kx[1]) : (m += 1) {
-                sum[0] += self.e_origmapped[e][m];
-                sum[1] += self.e_curr[e][m] * self.gain[e][m] * self.gain[e][m] + self.s_m[e][m] * self.s_m[e][m] + @as(f32, @floatFromInt(@intFromBool(delta != 0 and self.s_m[e][m] == 0))) * self.q_m[e][m] * self.q_m[e][m];
+            m = lo;
+            while (m < hi) : (m += 1) {
+                sum[0] += eo[m];
+                sum[1] += ecur[m] * gain[m] * gain[m] + sm[m] * sm[m] + @as(f32, @floatFromInt(@intFromBool(delta != 0 and sm[m] == 0))) * qm[m] * qm[m];
             }
             var gain_boost = @sqrt((1.1920928955078125e-07 + sum[0]) / (1.1920928955078125e-07 + sum[1]));
             gain_boost = @min(1.584893192, gain_boost);
-            m = self.f_tablelim[k] - self.kx[1];
-            while (m < self.f_tablelim[k + 1] - self.kx[1]) : (m += 1) {
-                self.gain[e][m] *= gain_boost;
-                self.q_m[e][m] *= gain_boost;
-                self.s_m[e][m] *= gain_boost;
+            m = lo;
+            while (m < hi) : (m += 1) {
+                gain[m] *= gain_boost;
+                qm[m] *= gain_boost;
+                sm[m] *= gain_boost;
             }
         }
     }
@@ -1597,8 +1786,8 @@ fn sbrGainCalc(self: *Sbr, ch_data: *SbrData, e_a: *const [2]i32) void {
 /// 运行噪声索引（每时隙 +m_max 推进），本函数内部仅推进局部副本，
 /// 不写回 ch_data（对齐 验收基准 hf_apply_noise 语义）。
 fn hfApplyNoise(self: *Sbr, ch_data: *SbrData, e: u32, i: usize, kx: u32, m_max: u32, indexsine: u32, noise_in: u32, q_filt_in: []const f32) void {
-    const s_m = &self.s_m[e];
-    const q_filt = q_filt_in;
+    const s_m: [*]const f32 = &self.s_m[e];
+    const q_filt: [*]const f32 = q_filt_in.ptr;
     const phi_sign0: f32 = switch (indexsine) {
         0 => 1.0,
         1 => 0.0,
@@ -1615,23 +1804,25 @@ fn hfApplyNoise(self: *Sbr, ch_data: *SbrData, e: u32, i: usize, kx: u32, m_max:
     };
     var noise: u32 = noise_in;
     const Y = &ch_data.Y[@intCast(ch_data.Ypos)];
+    const Yrow: [*][2]f32 = @ptrCast(&Y[i][kx]);
+    const ntab: [*]const f32 = &st.sbr_noise_table;
     var m: u32 = 0;
     var phi_sign1: f32 = phi_sign1_init;
     while (m < m_max) : (m += 1) {
         noise = (noise + 1) & 0x1ff;
-        const y0 = Y[i][kx + m][0];
-        const y1 = Y[i][kx + m][1];
+        const y0 = Yrow[m][0];
+        const y1 = Yrow[m][1];
         var ny0 = y0;
         var ny1 = y1;
         if (s_m[m] != 0) {
             ny0 += s_m[m] * phi_sign0;
             ny1 += s_m[m] * phi_sign1;
         } else {
-            ny0 += q_filt[m] * st.sbr_noise_table[2 * noise];
-            ny1 += q_filt[m] * st.sbr_noise_table[2 * noise + 1];
+            ny0 += q_filt[m] * ntab[2 * noise];
+            ny1 += q_filt[m] * ntab[2 * noise + 1];
         }
-        Y[i][kx + m][0] = ny0;
-        Y[i][kx + m][1] = ny1;
+        Yrow[m][0] = ny0;
+        Yrow[m][1] = ny1;
         phi_sign1 = -phi_sign1;
     }
 }
@@ -1639,11 +1830,17 @@ fn hfApplyNoise(self: *Sbr, ch_data: *SbrData, e: u32, i: usize, kx: u32, m_max:
 /// sbr_hf_g_filt
 fn hfGFilt(self: *Sbr, ch_data: *SbrData, i: usize, kx: u32, m_max: u32, ixh: usize, g_filt: []const f32) void {
     const Y = &ch_data.Y[@intCast(ch_data.Ypos)];
-    const Xh = self.X_high;
+    const Yrow: [*][2]f32 = @ptrCast(&Y[i][kx]);
+    const gf: [*]const f32 = g_filt.ptr;
+    // X_high[kx+m][ixh][c]：按 [40][2] 行步长（80 float）线性推进，越界检查省去
+    const Xh: [*]const f32 = @ptrCast(&self.X_high[0][0][0]);
+    const xbase: [*]const f32 = Xh + @as(usize, kx) * 80 + ixh * 2;
     var m: u32 = 0;
     while (m < m_max) : (m += 1) {
-        Y[i][kx + m][0] = Xh[kx + m][ixh][0] * g_filt[m];
-        Y[i][kx + m][1] = Xh[kx + m][ixh][1] * g_filt[m];
+        const g = gf[m];
+        const xo: usize = @as(usize, m) * 80;
+        Yrow[m][0] = xbase[xo] * g;
+        Yrow[m][1] = xbase[xo + 1] * g;
     }
 }
 
@@ -1702,14 +1899,26 @@ fn sbrHfAssemble(self: *Sbr, ch_data: *SbrData, e_a: *const [2]i32, frame_seq: u
             var q_filt: []const f32 = undefined;
             if (h_SL != 0 and @as(i32, @intCast(e)) != e_a[0] and @as(i32, @intCast(e)) != e_a[1]) {
                 const idx1 = i + h_SL;
+                // 交换 j/m 循环次序：每个 m 的累加次序仍是 j=0..h_SL（浮点结果逐位一致），
+                // 行指针连续访存替代二维下标 + 边界检查
+                const gt: [*]const f32 = @ptrCast(&ch_data.g_temp[0][0]);
+                const qt: [*]const f32 = @ptrCast(&ch_data.q_temp[0][0]);
+                const gt_tab: [*]f32 = @ptrCast(&g_filt_tab);
+                const qt_tab: [*]f32 = @ptrCast(&q_filt_tab);
                 var m: usize = 0;
                 while (m < m_max) : (m += 1) {
-                    g_filt_tab[m] = 0;
-                    q_filt_tab[m] = 0;
-                    var j: usize = 0;
-                    while (j <= h_SL) : (j += 1) {
-                        g_filt_tab[m] += ch_data.g_temp[idx1 - j][m] * h_smooth[j];
-                        q_filt_tab[m] += ch_data.q_temp[idx1 - j][m] * h_smooth[j];
+                    gt_tab[m] = 0;
+                    qt_tab[m] = 0;
+                }
+                var j: usize = 0;
+                while (j <= h_SL) : (j += 1) {
+                    const hsj = h_smooth[j];
+                    const grow: [*]const f32 = gt + (idx1 - j) * 48;
+                    const qrow: [*]const f32 = qt + (idx1 - j) * 48;
+                    m = 0;
+                    while (m < m_max) : (m += 1) {
+                        gt_tab[m] += grow[m] * hsj;
+                        qt_tab[m] += qrow[m] * hsj;
                     }
                 }
                 g_filt = &g_filt_tab;
@@ -1725,15 +1934,16 @@ fn sbrHfAssemble(self: *Sbr, ch_data: *SbrData, e_a: *const [2]i32, frame_seq: u
                 const idx: usize = indexsine & 1;
                 const A: i32 = @intCast(1 - @as(i32, @intCast((indexsine + (kx & 1)) & 2)));
                 const B = (A ^ -@as(i32, @intCast(idx))) + @as(i32, @intCast(idx));
-                const out = &ch_data.Y[@intCast(ch_data.Ypos)];
-                const in_arr = self.s_m[e];
+                const Ycur = &ch_data.Y[@intCast(ch_data.Ypos)];
+                const outrow: [*][2]f32 = @ptrCast(&Ycur[i][kx]);
+                const in_arr: [*]const f32 = &self.s_m[e];
                 var m: usize = 0;
                 while (m + 1 < m_max) : (m += 2) {
-                    out[i][kx + m][idx] += in_arr[m] * @as(f32, @floatFromInt(A));
-                    out[i][kx + m + 1][idx] += in_arr[m + 1] * @as(f32, @floatFromInt(B));
+                    outrow[m][idx] += in_arr[m] * @as(f32, @floatFromInt(A));
+                    outrow[m + 1][idx] += in_arr[m + 1] * @as(f32, @floatFromInt(B));
                 }
                 if (m_max & 1 != 0) {
-                    out[i][kx + m][idx] += in_arr[m] * @as(f32, @floatFromInt(A));
+                    outrow[m][idx] += in_arr[m] * @as(f32, @floatFromInt(A));
                 }
             }
             indexnoise = (indexnoise + m_max) & 0x1ff;
@@ -1747,35 +1957,44 @@ fn sbrXGen(self: *Sbr, X: *[2][38][64]f32, ch: u32, num_time_slots: u32) void {
     const ch_data = &self.data[ch];
     const i_f = num_time_slots * 2;
     const i_temp: usize = @intCast(@max(2 * @as(i32, ch_data.t_env_num_env_old) - @as(i32, @intCast(i_f)), 0));
-    @memset(@as([*]f32, @ptrCast(X))[0 .. 2 * 38 * 64], 0);
+    // X[ch][i][k] 平铺访问（行步长 64），元组指针省去内层边界检查
+    const X0: [*]f32 = @ptrCast(&X[0][0][0]);
+    const X1: [*]f32 = @ptrCast(&X[1][0][0]);
+    @memset(X0[0 .. 2 * 38 * 64], 0);
     var k: u32 = 0;
     while (k < self.kx[0]) : (k += 1) {
+        const xl: [*]const f32 = @ptrCast(&self.X_low[k][0][0]);
         var i: usize = 0;
         while (i < i_temp) : (i += 1) {
-            X[0][i][k] = self.X_low[k][i + ENV_OFF][0];
-            X[1][i][k] = self.X_low[k][i + ENV_OFF][1];
+            X0[i * 64 + k] = xl[(i + ENV_OFF) * 2];
+            X1[i * 64 + k] = xl[(i + ENV_OFF) * 2 + 1];
         }
     }
+    const yprev: [*]const f32 = @ptrCast(&ch_data.Y[1 - @as(usize, @intCast(ch_data.Ypos))][0][0][0]);
     while (k < self.kx[0] + self.m[0]) : (k += 1) {
         var i: usize = 0;
         while (i < i_temp) : (i += 1) {
-            X[0][i][k] = ch_data.Y[1 - @as(usize, @intCast(ch_data.Ypos))][i + i_f][k][0];
-            X[1][i][k] = ch_data.Y[1 - @as(usize, @intCast(ch_data.Ypos))][i + i_f][k][1];
+            const yoff = ((i + i_f) * 64 + k) * 2;
+            X0[i * 64 + k] = yprev[yoff];
+            X1[i * 64 + k] = yprev[yoff + 1];
         }
     }
     k = 0;
     while (k < self.kx[1]) : (k += 1) {
+        const xl: [*]const f32 = @ptrCast(&self.X_low[k][0][0]);
         var i: usize = i_temp;
         while (i < 38) : (i += 1) {
-            X[0][i][k] = self.X_low[k][i + ENV_OFF][0];
-            X[1][i][k] = self.X_low[k][i + ENV_OFF][1];
+            X0[i * 64 + k] = xl[(i + ENV_OFF) * 2];
+            X1[i * 64 + k] = xl[(i + ENV_OFF) * 2 + 1];
         }
     }
+    const ycur: [*]const f32 = @ptrCast(&ch_data.Y[@intCast(ch_data.Ypos)][0][0][0]);
     while (k < self.kx[1] + self.m[1]) : (k += 1) {
         var i: usize = i_temp;
         while (i < i_f) : (i += 1) {
-            X[0][i][k] = ch_data.Y[@intCast(ch_data.Ypos)][i][k][0];
-            X[1][i][k] = ch_data.Y[@intCast(ch_data.Ypos)][i][k][1];
+            const yoff = (i * 64 + k) * 2;
+            X0[i * 64 + k] = ycur[yoff];
+            X1[i * 64 + k] = ycur[yoff + 1];
         }
     }
 }

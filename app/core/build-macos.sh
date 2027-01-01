@@ -9,7 +9,7 @@
 #    4. indexer      : dotnet publish (NativeAOT, indexer-ffi) + libe_sqlite3
 #    5. vault        : cargo build（vault-rs，Rust 凭据保险库，单架构）
 #    6. downloader   : cargo build --release (cdylib)
-#    7. subsonic     : cargo transcoder + go c-shared + go standalone
+#    7. songloft     : go c-shared（Songloft 客户端 FFI）
 #    8. platform     : CMake（平台能力桥接 libarchoera_platform，app/native/platform）
 #    9. shell        : cargo staticlib（内嵌原生 CLI archoerashell，链入 macOS Runner）
 #
@@ -59,7 +59,7 @@ esac
 # 统一 macOS 部署目标：Rust 默认按构建机 SDK 出包（CI 为 14.5），而
 # CMake/clang 侧按 14.0 链接，混链会产生 "built for newer macOS version"
 # 警告，且最终 dylib 的最低系统版本会被抬高到 14.5。此处显式对齐到
-# 14.0（与 C 侧一致），cargo（tempo/downloader/transcoder）全部生效。
+# 14.0（与 C 侧一致），cargo（tempo/downloader/vault-rs）全部生效。
 export MACOSX_DEPLOYMENT_TARGET=14.0
 
 # 预装 rust-src（幂等兜底）：依赖树里的 dtolnay crate（quote/syn/proc-macro2 等）
@@ -95,7 +95,7 @@ fi
 
 # 自研内核（EraAudio, Zig 静态库）须先于 audio-engine cmake 编译并落 zig-out/
 # （engine CMake 复制 zig-out/lib/libarchoera_kernel.a 链接；kernel 改动后
-#   必须重跑本步，否则陈旧产物会让 EraAudio 行为异常——见 docs/engine-integration-bench.md）
+#   必须重跑本步，否则陈旧产物会让 EraAudio 行为异常——见 docs/archive/engine-integration-bench.md）
 if command -v zig >/dev/null 2>&1; then
   echo "[build-macos] ===== audio-engine: zig kernel (ReleaseFast) ====="
   (cd "$ROOT/audio-engine" && zig build -Doptimize=ReleaseFast ${ZIG_KERNEL_TARGET:+-Dtarget=$ZIG_KERNEL_TARGET}) || exit 1
@@ -140,8 +140,8 @@ install -m 755 "$ROOT/vault-rs/target/$RUST_TARGET/release/archoera-vault" \
 echo "[build-macos] ===== downloader (Rust cdylib) ====="
 cargo build --release --manifest-path "$ROOT/downloader/Cargo.toml"
 
-echo "[build-macos] ===== subsonic (Go + Rust transcoder) ====="
-bash "$ROOT/subsonic/build.sh"
+echo "[build-macos] ===== songloft (Go c-shared) ====="
+bash "$ROOT/songloft/build.sh"
 
 # 平台能力桥接（SystemPower/SystemMedia/SystemWindow，apl_* C ABI，Dart FFI 直连）。
 # CMake 构建（ObjC++ + AppKit/MediaPlayer/Foundation），产物落 build/out/。

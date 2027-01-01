@@ -32,65 +32,44 @@ extension _StreamingServerFormView on _ServerFormState {
           child: SInput(
             controller: _hostCtrl,
             hintText: l10n.streamingServerHostPlaceholder,
-            enabled: !_isLocal,
           ),
         ),
-        if (!_isLocal) ...[
-          Row(
-            children: [
-              Expanded(
-                child: _buildFormField(
-                  scheme,
-                  l10n.streamingServerPort,
-                  child: SInput(
-                    controller: _portCtrl,
-                    hintText: '443',
-                    keyboardType: TextInputType.number,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: _buildFormField(
-                  scheme,
-                  'HTTPS',
-                  child: _SwitchTile(value: _useHttps, onChanged: _setHttps),
-                ),
-              ),
-            ],
-          ),
-          Padding(
-            padding: const EdgeInsets.only(bottom: 14),
-            child: Text(
-              l10n.streamingServerPortNote(
-                port: '${_type.defaultPort}',
-                type: _typeLabel,
-              ),
-              style: TextStyle(
-                fontSize: 11,
-                color: scheme.onSurfaceVariant.withValues(alpha: 0.6),
-              ),
-            ),
-          ),
-        ],
-        if (_supportsLocal) ...[
-          _buildFormField(
-            scheme,
-            l10n.streamingServerLocalTitle,
-            child: _SwitchTile(value: _isLocal, onChanged: _setLocal),
-          ),
-          if (_isLocal)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 14),
-              child: Text(
-                l10n.streamingServerLocalDesc,
-                style: TextStyle(
-                  fontSize: 11,
-                  color: scheme.onSurfaceVariant.withValues(alpha: 0.6),
+        Row(
+          children: [
+            Expanded(
+              child: _buildFormField(
+                scheme,
+                l10n.streamingServerPort,
+                child: SInput(
+                  controller: _portCtrl,
+                  hintText: '443',
+                  keyboardType: TextInputType.number,
                 ),
               ),
             ),
-        ],
+            const SizedBox(width: 12),
+            Expanded(
+              child: _buildFormField(
+                scheme,
+                'HTTPS',
+                child: _SwitchTile(value: _useHttps, onChanged: _setHttps),
+              ),
+            ),
+          ],
+        ),
+        Padding(
+          padding: const EdgeInsets.only(bottom: 14),
+          child: Text(
+            l10n.streamingServerPortNote(
+              port: '${_type.defaultPort}',
+              type: _typeLabel,
+            ),
+            style: TextStyle(
+              fontSize: 11,
+              color: scheme.onSurfaceVariant.withValues(alpha: 0.6),
+            ),
+          ),
+        ),
         _buildFormField(
           scheme,
           l10n.streamingServerUsername,

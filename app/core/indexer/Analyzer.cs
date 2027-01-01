@@ -107,7 +107,7 @@ public sealed class QueryTokens
 ///
 /// 链：NFKC（逐字符兼容折叠）→ 小写 → 繁转简 → 脚本切分 → 分词
 /// （CJK bigram+unigram / 拉丁·数字整词）→ 派生列（全拼 / 首字母）。
-/// 语义与设计文档 <c>docs/local-search-index-plan.md</c> §4 一致，
+/// 语义与设计文档 <c>docs/archive/local-search-index-plan.md</c> §4 一致，
 /// <see cref="AnalyzerVersion"/> 作为 schema/analyzer 版本锚点（变更即触发全量重建）。
 ///
 /// 同步、无 IO、无可变静态状态（除惰性数据表），可安全并发调用。

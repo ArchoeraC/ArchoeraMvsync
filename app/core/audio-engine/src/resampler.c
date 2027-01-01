@@ -29,6 +29,7 @@ struct Resampler {
     int out_channels;
 
     bool initialized;          /* 输入格式确定后才真正创建 swr */
+    bool passthrough;          /* f32 交错且同率同声道：跳过 swr，直接拷贝/计数 */
     long long output_sample_count; /* 累计输出采样数 */
 };
 
@@ -58,7 +59,20 @@ Resampler* resampler_create(int in_rate, int in_channels, int in_format,
 /* 内部：实际创建 SwrContext */
 static int swr_init_real(Resampler *r)
 {
-    if (r->swr) return 0; /* 已初始化 */
+    if (r->initialized) return 0; /* 已初始化（含直通路径） */
+
+    /* 直通判定：输入即输出格式（f32 交错、同采样率、同声道数）。默认通道布局
+     * 相同 → 重混矩阵恒等、无采样率换算，swr 只是搬运；跳过 SwrContext 构造，
+     * 由 process 直接拷贝/同址计数，flush 无残留。 */
+    r->passthrough = (r->in_format == AV_SAMPLE_FMT_FLT &&
+                      r->in_rate == r->out_rate &&
+                      r->in_channels == r->out_channels &&
+                      r->in_rate > 0 && r->in_channels > 0 &&
+                      r->out_rate > 0 && r->out_channels > 0);
+    if (r->passthrough) {
+        r->initialized = true;
+        return 0;
+    }
 
 #if LIBAVUTIL_VERSION_MAJOR >= 57
     /* FFmpeg 5.1+：使用 ch_layout API，按实际声道数构造默认布局
@@ -107,10 +121,11 @@ int resampler_set_input_format(Resampler *r, int in_rate, int in_channels, int i
         return 0;
     }
 
-    /* 参数变化，需要重建 */
-    if (r->swr) {
-        swr_free(&r->swr);
+    /* 参数变化，需要重建（直通路径无 swr，也必须复位 initialized） */
+    if (r->initialized || r->swr) {
+        if (r->swr) swr_free(&r->swr);
         r->initialized = false;
+        r->passthrough = false;
     }
 
     r->in_rate = in_rate;
@@ -124,6 +139,20 @@ int resampler_process(Resampler *r,
                       float *out_buf, int out_capacity)
 {
     if (!r || !r->initialized) return -1;
+
+    if (r->passthrough) {
+        if (in_samples <= 0 || out_capacity <= 0) return 0;
+        if (!in_data || !in_data[0] || !out_buf) return -1;
+        int n = in_samples < out_capacity ? in_samples : out_capacity;
+        /* 输入/输出同址（调用方把同一缓冲既作源又作目标）时跳过拷贝，
+         * 仅累加输出计数，保持位置语义一致。 */
+        if ((const void *)in_data[0] != (const void *)out_buf) {
+            memcpy(out_buf, in_data[0],
+                   (size_t)n * (size_t)r->out_channels * sizeof(float));
+        }
+        r->output_sample_count += n;
+        return n;
+    }
 
     /* 计算输出帧数上限 */
     int max_out = (int)av_rescale_rnd(in_samples, r->out_rate, r->in_rate,
@@ -145,6 +174,7 @@ int resampler_process(Resampler *r,
 int resampler_flush(Resampler *r, float *out_buf, int out_capacity)
 {
     if (!r || !r->initialized) return 0;
+    if (r->passthrough) return 0; /* 直通无内部缓冲残留 */
 
     int total = 0;
     for (;;) {
@@ -170,6 +200,11 @@ void resampler_destroy(Resampler *r)
 bool resampler_is_initialized(const Resampler *r)
 {
     return r && r->initialized;
+}
+
+bool resampler_is_passthrough(const Resampler *r)
+{
+    return r && r->initialized && r->passthrough;
 }
 
 long long resampler_get_output_samples(const Resampler *r)

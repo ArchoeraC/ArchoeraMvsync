@@ -438,14 +438,15 @@ inline fn quantS16x8(v: @Vector(8, f32)) I16x8 {
 }
 
 /// 写 8 个交错 i16（小端）；大端目标按 `@byteSwap` 校正后整体落盘。
+/// 以未对齐向量指针直写：避免 `[16]u8` 整块赋值被降级成 i128 标量拆分
+/// （实测原写法会生成 40+ 条 vpextrd/移位/逐字节存储，这里只应是一条 16 字节存储）。
 inline fn storeS16x8(out: []u8, oi: usize, v: I16x8) void {
-    var arr: [8]i16 = @bitCast(v);
-    if (builtin.cpu.arch.endian() == .little) {
-        out[oi..][0..16].* = @bitCast(arr);
-    } else {
-        for (&arr) |*x| x.* = @byteSwap(x.*);
-        out[oi..][0..16].* = @bitCast(arr);
+    var w = v;
+    if (builtin.cpu.arch.endian() != .little) {
+        w = @byteSwap(w);
     }
+    const p: *align(1) I16x8 = @ptrCast(out.ptr + oi);
+    p.* = w;
 }
 
 /// 把 pcm 的 `frames` 帧交错样本量化写入 out[oi0..]。
@@ -544,10 +545,15 @@ fn readImpl(ctx: *anyopaque, out: []u8, max_samples: usize, out_channels: *u8) E
             f.eof = true;
             break;
         }
+        // 帧头只解析一次（有效位/帧长/填充），供读取长度与增量建索引共用：
+        // 原来每帧对同样 4 字节重复调用 hdrValid/hdrFrameBytes/hdrPadding 共 4~5 次。
         var want: usize = max_frame_bytes;
+        var hb: usize = 0;
+        var hpad: usize = 0;
         if (header.hdrValid(f.frame_buf[0..4])) {
-            const fb = header.hdrFrameBytes(f.frame_buf[0..4], 0);
-            if (fb >= 4) want = @min(max_frame_bytes, fb + header.hdrPadding(f.frame_buf[0..4]));
+            hb = header.hdrFrameBytes(f.frame_buf[0..4], 0);
+            hpad = header.hdrPadding(f.frame_buf[0..4]);
+            if (hb >= 4) want = @min(max_frame_bytes, hb + hpad);
         }
         while (n < want) {
             const got = try f.reader.read(f.frame_buf[n..want]);
@@ -558,18 +564,13 @@ fn readImpl(ctx: *anyopaque, out: []u8, max_samples: usize, out_channels: *u8) E
         // 并把 scan_byte 推进到下一帧，使后续 seek 的惰性扫描从此处续接，而不是
         // 每次都从头扫前缀。遇 seek（next_offset 跳变）或重同步（帧头无效）即停。
         if (f.idx_ok) {
-            const hb: usize = if (header.hdrValid(f.frame_buf[0..4]))
-                header.hdrFrameBytes(f.frame_buf[0..4], 0)
-            else
-                0;
             if (hb == 0 or f.next_offset != f.idx_next or
                 f.frames.items.len >= 1_048_576)
             {
                 f.idx_ok = false;
             } else {
                 try f.frames.append(f.allocator, f.next_offset);
-                f.idx_next = f.next_offset +
-                    @as(u64, hb + header.hdrPadding(f.frame_buf[0..4]));
+                f.idx_next = f.next_offset + @as(u64, hb + hpad);
                 f.scan_byte = f.idx_next;
             }
         }

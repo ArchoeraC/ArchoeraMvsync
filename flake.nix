@@ -4,7 +4,7 @@
   # 拆成多个 derivation，便于**增量构建**：Nix 按输入哈希缓存成功产物，改动某一
   # 模块只重编它及其下游，已成功的阶段直接跳过。
   #   ffmpegMinimal → kernel → audioEngine / scraper / scanner / indexer / vault(Rust) /
-  #                   downloader / subsonic / platform → default(app)
+  #                   downloader / songloft / platform → default(app)
   #
   # 构建需要联网（pub / NuGet / crates.io / go modules / FFmpeg 源码），故：
   #   nix build .#default --option sandbox false --print-build-logs
@@ -431,36 +431,31 @@ NUGETCFG
         meta = commonMeta // { description = "ArchoeraMvsync downloader (Rust)"; };
       };
 
-      # ── 9. subsonic（Go c-shared + Rust 转码器）──────────────────────────
-      subsonic = pkgs.stdenv.mkDerivation {
-        pname = "archoera-subsonic";
+      # ── 9. songloft（Go c-shared，Songloft 客户端 FFI）──────────────────
+      songloft = pkgs.stdenv.mkDerivation {
+        pname = "archoera-songloft";
         inherit version;
         src = src;
         nativeBuildInputs = with pkgs; [
           go
-          rustc
-          cargo
-          clang
           git
           cacert
-          curl
-          pkg-config
         ];
         strictDeps = false;
         dontConfigure = true;
         preBuild = netEnv;
         buildPhase = ''
           runHook preBuild
-          ( cd app/core/subsonic && bash build.sh )
+          ( cd app/core/songloft && bash build.sh )
           runHook postBuild
         '';
         installPhase = ''
           runHook preInstall
           mkdir -p $out
-          cp -a app/core/subsonic/build/. $out/
+          cp -a app/core/songloft/build/. $out/
           runHook postInstall
         '';
-        meta = commonMeta // { description = "ArchoeraMvsync subsonic server (Go + Rust)"; };
+        meta = commonMeta // { description = "ArchoeraMvsync songloft client (Go)"; };
       };
 
       # ── 10. platform bridge（C++ + CMake，dbus）───────────────────────────
@@ -512,7 +507,7 @@ NUGETCFG
           pkg-config
           # app/linux/CMakeLists.txt 内嵌构建链：cargo（downloader /
           # core/shell 原生 CLI staticlib）、cmake 目标 audio_engine_cmake /
-          # subsonic_go 会在 Flutter 构建期重编 audio-engine 与 subsonic，
+          # songloft_go 会在 Flutter 构建期重编 audio-engine 与 songloft，
           # 故需 zig / go / rust 工具链与 FFmpeg。
           zig017
           go
@@ -573,20 +568,20 @@ NUGETCFG
           # downloader 由 Flutter 的 CMake 内嵌 cargo 构建，无需预置）
           mkdir -p app/core/audio-engine/build app/core/audio-engine/zig-out \
             app/core/scanner/build app/core/indexer/build app/core/scraper/build \
-            app/core/subsonic/build \
+            app/core/songloft/build \
             app/core/vault-rs/build app/native/platform/build/out
           cp -a ${audioEngine}/. app/core/audio-engine/build/
           cp -a ${kernel}/. app/core/audio-engine/zig-out/
           cp -a ${scanner}/. app/core/scanner/build/
           cp -a ${indexer}/. app/core/indexer/build/
           cp -a ${scraper}/. app/core/scraper/build/
-          cp -a ${subsonic}/. app/core/subsonic/build/
+          cp -a ${songloft}/. app/core/songloft/build/
           cp -a ${vault}/. app/core/vault-rs/build/
           cp -a ${platform}/. app/native/platform/build/out/
           # cp -a 从只读 Nix store 拷贝会把目标目录也设成只读，导致 CMake 目标
-          # （audio_engine_cmake / subsonic_go）无法创建 pkgRedirects → 递归加写权限。
+          # （audio_engine_cmake / songloft_go）无法创建 pkgRedirects → 递归加写权限。
           chmod -R u+w app/core/audio-engine app/core/scanner app/core/indexer \
-            app/core/scraper app/core/subsonic app/core/vault-rs app/native/platform
+            app/core/scraper app/core/songloft app/core/vault-rs app/native/platform
 
           # native assets 的 build hook 运行在 hooks_runner 里，只透传环境变量
           # 白名单（PATH/HOME/NIX_* 等），PKG_CONFIG_PATH 会被丢弃。cnativeapi
@@ -697,7 +692,7 @@ HOOKPC
           indexer
           vault
           downloader
-          subsonic
+          songloft
           platform
           ;
       };

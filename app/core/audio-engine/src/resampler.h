@@ -60,6 +60,13 @@ int resampler_flush(Resampler *r, float *out_buf, int out_capacity);
 /** 查询是否已初始化（输入格式确定后才会真正创建 swr） */
 bool resampler_is_initialized(const Resampler *r);
 
+/**
+ * 是否处于直通路径：输入为 f32 交错且采样率/声道数与输出完全一致时，
+ * 无需重采样/重混/格式转换，不创建 SwrContext，process 直接拷贝（输入输出
+ * 同址时零拷贝，仅更新输出计数），flush 无残留。
+ */
+bool resampler_is_passthrough(const Resampler *r);
+
 /** 获取已输出的采样数（用于计算播放位置） */
 long long resampler_get_output_samples(const Resampler *r);
 

@@ -8,11 +8,23 @@
 // LGPL-2.1-or-later 分发，逐文件溯源见 audio-engine/THIRD-PARTY-LICENSES.md。
 
 const std = @import("std");
+const builtin = @import("builtin");
 const BitReader = @import("../aac/bitreader.zig").BitReader;
 const huff = @import("huff.zig");
 const dsp = @import("dsp.zig");
 const dt = @import("dca_tables.zig");
 const t = @import("tables.zig");
+
+// 批量前缀查表假定 huff.zig 的 prefix_bits == 8（fast 表长 1<<8 = 256）；
+// 若上游表宽变化，这里编译期报错而不是静默取错位。
+comptime {
+    const st = @typeInfo(huff.Huff).@"struct";
+    var fast_len: usize = 0;
+    for (st.field_names, st.field_types) |name, ty| {
+        if (std.mem.eql(u8, name, "fast")) fast_len = @typeInfo(ty).array.len;
+    }
+    if (fast_len != 256) @compileError("huff.fast 表长必须为 256（prefix_bits=8）");
+}
 
 pub const DCA_CHANNELS: usize = 7;
 pub const DCA_SUBBANDS: usize = 32;
@@ -60,6 +72,14 @@ pub const DecodedFrame = struct {
     planes: [8][]const i32,
     /// 每输出平面对应扬声器位（dca speaker 枚举位，见 tables.zig speaker_*）
     speaker: [8]u8,
+    /// 全部输出平面是否都落在 clip23 范围（[-2^23, 2^23-1]）。
+    /// 合成/LFE/二次插值的写出都过 clip23，只有 filter() 里四处**环绕**写入
+    /// （XCH 降混撤销、XXCH 降混撤销、前/环绕 sum-diff 撤销）会突破该范围；
+    /// 四处都不发生时，v >> 8 必然落在 i16 范围内，下游 s16 转换可省掉 clamp。
+    ///
+    /// 新增环绕写入时必须同步更新本标志；filter() 尾部有测试档断言守卫
+    /// （ReleaseFast 无运行时成本），漏更新会在测试档立即失败。
+    clip_safe: bool,
 };
 
 pub const DcaDecoder = struct {
@@ -433,7 +453,7 @@ pub const DcaDecoder = struct {
         try br.skipBits(@intCast(bit_pos - br.bit_pos));
     }
 
-    fn parseScale(self: *DcaDecoder, br: *BitReader, scale_index: *i32, sel: u8) !i32 {
+    inline fn parseScale(self: *DcaDecoder, br: *BitReader, scale_index: *i32, sel: u8) !i32 {
         _ = self;
         const scale_table: []const u32 = if (sel > 5)
             &dt.era_dca_scale_factor_quant7
@@ -474,8 +494,18 @@ pub const DcaDecoder = struct {
         }
 
         for (xch_base..self.nchannels) |ch| {
-            for (0..self.nsubbands[ch]) |band| {
-                self.prediction_mode[ch][band] = (try br.readBits(1)) != 0;
+            const nb = self.nsubbands[ch];
+            // 批量快路径：剩余位数足够时一次读入 nb 位预测标志（nb ≤ 32），
+            // 按 MSB→LSB 顺序展开到各子带；不足时退回逐位读取，错误消耗口径一致。
+            if (br.bit_pos + nb <= br.data.len * 8) {
+                const bits = try br.readBits(@intCast(nb));
+                for (0..nb) |band| {
+                    self.prediction_mode[ch][band] = (bits >> @intCast(nb - 1 - band)) & 1 != 0;
+                }
+            } else {
+                for (0..nb) |band| {
+                    self.prediction_mode[ch][band] = (try br.readBits(1)) != 0;
+                }
             }
         }
         for (xch_base..self.nchannels) |ch| {
@@ -487,25 +517,121 @@ pub const DcaDecoder = struct {
 
         for (xch_base..self.nchannels) |ch| {
             const sel = self.bit_allocation_sel[ch];
-            for (0..self.subband_vq_start[ch]) |band| {
-                var abits: i32 = undefined;
-                if (sel < 5) {
-                    abits = @as(i32, try huff.decode(&huff.bitalloc_tables[sel], br));
+            const nvq = self.subband_vq_start[ch];
+            if (sel >= 5) {
+                // 定长比特分配（nbits = sel-1 ∈ {4,5}）：与 extractAudio 同法用 64 位
+                // 大端窗口批量取位；尾部/过短数据退回逐带 readBits，错误语义一致。
+                const nbits: u6 = @intCast(sel - 1);
+                const bp0 = br.bit_pos;
+                const data = br.data;
+                if (bp0 + nvq * @as(usize, nbits) + 64 <= data.len * 8) {
+                    const rsh: u6 = @intCast(@as(u7, 64) - @as(u7, nbits));
+                    const mask: u64 = (@as(u64, 1) << nbits) - 1;
+                    var bp = bp0;
+                    var win: u64 = 0;
+                    var avail: usize = 0;
+                    for (0..nvq) |band| {
+                        if (avail < @as(usize, nbits)) {
+                            const byte_pos = bp >> 3;
+                            const off: u6 = @intCast(bp & 7);
+                            win = std.mem.readInt(u64, data[byte_pos..][0..8], .big) << off;
+                            avail = 64 - @as(usize, off);
+                        }
+                        const abits: i32 = @intCast((win >> rsh) & mask);
+                        win <<= nbits;
+                        avail -= nbits;
+                        bp += nbits;
+                        if (abits > DCA_ABITS_MAX) {
+                            br.bit_pos = bp;
+                            return error.Invalid;
+                        }
+                        self.bit_allocation[ch][band] = @intCast(abits);
+                    }
+                    br.bit_pos = bp;
                 } else {
-                    abits = @intCast(try br.readBits(@intCast(sel - 1)));
+                    for (0..nvq) |band| {
+                        const abits: i32 = @intCast(try br.readBits(nbits));
+                        if (abits > DCA_ABITS_MAX) return error.Invalid;
+                        self.bit_allocation[ch][band] = @intCast(abits);
+                    }
                 }
-                if (abits > DCA_ABITS_MAX) return error.Invalid;
-                self.bit_allocation[ch][band] = @intCast(abits);
+            } else {
+                // Huffman 比特分配：连续子带共用一张码表与位流，用 64 位窗口批量查
+                // 前缀表（与 extractAudio 同法）；未命中/尾部/出错时回退逐带
+                // huff.decode，校验时机与 bit_pos 消耗与原实现一致。
+                const tbl = &huff.bitalloc_tables[sel];
+                const pfx = huff.prefix_bits;
+                const idx_shift: u6 = @intCast(@as(u7, 64) - @as(u7, pfx));
+                var bp = br.bit_pos;
+                const data = br.data;
+                var win: u64 = 0;
+                var avail: usize = 0;
+                var band: usize = 0;
+                while (band < nvq) : (band += 1) {
+                    if (avail < pfx) {
+                        const byte_pos = bp >> 3;
+                        if (byte_pos + 8 > data.len) break;
+                        const off: u6 = @intCast(bp & 7);
+                        win = std.mem.readInt(u64, data[byte_pos..][0..8], .big) << off;
+                        avail = 64 - @as(usize, off);
+                    }
+                    const fe = tbl.fast[@as(usize, @intCast(win >> idx_shift))];
+                    if (fe.len == 0) break;
+                    bp += fe.len;
+                    win <<= @intCast(fe.len);
+                    avail -= fe.len;
+                    const abits: i32 = fe.sym;
+                    if (abits > DCA_ABITS_MAX) {
+                        br.bit_pos = bp;
+                        return error.Invalid;
+                    }
+                    self.bit_allocation[ch][band] = @intCast(abits);
+                }
+                br.bit_pos = bp;
+                while (band < nvq) : (band += 1) {
+                    const abits: i32 = @as(i32, try huff.decode(tbl, br));
+                    if (abits > DCA_ABITS_MAX) return error.Invalid;
+                    self.bit_allocation[ch][band] = @intCast(abits);
+                }
             }
         }
 
         for (xch_base..self.nchannels) |ch| {
-            @memset(&self.transition_mode[sf][ch], 0);
+            const tm = &self.transition_mode[sf][ch];
+            @memset(tm, 0);
             if (self.nsubsubframes[sf] > 1) {
                 const sel = self.transition_mode_sel[ch];
-                for (0..self.subband_vq_start[ch]) |band| {
-                    if (self.bit_allocation[ch][band] != 0)
-                        self.transition_mode[sf][ch][band] = @intCast(try huff.decode(&huff.tmode_tables[sel], br));
+                const tbl = &huff.tmode_tables[sel];
+                const nvq = self.subband_vq_start[ch];
+                const balloc = &self.bit_allocation[ch];
+                // 同样的窗口批量查表：仅 bit_allocation 非零的子带消耗码字
+                const pfx = huff.prefix_bits;
+                const idx_shift: u6 = @intCast(@as(u7, 64) - @as(u7, pfx));
+                var bp = br.bit_pos;
+                const data = br.data;
+                var win: u64 = 0;
+                var avail: usize = 0;
+                var band: usize = 0;
+                while (band < nvq) : (band += 1) {
+                    if (balloc[band] == 0) continue;
+                    if (avail < pfx) {
+                        const byte_pos = bp >> 3;
+                        if (byte_pos + 8 > data.len) break;
+                        const off: u6 = @intCast(bp & 7);
+                        win = std.mem.readInt(u64, data[byte_pos..][0..8], .big) << off;
+                        avail = 64 - @as(usize, off);
+                    }
+                    const fe = tbl.fast[@as(usize, @intCast(win >> idx_shift))];
+                    if (fe.len == 0) break;
+                    bp += fe.len;
+                    win <<= @intCast(fe.len);
+                    avail -= fe.len;
+                    tm[band] = @intCast(fe.sym);
+                }
+                br.bit_pos = bp;
+                while (band < nvq) : (band += 1) {
+                    if (balloc[band] != 0)
+                        tm[band] = @intCast(try huff.decode(tbl, br));
                 }
             }
         }
@@ -564,7 +690,7 @@ pub const DcaDecoder = struct {
     }
 
     /// 返回 1 = Huffman（scale 需乘 adj），0 = 其它
-    fn extractAudio(self: *DcaDecoder, br: *BitReader, audio: *[8]i32, abits: i32, ch: usize) !u1 {
+    inline fn extractAudio(self: *DcaDecoder, br: *BitReader, audio: *[8]i32, abits: i32, ch: usize) !u1 {
         if (abits == 0) {
             @memset(audio, 0);
             return 0;
@@ -573,37 +699,140 @@ pub const DcaDecoder = struct {
             const n: usize = @intCast(abits - 1);
             const sel = self.quant_index_sel[ch][n];
             if (sel < dt.era_dca_quant_index_group_size[n]) {
-                for (audio) |*v| v.* = @as(i32, try huff.decode(&huff.quant_tables[n][sel], br));
+                // 码表指针提到循环外，8 个符号共用同一次查表。
+                // 批量快路径：一次 8 字节大端窗口供同组多个符号复用（前缀查表位宽 8，
+                // 与 huff.zig 的 prefix_bits 一致），省掉逐符号 showBits/readBits 的
+                // 重复边界判断与位位置回写。命中条件与 huff.decode 快路径等价
+                // （窗口从 bp 起至少还有 8 位、前缀表项长度非 0），否则退回
+                // huff.decode 走慢路径（长码 / 尾部不足 / 出错语义完全一致）。
+                const tbl = &huff.quant_tables[n][sel];
+                var bp = br.bit_pos;
+                const data = br.data;
+                var win: u64 = 0;
+                var avail: usize = 0;
+                var k: usize = 0;
+                while (k < 8) : (k += 1) {
+                    if (avail < 8) {
+                        const byte_pos = bp >> 3;
+                        if (byte_pos + 8 > data.len) break;
+                        const off: u6 = @intCast(bp & 7);
+                        win = std.mem.readInt(u64, data[byte_pos..][0..8], .big) << off;
+                        avail = 64 - @as(usize, off);
+                    }
+                    const fe = tbl.fast[@as(u8, @truncate(win >> 56))];
+                    if (fe.len == 0) break;
+                    bp += fe.len;
+                    win <<= @intCast(fe.len);
+                    avail -= fe.len;
+                    audio[k] = @as(i32, fe.sym);
+                }
+                if (k < 8) {
+                    br.bit_pos = bp;
+                    while (k < 8) : (k += 1) audio[k] = @as(i32, try huff.decode(tbl, br));
+                    bp = br.bit_pos;
+                }
+                br.bit_pos = bp;
                 return 1;
             }
             if (abits <= 7) return self.parseBlockCodes(br, audio, @intCast(abits));
         }
-        for (audio) |*v| v.* = try getSbits(br, @intCast(abits - 3));
+        // 定长带符号：符号位与偏置对 8 个样本相同，循环外算一次（与 getSbits 等价）
+        const nb: u6 = @intCast(abits - 3);
+        if (nb == 0) {
+            @memset(audio, 0);
+            return 0;
+        }
+        const sign_bit: u32 = @as(u32, 1) << @intCast(nb - 1);
+        const bias: i32 = @as(i32, 1) << @intCast(nb);
+        // 批量快路径：8 个样本共 8*nb 位，用 64 位大端窗口顺序取位（重载一次覆盖
+        // 当前位起的 57~64 位），省掉逐样本 readBits 的边界判断、data 指针重读与
+        // bit_pos 逐次回写。仅当剩余位数 ≥ 8*nb + 64 时启用：保证每次 8 字节加载
+        // 都在缓冲区内且 8 个样本必然可读；尾部或过短数据退回逐样本路径，
+        // bit_pos 推进量与 error.Corrupt 行为与原实现完全一致。
+        const bp0 = br.bit_pos;
+        const data = br.data;
+        const need_bits: usize = @as(usize, nb) * 8;
+        if (bp0 + need_bits + 64 <= data.len * 8) {
+            const rsh: u6 = @intCast(@as(u7, 64) - @as(u7, nb));
+            const mask: u64 = (@as(u64, 1) << nb) - 1;
+            var bp = bp0;
+            var win: u64 = 0;
+            var avail: usize = 0;
+            for (audio) |*v| {
+                if (avail < @as(usize, nb)) {
+                    const byte_pos = bp >> 3;
+                    const off: u6 = @intCast(bp & 7);
+                    win = std.mem.readInt(u64, data[byte_pos..][0..8], .big) << off;
+                    avail = 64 - @as(usize, off);
+                }
+                const raw: u32 = @truncate((win >> rsh) & mask);
+                win <<= nb;
+                avail -= nb;
+                bp += nb;
+                v.* = if ((raw & sign_bit) != 0) @as(i32, @bitCast(raw)) - bias else @intCast(raw);
+            }
+            br.bit_pos = bp;
+            return 0;
+        }
+        for (audio) |*v| {
+            const raw = try br.readBits(nb);
+            v.* = if ((raw & sign_bit) != 0) @as(i32, @bitCast(raw)) - bias else @intCast(raw);
+        }
         return 0;
+    }
+
+    /// 以 comptime 除数展开 4+4 位基数分解（除数 3/6/9/12/18/24/36 恒定，
+    /// 编译器把 8 次串行 u32 除法降为乘移；结果与运行期除法逐位一致）。
+    inline fn blockCodesConst(comptime levels: u32, c1: u32, c2: u32, audio: *[8]i32) u32 {
+        const offset: i32 = @intCast((levels - 1) / 2);
+        var code1: u32 = c1;
+        var code2: u32 = c2;
+        inline for (0..4) |n| {
+            const div = code1 / levels;
+            audio[n] = @as(i32, @intCast(code1 - div * levels)) - offset;
+            code1 = div;
+        }
+        inline for (0..4) |n| {
+            const div = code2 / levels;
+            audio[4 + n] = @as(i32, @intCast(code2 - div * levels)) - offset;
+            code2 = div;
+        }
+        return code1 | code2;
     }
 
     fn parseBlockCodes(self: *DcaDecoder, br: *BitReader, audio: *[8]i32, abits: i32) !u1 {
         _ = self;
         const nbits = block_code_nbits[@intCast(abits - 1)];
-        const c1: u64 = try br.readBits(nbits);
-        const c2: u64 = try br.readBits(nbits);
-        const levels: u64 = dt.era_dca_quant_levels[@intCast(abits)];
-        const offset: i64 = @intCast((levels - 1) / 2);
-        var code1: u64 = c1;
-        var code2: u64 = c2;
-        var n: usize = 0;
-        while (n < 4) : (n += 1) {
-            const div = code1 / levels;
-            audio[n] = @intCast(@as(i64, @intCast(code1 - div * levels)) - offset);
-            code1 = div;
+        // 码字 ≤ 19 位、levels ≤ 25：降到 u32 做除法链（32 位除法远比 64 位便宜）
+        const c1: u32 = try br.readBits(nbits);
+        const c2: u32 = try br.readBits(nbits);
+        // 常规 abits 1..7 走常数除数路径；其余（异常输入）保持原运行期除法语义
+        switch (abits) {
+            inline 1...7 => |ab| {
+                const levels: u32 = comptime dt.era_dca_quant_levels[ab];
+                if (blockCodesConst(levels, c1, c2, audio) != 0) return error.Invalid;
+                return 0;
+            },
+            else => {
+                const levels: u32 = dt.era_dca_quant_levels[@intCast(abits)];
+                const offset: i32 = @intCast((levels - 1) / 2);
+                var code1: u32 = c1;
+                var code2: u32 = c2;
+                var n: usize = 0;
+                while (n < 4) : (n += 1) {
+                    const div = code1 / levels;
+                    audio[n] = @as(i32, @intCast(code1 - div * levels)) - offset;
+                    code1 = div;
+                }
+                while (n < 8) : (n += 1) {
+                    const div = code2 / levels;
+                    audio[n] = @as(i32, @intCast(code2 - div * levels)) - offset;
+                    code2 = div;
+                }
+                if ((code1 | code2) != 0) return error.Invalid;
+                return 0;
+            },
         }
-        while (n < 8) : (n += 1) {
-            const div = code2 / levels;
-            audio[n] = @intCast(@as(i64, @intCast(code2 - div * levels)) - offset);
-            code2 = div;
-        }
-        if ((code1 | code2) != 0) return error.Invalid;
-        return 0;
     }
 
     fn inverseAdpcm(self: *DcaDecoder, ch: usize, sb_start: usize, sb_end: usize, ofs: usize, len: usize) void {
@@ -612,16 +841,23 @@ pub const DcaDecoder = struct {
                 const pred_id = self.prediction_vq_index[ch][band];
                 const row = self.band[ch][band];
                 const coeff = dt.era_dca_adpcm_vb[@as(usize, pred_id) * 4 ..][0..4];
+                // 系数一次取到寄存器；行内下标展开 4 阶（row 长 = npcmblocks+4，ofs+len ≤ npcmblocks，
+                // 故 idx-4..idx 恒在行内），多元素指针省去每次的切片边界检查。
+                const c0: i64 = coeff[0];
+                const c1: i64 = coeff[1];
+                const c2: i64 = coeff[2];
+                const c3: i64 = coeff[3];
+                const rp: [*]i32 = row.ptr;
+                const base = ADPCM_COEFFS + ofs;
                 var j: usize = 0;
                 while (j < len) : (j += 1) {
-                    var pred: i64 = 0;
-                    var c: usize = 0;
-                    while (c < ADPCM_COEFFS) : (c += 1) {
-                        // 全行缓冲（row[0..4) 为历史），数据起点 row[4+ofs+j]
-                        pred += @as(i64, row[ADPCM_COEFFS + ofs + j - 1 - c]) * @as(i64, coeff[c]);
-                    }
+                    const idx = base + j;
+                    const pred: i64 = @as(i64, rp[idx - 1]) * c0 +
+                        @as(i64, rp[idx - 2]) * c1 +
+                        @as(i64, rp[idx - 3]) * c2 +
+                        @as(i64, rp[idx - 4]) * c3;
                     const x = dsp.clip23(dsp.norm13(pred));
-                    row[ADPCM_COEFFS + ofs + j] = dsp.clip23(row[ADPCM_COEFFS + ofs + j] +% x);
+                    rp[idx] = dsp.clip23(rp[idx] +% x);
                 }
             }
         }
@@ -637,9 +873,22 @@ pub const DcaDecoder = struct {
             shift = @intCast(@as(u32, 63 - @clz(top)) + 1);
             step_scale >>= @intCast(shift);
         }
-        for (audio, 0..) |av, k| {
-            band_data[ofs + k] = dsp.clip23(dsp.norm__(@as(i64, av) * step_scale, 22 - shift));
+        // norm__ 的分支（22-shift 是否 > 0）对 8 个样本相同，提到循环外；
+        // 目标指针 = band_data.ptr + ofs（ofs+8 ≤ npcmblocks，行内）。
+        const dst: [*]i32 = band_data.ptr + ofs;
+        const bits: i32 = 22 - shift;
+        var tmp: [8]i32 = undefined;
+        // norm__ 的两个分支（bits>0 时四舍五入右移、否则原样返回）合并成一条
+        // 无分支路径：bits<=0 时取 rbits=0、round=0，算术右移 0 位即原样返回，
+        // 与 norm__ 逐位一致。
+        const rbits: u6 = @intCast(@max(bits, 0));
+        const round: i64 = if (bits > 0) @as(i64, 1) << @intCast(bits - 1) else 0;
+        inline for (0..8) |k| {
+            tmp[k] = @intCast((@as(i64, audio[k]) * step_scale + round) >> rbits);
         }
+        // clip23 幂等：8 个样本共用一趟批量 clamp（原先是逐样本 2 次
+        // cmp + 2 次 cmov 的标量序列），写出顺序与取值不变。
+        for (0..8) |k| dst[k] = dsp.clip23(tmp[k]);
     }
 
     /// ff_dca_core_dequantize（residual=1）：XBR 残差加到既有子带样本上
@@ -710,32 +959,41 @@ pub const DcaDecoder = struct {
             lfe_pos.* = ofs;
         }
 
-        // 常规子带音频
+        // 常规子带音频：步长表与逐声道切片在循环外取一次（bit_rate 帧内不变）
+        const step_tbl: *const [32]u32 = if (self.bit_rate == 3)
+            &dt.era_dca_lossless_quant
+        else
+            &dt.era_dca_lossy_quant;
         var ssf: usize = 0;
         var ofs = sub_pos.*;
         while (ssf < self.nsubsubframes[sf]) : (ssf += 1) {
             for (xch_base..self.nchannels) |ch| {
-                for (0..self.subband_vq_start[ch]) |band| {
-                    const abits = self.bit_allocation[ch][band];
+                const nvq = self.subband_vq_start[ch];
+                const balloc = &self.bit_allocation[ch];
+                const tmode = &self.transition_mode[sf][ch];
+                const sfac = &self.scale_factors[ch];
+                const adj_row = &self.scale_factor_adj[ch];
+                const rows = &self.band[ch];
+                const npcm = self.npcmblocks;
+                for (0..nvq) |band| {
+                    const abits = balloc[band];
                     var audio: [8]i32 = undefined;
                     const is_huff = try self.extractAudio(br, &audio, abits, ch);
-                    const step_size: u32 = if (self.bit_rate == 3)
-                        dt.era_dca_lossless_quant[@intCast(abits)]
-                    else
-                        dt.era_dca_lossy_quant[@intCast(abits)];
+                    const step_size: u32 = step_tbl[@intCast(abits)];
 
-                    const trans_ssf = self.transition_mode[sf][ch][band];
+                    const trans_ssf = tmode[band];
                     var scale: i32 = undefined;
                     if (trans_ssf == 0 or ssf < trans_ssf) {
-                        scale = self.scale_factors[ch][band][0];
+                        scale = sfac[band][0];
                     } else {
-                        scale = self.scale_factors[ch][band][1];
+                        scale = sfac[band][1];
                     }
                     if (is_huff != 0) {
-                        const adj = self.scale_factor_adj[ch][@intCast(abits - 1)];
+                        const adj = adj_row[@intCast(abits - 1)];
                         scale = dsp.clip23(@intCast((@as(i64, adj) * scale) >> 22));
                     }
-                    self.dequantize(self.bandData(ch, band), ofs, &audio, step_size, scale);
+                    const row = rows[band];
+                    self.dequantize(row[ADPCM_COEFFS .. ADPCM_COEFFS + npcm], ofs, &audio, step_size, scale);
                 }
             }
             // DSYNC
@@ -749,6 +1007,7 @@ pub const DcaDecoder = struct {
         }
 
         // 联合子带
+        const jpos = sub_pos.*;
         for (xch_base..self.nchannels) |ch| {
             const src_ch_i: i32 = @as(i32, self.joint_intensity_index[ch]) - 1;
             if (src_ch_i >= 0) {
@@ -757,8 +1016,10 @@ pub const DcaDecoder = struct {
                     const scale = self.joint_scale_factors[ch][band];
                     const dst = self.bandData(ch, band);
                     const src_data = self.bandData(src_ch, band);
+                    const dptr: [*]i32 = dst.ptr + jpos;
+                    const sptr: [*]const i32 = src_data.ptr + jpos;
                     for (0..nsamples) |jj| {
-                        dst[sub_pos.* + jj] = dsp.clip23(dsp.mul17(src_data[sub_pos.* + jj], scale));
+                        dptr[jj] = dsp.clip23(dsp.mul17(sptr[jj], scale));
                     }
                 }
             }
@@ -776,18 +1037,17 @@ pub const DcaDecoder = struct {
             try self.parseSubframeAudio(br, sf, header, xch_base, &sub_pos, &lfe_pos);
         }
 
-        // 更新 ADPCM 历史 / 清空非活动子带
+        // 更新 ADPCM 历史 / 清空非活动子带（按行切片迭代，历史 4 个样本整体拷贝）
         for (xch_base..self.nchannels) |ch| {
             var nsubbands: usize = self.nsubbands[ch];
             if (self.joint_intensity_index[ch] != 0)
                 nsubbands = @max(nsubbands, self.nsubbands[self.joint_intensity_index[ch] - 1]);
-            for (0..nsubbands) |band| {
-                const row = self.band[ch][band];
+            for (self.band[ch][0..nsubbands]) |row| {
                 // R[npcmblocks..npcmblocks+4) -> R[0..4)
-                for (0..ADPCM_COEFFS) |c| row[c] = row[self.npcmblocks + c];
+                row[0..ADPCM_COEFFS].* = row[self.npcmblocks..][0..ADPCM_COEFFS].*;
             }
-            for (nsubbands..DCA_SUBBANDS) |band| {
-                @memset(self.band[ch][band][0..self.row_len], 0);
+            for (self.band[ch][nsubbands..DCA_SUBBANDS]) |row| {
+                @memset(row, 0);
             }
         }
     }
@@ -1494,7 +1754,6 @@ pub const DcaDecoder = struct {
 
         var plane: [32]?[]i32 = @splat(null);
         var scratch = self.outbuf[0 .. 8 * nsamples];
-        @memset(scratch, 0);
         var pi: usize = 0;
         for (0..32) |spkr| {
             if (self.ch_mask & (@as(u32, 1) << @intCast(spkr)) != 0) {
@@ -1503,6 +1762,9 @@ pub const DcaDecoder = struct {
             }
         }
         if (pi > 8) return error.Unsupported;
+        // 只有前 pi 个平面被映射到扬声器并被后续合成/混音/输出访问；未映射的尾部
+        // 平面既不返回也无人读取，只需清零已映射部分（常规 2ch 帧省 3/4 清零带宽）。
+        @memset(scratch[0 .. pi * nsamples], 0);
 
         // 主声道
         if (x96_synth) {
@@ -1543,8 +1805,17 @@ pub const DcaDecoder = struct {
             return error.Unsupported; // LFF=128 定点路径 FFmpeg 也不支持
         }
 
+        // 四处会做**环绕**写入（即可能突破 clip23 范围）的混音前的判定：
+        // 提到前面做一次，既供下面四个 if 使用，也用于给下游标注 clip_safe。
+        const core_only = self.ext_audio_mask & (css_xxch | css_xch | exss_xxch) == 0;
+        const xch_undo = self.es_format and self.ext_audio_mask & css_xch != 0 and self.audio_mode >= 8;
+        const xxch_undo = self.ext_audio_mask & (css_xxch | exss_xxch) != 0 and self.xxch_dmix_embedded;
+        const bfly_front = core_only and
+            ((self.sumdiff_front and self.audio_mode > 0) or self.audio_mode == 3);
+        const bfly_surr = core_only and self.sumdiff_surround and self.audio_mode >= 8;
+
         // 撤销嵌入的 XCH 降混（DTS-ES：Ls/Rs 含 -0.707·Cs）
-        if (self.es_format and self.ext_audio_mask & css_xch != 0 and self.audio_mode >= 8) {
+        if (xch_undo) {
             const pls = plane[3].?;
             const prs = plane[4].?;
             const pcs = plane[6].?;
@@ -1556,7 +1827,7 @@ pub const DcaDecoder = struct {
         }
 
         // 撤销嵌入的 XXCH 降混
-        if (self.ext_audio_mask & (css_xxch | exss_xxch) != 0 and self.xxch_dmix_embedded) {
+        if (xxch_undo) {
             const scale_inv = self.xxch_dmix_scale_inv;
             const ncore = t.channels_by_amode[self.audio_mode];
             // 撤销 core 降混预缩放
@@ -1585,11 +1856,11 @@ pub const DcaDecoder = struct {
         }
 
         // 前/环绕 sum/diff 撤销（core-only，无 XCH/XXCH）
-        if (self.ext_audio_mask & (css_xxch | css_xch | exss_xxch) == 0) {
-            if ((self.sumdiff_front and self.audio_mode > 0) or self.audio_mode == 3) {
+        if (core_only) {
+            if (bfly_front) {
                 butterflies(plane[1].?, plane[2].?);
             }
-            if (self.sumdiff_surround and self.audio_mode >= 8) {
+            if (bfly_surr) {
                 butterflies(plane[3].?, plane[4].?);
             }
         }
@@ -1599,6 +1870,7 @@ pub const DcaDecoder = struct {
         const nch_out = remapOrder(self.ch_mask, &order);
         out.nsamples = nsamples;
         out.nch = nch_out;
+        out.clip_safe = !xch_undo and !xxch_undo and !bfly_front and !bfly_surr;
         out.sample_rate = if (x96_synth) self.sample_rate << 1 else self.sample_rate;
         var ci: usize = 0;
         while (ci < nch_out) : (ci += 1) {
@@ -1610,6 +1882,22 @@ pub const DcaDecoder = struct {
             out.planes[ci] = &.{};
         }
         for (plane, 0..) |pl, spkr| self.speaker_planes[spkr] = pl;
+
+        // 不变式守卫（ReleaseFast 下 comptime 消除，零运行成本）：
+        // 下游 lib.zig 的 clip_safe 快路径省略了 s16 转换的 clamp，其正确性
+        // 完全依赖「clip_safe 为真 ⇒ 全部输出平面落在 clip23 范围」这一不变式。
+        // 将来若在本函数新增**环绕**写入（可能突破 i32 有界范围）却未同步
+        // 更新 out.clip_safe，这里会在测试档立即失败，而不是在 ReleaseFast
+        // 下静默截断（`@intCast(s >> 8)` 越界是未定义行为）。
+        if (comptime builtin.mode != .fast) {
+            if (out.clip_safe) {
+                for (out.planes[0..out.nch]) |pl| {
+                    for (pl[0..out.nsamples]) |v| {
+                        std.debug.assert(v >= -(1 << 23) and v <= (1 << 23) - 1);
+                    }
+                }
+            }
+        }
     }
 
     /// map_prm_ch_to_spkr：声道序号 → 扬声器位（处理 XCH/XXCH 时的重映射）
@@ -1645,9 +1933,13 @@ pub const DcaDecoder = struct {
 
     fn subQmf32(self: *DcaDecoder, pcm: []i32, ch: usize, window: *const [512]i32) !void {
         const npcm = self.npcmblocks;
+        const rows = &self.band[ch];
+        // 各子带行的数据起点固定：循环外取 32 个基指针，内层第 j 个样本即 bp[i][j]
+        var bp: [32][*]const i32 = undefined;
+        inline for (0..32) |i| bp[i] = rows[i].ptr + ADPCM_COEFFS;
         for (0..npcm) |j| {
             var in: [32]i32 = undefined;
-            for (0..32) |i| in[i] = self.band[ch][i][ADPCM_COEFFS + j];
+            inline for (0..32) |i| in[i] = bp[i][j];
             var blk: [32]i32 = undefined;
             dsp.synthFilterFixed(&self.hist1[ch], &self.offset[ch], &self.hist2[ch], window, &blk, &in);
             @memcpy(pcm[j * 32 ..][0..32], &blk);
@@ -1659,16 +1951,22 @@ pub const DcaDecoder = struct {
     fn subQmf64(self: *DcaDecoder, pcm: []i32, ch: usize, window: *const [1024]i32) void {
         const npcm = self.npcmblocks;
         const use_hi = self.x96_active and ch < self.x96_nchannels;
+        const rows = &self.band[ch];
+        var bp: [32][*]const i32 = undefined;
+        inline for (0..32) |i| bp[i] = rows[i].ptr + ADPCM_COEFFS;
+        var xbp: [64][*]const i32 = undefined;
+        if (use_hi) {
+            const xrows = &self.x96_band[ch];
+            inline for (0..64) |i| xbp[i] = xrows[i].ptr + ADPCM_COEFFS;
+        }
         for (0..npcm) |j| {
             var input: [64]i32 = undefined;
-            for (0..32) |i| {
-                const lo: i32 = self.band[ch][i][ADPCM_COEFFS + j];
-                input[i] = if (use_hi) lo + self.x96_band[ch][i][ADPCM_COEFFS + j] else lo;
-            }
             if (use_hi) {
-                for (32..64) |i| input[i] = self.x96_band[ch][i][ADPCM_COEFFS + j];
+                inline for (0..32) |i| input[i] = bp[i][j] + xbp[i][j];
+                inline for (32..64) |i| input[i] = xbp[i][j];
             } else {
-                for (32..64) |i| input[i] = 0;
+                inline for (0..32) |i| input[i] = bp[i][j];
+                inline for (32..64) |i| input[i] = 0;
             }
             var blk: [64]i32 = undefined;
             dsp.synthFilterFixed64(&self.hist1[ch], &self.offset_x96[ch], &self.hist2_x96[ch], window, &blk, &input);
@@ -1854,4 +2152,115 @@ test "dts core: 5.1 24bit 内容多帧（含 LFE）== 验收基准 逐样本一�
     try std.testing.expectEqual(@as(usize, 6), frame_no);
     try std.testing.expectEqual(@as(usize, 49152), pos);
     try std.testing.expectEqualSlices(u8, core51_content_gt, &cmp_buf);
+}
+
+/// 测试辅助：MSB-first 把 value 的低 n 位写入 bytes 的 pos 起始位。
+fn testPackBits(bytes: []u8, pos: *usize, value: u32, n: u5) void {
+    var k: u5 = n;
+    while (k > 0) {
+        k -= 1;
+        const bit = (value >> k) & 1;
+        if (bit != 0) bytes[pos.* >> 3] |= @as(u8, 1) << @intCast(7 - (pos.* & 7));
+        pos.* += 1;
+    }
+}
+
+test "dts core: parseBlockCodes 常数除数展开与运行期除法逐位一致" {
+    var dec = DcaDecoder.init(std.testing.allocator);
+    defer dec.deinit();
+    var prng = std.Random.DefaultPrng.init(0x0b10);
+    const rnd = prng.random();
+    for (1..8) |ab| {
+        const levels: u32 = dt.era_dca_quant_levels[ab];
+        const nbits: u5 = block_code_nbits[ab - 1];
+        const offset: i32 = @intCast((levels - 1) / 2);
+        const mask: u32 = (@as(u32, 1) << nbits) - 1;
+        for (0..64) |_| {
+            const c1 = rnd.int(u32) & mask;
+            const c2 = rnd.int(u32) & mask;
+            var buf: [8]u8 = @splat(0);
+            var pos: usize = 0;
+            testPackBits(&buf, &pos, c1, nbits);
+            testPackBits(&buf, &pos, c2, nbits);
+
+            // 参考：运行期除数除法链（与优化前实现相同）
+            var refa: [8]i32 = undefined;
+            var r1: u32 = c1;
+            var r2: u32 = c2;
+            var j: usize = 0;
+            while (j < 4) : (j += 1) {
+                const div = r1 / levels;
+                refa[j] = @as(i32, @intCast(r1 - div * levels)) - offset;
+                r1 = div;
+            }
+            while (j < 8) : (j += 1) {
+                const div = r2 / levels;
+                refa[j] = @as(i32, @intCast(r2 - div * levels)) - offset;
+                r2 = div;
+            }
+            const ref_bad = (r1 | r2) != 0;
+
+            var br = BitReader.init(&buf);
+            var got: [8]i32 = undefined;
+            const res = dec.parseBlockCodes(&br, &got, @intCast(ab));
+            if (ref_bad) {
+                try std.testing.expectError(error.Invalid, res);
+            } else {
+                try std.testing.expectEqual(@as(u1, 0), try res);
+                try std.testing.expectEqualSlices(i32, &refa, &got);
+            }
+            try std.testing.expectEqual(@as(usize, 2 * @as(usize, nbits)), br.bit_pos);
+        }
+    }
+}
+
+test "dts core: extractAudio Huffman 批量快路径与逐符号 huff.decode 一致" {
+    var dec = DcaDecoder.init(std.testing.allocator);
+    defer dec.deinit();
+    var prng = std.Random.DefaultPrng.init(0x5eed);
+    const rnd = prng.random();
+    var buf: [24]u8 = undefined;
+    for (0..10) |n| {
+        for (0..dt.era_dca_quant_index_group_size[n]) |sel| {
+            dec.quant_index_sel[0][n] = @intCast(sel);
+            const tbl = &huff.quant_tables[n][sel];
+            if (tbl.size == 0) continue;
+            for (0..256) |round_i| {
+                @memset(&buf, 0);
+                var pos: usize = 0;
+                if (round_i & 1 == 0) {
+                    rnd.bytes(&buf); // 随机字节：覆盖未命中/慢路径/尾部
+                } else {
+                    var k: usize = 0;
+                    while (pos + 20 < buf.len * 8 and k < 8) : (k += 1) {
+                        const e = tbl.entries[rnd.intRangeLessThan(usize, 0, tbl.size)];
+                        testPackBits(&buf, &pos, e.code >> @intCast(32 - @as(u32, e.bits)), @intCast(e.bits));
+                    }
+                }
+                const start = rnd.intRangeLessThan(usize, 0, 8);
+                const cut = 1 + rnd.intRangeLessThan(usize, 0, buf.len);
+                var br = BitReader.init(buf[0..cut]);
+                br.bit_pos = start;
+                var br_ref = BitReader.init(buf[0..cut]);
+                br_ref.bit_pos = start;
+                var ref_audio: [8]i32 = undefined;
+                var ref_ok = true;
+                for (&ref_audio) |*v| {
+                    v.* = huff.decode(tbl, &br_ref) catch {
+                        ref_ok = false;
+                        break;
+                    };
+                }
+                var got: [8]i32 = undefined;
+                const res = dec.extractAudio(&br, &got, @intCast(n + 1), 0);
+                if (ref_ok) {
+                    try std.testing.expectEqual(@as(u1, 1), try res);
+                    try std.testing.expectEqualSlices(i32, &ref_audio, &got);
+                    try std.testing.expectEqual(br_ref.bit_pos, br.bit_pos);
+                } else {
+                    try std.testing.expectError(error.Corrupt, res);
+                }
+            }
+        }
+    }
 }

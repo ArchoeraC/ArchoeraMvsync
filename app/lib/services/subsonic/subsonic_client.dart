@@ -23,7 +23,6 @@ import '../netease/track.dart';
 import '../streaming/streaming_errors.dart';
 import '../streaming/streaming_quality.dart';
 import '../streaming/streaming_types.dart';
-import 'subsonic_local.dart';
 import 'subsonic_models.dart';
 
 const String subsonicApiVersion = '1.16.1';
@@ -43,7 +42,7 @@ class SubsonicClient {
   static final HttpClient _client = HttpClient()
     ..connectionTimeout = const Duration(seconds: 15);
 
-  /// 基础地址：本机内置服务端（isArchoeraServer）连接时自动协商端口。
+  /// 基础地址（scheme://host[:port]）。
   String get _base => resolvedServerBaseUrl(config);
 
   /// 12 字符 hex salt。
@@ -91,9 +90,6 @@ class SubsonicClient {
       'v': subsonicApiVersion,
       'c': subsonicClientName,
       'f': 'json',
-      // ArchoeraMvsync 客户端扩展：服务端据此在「无内嵌歌词」时附带
-      // archoeraFetchOnline 标记（标准客户端不带，行为不变）。
-      'archoeraExt': '1',
     };
   }
 
@@ -348,9 +344,6 @@ class SubsonicClient {
   }
 
   /// 取歌词；优先 getLyricsBySongId 转 LRC，失败回退旧 getLyrics。
-  ///
-  /// 若服务端为 ArchoeraMvsync 且曲库无内嵌歌词，返回 [StreamingLyrics.fetchOnline]
-  /// （扩展标记），由客户端自行在线补全。
   Future<StreamingLyrics> getLyrics(
     String originalId, {
     String? artist,
@@ -358,7 +351,6 @@ class SubsonicClient {
   }) async {
     try {
       final wrap = await _callApi('getLyricsBySongId', {'id': originalId});
-      final fetchOnline = wrap['archoeraFetchOnline'] == true;
       final lyricsList = wrap['lyricsList'];
       if (lyricsList is Map) {
         final structured = lyricsList['structuredLyrics'];
@@ -383,7 +375,6 @@ class SubsonicClient {
           }
         }
       }
-      if (fetchOnline) return const StreamingLyrics(fetchOnline: true);
     } catch (_) {
       // 旧 Subsonic 没有 getLyricsBySongId，下面回退
     }
@@ -398,9 +389,6 @@ class SubsonicClient {
         if (lyrics is Map) {
           final text = lyrics['value']?.toString() ?? '';
           if (text.trim().isNotEmpty) return StreamingLyrics(lrc: text);
-        }
-        if (wrap['archoeraFetchOnline'] == true) {
-          return const StreamingLyrics(fetchOnline: true);
         }
       } catch (_) {
         // 没有就没有

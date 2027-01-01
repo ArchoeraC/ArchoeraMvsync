@@ -3042,7 +3042,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get settingsSecurityNote =>
-      '기기의 모든 계정 자격 증명과 로그인 세션(스트리밍 서버 비밀번호, NT/KG 로그인 상태, 로컬 Subsonic 계정)을 되돌릴 수 없게 삭제하고 플랫폼 토큰을 무효화합니다. 라이브러리·기록·다운로드 파일에는 영향을 주지 않습니다.';
+      '기기의 모든 계정 자격 증명과 로그인 세션(스트리밍 서버 비밀번호, NT/KG 로그인 상태)을 되돌릴 수 없게 삭제하고 플랫폼 토큰을 무효화합니다. 라이브러리·기록·다운로드 파일에는 영향을 주지 않습니다.';
 
   @override
   String get settingsSecurityStreaming => '스트리밍 서버 자격 증명';
@@ -3060,12 +3060,6 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get settingsSecuritySessionDesc => 'NT / KG 로그인 상태';
-
-  @override
-  String get settingsSecurityUserDb => '로컬 사용자 데이터베이스';
-
-  @override
-  String get settingsSecurityUserDbDesc => 'Subsonic 계정 및 즐겨찾기 데이터';
 
   @override
   String get settingsSecurityIntegrityHashOnly =>
@@ -3495,12 +3489,6 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get settingsAudioEngineDesc => '내장 C 엔진（miniaudio）· 네이티브 트랜스코딩/스캔 FFI';
-
-  @override
-  String get settingsSubsonicServer => 'Subsonic 서버';
-
-  @override
-  String get settingsSubsonicDesc => 'Go FFI（내장）· 자체 호스팅 음악 라이브러리';
 
   @override
   String get settingsAboutDesc =>
@@ -4062,9 +4050,6 @@ class AppLocalizationsKo extends AppLocalizations {
   String get settingsSearchStorageSubtitle => '미디어 라이브러리 · 사용자 DB 경로';
 
   @override
-  String get settingsSearchAboutSubtitle => '오디오 엔진 · Subsonic 서버';
-
-  @override
   String get repeatModeList => '목록 반복';
 
   @override
@@ -4231,7 +4216,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get streamingHintDetail =>
-      '스트리밍 서버를 추가하여 서버의 음악을 탐색하고 재생합니다 (Subsonic 계열 / Jellyfin / Emby, 내장 로컬 Subsonic 서버 포함).';
+      '스트리밍 서버를 추가하여 서버의 음악을 탐색하고 재생합니다 (Subsonic 계열 / Jellyfin / Emby / Songloft).';
 
   @override
   String get streamingServerAdd => '서버 추가';
@@ -4327,12 +4312,6 @@ class AppLocalizationsKo extends AppLocalizations {
   String streamingServerPortNote({required Object port, required Object type}) {
     return '기본 포트: $port ($type). 비우면 프로토콜 기본 포트를 사용합니다.';
   }
-
-  @override
-  String get streamingServerLocalTitle => '내장 로컬 서버';
-
-  @override
-  String get streamingServerLocalDesc => '내장 Subsonic 서버 사용 (로컬 라이브러리)';
 
   @override
   String get streamingServerUsername => '사용자 이름';
@@ -7098,10 +7077,6 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
-  String get streamingErrLocalServerMissing =>
-      '로컬 ArchoeraMvsync 서버가 감지되지 않았습니다. 먼저 내장 로컬 서버를 시작하거나 \"ArchoeraMvsync 서버에 연결\" 스위치를 끄고 호스트와 포트를 직접 입력하세요';
-
-  @override
   String streamingErrNoTokenAuth({required String type}) {
     return '$type은(는) accessToken 인증이 필요하지 않습니다';
   }
@@ -7661,7 +7636,4 @@ class AppLocalizationsKo extends AppLocalizations {
   String libraryErrScanFailed({required int code}) {
     return '스캔 실패(exit=$code)';
   }
-
-  @override
-  String get streamingLocalServerDefaultName => '로컬 ArchoeraMvsync';
 }

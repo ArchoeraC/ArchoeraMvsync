@@ -175,7 +175,7 @@ def main():
     if not present:
         print(f"[guard] SKIP：语料不可用（{corpus} 下无 {args.files}）。")
         print("        这是语料/环境问题，非回退；不判失败。")
-        print("        生成语料见 docs/decode-optimization.md §6 / scorecard.py。")
+        print("        生成语料见 docs/archive/decode-optimization.md §6 / scorecard.py。")
         return 0
     if len(present) < len(files):
         missing = [f.name for f in files if not f.is_file()]

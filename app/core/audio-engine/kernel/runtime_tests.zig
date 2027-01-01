@@ -16,6 +16,10 @@ const node_pool_cap = @import("runtime_support.zig").node_pool_cap;
 
 const testing = std.testing;
 
+fn unexpectedFailure(_: *anyopaque, _: tables.Cause) void {
+    @panic("unexpected rejection after admission");
+}
+
 const TestCtx = struct {
     counter: std.atomic.Value(u32) = std.atomic.Value(u32).init(0),
 
@@ -70,7 +74,7 @@ test "runtime: 停机后 submit 被拒绝（不悬挂入队）" {
 
 test "runtime: 大 batch（5000）× 懒就绪排空 + 停机（队列深度压力）" {
     var ctx = TestCtx{};
-    const rt = try Runtime.init(std.heap.c_allocator, .{ .min_workers = 0 });
+    const rt = try Runtime.init(std.heap.c_allocator, .{ .min_workers = 0, .cap_jobs = 5000 });
     defer {
         rt.shutdown();
         rt.deinit();
@@ -78,7 +82,7 @@ test "runtime: 大 batch（5000）× 懒就绪排空 + 停机（队列深度压�
     const n = 5000;
     var submitted: usize = 0;
     for (0..n) |_| {
-        if (rt.submit(.{ .run = TestCtx.bump, .ctx = &ctx })) submitted += 1;
+        if (rt.submit(.{ .run = TestCtx.bump, .ctx = &ctx, .fail = unexpectedFailure })) submitted += 1;
     }
     try testing.expectEqual(n, submitted);
     rt.waitIdle();
@@ -95,7 +99,7 @@ test "runtime: 懒就绪 min_workers=0 → 首任务由 Master spawn，排空后
     const n = 200;
     var submitted: usize = 0;
     for (0..n) |_| {
-        if (rt.submit(.{ .run = TestCtx.bump, .ctx = &ctx })) submitted += 1;
+        if (rt.submit(.{ .run = TestCtx.bump, .ctx = &ctx, .fail = unexpectedFailure })) submitted += 1;
     }
     try testing.expectEqual(n, submitted);
 
@@ -249,7 +253,7 @@ test "runtime: §5.2 层2 停滞——长转 worker 被 detach，池继续可用
         rt: *Runtime,
         done: std.atomic.Value(bool) = std.atomic.Value(bool).init(false),
         fn run(self: *@This()) void {
-            self.rt.waitIdle();
+            self.rt.waitLogicalIdle();
             self.done.store(true, .release);
         }
     };
@@ -259,15 +263,16 @@ test "runtime: §5.2 层2 停滞——长转 worker 被 detach，池继续可用
     // 确定性停滞：把承载长转任务的槽开工时刻置为「很久以前」，**直调**扫描（不等真实
     // tick / sleep）。断言对象是该槽（probe_slot）而非固定 id0。
     rt.mutex.lockUncancelable(rt.io);
-    rt.started_ns[probe_slot].store(1, .monotonic);
+    rt.reg.entries[probe_slot].started_at.store(1, .monotonic);
     rt.mutex.unlock(rt.io);
     rt.scanStalled();
     try testing.expectEqual(@as(usize, 1), rt.stall_count.load(.acquire));
     try testing.expect(rt.slotStalled(probe_slot));
-    try testing.expect(!rt.exited[probe_slot].load(.acquire)); // 长转任务仍在跑，尚未自退
+    try testing.expect(!rt.reg.entries[probe_slot].exited.load(.acquire)); // 长转任务仍在跑，尚未自退
 
-    // 排空（probe 已被放弃、正常任务完成）→ 本线程 waitIdle 返回；join 等待者（确定性，无轮询）
-    rt.waitIdle();
+    // 排空（probe 已被放弃、正常任务完成）→ 本线程 waitLogicalIdle 返回（逻辑终态已定）；
+    // 物理线程仍在跑，须等 probe 自行退出后 waitIdle 才返回（§7.3）。
+    rt.waitLogicalIdle();
     try testing.expectEqual(@as(u32, @intCast(submitted)), normal.counter.load(.acquire));
     wth.join();
     try testing.expect(waiter.done.load(.acquire));
@@ -275,6 +280,7 @@ test "runtime: §5.2 层2 停滞——长转 worker 被 detach，池继续可用
     // 停掉长转任务 → 其自行退场（停滞分支：销毁自取节点、置 exited，不写任何簿记）；
     // 池仍可接受并完成新任务（shutdown 的停滞有界等待保证 deinit 前其已真正退出）
     probe.stop.store(true, .release);
+    rt.waitIdle(); // 放行旧线程后保守排空（物理线程已退出）返回
     var after = TestCtx{};
     try testing.expect(rt.submit(.{ .run = TestCtx.bump, .ctx = &after }));
     rt.waitIdle();
@@ -393,18 +399,18 @@ test "runtime: F3 in-use 记账——停滞 detach 后 busyCount 只算服役 wo
     // 确定性 detach：把承载长转任务的槽开工时刻置为「很久以前」，直接触发停滞扫描
     //（不等真实时钟 / Master tick；扫描只认 now-started 关系）。
     rt.mutex.lockUncancelable(rt.io);
-    rt.started_ns[probe_slot].store(1, .monotonic);
+    rt.reg.entries[probe_slot].started_at.store(1, .monotonic);
     rt.mutex.unlock(rt.io);
     rt.scanStalled();
     try testing.expectEqual(@as(usize, 1), rt.stall_count.load(.acquire));
     try testing.expect(rt.slotStalled(probe_slot));
-    try testing.expect(!rt.exited[probe_slot].load(.acquire)); // 长转任务仍在跑，尚未自退
+    try testing.expect(!rt.reg.entries[probe_slot].exited.load(.acquire)); // 长转任务仍在跑，尚未自退
 
     // busyCount 记账：把「已停滞的 probe_slot」与其余 3 个服役槽都标 busy；stalled 槽必须被
     // 排除 → 恰 3（若误计停滞槽则为 4）。窗口内临时 inflight=1 使 Master 的空闲回收裁决退避。
     rt.mutex.lockUncancelable(rt.io);
     rt.inflight = 1;
-    for (rt.reg.entries[0..rt.workers.items.len], 0..) |*e, id| {
+    for (rt.reg.entries[0..rt.slot_count], 0..) |*e, id| {
         if (id == probe_slot) {
             e.state = .busy; // 已停滞：stalled=true → 不得计入
         } else {
@@ -416,7 +422,7 @@ test "runtime: F3 in-use 记账——停滞 detach 后 busyCount 只算服役 wo
 
     // 还原簿记（真实 worker 仍空闲等待；shutdown 会置 worker_shutdown 收尾）
     rt.mutex.lockUncancelable(rt.io);
-    for (rt.reg.entries[0..rt.workers.items.len]) |*e| e.beginIdle(0);
+    for (rt.reg.entries[0..rt.slot_count]) |*e| e.beginIdle(0);
     rt.inflight = 0;
     rt.mutex.unlock(rt.io);
 }
@@ -458,7 +464,7 @@ test "runtime: F3 槽位容量恢复——停滞自返后槽复用，二次突�
     try testing.expect(grew);
 
     rt.mutex.lockUncancelable(rt.io);
-    rt.started_ns[probe_slot].store(1, .monotonic);
+    rt.reg.entries[probe_slot].started_at.store(1, .monotonic);
     rt.mutex.unlock(rt.io);
     rt.scanStalled();
     try testing.expectEqual(@as(usize, 1), rt.stall_count.load(.acquire));
@@ -476,19 +482,18 @@ test "runtime: F3 槽位容量恢复——停滞自返后槽复用，二次突�
     // 放停靠标志 → wedged 线程自返（置 exited）→ F3 复用该槽（respawnInto）。
     // 先等「旧线程已离开」（exited 稳定态），再直调复用入口——不等 Master 定时 tick。
     probe.stop.store(true, .release);
-    var left = false;
+    // 旧线程自返后由事件驱动回收（或本测试直接调用 respawnRetired 兜底）；
+    // 不再要求捕获瞬时 exited=true——自动补位可能已经完成槽复用。
+    var recovered = false;
     for (0..2000) |_| {
-        if (rt.exited[probe_slot].load(.acquire)) {
-            left = true;
+        if (!rt.slotStalled(probe_slot) and !rt.reg.entries[probe_slot].exited.load(.acquire)) {
+            recovered = true;
             break;
         }
+        rt.respawnRetired();
         tSleepMs(2);
     }
-    try testing.expect(left);
-    rt.respawnRetired();
-    // 复用是清 stalled/exited 的唯一路径：两者同时归零即证明槽已复活为服役 worker。
-    try testing.expect(!rt.slotStalled(probe_slot));
-    try testing.expect(!rt.exited[probe_slot].load(.acquire));
+    try testing.expect(recovered);
     try testing.expectEqual(@as(usize, 4), rt.workerCount());
 
     // 容量恢复：4 个短占用任务全部完成（稳定终态）；workerCount 恢复满编。
@@ -933,7 +938,7 @@ test "runtime: F1 100×500 同尺寸波——容量有界、无 spawn 失败风�
     }
     const dt_ms = @divTrunc(@as(i64, @intCast(nsNow() - t0)), std.time.ns_per_ms);
     std.debug.print("f1: 100x500 waves done in {d}ms len={d} active={d} spawns={d} spawnfail={d}\n", .{
-        dt_ms,                         rt.workerCount(),                 rt.active.load(.acquire),
+        dt_ms,                         rt.workerCount(),                     rt.active.load(.acquire),
         rt.spawn_count.load(.acquire), rt.spawn_failed_count.load(.acquire),
     });
     try testing.expectEqual(per_wave * waves, accepted); // 计数精确
@@ -958,7 +963,7 @@ test "runtime: F1 lazy min_workers=0——大并发波保留容量、小波回�
     try testing.expectEqual(@as(usize, 0), rt.workerCount()); // 懒就绪：引导期零 worker
 
     // 波 1（大）：懒就绪首任务触发 spawn；汇聚任务强制补建（≥4 worker 才能全部开工）
-    for (&big) |*j| try testing.expect(rt.submit(.{ .run = BarrierJob.run, .ctx = j }));
+    for (&big) |*j| try testing.expect(rt.submit(.{ .run = BarrierJob.run, .ctx = j, .fail = unexpectedFailure }));
     var grew = false;
     for (0..2000) |_| { // 有界；确定条件：至少 4 个 worker 就绪
         if (rt.active.load(.acquire) >= 4) {
@@ -1084,8 +1089,8 @@ test "runtime: AS3 markOldestIdleLocked——最老优先 + floor 下限 + pinne
     // floor=1、不限步长：绕过 pinned 收最老三个（1/0/3）→ 在役降至 1
     const n = rt.markOldestIdleLocked(1, 4, 0, 0);
     try testing.expectEqual(@as(usize, 3), n);
-    try testing.expect(rt.retire[1] and rt.retire[0] and rt.retire[3]);
-    try testing.expect(!rt.retire[2]); // pinned 永不入候选
+    try testing.expect(rt.controls[1].retire_requested and rt.controls[0].retire_requested and rt.controls[3].retire_requested);
+    try testing.expect(!rt.controls[2].retire_requested); // pinned 永不入候选
     // 再标：可选中仅剩 pinned → 0（pinned 不被回收）
     try testing.expectEqual(@as(usize, 0), rt.markOldestIdleLocked(1, 4, 0, 0));
     rt.mutex.unlock(rt.io);
@@ -1111,13 +1116,13 @@ test "runtime: AS3 调节器参数——收步长上限 + 空闲年龄过滤（m
     rt.reg.entries[3].beginIdle(4000);
     // 收步长：max_mark=1、floor=0 → 只标最老 id0，其余原样
     try testing.expectEqual(@as(usize, 1), rt.markOldestIdleLocked(0, 1, 0, 0));
-    try testing.expect(rt.retire[0] and !rt.retire[1] and !rt.retire[2] and !rt.retire[3]);
+    try testing.expect(rt.controls[0].retire_requested and !rt.controls[1].retire_requested and !rt.controls[2].retire_requested and !rt.controls[3].retire_requested);
     // 空闲年龄过滤：now=3500 / min_age=2000 → id1(age1500)/id2(500)/id3(0) 均不足，
     // 且 id0 已 retire → 无合格者
     try testing.expectEqual(@as(usize, 0), rt.markOldestIdleLocked(0, 4, 2000, 3500));
     // 放宽到 min_age=1000：仅 id1(age1500) 合格
     try testing.expectEqual(@as(usize, 1), rt.markOldestIdleLocked(0, 4, 1000, 3500));
-    try testing.expect(rt.retire[1]);
+    try testing.expect(rt.controls[1].retire_requested);
     rt.mutex.unlock(rt.io);
 }
 
@@ -1142,8 +1147,17 @@ test "runtime: AS2 pinned 1:1——定向步骤同线程执行；全局任务不
         rt.deinit();
     }
     const id = rt.acquirePinned() orelse return error.SkipZigTest;
-    try testing.expect(rt.pinned[id]);
-    try testing.expectEqual(tables.Class.pinned, rt.reg.entries[id].class);
+    try testing.expect((rt.mailboxes[id].binding_key != null));
+    // class 由 Worker 自己发布（进入专属消费循环后）——有界等待状态稳定。
+    var entered_pinned = false;
+    for (0..2000) |_| {
+        if (rt.reg.entries[id].class == tables.Class.pinned) {
+            entered_pinned = true;
+            break;
+        }
+        tSleepMs(1);
+    }
+    try testing.expect(entered_pinned);
 
     var p1 = As2Ctx{};
     var p2 = As2Ctx{};
@@ -1159,10 +1173,18 @@ test "runtime: AS2 pinned 1:1——定向步骤同线程执行；全局任务不
     Io.Event.waitUncancelable(&g.done, io_inst);
     try testing.expect(g.tid != p1.tid);
 
-    // 释放后回 elastic（可被全局队列/回收复用）
+    // 释放后回 elastic（可被全局队列/回收复用）；class 由 Worker 收到解绑后自行回落。
     rt.releasePinned(id);
-    try testing.expect(!rt.pinned[id]);
-    try testing.expectEqual(tables.Class.elastic, rt.reg.entries[id].class);
+    try testing.expect(!(rt.mailboxes[id].binding_key != null));
+    var became_elastic = false;
+    for (0..2000) |_| {
+        if (rt.reg.entries[id].class == tables.Class.elastic) {
+            became_elastic = true;
+            break;
+        }
+        tSleepMs(1);
+    }
+    try testing.expect(became_elastic);
 }
 
 test "runtime: AS3 滞后死区——serving 在 target+keep 内不回收，越过才收（确定性）" {
@@ -1197,8 +1219,8 @@ test "runtime: AS3 滞后死区——serving 在 target+keep 内不回收，越�
             r.mutex.lockUncancelable(r.io);
             defer r.mutex.unlock(r.io);
             var n: usize = 0;
-            for (0..r.workers.items.len) |id| {
-                if (r.retire[id]) n += 1;
+            for (0..r.slot_count) |id| {
+                if (r.controls[id].retire_requested) n += 1;
             }
             return n;
         }
@@ -1276,4 +1298,1071 @@ test "runtime: P3 任务节点池——串行 submit 复用节点，自由表有
     }
     // 自由表容量恒有界：不随提交次数增长（避免无限驻留）。
     try testing.expect(rt.free_count <= node_pool_cap);
+}
+
+// ---- 第 4 节步骤 1：初始化回滚 / 句柄 / 专属唤醒 / 容量 ----
+
+test "runtime: init 部分分配失败全回滚（FailingAllocator 逐分配点）" {
+    try testing.checkAllAllocationFailures(std.testing.allocator, struct {
+        fn run(allocator: std.mem.Allocator) !void {
+            const rt = try Runtime.init(allocator, .{ .min_workers = 2, .max_workers = 4 });
+            defer {
+                rt.shutdown();
+                rt.deinit();
+            }
+        }
+    }.run, .{});
+}
+
+test "runtime: init 线程创建失败回滚（Master 失败 / 首个 Worker 失败 / 第二个 Worker 失败）" {
+    // Master spawn 失败（第 1 次尝试）：不残留线程与分配。
+    try testing.expectError(error.SystemResources, Runtime.init(std.testing.allocator, .{
+        .min_workers = 2,
+        .max_workers = 4,
+        .fault_spawn_fail_at = 1,
+    }));
+    // 首个 Worker 失败（第 2 次尝试）：Master 已启动，必须先停机并 join，再释放表。
+    try testing.expectError(error.SystemResources, Runtime.init(std.testing.allocator, .{
+        .min_workers = 2,
+        .max_workers = 4,
+        .fault_spawn_fail_at = 2,
+    }));
+    // 第二个 Worker 失败（第 3 次尝试）：已建的首个 Worker 必须被驱动退出并 join。
+    try testing.expectError(error.SystemResources, Runtime.init(std.testing.allocator, .{
+        .min_workers = 2,
+        .max_workers = 4,
+        .fault_spawn_fail_at = 3,
+    }));
+}
+
+test "runtime: 双专属 + 全局任务——各自定向执行、全局不落 pinned、释放后回全局" {
+    const io_inst = Io.Threaded.global_single_threaded.io();
+    // 保守预留：绑两个专属需至少 3 个可服务线程（保留一个全局执行者）。
+    const rt = try Runtime.init(std.heap.c_allocator, .{ .min_workers = 3, .max_workers = 4 });
+    defer {
+        rt.shutdown();
+        rt.deinit();
+    }
+    const id1 = rt.acquirePinned() orelse return error.TestUnexpectedResult;
+    const id2 = rt.acquirePinned() orelse return error.TestUnexpectedResult;
+    try testing.expect(id1 != id2);
+    try testing.expectEqual(@as(usize, 2), rt.stats().pinned);
+
+    // 同时向两个专属槽派发，分别完工（每槽独立等待对象，定向唤醒不丢失）。
+    var p1 = As2Ctx{};
+    var p2 = As2Ctx{};
+    try testing.expect(rt.submitPinned(id1, .{ .run = As2Ctx.run, .ctx = &p1 }));
+    try testing.expect(rt.submitPinned(id2, .{ .run = As2Ctx.run, .ctx = &p2 }));
+    Io.Event.waitUncancelable(&p1.done, io_inst);
+    Io.Event.waitUncancelable(&p2.done, io_inst);
+    try testing.expect(p1.tid != p2.tid);
+
+    // 全局任务由非 pinned worker 执行，不占 pinned 槽。
+    var g: [8]As2Ctx = undefined;
+    for (&g) |*x| {
+        x.* = .{};
+        try testing.expect(rt.submit(.{ .run = As2Ctx.run, .ctx = x }));
+    }
+    for (&g) |*x| {
+        Io.Event.waitUncancelable(&x.done, io_inst);
+        try testing.expect(x.tid != p1.tid and x.tid != p2.tid);
+    }
+
+    // 释放一个后回全局队列；另一个仍保持专属。
+    rt.releasePinned(id1);
+    try testing.expect(!(rt.mailboxes[id1].binding_key != null));
+    try testing.expect((rt.mailboxes[id2].binding_key != null));
+    var after = As2Ctx{};
+    try testing.expect(rt.submit(.{ .run = As2Ctx.run, .ctx = &after }));
+    Io.Event.waitUncancelable(&after.done, io_inst);
+    try testing.expect(after.tid != p2.tid);
+    rt.releasePinned(id2);
+    try testing.expectEqual(@as(usize, 0), rt.stats().pinned);
+}
+
+test "runtime: 解绑不得静默丢弃已接收任务" {
+    const io_inst = Io.Threaded.global_single_threaded.io();
+    const rt = try Runtime.init(std.heap.c_allocator, .{ .min_workers = 2, .max_workers = 4 });
+    defer {
+        rt.shutdown();
+        rt.deinit();
+    }
+    const id = rt.acquirePinned() orelse return error.TestUnexpectedResult;
+    // 用一个先阻塞的占位任务把该槽钉在 pinnedLoop 的消费等待上，再提交待测任务并
+    // 立刻解绑：确定性覆盖「解绑不得静默丢弃已接收任务」。
+    var gate = std.atomic.Value(bool).init(false);
+    const Gate = struct {
+        gate: *std.atomic.Value(bool),
+        entered: std.atomic.Value(bool) = std.atomic.Value(bool).init(false),
+        fn run(ctx: *anyopaque) void {
+            const g: *@This() = @ptrCast(@alignCast(ctx));
+            g.entered.store(true, .release);
+            while (!g.gate.load(.acquire)) std.Thread.yield() catch {};
+        }
+    };
+    var g0 = Gate{ .gate = &gate };
+    try testing.expect(rt.submitPinned(id, .{ .run = Gate.run, .ctx = &g0 }));
+    while (!g0.entered.load(.acquire)) std.Thread.yield() catch {};
+    var p = As2Ctx{};
+    try testing.expect(rt.submitPinned(id, .{ .run = As2Ctx.run, .ctx = &p }));
+    // 任务已被槽接收后立刻解绑：任务仍必须执行并置 done。
+    rt.releasePinned(id);
+    gate.store(true, .release);
+    Io.Event.waitUncancelable(&p.done, io_inst);
+    try testing.expect(!(rt.mailboxes[id].binding_key != null));
+    try testing.expectEqual(tables.Class.elastic, rt.reg.entries[id].class);
+}
+
+test "runtime: pinned 容量约束——拒绝占满最后可服务槽，全局任务仍可执行" {
+    const io_inst = Io.Threaded.global_single_threaded.io();
+    // min==max==2：两个槽都是可服务槽，绑定第 2 个会占满全部 → 拒绝。
+    const rt = try Runtime.init(std.heap.c_allocator, .{ .min_workers = 2, .max_workers = 2 });
+    defer {
+        rt.shutdown();
+        rt.deinit();
+    }
+    const a = rt.acquirePinned() orelse return error.TestUnexpectedResult;
+    try testing.expect(rt.acquirePinned() == null);
+    try testing.expectEqual(@as(usize, 1), rt.stats().pinned);
+
+    // 全局任务仍有一个可执行槽。
+    var g = As2Ctx{};
+    try testing.expect(rt.submit(.{ .run = As2Ctx.run, .ctx = &g }));
+    Io.Event.waitUncancelable(&g.done, io_inst);
+    rt.releasePinned(a);
+    try testing.expect(rt.acquirePinned() != null);
+}
+
+test "runtime: 全局容量裁决扣除 pinned 在跑/排队（needsMoreLocked）" {
+    const rt = try Runtime.init(std.heap.c_allocator, .{ .min_workers = 3, .max_workers = 8, .load_factor = 1 });
+    defer {
+        rt.shutdown();
+        rt.deinit();
+    }
+    const a = rt.acquirePinned() orelse return error.TestUnexpectedResult;
+    const b = rt.acquirePinned() orelse return error.TestUnexpectedResult;
+    rt.mutex.lockUncancelable(rt.io);
+    // 构造簿记前先把两个 pinned 槽从空闲等待中移开（不真跑任务，仅改测试簿记；
+    // 否则 shutdown 时 pinnedLoop 可能被 worker_shutdown 提前收尾，导致 join 悬挂）。
+    rt.pinned_inflight.store(2, .monotonic);
+    rt.pinned_running.store(1, .monotonic);
+    // pinned：1 个在跑 + 1 个排队（pinned_inflight=2, pinned_running=1）。
+    // 全局：1 个在跑 + 1 个排队（总 inflight=3, running=1）。
+    rt.inflight = 3;
+    rt.running = 1;
+    // 全局排队 = (3-1) - (2-1) = 1；全局在跑 = 1-1 = 0；desired = 0 + 1 = 1。
+    // 临时把 active 记为 2（仅 pinned 可服务，全局可服务=0 < 1）→ 需要补建。
+    const saved_active = rt.active.load(.monotonic);
+    rt.active.store(2, .monotonic);
+    try testing.expect(rt.needsMoreLocked());
+    rt.active.store(saved_active, .monotonic);
+    // 仅 pinned 在跑、无全局排队/在跑：desired 0 → 不需补建。
+    rt.inflight = 1;
+    rt.running = 1;
+    rt.pinned_inflight.store(1, .monotonic);
+    rt.pinned_running.store(1, .monotonic);
+    try testing.expect(!rt.needsMoreLocked());
+    rt.inflight = 0;
+    rt.running = 0;
+    rt.pinned_inflight.store(0, .monotonic);
+    rt.pinned_running.store(0, .monotonic);
+    rt.mutex.unlock(rt.io);
+    rt.releasePinned(a);
+    rt.releasePinned(b);
+}
+
+test "runtime: 退役槽 join 后 spawn 失败留空槽，不恢复已消费句柄、shutdown 不重复 join" {
+    const rt = try Runtime.init(std.heap.c_allocator, .{ .min_workers = 2, .max_workers = 2 });
+    defer {
+        rt.shutdown();
+        rt.deinit();
+    }
+    // 固定空闲顺序，不依赖刚创建的线程是否已进入等待。
+    rt.mutex.lockUncancelable(rt.io);
+    rt.reg.entries[0].beginIdle(2);
+    rt.reg.entries[1].beginIdle(1);
+    const rid: usize = 1;
+    const marked = rt.markOldestIdleLocked(1, 1, 0, 0);
+    Io.Condition.broadcast(&rt.jobs_avail, rt.io);
+    while (rt.controls[rid].retire_requested and !rt.reg.entries[rid].exited.load(.acquire)) {
+        rt.mailboxes[rid].wake.waitUncancelable(rt.io, &rt.mutex);
+    }
+    rt.mutex.unlock(rt.io);
+    try testing.expectEqual(@as(usize, 1), marked);
+    try testing.expect(rt.reg.entries[rid].exited.load(.acquire));
+
+    // 注入下一次 spawn 失败：appendWorker 复用该槽（锁外 join 旧句柄）后 spawn 失败。
+    const next_attempt = rt.spawn_attempts.load(.monotonic) + 1;
+    rt.cfg.fault_spawn_fail_at = next_attempt;
+    try testing.expectError(error.SystemResources, rt.appendWorker());
+    try testing.expect(!(rt.slots[rid].handle != null)); // 旧句柄已消费，留空槽不恢复
+    try testing.expect(rt.reg.entries[rid].exited.load(.acquire));
+    rt.cfg.fault_spawn_fail_at = 0;
+    // defer shutdown：仅 join 有效句柄，不重复 join 已消费槽。
+}
+
+test "runtime: pinned 槽停滞放弃后计数归零（pinned_slots/inflight/running）" {
+    const rt = try Runtime.init(std.heap.c_allocator, .{
+        .min_workers = 2,
+        .max_workers = 4,
+        .stall_timeout_ns = 2 * std.time.ns_per_s,
+    });
+    defer {
+        rt.shutdown();
+        rt.deinit();
+    }
+    const id = rt.acquirePinned() orelse return error.TestUnexpectedResult;
+    try testing.expectEqual(@as(usize, 1), rt.stats().pinned);
+    // 直接构造「pinned 槽忙且超时」的簿记（确定性，不依赖真实任务）。
+    rt.mutex.lockUncancelable(rt.io);
+    rt.reg.entries[id].markBusy();
+    rt.reg.entries[id].started_at.store(1, .monotonic);
+    rt.inflight = 1;
+    rt.running = 1;
+    rt.pinned_inflight.store(1, .monotonic);
+    rt.pinned_running.store(1, .monotonic);
+    rt.mutex.unlock(rt.io);
+    rt.scanStalled();
+    try testing.expect(rt.slotStalled(id));
+    try testing.expectEqual(@as(usize, 1), rt.stall_count.load(.acquire));
+    try testing.expectEqual(@as(usize, 0), rt.pinned_slots.load(.monotonic));
+    try testing.expectEqual(@as(usize, 0), rt.pinned_inflight.load(.monotonic));
+    try testing.expectEqual(@as(usize, 0), rt.pinned_running.load(.monotonic));
+    try testing.expectEqual(@as(usize, 0), rt.inflight);
+    try testing.expectEqual(@as(usize, 0), rt.running);
+}
+
+// ---- 第二代调度内核 §4.1/§5.3：可拒绝提交与未执行失败回传 ----
+
+test "runtime: 定容队列满即拒，不产生回调和 inflight 泄漏" {
+    const rt = try Runtime.init(std.heap.c_allocator, .{ .min_workers = 1, .max_workers = 1, .cap_jobs = 2 });
+    defer {
+        rt.shutdown();
+        rt.deinit();
+    }
+    var ctx = TestCtx{};
+    var gate = std.atomic.Value(bool).init(false);
+    const Blocker = struct {
+        gate: *std.atomic.Value(bool),
+        fn run(c: *anyopaque) void {
+            const g: *@This() = @ptrCast(@alignCast(c));
+            while (!g.gate.load(.acquire)) std.Thread.yield() catch {};
+        }
+    };
+    var b1 = Blocker{ .gate = &gate };
+    var b2 = Blocker{ .gate = &gate };
+    try testing.expect(rt.submit(.{ .run = Blocker.run, .ctx = &b1 }));
+    while (rt.firstBusySlot() == null) tSleepMs(1);
+    try testing.expect(rt.submit(.{ .run = Blocker.run, .ctx = &b2 }));
+    // 已接收 2（1 在途 + 1 排队）= cap_jobs → 第 3 个立即拒绝（无完成事件）
+    try testing.expect(!rt.submit(.{ .run = TestCtx.bump, .ctx = &ctx }));
+    try testing.expectEqual(@as(usize, 2), rt.inflight);
+    gate.store(true, .release);
+    rt.waitIdle();
+    try testing.expectEqual(@as(u32, 0), ctx.counter.load(.acquire));
+}
+
+test "runtime: 懒池首任务已接收后 spawn 失败 → 一次明确失败，Host 槽可复用" {
+    const Host = @import("khost.zig").Host;
+    const h = try Host.init(std.heap.c_allocator, .{
+        .min_workers = 0,
+        .max_workers = 1,
+        .cap_tasks = 1,
+    });
+    defer {
+        h.shutdown();
+        h.deinit();
+    }
+    // Master 为首个 spawn 尝试（attempt 1），首个 Worker 为 attempt 2 → 注入失败。
+    h.rt.cfg.fault_spawn_fail_at = 2;
+    var t = task_mod.Task{ .run = struct {
+        fn run(_: *task_mod.Task) void {}
+    }.run };
+    try testing.expect(h.submit(&t) != null);
+    try testing.expect(task_mod.waitTimeout(&t, 5 * std.time.ns_per_s));
+    try testing.expectEqual(task_mod.Outcome.failed, t.outcome);
+    try testing.expectEqual(error.IoError, t.err.?);
+    try testing.expectEqual(@as(usize, 0), h.active());
+    // 故障消除后槽可再次使用
+    h.rt.cfg.fault_spawn_fail_at = 0;
+    var t2 = task_mod.Task{ .run = struct {
+        fn run(_: *task_mod.Task) void {}
+    }.run };
+    try testing.expect(h.submit(&t2) != null);
+    try testing.expect(task_mod.waitTimeout(&t2, 5 * std.time.ns_per_s));
+    try testing.expectEqual(task_mod.Outcome.done, t2.outcome);
+    try testing.expectEqual(@as(usize, 0), h.active());
+}
+
+test "runtime: 保守预留——唯一可服务线程拒绝绑定并请求扩容；扩容后绑定不饿死全局任务" {
+    const Host = @import("khost.zig").Host;
+    const h = try Host.init(std.heap.c_allocator, .{
+        .min_workers = 1,
+        .max_workers = 2,
+        .cap_tasks = 2,
+    });
+    defer {
+        h.shutdown();
+        h.deinit();
+    }
+    // 只有 1 个槽时，绑定会占满最后全局执行者 → 拒绝并请 Master 补建（不占满全池）。
+    // 这里直接先用 max_workers=2 验证：槽数 < 2 时拒绝；等 Master 补到 2 后可绑定 1 个。
+    try testing.expect(h.rt.acquirePinnedEx() == null);
+    try testing.expectEqual(@as(usize, 0), h.rt.stats().pinned);
+
+    // 等扩容出第二个槽并进入可服务（active=2），再绑定一个：剩余 1 个全局执行者。
+    var ready = false;
+    for (0..2000) |_| {
+        if (h.rt.workerCount() == 2 and h.rt.active.load(.monotonic) == 2) {
+            ready = true;
+            break;
+        }
+        tSleepMs(1);
+    }
+    try testing.expect(ready);
+    const b = h.rt.acquirePinnedEx() orelse return error.TestUnexpectedResult;
+    try testing.expectEqual(@as(usize, 1), h.rt.stats().pinned);
+
+    // 让 pinned 槽忙碌占住该线程；随后全局任务由剩余线程完成，不悬挂。
+    var gate = std.atomic.Value(bool).init(false);
+    const Gate = struct {
+        gate: *std.atomic.Value(bool),
+        fn run(c: *anyopaque) void {
+            const g: *@This() = @ptrCast(@alignCast(c));
+            while (!g.gate.load(.acquire)) std.Thread.yield() catch {};
+        }
+    };
+    var pg = Gate{ .gate = &gate };
+    try testing.expect(h.rt.submitPinnedEx(b, .{ .run = Gate.run, .ctx = &pg }));
+    var gt = task_mod.Task{ .run = struct {
+        fn run(_: *task_mod.Task) void {}
+    }.run };
+    try testing.expect(h.submit(&gt) != null);
+    try testing.expect(task_mod.waitTimeout(&gt, 5 * std.time.ns_per_s));
+    try testing.expectEqual(task_mod.Outcome.done, gt.outcome);
+
+    // 2 个槽中已占 1 个 pinned：再绑定会只剩 0 个全局执行者 → 拒绝。
+    try testing.expect(h.rt.acquirePinnedEx() == null);
+    gate.store(true, .release);
+    h.rt.releasePinnedEx(b);
+}
+
+test "runtime: 已接受任务无执行者且无创建在途（全部槽被 pinned 占用）→ 失败回传，不悬挂" {
+    const rt = try Runtime.init(std.heap.c_allocator, .{ .min_workers = 2, .max_workers = 2 });
+    defer {
+        rt.shutdown();
+        rt.deinit();
+    }
+    const a = rt.acquirePinnedEx() orelse return error.TestUnexpectedResult;
+    rt.mutex.lockUncancelable(rt.io);
+    const pid: usize = if (a.slotId() == 0) 1 else 0;
+    rt.mailboxes[pid].binding_key = .{ .worker = .{ .pool_epoch = rt.pool_epoch, .slot = @intCast(pid), .generation = rt.slots[pid].generation }, .bind_seq = 1 };
+    rt.pinned_slots.store(2, .monotonic);
+    rt.mutex.unlock(rt.io);
+    var got = std.atomic.Value(bool).init(false);
+    const F = struct {
+        got: *std.atomic.Value(bool),
+        fn run(_: *anyopaque) void {}
+        fn fail(ctx: *anyopaque, cause: @import("runtime.zig").Cause) void {
+            const self: *@This() = @ptrCast(@alignCast(ctx));
+            if (cause == .no_executor) self.got.store(true, .release);
+        }
+    };
+    var f = F{ .got = &got };
+    try testing.expect(rt.submit(.{ .run = F.run, .ctx = &f, .fail = F.fail }));
+    try testing.expect(got.load(.acquire));
+    try testing.expectEqual(@as(usize, 0), rt.inflight);
+}
+
+test "runtime: R04 双专属交错投递，首次取走前解绑并立即重绑，旧 release 不清新绑定" {
+    const io_inst = Io.Threaded.global_single_threaded.io();
+    const rt = try Runtime.init(std.heap.c_allocator, .{ .min_workers = 3, .max_workers = 4 });
+    defer {
+        rt.shutdown();
+        rt.deinit();
+    }
+    const b1 = rt.acquirePinnedEx() orelse return error.TestUnexpectedResult;
+    const b2 = rt.acquirePinnedEx() orelse return error.TestUnexpectedResult;
+    var ran1 = std.atomic.Value(u32).init(0);
+    var ran2 = std.atomic.Value(u32).init(0);
+    const Job = struct {
+        cnt: *std.atomic.Value(u32),
+        fn run(c: *anyopaque) void {
+            const self: *@This() = @ptrCast(@alignCast(c));
+            _ = self.cnt.fetchAdd(1, .monotonic);
+        }
+    };
+    var j1 = Job{ .cnt = &ran1 };
+    var j2 = Job{ .cnt = &ran2 };
+    // release 后旧绑定失效：用旧令牌提交必须被拒绝；重绑得到新序号。
+    rt.releasePinnedEx(b1);
+    try testing.expect(!rt.submitPinnedEx(b1, .{ .run = Job.run, .ctx = &j1 }));
+    const nb = rt.acquirePinnedEx() orelse return error.TestUnexpectedResult;
+    try testing.expect(nb.bind_seq != b1.bind_seq);
+    try testing.expect(rt.submitPinnedEx(nb, .{ .run = Job.run, .ctx = &j1 }));
+    // 旧令牌 release 不能清掉新绑定
+    rt.releasePinnedEx(b1);
+    try testing.expect((rt.mailboxes[nb.slotId()].binding_key != null));
+    // 第二个槽仍可用
+    try testing.expect(rt.submitPinnedEx(b2, .{ .run = Job.run, .ctx = &j2 }));
+    var done = false;
+    for (0..2000) |_| {
+        if (ran1.load(.acquire) == 1 and ran2.load(.acquire) == 1) {
+            done = true;
+            break;
+        }
+        tSleepMs(1);
+    }
+    try testing.expect(done);
+    rt.releasePinnedEx(nb);
+    rt.releasePinnedEx(b2);
+    _ = io_inst;
+}
+
+test "runtime: R05 解绑时任务仍执行不丢；绑定与执行计数分别守恒" {
+    const io_inst = Io.Threaded.global_single_threaded.io();
+    const rt = try Runtime.init(std.heap.c_allocator, .{ .min_workers = 2, .max_workers = 4 });
+    defer {
+        rt.shutdown();
+        rt.deinit();
+    }
+    const b = rt.acquirePinnedEx() orelse return error.TestUnexpectedResult;
+    var gate = std.atomic.Value(bool).init(false);
+    const G = struct {
+        gate: *std.atomic.Value(bool),
+        entered: std.atomic.Value(bool) = std.atomic.Value(bool).init(false),
+        fn run(c: *anyopaque) void {
+            const self: *@This() = @ptrCast(@alignCast(c));
+            self.entered.store(true, .release);
+            while (!self.gate.load(.acquire)) std.Thread.yield() catch {};
+        }
+    };
+    var g = G{ .gate = &gate };
+    try testing.expect(rt.submitPinnedEx(b, .{ .run = G.run, .ctx = &g }));
+    try testing.expect(waitJobEntered(&g.entered));
+    rt.releasePinnedEx(b);
+    try testing.expectEqual(@as(usize, 0), rt.stats().pinned);
+    // 任务仍在执行：inflight >= 1，pinned_inflight 仍计一次
+    try testing.expect(rt.stats().inflight >= 1);
+    try testing.expectEqual(@as(usize, 1), rt.pinned_inflight.load(.monotonic));
+    gate.store(true, .release);
+    rt.waitIdle();
+    try testing.expectEqual(@as(usize, 0), rt.pinned_inflight.load(.monotonic));
+    try testing.expectEqual(@as(usize, 0), rt.inflight);
+    _ = io_inst;
+}
+
+test "runtime: R06/R14 重复等待一致；已完成结果不被迟到失败覆盖" {
+    var t = task_mod.Task{ .run = struct {
+        fn run(task: *task_mod.Task) void {
+            task.outcome = .done;
+        }
+    }.run };
+    task_mod.runBody(&t);
+    task_mod.signal(&t);
+    task_mod.wait(&t);
+    task_mod.wait(&t); // 重复等待得到同一结果
+    try testing.expectEqual(task_mod.Outcome.done, t.outcome);
+    task_mod.finishWithoutRunAndSignal(&t, .timed_out); // 迟到失败不得改写已定终态
+    try testing.expectEqual(task_mod.Outcome.done, t.outcome);
+    try testing.expect(t.err == null);
+}
+
+test "runtime: R08 合法消费等待（idle pinned）不被停滞扫描误杀" {
+    const rt = try Runtime.init(std.heap.c_allocator, .{
+        .min_workers = 2,
+        .max_workers = 4,
+        .stall_timeout_ns = 2 * std.time.ns_per_s,
+    });
+    defer {
+        rt.shutdown();
+        rt.deinit();
+    }
+    const b = rt.acquirePinnedEx() orelse return error.TestUnexpectedResult;
+    // 把该槽的开工时刻写成很久以前，但状态仍是 idle（合法空等）→ 不得判停滞。
+    rt.mutex.lockUncancelable(rt.io);
+    rt.reg.entries[b.slotId()].started_at.store(1, .monotonic);
+    rt.mutex.unlock(rt.io);
+    rt.scanStalled();
+    try testing.expect(!rt.slotStalled(b.slotId()));
+    try testing.expectEqual(@as(usize, 0), rt.stall_count.load(.acquire));
+    rt.releasePinnedEx(b);
+}
+
+const DeliveryGate = struct {
+    entered: Io.Event = .unset,
+    release: Io.Event = .unset,
+
+    fn run(ctx: *anyopaque) void {
+        const g: *@This() = @ptrCast(@alignCast(ctx));
+        const io = Io.Threaded.global_single_threaded.io();
+        g.entered.set(io);
+        g.release.waitUncancelable(io);
+    }
+
+    fn fail(ctx: *anyopaque, cause: tables.Cause) void {
+        std.debug.assert(cause == .no_executor);
+        run(ctx);
+    }
+};
+
+test "runtime: 普通事件与期限同时到达，取消宽限不得跨任务" {
+    const Clock = struct {
+        fn read(ctx: ?*anyopaque) u64 {
+            const now: *std.atomic.Value(u64) = @ptrCast(@alignCast(ctx.?));
+            return now.load(.acquire);
+        }
+        fn cancel(ctx: *anyopaque) void {
+            const gate: *DeliveryGate = @ptrCast(@alignCast(ctx));
+            gate.release.set(Io.Threaded.global_single_threaded.io());
+        }
+    };
+    const sec = std.time.ns_per_s;
+    var now = std.atomic.Value(u64).init(sec);
+    const rt = try Runtime.init(testing.allocator, .{
+        .min_workers = 1,
+        .max_workers = 1,
+        .run_timeout_ns = 10 * sec,
+        .cancel_grace_ns = sec,
+        .clock = .{ .ctx = &now, .now_ns = Clock.read },
+    });
+    var first = DeliveryGate{};
+    var second = DeliveryGate{};
+    defer {
+        first.release.set(rt.io);
+        second.release.set(rt.io);
+        rt.shutdown();
+        rt.deinit();
+    }
+    try testing.expect(rt.submit(.{ .run = DeliveryGate.run, .ctx = &first, .cancel = Clock.cancel }));
+    first.entered.waitUncancelable(rt.io);
+    try testing.expect(rt.submit(.{ .run = DeliveryGate.run, .ctx = &second }));
+    rt.master_mutex.lockUncancelable(rt.io);
+    now.store(11 * sec, .release);
+    rt.need_worker = true;
+    rt.master_mutex.unlock(rt.io);
+    rt.master_cv.broadcast(rt.io);
+    rt.master_event.set(rt.io);
+    try testing.expect(task_mod.waitEventTimeout(&second.entered, rt.io, 5 * sec));
+    now.store(12 * sec, .release);
+    rt.scanStalled();
+    try testing.expect(!rt.slotStalled(0));
+    rt.master_mutex.lockUncancelable(rt.io);
+    const next = rt.earliestDeadlineLocked();
+    rt.master_mutex.unlock(rt.io);
+    try testing.expectEqual(@as(?u64, 21 * sec), next);
+}
+
+test "runtime: 懒启动拒绝裸任务，失败交付前不能物理排空" {
+    const rt = try Runtime.init(testing.allocator, .{ .min_workers = 0, .max_workers = 1, .fault_spawn_fail_at = 2 });
+    var gate = DeliveryGate{};
+    defer {
+        gate.release.set(rt.io);
+        rt.shutdown();
+        rt.deinit();
+    }
+    try testing.expect(!rt.submit(.{ .run = DeliveryGate.run, .ctx = &gate }));
+    try testing.expect(rt.submit(.{ .run = DeliveryGate.run, .ctx = &gate, .fail = DeliveryGate.fail }));
+    gate.entered.waitUncancelable(rt.io);
+    rt.waitLogicalIdle();
+    rt.mutex.lockUncancelable(rt.io);
+    const delivering = rt.delivering;
+    rt.mutex.unlock(rt.io);
+    try testing.expectEqual(@as(usize, 1), delivering);
+    gate.release.set(rt.io);
+    rt.waitIdle();
+    try testing.expectEqual(@as(usize, 0), rt.delivering);
+}
+
+test "runtime: 撤销唯一执行者时结算已排队任务，不等旧线程返回" {
+    const rt = try Runtime.init(testing.allocator, .{ .min_workers = 1, .max_workers = 1, .stall_timeout_ns = 60 * std.time.ns_per_s });
+    var gate = DeliveryGate{};
+    var queued = task_mod.Task{ .run = struct {
+        fn run(_: *task_mod.Task) void {
+            @panic("no executor");
+        }
+    }.run };
+    defer {
+        gate.release.set(rt.io);
+        rt.shutdown();
+        rt.deinit();
+    }
+    try testing.expect(rt.submit(.{ .run = DeliveryGate.run, .ctx = &gate }));
+    gate.entered.waitUncancelable(rt.io);
+    try testing.expect(task_mod.spawnInto(rt, &queued));
+    rt.reg.entries[0].started_at.store(1, .monotonic);
+    rt.scanStalled();
+    try testing.expect(task_mod.waitTimeout(&queued, std.time.ns_per_s));
+    try testing.expectEqual(error.IoError, queued.err.?);
+    gate.release.set(rt.io);
+    rt.waitIdle();
+}
+
+test "runtime: 专属槽加全局下限不产生不可执行的空闲期限" {
+    const rt = try Runtime.init(testing.allocator, .{ .min_workers = 1, .max_workers = 2, .idle_timeout_ns = 60 * std.time.ns_per_s });
+    defer {
+        rt.shutdown();
+        rt.deinit();
+    }
+    try rt.appendWorker();
+    const b = rt.acquirePinnedEx() orelse return error.TestUnexpectedResult;
+    rt.master_mutex.lockUncancelable(rt.io);
+    rt.mutex.lockUncancelable(rt.io);
+    rt.reg.entries[1 - b.slotId()].beginIdle(1);
+    rt.mutex.unlock(rt.io);
+    const deadline = rt.earliestDeadlineLocked();
+    rt.master_mutex.unlock(rt.io);
+    try testing.expect(deadline == null);
+    rt.releasePinnedEx(b);
+}
+
+test "runtime: R03 反向顺序——绑定后全局提交并注入补建失败，全局任务仍完成不悬挂" {
+    // 保守预留：min=1/max=2，先绑定请求被拒并扩容；扩容后绑定一个（留 1 个全局执行者），
+    // 此后全局提交即使补建失败也由剩余全局线程完成；不遗留无人负责的全局任务。
+    const Host = @import("khost.zig").Host;
+    const h = try Host.init(std.heap.c_allocator, .{ .min_workers = 1, .max_workers = 2, .cap_tasks = 4 });
+    defer {
+        h.shutdown();
+        h.deinit();
+    }
+    try testing.expect(h.rt.acquirePinnedEx() == null);
+    var ready = false;
+    for (0..2000) |_| {
+        if (h.rt.workerCount() == 2 and h.rt.active.load(.monotonic) == 2) {
+            ready = true;
+            break;
+        }
+        tSleepMs(1);
+    }
+    try testing.expect(ready);
+    const b = h.rt.acquirePinnedEx() orelse return error.TestUnexpectedResult;
+    // 占住 pinned 线程，再注入后续补建失败；剩余 1 个全局线程必须完成任务。
+    var gate = std.atomic.Value(bool).init(false);
+    const G = struct {
+        gate: *std.atomic.Value(bool),
+        fn run(c: *anyopaque) void {
+            const g: *@This() = @ptrCast(@alignCast(c));
+            while (!g.gate.load(.acquire)) std.Thread.yield() catch {};
+        }
+    };
+    var pg = G{ .gate = &gate };
+    try testing.expect(h.rt.submitPinnedEx(b, .{ .run = G.run, .ctx = &pg }));
+    h.rt.cfg.fault_spawn_fail_at = h.rt.spawn_attempts.load(.monotonic) + 1;
+    var gt = task_mod.Task{ .run = struct {
+        fn run(_: *task_mod.Task) void {}
+    }.run };
+    try testing.expect(h.submit(&gt) != null);
+    try testing.expect(task_mod.waitTimeout(&gt, 5 * std.time.ns_per_s));
+    try testing.expectEqual(task_mod.Outcome.done, gt.outcome);
+    gate.store(true, .release);
+    h.rt.releasePinnedEx(b);
+}
+
+test "runtime: M2 完整身份键——TaskKey/WorkerKey/BindingKey/StreamKey 非零且代际变更" {
+    const a = tables.TaskKey{ .pool_epoch = 1, .task_slot = 2, .sequence = 3 };
+    const b = tables.TaskKey{ .pool_epoch = 1, .task_slot = 2, .sequence = 4 };
+    try testing.expect(a.isValid() and b.isValid());
+    try testing.expect(!a.eql(b));
+    try testing.expect(!(tables.TaskKey{}).isValid());
+
+    const w1 = tables.WorkerKey{ .pool_epoch = 7, .slot = 1, .generation = 2 };
+    const w2 = tables.WorkerKey{ .pool_epoch = 7, .slot = 1, .generation = 3 };
+    try testing.expect(w1.isValid() and !w1.eql(w2));
+    const k1 = tables.BindingKey{ .worker = w1, .bind_seq = 5 };
+    const k2 = tables.BindingKey{ .worker = w2, .bind_seq = 5 };
+    try testing.expect(k1.isValid() and !k1.eql(k2));
+    try testing.expectEqual(@as(usize, 1), k1.slotId());
+
+    const s1 = tables.StreamKey{ .stream_id = 9, .epoch = 1 };
+    const s2 = tables.StreamKey{ .stream_id = 9, .epoch = 2 };
+    try testing.expect(s1.isValid() and !s1.eql(s2));
+
+    const rt = try Runtime.init(std.heap.c_allocator, .{ .min_workers = 1, .max_workers = 2 });
+    defer {
+        rt.shutdown();
+        rt.deinit();
+    }
+    var ran = std.atomic.Value(bool).init(false);
+    const J = struct {
+        done: *std.atomic.Value(bool),
+        fn run(ctx: *anyopaque) void {
+            const p: *@This() = @ptrCast(@alignCast(ctx));
+            p.done.store(true, .release);
+        }
+    };
+    var j = J{ .done = &ran };
+    try testing.expect(rt.submit(.{ .run = J.run, .ctx = &j }));
+    rt.waitIdle();
+    try testing.expect(ran.load(.acquire));
+    const key = rt.nextTaskKey(0);
+    try testing.expect(key.isValid());
+    try testing.expectEqual(rt.pool_epoch, key.pool_epoch);
+}
+
+test "runtime: M2 停滞撤销只写控制位/槽生命周期，不改写 Worker 独占执行状态" {
+    const rt = try Runtime.init(std.heap.c_allocator, .{
+        .min_workers = 1,
+        .max_workers = 2,
+        .stall_timeout_ns = 2 * std.time.ns_per_s,
+    });
+    defer {
+        rt.shutdown();
+        rt.deinit();
+    }
+    const id = rt.firstBusySlot() orelse blk: {
+        // 确认初始空闲后直接构造 busy（仅测试簿记）
+        rt.mutex.lockUncancelable(rt.io);
+        rt.reg.entries[0].markBusy();
+        rt.reg.entries[0].started_at.store(1, .monotonic);
+        rt.running = 1;
+        rt.inflight = 1;
+        rt.mutex.unlock(rt.io);
+        break :blk 0;
+    };
+    _ = id;
+    rt.scanStalled();
+    try testing.expect(rt.slotStalled(0));
+    try testing.expect(rt.controls[0].revoked);
+    // reg.state / idle_since 由 Worker 所有：Master 撤销不改写。
+    try testing.expectEqual(tables.WState.busy, rt.reg.entries[0].state);
+    try testing.expectEqual(@as(usize, 1), rt.stall_count.load(.acquire));
+}
+
+test "runtime: M3 虚拟单调时钟——运行期限先合作式取消，宽限到期才隔离" {
+    const VClock = struct {
+        now: std.atomic.Value(u64),
+        fn read(ctx: ?*anyopaque) u64 {
+            const self: *@This() = @ptrCast(@alignCast(ctx.?));
+            return self.now.load(.monotonic);
+        }
+    };
+    var vc = VClock{ .now = std.atomic.Value(u64).init(10 * std.time.ns_per_s) };
+    const rt = try Runtime.init(std.heap.c_allocator, .{
+        .min_workers = 1,
+        .max_workers = 1,
+        .run_timeout_ns = std.time.ns_per_s,
+        .cancel_grace_ns = std.time.ns_per_s,
+        .clock = .{ .ctx = &vc, .now_ns = &VClock.read },
+    });
+    var cancel_calls = std.atomic.Value(u32).init(0);
+    var entered = std.atomic.Value(bool).init(false);
+    const J = struct {
+        entered: *std.atomic.Value(bool),
+        cancel_calls: *std.atomic.Value(u32),
+        stop: std.atomic.Value(bool) = std.atomic.Value(bool).init(false),
+        fn run(ctx: *anyopaque) void {
+            const self: *@This() = @ptrCast(@alignCast(ctx));
+            self.entered.store(true, .release);
+            while (!self.stop.load(.acquire)) std.Thread.yield() catch {};
+        }
+        fn cancel(ctx: *anyopaque) void {
+            const self: *@This() = @ptrCast(@alignCast(ctx));
+            _ = self.cancel_calls.fetchAdd(1, .monotonic);
+        }
+    };
+    var job = J{ .entered = &entered, .cancel_calls = &cancel_calls };
+    defer {
+        job.stop.store(true, .release);
+        rt.shutdown();
+        rt.deinit();
+    }
+    try testing.expect(rt.submit(.{ .run = J.run, .ctx = &job, .cancel = J.cancel }));
+    try testing.expect(waitJobEntered(&entered));
+    // 未到运行期限：不取消、不隔离。
+    rt.scanStalled();
+    try testing.expectEqual(@as(u32, 0), cancel_calls.load(.acquire));
+    try testing.expect(!rt.slotStalled(0));
+    // 到运行期限：只发一次合作式取消（L2），尚未隔离/尚未释放资格。
+    vc.now.store(vc.now.load(.monotonic) + std.time.ns_per_s, .monotonic);
+    rt.scanStalled();
+    try testing.expectEqual(@as(u32, 1), cancel_calls.load(.acquire));
+    try testing.expect(rt.controls[0].cancel_requested);
+    try testing.expect(!rt.slotStalled(0));
+    try testing.expect(rt.controls[0].revoked == false);
+    // 再扫不重复回调。
+    rt.scanStalled();
+    try testing.expectEqual(@as(u32, 1), cancel_calls.load(.acquire));
+    // 宽限到期：撤销资格并隔离（L3）；旧线程尚未退出。
+    vc.now.store(vc.now.load(.monotonic) + std.time.ns_per_s, .monotonic);
+    rt.scanStalled();
+    try testing.expect(rt.slotStalled(0));
+    try testing.expect(rt.controls[0].revoked);
+    try testing.expectEqual(@as(usize, 1), rt.stall_count.load(.acquire));
+    // 逻辑排空先返回；物理回收等旧线程退出后的 waitIdle。
+    rt.waitLogicalIdle();
+    job.stop.store(true, .release);
+    rt.waitIdle();
+    try testing.expect(rt.reg.entries[0].exited.load(.acquire));
+}
+
+test "runtime: M3 按事件求最早绝对期限；提前期限覆盖后到期限，撤销后不再等待" {
+    const VClock = struct {
+        now: std.atomic.Value(u64),
+        fn read(ctx: ?*anyopaque) u64 {
+            const self: *@This() = @ptrCast(@alignCast(ctx.?));
+            return self.now.load(.monotonic);
+        }
+    };
+    var vc = VClock{ .now = std.atomic.Value(u64).init(0) };
+    const rt = try Runtime.init(std.heap.c_allocator, .{
+        .min_workers = 1,
+        .max_workers = 1,
+        .stall_timeout_ns = 200,
+        .run_timeout_ns = 100,
+        .cancel_grace_ns = 50,
+        .clock = .{ .ctx = &vc, .now_ns = &VClock.read },
+    });
+    defer {
+        rt.shutdown();
+        rt.deinit();
+    }
+    // 直接构造 busy 执行记录（仅测试簿记）验证期限求值。
+    rt.mutex.lockUncancelable(rt.io);
+    rt.reg.entries[0].markBusy();
+    rt.reg.entries[0].started_at.store(1_000_000_000, .monotonic);
+    rt.mutex.unlock(rt.io);
+    rt.master_mutex.lockUncancelable(rt.io);
+    const d1 = rt.earliestDeadlineLocked().?;
+    try testing.expectEqual(@as(u64, 1_000_000_100), d1); // run_timeout 100 早于 stall 200
+    // 更早期限：取消宽限截止 1050。
+    rt.mutex.lockUncancelable(rt.io);
+    rt.controls[0].cancel_requested = true;
+    rt.controls[0].cancel_deadline_ns = 1_000_000_050;
+    rt.mutex.unlock(rt.io);
+    const d2 = rt.earliestDeadlineLocked().?;
+    try testing.expectEqual(@as(u64, 1_000_000_050), d2);
+    // 撤销旧期限：关闭 stall 并把 run 改成极大，仅留宽限截止。
+    rt.cfg.stall_timeout_ns = 0;
+    rt.cfg.run_timeout_ns = 0;
+    const d3 = rt.earliestDeadlineLocked().?;
+    try testing.expectEqual(@as(u64, 1_000_000_050), d3);
+    rt.master_mutex.unlock(rt.io);
+    // 无任何期限 → null（零周期唤醒）。
+    rt.mutex.lockUncancelable(rt.io);
+    rt.reg.entries[0].beginIdle(0);
+    rt.controls[0] = .{};
+    rt.mutex.unlock(rt.io);
+    rt.master_mutex.lockUncancelable(rt.io);
+    try testing.expect(rt.earliestDeadlineLocked() == null);
+    rt.master_mutex.unlock(rt.io);
+    // 全 0 配置：hasTimedTick=false，纯事件无定时唤醒。
+    const rt2 = try Runtime.init(std.heap.c_allocator, .{ .min_workers = 1, .max_workers = 2 });
+    defer {
+        rt2.shutdown();
+        rt2.deinit();
+    }
+    try testing.expect(!rt2.hasTimedTick());
+    try testing.expect(runtime_support_deadline_null_check() == null);
+    try testing.expect(@import("runtime_support.zig").deadlineFrom(5, 0) == null);
+    try testing.expectEqual(@as(?u64, 10), @import("runtime_support.zig").earlierDeadline(10, null));
+}
+
+fn runtime_support_deadline_null_check() ?u64 {
+    return @import("runtime_support.zig").deadlineFrom(123, 0);
+}
+
+test "runtime: M3 持续普通事件不饿死更早期限（事件序号递增、期限保持）" {
+    const VClock = struct {
+        now: std.atomic.Value(u64),
+        fn read(ctx: ?*anyopaque) u64 {
+            const self: *@This() = @ptrCast(@alignCast(ctx.?));
+            return self.now.load(.monotonic);
+        }
+    };
+    var vc = VClock{ .now = std.atomic.Value(u64).init(5000) };
+    const rt = try Runtime.init(std.heap.c_allocator, .{
+        .min_workers = 1,
+        .max_workers = 2,
+        .run_timeout_ns = 100,
+        .clock = .{ .ctx = &vc, .now_ns = &VClock.read },
+    });
+    defer {
+        rt.shutdown();
+        rt.deinit();
+    }
+    rt.mutex.lockUncancelable(rt.io);
+    rt.reg.entries[0].markBusy();
+    rt.reg.entries[0].started_at.store(100, .monotonic);
+    rt.mutex.unlock(rt.io);
+    rt.master_mutex.lockUncancelable(rt.io);
+    const first = rt.earliestDeadlineLocked();
+    try testing.expectEqual(@as(?u64, 200), first);
+    const seq0 = rt.event_seq;
+    // 普通事件持续到达：event_seq 前进但不改写绝对期限。
+    rt.need_worker = true;
+    rt.noteEventForTest();
+    const second = rt.earliestDeadlineLocked();
+    try testing.expectEqual(first, second);
+    try testing.expect(rt.event_seq > seq0);
+    rt.master_mutex.unlock(rt.io);
+    try testing.expectEqual(@as(u64, 1), rt.eventSeq() - seq0);
+}
+
+test "runtime: M5 撤销隔离时结算 mailbox.pending 并归还配额，旧代迟到不污染" {
+    const rt = try Runtime.init(std.heap.c_allocator, .{
+        .min_workers = 2,
+        .max_workers = 2,
+        .stall_timeout_ns = 2 * std.time.ns_per_s,
+    });
+    var gate = std.atomic.Value(bool).init(false);
+    defer {
+        gate.store(true, .release);
+        rt.shutdown();
+        rt.deinit();
+    }
+    const b = rt.acquirePinnedEx() orelse return error.TestUnexpectedResult;
+    const Gate = struct {
+        gate: *std.atomic.Value(bool),
+        entered: std.atomic.Value(bool) = std.atomic.Value(bool).init(false),
+        fn run(ctx: *anyopaque) void {
+            const self: *@This() = @ptrCast(@alignCast(ctx));
+            self.entered.store(true, .release);
+            while (!self.gate.load(.acquire)) std.Thread.yield() catch {};
+        }
+    };
+    var first = Gate{ .gate = &gate };
+    try testing.expect(rt.submitPinnedEx(b, .{ .run = Gate.run, .ctx = &first }));
+    try testing.expect(waitJobEntered(&first.entered));
+    // 忙槽邮箱再挂一个已接收待执行步骤（单槽 pending），随后隔离撤销。
+    var pending_failed = std.atomic.Value(bool).init(false);
+    const Pending = struct {
+        failed: *std.atomic.Value(bool),
+        fn run(_: *anyopaque) void {}
+        fn fail(ctx: *anyopaque, cause: @import("runtime.zig").Cause) void {
+            const self: *@This() = @ptrCast(@alignCast(ctx));
+            if (cause == .abandoned) self.failed.store(true, .release);
+        }
+    };
+    var second = Pending{ .failed = &pending_failed };
+    try testing.expect(rt.submitPinnedEx(b, .{ .run = Pending.run, .ctx = &second, .fail = Pending.fail }));
+    rt.releasePinnedEx(b); // 旧任务仍在执行，绑定配额已归还。
+    try testing.expectEqual(@as(usize, 2), rt.inflight);
+    rt.mutex.lockUncancelable(rt.io);
+    rt.reg.entries[b.slotId()].started_at.store(1, .monotonic);
+    rt.mutex.unlock(rt.io);
+    rt.scanStalled();
+    try testing.expect(rt.slotStalled(b.slotId()));
+    try testing.expect(pending_failed.load(.acquire));
+    try testing.expectEqual(@as(usize, 0), rt.inflight);
+    try testing.expectEqual(@as(usize, 0), rt.pinned_inflight.load(.monotonic));
+    try testing.expectEqual(@as(usize, 0), rt.pinned_running.load(.monotonic));
+    try testing.expectEqual(@as(usize, 0), rt.pinned_slots.load(.monotonic));
+    rt.waitLogicalIdle();
+    gate.store(true, .release);
+    rt.waitIdle();
+}
+
+test "runtime: M4 已接收未运行的会话步骤失败会回写 failed 状态并交付失败终态" {
+    const rt = try Runtime.init(std.heap.c_allocator, .{ .min_workers = 0, .max_workers = 1 });
+    defer {
+        rt.shutdown();
+        rt.deinit();
+    }
+    // Master 为 attempt 1，首个 Worker 为 attempt 2 → 注入失败。
+    rt.cfg.fault_spawn_fail_at = 2;
+    const session = @import("session.zig");
+    var tmp = testing.tmpDir(.{});
+    defer tmp.cleanup();
+    const ioinst = Io.Threaded.global_single_threaded.io();
+    const f = try tmp.dir.createFile(ioinst, "x.wav", .{});
+    try std.Io.File.writeStreamingAll(f, ioinst, "RIFF");
+    std.Io.File.close(f, ioinst);
+    const path = try std.fs.path.join(testing.allocator, &.{ ".zig-cache", "tmp", tmp.sub_path[0..], "x.wav" });
+    defer testing.allocator.free(path);
+    const sess = try session.Session.create(std.heap.c_allocator, path);
+    defer sess.destroy();
+    try testing.expect(sess.start(rt));
+    task_mod.wait(sess.step);
+    try testing.expectEqual(session.SessState.failed, sess.state);
+    try testing.expectEqual(task_mod.Outcome.failed, sess.step.outcome);
+    try testing.expect(sess.step.err != null);
+}
+
+test "runtime: M5/R14 隔离线程未退时 Host shutdown/deinit 不提前销毁仍被引用的记录" {
+    const Host = @import("khost.zig").Host;
+    const h = try Host.init(std.heap.c_allocator, .{
+        .min_workers = 1,
+        .max_workers = 1,
+        .cap_tasks = 1,
+    });
+    h.rt.cfg.stall_timeout_ns = 2 * std.time.ns_per_s;
+    // Host 测试故意让隔离线程晚于 shutdown 返回：Runtime/Host 记录保持存活，进程级泄漏
+    // 优于提前释放（§7.2/§7.3；默认生产预算为 0 不触发该路径）。
+    // 直接用带父指针的任务容器
+    const Holder = struct {
+        task: task_mod.Task,
+        stop: std.atomic.Value(bool) = std.atomic.Value(bool).init(false),
+        entered: std.atomic.Value(bool) = std.atomic.Value(bool).init(false),
+        fn body(t: *task_mod.Task) void {
+            const self: *@This() = @fieldParentPtr("task", t);
+            self.entered.store(true, .release);
+            while (!self.stop.load(.acquire)) std.Thread.yield() catch {};
+        }
+    };
+    var hd = Holder{ .task = .{ .run = Holder.body } };
+    try testing.expect(h.submit(&hd.task) != null);
+    try testing.expect(waitJobEntered(&hd.entered));
+    h.rt.mutex.lockUncancelable(h.rt.io);
+    h.rt.reg.entries[0].started_at.store(1, .monotonic);
+    h.rt.mutex.unlock(h.rt.io);
+    h.rt.scanStalled();
+    try testing.expect(h.rt.slotStalled(0));
+    h.shutdown();
+    try testing.expect(h.rt.deinit_deferred);
+    h.deinit(); // 不得释放仍被隔离线程/NodeCtx 引用的 Host 记录
+    hd.stop.store(true, .release);
+    tSleepMs(50);
+    try testing.expect(h.rt.reg.entries[0].exited.load(.acquire));
+}
+
+test "M6: 默认配置下普通解码/专属任务不读单调时钟、不逐任务唤醒 Master" {
+    // 注入计数单调时钟：默认配置（stall/run/idle 期限全 0）下任务提交、开工、完工与
+    // 空闲切换都不得取时间戳；min==max 时排空无回落空间，Master 不应被逐任务唤醒
+    // （event_seq 只在真正扩容/回收/期限变化/停机时推进）。
+    const Clk = struct {
+        calls: *std.atomic.Value(u32),
+        fn now(ctx: ?*anyopaque) u64 {
+            const c: *@This() = @ptrCast(@alignCast(ctx.?));
+            _ = c.calls.fetchAdd(1, .monotonic);
+            return 1;
+        }
+    };
+    var calls = std.atomic.Value(u32).init(0);
+    var clk = Clk{ .calls = &calls };
+    const rt = try Runtime.init(std.heap.c_allocator, .{
+        .min_workers = 2,
+        .max_workers = 2,
+        .clock = .{ .ctx = &clk, .now_ns = Clk.now },
+    });
+    defer {
+        rt.shutdown();
+        rt.deinit();
+    }
+
+    // 1) 全局队列：单流串行逐块提交（每块一个任务），排空后再提交下一块。
+    var done = std.atomic.Value(u32).init(0);
+    var jobs: [6]SleepJob = undefined;
+    for (&jobs) |*j| j.* = .{ .ms = 1, .done = &done };
+    for (&jobs, 0..) |*j, i| {
+        try testing.expect(rt.submit(.{ .run = SleepJob.run, .ctx = j }));
+        rt.waitIdle();
+        try testing.expectEqual(@as(u32, @intCast(i + 1)), done.load(.acquire));
+    }
+
+    // 2) 专属槽：同样不读钟、不逐任务通知 Master。
+    const b = rt.acquirePinnedEx() orelse return error.TestUnexpectedResult;
+    var pjobs: [4]SleepJob = undefined;
+    for (&pjobs) |*j| j.* = .{ .ms = 1, .done = &done };
+    for (&pjobs, 0..) |*j, i| {
+        try testing.expect(rt.submitPinnedEx(b, .{ .run = SleepJob.run, .ctx = j }));
+        rt.waitIdle();
+        try testing.expectEqual(@as(u32, @intCast(jobs.len + i + 1)), done.load(.acquire));
+    }
+    rt.releasePinnedEx(b);
+
+    try testing.expectEqual(@as(u32, 0), calls.load(.acquire));
+    try testing.expectEqual(@as(u64, 0), rt.eventSeq());
+    // 默认配置确实关闭全部期限（改默认值会先在这里暴露）。
+    try testing.expect(rt.cfg.stall_timeout_ns == 0 and rt.cfg.run_timeout_ns == 0 and
+        rt.cfg.idle_timeout_ns == 0 and rt.cfg.cancel_grace_ns == 0);
 }

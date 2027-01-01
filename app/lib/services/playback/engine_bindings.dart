@@ -202,6 +202,49 @@ typedef _SetLogSinkDart = void Function(
   int minLevel,
 );
 
+// M7 试验 A：池空闲温存控制面（native_decoder.h 导出；旧版库可能缺符号）。
+typedef _PoolWarmInfoNative = Int32 Function(
+  Pointer<Uint64>,
+  Pointer<Uint64>,
+  Pointer<Uint64>,
+  Pointer<Uint64>,
+  Pointer<Int32>,
+);
+typedef _PoolWarmInfoDart = int Function(
+  Pointer<Uint64>,
+  Pointer<Uint64>,
+  Pointer<Uint64>,
+  Pointer<Uint64>,
+  Pointer<Int32>,
+);
+// 契约：native_decoder_pool_reap_due(gen, epoch, deadline_ns, now_ns)；
+// now_ns==0 由 C 用单调时钟。
+typedef _PoolReapDueNative = Int32 Function(Uint64, Uint64, Uint64, Uint64);
+typedef _PoolReapDueDart = int Function(int, int, int, int);
+
+/// M7：C 侧温存轮次快照（`native_decoder_pool_warm_info` 锁内读取）。
+///
+/// [state]：0=none 1=active（业务引用>0） 2=warm（空闲保留）
+/// 3=expired_pending（已过期待临时借用归还后停机）。仅 state==2 视为
+/// [armed]（存在已武装的回收期限）。查询不建池、不续期。
+final class EraWarmInfo {
+  const EraWarmInfo({
+    required this.gen,
+    required this.epoch,
+    required this.deadlineNs,
+    required this.nowNs,
+    required this.state,
+  });
+
+  final int gen;
+  final int epoch;
+  final int deadlineNs;
+  final int nowNs;
+  final int state;
+
+  bool get armed => state == 2 && gen != 0;
+}
+
 /// C 侧 `SegStore*` 句柄（引擎地址；仅 Dart 会话持有，随引擎 destroy 后释放）。
 typedef SegStoreHandle = int;
 
@@ -246,6 +289,12 @@ class EngineBindings {
       ffi_registry.release(NativeModule.mediaEngine);
     }
   }
+
+  /// M7：只对**本 isolate 已打开**的单例查询温存状态。
+  ///
+  /// 不会为查询 `instance`（不 acquire/open）：库未加载或旧版库缺符号时返回
+  /// null。状态查询不建池、不续期。
+  static EraWarmInfo? queryWarmInfo() => _instance?.poolWarmInfo();
 
   final DynamicLibrary _lib;
 
@@ -324,6 +373,27 @@ class EngineBindings {
       .lookupFunction<_CreateStoreNative, _CreateStoreDart>(
         'archoera_mediaengine_create_store',
       );
+
+  /// M7 温存控制面符号：旧版库未导出 → null（缺失时按「无温存」处理）。
+  late final _PoolWarmInfoDart? _poolWarmInfo = () {
+    try {
+      return _lib.lookupFunction<_PoolWarmInfoNative, _PoolWarmInfoDart>(
+        'native_decoder_pool_warm_info',
+      );
+    } catch (_) {
+      return null;
+    }
+  }();
+
+  late final _PoolReapDueDart? _poolReapDue = () {
+    try {
+      return _lib.lookupFunction<_PoolReapDueNative, _PoolReapDueDart>(
+        'native_decoder_pool_reap_due',
+      );
+    } catch (_) {
+      return null;
+    }
+  }();
 
   /// 注入统一日志 sink（缺失符号时静默跳过，兼容旧版库）。
   void installLogSink() {
@@ -494,6 +564,57 @@ class EngineBindings {
 
   /// M3：当前可用内存（MB）；<0 = 不可得（调用方回落保守下限）。
   int memAvailableMb() => _memAvailFfi();
+
+  /// M7：查询当前温存轮次快照（不建池、不续期）。
+  ///
+  /// 旧版库缺符号或调用异常返回 null（调用方按「未武装」处理，行为同旧版）。
+  EraWarmInfo? poolWarmInfo() {
+    final fn = _poolWarmInfo;
+    if (fn == null) return null;
+    final gen = calloc<Uint64>();
+    final epoch = calloc<Uint64>();
+    final deadline = calloc<Uint64>();
+    final now = calloc<Uint64>();
+    final state = calloc<Int32>();
+    try {
+      fn(gen, epoch, deadline, now, state);
+      return EraWarmInfo(
+        gen: gen.value,
+        epoch: epoch.value,
+        deadlineNs: deadline.value,
+        nowNs: now.value,
+        state: state.value,
+      );
+    } catch (_) {
+      return null;
+    } finally {
+      calloc.free(gen);
+      calloc.free(epoch);
+      calloc.free(deadline);
+      calloc.free(now);
+      calloc.free(state);
+    }
+  }
+
+  /// M7：驱动到期回收（`native_decoder_pool_reap_due`，nowNs==0 用 C 单调时钟）。
+  ///
+  /// 返回 1 = 到期且无临时借用，C 已摘除池并在锁外完成停机；0 = 未到期 /
+  /// 身份不匹配（旧通知）/ 仍有临时借用 / 缺符号或异常。可能锁外 join 线程，
+  /// 宿主经后台一次性 isolate 调用，不阻塞 UI isolate。
+  int poolReapDue({
+    required int gen,
+    required int epoch,
+    required int deadlineNs,
+    int nowNs = 0,
+  }) {
+    final fn = _poolReapDue;
+    if (fn == null) return 0;
+    try {
+      return fn(gen, epoch, deadlineNs, nowNs);
+    } catch (_) {
+      return 0;
+    }
+  }
 
   /// 新建 SegStore（docs/audio-memory-source.md §4）。返回句柄地址；引擎 destroy
   /// 后由 [segstoreDestroy] 释放。0 = 失败（OOM）。

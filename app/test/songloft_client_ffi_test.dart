@@ -33,7 +33,7 @@ bool _songloftFfiReady() {
 void main() {
   final skipReason = _songloftFfiReady()
       ? null
-      : 'libarchoera_subsonic 未构建或缺少 archoera_songloft_* 符号';
+      : 'libarchoera_songloft 未构建或缺少 archoera_songloft_* 符号';
 
   group('Songloft FFI', () {
     late HttpServer server;

@@ -30,7 +30,7 @@
 | 扫描器（C#） | `app/core/scanner/THIRD-PARTY-LICENSES.md` | TagLibSharp / SQLitePCLRaw / SQLite |
 | 本地搜索索引器（C#） | `app/core/indexer/THIRD-PARTY-LICENSES.md` | ToolGood.Words / SQLitePCLRaw / SQLite / Microsoft.Data.Sqlite；数据表 `nfkc.tsv` / `accent_fold.tsv` / `variant_fold.tsv` / `def_en2hanzi.tsv` / `def_hanzi2en.tsv` / `ja_readings.tsv` 派生自 Unicode（Unicode License，含 Unihan `kDefinition` / `kJapanese` / `kSimplifiedVariant` + `kJapaneseOldVariant`、以及 NFD 规范分解）；`kana_romaji.tsv` 为自研（标准罗马字事实） |
 | 刮削器（C++） | `app/core/scraper/THIRD-PARTY-LICENSES.md` | TagLib / nlohmann-json |
-| Subsonic（Go + Rust） | `app/core/subsonic/THIRD-PARTY-LICENSES.md` | 转码器 / Go 依赖 |
+| Songloft 客户端（Go） | `app/core/songloft/THIRD-PARTY-LICENSES.md` | Go 运行时 / 标准库（BSD-3-Clause），无第三方 Go module |
 
 第三方依赖按各自许可证引入（含 Permissive 与 LGPL-2.1+/LGPL-3.0+/MPL-2.0 等 weak-copyleft，
 以及曾为 MIT、现为 AGPL-3.0-only 的 AMLL 歌词引擎；本项目参考其旧版 MIT 实现，并以 AGPL-3.0-or-later 分发），逐项见上表各模块

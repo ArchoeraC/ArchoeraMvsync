@@ -70,7 +70,7 @@ if [[ -z "$tag_src" ]]; then
 fi
 
 # 4) 各原生模块第三方登记：随包分发，便于用户/下游核对逐项依赖与许可
-#    （scanner / indexer / audio-engine / scraper / downloader / subsonic / shell / vault-rs …）
+#    （scanner / indexer / audio-engine / scraper / downloader / songloft / shell / vault-rs …）
 shopt -s nullglob
 for f in "$root"/app/core/*/THIRD-PARTY-LICENSES.md \
          "$root"/app/core/*/*/THIRD-PARTY-LICENSES.md ; do

@@ -320,6 +320,7 @@ fn decodeOneFrame(f: *FlacCtx) Error!?FrameResult {
 
     br.resetCrc();
     const hdr = try frame.parseHeader(&br);
+    br.crc8_on = false; // 帧头 CRC-8 已校验完成，整帧只需继续维护 CRC-16
 
     // 与 STREAMINFO 一致性校验（flacdec.c decode_frame 同款）
     if (hdr.channels != f.channels) return error.Corrupt;
@@ -354,6 +355,7 @@ fn decodeOneFrame(f: *FlacCtx) Error!?FrameResult {
     // 字节对齐 + 整帧 CRC-16（含 CRC 尾部校验和应为 0）
     br.alignToByte();
     _ = try br.readBits(16);
+    br.flushCrc(); // 懒 CRC：把已消费字节（含 CRC 尾部）补计入
     if (br.crc16 != 0) return error.Corrupt;
 
     // 去相关
@@ -438,19 +440,57 @@ fn decorrelate33(f: *FlacCtx, ch_mode: frame.ChMode, blocksize: usize) void {
     }
 }
 
-/// 输出交错 PCM：v << out_shift 后按 out_bps/8 字节小端写入
+/// 宿主字节序是否为小端（PCM 输出固定小端）
+const native_little = @import("builtin").cpu.arch.endian() == .little;
+
+/// 输出交错 PCM：v << out_shift 后按 out_bps/8 字节小端写入。
+/// 位宽/声道常见的 16/32 位 + 单/双声道走 comptime 特化（无每样本位宽分支与重复取字段），
+/// 其余声道数走通用路径（位宽仍外提）。
 fn emitSamples(f: *FlacCtx, out: []u8, start: usize, count: usize) void {
     const shift: u5 = f.out_shift;
-    var oi: usize = 0;
+    switch (f.out_bps) {
+        16 => emitTyped(u16, f, out, start, count, shift),
+        32 => emitTyped(u32, f, out, start, count, shift),
+        else => unreachable,
+    }
+}
+
+inline fn emitVal(comptime T: type, p: [*]u8, v: i32, shift: u5) void {
+    const u: u32 = @as(u32, @bitCast(v)) << shift;
+    const x: T = if (T == u16) @truncate(u) else u;
+    const w: T = if (native_little) x else @byteSwap(x);
+    @as(*align(1) T, @ptrCast(p)).* = w;
+}
+
+inline fn emitTyped(comptime T: type, f: *FlacCtx, out: []u8, start: usize, count: usize, shift: u5) void {
+    const size = @sizeOf(T);
+    if (f.channels == 2) {
+        // 立体声热路径：左右声道切片直接遍历，输出指针线性递增
+        const l = f.decoded[0][start..][0..count];
+        const r = f.decoded[1][start..][0..count];
+        var o = out.ptr;
+        for (l, r) |a, b| {
+            emitVal(T, o, a, shift);
+            emitVal(T, o + size, b, shift);
+            o += 2 * size;
+        }
+        return;
+    }
+    if (f.channels == 1) {
+        const m = f.decoded[0][start..][0..count];
+        var o = out.ptr;
+        for (m) |a| {
+            emitVal(T, o, a, shift);
+            o += size;
+        }
+        return;
+    }
+    const ch = f.channels;
+    var o = out.ptr;
     for (0..count) |i| {
-        for (0..f.channels) |c| {
-            const v: u32 = @as(u32, @bitCast(f.decoded[c][start + i])) << shift;
-            switch (f.out_bps) {
-                16 => std.mem.writeInt(u16, @ptrCast(out[oi..][0..2]), @truncate(v), .little),
-                32 => std.mem.writeInt(u32, @ptrCast(out[oi..][0..4]), v, .little),
-                else => unreachable,
-            }
-            oi += f.out_bps / 8;
+        for (0..ch) |c| {
+            emitVal(T, o, f.decoded[c][start + i], shift);
+            o += size;
         }
     }
 }

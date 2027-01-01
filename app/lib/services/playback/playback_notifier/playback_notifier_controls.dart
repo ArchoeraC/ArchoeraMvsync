@@ -142,7 +142,9 @@ mixin _PlaybackNotifierControls
     await _stopEngine();
     // 显式停止（无后续会话）：释放本 isolate 对引擎库的会话引用，令 mediaengine
     // 在所有 isolate 引用归零后真正卸载（播放中/切歌不释放，避免 unmap 引擎线程）。
-    EngineBindings.release();
+    // M7：若池正处于空闲温存（warm_info armed），延迟到池被 reap/不再 armed 后
+    // 再释放，避免 dlclose 卸载仍在运行池线程的库代码；新播放开始会取消延迟。
+    EraWarmKeeper.instance.requestReleaseLibrary();
     state = state.copyWith(
       source: null,
       title: null,

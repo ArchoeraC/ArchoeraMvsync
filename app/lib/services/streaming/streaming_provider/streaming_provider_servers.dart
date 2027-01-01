@@ -23,7 +23,6 @@ mixin _StreamingNotifierServerActions
       type: input.type,
       host: input.host.trim(),
       port: input.port,
-      isArchoeraServer: input.isArchoeraServer,
       useHttps: input.useHttps,
       username: input.username.trim(),
       password: input.password,
@@ -50,7 +49,6 @@ mixin _StreamingNotifierServerActions
       type: input.type,
       host: input.host.trim(),
       port: input.port,
-      isArchoeraServer: input.isArchoeraServer,
       useHttps: input.useHttps,
       username: input.username.trim(),
     );
@@ -88,7 +86,6 @@ mixin _StreamingNotifierServerActions
       type: input.type,
       host: input.host.trim(),
       port: input.port,
-      isArchoeraServer: input.isArchoeraServer,
       useHttps: input.useHttps,
       username: input.username.trim(),
       password: input.password,

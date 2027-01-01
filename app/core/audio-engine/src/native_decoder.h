@@ -21,6 +21,17 @@
 extern "C" {
 #endif
 
+/* 导出标记：主库（archoera_mediaengine.so）以 -fvisibility=hidden 编译，池温存
+ * 控制面须标 default 可见性，宿主/测试/基准才能从共享库查到；静态/CLI 链接
+ * 不受影响。Windows 由导出表处理，不需要 dllexport。 */
+#if defined(_WIN32)
+#define NATIVE_DECODER_API
+#elif defined(__GNUC__)
+#define NATIVE_DECODER_API __attribute__((visibility("default")))
+#else
+#define NATIVE_DECODER_API
+#endif
+
 typedef struct NativeDecoder NativeDecoder;
 
 /** 解码源信息（open 成功时填充；字符串生命周期与 NativeDecoder 一致，只读） */
@@ -63,6 +74,17 @@ NativeDecoder *native_decoder_open(const char *path, NativeInfo *info,
                                    char *errbuf, int errbuf_size);
 
 /**
+ * 方案 A：内部播放入口（本地路径、零偏移）——池启用且策略允许时把 open 与
+ * 首读合并为一次 Worker 派发（zk_engine_open_prime）。`prime_frames` 为首读
+ * 请求帧数（0 = 等价 [native_decoder_open]）。公开读写契约不变；
+ * 未启用池 / 策略关闭 / 非播放路径时退回原 open+read。运行时开关
+ * `ARCHOERA_ERA_PRIME=1` 显式开启（默认关，保留普通派发）。
+ */
+NativeDecoder *native_decoder_open_playback(const char *path, int prime_frames,
+                                            NativeInfo *info, int *status_out,
+                                            char *errbuf, int errbuf_size);
+
+/**
  * 从内存字节切片打开自研内核解码器（纯内存源；docs/audio-memory-source.md §7）。
  * 契约同 [native_decoder_open]；`data` 所有权归调用方，须覆盖解码器生命周期。
  * 走直连 decoder 路径（非池）；未接管格式返回 NULL（调用方回退 FFmpeg-mem）。
@@ -70,6 +92,11 @@ NativeDecoder *native_decoder_open(const char *path, NativeInfo *info,
 NativeDecoder *native_decoder_open_mem(const void *data, size_t len, NativeInfo *info,
                                        int *status_out,
                                        char *errbuf, int errbuf_size);
+
+/** 方案 A：驻留内存源播放入口（open+prime 合并派发；契约同 [_playback]）。 */
+NativeDecoder *native_decoder_open_mem_playback(const void *data, size_t len, int prime_frames,
+                                                NativeInfo *info, int *status_out,
+                                                char *errbuf, int errbuf_size);
 
 /**
  * 从**宿主回调流**打开自研内核解码器（在线流式源；docs/audio-kernel-zig.md
@@ -126,6 +153,15 @@ int native_decoder_channels(const NativeDecoder *d);
 int64_t native_decoder_duration_us(const NativeDecoder *d);
 const char *native_decoder_codec_name(const NativeDecoder *d);
 
+/** 基准/诊断：是否走常驻池 stream seam（1 = 是）；非流式直连为 0。 */
+int native_decoder_is_stream(const NativeDecoder *d);
+
+/** 基准/诊断：本流式会话已提交的池任务数（open+prime 合并 = 1；直连路径 0）。 */
+long long native_decoder_task_count(const NativeDecoder *d);
+
+/** 基准/诊断：native_decoder_read 调用次数（管线拉块次数）。 */
+long long native_decoder_read_count(const NativeDecoder *d);
+
 /** 当前解码位置（毫秒，内核值；未做 seek 前导裁剪修正）。无内核/无效时返回 0。 */
 int64_t native_decoder_position_ms(const NativeDecoder *d);
 
@@ -154,14 +190,71 @@ void native_decoder_abort(NativeDecoder *d);
  * 启动常驻内核池（zk_engine_init；幂等：已启用直接返回 0）。
  * @return 0 成功；-1 失败（调用方继续旧路径——g_pool 保持 NULL）。
  */
-int native_decoder_pool_begin(int min_workers, int max_workers, int cap_tasks);
+NATIVE_DECODER_API int native_decoder_pool_begin(int min_workers, int max_workers, int cap_tasks);
 
 /** 停机并释放常驻内核池（zk_engine_shutdown + 置空；未启用时空操作）。
+ *  兼容既有语义 = 不允许温存（等价 [native_decoder_pool_end_ex](0)）。
  *  调用方须保证池上已无打开会话（open 的流经 native_decoder_close 已关闭）。 */
-void native_decoder_pool_end(void);
+NATIVE_DECODER_API void native_decoder_pool_end(void);
 
-/** 测试访问器：池是否已启用（g_pool 非 NULL）。 */
-int native_decoder_pool_active(void);
+/**
+ * M7 试验 A：释放一路业务引用（对应一次 pool_begin）。
+ * 最后一路业务引用归还时：若 allow_warm!=0、温存超时>0、无临时借用且内核
+ * [zk_engine_wait_idle_retainable] 等待尾部簿记收敛并确认池健康，则保留池并设置 idle deadline；
+ * 否则沿用原行为立即停池（仍有临时借用时只标过期待借用归还后摘除）。
+ * 失败/取消路径应传 allow_warm=0（不得延长驻留）。
+ */
+NATIVE_DECODER_API int native_decoder_pool_end_ex(int allow_warm);
+
+/** 测试访问器：池句柄是否仍存在（g_pool 非 NULL；过期待收尾的借用期间仍为 1）。
+ *  查询不建池、不续期、不触发池创建。 */
+NATIVE_DECODER_API int native_decoder_pool_active(void);
+
+/**
+ * M7：运行时配置空闲温存超时（毫秒；<=0 禁用，默认 0 = 关闭，行为与既往一致）。
+ * setter 优先并覆盖 ARCHOERA_ERA_WARM_MS（后者仅在首次 begin 读取一次）。
+ * 若当前处于空闲温存（state==2）且 ms<=0：立即撤销资格，无临时借用则锁外停机。
+ * @return 0 成功。
+ */
+NATIVE_DECODER_API int native_decoder_pool_set_warm_ms(int ms);
+
+/**
+ * M7：查询当前温存轮次（锁内快照）。
+ * @param gen        当前池代际（无池时为 0）
+ * @param epoch      温存轮次代际（每次武装/撤销/命中递增；无池时为 0）
+ * @param deadline_ns 本轮 idle deadline（仅 state==2 时非零）
+ * @param now_ns     同锁读取的 C 单调时钟（纳秒）
+ * @param state      0=none 1=active（业务引用>0） 2=warm（空闲保留）
+ *                   3=expired_pending（已过期待临时借用归还后停机）
+ * @return 1 = 存在已武装的温存期限（state==2）；否则 0。查询不建池、不续期。
+ */
+NATIVE_DECODER_API int native_decoder_pool_warm_info(uint64_t *gen, uint64_t *epoch,
+                                                     uint64_t *deadline_ns, uint64_t *now_ns,
+                                                     int *state);
+
+/**
+ * M7：宿主定时器/测试/基准驱动的到期回收（不依赖下一次播放，也不新增常驻线程）。
+ * 锁内复核池代际 gen、轮次 epoch、deadline 与当前时间；now>=deadline 视为过期。
+ * now_ns==0 时用 C 单调时钟。
+ * 身份不匹配（旧通知/已摘除/已取消/新一轮）→ 不改动并累计 stale，返回 0；
+ * 未到期 → 返回 0 不计数；到期且有临时借用 → 标 state=3（不再开放），返回 0；
+ * 到期且无借用 → 锁内摘除、锁外 zk_engine_shutdown，返回 1。
+ */
+NATIVE_DECODER_API int native_decoder_pool_reap_due(uint64_t gen, uint64_t epoch,
+                                                    uint64_t deadline_ns, uint64_t now_ns);
+
+/** M7 温存观测计数（仅累计次数/时长，不记录路径/音频）。 */
+typedef struct NativeDecoderWarmStats {
+    unsigned long long warm_hits;   /**< 截止前 begin 复用温存池的次数 */
+    unsigned long long warm_misses; /**< 开启温存但未能复用（新建池）的次数 */
+    unsigned long long reaps;       /**< 摘除并停机的次数（到期/禁用/借用归还） */
+    unsigned long long stale;       /**< 迟到/不匹配的 reap_due 次数 */
+    unsigned long long expired;     /**< 温存轮次到期或撤销的次数 */
+    unsigned long long retained_ns; /**< 空闲保留累计时长（纳秒） */
+} NativeDecoderWarmStats;
+
+/** M7：读取温存观测计数（out 为空时空操作）。 */
+NATIVE_DECODER_API void native_decoder_pool_warm_get_stats(NativeDecoderWarmStats *out);
 
 /** 测试访问器：进程内累计走 stream seam 的 open 次数（池启用的 open 命中即 +1，
  *  一直累加不回落；供测试证明 gated 引擎路径确实执行、env 关闭时不增加）。 */

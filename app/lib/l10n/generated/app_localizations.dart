@@ -5596,7 +5596,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsSecurityNote.
   ///
   /// In zh_CN, this message translates to:
-  /// **'不可逆删除本机全部账号凭据与登录会话（流媒体服务器密码、NT/KG登录态、本地 Subsonic 账号），并主动失效平台 token；不影响曲库、历史与下载文件。'**
+  /// **'不可逆删除本机全部账号凭据与登录会话（流媒体服务器密码、NT/KG登录态），并主动失效平台 token；不影响曲库、历史与下载文件。'**
   String get settingsSecurityNote;
 
   /// No description provided for @settingsSecurityStreaming.
@@ -5628,18 +5628,6 @@ abstract class AppLocalizations {
   /// In zh_CN, this message translates to:
   /// **'NT / KG 登录状态'**
   String get settingsSecuritySessionDesc;
-
-  /// No description provided for @settingsSecurityUserDb.
-  ///
-  /// In zh_CN, this message translates to:
-  /// **'本地用户库'**
-  String get settingsSecurityUserDb;
-
-  /// No description provided for @settingsSecurityUserDbDesc.
-  ///
-  /// In zh_CN, this message translates to:
-  /// **'Subsonic 账号与收藏数据'**
-  String get settingsSecurityUserDbDesc;
 
   /// No description provided for @settingsSecurityIntegrityHashOnly.
   ///
@@ -6378,18 +6366,6 @@ abstract class AppLocalizations {
   /// In zh_CN, this message translates to:
   /// **'内置 C 引擎（miniaudio）· 原生 FFI'**
   String get settingsAudioEngineDesc;
-
-  /// No description provided for @settingsSubsonicServer.
-  ///
-  /// In zh_CN, this message translates to:
-  /// **'Subsonic 服务端'**
-  String get settingsSubsonicServer;
-
-  /// No description provided for @settingsSubsonicDesc.
-  ///
-  /// In zh_CN, this message translates to:
-  /// **'Go FFI · 曲库自托管'**
-  String get settingsSubsonicDesc;
 
   /// No description provided for @settingsAboutDesc.
   ///
@@ -7417,12 +7393,6 @@ abstract class AppLocalizations {
   /// **'媒体库 · 用户数据库路径'**
   String get settingsSearchStorageSubtitle;
 
-  /// No description provided for @settingsSearchAboutSubtitle.
-  ///
-  /// In zh_CN, this message translates to:
-  /// **'音频引擎 · Subsonic 服务端'**
-  String get settingsSearchAboutSubtitle;
-
   /// No description provided for @repeatModeList.
   ///
   /// In zh_CN, this message translates to:
@@ -7738,7 +7708,7 @@ abstract class AppLocalizations {
   /// No description provided for @streamingHintDetail.
   ///
   /// In zh_CN, this message translates to:
-  /// **'添加流媒体服务器，浏览并播放服务器上的音乐（支持 Subsonic 家族 / Jellyfin / Emby，含本机内置 Subsonic 服务端）。'**
+  /// **'添加流媒体服务器，浏览并播放服务器上的音乐（支持 Subsonic 家族 / Jellyfin / Emby / Songloft）。'**
   String get streamingHintDetail;
 
   /// No description provided for @streamingServerAdd.
@@ -7914,18 +7884,6 @@ abstract class AppLocalizations {
   /// In zh_CN, this message translates to:
   /// **'默认端口：{port}（{type}）；留空则使用协议默认端口。'**
   String streamingServerPortNote({required Object port, required Object type});
-
-  /// No description provided for @streamingServerLocalTitle.
-  ///
-  /// In zh_CN, this message translates to:
-  /// **'本机内置服务端'**
-  String get streamingServerLocalTitle;
-
-  /// No description provided for @streamingServerLocalDesc.
-  ///
-  /// In zh_CN, this message translates to:
-  /// **'使用内置 Subsonic 服务端（本机媒体库）'**
-  String get streamingServerLocalDesc;
 
   /// No description provided for @streamingServerUsername.
   ///
@@ -12879,12 +12837,6 @@ abstract class AppLocalizations {
   /// **'不支持的服务器类型: {type}'**
   String streamingErrUnsupportedType({required String type});
 
-  /// No description provided for @streamingErrLocalServerMissing.
-  ///
-  /// In zh_CN, this message translates to:
-  /// **'未检测到本机 ArchoeraMvsync 服务端：请先启动本机内置服务端，或关闭「连接 ArchoeraMvsync 服务端」开关，手动填写主机和端口'**
-  String get streamingErrLocalServerMissing;
-
   /// No description provided for @streamingErrNoTokenAuth.
   ///
   /// In zh_CN, this message translates to:
@@ -13750,12 +13702,6 @@ abstract class AppLocalizations {
   /// In zh_CN, this message translates to:
   /// **'扫描失败（exit={code}）'**
   String libraryErrScanFailed({required int code});
-
-  /// No description provided for @streamingLocalServerDefaultName.
-  ///
-  /// In zh_CN, this message translates to:
-  /// **'本机 ArchoeraMvsync'**
-  String get streamingLocalServerDefaultName;
 }
 
 class _AppLocalizationsDelegate

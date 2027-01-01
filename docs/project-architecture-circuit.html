@@ -545,7 +545,7 @@
           <ul>
             <li>播放是 Dart 通过 FFI 直连 `libarchoera_mediaengine`。</li>
             <li>平台能力统一走 `libarchoera_platform`，不是 Dart 直调系统 API。</li>
-            <li>扫描 / 刮削 / Subsonic 都是独立原生模块。</li>
+            <li>扫描 / 刮削 / Songloft 都是独立原生模块。</li>
             <li>唯一显式子进程例外是 `archoera-vault`。</li>
           </ul>
         </div>
@@ -720,12 +720,12 @@
         group: "native",
         type: "native",
         title: "原生模块组",
-        meta: "scanner(C#) / scraper(C++) / subsonic(Go) / log(C)",
-        description: "除了音频引擎外，仓库里还存在多个语言各异但边界清晰的原生模块，它们分别做扫描、刮削、Subsonic 服务和统一日志。",
+        meta: "scanner(C#) / scraper(C++) / songloft(Go) / log(C)",
+        description: "除了音频引擎外，仓库里还存在多个语言各异但边界清晰的原生模块，它们分别做扫描、刮削、Songloft 客户端和统一日志。",
         files: [
           "app/core/scanner/ScannerEngine.cs",
           "app/core/scraper/src/scraper_lib.cpp",
-          "app/core/subsonic/main_ffi.go",
+          "app/core/songloft/main_ffi.go",
           "app/native/log/src"
         ]
       },
@@ -925,26 +925,26 @@
           "app/core/vault-rs/src"
         ]
       },
-      subsonic_dart: {
+      songloft_dart: {
         group: "ffi",
         type: "service",
-        title: "SubsonicController",
-        meta: "create / pollEvent / encrypt / decrypt / shred",
-        description: "Subsonic 在 Dart 侧是一条独立控制链，事件通过轮询拿，能力包括启动服务、加解密和文件 shred。",
+        title: "SongloftBindings / SongloftSession",
+        meta: "open / call / takeEvent / free",
+        description: "Songloft 客户端在 Dart 侧经 FFI 调用 Go 库，按 serverId 管理会话。",
         files: [
-          "app/lib/services/subsonic/subsonic_controller.dart",
-          "app/lib/services/subsonic/subsonic_bindings.dart"
+          "app/lib/services/streaming/songloft/songloft_bindings.dart",
+          "app/lib/services/streaming/songloft/songloft_session.dart"
         ]
       },
-      subsonic_go: {
+      songloft_go: {
         group: "native",
         type: "native",
-        title: "Go Subsonic 库",
-        meta: "c-shared / HTTP server / goroutine / transcoder",
-        description: "Go 侧以 c-shared 形式嵌入主进程，内部起 HTTP server 和 goroutine 处理外部请求。",
+        title: "Go Songloft 库",
+        meta: "c-shared / HTTP client / goroutine",
+        description: "Go 侧以 c-shared 形式嵌入主进程，仅实现 Songloft 客户端协议与会话状态。",
         files: [
-          "app/core/subsonic/main_ffi.go",
-          "app/core/subsonic/endpoints"
+          "app/core/songloft/main_ffi.go",
+          "app/core/songloft/songloft"
         ]
       }
     };
@@ -983,10 +983,10 @@
         tab: "模块通讯图",
         overview: "这一页更适合看数据怎么流动：谁发命令、谁回事件、谁写 SQLite、谁通过 FFI 或子进程跨边界。视图只维护层和关系，不再维护 x/y 坐标。",
         layers: [
-          { id: "ui", label: "UI / Dart 控制层", nodeIds: ["ui", "playback_core", "scanner_ui", "subsonic_dart"] },
+          { id: "ui", label: "UI / Dart 控制层", nodeIds: ["ui", "playback_core", "scanner_ui", "songloft_dart"] },
           { id: "api", label: "远端 API / 服务门面", nodeIds: ["source_core", "remote_apis", "platform_dart"] },
           { id: "ffi", label: "FFI 边界", nodeIds: ["audio_process", "engine_bindings", "scanner_ffi", "platform_bind"] },
-          { id: "native", label: "原生执行层", nodeIds: ["audio_engine_native", "scanner_native", "subsonic_go", "platform_native_impl", "os"] },
+          { id: "native", label: "原生执行层", nodeIds: ["audio_engine_native", "scanner_native", "songloft_go", "platform_native_impl", "os"] },
           { id: "storage", label: "文件 / 数据库 / 进程", nodeIds: ["library_db", "vault_proc"] }
         ],
         edges: [
@@ -1007,8 +1007,8 @@
           { from: "scanner_ffi", to: "scanner_native", kind: "call", label: "NativeAOT FFI", description: "扫描共享库进入 C# ScannerEngine 执行。" },
           { from: "scanner_native", to: "scanner_ui", kind: "event", label: "进度回调", description: "C# 扫描器把 JSON 进度回调给 Dart。" },
           { from: "scanner_native", to: "library_db", kind: "store", label: "直写 SQLite / covers", description: "扫描器执行完成后把曲库和封面数据写到文件系统。" },
-          { from: "ui", to: "subsonic_dart", kind: "call", label: "启动本地服务", description: "Subsonic 功能通过控制器创建和管理。" },
-          { from: "subsonic_dart", to: "subsonic_go", kind: "call", label: "create / pollEvent", description: "Dart 调进 Go c-shared 库并轮询服务事件。" },
+          { from: "ui", to: "songloft_dart", kind: "call", label: "客户端协议 FFI", description: "Songloft 客户端通过 Go c-shared 库访问远端服务器。" },
+          { from: "songloft_dart", to: "songloft_go", kind: "call", label: "open / call / takeEvent", description: "Dart 调进 Go c-shared 库并轮询事件。" },
           { from: "ui", to: "vault_proc", kind: "process", label: "密文存取 / 会话", description: "登录态、凭据方案和解锁过程都要通过 vault 子进程。" }
         ]
       }

@@ -6,7 +6,7 @@ import 'dart:io';
 
 /// FFI 动态库模块标识与文件名/查找路径约定。
 ///
-/// 收敛 engine/scanner/scraper/subsonic/downloader 各模块原先独立的
+/// 收敛 engine/scanner/scraper/songloft/downloader 各模块原先独立的
 /// ancestors 查找 + dev 兜底逻辑（见 [NativeLibPaths]），统一承载：
 /// 平台文件名、环境变量名、候选相对路径。
 enum NativeModule {
@@ -54,10 +54,10 @@ enum NativeModule {
     candidates: ['native', 'scraper/build', 'core/scraper/build'],
   ),
 
-  /// Subsonic 服务端库（libarchoera_subsonic.{so,dylib} / archoera_subsonic.dll）。
-  subsonic(
-    'archoera_subsonic',
-    candidates: ['native', 'subsonic/build', 'core/subsonic/build'],
+  /// Songloft 客户端 Go FFI 库（libarchoera_songloft.{so,dylib} / archoera_songloft.dll）。
+  songloft(
+    'archoera_songloft',
+    candidates: ['native', 'songloft/build', 'core/songloft/build'],
   ),
 
   /// 下载库（libarchoera_downloader.{so,dylib} / archoera_downloader.dll，

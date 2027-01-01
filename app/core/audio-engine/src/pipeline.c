@@ -96,7 +96,11 @@ struct AudioPipeline {
     char         native_err[256]; /* native open 失败诊断（仅日志） */
     float       *native_buf;    /* native 读缓冲（float 交错） */
     int          native_buf_frames; /* native_buf 帧容量 */
+    int          native_src_rate;    /* native 源采样率（open 后不变，缓存免每块查询） */
+    int          native_src_channels; /* native 源声道数（open 后不变，缓存） */
     Resampler   *resampler;
+    bool         resampler_ready;    /* resampler 已按实际输入格式初始化（免每块查询） */
+    bool         resampler_passthrough; /* 直通：同率/同声道/f32，可省去中转拷贝 */
     Encoder     *encoder;
 
     /* store 内存源模式（pipeline_create_store，docs/audio-memory-source.md §7）：
@@ -432,7 +436,8 @@ static AudioPipeline* pipeline_create_impl(const char *source,
                                             const EngineConfig *cfg,
                                             OutputCallback output,
                                             void *user,
-                                            int *open_status)
+                                            int *open_status,
+                                            bool playback_intent)
 {
     if (open_status) *open_status = 0;
     if (!cfg || !output) return NULL;
@@ -468,8 +473,17 @@ static AudioPipeline* pipeline_create_impl(const char *source,
             if (base && blen > 0) {
                 NativeInfo ninfo;
                 int st = 1; /* 默认 unsupported */
-                p->native = native_decoder_open_mem(base, (size_t)blen, &ninfo, &st,
-                                                    p->native_err, sizeof(p->native_err));
+                /* 方案 A：仅播放入口且零偏移时请求首块预读（open+prime 单任务）；
+                 * 批处理/非零偏移保持普通 open+read。 */
+                const int prime_frames = (playback_intent && cfg->start_offset_ms == 0)
+                                             ? NATIVE_CHUNK_FRAMES : 0;
+                p->native = prime_frames > 0
+                                ? native_decoder_open_mem_playback(base, (size_t)blen,
+                                                                   prime_frames, &ninfo, &st,
+                                                                   p->native_err,
+                                                                   sizeof(p->native_err))
+                                : native_decoder_open_mem(base, (size_t)blen, &ninfo, &st,
+                                                          p->native_err, sizeof(p->native_err));
                 p->native_status = st;
                 if (p->native) {
                     p->native_active = true;
@@ -526,8 +540,16 @@ static AudioPipeline* pipeline_create_impl(const char *source,
         } else {
             NativeInfo ninfo;
             int st = 1; /* 默认 unsupported */
-            p->native = native_decoder_open(source, &ninfo, &st,
-                                            p->native_err, sizeof(p->native_err));
+            /* 方案 A：内部播放入口且零偏移 → 合并 open+首读（一次 Worker 派发）。
+             * 非播放/非零偏移/URL/批处理保持普通 open，随后首次 read 走原路。 */
+            const int prime_frames = (playback_intent && cfg->start_offset_ms == 0)
+                                         ? NATIVE_CHUNK_FRAMES : 0;
+            p->native = prime_frames > 0
+                            ? native_decoder_open_playback(source, prime_frames, &ninfo, &st,
+                                                           p->native_err,
+                                                           sizeof(p->native_err))
+                            : native_decoder_open(source, &ninfo, &st,
+                                                  p->native_err, sizeof(p->native_err));
             p->native_status = st;
             if (p->native) {
                 p->native_active = true;
@@ -580,6 +602,10 @@ static AudioPipeline* pipeline_create_impl(const char *source,
                                     : decoder_sample_rate(p->dec);
     int src_channels = p->native_active ? native_decoder_channels(p->native)
                                         : decoder_channels(p->dec);
+    if (p->native_active) {
+        p->native_src_rate = src_rate;
+        p->native_src_channels = src_channels;
+    }
     const char *src_codec = p->native_active
                             ? native_decoder_codec_name(p->native)
                             : decoder_codec_name(p->dec);
@@ -718,6 +744,8 @@ static AudioPipeline* pipeline_create_impl(const char *source,
             p->native = NULL;
             p->native_active = false;
             p->native_http = false; /* 已回退 FFmpeg：transport 口径同步复位 */
+            p->native_src_rate = 0;
+            p->native_src_channels = 0;
             if (p->era_url_cb) { /* 在线回调流：native 已关，释放宿主 AVIO 传输 */
                 EraUrlCb *cb = (EraUrlCb *)p->era_url_cb;
                 cb->aborted = 1; /* 打断任何在途阻塞 IO 后再关闭 */
@@ -781,7 +809,7 @@ AudioPipeline* pipeline_create(const char *source,
                                 OutputCallback output,
                                 void *user)
 {
-    return pipeline_create_impl(source, NULL, NULL, cfg, output, user, NULL);
+    return pipeline_create_impl(source, NULL, NULL, cfg, output, user, NULL, false);
 }
 
 AudioPipeline* pipeline_create_with_headers(const char *source,
@@ -790,7 +818,7 @@ AudioPipeline* pipeline_create_with_headers(const char *source,
                                             OutputCallback output,
                                             void *user)
 {
-    return pipeline_create_impl(source, headers, NULL, cfg, output, user, NULL);
+    return pipeline_create_impl(source, headers, NULL, cfg, output, user, NULL, false);
 }
 
 AudioPipeline* pipeline_create_with_headers_status(const char *source,
@@ -800,7 +828,17 @@ AudioPipeline* pipeline_create_with_headers_status(const char *source,
                                                    void *user,
                                                    int *open_status)
 {
-    return pipeline_create_impl(source, headers, NULL, cfg, output, user, open_status);
+    return pipeline_create_impl(source, headers, NULL, cfg, output, user, open_status, false);
+}
+
+AudioPipeline* pipeline_create_playback_status(const char *source,
+                                               const char *headers,
+                                               const EngineConfig *cfg,
+                                               OutputCallback output,
+                                               void *user,
+                                               int *open_status)
+{
+    return pipeline_create_impl(source, headers, NULL, cfg, output, user, open_status, true);
 }
 
 /* SegStore 内存源（docs/audio-memory-source.md §7）：整曲已在 store、可 seek；
@@ -810,7 +848,15 @@ AudioPipeline* pipeline_create_store(SegStore *store,
                                       OutputCallback output,
                                       void *user)
 {
-    return pipeline_create_impl(NULL, NULL, store, cfg, output, user, NULL);
+    return pipeline_create_impl(NULL, NULL, store, cfg, output, user, NULL, false);
+}
+
+AudioPipeline* pipeline_create_store_playback(SegStore *store,
+                                              const EngineConfig *cfg,
+                                              OutputCallback output,
+                                              void *user)
+{
+    return pipeline_create_impl(NULL, NULL, store, cfg, output, user, NULL, true);
 }
 
 /* 处理链前段（不含 tempo）：低频管理 → 参数化 EQ → 固定 EQ → 响度 →
@@ -884,13 +930,14 @@ static int process_dsp_chain(AudioPipeline *p, float *pcm, int samples)
 /* 处理单帧 PCM 数据（FFmpeg 后端：AVFrame → swr 重采样 → DSP 链） */
 static int process_frame(AudioPipeline *p, AVFrame *frame)
 {
-    /* 延迟初始化重采样器 */
-    if (!resampler_is_initialized(p->resampler)) {
+    /* 延迟初始化重采样器（就绪标志缓存在管线内，免每块跨 TU 查询） */
+    if (!p->resampler_ready) {
         int ret = resampler_set_input_format(p->resampler,
             frame->sample_rate,
             frame->ch_layout.nb_channels,
             frame->format);
         if (ret < 0) return ret;
+        p->resampler_ready = true;
     }
 
     int in_samples = frame->nb_samples;
@@ -927,8 +974,33 @@ static int process_frame(AudioPipeline *p, AVFrame *frame)
  * @return 1 处理了数据，0 EOF，<0 错误 */
 static int native_process_chunk(AudioPipeline *p)
 {
-    int src_ch = native_decoder_channels(p->native);
+    int src_ch = p->native_src_channels;
     if (src_ch <= 0) return -1;
+
+    /* 直通稳态（f32 交错、同采样率、同声道数）：内核直接写入 pcm_temp，
+     * 省去 native_buf → pcm_temp 的一次整块拷贝；首块（格式尚未判定）与
+     * 需重采样/声道转换时仍走 native_buf + swr 路径。native 按源声道交错
+     * 写入，故要求源声道数 == 输出声道数，且 pcm_temp 帧容量足够单次读块。 */
+    if (p->resampler_passthrough &&
+        p->native_src_channels == p->cfg.output_channels &&
+        p->pcm_temp_capacity >= p->native_buf_frames) {
+        int ch = 0;
+        int frames = native_decoder_read(p->native, p->pcm_temp,
+                                         p->native_buf_frames, &ch);
+        if (frames < 0) return frames;
+        if (frames == 0) return 0; /* EOF */
+        if (ch <= 0 || ch > src_ch) ch = src_ch; /* 容错：首帧声道缺失用源声道数 */
+
+        /* 输入输出同址：resampler_process 直通分支仅累加输出计数（位置语义
+         * 与 swr 路径一致），不做拷贝。 */
+        const uint8_t *in_ptr = (const uint8_t *)p->pcm_temp;
+        int out_samples = resampler_process(p->resampler, &in_ptr, frames,
+                                             p->pcm_temp, p->pcm_temp_capacity);
+        if (out_samples < 0) return -1;
+        if (out_samples == 0) return 1; /* 无输出；继续读 */
+        int r = process_dsp_chain(p, p->pcm_temp, out_samples);
+        return r < 0 ? r : 1;
+    }
 
     int ch = 0;
     int frames = native_decoder_read(p->native, p->native_buf,
@@ -938,15 +1010,19 @@ static int native_process_chunk(AudioPipeline *p)
     if (frames == 0) return 0; /* EOF */
     if (ch <= 0 || ch > src_ch) ch = src_ch; /* 容错：首帧声道缺失用源声道数 */
 
-    /* 重采样器输入为 float32 交错（native 输出即此格式） */
-    if (!resampler_is_initialized(p->resampler)) {
+    int native_sr = p->native_src_rate;
+    /* 重采样器输入为 float32 交错（native 输出即此格式）；就绪状态缓存在
+     * 管线内（初始化为按首个有效块的声道数，后续块不再重复查询） */
+    if (!p->resampler_ready) {
+        if (native_sr <= 0) return -1;
         int ret = resampler_set_input_format(p->resampler,
-            native_decoder_sample_rate(p->native), ch, AV_SAMPLE_FMT_FLT);
+            native_sr, ch, AV_SAMPLE_FMT_FLT);
         if (ret < 0) return ret;
+        p->resampler_ready = true;
+        p->resampler_passthrough = resampler_is_passthrough(p->resampler);
     }
 
     /* 估算输出样本数并保证缓冲足够（同 FFmpeg 路径） */
-    int native_sr = native_decoder_sample_rate(p->native);
     if (native_sr <= 0) return -1;
     int64_t max_out64 = (int64_t)frames * p->cfg.output_sample_rate /
                         native_sr + 256;
@@ -1389,6 +1465,21 @@ const char *pipeline_backend(const AudioPipeline *p)
 {
     if (!p || !p->backend) return "unknown";
     return p->backend;
+}
+
+int pipeline_native_is_stream(const AudioPipeline *p)
+{
+    return (p && p->native) ? native_decoder_is_stream(p->native) : 0;
+}
+
+long long pipeline_native_task_count(const AudioPipeline *p)
+{
+    return (p && p->native) ? native_decoder_task_count(p->native) : 0;
+}
+
+long long pipeline_native_read_count(const AudioPipeline *p)
+{
+    return (p && p->native) ? native_decoder_read_count(p->native) : 0;
 }
 
 int pipeline_get_output_channels(const AudioPipeline *p)
