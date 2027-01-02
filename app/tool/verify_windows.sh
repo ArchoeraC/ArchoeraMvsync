@@ -45,11 +45,11 @@ if [ "${ARCHOERA_VERIFY_FORCE_ZIG:-0}" = "1" ] || [ ! -x "$CL_DIR/cl" ]; then
   if command -v zig >/dev/null 2>&1; then
     MODE="zig"
   else
-    echo "找不到 msvc-wine cl：$CL_DIR/cl（设 MSVC_INSTALL_DIR），也没有 zig 可降级" >&2
+    echo "msvc-wine cl not found: $CL_DIR/cl (set MSVC_INSTALL_DIR), and no zig to fall back to" >&2
     exit 1
   fi
 elif ! command -v wine >/dev/null 2>&1; then
-  echo "缺少 wine（msvc-wine 需要）；或设 ARCHOERA_VERIFY_FORCE_ZIG=1 走 zig" >&2
+  echo "missing wine (required by msvc-wine); or set ARCHOERA_VERIFY_FORCE_ZIG=1 to use zig" >&2
   exit 1
 fi
 
@@ -61,9 +61,9 @@ elif command -v objdump >/dev/null 2>&1; then
   READ_EXPORTS="objdump"
 fi
 
-echo "模式      : $MODE"
+echo "mode      : $MODE"
 echo "OUT       : $BUILD_DIR"
-echo "导出校验  : ${READ_EXPORTS:-<无（跳过符号检查）>}"
+echo "exports   : ${READ_EXPORTS:-<none (symbol check skipped)>}"
 echo
 
 incs=(-I "$PLATFORM_DIR/include" -I "$PLATFORM_DIR/src")
@@ -80,7 +80,7 @@ if [ "$MODE" = "msvc" ]; then
   export WINEDEBUG="${WINEDEBUG:--all}"
 
   echo "msvc-wine : $CL_DIR"
-  echo "cppwinrt  : ${CPPWINRT_INCLUDE:-<无（WinRT 分支自动降级）>}"
+  echo "cppwinrt  : ${CPPWINRT_INCLUDE:-<none (WinRT branch auto-disabled)>}"
   echo
 
   set +e
@@ -107,7 +107,7 @@ else
   # 缓存落 BUILD_DIR，避免污染 ~/.cache/zig 也不受只读 HOME 影响。
   export ZIG_LOCAL_CACHE_DIR="$BUILD_DIR/zig-cache"
   export ZIG_GLOBAL_CACHE_DIR="$BUILD_DIR/zig-global-cache"
-  echo "zig       : $(command -v zig)（x86_64-windows-gnu / mingw-w64，非 MSVC）"
+  echo "zig       : $(command -v zig) (x86_64-windows-gnu / mingw-w64, not MSVC)"
   echo
 
   set +e
@@ -138,7 +138,7 @@ if [ $rc -eq 0 ] && [ -n "$READ_EXPORTS" ]; then
              apl_window_stop_events; do
     if ! grep -q "Name: ${sym}\$" "$BUILD_DIR/exports.txt" \
        && ! grep -q "[[:space:]]${sym}\$" "$BUILD_DIR/exports.txt"; then
-      echo "❌ 缺少导出符号：$sym" >&2
+      echo "❌ missing exported symbol: $sym" >&2
       missing=1
     fi
   done
@@ -148,13 +148,13 @@ fi
 echo
 if [ $rc -eq 0 ]; then
   if [ "$MODE" = "msvc" ]; then
-    echo "✅ Windows 端编译+链接通过（MSVC，导出符号齐全）"
+    echo "✅ Windows compile + link ok (MSVC, all exports present)"
   else
-    echo "✅ Windows 端编译+链接通过（zig/mingw-w64 降级校验，导出符号齐全）"
-    echo "   注意：这不是 MSVC 验收——WinRT/SMTC 分支未编译，严格语义仍以 CI Windows runner 为准。"
+    echo "✅ Windows compile + link ok (zig/mingw-w64 fallback, all exports present)"
+    echo "   note: this is not MSVC acceptance - WinRT/SMTC branches are not compiled, strict semantics still follow the CI Windows runner."
   fi
   ls -l "$BUILD_DIR"/archoera_platform.*
 else
-  echo "❌ Windows 端编译/链接/导出校验失败" >&2
+  echo "❌ Windows compile/link/export verify failed" >&2
 fi
 exit $rc

@@ -450,7 +450,7 @@ fn writeHeader(w: *TestBits, type_bits: u6, wasted: u8) !void {
     }
 }
 
-test "subframe: constant 单值填充" {
+test "subframe: constant single-value fill" {
     var w = TestBits.init();
     defer w.deinit();
     try writeHeader(&w, 0, 0);
@@ -463,7 +463,7 @@ test "subframe: constant 单值填充" {
     try testing.expectEqualSlices(i32, &.{ 0x1234, 0x1234, 0x1234, 0x1234 }, out);
 }
 
-test "subframe: verbatim 逐样本" {
+test "subframe: verbatim per sample" {
     var w = TestBits.init();
     defer w.deinit();
     try writeHeader(&w, 1, 0);
@@ -477,7 +477,7 @@ test "subframe: verbatim 逐样本" {
     try testing.expectEqualSlices(i32, &.{ 1, -32768, 32767, -1 }, out);
 }
 
-test "subframe: fixed order 1 递推" {
+test "subframe: fixed order 1 recurrence" {
     // warm-up=100，残差 [1,2,3,-4] → 样本 [100,101,103,106,102]
     var w = TestBits.init();
     defer w.deinit();
@@ -495,7 +495,7 @@ test "subframe: fixed order 1 递推" {
     try testing.expectEqualSlices(i32, &.{ 100, 101, 103, 106, 102 }, out);
 }
 
-test "subframe: fixed order 4（bps+order 超 32 → 宽式）" {
+test "subframe: fixed order 4 (bps+order over 32 -> wide path)" {
     // bps=30, order=4 → 30+4=34 > 32 → fixed_wide；样本递推 out[i]=out[i-1]
     var w = TestBits.init();
     defer w.deinit();
@@ -515,7 +515,7 @@ test "subframe: fixed order 4（bps+order 超 32 → 宽式）" {
     try testing.expectEqualSlices(i32, &.{ 1000, 2000, 3000, 4000, 5000, 6000, 7000, 8000, 9000, 10000 }, out);
 }
 
-test "subframe: lpc order 1 重建" {
+test "subframe: lpc order 1 reconstruction" {
     // coeff=2, qlevel=1 → 预测 = (2*prev)>>1 = prev；残差 [1,2,3]
     var w = TestBits.init();
     defer w.deinit();
@@ -538,7 +538,7 @@ test "subframe: lpc order 1 重建" {
     try testing.expectEqualSlices(i32, &.{ 50, 51, 53, 56 }, out);
 }
 
-test "subframe: wasted bits 左移" {
+test "subframe: wasted bits shift left" {
     // bps=8, wasted=2 → 内容 6 位；值 0b001010=10 → 40
     var w = TestBits.init();
     defer w.deinit();
@@ -552,7 +552,7 @@ test "subframe: wasted bits 左移" {
     try testing.expectEqualSlices(i32, &.{ 40, 80, 20, 60 }, out);
 }
 
-test "subframe: 33 位 constant（wide 路径）" {
+test "subframe: 33-bit constant (wide path)" {
     // 33 位值 0x1_0000_0000 → -4294967296
     var w = TestBits.init();
     defer w.deinit();
@@ -568,7 +568,7 @@ test "subframe: 33 位 constant（wide 路径）" {
     try testing.expectEqualSlices(i64, &.{ -4294967296, -4294967296, -4294967296 }, out);
 }
 
-test "subframe: 33 位 fixed order 1（wide 路径）" {
+test "subframe: 33-bit fixed order 1 (wide path)" {
     // warm-up 33 位 = 4294967295（0x7FFFFFFF + 1 位组合），残差 [1,2]
     var w = TestBits.init();
     defer w.deinit();
@@ -588,7 +588,7 @@ test "subframe: 33 位 fixed order 1（wide 路径）" {
     try testing.expectEqualSlices(i64, &.{ 4294967295, 4294967296, 4294967298 }, out);
 }
 
-test "subframe: 非法输入 → Corrupt" {
+test "subframe: invalid input -> Corrupt" {
     // padding=1
     var w1 = TestBits.init();
     defer w1.deinit();
@@ -663,7 +663,7 @@ fn lpcReference(out: []i32, coeffs: *const [32]i32, order: usize, qlevel: u6, bl
     }
 }
 
-test "subframe: fixed 重建各阶与 i64 参考逐位一致（含极值）" {
+test "subframe: fixed reconstruction of every order matches the i64 reference bit for bit (including extremes)" {
     var prng = std.Random.DefaultPrng.init(0xF1AC_0001);
     const rnd = prng.random();
     const n = 48;
@@ -692,7 +692,7 @@ test "subframe: fixed 重建各阶与 i64 参考逐位一致（含极值）" {
     }
 }
 
-test "subframe: lpc 重建各阶与通用参考逐位一致" {
+test "subframe: lpc reconstruction of every order matches the generic reference bit for bit" {
     var prng = std.Random.DefaultPrng.init(0xF1AC_0002);
     const rnd = prng.random();
     const n = 40;
@@ -715,7 +715,7 @@ test "subframe: lpc 重建各阶与通用参考逐位一致" {
     }
 }
 
-test "subframe: lpc 重建 i32 边界（大系数）" {
+test "subframe: lpc reconstruction at the i32 boundary (large coefficients)" {
     // order=1，coeff=16383（coeff_prec=15 的极值），样本 131072 → 和 2147352576（恰在 i32 内）
     var coeffs: [32]i32 = undefined;
     @memset(&coeffs, 0);

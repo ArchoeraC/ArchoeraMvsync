@@ -18,7 +18,7 @@ import 'package:archoera_mvsync/services/kugou/kugou_parse.dart'
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  group('KG 品质链：relate_goods 按 level 解析（公开歌单）', () {
+  group('KG quality chain: relate_goods parsed by level (public playlists)', () {
     Map<String, dynamic> playlistItem() => {
       'name': '李佳薇 - 一万零一次沉溺',
       'hash': '1334ED91D7828C5BBE098FADBFD16CD0',
@@ -63,7 +63,7 @@ void main() {
       ],
     };
 
-    test('四档 hash / size 全部保留（不再只剩 128k）', () {
+    test('all four tiers keep hash / size (no longer only 128k)', () {
       final t = kgTrackFromKgPlain(playlistItem(), preferMergedName: true);
       final k = t.kugou!;
       expect(k.hashes.keys, containsAll(['128k', '320k', 'flac', 'flac24bit']));
@@ -75,7 +75,7 @@ void main() {
       expect(k.hashFor('lossless'), '29665767B5469825F8F5E4DC64B07D85');
     });
 
-    test('level 0（不可用）跳过，非法 hash 跳过', () {
+    test('level 0 (unavailable) and illegal hashes are skipped', () {
       final item = playlistItem();
       (item['relate_goods'] as List).add({
         'hash': 'BADLEVEL',
@@ -94,7 +94,7 @@ void main() {
       expect(t.kugou!.hashes.length, 4);
     });
 
-    test('旧数据仍带 quality 字符串时兼容', () {
+    test('legacy data carrying a quality string still works', () {
       final t = kgTrackFromKgPlain({
         'name': 'A - B',
         'hash': 'H128',
@@ -108,8 +108,8 @@ void main() {
     });
   });
 
-  group('KG 品质链：网关 songlist 的 audio_info（榜单 / 每日推荐）', () {
-    test('audio_info + album_info + authors 全部解析', () {
+  group('KG quality chain: gateway songlist audio_info (charts / daily recommendation)', () {
+    test('audio_info + album_info + authors all parse', () {
       final t = kgTrackFromKgPlain({
         'songname': '白日梦醒',
         'author_name': '周太初',
@@ -159,8 +159,8 @@ void main() {
     });
   });
 
-  group('KG 品质链：平铺 / 专辑网关 shape', () {
-    test('歌手单曲：hash_high → Hi-Res', () {
+  group('KG quality chain: flat / album gateway shapes', () {
+    test('artist singles: hash_high -> Hi-Res', () {
       final t = kgTrackFromKgPlain({
         'audio_name': '发如雪',
         'author_name': '周杰伦',
@@ -185,7 +185,7 @@ void main() {
       expect(t.kugou!.sizes['flac24bit'], 37017096);
     });
 
-    test('专辑网关：base / audio_info / album_info 嵌套', () {
+    test('album gateway: nested base / audio_info / album_info', () {
       final t = kgTrackFromKgPlain({
         'base': {
           'audio_id': 261918,

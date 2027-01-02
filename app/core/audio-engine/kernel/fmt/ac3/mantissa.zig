@@ -529,7 +529,7 @@ test "dequantizeCoeff: mantissa=1000 exp=2 → 250.0" {
     try std.testing.expectEqual(@as(f32, 1.0), dequantizeCoeff(16777216, 24));
 }
 
-test "deq_tab/qbits_by_bap：256 项查表与逐值钳位一致" {
+test "deq_tab/qbits_by_bap: 256-entry table matches per-value clamping" {
     // 指数以 i8 位模式全枚举：负数钳到 0、>24 钳到 24
     for (0..256) |i| {
         const e: i32 = @as(i8, @bitCast(@as(u8, @intCast(i))));
@@ -543,7 +543,7 @@ test "deq_tab/qbits_by_bap：256 项查表与逐值钳位一致" {
     }
 }
 
-test "bap>=6 尾数：对齐高位 + 算术右移 8 与原「符号扩展再左移」等价" {
+test "bap>=6 mantissa: top-bit align + arithmetic shift right 8 equals sign-extend then shift left" {
     const q = [_]u6{ 5, 6, 7, 8, 9, 10, 11, 12, 14, 16 };
     for (q) |qbits| {
         const mask: u32 = (@as(u32, 1) << @intCast(@as(u32, qbits) - 1) << 1) - 1;
@@ -563,7 +563,7 @@ test "bap>=6 尾数：对齐高位 + 算术右移 8 与原「符号扩展再左�
     }
 }
 
-test "mask_by_bap + 算术右移 40：与「对齐高位再算术右移 8」逐值一致" {
+test "mask_by_bap + arithmetic shift right 40: matches top-bit align then shift right 8 per value" {
     // 覆盖 bap 6..15（qbits 5..16）以及 >15 的钳位条目
     var bap: usize = 6;
     while (bap < 256) : (bap += 1) {
@@ -581,7 +581,7 @@ test "mask_by_bap + 算术右移 40：与「对齐高位再算术右移 8」逐�
     }
 }
 
-test "windowWord：fast 与逐字节拼接在窗口完整时逐位一致" {
+test "windowWord: fast path matches byte-by-byte assembly when the window is complete" {
     var data: [16]u8 = undefined;
     for (0..16) |i| data[i] = @truncate(i * 37 + 11);
     for (0..9) |bp| {
@@ -594,7 +594,7 @@ test "windowWord：fast 与逐字节拼接在窗口完整时逐位一致" {
     }
 }
 
-test "JitterRng: 首 14 步抽取与参考序列一致" {
+test "JitterRng: first 14 draws match the reference sequence" {
     var lcg: JitterRng = .{};
     lcg.init(0);
     const expected = [_]u32{
@@ -607,7 +607,7 @@ test "JitterRng: 首 14 步抽取与参考序列一致" {
     }
 }
 
-test "tables: bap3/bap5 表与 symmetric dequant 一致" {
+test "tables: bap3/bap5 tables match symmetric dequant" {
     t.initStatic();
     try std.testing.expectEqual(@as(i32, -7190235), t.bap3_mantissas[0]);
     try std.testing.expectEqual(@as(i32, 7190235), t.bap3_mantissas[6]);
@@ -616,7 +616,7 @@ test "tables: bap3/bap5 表与 symmetric dequant 一致" {
     try std.testing.expectEqual(@as(i32, 0), t.bap5_mantissas[15]);
 }
 
-test "尾数 f32 镜像表：逐值等于 i32→f32，且反量化结果与整数路径逐位一致" {
+test "mantissa f32 mirror table: equals i32->f32 per value and dequantizes bit-identically to the integer path" {
     t.initStatic();
     const exact = struct {
         fn chk(iv: i32, fv: f32) !void {

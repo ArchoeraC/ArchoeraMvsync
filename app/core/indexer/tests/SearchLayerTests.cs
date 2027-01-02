@@ -42,12 +42,12 @@ internal static class SearchLayerTests
             + " OR {pinyin_meta_tok pinyin_lyrics_tok} : \"wo ai ni\""
             + " OR ({initials_meta_tok initials_lyrics_tok} : \"wa an\"))";
         var match = SearchQuery.CompileMatch(tokens, metadata: false);
-        Program.Check("查询编译器: 我爱你 主趟", match == expected, match ?? "<null>");
+        Program.Check("query compiler: the 我爱你 main pass", match == expected, match ?? "<null>");
 
         var meta = SearchQuery.CompileMatch(tokens, metadata: true);
         const string metaPrefix =
             "{title_tok artist_tok album_tok filename_tok pinyin_meta_tok initials_meta_tok reading_meta_tok} : ";
-        Program.Check("查询编译器: metadata 列过滤",
+        Program.Check("query compiler: metadata column filtering",
             meta == metaPrefix + expected, meta ?? "<null>");
 
         // T3.4 V4：歌词首字母关闭时首字母支只扫元数据列，拼音支不变。
@@ -55,54 +55,54 @@ internal static class SearchLayerTests
             + " OR {pinyin_meta_tok pinyin_lyrics_tok} : \"wo ai ni\""
             + " OR ({initials_meta_tok} : \"wa an\"))";
         var pruned = SearchQuery.CompileMatch(tokens, metadata: false, lyricsInitials: false);
-        Program.Check("查询编译器: 歌词首字母关闭 → 首字母支只扫元数据列",
+        Program.Check("query compiler: with lyrics initials off the initials branch only scans metadata columns",
             pruned == prunedExpected, pruned ?? "<null>");
 
         var loose = SearchQuery.CompilePinyinLoose(Analyzer.AnalyzeQuery("周伦"), metadata: false);
-        Program.Check("查询编译器: 周伦 拼音宽松含 n/l 模糊音",
+        Program.Check("query compiler: the relaxed pinyin for 周伦 includes the n and l fuzzy pairs",
             loose == "{pinyin_meta_tok pinyin_lyrics_tok} : ((\"zhou\" OR \"zou\") AND (\"lun\"* OR \"nun\"*))",
             loose ?? "<null>");
 
         // T1-6 模糊音：平翘舌 / 前后鼻音双向扩展（仅兜底趟）。
         var zongguo = SearchQuery.CompilePinyinLoose(Analyzer.AnalyzeQuery("zongguo"), metadata: false);
-        Program.Check("查询编译器: zongguo 扩展 zh",
+        Program.Check("query compiler: zongguo expands to zh",
             zongguo == "{pinyin_meta_tok pinyin_lyrics_tok} : ((\"zong\" OR \"zhong\") AND \"guo\"*)",
             zongguo ?? "<null>");
         var shanghai = SearchQuery.CompilePinyinLoose(Analyzer.AnalyzeQuery("shanghai"), metadata: false);
-        Program.Check("查询编译器: shanghai 声母+韵母组合（≤4 变体）",
+        Program.Check("query compiler: shanghai combines initials and finals (at most 4 variants)",
             shanghai == "{pinyin_meta_tok pinyin_lyrics_tok}"
                 + " : ((\"shang\" OR \"sang\" OR \"shan\" OR \"san\") AND (\"hai\"* OR \"fai\"*))",
             shanghai ?? "<null>");
         // 英文词不是有效拼音音节 → 不套用 n/l、f/h 规则。
         var english = SearchQuery.CompilePinyinLoose(Analyzer.AnalyzeQuery("hello world"), metadata: false);
-        Program.Check("查询编译器: 英文词不扩展模糊音",
+        Program.Check("query compiler: English words do not expand fuzzy sounds",
             english is not null && !english.Contains("fello", StringComparison.Ordinal)
                 && !english.Contains("world\"* OR", StringComparison.Ordinal)
                 && english.Contains("\"world\"*", StringComparison.Ordinal),
             english ?? "<null>");
 
         var reading = SearchQuery.CompileReading(Analyzer.AnalyzeQuery("kurarin"), metadata: false);
-        Program.Check("查询编译器: kurarin 读音 bigram 短语",
+        Program.Check("query compiler: kurarin becomes a reading bigram phrase",
             reading == "{reading_meta_tok lyrics_rom_tok} : (\"ku ur ra ar ri in\")", reading ?? "<null>");
 
         // T1-1 规范形：Hepburn / Kunrei 折叠成同一表达式。
         var shitsuke = SearchQuery.CompileReading(Analyzer.AnalyzeQuery("shitsuke"), metadata: false);
-        Program.Check("查询编译器: shitsuke 折叠为规范形",
+        Program.Check("query compiler: shitsuke folds to the canonical form",
             shitsuke == "{reading_meta_tok lyrics_rom_tok} : (\"si it tu uk ke\")", shitsuke ?? "<null>");
         var situke = SearchQuery.CompileReading(Analyzer.AnalyzeQuery("situke"), metadata: false);
-        Program.Check("查询编译器: shitsuke / situke 一致", situke == shitsuke, situke ?? "<null>");
+        Program.Check("query compiler: shitsuke and situke agree", situke == shitsuke, situke ?? "<null>");
         var kinen = SearchQuery.CompileReading(Analyzer.AnalyzeQuery("kinen"), metadata: false);
-        Program.Check("查询编译器: ん+元音 放宽变体 OR",
+        Program.Check("query compiler: ん plus a vowel relaxes into an OR of variants",
             kinen == "{reading_meta_tok lyrics_rom_tok} : ((\"ki in ne en\" OR \"ki in nn ne en\"))",
             kinen ?? "<null>");
 
         var cross = SearchQuery.CompileCrossLingual(Analyzer.AnalyzeQuery("love"), metadata: false);
-        Program.Check("查询编译器: love 跨语言候选含 爱",
+        Program.Check("query compiler: the cross-lingual candidates for love include 爱",
             cross is not null && cross.Contains("\"爱\"", StringComparison.Ordinal),
             cross ?? "<null>");
 
         var fuzzy = SearchQuery.CompileFuzzy(Analyzer.AnalyzeQuery("hello"), metadata: false);
-        Program.Check("查询编译器: hello 模糊变体",
+        Program.Check("query compiler: the fuzzy variants of hello",
             fuzzy is not null
                 && fuzzy.StartsWith('(')
                 && fuzzy.Contains("\"hello\"*", StringComparison.Ordinal)
@@ -114,24 +114,24 @@ internal static class SearchLayerTests
         // T1-8 模糊层词典化：Myers 距离判定 + 词表过滤。
         var vocabulary = new[] { "hello", "hello world", "help", "hlelo", "yellow" };
         Program.Check("Myers: helo/hello ≤1", FuzzyVocabulary.WithinOne("helo", "hello"));
-        Program.Check("Myers: hlelo/hello 换位算 1", FuzzyVocabulary.WithinOne("hlelo", "hello"));
+        Program.Check("Myers: hlelo against hello counts as 1", FuzzyVocabulary.WithinOne("hlelo", "hello"));
         Program.Check("Myers: hello/help >1", !FuzzyVocabulary.WithinOne("hello", "help"));
-        Program.Check("Myers: 同词距离 0", FuzzyVocabulary.WithinOne("abc", "abc"));
+        Program.Check("Myers: the same word has distance 0", FuzzyVocabulary.WithinOne("abc", "abc"));
         var range = FuzzyVocabulary.PrefixRange(vocabulary, "hello");
-        Program.Check("模糊词典: 前缀区间", range.Start == 0 && range.End == 2,
+        Program.Check("fuzzy vocabulary: prefix range", range.Start == 0 && range.End == 2,
             $"{range.Start}-{range.End}");
 
         var vocabFuzzy = SearchQuery.CompileFuzzy(Analyzer.AnalyzeQuery("hlelo"), false, vocabulary);
-        Program.Check("查询编译器: 模糊词典保留真实词条",
+        Program.Check("query compiler: the fuzzy vocabulary keeps real entries",
             vocabFuzzy is not null && vocabFuzzy.Contains("\"hello\"", StringComparison.Ordinal),
             vocabFuzzy ?? "<null>");
-        Program.Check("查询编译器: 模糊词典不再枚举不存在变体",
+        Program.Check("query compiler: the fuzzy vocabulary no longer enumerates variants that do not exist",
             vocabFuzzy is not null && !vocabFuzzy.Contains("\"ehllo\"", StringComparison.Ordinal),
             vocabFuzzy ?? "<null>");
 
-        Program.Check("查询编译器: 纯 CJK 无模糊可扩展项",
+        Program.Check("query compiler: pure CJK has nothing to expand fuzzily",
             !SearchQuery.HasFuzzyEligible(Analyzer.AnalyzeQuery("晴天")));
-        Program.Check("查询编译器: 拉丁可模糊",
+        Program.Check("query compiler: latin words can be fuzzed",
             SearchQuery.HasFuzzyEligible(Analyzer.AnalyzeQuery("hello")));
     }
 
@@ -143,32 +143,32 @@ internal static class SearchLayerTests
     private static void InitialsBigramQueries()
     {
         var middle = SearchQuery.CompileMatch(Tokens(initials: "nz"), metadata: false);
-        Program.Check("首字母 bigram: 段中间两字 → 单词元",
+        Program.Check("initials bigram: two characters mid-segment -> a single token",
             middle == "({initials_meta_tok initials_lyrics_tok} : \"nz\")",
             middle ?? "<null>");
 
         var whole = SearchQuery.CompileMatch(Tokens(initials: "wanzg"), metadata: false);
-        Program.Check("首字母 bigram: 整段 → 相邻短语",
+        Program.Check("initials bigram: a whole segment -> an adjacency phrase",
             whole == "({initials_meta_tok initials_lyrics_tok} : \"wa an nz zg\")",
             whole ?? "<null>");
 
         var prefix = SearchQuery.CompileMatch(Tokens(initials: "wan"), metadata: false);
-        Program.Check("首字母 bigram: 段首子串 → 相邻短语（不再是前缀 *）",
+        Program.Check("initials bigram: a leading substring -> an adjacency phrase (no longer a prefix *)",
             prefix == "({initials_meta_tok initials_lyrics_tok} : \"wa an\")",
             prefix ?? "<null>");
 
         var twoRuns = SearchQuery.CompileMatch(Tokens(initials: "wan zgl"), metadata: false);
-        Program.Check("首字母 bigram: 多段各自成短语并以 AND 连接",
+        Program.Check("initials bigram: each segment becomes its own phrase joined by AND",
             twoRuns == "({initials_meta_tok initials_lyrics_tok} : \"wa an\" AND \"zg gl\")",
             twoRuns ?? "<null>");
 
         var pruned = SearchQuery.CompileMatch(Tokens(initials: "nz"), metadata: false, lyricsInitials: false);
-        Program.Check("首字母 bigram: 歌词首字母关闭仍只扫元数据列",
+        Program.Check("initials bigram: with lyrics initials off only metadata columns are scanned",
             pruned == "({initials_meta_tok} : \"nz\")", pruned ?? "<null>");
 
-        Program.Check("首字母 bigram: 单字母段不生成该支",
+        Program.Check("initials bigram: a single-letter segment produces no branch",
             SearchQuery.CompileMatch(Tokens(initials: "w"), metadata: false) is null);
-        Program.Check("首字母 bigram: 两段单字母也不生成该支",
+        Program.Check("initials bigram: two single-letter segments still produce no branch",
             SearchQuery.CompileMatch(Tokens(initials: "w z"), metadata: false) is null);
     }
 
@@ -180,12 +180,12 @@ internal static class SearchLayerTests
     {
         // 单字 CJK：只在可见文本列；单字改前缀（索引里已无中间字 unigram）。
         var singleCjk = SearchQuery.CompileMatch(Analyzer.AnalyzeQuery("爱"), metadata: false);
-        Program.Check("门控: 单字 CJK 限定可见文本列 + 前缀",
+        Program.Check("gating: a single CJK character is limited to visible text columns with a prefix",
             singleCjk == "{title_tok artist_tok album_tok filename_tok} : ((\"爱\" OR \"爱\"*))",
             singleCjk ?? "<null>");
         // 回归（analyzer v14 / T3.7）：字面歌词列不再存 unigram，单字查询也不得进入
         // lyrics_tok / lyrics_tr_tok / lyrics_rom_tok——两边语义必须一致。
-        Program.Check("门控: 单字不进入歌词列（v14 无歌词 unigram 的前提）",
+        Program.Check("gating: single characters never enter lyrics columns (the v14 no-lyrics-unigram premise)",
             singleCjk is not null
             && !singleCjk.Contains("lyrics_tok", StringComparison.Ordinal)
             && !singleCjk.Contains("lyrics_tr_tok", StringComparison.Ordinal)
@@ -194,13 +194,13 @@ internal static class SearchLayerTests
 
         // 单字拉丁：是真实的首字母检索，保留首字母列但跳过拼音支。
         var singleLatin = SearchQuery.CompileMatch(Analyzer.AnalyzeQuery("a"), metadata: false);
-        Program.Check("门控: 单字拉丁限定可见文本 + 首字母",
+        Program.Check("gating: a single latin letter is limited to visible text and initials",
             singleLatin == "{title_tok artist_tok album_tok filename_tok initials_meta_tok} : (\"a\")",
             singleLatin ?? "<null>");
 
         // 两字 CJK：拼音 / 首字母支仍保留。
         var twoCjk = SearchQuery.CompileMatch(Analyzer.AnalyzeQuery("重庆"), metadata: false);
-        Program.Check("门控: 两字 CJK 保留拼音支",
+        Program.Check("gating: two CJK characters keep the pinyin branch",
             twoCjk is not null && twoCjk.Contains("{pinyin_meta_tok pinyin_lyrics_tok}", StringComparison.Ordinal),
             twoCjk ?? "<null>");
 
@@ -212,18 +212,18 @@ internal static class SearchLayerTests
         incomplete.VisibleCharCount = 2;
         incomplete.CjkCharCount = 2;
         var incompleteMatch = SearchQuery.CompileMatch(incomplete, metadata: false);
-        Program.Check("门控: 缺读音跳过拼音 / 首字母支",
+        Program.Check("gating: without readings the pinyin and initials branches are skipped",
             incompleteMatch == "\"周杰\"", incompleteMatch ?? "<null>");
 
         // 单字母首字母串不生成首字母支。
-        Program.Check("门控: 单字母首字母支不生成",
+        Program.Check("gating: a single letter produces no initials branch",
             SearchQuery.CompileMatch(Tokens(initials: "a"), metadata: false) is null);
 
         // 跨语言：单字查询丢掉「汉字 → 英文释义」方向，两字保留。
         var crossSingle = SearchQuery.CompileCrossLingual(Analyzer.AnalyzeQuery("爱"), metadata: false);
-        Program.Check("门控: 单字不做汉字→英文扩展", crossSingle is null, crossSingle ?? "<null>");
+        Program.Check("gating: a single character does no Han to English expansion", crossSingle is null, crossSingle ?? "<null>");
         var crossTwo = SearchQuery.CompileCrossLingual(Analyzer.AnalyzeQuery("爱心"), metadata: false);
-        Program.Check("门控: 两字保留汉字→英文扩展",
+        Program.Check("gating: two characters keep the Han to English expansion",
             crossTwo is not null && crossTwo.Contains("\"love\"", StringComparison.Ordinal),
             crossTwo ?? "<null>");
 
@@ -231,24 +231,24 @@ internal static class SearchLayerTests
         var query = Analyzer.AnalyzeQuery("周杰伦 晴天");
         var dropFirst = SearchQuery.CompileDropTokens(query, "周杰伦 晴天", metadata: false, dropIndex: 0);
         var onlyTitle = SearchQuery.CompileMatch(Analyzer.AnalyzeQuery("晴天"), metadata: false);
-        Program.Check("丢词: 丢首词后仅剩歌名", dropFirst == onlyTitle, dropFirst ?? "<null>");
-        Program.Check("丢词: CJK 先丢首位词",
+        Program.Check("dropped terms: dropping the first term leaves only the title", dropFirst == onlyTitle, dropFirst ?? "<null>");
+        Program.Check("dropped terms: CJK drops the leading term first",
             JoinInts(SearchQuery.DropTokenCandidates(query, "周杰伦 晴天")) == "0,1",
             JoinInts(SearchQuery.DropTokenCandidates(query, "周杰伦 晴天")));
-        Program.Check("丢词: 拉丁尾部优先",
+        Program.Check("dropped terms: latin drops from the tail first",
             JoinInts(SearchQuery.DropTokenCandidates(
                 Analyzer.AnalyzeQuery("hello world"), "hello world")) == "1,0");
-        Program.Check("丢词: 字段亲和度排序把歌手词排前",
+        Program.Check("dropped terms: field affinity ranks artist words first",
             JoinInts(SearchQuery.OrderDropsByFieldAffinity(
                 new List<int> { 0, 1 }, new List<int> { 10, 1 }, new List<int> { 1, 10 })) == "1,0");
 
         // 模糊：短词不扩展；首字符不生成替换变体（首错等价于 2 错）。
-        Program.Check("门控: 两字母不做模糊扩展",
+        Program.Check("gating: two letters do no fuzzy expansion",
             !SearchQuery.HasFuzzyEligible(Analyzer.AnalyzeQuery("ab")));
-        Program.Check("门控: 三字母可模糊",
+        Program.Check("gating: three letters can be fuzzed",
             SearchQuery.HasFuzzyEligible(Analyzer.AnalyzeQuery("abc")));
         var fuzzy = SearchQuery.CompileFuzzy(Analyzer.AnalyzeQuery("dello"), metadata: false);
-        Program.Check("门控: 首字符不生成替换变体",
+        Program.Check("gating: the first character produces no substitution variants",
             fuzzy is not null && !fuzzy.Contains("\"tello\"", StringComparison.Ordinal),
             fuzzy ?? "<null>");
     }
@@ -264,13 +264,13 @@ internal static class SearchLayerTests
     /// </summary>
     private static void EscapingSafety()
     {
-        Program.Check("转义: 双引号翻倍",
+        Program.Check("escaping: double quotes are doubled",
             SearchQuery.Quote("a\"b") == "\"a\"\"b\"", SearchQuery.Quote("a\"b"));
-        Program.Check("转义: 仅引号 → 四引号",
+        Program.Check("escaping: quotes alone -> four quotes",
             SearchQuery.Quote("\"") == "\"\"\"\"", SearchQuery.Quote("\""));
 
         // 语法字符按字面量加引号（不构成 FTS5 语法）。
-        Program.Check("转义: * ( : 按字面量加引号",
+        Program.Check("escaping: *, ( and : are quoted as literals",
             SearchQuery.CompileMatch(Tokens(lexical: new[] { "a*b", "(", ":" }), metadata: false)
                 == "\"a*b\" AND \"(\" AND \":\"",
             SearchQuery.CompileMatch(Tokens(lexical: new[] { "a*b", "(", ":" }), metadata: false) ?? "<null>");
@@ -278,9 +278,9 @@ internal static class SearchLayerTests
         // 注入尝试：闭合引号后插 OR —— 整体加引号后 `""` 翻倍，结构不破。
         // 末词元 ≥3 字符照常加前缀 `*`（合法行为），关键是**没有**产生真实 OR 运算符。
         var injected = SearchQuery.CompileMatch(Tokens(lexical: new[] { "x\" OR \"y" }), metadata: false);
-        Program.Check("转义: 注入 OR 被当字面量",
+        Program.Check("escaping: an injected OR is treated as a literal",
             injected == "(\"x\"\" OR \"\"y\" OR \"x\"\" OR \"\"y\"*)", injected ?? "<null>");
-        Program.Check("转义: 注入不产生额外 OR 分支",
+        Program.Check("escaping: injection adds no extra OR branch",
             injected is not null
                 && injected.Count(c => c == '"') == 12
                 && injected.StartsWith('('),
@@ -288,19 +288,19 @@ internal static class SearchLayerTests
 
         // 含引号的「类 bigram」不入短语（仅 1 个 CJK 字符），仍逐字转义。
         var quoted = SearchQuery.CompileMatch(Tokens(lexical: new[] { "我\"", "\"爱" }), metadata: false);
-        Program.Check("转义: 含引号类 bigram 不合并成短语",
+        Program.Check("escaping: bigrams containing quotes are not merged into phrases",
             quoted == "\"我\"\"\" AND \"\"\"爱\"", quoted ?? "<null>");
 
         // 首字母支（v15）：整段首字母分解为 bigram 短语；列过滤仍闭合。
         var initials = SearchQuery.CompileMatch(Tokens(initials: "wanzg"), metadata: false);
-        Program.Check("转义: 首字母 bigram 短语 + 列过滤闭合",
+        Program.Check("escaping: initials bigram phrases with column filters stay balanced",
             initials == "({initials_meta_tok initials_lyrics_tok} : \"wa an nz zg\")",
             initials ?? "<null>");
 
         // 跨语言候选含引号：同样按字面量转义。
         var cross = SearchQuery.CompileCrossLingual(
             Tokens(crossLingual: new[] { "l\"ove" }), metadata: false);
-        Program.Check("转义: 跨语言候选含引号",
+        Program.Check("escaping: cross-lingual candidates that contain quotes",
             cross == "\"l\"\"ove\"", cross ?? "<null>");
     }
 
@@ -319,44 +319,44 @@ internal static class SearchLayerTests
 
     private static void CjkVariants()
     {
-        Program.Check("中文变体: 周杰美 → 杰美 / 周美 / 周杰 / 换位",
+        Program.Check("CJK variants: 周杰美 -> 杰美, 周美, 周杰 and transpositions",
             Join(SearchQuery.CjkVariants("周杰美")) == "杰美,周美,周杰,杰周美,周美杰",
             Join(SearchQuery.CjkVariants("周杰美")));
-        Program.Check("中文变体: 三字全同去重（换位无意义）",
+        Program.Check("CJK variants: three identical characters deduplicate (a transposition is pointless)",
             Join(SearchQuery.CjkVariants("一一一")) == "一一",
             Join(SearchQuery.CjkVariants("一一一")));
-        Program.Check("中文变体: 两字不生成（删一字退化成宽覆盖单字）",
+        Program.Check("CJK variants: two characters generate none (dropping one degrades to a broad single character)",
             SearchQuery.CjkVariants("周伦").Count == 0);
-        Program.Check("中文变体: 单字不生成",
+        Program.Check("CJK variants: a single character generates none",
             SearchQuery.CjkVariants("我").Count == 0);
-        Program.Check("中文变体: 纯拉丁不生成",
+        Program.Check("CJK variants: latin only generates none",
             SearchQuery.CjkVariants("hello").Count == 0);
-        Program.Check("中文变体: 混入拉丁 / 数字不生成",
+        Program.Check("CJK variants: mixed latin or digits generate none",
             SearchQuery.CjkVariants("周杰伦jay").Count == 0
                 && SearchQuery.CjkVariants("周杰伦2010").Count == 0);
-        Program.Check("中文变体: 超长放弃",
+        Program.Check("CJK variants: over-long input is dropped",
             SearchQuery.CjkVariants(new string('我', SearchQuery.MaxCjkQueryLength + 1)).Count == 0);
-        Program.Check("中文变体: 预算截断",
+        Program.Check("CJK variants: truncated by the budget",
             SearchQuery.CjkVariants("春夏秋冬东南西北金木水火土风雨雷电山川", maxVariants: 5).Count == 5);
     }
 
     private static void ReadingTiers()
     {
         var sequences = SearchQuery.ReadingSequences(Analyzer.AnalyzeQuery("shitsuke"));
-        Program.Check("读音分档: shitsuke 规范形 bigram 序列",
+        Program.Check("reading tiers: the shitsuke canonical bigram sequence",
             sequences.Count == 1 && string.Join(' ', sequences[0]) == "si it tu uk ke",
             sequences.Count == 1 ? string.Join(' ', sequences[0]) : "<none>");
 
-        Program.Check("读音分档: 前缀档",
+        Program.Check("reading tiers: the prefix tier",
             ReadingRanker.Score("si it tu uk ke te es su to", sequences) == ReadingRanker.PrefixTier,
             ReadingRanker.Score("si it tu uk ke te es su to", sequences).ToString());
-        Program.Check("读音分档: 包含档",
+        Program.Check("reading tiers: the contains tier",
             ReadingRanker.Score("ki im mi in no si it tu uk ke", sequences) == ReadingRanker.ContainsTier,
             ReadingRanker.Score("ki im mi in no si it tu uk ke", sequences).ToString());
-        Program.Check("读音分档: 不连续不算命中",
+        Program.Check("reading tiers: non-contiguous matches do not count",
             ReadingRanker.Score("si it tu to uk ke", sequences) == ReadingRanker.OtherTier,
             ReadingRanker.Score("si it tu to uk ke", sequences).ToString());
-        Program.Check("读音分档: 无读音文本落兜底档",
+        Program.Check("reading tiers: text without readings lands on the fallback tier",
             ReadingRanker.Score("", sequences) == ReadingRanker.OtherTier);
     }
 
@@ -409,25 +409,25 @@ internal static class SearchLayerTests
             }
 
             var built = EndToEnd.RunEngine(db, index, full: true, lrc: false);
-            Program.Check("查询层: 建库 12 首", built.Indexed == 12, built.Indexed.ToString());
+            Program.Check("query layer: the library is built with 12 tracks", built.Indexed == 12, built.Indexed.ToString());
 
             // T1-8：模糊词典直接读 EraStore 词典（不落盘、不改 schema）。
             var manifest = EndToEnd.ReadManifest(index);
             var meta = SearchSession.MetaFromManifest(manifest);
-            Program.Check("语言画像: 混合库四项齐全",
+            Program.Check("language profile: a mixed library reports all four flags",
                 meta.HasJapanese && meta.HasKorean && meta.HasHan && meta.HasLatin,
                 $"{meta.HasJapanese}/{meta.HasKorean}/{meta.HasHan}/{meta.HasLatin}");
 
             var vocabulary = EraVocabulary(index);
-            Program.Check("模糊词典: 从 EraStore 词典加载", vocabulary.Count > 10,
+            Program.Check("fuzzy vocabulary: loaded from the EraStore dictionary", vocabulary.Count > 10,
                 vocabulary.Count.ToString());
-            Program.Check("模糊词典: 只含 ASCII 词元",
+            Program.Check("fuzzy vocabulary: only ASCII tokens",
                 vocabulary.All(t => t.All(c => (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9'))));
 
             // 1) 主趟精确：中文标题命中且不付兜底成本。
             var sunny = Run(index, "晴天");
-            Program.Check("查询层: 晴天 命中 t1", Has(sunny, "t1"), Dump(sunny));
-            Program.Check("查询层: 晴天 不触发任何兜底",
+            Program.Check("query layer: 晴天 hits t1", Has(sunny, "t1"), Dump(sunny));
+            Program.Check("query layer: 晴天 triggers no fallback",
                 sunny.Passes.PinyinLoose == 0 && sunny.Passes.Reading == 0
                 && sunny.Passes.CrossLingual == 0 && sunny.Passes.Fuzzy == 0
                 && sunny.Passes.CjkFuzzy == 0,
@@ -435,112 +435,112 @@ internal static class SearchLayerTests
 
             // 2) 拼音宽松兜底：漏字（周伦 ⊂ 周杰伦）。
             var zhouLun = Run(index, "周伦", fuzzy: true);
-            Program.Check("查询层: 周伦 拼音兜底命中 t1", Has(zhouLun, "t1"), Dump(zhouLun));
-            Program.Check("查询层: 周伦 只走拼音兜底",
+            Program.Check("query layer: the pinyin fallback hits t1 for 周伦", Has(zhouLun, "t1"), Dump(zhouLun));
+            Program.Check("query layer: 周伦 only uses the pinyin fallback",
                 zhouLun.Passes.PinyinLoose == 1 && zhouLun.Passes.CjkFuzzy == 0,
                 Dump(zhouLun));
 
             // 3) 中文容错兜底：错字（周杰美 → 周杰）。
             var zhouJieMei = Run(index, "周杰美", fuzzy: true);
-            Program.Check("查询层: 周杰美 中文容错命中 t1", Has(zhouJieMei, "t1"), Dump(zhouJieMei));
-            Program.Check("查询层: 周杰美 cjkFuzzy == 1",
+            Program.Check("query layer: CJK tolerance hits t1 for 周杰美", Has(zhouJieMei, "t1"), Dump(zhouJieMei));
+            Program.Check("query layer: 周杰美 gives cjkFuzzy == 1",
                 zhouJieMei.Passes.CjkFuzzy == 1, Dump(zhouJieMei));
 
             // 4) 日文读音兜底：拉丁罗马字 → 假名标题。
             var kurarin = Run(index, "kurarin", fuzzy: true);
-            Program.Check("查询层: kurarin 读音兜底命中 t4", Has(kurarin, "t4"), Dump(kurarin));
-            Program.Check("查询层: kurarin reading == 1",
+            Program.Check("query layer: the reading fallback hits t4 for kurarin", Has(kurarin, "t4"), Dump(kurarin));
+            Program.Check("query layer: kurarin gives reading == 1",
                 kurarin.Passes.Reading == 1, Dump(kurarin));
 
             // 4b) 罗马音规范形（T1-1）：Hepburn / Kunrei 互搜「しつけ」。
             var hepburn = Run(index, "shitsuke", fuzzy: true);
-            Program.Check("查询层: shitsuke 规范形命中 t7", Has(hepburn, "t7"), Dump(hepburn));
+            Program.Check("query layer: the canonical form hits t7 for shitsuke", Has(hepburn, "t7"), Dump(hepburn));
             var kunrei = Run(index, "situke", fuzzy: true);
-            Program.Check("查询层: situke 规范形命中 t7", Has(kunrei, "t7"), Dump(kunrei));
+            Program.Check("query layer: the canonical form hits t7 for situke", Has(kunrei, "t7"), Dump(kunrei));
 
             // 4b-2) 读音分档（T1-4）：整词前缀（しつけ）排在整词包含（きみのしつけ）之前。
-            Program.Check("查询层: shitsuke 前缀档排在包含档前",
+            Program.Check("query layer: the shitsuke prefix tier ranks above the contains tier",
                 Rank(hepburn, "t7") >= 0 && Rank(hepburn, "t11") >= 0
                 && Rank(hepburn, "t7") < Rank(hepburn, "t11"),
                 Dump(hepburn));
 
             // 4c) 助词双写（T1-2）：は 同时索引 ha / wa。
             var kimiWa = Run(index, "kimi wa", fuzzy: true);
-            Program.Check("查询层: kimi wa 命中 t8", Has(kimiWa, "t8"), Dump(kimiWa));
+            Program.Check("query layer: kimi wa hits t8", Has(kimiWa, "t8"), Dump(kimiWa));
             var kimiHa = Run(index, "kimi ha", fuzzy: true);
-            Program.Check("查询层: kimi ha 命中 t8", Has(kimiHa, "t8"), Dump(kimiHa));
+            Program.Check("query layer: kimi ha hits t8", Has(kimiHa, "t8"), Dump(kimiHa));
 
             // 4d) 韩文读音（T1-3）：谚文 → 国语罗马字。
             var sarang = Run(index, "sarang", fuzzy: true);
-            Program.Check("查询层: sarang 读音兜底命中 t9", Has(sarang, "t9"), Dump(sarang));
+            Program.Check("query layer: the reading fallback hits t9 for sarang", Has(sarang, "t9"), Dump(sarang));
             var saranghae = Run(index, "saranghae", fuzzy: true);
-            Program.Check("查询层: saranghae 读音兜底命中 t9", Has(saranghae, "t9"), Dump(saranghae));
+            Program.Check("query layer: the reading fallback hits t9 for saranghae", Has(saranghae, "t9"), Dump(saranghae));
 
             // 4e) 拼音模糊音（T1-6）：zou → zhou（z/zh 双向），lun 原样。
             var zouLun = Run(index, "zoulun", fuzzy: true);
-            Program.Check("查询层: zoulun 模糊音命中 t1", Has(zouLun, "t1"), Dump(zouLun));
-            Program.Check("查询层: zoulun 只走拼音兜底",
+            Program.Check("query layer: the fuzzy sound hits t1 for zoulun", Has(zouLun, "t1"), Dump(zouLun));
+            Program.Check("query layer: zoulun only uses the pinyin fallback",
                 zouLun.Passes.PinyinLoose == 1 && zouLun.Passes.Fuzzy == 0
                 && zouLun.Passes.CjkFuzzy == 0, Dump(zouLun));
 
             // 4f) 日文新字体归一（T1-7）：简体查询命中新字体标题，主趟即中。
             var galaxy = Run(index, "银河铁道");
-            Program.Check("查询层: 银河铁道 命中 t10（新字体归一）", Has(galaxy, "t10"), Dump(galaxy));
-            Program.Check("查询层: 新字体归一不付兜底",
+            Program.Check("query layer: 银河铁道 hits t10 (new-glyph normalization)", Has(galaxy, "t10"), Dump(galaxy));
+            Program.Check("query layer: new-glyph normalization costs no fallback",
                 galaxy.Passes.PinyinLoose == 0 && galaxy.Passes.Reading == 0
                 && galaxy.Passes.CrossLingual == 0, Dump(galaxy));
 
             // 5) 跨语言兜底：英文释义 → 中文标题。
             var moon = Run(index, "moon", fuzzy: true);
-            Program.Check("查询层: moon 跨语言命中 t5", Has(moon, "t5"), Dump(moon));
-            Program.Check("查询层: moon crossLingual == 1",
+            Program.Check("query layer: moon hits t5 cross-lingually", Has(moon, "t5"), Dump(moon));
+            Program.Check("query layer: moon gives crossLingual == 1",
                 moon.Passes.CrossLingual == 1, Dump(moon));
 
             // 6) 拉丁精确：不触发模糊。
             var hello = Run(index, "hello");
-            Program.Check("查询层: hello 命中 t3", Has(hello, "t3"), Dump(hello));
-            Program.Check("查询层: hello 不触发模糊", hello.Passes.Fuzzy == 0, Dump(hello));
+            Program.Check("query layer: hello hits t3", Has(hello, "t3"), Dump(hello));
+            Program.Check("query layer: hello triggers no fuzzy pass", hello.Passes.Fuzzy == 0, Dump(hello));
 
             // 7) 拉丁模糊趟：无可召回时仍按约定计一次趟次。
             var greetings = Run(index, "greetings", fuzzy: true);
-            Program.Check("查询层: greetings fuzzy == 1",
+            Program.Check("query layer: greetings gives fuzzy == 1",
                 greetings.Passes.Fuzzy == 1, Dump(greetings));
-            Program.Check("查询层: greetings 无命中",
+            Program.Check("query layer: greetings gives no hits",
                 greetings.Items.Count == 0, Dump(greetings));
 
             // 7b) 模糊层词典化（T1-8）：换位拼错仍命中，且只走模糊趟。
             var typo = Run(index, "hlelo", fuzzy: true);
-            Program.Check("查询层: hlelo 模糊命中 t3", Has(typo, "t3"), Dump(typo));
-            Program.Check("查询层: hlelo 命中来自模糊趟",
+            Program.Check("query layer: the fuzzy pass hits t3 for hlelo", Has(typo, "t3"), Dump(typo));
+            Program.Check("query layer: the hlelo hit comes from the fuzzy pass",
                 typo.Passes.Fuzzy == 1 && typo.Passes.PinyinLoose == 0
                 && typo.Passes.CrossLingual == 0 && typo.Passes.CjkFuzzy == 0, Dump(typo));
 
             // 8) metadata 范围只搜元数据，不触歌词。
             var artist = Run(index, "周杰伦", metadata: true);
-            Program.Check("查询层: metadata 搜歌手命中 t1", Has(artist, "t1"), Dump(artist));
+            Program.Check("query layer: a metadata search hits t1 through the artist", Has(artist, "t1"), Dump(artist));
             var lyricsOnly = Run(index, "我爱你", metadata: true);
-            Program.Check("查询层: metadata 不搜歌词", !Has(lyricsOnly, "t1"), Dump(lyricsOnly));
+            Program.Check("query layer: metadata does not search lyrics", !Has(lyricsOnly, "t1"), Dump(lyricsOnly));
 
             // 9) limit / offset 翻页。
             var page1 = Run(index, "爱", limit: 1);
             var page2 = Run(index, "爱", limit: 1, offset: 1);
-            Program.Check("查询层: limit == 1", page1.Items.Count == 1, Dump(page1));
-            Program.Check("查询层: offset 翻页不重复",
+            Program.Check("query layer: limit == 1", page1.Items.Count == 1, Dump(page1));
+            Program.Check("query layer: paging with offset never repeats",
                 page1.Items.Count == 1 && page2.Items.Count == 1
                 && page1.Items[0].TrackId != page2.Items[0].TrackId,
                 Dump(page1) + " | " + Dump(page2));
 
             // 9b) 单字门控（v13）：只搜可见文本列，不再扫歌词 / 派生转写列。
             var single = Run(index, "爱");
-            Program.Check("查询层: 单字命中标题（t2 / t12）",
+            Program.Check("query layer: a single character hits the titles of t2 and t12",
                 Has(single, "t2") && Has(single, "t12"), Dump(single));
-            Program.Check("查询层: 单字不再命中歌词（t1）",
+            Program.Check("query layer: a single character no longer hits the lyrics of t1",
                 !Has(single, "t1"), Dump(single));
 
             // 9c) 丢词降级（多词主趟不足时先试「少匹配一个词」）。
             var dropped = Run(index, "周杰伦 晴夭", fuzzy: true);
-            Program.Check("查询层: 丢词降级命中 t1", Has(dropped, "t1"), Dump(dropped));
-            Program.Check("查询层: 丢词降级计一次趟次",
+            Program.Check("query layer: the dropped-term fallback hits t1", Has(dropped, "t1"), Dump(dropped));
+            Program.Check("query layer: the dropped-term fallback counts as one pass",
                 dropped.Passes.DropTokens == 1, Dump(dropped));
         }
         finally
@@ -579,28 +579,28 @@ internal static class SearchLayerTests
             EndToEnd.RunEngine(db, index, full: true, lrc: false);
 
             var meta = SearchSession.MetaFromManifest(EndToEnd.ReadManifest(index));
-            Program.Check("语言画像: 纯拉丁库只置拉丁位",
+            Program.Check("language profile: a latin-only library sets only the latin flag",
                 !meta.HasJapanese && !meta.HasKorean && !meta.HasHan && meta.HasLatin,
                 $"{meta.HasJapanese}/{meta.HasKorean}/{meta.HasHan}/{meta.HasLatin}");
 
             // 读音趟：库内无日 / 韩内容 → 直接跳过，不编译也不执行。
             var kurarin = Run(index, "kurarin", fuzzy: true);
-            Program.Check("语言画像: 纯拉丁库跳过读音趟", kurarin.Passes.Reading == 0, Dump(kurarin));
+            Program.Check("language profile: a latin-only library skips the reading pass", kurarin.Passes.Reading == 0, Dump(kurarin));
 
             // 跨语言趟：汉字候选不可能命中 → 被裁掉，整趟不执行。
             var moon = Run(index, "moon", fuzzy: true);
-            Program.Check("语言画像: 纯拉丁库裁剪汉字候选",
+            Program.Check("language profile: a latin-only library trims Han candidates",
                 moon.Passes.CrossLingual == 0, Dump(moon));
 
             // 单字查询不再做「汉字 → 英文释义」扩展（v13 门控：单字释义极度发散）。
             var single = Run(index, "爱", fuzzy: true);
-            Program.Check("语言画像: 单字不做汉字→英文扩展",
+            Program.Check("language profile: a single character does no Han to English expansion",
                 single.Passes.CrossLingual == 0, Dump(single));
 
             // 反方向保留（两字）：汉字查询仍经英文释义候选命中英文标题。
             var ai = Run(index, "爱心", fuzzy: true);
-            Program.Check("语言画像: 两字查询仍跨语言命中英文标题", Has(ai, "p1"), Dump(ai));
-            Program.Check("语言画像: 汉字方向跨语言趟执行一次",
+            Program.Check("language profile: a two-character query still hits English titles cross-lingually", Has(ai, "p1"), Dump(ai));
+            Program.Check("language profile: the Han direction runs one cross-lingual pass",
                 ai.Passes.CrossLingual == 1, Dump(ai));
         }
         finally
@@ -642,42 +642,42 @@ internal static class SearchLayerTests
             // 1) 同一请求第二次直接命中（返回同一结果实例），不再走 FTS。
             var first = Run(index, "晴天");
             var second = Run(index, "晴天");
-            Program.Check("查询缓存: 重复查询命中", ReferenceEquals(first, second),
-                "两次返回不是同一实例");
-            Program.Check("查询缓存: 命中 / 未命中计数",
+            Program.Check("cache: a repeated query hits", ReferenceEquals(first, second),
+                "the two returns are not the same instance");
+            Program.Check("cache: hit and miss counts",
                 SearchSession.DebugCacheHits == 1 && SearchSession.DebugCacheMisses == 1,
                 $"{SearchSession.DebugCacheHits}/{SearchSession.DebugCacheMisses}");
-            Program.Check("查询缓存: 命中结果仍正确", Has(second, "c1"), Dump(second));
+            Program.Check("cache: hits still return the right result", Has(second, "c1"), Dump(second));
 
             // 2) scope / limit / offset 不同的请求不串键。
             var metadata = Run(index, "晴天", metadata: true);
             var limit = Run(index, "晴天", limit: 5);
             var offset = Run(index, "晴天", limit: 1, offset: 1);
-            Program.Check("查询缓存: scope 不串", !ReferenceEquals(first, metadata),
-                "metadata 与全库查询共用同一结果");
-            Program.Check("查询缓存: limit / offset 不串",
+            Program.Check("cache: scopes never mix", !ReferenceEquals(first, metadata),
+                "a metadata query shares the same result as a library-wide one");
+            Program.Check("cache: limit and offset never mix",
                 !ReferenceEquals(first, limit) && !ReferenceEquals(limit, offset),
-                "翻页参数不同却共用同一结果");
-            Program.Check("查询缓存: 各参数组合结果正确",
+                "different paging parameters share the same result");
+            Program.Check("cache: every parameter combination returns the right result",
                 Has(metadata, "c1") && first.Items.Count >= limit.Items.Count,
                 Dump(metadata) + " | " + Dump(limit) + " | " + Dump(offset));
 
             // 3) 首尾空白差异视为同一查询（编译侧本就忽略空白）。
             var hitsBefore = SearchSession.DebugCacheHits;
             Run(index, " 晴天 ");
-            Program.Check("查询缓存: 空白差异命中同一键",
+            Program.Check("cache: whitespace differences share one key",
                 SearchSession.DebugCacheHits == hitsBefore + 1,
                 $"{SearchSession.DebugCacheHits}/{hitsBefore}");
 
             // 4) CloseCached（重建 / 删除索引 / 关闭开关）丢弃整个缓存。
-            Program.Check("查询缓存: 会话内已积累条目",
+            Program.Check("cache: entries accumulate within a session",
                 SearchSession.DebugCacheCount > 0, SearchSession.DebugCacheCount.ToString());
             SearchSession.CloseCached();
-            Program.Check("查询缓存: CloseCached 清空",
+            Program.Check("cache: CloseCached clears everything",
                 SearchSession.DebugCacheCount == 0, SearchSession.DebugCacheCount.ToString());
             var missesBefore = SearchSession.DebugCacheMisses;
             Run(index, "晴天");
-            Program.Check("查询缓存: 重建后重新执行",
+            Program.Check("cache: the query runs again after a rebuild",
                 SearchSession.DebugCacheMisses == missesBefore + 1,
                 $"{SearchSession.DebugCacheMisses}/{missesBefore}");
 
@@ -685,12 +685,12 @@ internal static class SearchLayerTests
             SearchSession.CloseCached();
             SearchSession.DebugResetCacheStats();
             for (var i = 0; i <= SearchSession.CacheCapacity; i++) Run(index, "miss" + i);
-            Program.Check("查询缓存: 容量封顶",
+            Program.Check("cache: the capacity is capped",
                 SearchSession.DebugCacheCount == SearchSession.CacheCapacity,
                 SearchSession.DebugCacheCount.ToString());
             var evictedBefore = SearchSession.DebugCacheMisses;
             Run(index, "miss0");
-            Program.Check("查询缓存: 最旧条目被淘汰后重查",
+            Program.Check("cache: the oldest entry is evicted and re-queried",
                 SearchSession.DebugCacheMisses == evictedBefore + 1,
                 $"{SearchSession.DebugCacheMisses}/{evictedBefore}");
         }
@@ -731,12 +731,12 @@ internal static class SearchLayerTests
             // "woo" 的删除变体 "wo" 只存在于拼音列（曲名「我」），而词表只扫文本列。
             // 词表非空（hello / adele）时，旧实现会因「无候选」整支放弃 → 丢召回。
             var pinyinHit = Run(index, "woo", fuzzy: true);
-            Program.Check("模糊词表: 无候选时回退枚举并命中拼音列",
+            Program.Check("fuzzy vocabulary: without candidates it falls back to enumeration and hits the pinyin column",
                 Has(pinyinHit, "p1") && pinyinHit.Passes.Fuzzy == 1, Dump(pinyinHit));
 
             // 词表有候选时仍走词典化路径：hlelo → hello。
             var vocabHit = Run(index, "hlelo", fuzzy: true);
-            Program.Check("模糊词表: 有候选时仍走词表", Has(vocabHit, "p2"), Dump(vocabHit));
+            Program.Check("fuzzy vocabulary: with candidates it still uses the vocabulary", Has(vocabHit, "p2"), Dump(vocabHit));
         }
         finally
         {
@@ -783,7 +783,7 @@ internal static class SearchLayerTests
     {
         var dir = EndToEnd.EraDir(index);
         var name = EraStore.CurrentPointer.Read(dir)
-            ?? throw new InvalidOperationException("EraStore CURRENT 缺失");
+            ?? throw new InvalidOperationException("the EraStore CURRENT is missing");
         using var reader = new EraStore.StoreReader(Path.Combine(dir, name));
 
         ReadOnlySpan<EraStore.FieldId> wanted = stackalloc[]

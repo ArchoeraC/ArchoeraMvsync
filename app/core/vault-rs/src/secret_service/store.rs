@@ -38,7 +38,7 @@ pub fn lookup_secret(
     let unlocked = unlock(bus, &items)?;
     if unlocked.is_empty() {
         return Err(unavailable(
-            "系统钥匙串处于锁定状态（需要交互解锁）：请先解锁桌面钥匙串后重试",
+            "system keyring is locked (interactive unlock required): unlock the desktop keyring and retry",
         ));
     }
     let mut e = Encoder::new();
@@ -46,7 +46,7 @@ pub fn lookup_secret(
     let vals = bus.call(SERVICE, &unlocked[0], IFACE_ITEM, "GetSecret", "o", e)?;
     secret_of(&vals)
         .map(Some)
-        .ok_or_else(|| unavailable("Secret Service 返回的条目结构不符合 (oayays)"))
+        .ok_or_else(|| unavailable("Secret Service returned an item not matching (oayays)"))
 }
 
 /// 写入 / 覆盖条目（默认集合）。
@@ -85,7 +85,7 @@ pub fn store_secret(
         CallOutcome::Error(name) => {
             if !name.ends_with("UnknownMethod") && !name.ends_with("InvalidArgs") {
                 return Err(unavailable(format!(
-                    "Secret Service CreateItem 失败: {name}"
+                    "Secret Service CreateItem failed: {name}"
                 )));
             }
             // KDE 形态：secret 作为独立参数（类型即 `(oayays)`，不是变体）、无 attributes/replace path
@@ -119,11 +119,11 @@ pub fn store_secret(
         .to_string();
     if needs_prompt(&prompt) {
         return Err(unavailable(format!(
-            "系统钥匙串需要交互确认才能写入（prompt={prompt}）：请在桌面会话解锁后重试"
+            "system keyring requires interactive confirmation to write (prompt={prompt}): unlock in the desktop session and retry"
         )));
     }
     if item.is_empty() {
-        return Err(unavailable("Secret Service 未返回条目路径"));
+        return Err(unavailable("Secret Service returned no item path"));
     }
     Ok(())
 }
@@ -157,7 +157,7 @@ fn open_plain_session(bus: &mut SessionBus) -> Result<String> {
                 .filter(|s| s.starts_with('/'))
                 .map(str::to_string)
         })
-        .ok_or_else(|| unavailable("Secret Service 未返回会话路径"))
+        .ok_or_else(|| unavailable("Secret Service returned no session path"))
 }
 
 /// `Unlock(ao)` → 已解锁路径（prompt 非空 = 需要交互 → 返回空集合）。
@@ -196,7 +196,7 @@ fn default_collection(bus: &mut SessionBus) -> Result<String> {
                 .filter(|s| s.starts_with('/'))
                 .map(str::to_string)
         })
-        .ok_or_else(|| unavailable("找不到默认密钥集合"))
+        .ok_or_else(|| unavailable("default key collection not found"))
 }
 
 /// `ao` 返回值 → 路径列表。
@@ -204,7 +204,7 @@ fn object_paths(vals: Vec<Value>) -> Result<Vec<String>> {
     let arr = vals
         .first()
         .and_then(|v| v.as_array())
-        .ok_or_else(|| unavailable("Secret Service 返回值不是对象路径数组"))?;
+        .ok_or_else(|| unavailable("Secret Service returned a non object-path array"))?;
     Ok(arr
         .iter()
         .filter_map(|v| v.as_str().map(str::to_string))

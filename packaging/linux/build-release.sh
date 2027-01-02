@@ -25,21 +25,21 @@
 #  本脚本**不含任何测试**：flutter test / cargo test / ctest 等全部在本地按
 #  AGENTS.md「提交前必跑」执行，CI 只做编译、守卫与打包。
 #
-#  用法：
+#  usage:
 #    bash packaging/linux/build-release.sh all
-#    bash packaging/linux/build-release.sh guard  --bundle <目录>
-#    bash packaging/linux/build-release.sh verify --bundle <目录>
-#    bash packaging/linux/build-release.sh deb-deps --control <control 文件>
-#    bash packaging/linux/build-release.sh smoke-appimage --appimage <文件>
+#    bash packaging/linux/build-release.sh guard  --bundle <dir>
+#    bash packaging/linux/build-release.sh verify --bundle <dir>
+#    bash packaging/linux/build-release.sh deb-deps --control <control file>
+#    bash packaging/linux/build-release.sh smoke-appimage --appimage <file>
 #    SKIP_BUILD=1 bash packaging/linux/build-release.sh all
-#    ARCHOERA_SMOKE_SECONDS=15   启动冒烟存活秒数
+#    ARCHOERA_SMOKE_SECONDS=15   smoke run survival seconds
 #
-#  退出码: 0 成功；1 检查/构建失败；2 用法错误或不在 Linux 上。
+#  exit codes: 0 ok; 1 check/build failed; 2 usage error or not on Linux.
 # =====================================================================
 set -euo pipefail
 
 if [ "$(uname -s)" != "Linux" ]; then
-  echo "错误: 本脚本只能在 Linux 上运行（需要 readelf / ldd / patchelf / Xvfb）" >&2
+  echo "error: this script only runs on Linux (needs readelf / ldd / patchelf / Xvfb)" >&2
   exit 2
 fi
 
@@ -55,7 +55,7 @@ readonly ALLOW_RE='^(ld-linux[^/]*\.so\..*|libc\.so\..*|libm\.so\..*|libpthread\
 readonly FORBID_RE='^(libssl|libcrypto|libcurl)\.so(\..*)?$'
 
 usage() {
-  sed -n '/^#  用法：/,/^#  退出码:/p' "${BASH_SOURCE[0]}" | sed 's/^#  \{0,2\}//'
+  sed -n '/^#  usage:/,/^#  exit codes:/p' "${BASH_SOURCE[0]}" | sed 's/^#  \{0,2\}//'
   exit 2
 }
 
@@ -67,7 +67,7 @@ require_tools() {
   for t in "$@"; do
     command -v "$t" >/dev/null 2>&1 || missing="$missing $t"
   done
-  [ -z "$missing" ] || die "缺少工具:$missing"
+  [ -z "$missing" ] || die "missing tools:$missing"
 }
 
 # ─────────────────────────── 参数 ───────────────────────────
@@ -102,14 +102,14 @@ while [ "$#" -gt 0 ]; do
       shift 2
       ;;
     -h | --help) usage ;;
-    *) echo "未知参数: $1" >&2 && usage ;;
+    *) echo "unknown argument: $1" >&2 && usage ;;
   esac
 done
 [ -n "$bundle" ] || bundle="$BUNDLE_DEFAULT"
 
 # ─────────────────────────── build ──────────────────────────
 do_build() {
-  log "build: 原生模块"
+  log "build: native modules"
   bash "$ROOT/app/core/build-linux.sh"
 
   # 注意：这里**不得**加入任何测试（flutter test / cargo test / ctest）；
@@ -140,16 +140,16 @@ do_build() {
 # ────────────────────────── prepare ─────────────────────────
 do_prepare() {
   require_tools patchelf readelf ldd file
-  [ -d "$bundle" ] || die "找不到 bundle: $bundle"
+  [ -d "$bundle" ] || die "bundle not found: $bundle"
   bundle="$(cd "$bundle" && pwd)"
 
-  log "prepare: 收拢自包含运行库 + RUNPATH=\$ORIGIN"
+  log "prepare: bundling self-contained runtime libraries + RUNPATH=\$ORIGIN"
   bash "$ROOT/app/core/bundle-linux-runtime.sh" "$bundle"
 
-  log "prepare: LGPL 许可文本 + 聚合声明"
+  log "prepare: LGPL license texts + aggregated notices"
   bash "$ROOT/app/core/bundle-licenses.sh" "$bundle"
 
-  log "prepare: 防伪公钥"
+  log "prepare: anti-tamper public key"
   cp "$ROOT/app/tool/watermark_pub.pem" "$bundle/ARCHOERA_PUBKEY.pem"
 
   # FFmpeg SONAME 实体化：CMake 只装版本号实体（libavcodec.so.63.24.100），
@@ -159,7 +159,7 @@ do_prepare() {
   if [ -f "$bundle/ffmpeg-soname-links.txt" ]; then
     while read -r soname real; do
       [ -n "$soname" ] || continue
-      [ -f "$bundle/native/$real" ] || die "FFmpeg SONAME 链接目标缺失: $real"
+      [ -f "$bundle/native/$real" ] || die "FFmpeg SONAME link target missing: $real"
       [ -f "$bundle/native/$soname" ] && continue
       cp -L "$bundle/native/$real" "$bundle/native/$soname"
       chmod 644 "$bundle/native/$soname"
@@ -174,11 +174,11 @@ do_prepare() {
   # 注意：必须在生成清单**之前**实体化（清单按内容哈希），否则链接名不在清单里。
   # 只处理 native/：Flutter 模板在 lib/ 下建的库符号链接（libflutter_linux_gtk.so
   # → libflutter_linux_gtk.so.1）必须保留，实体化会让 lib/ 体积翻倍。
-  log "prepare: 实体化 native/ 符号链接（保留原链接名）"
+  log "prepare: materializing native/ symlinks (keeping the original link names)"
   for link in "$bundle"/native/*; do
     [ -L "$link" ] || continue
     target="$(readlink -f "$link" 2>/dev/null || true)"
-    [ -f "$target" ] || die "native/ 符号链接悬空: $(basename "$link")"
+    [ -f "$target" ] || die "dangling native/ symlink: $(basename "$link")"
     rm -f "$link"
     cp -L "$target" "$link"
     chmod 644 "$link"
@@ -192,7 +192,7 @@ do_prepare() {
   # 权限归一化（最小权限）：去组/其他写位。`cp -a` 会把构建机的 0666 权限带进
   # 包 → 同机其他用户可改写 FFI 库与清单。目录 0755、可执行 0755、普通文件 0644；
   # 符号链接不跟随（改链接目标的权限会误伤系统/工作区文件）。
-  log "prepare: 归一化 bundle 文件权限"
+  log "prepare: normalizing bundle file permissions"
   find "$bundle" -type d -exec chmod 755 {} + 2>/dev/null || true
   find "$bundle" -type f ! -perm -u+x -exec chmod 644 {} + 2>/dev/null || true
   find "$bundle" -type f -perm -u+x -exec chmod 755 {} + 2>/dev/null || true
@@ -204,7 +204,7 @@ do_prepare() {
 # 逐 ELF 校验依赖闭包。任何错误 → 非零退出。
 do_guard() {
   require_tools readelf ldd
-  [ -d "$bundle" ] || die "找不到 bundle: $bundle"
+  [ -d "$bundle" ] || die "bundle not found: $bundle"
   bundle="$(cd "$bundle" && pwd)"
   native="$bundle/native"
   libdir="$bundle/lib"
@@ -223,7 +223,7 @@ do_guard() {
     warnings=$((warnings + 1))
   }
   is_elf() { readelf -h "$1" >/dev/null 2>&1; }
-  require_file() { [ -f "$1" ] || fail "缺少发布必需文件：${1#"$bundle"/}"; }
+  require_file() { [ -f "$1" ] || fail "required release file missing: ${1#"$bundle"/}"; }
 
   require_file "$bundle/archoera_mvsync"
   require_file "$native/archoera-audio-engine"
@@ -234,13 +234,13 @@ do_guard() {
   require_file "$native/indexer-ffi.so"
   require_file "$native/libe_sqlite3.so"
   [ -f "$native/libarchoera_kernel.so" ] \
-    || warn "缺 libarchoera_kernel.so（引擎将回退 FFmpeg/Stable）"
+    || warn "missing libarchoera_kernel.so (the engine falls back to FFmpeg/Stable)"
 
   # NativeAOT 的 dlopen 伴随库不在 DT_NEEDED 里，单独校验。
   for consumer in scanner-ffi.so indexer-ffi.so; do
     [ -f "$native/$consumer" ] || continue
     [ -f "$native/libe_sqlite3.so" ] \
-      || fail "$consumer 运行期需要 native/libe_sqlite3.so（dlopen，不在 DT_NEEDED）"
+      || fail "$consumer needs native/libe_sqlite3.so at runtime (dlopen, not in DT_NEEDED)"
   done
 
   elf_list="$(mktemp "${TMPDIR:-/tmp}/archoera-elf.XXXXXX")"
@@ -267,7 +267,7 @@ do_guard() {
         [ -n "$p" ] || continue
         case "$p" in
           '$ORIGIN'*) ;;
-          *) fail "$rel: RUNPATH 含非 \$ORIGIN 路径：${p}（prepare 未归一化？）" ;;
+          *) fail "$rel: RUNPATH contains a non-\$ORIGIN path: ${p} (prepare not run?)" ;;
         esac
       done
     done < <(readelf -d "$f" 2>/dev/null |
@@ -286,14 +286,14 @@ do_guard() {
     ldd_out="$(env -u LD_LIBRARY_PATH -u LD_PRELOAD ldd "$f" 2>&1 || true)"
     while IFS= read -r line; do
       [ -n "$line" ] || continue
-      fail "$rel: 依赖无法解析 → $line"
+      fail "$rel: dependency cannot be resolved → $line"
     done < <(printf '%s\n' "$ldd_out" | grep 'not found' || true)
 
     while IFS= read -r n; do
       [ -n "$n" ] || continue
 
       if printf '%s' "$n" | grep -Eq "$FORBID_RE"; then
-        fail "$rel: 禁止直接依赖 ${n}（OpenSSL/libcurl 不得直接链接/加载）"
+        fail "$rel: forbidden direct dependency ${n} (OpenSSL/libcurl must not be linked or loaded directly)"
         continue
       fi
 
@@ -318,12 +318,12 @@ do_guard() {
       if [ -n "$local_target" ]; then
         case "$resolved" in
           "$bundle"/*) ;;
-          *) fail "$rel: 已内嵌 ${n}，但运行时解析到 ${resolved:-<未解析>}（\$ORIGIN 未生效？）" ;;
+          *) fail "$rel: ${n} is bundled, but resolves to ${resolved:-<unresolved>} at runtime (\$ORIGIN not in effect?)" ;;
         esac
         soname="$(readelf -d "$local_target" 2>/dev/null |
           sed -n 's/.*(SONAME).*\[\(.*\)\]/\1/p' || true)"
         if [ -n "$soname" ] && [ "$soname" != "$n" ]; then
-          fail "$rel: 内嵌 $n 的 SONAME=${soname}，与需求名不一致"
+          fail "$rel: bundled $n has SONAME=${soname}, which does not match the requested name"
         fi
         report_bundled+=("$n -> ${local_target#"$bundle"/}")
         continue
@@ -337,7 +337,7 @@ do_guard() {
         fi
       done
       if [ "$allowed" -eq 0 ]; then
-        fail "$rel: 未登记的系统依赖 ${n}（能内嵌就内嵌；确需系统提供请加入允许清单）"
+        fail "$rel: unregistered system dependency ${n} (embed it when possible; add it to the allow list if the system must provide it)"
       else
         report_system+=("$n")
       fi
@@ -347,24 +347,24 @@ do_guard() {
 
   report="$bundle/ARCHOERA-DEPENDENCIES.txt"
   {
-    echo "# ArchoeraMvsync 发布依赖清单（自动生成，勿手改）"
+    echo "# ArchoeraMvsync release dependency manifest (generated, do not edit)"
     echo "# bundle: $(basename "$bundle")"
     echo
-    echo "[system] 由发行版提供（打包 depends / AppImage 自带）"
+    echo "[system] provided by the distribution (package depends / bundled in AppImage)"
     printf '%s\n' ${report_system[@]+"${report_system[@]}"} | sort -u | sed '/^$/d'
     echo
-    echo "[bundled] 随包内嵌（RUNPATH=\$ORIGIN）"
+    echo "[bundled] shipped inside the bundle (RUNPATH=\$ORIGIN)"
     printf '%s\n' ${report_bundled[@]+"${report_bundled[@]}"} | sort -u | sed '/^$/d'
     echo
-    echo "[forbidden] libssl/libcrypto/libcurl 直接依赖：$([ "$errors" -eq 0 ] && echo none || echo 见构建日志)"
+    echo "[forbidden] direct dependency on libssl/libcrypto/libcurl: $([ "$errors" -eq 0 ] && echo none || echo 'see build log')"
   } > "$report"
 
   if [ "$errors" -gt 0 ]; then
-    echo "依赖守卫失败：$errors 项错误、$warnings 项警告" >&2
+    echo "dependency guard failed: $errors error(s), $warnings warning(s)" >&2
     exit 1
   fi
-  log "依赖守卫通过：$(printf '%s\n' ${report_system[@]+"${report_system[@]}"} | sort -u | sed '/^$/d' | wc -l) 个系统库、" \
-    "$(printf '%s\n' ${report_bundled[@]+"${report_bundled[@]}"} | sort -u | sed '/^$/d' | wc -l) 个内嵌库"
+  log "dependency guard passed: $(printf '%s\n' ${report_system[@]+"${report_system[@]}"} | sort -u | sed '/^$/d' | wc -l) system libraries, " \
+    "$(printf '%s\n' ${report_bundled[@]+"${report_bundled[@]}"} | sort -u | sed '/^$/d' | wc -l) bundled libraries"
 }
 
 # ───────────────────── deb 依赖声明校验 ─────────────────────
@@ -374,16 +374,16 @@ do_guard() {
 # 分组至少要有一个**真实存在**的备选包（跨发行版改名一律写 `新名 | 旧名`）。
 do_deb_deps() {
   [ -n "$control" ] || usage
-  [ -f "$control" ] || die "找不到 control 文件: $control"
+  [ -f "$control" ] || die "control file not found: $control"
 
   local depends_line errors=0 group alt group_ok group_alts
   depends_line="$(awk '/^Depends:/{sub(/^Depends:[ \t]*/, ""); print; exit}' "$control")"
-  [ -n "$depends_line" ] || die "control 缺 Depends 字段: $control"
+  [ -n "$depends_line" ] || die "control is missing the Depends field: $control"
 
   # 非 Debian 系构建机（或容器里没有 apt 索引）无法判断包名，明确跳过而不是
   # 误报：该步骤在 Ubuntu CI 上必跑，正是发行版改名会踩到的地方。
   if ! command -v apt-cache >/dev/null 2>&1 || ! apt-cache show libc6 >/dev/null 2>&1; then
-    log "deb-deps: 本机无可用的 apt 索引（非 Debian 系或未 apt-get update），跳过校验"
+    log "deb-deps: no apt index available locally (not Debian-based or apt-get update not run), skipping the check"
     return 0
   fi
 
@@ -406,14 +406,14 @@ do_deb_deps() {
     done
     [ -n "$group_alts" ] || continue
     if [ "$group_ok" -eq 0 ]; then
-      echo "::error::deb Depends 分组里没有真实存在的包：$group_alts（只有虚拟包提供者时 dpkg 会拒绝安装）" >&2
+      echo "::error::deb Depends group contains no real package: $group_alts (dpkg refuses to install when only virtual packages provide it)" >&2
       errors=$((errors + 1))
     fi
   done
 
   [ "$errors" -eq 0 ] || \
-    die "deb 依赖声明有 ${errors} 组不可安装（Ubuntu 24.04+ 的 *t64 改名请写成「新名 | 旧名」）"
-  log "deb-deps: ${#groups[@]} 组依赖声明均可安装"
+    die "deb dependency declaration has ${errors} uninstallable group(s) (for the *t64 renames in Ubuntu 24.04+ write \"new name | old name\")"
+  log "deb-deps: all ${#groups[@]} dependency groups are installable"
 }
 
 # ────────────────────────── 启动冒烟 ─────────────────────────
@@ -422,14 +422,14 @@ do_deb_deps() {
 smoke_run() {
   bin="$1"
   shift
-  [ -x "$bin" ] || die "找不到可执行文件 $bin"
+  [ -x "$bin" ] || die "executable not found: $bin"
   require_tools timeout
 
   seconds="${ARCHOERA_SMOKE_SECONDS:-15}"
   case "$seconds" in
-    '' | *[!0-9]*) die "ARCHOERA_SMOKE_SECONDS 必须是整数" ;;
+    '' | *[!0-9]*) die "ARCHOERA_SMOKE_SECONDS must be an integer" ;;
   esac
-  [ "$seconds" -ge 3 ] || die "ARCHOERA_SMOKE_SECONDS 必须 >= 3"
+  [ "$seconds" -ge 3 ] || die "ARCHOERA_SMOKE_SECONDS must be >= 3"
 
   tmp="$(mktemp -d "${TMPDIR:-/tmp}/archoera-smoke.XXXXXX")"
   cleanup() { rm -rf "$tmp"; }
@@ -454,7 +454,7 @@ smoke_run() {
   launch=()
   if [ -z "${DISPLAY:-}" ]; then
     command -v xvfb-run >/dev/null 2>&1 \
-      || die "无 DISPLAY 且缺少 xvfb-run；请安装 xvfb"
+      || die "no DISPLAY and xvfb-run is missing; install xvfb"
     launch=(xvfb-run -a -s "-screen 0 1280x800x24")
   fi
   if command -v dbus-run-session >/dev/null 2>&1; then
@@ -470,21 +470,21 @@ smoke_run() {
 
   loader_re='error while loading shared libraries|cannot open shared object file|undefined symbol|symbol lookup error|GLIBCXX_[0-9.]+.*not found|GLIBC_[0-9.]+.*not found'
   if grep -Eq "$loader_re" "$logf"; then
-    echo "启动冒烟失败：动态加载/符号解析错误" >&2
+    echo "startup smoke failed: dynamic load / symbol resolution error" >&2
     grep -E "$loader_re" "$logf" >&2 || true
-    echo "--- 应用日志（尾部）---" >&2
+    echo "--- app log (tail) ---" >&2
     tail -80 "$logf" >&2
     exit 1
   fi
 
   # timeout 主动结束（124）或 TERM 后仍存活被 KILL（137）都说明进入事件循环
   if [ "$rc" -eq 124 ] || [ "$rc" -eq 137 ]; then
-    log "启动冒烟通过：$bin 在 ${seconds}s 内保持运行"
+    log "startup smoke passed: $bin stayed running for ${seconds}s"
     return 0
   fi
 
-  echo "启动冒烟失败：进程提前退出（rc=${rc}）" >&2
-  echo "--- 应用日志（尾部）---" >&2
+  echo "startup smoke failed: process exited early (rc=${rc})" >&2
+  echo "--- app log (tail) ---" >&2
   tail -80 "$logf" >&2
   exit 1
 }
@@ -493,39 +493,39 @@ smoke_run() {
 do_verify() {
   do_guard
 
-  [ -d "$bundle" ] || die "找不到 bundle: $bundle"
+  [ -d "$bundle" ] || die "bundle not found: $bundle"
   bundle="$(cd "$bundle" && pwd)"
   native="$bundle/native"
 
-  log "verify: 关键伴随库在包内且计入完整性清单"
+  log "verify: key companion libraries are packaged and covered by the integrity manifest"
   for f in indexer-ffi.so scanner-ffi.so libe_sqlite3.so; do
-    [ -f "$native/$f" ] || die "$f 未打入 Linux bundle"
+    [ -f "$native/$f" ] || die "$f was not packaged into the Linux bundle"
   done
   grep -q 'indexer-ffi.so' "$native/ARCHOERA-NATIVE-MANIFEST.txt" \
-    || die "完整性清单缺 indexer-ffi.so"
+    || die "integrity manifest is missing indexer-ffi.so"
 
   # SEC-08 清单必须存在且覆盖 native/ 下每个常规文件（含实体化后的 FFmpeg 链接名）。
   # 缺清单会让运行期整包退回「开发态跳过校验」——发布包不能接受这种降级。
   manifest="$native/ARCHOERA-NATIVE-MANIFEST.txt"
-  [ -f "$manifest" ] || die "缺少完整性清单：native/ARCHOERA-NATIVE-MANIFEST.txt"
+  [ -f "$manifest" ] || die "integrity manifest missing: native/ARCHOERA-NATIVE-MANIFEST.txt"
   for f in "$native"/*; do
     [ -f "$f" ] || continue
     base="$(basename "$f")"
     [ "$base" = "ARCHOERA-NATIVE-MANIFEST.txt" ] && continue
     [ "$base" = "ARCHOERA-NATIVE-MANIFEST.sig1" ] && continue
     case "$base" in ARCHOERA-NATIVE-MANIFEST.txt.tmp.*) continue ;; esac
-    grep -q "  ${base}\$" "$manifest" || die "完整性清单缺 ${base}"
+    grep -q "  ${base}\$" "$manifest" || die "integrity manifest is missing ${base}"
   done
 
   # 文件权限守卫（最小权限）：bundle 内文件不得带组/其他用户写权限
   # （`cp -a` 把构建机的 0666 权限带进包 → 同机其他用户可改写 FFI 库）。
   # 目录保持 0755（需可穿越），普通文件应 0644/0755。
-  log "verify: 文件权限守卫（组/其他写位）"
+  log "verify: file permission guard (group/other write bits)"
   bad_perm="$(find "$bundle" -type f -perm /022 -print | head -20 || true)"
   if [ -n "$bad_perm" ]; then
-    echo "::error::以下 bundle 文件权限过宽（组/其他用户可写）：" >&2
+    echo "::error::these bundle files are writable by group/others:" >&2
     printf '%s\n' "$bad_perm" >&2
-    die "请修正 bundle 文件权限（应为 0644 或 0755）后重跑 prepare"
+    die "fix the bundle file permissions (expected 0644 or 0755) and rerun prepare"
   fi
 
   smoke_run "$bundle/archoera_mvsync"
@@ -540,7 +540,7 @@ case "$step" in
   verify) do_verify ;;
   smoke-appimage)
     [ -n "$appimage" ] || usage
-    [ -f "$appimage" ] || die "找不到 AppImage: $appimage"
+    [ -f "$appimage" ] || die "AppImage not found: $appimage"
     require_tools timeout
     log "smoke: AppImage（--appimage-extract-and-run）"
     smoke_run "$(cd "$(dirname "$appimage")" && pwd)/$(basename "$appimage")" \
@@ -549,7 +549,7 @@ case "$step" in
   all)
     # 显式串行（不能用 `a; b; c` 分号序列：退出码会被最后一条命令覆盖）
     if [ "${SKIP_BUILD:-0}" = "1" ]; then
-      log "SKIP_BUILD=1，跳过构建"
+      log "SKIP_BUILD=1, skipping the build"
     else
       do_build
     fi

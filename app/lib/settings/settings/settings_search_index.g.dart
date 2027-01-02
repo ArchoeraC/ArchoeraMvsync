@@ -14,7 +14,7 @@
 
 part of '../settings_dialog.dart';
 
-/// 由设置源码生成的搜索索引（326 条）。
+/// 由设置源码生成的搜索索引（324 条）。
 List<_SearchEntry> _generatedSettingsSearchIndex(AppLocalizations l10n) => [
   // 设置行与小节标题（按分类顺序）。
   _SearchEntry(
@@ -1785,18 +1785,6 @@ List<_SearchEntry> _generatedSettingsSearchIndex(AppLocalizations l10n) => [
     SettingsCategory.mcp,
     l10n.settingsMcpAllowLan,
     l10n.settingsMcpAllowLanDesc,
-    SettingsCategory.mcp.icon,
-  ),
-  _SearchEntry(
-    SettingsCategory.mcp,
-    l10n.settingsMcpShell,
-    l10n.settingsMcpShellDesc,
-    SettingsCategory.mcp.icon,
-  ),
-  _SearchEntry(
-    SettingsCategory.mcp,
-    l10n.settingsMcpShellUsage,
-    '',
     SettingsCategory.mcp.icon,
   ),
   _SearchEntry(

@@ -49,7 +49,7 @@ pub fn decodeXan(src: []const u8, channels: usize, out: []i16) void {
 
 const testing = std.testing;
 
-test "dpcm: XAN 块解码（mono，含 shift 自适应）" {
+test "dpcm: XAN block decode (mono, adaptive shift)" {
     // 手工构造块：predictor = 100（LE），随后若干差分字节
     var src: [8]u8 = undefined;
     std.mem.writeInt(u16, src[0..2], 100, .little);
@@ -66,7 +66,7 @@ test "dpcm: XAN 块解码（mono，含 shift 自适应）" {
     try testing.expectEqualSlices(i16, &expect, &out);
 }
 
-test "dpcm: XAN 块解码（stereo 声道交替）" {
+test "dpcm: XAN block decode (stereo channels alternating)" {
     // predictor L = -10, R = 20；数据字节交替 L/R
     var src: [8]u8 = undefined;
     std.mem.writeInt(u16, src[0..2], @bitCast(@as(i16, -10)), .little);

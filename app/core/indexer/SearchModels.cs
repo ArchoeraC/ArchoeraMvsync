@@ -84,7 +84,7 @@ internal sealed class SearchRequest
         using var doc = JsonDocument.Parse(json);
         var root = doc.RootElement;
         if (root.ValueKind != JsonValueKind.Object)
-            throw new InvalidOperationException("request_json 必须是 JSON 对象");
+            throw new InvalidOperationException("request_json must be a JSON object");
 
         var query = root.TryGetProperty("query", out var q) && q.ValueKind == JsonValueKind.String
             ? q.GetString() ?? ""

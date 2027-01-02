@@ -51,62 +51,62 @@ internal static partial class EndToEnd
         }
 
         var result = RunEngine(db, index, full: true, lrc: false);
-        Program.Check("首字母 bigram: 全量 7 曲", result.Indexed == 7, result.Indexed.ToString());
+        Program.Check("initials bigram: the full build has 7 tracks", result.Indexed == 7, result.Indexed.ToString());
 
         // 段中间两字：bigram 词元直接命中（旧整段 token 时代不可能）。
-        Program.Check("首字母 bigram: 段中间 'nz' 命中 ib2",
+        Program.Check("initials bigram: nz mid-segment hits ib2",
             MatchContainsTrack(index, "{initials_meta_tok} : \"nz\"", "ib2"));
-        Program.Check("首字母 bigram: 'nz' 命中段首 ib3",
+        Program.Check("initials bigram: nz hits the segment start of ib3",
             MatchContainsTrack(index, "{initials_meta_tok} : \"nz\"", "ib3"));
-        Program.Check("首字母 bigram: 'nz' 命中歌手段中间 ib7",
+        Program.Check("initials bigram: nz hits the artist segment of ib7",
             MatchContainsTrack(index, "{initials_meta_tok} : \"nz\"", "ib7"));
-        Program.Check("首字母 bigram: 'nz' 不命中反序 ib4（zn）",
+        Program.Check("initials bigram: nz does not hit the reversed ib4 (zn)",
             !MatchContainsTrack(index, "{initials_meta_tok} : \"nz\"", "ib4"));
-        Program.Check("首字母 bigram: 单字母词元不存在（'z' 命中 0）",
+        Program.Check("initials bigram: single-letter tokens do not exist (z gives 0)",
             MatchCount(index, "{initials_meta_tok} : \"z\"") == 0,
             MatchCount(index, "{initials_meta_tok} : \"z\"").ToString());
 
         // 整段 / 段首子串仍命中。
-        Program.Check("首字母 bigram: 整段 'wa an nz zg' 命中 ib1",
+        Program.Check("initials bigram: the whole segment wa an nz zg hits ib1",
             MatchContainsTrack(index, "{initials_meta_tok} : \"wa an nz zg\"", "ib1"));
-        Program.Check("首字母 bigram: 段首子串 'wa an' 命中 ib1",
+        Program.Check("initials bigram: the leading substring wa an hits ib1",
             MatchContainsTrack(index, "{initials_meta_tok} : \"wa an\"", "ib1"));
-        Program.Check("首字母 bigram: 段中子串 'an nz' 命中 ib1",
+        Program.Check("initials bigram: the mid substring an nz hits ib1",
             MatchContainsTrack(index, "{initials_meta_tok} : \"an nz\"", "ib1"));
 
         // 顺序 / 相邻性：同一批 bigram 反序或非相邻都不得命中。
-        Program.Check("首字母 bigram: 反序短语 'nz wa' 命中 0",
+        Program.Check("initials bigram: the reversed phrase nz wa gives 0",
             MatchCount(index, "{initials_meta_tok} : \"nz wa\"") == 0,
             MatchCount(index, "{initials_meta_tok} : \"nz wa\"").ToString());
-        Program.Check("首字母 bigram: 非相邻短语 'wa nz' 命中 0",
+        Program.Check("initials bigram: the non-adjacent phrase wa nz gives 0",
             MatchCount(index, "{initials_meta_tok} : \"wa nz\"") == 0,
             MatchCount(index, "{initials_meta_tok} : \"wa nz\"").ToString());
-        Program.Check("首字母 bigram: 'an nz' 命中 ib2（中间段）",
+        Program.Check("initials bigram: an nz hits ib2 (the middle segment)",
             MatchContainsTrack(index, "{initials_meta_tok} : \"an nz\"", "ib2"));
 
         // 跨字段边界：title 的 an 与 artist 的 zg 之间有边界词元，不能拼成短语。
-        Program.Check("首字母 bigram: title/artist 边界阻断 'an zg'",
+        Program.Check("initials bigram: the title and artist boundary blocks an zg",
             MatchCount(index, "{initials_meta_tok} : \"an zg\"") == 0,
             MatchCount(index, "{initials_meta_tok} : \"an zg\"").ToString());
-        Program.Check("首字母 bigram: ib6 自身整段不成立（wa an # zg）",
+        Program.Check("initials bigram: the whole segment of ib6 does not hold (wa an # zg)",
             !MatchContainsTrack(index, "{initials_meta_tok} : \"wa an zg\"", "ib6"));
 
         // 拉丁 / 数字不进首字母列：ib5 (Hello / ADELE / 25) 没有任何 bigram 词元。
         foreach (var bg in new[] { "he", "el", "ll", "lo", "ad", "de", "le" })
         {
-            Program.Check($"首字母 bigram: 拉丁/数字不产 '{bg}'",
+            Program.Check($"initials bigram: latin and digits produce no '{bg}'",
                 !MatchContainsTrack(index, $"{{initials_meta_tok}} : \"{bg}\"", "ib5"),
                 bg);
         }
 
         // 生产查询路径：直接键入的拉丁首字母串按 bigram 分解后仍可召回。
-        Program.Check("首字母 bigram: 查询 'wanzg' 命中 ib1",
+        Program.Check("initials bigram: the query wanzg hits ib1",
             SessionHit(index, db, "wanzg", "ib1"));
-        Program.Check("首字母 bigram: 查询 'wan' 命中 ib1",
+        Program.Check("initials bigram: the query wan hits ib1",
             SessionHit(index, db, "wan", "ib1"));
-        Program.Check("首字母 bigram: 查询 'nz' 命中段中间 ib2",
+        Program.Check("initials bigram: the query nz hits the middle segment ib2",
             SessionHit(index, db, "nz", "ib2"));
-        Program.Check("首字母 bigram: 查询 'nz' 不命中反序 ib4",
+        Program.Check("initials bigram: the query nz does not hit the reversed ib4",
             !SessionHit(index, db, "nz", "ib4"));
     }
 }

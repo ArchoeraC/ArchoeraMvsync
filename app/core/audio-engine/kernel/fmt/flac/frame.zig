@@ -237,7 +237,7 @@ fn parseHeaderBytes(bytes: []const u8) !FrameHeader {
     return try parseHeader(&br);
 }
 
-test "frame: 基本帧头（stereo/44100/16bit/blocksize 4096/帧号 0）" {
+test "frame: basic header (stereo/44100/16-bit/blocksize 4096/frame number 0)" {
     const bytes = try encodeHeader(testing.allocator, .{});
     defer testing.allocator.free(bytes);
     const hdr = try parseHeaderBytes(bytes);
@@ -250,7 +250,7 @@ test "frame: 基本帧头（stereo/44100/16bit/blocksize 4096/帧号 0）" {
     try testing.expectEqual(@as(u64, 0), hdr.frame_or_sample_num);
 }
 
-test "frame: 多声道独立 + var_size + 8bit blocksize + 12 采样率 + 24bit + 3 字节 UTF-8" {
+test "frame: independent channels + var_size + 8-bit blocksize + sample rate code 12 + 24-bit + 3-byte utf-8" {
     const bytes = try encodeHeader(testing.allocator, .{
         .var_size = true,
         .bs_code = 6,
@@ -273,7 +273,7 @@ test "frame: 多声道独立 + var_size + 8bit blocksize + 12 采样率 + 24bit 
     try testing.expectEqual(@as(u64, 0xABCD), hdr.frame_or_sample_num);
 }
 
-test "frame: mid_side 立体声 + blocksize 16bit + 13/14 采样率" {
+test "frame: mid_side stereo + 16-bit blocksize + sample rate codes 13/14" {
     // mid_side（ch_code 10 → ch_mode mid_side）+ bs_code 7（blocksize 65536）
     {
         const bytes = try encodeHeader(testing.allocator, .{
@@ -308,7 +308,7 @@ test "frame: mid_side 立体声 + blocksize 16bit + 13/14 采样率" {
     }
 }
 
-test "frame: 2 字节 UTF-8 帧号" {
+test "frame: 2-byte utf-8 frame number" {
     const bytes = try encodeHeader(testing.allocator, .{ .frame_num = 0x800 });
     defer testing.allocator.free(bytes);
     var r = io.Reader.openMem(bytes);
@@ -317,7 +317,7 @@ test "frame: 2 字节 UTF-8 帧号" {
     try testing.expectEqual(@as(u64, 0x800), hdr.frame_or_sample_num);
 }
 
-test "frame: 非法输入 → Corrupt" {
+test "frame: invalid input -> Corrupt" {
     try expectCorrupt(try makeHeaderWithBadSync());
     try expectCorrupt(try encodeHeader(testing.allocator, .{ .reserved = 1 }));
     try expectCorrupt(try encodeHeader(testing.allocator, .{ .ch_code = 11 }));
@@ -350,7 +350,7 @@ fn expectCorrupt(bytes: []u8) !void {
     try testing.expectError(error.Corrupt, parseHeader(&br));
 }
 
-test "frame: 帧头解析后位置恰在帧头末尾（含 CRC-8 字节）" {
+test "frame: parse ends exactly at the header end (including the CRC-8 byte)" {
     const bytes = try encodeHeader(testing.allocator, .{});
     defer testing.allocator.free(bytes);
     var r = io.Reader.openMem(bytes);

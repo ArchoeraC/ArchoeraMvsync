@@ -375,7 +375,7 @@ abstract class _PlaybackNotifierBase extends Notifier<PlaybackState> {
       await engine.sendCommand('set_tempo_speed', {'speed': speed});
       await engine.sendCommand('set_tempo_pitch', {'semitones': pitch});
     } catch (e) {
-      _log('下发音频效果失败: $e');
+      _log('apply audio effects failed: $e');
     }
   }
 

@@ -114,7 +114,7 @@ mod tests {
     fn registry_returns_none_for_preresolved_and_unknown() {
         // 预解析/直链音源：无自研解析 → None（走 Dart 预解析 URL）。
         for s in ["qqmusic", "streaming"] {
-            assert!(resolver_for(s).is_none(), "source={s} 应无注册解析器");
+            assert!(resolver_for(s).is_none(), "source={s} should have no registered resolver");
             assert!(resolver_for_platform(SourcePlatform::from_wire(s)).is_none());
         }
         // 未来未知音源同样 None，不再硬报错。

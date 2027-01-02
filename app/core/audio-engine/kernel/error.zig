@@ -110,7 +110,7 @@ pub fn messageOf(e: anyerror) []const u8 {
     };
 }
 
-test "错误 → 状态码 → 错误 往返一致" {
+test "error -> status code -> error round trip is consistent" {
     const all = [_]Error{
         error.UnsupportedFormat,
         error.OpenFailed,
@@ -126,12 +126,12 @@ test "错误 → 状态码 → 错误 往返一致" {
     }
 }
 
-test "未知错误聚合为 io_error" {
+test "unknown errors aggregate into io_error" {
     try std.testing.expectEqual(Status.io_error, statusOf(error.FileNotFound));
     try std.testing.expectEqual(Status.io_error, statusOf(error.AccessDenied));
 }
 
-test "证书类错误单独暴露（不得折叠为 io_error）" {
+test "certificate errors surface separately (must not fold into io_error)" {
     // 宿主据此换信任源（Dart 整曲下载）而不是换引擎；两引擎共用同一系统信任库。
     try std.testing.expectEqual(Status.tls_cert_rejected, statusOf(error.TlsCertRejected));
     try std.testing.expectEqual(Status.tls_no_ca, statusOf(error.TlsNoCa));

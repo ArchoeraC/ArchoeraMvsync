@@ -22,28 +22,28 @@ ui.Paragraph _build(String text, double width) {
 }
 
 void main() {
-  test('同键复用、异键重建', () {
+  test('same key reused, different key rebuilt', () {
     final c = LyricsParagraphCache();
     final p1 = c.obtainMain(0, 'k', () => _build('a', 100));
     final p2 = c.obtainMain(0, 'k', () => _build('b', 100));
-    expect(identical(p1, p2), isTrue, reason: '同键应复用同一段落对象');
+    expect(identical(p1, p2), isTrue, reason: 'the same key should reuse the same paragraph object');
     final p3 = c.obtainMain(0, 'k2', () => _build('c', 100));
-    expect(identical(p1, p3), isFalse, reason: '异键应重建');
+    expect(identical(p1, p3), isFalse, reason: 'a different key should rebuild');
     expect(c.entryCount, 1);
   });
 
-  test('翻译槽：null 键清空并返回 null', () {
+  test('translation slot: a null key clears it and returns null', () {
     final c = LyricsParagraphCache();
     final t = c.obtainTranslation(0, 't', () => _build('译', 100));
     expect(t, isNotNull);
     final t2 = c.obtainTranslation(0, null, () => _build('x', 100));
     expect(t2, isNull);
     final t3 = c.obtainTranslation(0, null, () => _build('x', 100));
-    expect(t3, isNull, reason: 'null 键稳定返回 null');
+    expect(t3, isNull, reason: 'a null key consistently returns null');
     expect(c.entryCount, 1);
   });
 
-  test('pruneTo 只保留可见行（内存有界）', () {
+  test('pruneTo keeps only visible lines (bounded memory)', () {
     final c = LyricsParagraphCache();
     for (var i = 0; i < 100; i++) {
       c.obtainMain(i, 'k', () => _build('$i', 100));
@@ -53,7 +53,7 @@ void main() {
     expect(c.entryCount, 3);
   });
 
-  test('clear 清空全部', () {
+  test('clear drops everything', () {
     final c = LyricsParagraphCache();
     c.obtainMain(0, 'k', () => _build('a', 100));
     c.obtainTranslation(0, 't', () => _build('b', 100));

@@ -88,7 +88,7 @@ internal sealed partial class SearchSession : IDisposable
             }
             catch (Exception ex)
             {
-                Log.LogWarn("indexer", $"EraStore 索引无法打开，查询返回空结果: {ex.Message}");
+                Log.LogWarn("indexer", $"cannot open EraStore index, query returns an empty result: {ex.Message}");
                 _era = null;
             }
         }
@@ -288,7 +288,7 @@ internal sealed partial class SearchSession : IDisposable
         }
         catch (Exception ex) when (ex is SqliteException or IOException or UnauthorizedAccessException)
         {
-            Log.LogWarn("indexer", $"陈旧曲目过滤跳过（library.db 不可读）: {ex.Message}");
+            Log.LogWarn("indexer", $"stale track filter skipped (library.db unreadable): {ex.Message}");
             return result;
         }
     }

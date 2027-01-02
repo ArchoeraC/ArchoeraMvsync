@@ -35,7 +35,7 @@ final _allSourcesProvider = Provider<List<LyricSource>>(
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  test('歌词来源注册表：id 与音源一致、全局唯一', () {
+  test('lyrics source registry: ids match the audio sources and are globally unique', () {
     final container = ProviderContainer.test();
     final registered = <String, LyricSource>{};
 
@@ -44,12 +44,12 @@ void main() {
         expect(
           source.id,
           platform.source,
-          reason: '${platform.source} 注册了不属于自己的歌词来源 ${source.id}',
+          reason: '${platform.source} registers a lyrics source that does not belong to it: ${source.id}',
         );
         expect(
           registered.putIfAbsent(source.id, () => source),
           same(source),
-          reason: '歌词来源 id 重复：${source.id}',
+          reason: 'duplicate lyrics source id: ${source.id}',
         );
       }
     }
@@ -68,7 +68,7 @@ void main() {
     expect(registered.keys, isNot(contains('bilibili')));
   });
 
-  test('在线源按默认顺序回退，非在线源只用自身来源', () {
+  test('online sources fall back in the default order and non-online sources only use their own', () {
     final container = ProviderContainer.test();
     final engine = LyricsEngine(container.read(_allSourcesProvider));
 

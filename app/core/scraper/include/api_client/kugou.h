@@ -88,7 +88,7 @@ private:
             {"User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"},
         };
         if (!httpGet(url, body, &code, hdrs) || code != 200) {
-            SCRAPER_LOGE(NULL, "[scraper]   酷狗签名 API 失败: HTTP %ld", code);
+            SCRAPER_LOGE(NULL, "[scraper]   Kugou signed API failed: HTTP %ld", code);
             return false;
         }
 
@@ -108,11 +108,11 @@ private:
                 cs.resource = "kugou";
                 songs.push_back(std::move(cs));
             }
-            SCRAPER_LOGI(NULL, "[scraper]   酷狗返回 %zu 条结果%s", songs.size(),
+            SCRAPER_LOGI(NULL, "[scraper]   Kugou returned %zu results%s", songs.size(),
                          (songs.empty() ? std::string()
-                                        : (", 首个albumImg=" + songs[0].albumImg)).c_str());
+                                        : (", first albumImg=" + songs[0].albumImg)).c_str());
         } catch (const json::exception& e) {
-            lastError_ = std::string("酷狗 JSON 解析失败: ") + e.what();
+            lastError_ = std::string("Kugou JSON parse failed: ") + e.what();
         }
         return !songs.empty();
     }

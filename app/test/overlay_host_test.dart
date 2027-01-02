@@ -14,7 +14,7 @@ import 'package:archoera_mvsync/widgets/common/overlay_host.dart';
 ///
 /// [OverlayHost] 在门内补一个 Overlay 祖先修掉它。
 void main() {
-  testWidgets('门（Navigator 之上）：不加 OverlayHost 时门内**没有** Overlay 祖先', (
+  testWidgets('gate (above the Navigator): without OverlayHost there is **no** Overlay ancestor inside the gate', (
     tester,
   ) async {
     late BuildContext inner;
@@ -33,11 +33,11 @@ void main() {
     expect(
       Overlay.maybeOf(inner),
       isNull,
-      reason: '门在 Navigator 之外 ⇒ 无 Overlay 祖先（这正是原 bug 的根因）',
+      reason: 'the gate sits outside the Navigator => no Overlay ancestor (this is the root cause of the original bug)',
     );
   });
 
-  testWidgets('OverlayHost：门内补上 Overlay 祖先（文本选择/粘贴的前提）', (tester) async {
+  testWidgets('OverlayHost: adds the Overlay ancestor inside the gate (prerequisite for text selection / paste)', (tester) async {
     late BuildContext inner;
     await tester.pumpWidget(
       MaterialApp(
@@ -55,11 +55,11 @@ void main() {
     expect(
       Overlay.maybeOf(inner),
       isNotNull,
-      reason: 'OverlayHost 必须为门内提供 Overlay 祖先',
+      reason: 'OverlayHost must provide an Overlay ancestor inside the gate',
     );
   });
 
-  testWidgets('OverlayHost：门内 TextField 聚焦 + 输入（粘贴同路径）不抛异常', (tester) async {
+  testWidgets('OverlayHost: focusing and typing into a TextField inside the gate (paste uses the same path) does not throw', (tester) async {
     await tester.pumpWidget(
       MaterialApp(
         builder: (context, child) =>
@@ -72,7 +72,7 @@ void main() {
     await tester.enterText(find.byType(TextField), 'recovery-code-1234-ABCD');
     await tester.pump();
 
-    expect(tester.takeException(), isNull, reason: '聚焦/输入不应抛 Overlay 空指针');
+    expect(tester.takeException(), isNull, reason: 'focus / input should not throw a null Overlay');
     expect(find.text('recovery-code-1234-ABCD'), findsOneWidget);
   });
 }

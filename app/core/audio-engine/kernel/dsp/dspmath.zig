@@ -31,7 +31,7 @@ pub inline fn gainFromDb(db: f32) f32 {
     return powf(10.0, db / 40.0);
 }
 
-test "dspmath: ampFromDb 与增益互逆（0dB→1，±20dB→×10/÷10）" {
+test "dspmath: ampFromDb and gain are inverse (0dB->1, +-20dB->x10 or /10)" {
     try std.testing.expectEqual(@as(f32, 1.0), ampFromDb(0.0));
     try std.testing.expectApproxEqRel(@as(f32, 10.0), ampFromDb(20.0), 1e-6);
     try std.testing.expectApproxEqRel(@as(f32, 0.1), ampFromDb(-20.0), 1e-6);

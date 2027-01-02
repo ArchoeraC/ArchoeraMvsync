@@ -241,14 +241,14 @@ mod template_tests {
                         let p = compute_base_path(&root, strategy, template, &req);
                         assert!(
                             p.starts_with(&root),
-                            "越界: strategy={strategy} tmpl={template} artist={artist:?} title={title:?} -> {}",
+                            "out of bounds: strategy={strategy} tmpl={template} artist={artist:?} title={title:?} -> {}",
                             p.display()
                         );
                         // 不得出现 `..` 路径段（starts_with 无法识别的中间穿越）
                         assert!(
                             !p.components()
                                 .any(|c| matches!(c, std::path::Component::ParentDir)),
-                            "含 ParentDir 段: {}",
+                            "contains ParentDir segment: {}",
                             p.display()
                         );
                     }

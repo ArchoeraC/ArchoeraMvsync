@@ -17,12 +17,12 @@ import 'package:archoera_mvsync/pages/player/layouts/player_layout.dart';
 import 'package:archoera_mvsync/stores/prefs_player.dart';
 
 void main() {
-  test('注册表 id 与偏好白名单一致', () {
+  test('registry ids match the preference whitelist', () {
     final ids = playerLayouts.map((layout) => layout.id).toSet();
     expect(ids, equals(coverLayouts));
   });
 
-  test('未知布局回退 default', () {
+  test('an unknown layout falls back to default', () {
     expect(playerLayoutFor('default').id, 'default');
     expect(playerLayoutFor('fullscreen').id, 'fullscreen');
     expect(playerLayoutFor('vutron').id, 'vutron');
@@ -30,12 +30,12 @@ void main() {
     expect(playerLayoutFor('').id, 'default');
   });
 
-  test('每个布局 id 唯一', () {
+  test('every layout id is unique', () {
     final ids = playerLayouts.map((layout) => layout.id).toList();
     expect(ids.toSet().length, ids.length);
   });
 
-  test('每个布局都有非空且互不相同的本地化名称', () {
+  test('every layout has a non-empty and distinct localized name', () {
     final l10n = lookupAppLocalizations(const Locale('zh'));
     final labels = {
       for (final layout in playerLayouts) playerLayoutLabel(l10n, layout.id),

@@ -95,14 +95,14 @@ void main() {
     qmClearQQMusicCookies();
   });
 
-  group('设备身份（安装级、跨调用稳定）', () {
-    test('首次调用生成并落盘，第二次读到同一套身份', () {
+  group('device identity (per install, stable across calls)', () {
+    test('the first call generates and persists, the second reads the same identity', () {
       final first = qmGetDevice();
       expect(first.guid, hasLength(32));
       expect(first.udid, first.guid);
       expect(first.androidId, hasLength(16));
       expect(first.imei, hasLength(15));
-      expect(store.data[qqDevicePlatform], isNotNull, reason: '必须持久化');
+      expect(store.data[qqDevicePlatform], isNotNull, reason: 'must persist');
       expect(store.data[qqDevicePlatform]!['guid'], first.guid);
 
       // 丢弃进程内缓存后应从存储恢复出完全相同的身份。
@@ -114,7 +114,7 @@ void main() {
       expect(restored.profileKey, first.profileKey);
     });
 
-    test('IMEI 满足 Luhn 校验（随机 15 位数字会被服务端判为伪造）', () {
+    test('IMEI passes the Luhn check (random 15-digit values are rejected as forged)', () {
       for (var i = 0; i < 20; i++) {
         final imei = QqDevice.generate().imei;
         expect(imei, hasLength(15));
@@ -141,10 +141,10 @@ void main() {
       }
     });
 
-    test('凭据库锁定期间不把生成的设备写盘（解锁后仍能读到真实设备）', () {
+    test('generated devices are not persisted while the vault is locked (the real device is readable after unlock)', () {
       store.locked = true;
       final ephemeral = qmGetDevice();
-      expect(store.data[qqDevicePlatform], isNull, reason: '锁定期不得落盘');
+      expect(store.data[qqDevicePlatform], isNull, reason: 'nothing is persisted while locked');
 
       store.locked = false;
       qmReloadQQMusicDevice();
@@ -156,7 +156,7 @@ void main() {
       expect(restored.guid, isNot(ephemeral.guid));
     });
 
-    test('comm 使用设备身份，不再全零', () {
+    test('comm uses the device identity instead of all zeros', () {
       final device = qmGetDevice();
       final comm = qmGetCommonParams();
       expect(comm['udid'], device.udid);
@@ -170,7 +170,7 @@ void main() {
       expect(comm['QIMEI36'], isNot('0'));
     });
 
-    test('UA 与 comm 设备档案一致', () {
+    test('UA matches the comm device profile', () {
       final device = qmGetDevice();
       expect(qmHeaders['User-Agent'], device.userAgent);
       expect(
@@ -180,8 +180,8 @@ void main() {
     });
   });
 
-  group('QIMEI 上报', () {
-    test('请求形状：TRPC 代理 + RSA/AES 载荷 + md5 签名', () {
+  group('QIMEI reporting', () {
+    test('request shape: TRPC proxy + RSA/AES payload + md5 signature', () {
       final device = QqDevice.generate();
       final req = qmBuildQimeiRequest(device);
       expect(req.headers['appid'], 'qimei_qq_android');
@@ -204,7 +204,7 @@ void main() {
       expect(params['extra'], '{"appKey":"0AND0HD6FE4HY80F"}');
     });
 
-    test('负载包含真实设备字段（机型/系统/IMEI/beacon）', () {
+    test('the payload carries real device fields (model / OS / IMEI / beacon)', () {
       // 通过反射式读取：只验证密文非空且每次不同（随机 crypt key）。
       final a = qmBuildQimeiRequest(QqDevice.generate());
       final b = qmBuildQimeiRequest(QqDevice.generate());
@@ -215,7 +215,7 @@ void main() {
       expect(pa['nonce'], isNot(pb['nonce']));
     });
 
-    test('响应解析：data 为 JSON 字符串或对象都能取到 q16/q36', () {
+    test('response parsing: q16/q36 are extracted whether data is a JSON string or an object', () {
       final asString = jsonEncode({
         'code': 0,
         'data': jsonEncode({
@@ -235,7 +235,7 @@ void main() {
       expect(qmParseQimeiResponse('{"data":{"data":{}}}'), isNull);
     });
 
-    test('注册成功后持久化 q36 并被 comm 使用；24h 内不重复上报', () async {
+    test('after registration q36 is persisted and used by comm; no re-report within 24 h', () async {
       var calls = 0;
       qmQimeiTransport = (url, headers, body) async {
         calls++;
@@ -262,7 +262,7 @@ void main() {
       expect(calls, 2);
     });
 
-    test('上报失败静默：业务请求照常发出', () async {
+    test('reporting failure is silent: business requests still go out', () async {
       qmQimeiTransport = (url, headers, body) async => throw Exception('net');
       final device = await qmEnsureQimei();
       expect(device.qimei36, isEmpty);
@@ -288,8 +288,8 @@ void main() {
     });
   });
 
-  group('节奏闸门', () {
-    test('限并发：同时在途不超过上限', () async {
+  group('tempo gate', () {
+    test('concurrency cap: in-flight never exceeds the limit', () async {
       var peak = 0;
       var current = 0;
       final futures = <Future<void>>[];
@@ -305,17 +305,17 @@ void main() {
       }
       await Future.wait(futures);
       expect(peak, kQmMaxInFlight);
-      expect(qmPacingSnapshot().inFlight, 0, reason: '名额必须归还');
+      expect(qmPacingSnapshot().inFlight, 0, reason: 'the slot is always returned');
     });
 
-    test('风控冷却：qmNoteRisk 后进入指数退避，成功后不提前解除', () {
+    test('risk-control cooldown: exponential backoff after qmNoteRisk, not lifted early on success', () {
       expect(qmRiskCooling(), isFalse);
       final first = qmNoteRisk();
       expect(first, kQmRiskCooldown);
       expect(qmRiskCooling(), isTrue);
 
       final second = qmNoteRisk();
-      expect(second, greaterThan(first), reason: '连续风控应逐次翻倍');
+      expect(second, greaterThan(first), reason: 'consecutive risk-control hits double each time');
 
       // 成功请求不会把冷却提前解除。
       qmNoteSuccess();
@@ -328,7 +328,7 @@ void main() {
       expect(qmNoteRisk(), kQmRiskCooldownMax);
     });
 
-    test('冷却期内 qmRequest 直接失败且不联网', () async {
+    test('qmRequest fails fast during the cooldown without network access', () async {
       var networkCalls = 0;
       qmHttpTransport = (body, {extraHeaders, url}) async {
         networkCalls++;
@@ -346,12 +346,12 @@ void main() {
           ),
         ),
       );
-      expect(networkCalls, 0, reason: '冷却期不得发请求');
+      expect(networkCalls, 0, reason: 'no requests during the cooldown');
     });
   });
 
-  group('风险信号与重试策略', () {
-    test('搜索命中 2001 → risk + 全局冷却，且只发一次请求', () async {
+  group('risk signals and retry policy', () {
+    test('search hit 2001 -> risk + global cooldown, with a single request', () async {
       var calls = 0;
       qmHttpTransport = (body, {extraHeaders, url}) async {
         calls++;
@@ -372,10 +372,10 @@ void main() {
         throwsA(anything),
       );
       expect(calls, 1);
-      expect(qmRiskCooling(), isTrue, reason: '必须进入全局冷却');
+      expect(qmRiskCooling(), isTrue, reason: 'must enter the global cooldown');
     });
 
-    test('搜索 meta.is_filter<0 → 冷却（不会被当成成功空结果）', () async {
+    test('search meta.is_filter<0 -> cooldown (not treated as a successful empty result)', () async {
       qmHttpTransport = (body, {extraHeaders, url}) async => {
         'code': 0,
         'music.search.SearchCgiService': {
@@ -394,7 +394,7 @@ void main() {
       expect(qmRiskCooling(), isTrue);
     });
 
-    test('传输级错误只重试 1 次（旧实现 3 次）', () async {
+    test('transport errors retry only once (the old implementation retried 3 times)', () async {
       var calls = 0;
       qmHttpTransport = (body, {extraHeaders, url}) async {
         calls++;
@@ -405,11 +405,11 @@ void main() {
         qmCall('search', const {'keywords': 'x'}),
         throwsA(anything),
       );
-      expect(calls, 2, reason: '初次 + 1 次退避重试');
-      expect(qmRiskCooling(), isFalse, reason: '网络错误不应触发风控冷却');
+      expect(calls, 2, reason: 'first attempt + one backoff retry');
+      expect(qmRiskCooling(), isFalse, reason: 'network errors must not trigger the risk-control cooldown');
     });
 
-    test('业务码错误不重试（重试只会增加风控计数）', () async {
+    test('business code errors are not retried (retries only raise the risk-control count)', () async {
       var calls = 0;
       qmHttpTransport = (body, {extraHeaders, url}) async {
         calls++;
@@ -428,8 +428,8 @@ void main() {
     });
   });
 
-  group('取流（song_url）', () {
-    test('GUID 使用稳定设备身份，不再每次随机', () async {
+  group('fetches the stream (song_url)', () {
+    test('GUID uses a stable device identity, no longer random per call', () async {
       final device = qmGetDevice();
       final uins = <String>[];
       qmHttpTransport = (body, {extraHeaders, url}) async {

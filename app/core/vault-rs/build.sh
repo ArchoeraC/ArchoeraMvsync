@@ -36,6 +36,6 @@ else
   cp target/release/archoera-vault build/archoera-vault
 fi
 
-echo "vault 产物就绪（静态链接）："
+echo "vault artifacts ready (statically linked):"
 file build/archoera-vault
 ls -lh build/archoera-vault

@@ -101,7 +101,7 @@ Future<ProviderContainer> _pumpPage(
 }
 
 void main() {
-  test('注册表声明：频谱 host 与布局封面环绕能力', () {
+  test('registry declares: spectrum host and layout artwork-wrapping capability', () {
     expect(spectrumStyleRendererFor('ring').host, SpectrumHost.cover);
     for (final id in ['bars', 'legacy', 'wave', 'waveUp', 'mirrorBars']) {
       expect(spectrumStyleRendererFor(id).host, SpectrumHost.band, reason: id);
@@ -111,7 +111,7 @@ void main() {
     expect(playerLayoutFor('fullscreen').supportsCoverSpectrum, isFalse);
   });
 
-  test('封面样式的 ring 外轮廓：方卡 / 黑胶正圆 / 磁带横矩形', () {
+  test('ring outline per cover style: square card / vinyl circle / cassette rectangle', () {
     const normal = NormalPlayerCoverStyle();
     final normalOutline = normal.ringOutline(100);
     expect(normalOutline.size, const Size(100, 100));
@@ -133,7 +133,7 @@ void main() {
     expect(cassetteOutline.cornerRadius, closeTo(126 * 0.045, 0.001));
   });
 
-  testWidgets('默认布局：ring 环绕封面且底栏不再叠一个小环', (tester) async {
+  testWidgets('default layout: ring wraps the artwork and the bottom bar no longer stacks a small ring', (tester) async {
     await _pumpPage(tester, prefs: _ringPrefs());
     expect(find.byType(CoverRingSpectrum), findsOneWidget);
     final views = find.byType(SpectrumView);
@@ -151,7 +151,7 @@ void main() {
     expect(geometry!.outline.width, closeTo(geometry.outline.height, 0.001));
   });
 
-  testWidgets('默认布局：黑胶/磁带环轮廓随封面样式变化', (tester) async {
+  testWidgets('default layout: the vinyl/cassette ring outline follows the cover style', (tester) async {
     await _pumpPage(tester, prefs: _ringPrefs(coverStyle: 'vinyl'));
     final vinylGeometry = tester
         .widget<SpectrumView>(find.byType(SpectrumView))
@@ -176,7 +176,7 @@ void main() {
     );
   });
 
-  testWidgets('竖向默认布局：ring 环绕封面且不溢出', (tester) async {
+  testWidgets('portrait default layout: ring wraps the artwork without overflow', (tester) async {
     await _pumpPage(tester, prefs: _ringPrefs(), size: const Size(640, 960));
     expect(find.byType(CoverRingSpectrum), findsOneWidget);
     expect(find.byType(SpectrumView), findsOneWidget);
@@ -186,7 +186,7 @@ void main() {
     expect(geometry, isNotNull);
   });
 
-  testWidgets('Vutron 布局：ring 环绕左栏封面，底部频谱层不渲染', (tester) async {
+  testWidgets('Vutron layout: ring wraps the left column artwork, the bottom spectrum layer is not rendered', (tester) async {
     await _pumpPage(tester, prefs: _ringPrefs(layout: 'vutron'));
     expect(find.byType(CoverRingSpectrum), findsOneWidget);
     final views = find.byType(SpectrumView);
@@ -202,7 +202,7 @@ void main() {
     expect(ringRect.width, greaterThan(150));
   });
 
-  testWidgets('整幅封面布局：不承载封面环绕频谱（横向）', (tester) async {
+  testWidgets('full artwork layout: does not host the artwork-wrapping spectrum (landscape)', (tester) async {
     await _pumpPage(tester, prefs: _ringPrefs(layout: 'fullscreen'));
     expect(find.byType(CoverRingSpectrum), findsNothing);
     expect(find.byType(PlayerFullscreenCover), findsOneWidget);
@@ -211,7 +211,7 @@ void main() {
     expect(find.byType(SpectrumView), findsNothing);
   });
 
-  testWidgets('整幅封面布局：不承载封面环绕频谱（竖向）', (tester) async {
+  testWidgets('full artwork layout: does not host the artwork-wrapping spectrum (portrait)', (tester) async {
     await _pumpPage(
       tester,
       prefs: _ringPrefs(layout: 'fullscreen'),
@@ -222,7 +222,7 @@ void main() {
     expect(find.byType(SpectrumView), findsNothing);
   });
 
-  testWidgets('整幅封面布局：普通 band 宿主样式仍正常落底栏', (tester) async {
+  testWidgets('full artwork layout: a plain band host still lands in the bottom bar', (tester) async {
     await _pumpPage(
       tester,
       prefs: <String, dynamic>{
@@ -236,7 +236,7 @@ void main() {
     expect(tester.widget<SpectrumView>(views).ringGeometry, isNull);
   });
 
-  testWidgets('ring 关闭（频谱总开关关）时封面恢复无环布局', (tester) async {
+  testWidgets('artwork returns to a ring-free layout when ring is off (spectrum master switch off)', (tester) async {
     await _pumpPage(
       tester,
       prefs: <String, dynamic>{..._ringPrefs(), 'player.enableSpectrum': false},

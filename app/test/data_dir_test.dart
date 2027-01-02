@@ -14,11 +14,11 @@ import 'package:archoera_mvsync/stores/app_prefs.dart';
 import 'package:archoera_mvsync/stores/data_dir.dart';
 
 void main() {
-  test('flutter test 下数据目录重定向到系统临时目录', () {
+  test('under flutter test the data directory redirects to the system temp directory', () {
     expect(
       Platform.environment.containsKey('FLUTTER_TEST'),
       isTrue,
-      reason: '测试环境应带 FLUTTER_TEST 标记',
+      reason: 'the test environment must carry the FLUTTER_TEST marker',
     );
     final dir = resolveDataDir();
     expect(dir, startsWith(Directory.systemTemp.path));
@@ -31,7 +31,7 @@ void main() {
     expect(AppPrefs.load().autoImmersive, isTrue);
   });
 
-  test('同一测试进程内数据目录保持稳定', () {
+  test('the data directory stays stable within one test process', () {
     expect(resolveDataDir(), resolveDataDir());
   });
 }

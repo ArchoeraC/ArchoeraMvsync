@@ -12,13 +12,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:archoera_mvsync/utils/app_version.dart';
 
 void main() {
-  test('未注入构建时间：getter 为 null、展示文本为空串', () {
+  test('no build time injected: the getter is null and the display text is empty', () {
     // 测试进程没有 --dart-define=ARCHOERA_BUILD_TIME。
     expect(buildTime, isNull);
     expect(buildTimeLabel, isEmpty);
   });
 
-  test('构建时间格式化：补零到 yyyy-MM-dd HH:mm', () {
+  test('build time formatting: zero-padded to yyyy-MM-dd HH:mm', () {
     expect(formatBuildTime(DateTime(2026, 11, 19, 8, 5)), '2026-11-19 08:05');
     expect(formatBuildTime(DateTime(2026, 1, 2, 23, 59)), '2026-01-02 23:59');
   });

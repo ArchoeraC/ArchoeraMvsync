@@ -52,21 +52,21 @@ internal static partial class Replay
         }
 
         if (indexPath is null)
-            return Fail($"索引不存在: {indexPath ?? "(未指定 --index)"}");
+            return Fail($"index not found: {indexPath ?? "(未指定 --index)"}");
         var eraDir = Path.Combine(
             Path.GetDirectoryName(Path.GetFullPath(indexPath)) ?? ".", IndexerEngine.EraStoreDirName);
         var eraName = EraStore.CurrentPointer.Read(eraDir);
         if (eraName is null)
-            return Fail($"索引不存在（EraStore CURRENT 缺失）: {indexPath}");
+            return Fail($"index not found (EraStore CURRENT missing): {indexPath}");
         var eraPath = Path.Combine(eraDir, eraName);
         if (!File.Exists(eraPath))
-            return Fail($"索引不存在: {indexPath}");
+            return Fail($"index not found: {indexPath}");
         if (queriesPath is null)
-            return Fail("缺少 --queries <queries.jsonl>");
+            return Fail("missing --queries <queries.jsonl>");
         if (!File.Exists(queriesPath))
-            return Fail($"查询集不存在: {queriesPath}");
+            return Fail($"query set not found: {queriesPath}");
         if (outPath is null)
-            return Fail("缺少 --out <run.json>");
+            return Fail("missing --out <run.json>");
 
         List<QueryCase> cases;
         try
@@ -75,18 +75,18 @@ internal static partial class Replay
         }
         catch (JsonException)
         {
-            return Fail($"查询集不是合法的 JSONL: {queriesPath}");
+            return Fail($"query set is not valid JSONL: {queriesPath}");
         }
         catch (IOException ex)
         {
-            return Fail($"读取查询集失败: {ex.Message}");
+            return Fail($"read query set failed: {ex.Message}");
         }
         catch (InvalidDataException ex)
         {
             return Fail(ex.Message);
         }
         if (cases.Count == 0)
-            return Fail($"查询集为空或无有效查询: {queriesPath}");
+            return Fail($"query set is empty or has no valid query: {queriesPath}");
 
         var results = new List<(QueryCase Case, List<string> Ids, double P50Ms)>(cases.Count);
         try
@@ -119,7 +119,7 @@ internal static partial class Replay
         }
         catch (Exception ex) when (ex is InvalidOperationException or IOException or ArgumentException)
         {
-            return Fail($"回放失败: {ex.Message}");
+            return Fail($"replay failed: {ex.Message}");
         }
 
         var fullOut = Path.GetFullPath(outPath);
@@ -246,7 +246,7 @@ internal static partial class Replay
             }
             // id 是基线结果字典的键：重复会让 JSON 出现同名字段，必须显式失败。
             if (!ids.Add(id))
-                throw new InvalidDataException($"查询集 id 重复: {id}（id 一旦进入基线不可复用）");
+                throw new InvalidDataException($"duplicate query set id: {id} (an id cannot be reused once it enters a baseline)");
             cases.Add(new QueryCase(id, query, metadata, queryLimit));
         }
 

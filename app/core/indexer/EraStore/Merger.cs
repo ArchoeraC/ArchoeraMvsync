@@ -129,17 +129,17 @@ internal static class Merger
         var old = reader.Manifest;
         using var file = IndexFile.Open(path);
         if (!file.HasCommit || file.Current is null)
-            throw new InvalidDataException("索引没有有效提交");
+            throw new InvalidDataException("index has no valid commit");
         if (file.Gen != old.Gen)
-            throw new InvalidDataException("索引在打开期间被并发提交");
+            throw new InvalidDataException("index was committed concurrently while open");
 
         var requested = ValidateSegments(old, segmentIds, out var existing);
         var newSegmentCount = existing.Length - requested.Count + 1;
         if (newSegmentCount > MaxSegments)
-            throw new InvalidOperationException($"合并后段数 {newSegmentCount} 超过 {MaxSegments}");
+            throw new InvalidOperationException($"segment count {newSegmentCount} after merge exceeds {MaxSegments}");
         var maxSegment = existing.Length == 0 ? -1 : existing.Max();
         if (maxSegment >= ushort.MaxValue)
-            throw new InvalidOperationException("段号超过 ushort 上限");
+            throw new InvalidOperationException("segment id exceeds the ushort limit");
 
         var newGen = ResolveGen(opt, file.Gen);
 
@@ -208,13 +208,13 @@ internal static class Merger
         var currentPath = IndexPaths.Resolve(indexPath);
         var full = Path.GetFullPath(currentPath);
         var dir = Path.GetDirectoryName(full)
-            ?? throw new InvalidDataException($"无法确定索引目录: {indexPath}");
+            ?? throw new InvalidDataException($"cannot determine index directory: {indexPath}");
         var currentName = Path.GetFileName(full);
 
         var pointer = CurrentPointer.Read(dir);
         if (pointer is not null && !string.Equals(pointer, currentName, StringComparison.Ordinal))
             throw new InvalidDataException(
-                $"新世代合并只能作用于当前世代：CURRENT={pointer}，给定={currentName}");
+                $"new generation merge only works on the current generation: CURRENT={pointer}, given={currentName}");
 
         var (fileUuid, createdMs) = IndexFile.ReadIdentity(full);
         var newName = CurrentPointer.NextGenerationName(dir);
@@ -233,10 +233,10 @@ internal static class Merger
                 var requested = ValidateSegments(old, segmentIds, out var existing);
                 var newSegmentCount = existing.Length - requested.Count + 1;
                 if (newSegmentCount > MaxSegments)
-                    throw new InvalidOperationException($"合并后段数 {newSegmentCount} 超过 {MaxSegments}");
+                    throw new InvalidOperationException($"segment count {newSegmentCount} after merge exceeds {MaxSegments}");
                 var maxSegment = existing.Length == 0 ? -1 : existing.Max();
                 if (maxSegment >= ushort.MaxValue)
-                    throw new InvalidOperationException("段号超过 ushort 上限");
+                    throw new InvalidOperationException("segment id exceeds the ushort limit");
 
                 var newGen = ResolveGen(opt, reader.Gen);
 
@@ -268,8 +268,8 @@ internal static class Merger
                     var appended = target.AppendSection(section.Kind, body.Span, section.Docs);
                     if (appended.Crc != section.Crc)
                         throw new InvalidDataException(
-                            $"seg={section.SegmentId} {section.Kind} 段体 CRC 不符"
-                            + $"（0x{appended.Crc:X8} != 0x{section.Crc:X8}），拒绝复制损坏数据");
+                            $"seg={section.SegmentId} {section.Kind} segment body CRC mismatch"
+                            + $" (0x{appended.Crc:X8} != 0x{section.Crc:X8}), refusing to copy corrupted data");
                     sections.Add(new SectionRef
                     {
                         Kind = section.Kind,
@@ -338,21 +338,21 @@ internal static class Merger
         Manifest manifest, IReadOnlyList<int> segmentIds, out int[] existing)
     {
         if (segmentIds.Count == 0)
-            throw new ArgumentException("至少需要合并一个段", nameof(segmentIds));
+            throw new ArgumentException("at least one segment is required for merge", nameof(segmentIds));
 
         var requested = new HashSet<int>();
         foreach (var id in segmentIds)
         {
             if (id < 0 || id > ushort.MaxValue)
-                throw new ArgumentException($"段号 {id} 超出 0..65535", nameof(segmentIds));
+                throw new ArgumentException($"segment id {id} out of range 0..65535", nameof(segmentIds));
             if (!requested.Add(id))
-                throw new ArgumentException($"段号 {id} 重复", nameof(segmentIds));
+                throw new ArgumentException($"duplicate segment id {id}", nameof(segmentIds));
         }
 
         existing = manifest.Sections.Select(s => (int)s.SegmentId).Distinct().ToArray();
         foreach (var id in requested)
             if (Array.IndexOf(existing, id) < 0)
-                throw new ArgumentException($"段号 {id} 不存在", nameof(segmentIds));
+                throw new ArgumentException($"segment id {id} not found", nameof(segmentIds));
         return requested;
     }
 
@@ -361,7 +361,7 @@ internal static class Merger
     {
         var newGen = options.Gen != 0 ? options.Gen : checked(currentGen + 1);
         if (newGen <= currentGen)
-            throw new ArgumentException($"新 gen {newGen} 必须大于当前 {currentGen}", nameof(options));
+            throw new ArgumentException($"new gen {newGen} must be greater than current {currentGen}", nameof(options));
         return newGen;
     }
 
@@ -426,10 +426,10 @@ internal static class Merger
     private static Source ReadSource(StoreReader reader, Manifest manifest, ushort segmentId)
     {
         var storeRef = Find(manifest, segmentId, SectionKind.DocStore)
-            ?? throw new InvalidDataException($"seg={segmentId} 缺少 DocStore 段");
+            ?? throw new InvalidDataException($"seg={segmentId} missing DocStore segment");
         var store = new DocStoreReader(reader.GetSectionBody(SectionKind.DocStore, segmentId));
         if (store.Count != storeRef.Docs)
-            throw new InvalidDataException($"seg={segmentId} DocStore 文档数与声明不符");
+            throw new InvalidDataException($"seg={segmentId} DocStore doc count does not match the declaration");
 
         var source = new Source
         {

@@ -30,7 +30,7 @@ const _readyLine =
 Future<void> _flush() => Future<void>.delayed(Duration.zero);
 
 void main() {
-  test('流式起播：started 在 ready 收敛、done 延后到曲尾（启动不得等 done）', () async {
+  test('streaming start: started settles on ready while done waits for the track end (startup must not wait for done)', () async {
     final engine = AudioEngineProcess.testHarness();
     try {
       final order = <String>[];
@@ -47,11 +47,11 @@ void main() {
       await engine.started.timeout(const Duration(seconds: 2));
       await _flush();
 
-      expect(order, contains('started'), reason: 'started 应在 ready 后立即收敛');
+      expect(order, contains('started'), reason: 'started should settle right after ready');
       expect(
         order,
         isNot(contains('done')),
-        reason: 'done 只在曲尾 EOF 到达——它绝不能成为启动/播放已开始的信号',
+        reason: 'done only arrives at the track end EOF and must never signal that start / playback began',
       );
 
       // 曲目播到结尾：done 此刻才到。
@@ -63,7 +63,7 @@ void main() {
     }
   });
 
-  test('started 之后到达的 error/exited 不破坏门槛（运行期错误由事件通知）', () async {
+  test('error / exited arriving after started do not break the gate (runtime errors are reported by events)', () async {
     final engine = AudioEngineProcess.testHarness();
     try {
       engine.feedControlLine(_readyLine);
@@ -79,7 +79,7 @@ void main() {
     }
   });
 
-  test('ready 前 error/exited（启动失败）：started 抛错收敛而非挂死', () async {
+  test('error / exited before ready (startup failure): started settles with an error instead of hanging', () async {
     final engine = AudioEngineProcess.testHarness();
     try {
       // 仿真 pipeline create 失败：引擎先 error 后 exited，无 ready。
@@ -101,7 +101,7 @@ void main() {
     }
   });
 
-  test('stop() 主动放弃会话：pending started/done 正常放行（切歌不挂等）', () async {
+  test('stop() abandons the session: pending started / done are released normally (track switch does not hang)', () async {
     final engine = AudioEngineProcess.testHarness();
     // 引擎已创建但 ready 尚未到达时被 stop（抢占式切歌时序）。
     await engine.stop();
@@ -110,7 +110,7 @@ void main() {
     await engine.done.timeout(const Duration(seconds: 2));
   });
 
-  test('error 事件带 status：EngineStartError 携带内核状态码（TLS 降级依据）', () async {
+  test('error events carry status: EngineStartError includes the kernel status code (basis for TLS fallback)', () async {
     final engine = AudioEngineProcess.testHarness();
     try {
       // C 侧打开失败会带 "status"（9=证书被拒 / 10=无信任库）；上层据此换信任源。

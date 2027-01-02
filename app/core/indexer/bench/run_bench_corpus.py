@@ -33,10 +33,10 @@ def precheck_work_space(work: str, tracks: int) -> None:
     need_mb = max(768, tracks * 13 * 3 / 1024)
     if free_mb < need_mb:
         raise SystemExit(
-            f"工作目录可用空间不足：{free_mb:.0f} MB < 预计需要 {need_mb:.0f} MB（{work}）。\n"
-            f"  · 换位置：BENCH_WORK=/path/to/dir bash run_bench.sh\n"
-            f"  · 或轻量档：PROFILE=quick bash run_bench.sh（3000 曲，约需 0.8 GB）")
-    print(f"== 工作目录 {work}（可用 {free_mb/1024:.1f} GB，预计需要 {need_mb/1024:.1f} GB）")
+            f"insufficient free space in work dir: {free_mb:.0f} MB < estimated {need_mb:.0f} MB ({work}).\n"
+            f"  · change location: BENCH_WORK=/path/to/dir bash run_bench.sh\n"
+            f"  · or the light profile: PROFILE=quick bash run_bench.sh (3000 tracks, about 0.8 GB)")
+    print(f"== work dir {work} ({free_mb/1024:.1f} GB free, {need_mb/1024:.1f} GB estimated)")
 
 
 def prepare_corpus(corpus_dir: str, tracks: int, seed: int, vocab: int, reuse: bool) -> dict:
@@ -45,17 +45,17 @@ def prepare_corpus(corpus_dir: str, tracks: int, seed: int, vocab: int, reuse: b
     if reuse and os.path.exists(library):
         with open(os.path.join(corpus_dir, "corpus_manifest.json"), encoding="utf-8") as f:
             manifest = json.load(f)
-        print(f"== 复用语料: N={manifest['tracks']} seed={manifest['seed']}")
+        print(f"== reusing corpus: N={manifest['tracks']} seed={manifest['seed']}")
         return manifest
 
     if os.path.exists(corpus_dir):
         shutil.rmtree(corpus_dir)
-    print(f"== 生成语料 N={tracks} seed={seed} …")
+    print(f"== generating corpus N={tracks} seed={seed} ...")
     t0 = time.monotonic()
     manifest = gen_corpus.generate(corpus_dir, tracks, seed, 2, 8, 0.5, 1,
                                     large_vocab=vocab)
-    print(f"   完成 {time.monotonic()-t0:.1f}s；歌词 {manifest['total_lyrics_bytes']/1048576:.1f} MiB，"
-          f"侧车 {manifest['lrc_count']}，library.db {manifest['library_db_bytes']/1048576:.1f} MiB")
+    print(f"   done in {time.monotonic()-t0:.1f}s; lyrics {manifest['total_lyrics_bytes']/1048576:.1f} MiB, "
+          f"sidecars {manifest['lrc_count']}, library.db {manifest['library_db_bytes']/1048576:.1f} MiB")
     return manifest
 
 

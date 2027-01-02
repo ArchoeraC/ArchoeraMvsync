@@ -166,7 +166,7 @@ int main(int argc, char **argv) {
     int tmp_ch = 0;
     long long err_n = zk_engine_decode_once(h, "/nonexistent/definitely-missing.wav", tmp, 8, &tmp_ch, NULL);
     if (err_n >= 0) { fprintf(stderr, "expected negative on missing file, got %lld\n", err_n); return 1; }
-    printf("missing file → status %lld OK\n", -err_n);
+    printf("missing file -> status %lld OK\n", -err_n);
 
     /* 3b) 失败语义对齐：不可解码文件两路一致（决定 pipeline FFmpeg 回退判定的输入）
      *     zk_decoder_open == NULL / zk_engine_open == NULL 且状态码同为 ZK_UNSUPPORTED；
@@ -243,7 +243,7 @@ int main(int argc, char **argv) {
         for (int k = 0; k < 4; k++) {
             if (chunk[k] != ref[k]) { fprintf(stderr, "post-seek mismatch %d\n", k); return 1; }
         }
-        printf("stream seek→read OK\n");
+        printf("stream seek->read OK\n");
     }
     zk_engine_close(ss);
 
@@ -265,7 +265,7 @@ int main(int argc, char **argv) {
         zk_engine_close(s2);
         zk_engine_close(s3b);
         zk_engine_shutdown(hs);
-        printf("max_streams=2 hard count (2 open → 3rd NULL → close → reopen OK) OK\n");
+        printf("max_streams=2 hard count (2 open -> 3rd NULL -> close -> reopen OK) OK\n");
     }
 
     /* 7) 池内存源 / 回调源（zk_engine_open_mem / _cb）== sync 参考 */

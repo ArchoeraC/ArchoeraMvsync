@@ -94,10 +94,10 @@ static void test_discard_reuse(const unsigned char *data, unsigned char *scratch
     if (!st) return;
 
     int ok = segstore_fill(st, 0, data, (size_t)INIT_SEGS * S) == 0;
-    CHECK(ok, "reuse: 初填 160 段成功");
+    CHECK(ok, "reuse: initial fill of 160 segments ok");
     CHECK(segstore_used(st) == (uint64_t)INIT_SEGS * S,
-          "reuse: 初填 used == 段数×seg_size");
-    CHECK(segstore_freelist_len(st) == 0, "reuse: 初填后 freelist 空");
+          "reuse: initial used == segments*seg_size");
+    CHECK(segstore_freelist_len(st) == 0, "reuse: freelist empty after initial fill");
 
     static const unsigned Fs[] = {8, 24, 10, 40, 16};
     unsigned freed = 0;      /* 累计整段交还数 */
@@ -108,15 +108,15 @@ static void test_discard_reuse(const unsigned char *data, unsigned char *scratch
         unsigned F = Fs[i];
         char msg[160];
 
-        CHECK(segstore_freelist_len(st) == 0, "reuse: 上轮 refill 已清空 freelist");
+        CHECK(segstore_freelist_len(st) == 0, "reuse: previous refill drained freelist");
         uint64_t exp_used = (uint64_t)(written - freed) * S;
-        CHECK(segstore_used(st) == exp_used, "reuse: discard 前 used 精确");
+        CHECK(segstore_used(st) == exp_used, "reuse: used exact before discard");
 
         segstore_discard_before(st, (uint64_t)(freed + F) * S);
         freed += F;
-        snprintf(msg, sizeof(msg), "reuse: discard_before 释放 %u 段后 used 回退精确", F);
+        snprintf(msg, sizeof(msg), "reuse: used rolls back exactly after discard_before frees %u segments", F);
         CHECK(segstore_used(st) == (uint64_t)(written - freed) * S, msg);
-        snprintf(msg, sizeof(msg), "reuse: discard 后 freelist 深度 == %u", F);
+        snprintf(msg, sizeof(msg), "reuse: freelist depth == %u after discard", F);
         CHECK(segstore_freelist_len(st) == F, msg);
 
         /* 已释放区（刚交还的整段内）pread：返回错误/0，不崩溃 */
@@ -124,10 +124,10 @@ static void test_discard_reuse(const unsigned char *data, unsigned char *scratch
             uint64_t r_off = (uint64_t)(freed - 1) * S + S / 2;
             intptr_t r = segstore_pread(st, scratch, 200, r_off);
             CHECK(r == SEGSTORE_ERR_IO || r == 0,
-                  "reuse: 已释放区 pread 返回错误/0 不崩溃");
+                  "reuse: pread in released region returns error/0 without crashing");
         }
         /* 保留区读仍正确（首个保留段起点） */
-        snprintf(msg, sizeof(msg), "reuse: 保留前缀 pread 与源一致 (cycle %u)", i);
+        snprintf(msg, sizeof(msg), "reuse: retained prefix pread matches source (cycle %u)", i);
         CHECK(region_matches(st, data, scratch, scratch_cap,
                              (uint64_t)freed * S, 6000),
               msg);
@@ -135,26 +135,26 @@ static void test_discard_reuse(const unsigned char *data, unsigned char *scratch
         /* 续写 F 段：缓冲应全部来自 freelist */
         CHECK(segstore_fill(st, (uint64_t)written * S, data + (size_t)written * S,
                             (size_t)F * S) == 0,
-              "reuse: discard 后 fill 可续写");
+              "reuse: fill continues after discard");
         written += F;
-        CHECK(segstore_head(st) == (uint64_t)written * S, "reuse: head 推进");
+        CHECK(segstore_head(st) == (uint64_t)written * S, "reuse: head advanced");
         CHECK(segstore_used(st) == (uint64_t)(written - freed) * S,
-              "reuse: refill 后 used 精确回升");
-        CHECK(segstore_freelist_len(st) == 0, "reuse: refill 耗尽 freelist");
+              "reuse: used recovers exactly after refill");
+        CHECK(segstore_freelist_len(st) == 0, "reuse: refill drains freelist");
         CHECK(segstore_freelist_reuses(st) == prev_reuse + F,
-              "reuse: 本次续写全部命中 freelist（复用计数 +F）");
+              "reuse: this refill hits freelist entirely (reuse count +F)");
         prev_reuse += F;
 
         /* 续写块内容对照源 */
-        snprintf(msg, sizeof(msg), "reuse: 续写块 pread 与源一致 (cycle %u)", i);
+        snprintf(msg, sizeof(msg), "reuse: refilled block pread matches source (cycle %u)", i);
         CHECK(region_matches(st, data, scratch, scratch_cap,
                              (uint64_t)(written - F) * S, (size_t)F * S),
               msg);
     }
     CHECK(segstore_freelist_reuses(st) == freed,
-          "reuse: 累计复用次数 == 累计释放段数");
+          "reuse: total reuses == total released segments");
     CHECK(segstore_used(st) == (uint64_t)INIT_SEGS * S,
-          "reuse: 终态 used 精确（驻留段数不变）");
+          "reuse: final used exact (resident segment count unchanged)");
     segstore_destroy(st);
 }
 
@@ -175,21 +175,21 @@ static void test_release_all(const unsigned char *data, unsigned char *scratch,
             size_t step = 65537;
             if ((uint64_t)step > N - head) step = (size_t)(N - head);
             CHECK(segstore_fill(st, head, data + head, step) == 0,
-                  "release_all: 顺序 fill 成功");
+                  "release_all: sequential fill ok");
             head += step;
         }
         CHECK(segstore_head(st) == N, "release_all: head==N");
-        CHECK(segstore_used(st) == N, "release_all: used==N（全段驻留）");
+        CHECK(segstore_used(st) == N, "release_all: used==N (all segments resident)");
         CHECK(region_matches(st, data, scratch, scratch_cap, 0, (size_t)N),
-              "release_all: 整曲内容与源一致");
+              "release_all: full content matches source");
 
         segstore_release_all(st);
-        CHECK(segstore_used(st) == 0, "release_all: 释放后 used==0");
-        CHECK(segstore_head(st) == 0, "release_all: 释放后 head==0");
-        snprintf(msg, sizeof(msg), "release_all: 释放后段缓冲全部入 freelist（%u 段）",
+        CHECK(segstore_used(st) == 0, "release_all: used==0 after release");
+        CHECK(segstore_head(st) == 0, "release_all: head==0 after release");
+        snprintf(msg, sizeof(msg), "release_all: all segment buffers into freelist after release (%u segments)",
                  100u * (c + 1u));
         CHECK(segstore_freelist_len(st) == N / S, msg);
-        snprintf(msg, sizeof(msg), "release_all: 第 %u 轮复用计数对应已完成 refill（%u 段）",
+        snprintf(msg, sizeof(msg), "release_all: round %u reuse count matches completed refills (%u segments)",
                  c + 1, (unsigned)(c * (N / S)));
         CHECK(segstore_freelist_reuses(st) == (uint64_t)c * (N / S), msg);
     }
@@ -207,22 +207,22 @@ static void test_budget_helpers(const unsigned char *data)
     CHECK(segstore_memory_needed_for(st, 0) == 0, "helpers: needed(0)==0");
     CHECK(segstore_memory_needed_for(st, S) == S, "helpers: needed(S)==S");
     CHECK(segstore_memory_needed_for(st, S + 1) == 2 * S,
-          "helpers: needed(S+1)==2S（整段取整）");
+          "helpers: needed(S+1)==2S (rounded to whole segments)");
     CHECK(segstore_memory_needed_for(st, 2 * S - 1) == 2 * S,
           "helpers: needed(2S-1)==2S");
 
     /* used==0 → can_fit 仅看 length */
-    CHECK(segstore_can_fit(st, S, S), "helpers: can_fit(S, S) 真");
-    CHECK(!segstore_can_fit(st, 2 * S, S), "helpers: can_fit(2S, S) 假");
-    CHECK(!segstore_can_fit(st, S, S - 1), "helpers: can_fit(S, S-1) 假");
-    CHECK(segstore_can_fit(st, 0, 0), "helpers: can_fit(0, 0) 真");
+    CHECK(segstore_can_fit(st, S, S), "helpers: can_fit(S, S) true");
+    CHECK(!segstore_can_fit(st, 2 * S, S), "helpers: can_fit(2S, S) false");
+    CHECK(!segstore_can_fit(st, S, S - 1), "helpers: can_fit(S, S-1) false");
+    CHECK(segstore_can_fit(st, 0, 0), "helpers: can_fit(0, 0) true");
 
     /* 填 3 段后 used==3S：+length 记账判定 */
-    CHECK(segstore_fill(st, 0, data, (size_t)(3 * S)) == 0, "helpers: 填 3 段");
+    CHECK(segstore_fill(st, 0, data, (size_t)(3 * S)) == 0, "helpers: fill 3 segments");
     CHECK(segstore_used(st) == 3 * S, "helpers: used==3S");
-    CHECK(segstore_can_fit(st, S, 4 * S), "helpers: 3S+S<=4S 真");
-    CHECK(!segstore_can_fit(st, 2 * S, 4 * S), "helpers: 3S+2S>4S 假");
-    CHECK(segstore_can_fit(st, 0, 3 * S), "helpers: 满载等号成立");
+    CHECK(segstore_can_fit(st, S, 4 * S), "helpers: 3S+S<=4S true");
+    CHECK(!segstore_can_fit(st, 2 * S, 4 * S), "helpers: 3S+2S>4S false");
+    CHECK(segstore_can_fit(st, 0, 3 * S), "helpers: equality holds at full load");
     segstore_destroy(st);
 
     /* min_floor / required_ceiling（§6.1/§6.2 常量，默认段 256 KiB → 32 MiB） */
@@ -230,11 +230,11 @@ static void test_budget_helpers(const unsigned char *data)
     CHECK(segstore_min_floor(256 * 1024u) == 32u * mib,
           "helpers: min_floor(256KiB)==32MiB");
     CHECK(segstore_min_floor(0) == 32u * mib,
-          "helpers: min_floor(0)→默认段==32MiB");
+          "helpers: min_floor(0) -> default segment == 32MiB");
     CHECK(segstore_min_floor(1024u * 1024u) == 32u * mib,
-          "helpers: min_floor(1MiB)==32MiB（11MiB 保底窗为整段倍数）");
+          "helpers: min_floor(1MiB)==32MiB (11MiB floor window rounded to whole segments)");
     CHECK(segstore_min_floor(100 * 1024u) > 32u * mib,
-          "helpers: min_floor(100KiB)>32MiB（保底窗整段取整上浮）");
+          "helpers: min_floor(100KiB)>32MiB (floor window rounds up to whole segments)");
     CHECK(segstore_required_ceiling(32u * mib, 0) == 32u * mib,
           "helpers: required_ceiling(mf,0)==mf");
     CHECK(segstore_required_ceiling(32u * mib, 5u * mib) == 37u * mib,
@@ -254,19 +254,19 @@ int main(void)
     if (st) {
         Filler f = {st, data, N};
         pthread_t th;
-        CHECK(pthread_create(&th, NULL, filler_fn, &f) == 0, "派生填充线程");
+        CHECK(pthread_create(&th, NULL, filler_fn, &f) == 0, "spawn filler thread");
         intptr_t r = segstore_pread(st, buf, N, 0); /* 阻塞直至整首填好 */
         pthread_join(th, NULL);
         CHECK(r == (intptr_t)N && memcmp(buf, data, N) == 0,
-              "阻塞 pread 等 fill 后与源一致");
+              "blocking pread matches source once fill completes");
         CHECK(segstore_head(st) == N, "head==N");
 
         intptr_t r2 = segstore_pread(st, buf, 7000, 123456);
         CHECK(r2 == 7000 && memcmp(buf, data + 123456, 7000) == 0,
-              "随机偏移 pread 与源一致");
+              "pread at random offset matches source");
         intptr_t r3 = segstore_pread(st, buf, 100, N); /* EOF */
-        CHECK(r3 == 0, "pread 至 EOF 返 0");
-        CHECK(segstore_used(st) > 0, "used>0（预算记账）");
+        CHECK(r3 == 0, "pread at EOF returns 0");
+        CHECK(segstore_used(st) > 0, "used>0 (budget accounting)");
         segstore_destroy(st);
     }
 
@@ -276,12 +276,12 @@ int main(void)
         pthread_t th2;
         void *ret = NULL;
         CHECK(pthread_create(&th2, NULL, abort_reader, s2) == 0,
-              "派生阻塞 reader");
+              "spawn blocking reader");
         msleep(50);
         segstore_abort(s2);
         pthread_join(th2, &ret);
         CHECK((intptr_t)ret == SEGSTORE_ERR_ABORTED,
-              "abort 唤醒阻塞 pread → -1");
+              "abort wakes blocking pread -> -1");
         segstore_destroy(s2);
     }
 

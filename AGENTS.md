@@ -20,7 +20,7 @@
 | 平台能力原生桥接（`apl_*`） | `docs/platform-native-bridge.md` |
 | Linux 依赖门禁与系统库允许清单 | `docs/release-dependency-guard.md` |
 | 本地搜索索引器（现行规格） | `docs/search-spec-v1.md`（历史过程见 `docs/archive/`） |
-| MCP 与 `archoerashell` CLI | `docs/mcp.md` |
+| MCP 接入（本地控制服务） | `docs/mcp.md` |
 
 ## 2. 提交前必跑（硬性）
 
@@ -78,12 +78,6 @@ cmake -S app/native/platform -B app/native/platform/build -DCMAKE_BUILD_TYPE=Rel
 cmake --build app/native/platform/build -j
 (cd app && flutter test test/native_platform_abi_test.dart)
 
-# 内嵌 CLI（Rust staticlib，三端 archoerashell）
-cargo test --release --manifest-path app/core/shell/Cargo.toml
-for t in x86_64-pc-windows-msvc aarch64-apple-darwin x86_64-apple-darwin; do
-  cargo build --release --target "$t" --manifest-path app/core/shell/Cargo.toml   # 交叉静态检查
-done
-
 # 凭据保险库
 (cd app/core/vault-rs && ./build-test.sh && ./test.sh)
 (cd app/core/vault-rs && ./test-windows.sh)   # Wine 上跑真实产物，缺依赖自动跳过
@@ -96,11 +90,10 @@ cargo test --release --manifest-path app/core/downloader/Cargo.toml
 
 补充约定：
 
-- 改 `app/lib/l10n/*.arb` 后跑 `flutter gen-l10n`，并先跑一次 shell 的 `cargo test`（`build.rs` 从 ARB 生成帮助文案）。
+- 改 `app/lib/l10n/*.arb` 后跑 `flutter gen-l10n`。
 - **设置搜索索引是生成的，不要手改**：`app/lib/settings/settings/settings_search_index.g.dart` 由 `app/tool/gen_settings_search_index.dart` 扫描设置源码生成。改设置项标题/新增设置项后跑 `cd app && dart run tool/gen_settings_search_index.dart`；各平台构建脚本也会在 `flutter build` 前自动跑。漏跑只会让新项暂时搜不到，不会「搜到跳不过」。
 - Zig 内核修改后构建前必须删旧库（见上方 `rm -f build/libarchoera_kernel.a`）。发布/Linux 全量构建务必使用 `-Dcpu=baseline`，否则内核可能带上 AVX-512 指令，在普通用户 CPU 上 SIGILL。
 - `app/core/vault-rs/gen_testdata.sh` 会覆盖黄金夹具，**仅在确认容器格式未变时**执行（夹具是字节兼容锚点）。
-- 命令行实现只有 Rust 一份；`flutter build` 会自动编译该 staticlib。Windows REPL/脚本用 `archoerashell.exe`；细节见 `docs/mcp.md` §6。
 - Windows 交叉自检：`zig build -Dtarget=x86_64-windows-gnu -Doptimize=ReleaseFast`；严格 MSVC 以 `build_windows.bat` 与 Windows CI 为准。新增 C/ABI 代码不得引入 `unistd.h` / POSIX-only API，线程原语走 `include/compat/pthread.h`。
 
 ## 4. 脚本与打包（禁止脚本混合，硬性）

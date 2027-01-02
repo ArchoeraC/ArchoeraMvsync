@@ -24,5 +24,5 @@ else
   cp target/release/archoera-vault build/archoera-vault-test
 fi
 
-echo "vault 测试产物就绪："
+echo "vault test artifacts ready:"
 ls -lh build/archoera-vault-test

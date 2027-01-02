@@ -14,7 +14,7 @@ class MainFlutterWindow: NSWindow {
     // 引擎的 SelectMetalDevice() 默认按 hasUnifiedMemory 挑核显，由
     // GPUSelection.m 的 dyld interpose 改写成高性能设备。这里记录改完之后
     // 引擎实际能拿到的设备，便于真机验收。
-    logGPUSelection(reason: "启动")
+    logGPUSelection(reason: "startup")
 
     // 插拔外接屏、或系统在自动切换显卡时换了驱动屏幕的 GPU，都会回到这里；
     // 重新记录一次，便于真机确认「播放过程中是否被系统切回集显」。
@@ -72,8 +72,8 @@ class MainFlutterWindow: NSWindow {
 
     if gpuMode == "discrete" && device.isLowPower && discreteCount > 0 {
       NSLog(
-        "[archoera] GPU[\(reason)]: WARNING 已选「优先独立显卡」，但引擎仍拿到集显"
-          + "（系统里有 \(discreteCount) 个独显）——interpose 未生效，请检查构建 / 签名方式。")
+        "[archoera] GPU[\(reason)]: WARNING discrete GPU preferred but the engine still got the integrated GPU"
+          + " (\(discreteCount) discrete GPU(s) present) -- interpose did not take effect; check the build / signing method.")
     }
   }
 }

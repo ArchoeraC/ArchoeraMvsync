@@ -114,12 +114,12 @@ static void run_case(const char *src)
         long long t0 = now_ms();
         int r = archoera_mediaengine_wait_event(e, buf, sizeof(buf), 8000);
         long long dt = now_ms() - t0;
-        CHECK(r > 0, "A ready 事件即时返回 (>0)");
+        CHECK(r > 0, "A ready event returns immediately (>0)");
         CHECK(strstr(buf, "\"type\":\"ready\"") != NULL,
-              "A 首事件为 ready");
+              "A first event is ready");
         if (r > 0) fprintf(stderr, "        first event: %s (%.0fms)\n",
                            buf, (double)dt);
-        CHECK(dt < 3000, "A ready 到达应即时（<3s，非 50ms 轮询节拍）");
+        CHECK(dt < 3000, "A ready arrives immediately (<3 s, not a 50 ms poll tick)");
 
         /* 引擎转码小样 → EOF：等线程退出后排空，制造「无事件」稳态 */
         wait_done(e, 10000);
@@ -132,10 +132,10 @@ static void run_case(const char *src)
             int r2 = archoera_mediaengine_wait_event(e, buf, sizeof(buf), 300);
             long long dt2 = now_ms() - w0;
             double cpu = (double)(clock() - c0) / CLOCKS_PER_SEC;
-            CHECK(r2 == 0, "B 超时（无事件）返 0");
+            CHECK(r2 == 0, "B timeout (no event) returns 0");
             CHECK(dt2 >= 250 && dt2 < 3000,
-                  "B 超时按时返回（约 300ms，非忙等暴走）");
-            CHECK(cpu < 0.2, "B 阻塞期间 CPU≈0（条件变量睡眠，非轮询自旋）");
+                  "B timeout returns on time (~300 ms, no busy-wait spin)");
+            CHECK(cpu < 0.2, "B CPU ~0 while blocked (condition variable sleep, no polling spin)");
             fprintf(stderr, "        timeout elapsed=%lldms cpu=%.0fms\n",
                     dt2, cpu * 1000.0);
         }
@@ -147,7 +147,7 @@ static void run_case(const char *src)
             memset(&w, 0, sizeof(w));
             w.e = e;
             CHECK(pthread_create(&th, NULL, waiter_fn, &w) == 0,
-                  "C 派生阻塞等待线程");
+                  "C spawn blocking waiter thread");
             /* 确定性：等线程即将进入 wait_event 再留调度余量，确保其已
                阻塞在条件变量上（destroy 与 wait_event 并发契约的落点） */
             {
@@ -161,11 +161,11 @@ static void run_case(const char *src)
                 struct timespec ts = {0, 50 * 1000000L};
                 nanosleep(&ts, NULL);
             }
-            CHECK(w.finished == 0, "C 等待线程此刻仍阻塞（未自退）");
+            CHECK(w.finished == 0, "C waiter thread still blocked (did not exit on its own)");
             archoera_mediaengine_destroy(e); /* 应唤醒 + drain + 释放 */
             pthread_join(th, NULL);
-            CHECK(w.finished == 1, "C destroy 后等待线程返回");
-            CHECK(w.r == -1, "C 等待线程返回 -1（已销毁）");
+            CHECK(w.finished == 1, "C waiter thread returned after destroy");
+            CHECK(w.r == -1, "C waiter thread returned -1 (already destroyed)");
             e = NULL; /* 已释放 */
         }
 
@@ -182,9 +182,9 @@ static void run_case(const char *src)
             int r3 = archoera_mediaengine_wait_event(e, buf, sizeof(buf), 1500);
             long long dt3 = now_ms() - w0;
             double cpu = (double)(clock() - c0) / CLOCKS_PER_SEC;
-            CHECK(r3 == 0, "E 静置 1.5s 超时返 0");
-            CHECK(dt3 >= 1300 && dt3 < 5000, "E 约 1.5s 返回");
-            CHECK(cpu < 0.3, "E 1.5s 静置 CPU≈0（无明显周期唤醒/自旋）");
+            CHECK(r3 == 0, "E idle 1.5 s timeout returns 0");
+            CHECK(dt3 >= 1300 && dt3 < 5000, "E returns in ~1.5 s");
+            CHECK(cpu < 0.3, "E CPU ~0 during 1.5 s idle (no periodic wakeup/spin)");
             fprintf(stderr, "        idle elapsed=%lldms cpu=%.0fms\n",
                     dt3, cpu * 1000.0);
         }
@@ -194,11 +194,11 @@ static void run_case(const char *src)
     for (int i = 0; i < 5; i++) {
         ArchoeraMediaEngine *e2 = make_engine(src, sdir, errbuf,
                                               sizeof(errbuf));
-        CHECK(e2 != NULL, "D create 循环");
+        CHECK(e2 != NULL, "D create loop");
         if (e2) {
             char buf[4096];
             int r = archoera_mediaengine_wait_event(e2, buf, sizeof(buf), 8000);
-            CHECK(r > 0, "D 新句柄事件可取");
+            CHECK(r > 0, "D new handle delivers events");
             archoera_mediaengine_destroy(e2);
         }
     }

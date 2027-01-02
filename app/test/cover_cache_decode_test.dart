@@ -14,12 +14,12 @@ import 'package:archoera_mvsync/stores/app_prefs.dart';
 import 'package:archoera_mvsync/widgets/list/cover_image.dart';
 
 void main() {
-  group('封面缓存上限恒有界', () {
-    test('缺失 → 最小值', () {
+  group('the artwork cache cap stays bounded', () {
+    test('missing -> the minimum', () {
       expect(AppPrefs().imageCacheLimitMiB, imageCacheLimitMinMiB);
     });
 
-    test('旧版「无上限」写入的 0 / 负数 → 回落最小值', () {
+    test('0 / negative values written by the legacy uncapped version -> clamp to the minimum', () {
       expect(
         AppPrefs().copyWithPreset(imageCacheLimitMiB: 0).imageCacheLimitMiB,
         imageCacheLimitMinMiB,
@@ -30,7 +30,7 @@ void main() {
       );
     });
 
-    test('超出上限 → 钳到最大值；范围内 → 原值', () {
+    test('above the cap -> clamped to the maximum; in range -> unchanged', () {
       expect(
         AppPrefs()
             .copyWithPreset(imageCacheLimitMiB: 1 << 20)
@@ -44,8 +44,8 @@ void main() {
     });
   });
 
-  group('coverImageProvider 按需降采样', () {
-    test('空地址 / 本地文件不存在 → null', () {
+  group('coverImageProvider downsamples on demand', () {
+    test('empty url / missing local file -> null', () {
       expect(coverImageProvider(null), isNull);
       expect(coverImageProvider(''), isNull);
       expect(
@@ -54,7 +54,7 @@ void main() {
       );
     });
 
-    test('网络图：给了目标尺寸 → ResizeImage（不放大）', () {
+    test('network image: a target size given -> ResizeImage (never upscales)', () {
       final p = coverImageProvider(
         'https://example.com/a.jpg',
         decodeWidth: 128,
@@ -66,7 +66,7 @@ void main() {
       expect(r.allowUpscaling, isFalse);
     });
 
-    test('网络图：未给尺寸（或 0）→ 原样 NetworkImage（协议相对补 https）', () {
+    test('network image: no size (or 0) -> plain NetworkImage (protocol-relative gets https)', () {
       final p = coverImageProvider('//example.com/a.jpg');
       expect(p, isA<NetworkImage>());
       expect((p! as NetworkImage).url, 'https://example.com/a.jpg');

@@ -131,7 +131,7 @@ mixin _SearchServiceCore {
       _lib = lib;
       return lib;
     } catch (err) {
-      Log.w('search', '加载 indexer 模块失败: $err');
+      Log.w('search', 'loading indexer module failed: $err');
       return null;
     }
   }

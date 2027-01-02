@@ -62,31 +62,31 @@ public:
             if (envPath && envPath[0]) scraperDbPath = envPath;
         }
         if (scraperDbPath.empty()) {
-            throw std::runtime_error("ARCHOERA_SCRAPER_DB_PATH 未设置或 config.scraperDbPath 为空，无法创建直写队列");
+            throw std::runtime_error("ARCHOERA_SCRAPER_DB_PATH not set and config.scraperDbPath is empty, cannot create direct-write queue");
         }
         scraperDb_.reset(new ScraperDb(scraperDbPath));
-        SCRAPER_LOGI(NULL, "[scraper] 队列直写模式: %s", scraperDbPath.c_str());
+        SCRAPER_LOGI(NULL, "[scraper] queue direct-write mode: %s", scraperDbPath.c_str());
 
-        SCRAPER_LOGI(NULL, "[scraper] 初始化完成");
+        SCRAPER_LOGI(NULL, "[scraper] init done");
         SCRAPER_LOGI(NULL, "[scraper] API: %s", cfg.apiUrl.c_str());
-        SCRAPER_LOGI(NULL, "[scraper] 批量大小: %d", cfg.batchSize);
-        SCRAPER_LOGI(NULL, "[scraper] 最大重试: %d", cfg.maxRetries);
-        SCRAPER_LOGI(NULL, "[scraper] 嵌入元数据: %s", cfg.embedMetadata ? "是" : "否");
-        SCRAPER_LOGI(NULL, "[scraper] 嵌入封面: %s", cfg.embedCover ? "是" : "否");
-        SCRAPER_LOGI(NULL, "[scraper] 嵌入歌词: %s", cfg.embedLyrics ? "是" : "否");
+        SCRAPER_LOGI(NULL, "[scraper] batch size: %d", cfg.batchSize);
+        SCRAPER_LOGI(NULL, "[scraper] max retries: %d", cfg.maxRetries);
+        SCRAPER_LOGI(NULL, "[scraper] embed metadata: %s", cfg.embedMetadata ? "yes" : "no");
+        SCRAPER_LOGI(NULL, "[scraper] embed cover: %s", cfg.embedCover ? "yes" : "no");
+        SCRAPER_LOGI(NULL, "[scraper] embed lyrics: %s", cfg.embedLyrics ? "yes" : "no");
         SCRAPER_LOGI(NULL,
-            "[scraper] 数据源: MusicBrainz=%s, Deezer=%s, iTunes=%s, Netease=%s, QQMusic=%s, Kugou=%s, Kuwo=%s, Migu=%s",
-            cfg.useMusicBrainz ? "是" : "否", cfg.useDeezer ? "是" : "否",
-            cfg.useItunes ? "是" : "否", cfg.useNetease ? "是" : "否",
-            cfg.useQQMusic ? "是" : "否", cfg.useKugou ? "是" : "否",
-            cfg.useKuwo ? "是" : "否", cfg.useMigu ? "是" : "否");
+            "[scraper] sources: MusicBrainz=%s, Deezer=%s, iTunes=%s, Netease=%s, QQMusic=%s, Kugou=%s, Kuwo=%s, Migu=%s",
+            cfg.useMusicBrainz ? "yes" : "no", cfg.useDeezer ? "yes" : "no",
+            cfg.useItunes ? "yes" : "no", cfg.useNetease ? "yes" : "no",
+            cfg.useQQMusic ? "yes" : "no", cfg.useKugou ? "yes" : "no",
+            cfg.useKuwo ? "yes" : "no", cfg.useMigu ? "yes" : "no");
         if (!cfg.scrapeDirs.empty()) {
-            SCRAPER_LOGI(NULL, "[scraper] 工作模式: 目录扫描");
+            SCRAPER_LOGI(NULL, "[scraper] work mode: directory scan");
             for (const auto& d : cfg.scrapeDirs) {
-                SCRAPER_LOGI(NULL, "[scraper]   刮削目录: %s", d.c_str());
+                SCRAPER_LOGI(NULL, "[scraper]   scrape directory: %s", d.c_str());
             }
         } else {
-            SCRAPER_LOGI(NULL, "[scraper] 工作模式: DB 队列");
+            SCRAPER_LOGI(NULL, "[scraper] work mode: db queue");
         }
     }
 
@@ -106,8 +106,8 @@ public:
         int total = static_cast<int>(tracks.size());
 
         if (tracks.empty()) {
-            SCRAPER_LOGW(NULL, "[scraper] 目录中无音频文件");
-            emitStatus("empty", { {"message", "目录中无音频文件"} });
+            SCRAPER_LOGW(NULL, "[scraper] no audio files in directory");
+            emitStatus("empty", { {"message", "no audio files in directory"} });
             emitStatus("done", {
                 {"total", 0}, {"scraped", 0}, {"success", 0},
                 {"failed", 0}, {"skipped", 0}, {"notFound", 0}, {"canceled", false}
@@ -115,11 +115,11 @@ public:
             return 0;
         }
 
-        SCRAPER_LOGI(NULL, "[scraper] 取到 %d 个待处理文件", total);
+        SCRAPER_LOGI(NULL, "[scraper] claimed %d files to process", total);
         emitStatus("progress", {
             {"total", total}, {"scraped", 0}, {"success", 0},
             {"failed", 0}, {"skipped", 0}, {"notFound", 0},
-            {"current", "准备刮削 " + std::to_string(total) + " 个文件"}
+            {"current", "preparing to scrape " + std::to_string(total) + " files"}
         });
 
         int success = 0;
@@ -130,7 +130,7 @@ public:
 
         for (int i = 0; i < total; ++i) {
             if (cancelFlag().load(std::memory_order_relaxed)) {
-                SCRAPER_LOGW(NULL, "[scraper] 收到取消信号，已处理 %d/%d，安全退出", i, total);
+                SCRAPER_LOGW(NULL, "[scraper] cancel signal received, processed %d/%d, exit safely", i, total);
                 canceled = true;
                 break;
             }
@@ -145,7 +145,7 @@ public:
 
             // 跳过已刮削的文件（如果启用）
             if (cfg_.skipScraped && isLikelyScraped(track)) {
-                SCRAPER_LOGW(NULL, "[scraper]   ⚠ 跳过（已有完整元数据）");
+                SCRAPER_LOGW(NULL, "[scraper]   ⚠ skip (complete metadata already present)");
                 skipped++;
                 scraperDb_->updateQueueStatus(track.filePath, "skipped");
                 emitStatus("progress", {
@@ -165,7 +165,7 @@ public:
             bool haveIdentifier = result.mbid.has_value() || result.isrc.has_value();
             bool haveMetadata = result.title.has_value() && result.artist.has_value();
             if (!haveIdentifier && !haveMetadata) {
-                SCRAPER_LOGW(NULL, "[scraper]   - 未找到匹配");
+                SCRAPER_LOGW(NULL, "[scraper]   - no match found");
                 notFoundCount++;
                 scraperDb_->updateQueueStatus(track.filePath, "not_found");
                 emitStatus("progress", {
@@ -178,10 +178,10 @@ public:
 
             // 输出数据源与封面/歌词状态
             if (cfg_.embedCover && !result.coverData.empty()) {
-                SCRAPER_LOGI(NULL, "[scraper]   ✓ 封面: %zu bytes", result.coverData.size());
+                SCRAPER_LOGI(NULL, "[scraper]   ✓ cover: %zu bytes", result.coverData.size());
             }
             if (cfg_.embedLyrics && result.lyrics) {
-                SCRAPER_LOGI(NULL, "[scraper]   ✓ 歌词");
+                SCRAPER_LOGI(NULL, "[scraper]   ✓ lyrics");
             }
 
             // 5. 写入音频文件标签（立即写入——本地文件 I/O，开销低）
@@ -189,18 +189,18 @@ public:
             if (cfg_.embedMetadata || cfg_.embedCover || cfg_.embedLyrics) {
                 if (!track.filePath.empty()) {
                     if (tagWriter_.writeToFile(track.filePath, result, cfg_)) {
-                        SCRAPER_LOGI(NULL, "[scraper]   ✓ 标签写入成功");
+                        SCRAPER_LOGI(NULL, "[scraper]   ✓ tags written ok");
                         // 同步写入封面缓存，使 Subsonic 等服务能立即读取
                         if (cfg_.embedCover && !result.coverData.empty() && !cfg_.coverCacheDir.empty()) {
                             writeCoverCache(track.id, result.coverData);
                         }
                     } else {
-                        SCRAPER_LOGE(NULL, "[scraper]   ✗ 标签写入失败: %s",
+                        SCRAPER_LOGE(NULL, "[scraper]   ✗ tag write failed: %s",
                                      tagWriter_.lastError().c_str());
                         tagWritten = false;
                     }
                 } else {
-                    SCRAPER_LOGW(NULL, "[scraper]   ⚠ 无文件路径，跳过标签写入");
+                    SCRAPER_LOGW(NULL, "[scraper]   ⚠ no file path, skip tag write");
                 }
             }
 
@@ -228,7 +228,7 @@ public:
             });
         }
 
-        SCRAPER_LOGI(NULL, "[scraper] 本轮完成: %d 成功, %d 失败, %d 跳过",
+        SCRAPER_LOGI(NULL, "[scraper] round done: %d ok, %d failed, %d skipped",
                      success, failed, skipped);
         emitStatus("done", {
             {"total", total}, {"scraped", success + failed + skipped + notFoundCount}, {"success", success},
@@ -242,15 +242,15 @@ public:
         // 启动时重置卡住的任务（上次崩溃遗留的 running 状态）
         int reset = scraperDb_->resetStuck(120); // 120min timeout
         if (reset > 0) {
-            SCRAPER_LOGW(NULL, "[scraper] 重置 %d 个卡住的任务", reset);
+            SCRAPER_LOGW(NULL, "[scraper] reset %d stuck items", reset);
         }
 
         auto queue = scraperDb_->claimQueue(cfg_.batchSize);
         int total = static_cast<int>(queue.size());
 
         if (queue.empty()) {
-            SCRAPER_LOGI(NULL, "[scraper] 队列为空，无需处理");
-            emitStatus("empty", { {"message", "队列为空，无需处理"} });
+            SCRAPER_LOGI(NULL, "[scraper] queue empty, nothing to do");
+            emitStatus("empty", { {"message", "queue empty, nothing to do"} });
             emitStatus("done", {
                 {"total", 0}, {"scraped", 0}, {"success", 0},
                 {"failed", 0}, {"skipped", 0}, {"notFound", 0}, {"canceled", false}
@@ -258,11 +258,11 @@ public:
             return 0;
         }
 
-        SCRAPER_LOGI(NULL, "[scraper] 取到 %d 个待刮削项", total);
+        SCRAPER_LOGI(NULL, "[scraper] claimed %d queue items", total);
         emitStatus("progress", {
             {"total", total}, {"scraped", 0}, {"success", 0},
             {"failed", 0}, {"skipped", 0}, {"notFound", 0},
-            {"current", "准备刮削队列 " + std::to_string(total) + " 项"}
+            {"current", "preparing to scrape " + std::to_string(total) + " queue items"}
         });
 
         int success = 0;
@@ -278,7 +278,7 @@ public:
             if (cancelFlag().load(std::memory_order_relaxed)) {
                 canceledAt = i;
                 canceled = true;
-                SCRAPER_LOGW(NULL, "[scraper] 收到取消信号，已处理 %d/%d，安全退出", i, total);
+                SCRAPER_LOGW(NULL, "[scraper] cancel signal received, processed %d/%d, exit safely", i, total);
                 break;
             }
 
@@ -290,7 +290,7 @@ public:
                          i + 1, total, item.trackId.c_str());
 
             if (item.retries >= cfg_.maxRetries) {
-                SCRAPER_LOGW(NULL, "[scraper] 跳过 %s（重试次数已达上限）",
+                SCRAPER_LOGW(NULL, "[scraper] skip %s (max retries reached)",
                              item.trackId.c_str());
                 skipped++;
                 updateStatus(item.trackId, "skipped", "max retries exceeded");
@@ -304,7 +304,7 @@ public:
 
             auto track = db_.getTrack(item.trackId);
             if (!track) {
-                SCRAPER_LOGE(NULL, "[scraper] 获取曲目失败: %s", item.trackId.c_str());
+                SCRAPER_LOGE(NULL, "[scraper] get track failed: %s", item.trackId.c_str());
                 failed++;
                 updateStatus(item.trackId, "failed", db_.lastError());
                 emitStatus("progress", {
@@ -315,14 +315,14 @@ public:
                 continue;
             }
 
-            SCRAPER_LOGI(NULL, "[scraper] 刮削: %s - %s (%s)",
+            SCRAPER_LOGI(NULL, "[scraper] scrape: %s - %s (%s)",
                          track->artist.c_str(), track->title.c_str(),
                          track->album.c_str());
             current = track->artist + " - " + track->title;
 
             // 跳过已刮削的文件（如果启用）
             if (cfg_.skipScraped && isLikelyScraped(*track)) {
-                SCRAPER_LOGW(NULL, "[scraper]   ⚠ 跳过（已有完整元数据）");
+                SCRAPER_LOGW(NULL, "[scraper]   ⚠ skip (complete metadata already present)");
                 skipped++;
                 updateStatus(item.trackId, "skipped", "already scraped");
                 emitStatus("progress", {
@@ -343,7 +343,7 @@ public:
             if (!haveIdentifier && !haveMetadata) {
                 notFoundCount++;
                 updateStatus(item.trackId, "not_found", "no source matched");
-                SCRAPER_LOGW(NULL, "[scraper]   - 未找到匹配");
+                SCRAPER_LOGW(NULL, "[scraper]   - no match found");
                 emitStatus("progress", {
                     {"total", total}, {"scraped", i + 1}, {"success", success},
                     {"failed", failed}, {"skipped", skipped}, {"notFound", notFoundCount},
@@ -354,10 +354,10 @@ public:
 
             // 输出数据源与封面/歌词状态
             if (cfg_.embedCover && !result.coverData.empty()) {
-                SCRAPER_LOGI(NULL, "[scraper]   ✓ 封面: %zu bytes", result.coverData.size());
+                SCRAPER_LOGI(NULL, "[scraper]   ✓ cover: %zu bytes", result.coverData.size());
             }
             if (cfg_.embedLyrics && result.lyrics) {
-                SCRAPER_LOGI(NULL, "[scraper]   ✓ 歌词");
+                SCRAPER_LOGI(NULL, "[scraper]   ✓ lyrics");
             }
 
             // 4. 写入音频文件标签
@@ -365,18 +365,18 @@ public:
             if (cfg_.embedMetadata || cfg_.embedCover || cfg_.embedLyrics) {
                 if (!track->filePath.empty()) {
                     if (tagWriter_.writeToFile(track->filePath, result, cfg_)) {
-                        SCRAPER_LOGI(NULL, "[scraper]   ✓ 标签写入成功");
+                        SCRAPER_LOGI(NULL, "[scraper]   ✓ tags written ok");
                         // 同步写入封面缓存，使 Subsonic 等服务能立即读取
                         if (cfg_.embedCover && !result.coverData.empty() && !cfg_.coverCacheDir.empty()) {
                             writeCoverCache(track->id, result.coverData);
                         }
                     } else {
-                        SCRAPER_LOGE(NULL, "[scraper]   ✗ 标签写入失败: %s",
+                        SCRAPER_LOGE(NULL, "[scraper]   ✗ tag write failed: %s",
                                      tagWriter_.lastError().c_str());
                         tagWritten = false;
                     }
                 } else {
-                    SCRAPER_LOGW(NULL, "[scraper]   ⚠ 无文件路径，跳过标签写入");
+                    SCRAPER_LOGW(NULL, "[scraper]   ⚠ no file path, skip tag write");
                 }
             }
 
@@ -403,13 +403,13 @@ public:
                 unprocessed.push_back(queue[j].trackId);
             }
             if (!unprocessed.empty()) {
-                SCRAPER_LOGW(NULL, "[scraper] 取消中，释放 %zu 个未处理任务", unprocessed.size());
+                SCRAPER_LOGW(NULL, "[scraper] canceling, released %zu unprocessed items", unprocessed.size());
                 scraperDb_->releaseItems(unprocessed);
             }
         }
 
         if (failed > 0) {
-            SCRAPER_LOGI(NULL, "[scraper] 本轮完成: %d 成功, %d 失败", success, failed);
+            SCRAPER_LOGI(NULL, "[scraper] round done: %d ok, %d failed", success, failed);
         }
 
         emitStatus("done", {
@@ -421,12 +421,12 @@ public:
 
     /// 持续运行模式
     void runDaemon(int intervalSec = 60) {
-        SCRAPER_LOGI(NULL, "[scraper] 守护模式启动，间隔 %d 秒", intervalSec);
+        SCRAPER_LOGI(NULL, "[scraper] daemon mode started, interval %d s", intervalSec);
         while (!cancelFlag().load(std::memory_order_relaxed)) {
             try {
                 runOnce();
             } catch (const std::exception& e) {
-                SCRAPER_LOGE(NULL, "[scraper] 异常: %s", e.what());
+                SCRAPER_LOGE(NULL, "[scraper] exception: %s", e.what());
             }
             // 可中断的等待：每秒检查一次取消标志
             for (int s = 0; s < intervalSec && !cancelFlag().load(std::memory_order_relaxed); ++s) {
@@ -436,7 +436,7 @@ public:
 
         // 收到取消信号后：确保所有异步结果写入完毕
         shutdown();
-        SCRAPER_LOGI(NULL, "[scraper] 守护模式安全退出");
+        SCRAPER_LOGI(NULL, "[scraper] daemon mode exited safely");
     }
 
     /// 显式清理：等待异步提交全部完成，释放所有待处理资源
@@ -496,14 +496,14 @@ private:
                 ofs.write(reinterpret_cast<const char*>(coverData.data()),
                           static_cast<std::streamsize>(coverData.size()));
                 ofs.close();
-                SCRAPER_LOGI(NULL, "[scraper]   ✓ 封面缓存写入: %s",
+                SCRAPER_LOGI(NULL, "[scraper]   ✓ cover cache written: %s",
                              pathToUtf8(coverFile).c_str());
             } else {
-                SCRAPER_LOGW(NULL, "[scraper]   ⚠ 无法写入封面缓存: %s",
+                SCRAPER_LOGW(NULL, "[scraper]   ⚠ cannot write cover cache: %s",
                              pathToUtf8(coverFile).c_str());
             }
         } catch (const std::exception& e) {
-            SCRAPER_LOGW(NULL, "[scraper]   ⚠ 封面缓存写入异常: %s", e.what());
+            SCRAPER_LOGW(NULL, "[scraper]   ⚠ cover cache write exception: %s", e.what());
         }
     }
 

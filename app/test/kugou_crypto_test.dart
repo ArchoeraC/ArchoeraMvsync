@@ -19,12 +19,12 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   // ── 加密 / 签名单元测试 ──────────────────────────────────────────
 
-  test('signatureAndroidParams 输出 32 位 hex', () {
+  test('signatureAndroidParams outputs 32 hex chars', () {
     final sig = kgSignature({'mid': '12345', 'appid': 1005, 'dfid': 'abc'});
     expect(sig, matches(RegExp(r'^[0-9a-f]{32}$')));
   });
 
-  test('signKey 输出 32 位 hex（与 TS 实现同构）', () {
+  test('signKey outputs 32 hex chars (isomorphic to the TS implementation)', () {
     const hash = 'dd11d3a1e3ce4e38a81aa7f5650c3b87';
     // 与 node `signKey(hash, mid, userid, appid)` 同构：
     // md5(hash + keySalt + appid + mid + userid)
@@ -39,7 +39,7 @@ void main() {
     );
   });
 
-  test('signatureWeb 输出 32 位 hex（登录接口签名）', () {
+  test('signatureWeb outputs 32 hex chars (login endpoint signature)', () {
     final sig = kgSignatureWeb({
       'plat': 4,
       'appid': 3116,
@@ -55,14 +55,14 @@ void main() {
     expect(sig, kgMd5(str));
   });
 
-  test('calculateMid 为十进制大整数', () {
+  test('calculateMid is a decimal big integer', () {
     final mid = kgCalcMid(kgRandomString(16));
     expect(mid, isNotEmpty);
     // 十进制数字串（MD5 hex 视作 16 进制大整数 → 十进制）
     expect(BigInt.tryParse(mid), isNotNull);
   });
 
-  test('RSA-PKCS1 加密输出 hex（对齐 rsaEncrypt2）', () {
+  test('RSA-PKCS1 encryption outputs hex (matches rsaEncrypt2)', () {
     final hex = kgRsaPkcs1EncryptHex(
       jsonEncode({'aes': 'a1b2c3', 'uid': 0, 'token': ''}),
     );
@@ -70,7 +70,7 @@ void main() {
     expect(hex.length, 256); // 1024bit → 128 字节 → 256 hex
   });
 
-  test('AES-CBC 加解密往返（playlistAes 系列）', () {
+  test('AES-CBC encrypt/decrypt round-trip (playlistAes family)', () {
     final key = kgRandomString(6).toLowerCase();
     final cipher = kgAesEncryptBase64('{"a":1}', key);
     expect(cipher, isNotEmpty);
@@ -80,7 +80,7 @@ void main() {
 
   // ── KRC 解码往返（构造 → 加密 → decodeKrc → 断言） ──────────────
 
-  test('KRC 解码：构造密文往返还原', () {
+  test('KRC decode: a crafted ciphertext round-trips', () {
     const krcKey = <int>[
       0x40, 0x47, 0x61, 0x77, 0x5e, 0x32, 0x74, 0x47, //
       0x51, 0x36, 0x31, 0x2d, 0xce, 0xd2, 0x6e, 0x69,

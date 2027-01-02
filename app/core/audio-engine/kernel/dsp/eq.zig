@@ -188,7 +188,7 @@ fn processThunk(ctx: *anyopaque, pcm: []f32, frames: usize) void {
 
 const testing = std.testing;
 
-test "era_eq: 全零增益 + preamp=0 为直通（逐位不变）" {
+test "era_eq: all-zero gain with preamp=0 is passthrough (samples unchanged)" {
     const eq = try era_eq_create(testing.allocator, 48000, 2);
     defer era_eq_destroy(eq);
 
@@ -198,7 +198,7 @@ test "era_eq: 全零增益 + preamp=0 为直通（逐位不变）" {
     try testing.expectEqualSlices(f32, &orig, &buf);
 }
 
-test "era_eq: 静音输入保持静音；非零增益不产生 NaN/Inf" {
+test "era_eq: silent input stays silent; non-zero gain produces no NaN or Inf" {
     const eq = try era_eq_create(testing.allocator, 48000, 2);
     defer era_eq_destroy(eq);
 
@@ -222,7 +222,7 @@ test "era_eq: 静音输入保持静音；非零增益不产生 NaN/Inf" {
     }
 }
 
-test "era_eq: 单段 +6dB peaking 对 1kHz 附近能量有增益" {
+test "era_eq: a single +6dB peaking band adds gain near 1kHz" {
     const eq = try era_eq_create(testing.allocator, 48000, 1);
     defer era_eq_destroy(eq);
 
@@ -243,7 +243,7 @@ test "era_eq: 单段 +6dB peaking 对 1kHz 附近能量有增益" {
     try testing.expect(rms > 0.9);
 }
 
-test "era_eq: stage 统一接口派发与直调一致（独立实例、同参数）" {
+test "era_eq: stage dispatch through the common interface matches direct calls (separate instances, same params)" {
     const eq_a = try era_eq_create(testing.allocator, 48000, 2);
     defer era_eq_destroy(eq_a);
     const eq_b = try era_eq_create(testing.allocator, 48000, 2);

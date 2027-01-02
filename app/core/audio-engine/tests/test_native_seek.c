@@ -52,14 +52,14 @@ static int run_offset_case(const char *path, int engine_mode, long offset_ms)
 
     p = pipeline_create(path, &cfg, dummy_output, NULL);
     if (!p) {
-        fprintf(stderr, "pipeline_create 失败 (mode=%d offset=%ld)\n",
+        fprintf(stderr, "pipeline_create failed (mode=%d offset=%ld)\n",
                 engine_mode, offset_ms);
         return -1;
     }
     while (n > 0) {
         n = pipeline_process(p);
         if (n < 0) {
-            fprintf(stderr, "pipeline_process 错误 %zd (mode=%d offset=%ld)\n",
+            fprintf(stderr, "pipeline_process error %zd (mode=%d offset=%ld)\n",
                     n, engine_mode, offset_ms);
             rc = -1;
             break;
@@ -67,7 +67,7 @@ static int run_offset_case(const char *path, int engine_mode, long offset_ms)
         frames += n;
     }
     if (rc == 0 && frames <= 0) {
-        fprintf(stderr, "无解码输出 (mode=%d offset=%ld)\n", engine_mode, offset_ms);
+        fprintf(stderr, "no decoded output (mode=%d offset=%ld)\n", engine_mode, offset_ms);
         rc = -1;
     }
     pipeline_destroy(p);
@@ -84,12 +84,12 @@ int main(int argc, char **argv)
     fprintf(stderr, "fixture=%s\n", path);
 
     /* EraAudio 自研内核：offset 起播（0 / 中间点 / 近尾）均应成功解码到 EOF */
-    CHECK(run_offset_case(path, 1, 0) == 0, "EraAudio offset=0 解码到 EOF");
-    CHECK(run_offset_case(path, 1, 150) == 0, "EraAudio offset=150ms 解码到 EOF");
-    CHECK(run_offset_case(path, 1, 400) == 0, "EraAudio offset=400ms 解码到 EOF");
+    CHECK(run_offset_case(path, 1, 0) == 0, "EraAudio offset=0 decodes to EOF");
+    CHECK(run_offset_case(path, 1, 150) == 0, "EraAudio offset=150 ms decodes to EOF");
+    CHECK(run_offset_case(path, 1, 400) == 0, "EraAudio offset=400 ms decodes to EOF");
 
     /* Stable(FFmpeg) 对照：同 offset 语义不回归 */
-    CHECK(run_offset_case(path, 0, 150) == 0, "Stable  offset=150ms 解码到 EOF");
+    CHECK(run_offset_case(path, 0, 150) == 0, "Stable  offset=150 ms decodes to EOF");
 
 #ifndef _WIN32
     /* file:// URI 本地源：与裸路径等价（EraAudio 原生解析 file:// → 绝对路径）。
@@ -97,7 +97,7 @@ int main(int argc, char **argv)
     if (path[0] == '/') {
         char uri[8192];
         snprintf(uri, sizeof(uri), "file://%s", path);
-        CHECK(run_offset_case(uri, 1, 0) == 0, "EraAudio file:// URI 解码到 EOF");
+        CHECK(run_offset_case(uri, 1, 0) == 0, "EraAudio file:// URI decodes to EOF");
         CHECK(run_offset_case(uri, 1, 150) == 0, "EraAudio file:// URI offset=150ms");
     } else {
         fprintf(stderr, "skip file:// case (relative fixture path)\n");

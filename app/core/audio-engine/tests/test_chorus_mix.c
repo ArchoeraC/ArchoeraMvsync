@@ -60,7 +60,7 @@ static void test_passthrough(void)
     chorus_mix_taps(hist, CAP, base, FRAMES, CH, 1, 5, 1.0f, out);
 
     for (unsigned f = 0; f < FRAMES; f++) {
-        CHECK(feq(out[f], expect[f], 1e-7f), "voices=1 应无损旁通");
+        CHECK(feq(out[f], expect[f], 1e-7f), "voices=1 should pass through lossless");
     }
 }
 
@@ -79,7 +79,7 @@ static void test_two_voices_sum(void)
     for (unsigned f = 0; f < FRAMES; f++) {
         float want = 0.5f * (hist[(base + f) & (CAP - 1)] +
                              hist[(base + f - 2) & (CAP - 1)]);
-        CHECK(feq(out[f], want, 1e-6f), "两抽头求和/缩放不符");
+        CHECK(feq(out[f], want, 1e-6f), "two-tap sum/scale mismatch");
     }
 }
 
@@ -94,8 +94,8 @@ static void test_clamp(void)
     memset(out, 0, sizeof(out));
     chorus_mix_taps(hist, CAP, 0, FRAMES, 1, 1, 1, 1.0f, out);
     for (unsigned f = 0; f < FRAMES; f++) {
-        CHECK(out[f] <= 1.0f && out[f] >= -1.0f, "正向限幅失败");
-        CHECK(feq(out[f], (f & 1) ? -1.0f : 1.0f, 1e-6f), "限幅值不符");
+        CHECK(out[f] <= 1.0f && out[f] >= -1.0f, "positive hard clamp failed");
+        CHECK(feq(out[f], (f & 1) ? -1.0f : 1.0f, 1e-6f), "clamp value mismatch");
     }
 
     /* 128 份全 1：0.85/sqrt(128)*128 ≈ 9.6，必须收敛到 1.0。 */
@@ -108,7 +108,7 @@ static void test_clamp(void)
         chorus_mix_taps(bh, BIG, BIG - FR, FR, 1, N, STEP,
                         0.85f / sqrtf((float)N), bo);
         for (unsigned f = 0; f < FR; f++)
-            CHECK(feq(bo[f], 1.0f, 1e-6f), "128 份叠加应限幅到 1.0");
+            CHECK(feq(bo[f], 1.0f, 1e-6f), "128 stacked voices should clamp to 1.0");
     }
 }
 
@@ -127,8 +127,8 @@ static void test_channels_independent(void)
     chorus_mix_taps(hist, CAP, base, FRAMES, CH, 3, 1, 1.0f / 3.0f, out);
 
     for (unsigned f = 0; f < FRAMES; f++) {
-        CHECK(feq(out[f * CH + 0], 0.5f, 1e-6f), "左声道不应被右声道影响");
-        CHECK(feq(out[f * CH + 1], -0.5f, 1e-6f), "右声道不应被左声道影响");
+        CHECK(feq(out[f * CH + 0], 0.5f, 1e-6f), "left channel should not be affected by right channel");
+        CHECK(feq(out[f * CH + 1], -0.5f, 1e-6f), "right channel should not be affected by left channel");
     }
 }
 
@@ -154,7 +154,7 @@ static void test_impulse_delays(void)
             if (pos == impulse_at + (size_t)v * STEP) hits++;
         }
         const float want = hits ? gain : 0.0f;
-        CHECK(feq(out[f], want, 1e-6f), "脉冲延迟位置/幅度不符");
+        CHECK(feq(out[f], want, 1e-6f), "impulse delay position/amplitude mismatch");
     }
 }
 

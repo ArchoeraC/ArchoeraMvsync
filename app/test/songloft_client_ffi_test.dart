@@ -67,7 +67,7 @@ void main() {
       } catch (_) {}
     });
 
-    test('登录 / 目录 / 播放 / 歌词 / 封面', () async {
+    test('auth / catalog / playback / lyrics / artwork', () async {
       final client = SongloftClient(cfg);
       final ping = await client.ping();
       expect(ping.ok, isTrue);
@@ -121,7 +121,7 @@ void main() {
       ]);
     }, skip: skipReason);
 
-    test('错误码：登录失败 → StreamingAuthError', () async {
+    test('error code: login failure -> StreamingAuthError', () async {
       final bad = StreamingServerConfig(
         id: 'sl-bad',
         name: 'Songloft',
@@ -133,7 +133,7 @@ void main() {
       );
       final ping = await SongloftClient(bad).ping();
       expect(ping.ok, isFalse);
-      expect(ping.error, contains('鉴权失败'));
+      expect(ping.error, contains('auth failed (http 401)'));
     }, skip: skipReason);
   });
 }

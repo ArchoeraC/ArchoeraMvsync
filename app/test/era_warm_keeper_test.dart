@@ -116,7 +116,7 @@ _newKeeper() {
 }
 
 void main() {
-  test('非 armed 不挂 Timer（无池 / active / expired_pending / 库缺失）', () {
+  test('no timer when not armed (no pool / active / expired_pending / library missing)', () {
     for (final info in <EraWarmInfo?>[
       null,
       _info(state: 0, gen: 0, epoch: 0, deadlineNs: 0),
@@ -129,14 +129,14 @@ void main() {
       expect(
         env.timers.timers,
         isEmpty,
-        reason: 'state=${info?.state} 不应挂 Timer',
+        reason: 'state=${info?.state} must not schedule a timer',
       );
       expect(env.keeper.hasScheduledTimer, isFalse);
       expect(env.keeper.armedGen, isNull);
     }
   });
 
-  test('armed：按剩余时间挂单个 Timer，到期以正确身份调用 reap_due', () async {
+  test('armed: schedules a single timer for the remaining time and calls reap_due with the right identity', () async {
     final env = _newKeeper();
     env.control.info = _info();
     env.keeper.onEngineStopped();
@@ -156,10 +156,10 @@ void main() {
     expect(env.keeper.armedGen, isNull);
     // 未请求释放：不主动动库引用。
     expect(env.control.releases, 0);
-    expect(env.timers.timers, hasLength(1), reason: '回收成功后不再挂新 Timer');
+    expect(env.timers.timers, hasLength(1), reason: 'no new timer after a successful reap');
   });
 
-  test('提前醒来且仍 armed：按新的剩余时间重挂单个 Timer（非轮询）', () async {
+  test('waking early while still armed reschedules a single timer for the new remainder (no polling)', () async {
     final env = _newKeeper();
     env.control.info = _info();
     env.keeper.onEngineStopped();
@@ -171,7 +171,7 @@ void main() {
     await _flush();
 
     expect(env.control.reaps, hasLength(1));
-    expect(env.timers.activeCount, 1, reason: '任一时刻至多一个待执行定时器');
+    expect(env.timers.activeCount, 1, reason: 'at most one pending timer at any time');
     expect(env.timers.timers, hasLength(2));
     expect(env.timers.timers.last.delay, const Duration(milliseconds: 500));
 
@@ -188,7 +188,7 @@ void main() {
     expect(env.keeper.hasScheduledTimer, isFalse);
   });
 
-  test('旧通知迟到：reap 返回 0 且查询为新一轮 → 用新身份重挂', () async {
+  test('a late old notification: reap returns 0 and the query is a new round -> reschedules with the new identity', () async {
     final env = _newKeeper();
     env.control.info = _info();
     env.keeper.onEngineStopped();
@@ -215,7 +215,7 @@ void main() {
     expect(env.control.reaps.last.deadlineNs, 7000000000);
   });
 
-  test('新播放开始：取消待执行 Timer 与延迟释放意图，旧通知不再清退', () async {
+  test('new playback starts: cancels the pending timer and the delayed release intent, so old notifications no longer reap', () async {
     final env = _newKeeper();
     env.control.info = _info();
     env.keeper.onEngineStopped();
@@ -236,7 +236,7 @@ void main() {
     expect(env.control.releases, 0);
   });
 
-  test('库引用延迟释放：只延迟一次，最终在 reap 完成后释放一次', () async {
+  test('delayed library release: delayed once and finally released once after reap completes', () async {
     final env = _newKeeper();
     env.control.info = _info();
     env.keeper.onEngineStopped();
@@ -263,7 +263,7 @@ void main() {
     expect(env.timers.timers, hasLength(1));
   });
 
-  test('提前醒来重挂时保留延迟释放意图，最终仍释放一次', () async {
+  test('rescheduling after an early wake keeps the delayed release intent and still releases once', () async {
     final env = _newKeeper();
     env.control.info = _info();
     env.keeper.onEngineStopped();
@@ -284,7 +284,7 @@ void main() {
     expect(env.keeper.releasePending, isFalse);
   });
 
-  test('未 armed 的停止路径：立即释放库引用（既有语义不变）', () {
+  test('the stop path when not armed releases the library reference immediately (legacy semantics unchanged)', () {
     final env = _newKeeper();
     env.control.info = _info(state: 0, gen: 0, epoch: 0, deadlineNs: 0);
     env.keeper.requestReleaseLibrary();
@@ -294,7 +294,7 @@ void main() {
     expect(env.keeper.releasePending, isFalse);
   });
 
-  test('在途回收被新播放取代：旧完成结果被丢弃，不释放库引用', () async {
+  test('an in-flight reap superseded by new playback drops the old result and releases no reference', () async {
     final env = _newKeeper();
     env.control.info = _info();
     env.keeper.onEngineStopped();
@@ -310,12 +310,12 @@ void main() {
     env.keeper.onPlaybackBegin();
     gate.complete(1);
     await _flush();
-    expect(env.control.releases, 0, reason: '旧通知不得释放新会话仍在用的库');
+    expect(env.control.releases, 0, reason: 'an old notification must not release the library the new session still uses');
     expect(env.keeper.hasScheduledTimer, isFalse);
     expect(env.keeper.armedGen, isNull);
   });
 
-  test('回收复核时若新业务活跃（state==1）：不 dlclose，释放意图作废', () async {
+  test('if new business is active on the reap recheck (state==1): no dlclose and the release intent is voided', () async {
     final env = _newKeeper();
     env.control.info = _info();
     env.keeper.onEngineStopped();
@@ -331,13 +331,13 @@ void main() {
     expect(env.keeper.hasScheduledTimer, isFalse);
   });
 
-  test('state==3（expired_pending，仍有临时借用）：请求释放不 dlclose，待无池后释放一次', () {
+  test('state==3 (expired_pending with temporary borrows): a release request does no dlclose and it releases once after the pool empties', () {
     final env = _newKeeper();
     env.control.info = _info(state: 3);
     env.keeper.requestReleaseLibrary();
-    expect(env.control.releases, 0, reason: 'state==3 时池仍在用库，不得释放');
-    expect(env.keeper.releasePending, isTrue, reason: '延迟释放意图必须保留');
-    expect(env.timers.timers, isEmpty, reason: 'state==3 不挂 Timer / 不轮询');
+    expect(env.control.releases, 0, reason: 'state==3 means the pool still uses the library, so it must not be released');
+    expect(env.keeper.releasePending, isTrue, reason: 'the delayed release intent must be kept');
+    expect(env.timers.timers, isEmpty, reason: 'state==3 schedules no timer / no polling');
 
     // 临时借用归还、C 侧自行停机后（state==0）：下一次请求只释放一次。
     env.control.info = _info(state: 0, gen: 0, epoch: 0, deadlineNs: 0);
@@ -346,7 +346,7 @@ void main() {
     expect(env.keeper.releasePending, isFalse);
   });
 
-  test('到期复核进入 state==3：不释放且不挂轮询 Timer，保留意图待后续释放', () async {
+  test('the recheck at expiry reaching state==3 releases nothing and schedules no polling timer, keeping the intent for a later release', () async {
     final env = _newKeeper();
     env.control.info = _info();
     env.keeper.onEngineStopped();
@@ -358,9 +358,9 @@ void main() {
     env.timers.timers.single.fire();
     await _flush();
 
-    expect(env.control.releases, 0, reason: 'state==3 不得 dlclose');
+    expect(env.control.releases, 0, reason: 'state==3 must not dlclose');
     expect(env.keeper.releasePending, isTrue);
-    expect(env.keeper.hasScheduledTimer, isFalse, reason: '不引入周期轮询定时器');
+    expect(env.keeper.hasScheduledTimer, isFalse, reason: 'no periodic polling timer is introduced');
 
     // 借用归还、池停机后：下一次 stop/收尾流程释放一次，不重复释放。
     env.control.info = _info(state: 0, gen: 0, epoch: 0, deadlineNs: 0);
@@ -371,7 +371,7 @@ void main() {
     expect(env.control.releases, 1);
   });
 
-  test('reap_due 异常安全：按未回收复核，必要时重挂/释放', () async {
+  test('reap_due exception safety: rechecks as not reaped and reschedules/releases when needed', () async {
     final env = _newKeeper();
     env.control.info = _info();
     env.keeper.onEngineStopped();
@@ -393,7 +393,7 @@ void main() {
     expect(env.keeper.hasScheduledTimer, isFalse);
   });
 
-  test('应用退出：取消定时器并作废在途轮次，不触发回收/释放', () async {
+  test('app exit: cancels timers and voids in-flight rounds without reaping/releasing', () async {
     final env = _newKeeper();
     env.control.info = _info();
     env.keeper.onEngineStopped();
@@ -409,7 +409,7 @@ void main() {
     expect(env.control.releases, 0);
   });
 
-  test('状态查询不额外打开库（未加载时返回 null，引用计数保持 0）', () {
+  test('a state query opens no extra library handle (null when unloaded and the reference count stays 0)', () {
     expect(registry.isOpen(NativeModule.mediaEngine), isFalse);
     expect(registry.refsOf(NativeModule.mediaEngine), 0);
     expect(EngineBindings.queryWarmInfo(), isNull);

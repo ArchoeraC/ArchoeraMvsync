@@ -123,7 +123,7 @@ Equalizer* equalizer_create(int sample_rate, int channels)
     }
 #endif
 
-    ERA_LOGI(NULL, "%s 创建: %dHz / %dch / %d 频段\n",
+    ERA_LOGI(NULL, "%s created: %d Hz / %d ch / %d bands\n",
             LOG_TAG, sample_rate, channels, EQ_BANDS);
     return eq;
 }

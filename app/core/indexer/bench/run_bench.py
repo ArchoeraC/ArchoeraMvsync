@@ -53,7 +53,7 @@ def main(argv: list[str] | None = None) -> int:
 
     env = collect_env(work=work, config=a.config, n=a.tracks, seed=a.seed, vocab=a.vocab)
 
-    print(f"== 环境: {env['cpu']} x{env['cores']} / {env['mem_gb']} GB / "
+    print(f"== env: {env['cpu']} x{env['cores']} / {env['mem_gb']} GB / "
           f"{env['disk']['device']} ({env['disk']['media']}) / .NET {env['dotnet']}")
 
     # 语料
@@ -65,11 +65,11 @@ def main(argv: list[str] | None = None) -> int:
     if a.skip_build:
         cli, qb = cli_dll(a.config), qbench_dll(a.config)
     else:
-        print("== 构建 CLI 与 qbench …")
+        print("== building CLI and qbench ...")
         cli, qb = build_all(a.config)
     for p in (cli, qb):
         if not os.path.exists(p):
-            raise SystemExit(f"构建产物缺失: {p}")
+            raise SystemExit(f"build artifact missing: {p}")
 
     # A / B / C 各自一个目录：EraStore 目录固定为 `<index 所在目录>/search.era/`，
     # 三个配置若共用一个 work 根，后建的会覆盖前一个的查询库（T3.13 起 search.era 是
@@ -146,7 +146,7 @@ def main(argv: list[str] | None = None) -> int:
         json.dump(metrics, f, ensure_ascii=False, indent=2)
 
     write_report(metrics)
-    print(f"== 已写出 {REPORT}")
+    print(f"== report written to {REPORT}")
     return 0
 
 

@@ -20,15 +20,15 @@
 # =====================================================================
 set -euo pipefail
 
-bundle="${1:?用法: bundle-linux-runtime.sh <bundle 目录>}"
+bundle="${1:?usage: bundle-linux-runtime.sh <bundle dir>}"
 if [[ ! -d "$bundle" ]]; then
-  echo "错误: bundle 目录不存在: $bundle" >&2
+  echo "error: bundle directory not found: $bundle" >&2
   exit 1
 fi
 bundle="$(cd "$bundle" && pwd)"
 native="$bundle/native"
 if [[ ! -d "$native" ]]; then
-  echo "错误: 缺 native/ 目录: $native" >&2
+  echo "error: missing native/ directory: $native" >&2
   exit 1
 fi
 
@@ -42,7 +42,7 @@ for lib in "${SENSITIVE_LIBS[@]}"; do
   [[ -f "$native/$lib" ]] && targets+=("$native/$lib")
 done
 if [[ ${#targets[@]} -eq 0 ]]; then
-  echo "提示: native/ 内未找到发行版敏感库，跳过闭包收拢" >&2
+  echo "note: no distro-sensitive libraries found in native/, skipping closure bundling" >&2
 fi
 
 is_elf() { readelf -h "$1" >/dev/null 2>&1; }
@@ -82,11 +82,11 @@ while [[ ${#queue[@]} -gt 0 ]]; do
     [[ "$name" =~ $DENY_RE ]] && continue   # 系统库：不内嵌、不遍历其子树
     path="$(awk -v n="$name" '$1==n && $2=="=>" {print $3; exit}' <<<"$ldd_out")"
     [[ -n "$path" && "$path" != "not" && -f "$path" ]] || {
-      echo "警告: 无法解析 ${name}（来自 $(basename "$obj")），跳过" >&2
+      echo "warn: cannot resolve ${name} (from $(basename "$obj")), skip" >&2
       continue
     }
     cp -L "$path" "$native/$name"
-    echo "  + 内嵌 $name  (← $path)"
+    echo "  + bundled $name  (from $path)"
     queue+=("$native/$name")
   done < <(direct_needed "$obj")
 done
@@ -108,12 +108,12 @@ if command -v patchelf >/dev/null 2>&1; then
         [[ "$cur" == '$ORIGIN' ]] && continue
         patchelf --set-rpath '$ORIGIN' "$f" 2>/dev/null || true
       done
-  echo "[bundle-linux-runtime] 已归一化 native/ 与 lib/ 的 RUNPATH=\$ORIGIN"
+  echo "[bundle-linux-runtime] normalized RUNPATH=\$ORIGIN in native/ and lib/"
 else
-  echo "警告: 未找到 patchelf，跳过 RUNPATH 归一化（rpm/arch 打包可能因 check-rpaths 失败）" >&2
+  echo "warn: patchelf not found, skipping RUNPATH normalization (rpm/arch packaging may fail check-rpaths)" >&2
 fi
 
-echo "[bundle-linux-runtime] 完成；native/ 内嵌库："
+echo "[bundle-linux-runtime] done; libraries bundled in native/:"
 find "$native" -maxdepth 1 -type f -name '*.so*' -printf '  %f\n' | sort
 
 # 原生库完整性清单（SEC-08）：必须在**全部二进制后处理之后**生成——上面的
@@ -125,8 +125,8 @@ manifest_gen="$(cd "$(dirname "${BASH_SOURCE[0]}")/../tool" 2>/dev/null && pwd)/
 if [[ -f "$manifest_gen" ]]; then
   manifest_extra=()
   [[ -f "$bundle/archoera_mvsync" ]] && manifest_extra+=("$bundle/archoera_mvsync")
-  sh "$manifest_gen" "$native" "${manifest_extra[@]}" || echo "[bundle-linux-runtime] 警告: 完整性清单生成失败" >&2
+  sh "$manifest_gen" "$native" "${manifest_extra[@]}" || echo "[bundle-linux-runtime] warn: integrity manifest generation failed" >&2
 else
-  echo "[bundle-linux-runtime] 警告: 未找到 gen_native_manifest.sh，跳过完整性清单" >&2
+  echo "[bundle-linux-runtime] warn: gen_native_manifest.sh not found, skipping integrity manifest" >&2
 fi
 

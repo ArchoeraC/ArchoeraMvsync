@@ -24,7 +24,7 @@ Widget _wrap(String? cover, {bool vertical = false}) => MaterialApp(
 );
 
 void main() {
-  testWidgets('无封面时铺满面板并挂载渐隐遮罩', (tester) async {
+  testWidgets('fills the panel without artwork and mounts the fade mask', (tester) async {
     await tester.pumpWidget(_wrap(null));
     expect(tester.takeException(), isNull);
     expect(
@@ -35,7 +35,7 @@ void main() {
     expect(find.byType(ShaderMask), findsOneWidget);
   });
 
-  testWidgets('竖向布局同样铺满面板并挂载纵向渐隐遮罩', (tester) async {
+  testWidgets('the vertical layout also fills the panel with a vertical fade mask', (tester) async {
     await tester.pumpWidget(_wrap(null, vertical: true));
     expect(tester.takeException(), isNull);
     expect(

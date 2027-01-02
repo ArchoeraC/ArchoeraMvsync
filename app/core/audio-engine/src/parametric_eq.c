@@ -130,7 +130,7 @@ ParametricEq* parametric_eq_create(int sample_rate, int channels, int max_bands)
     if (!eq->filters) { free(eq); return NULL; }
 #endif
 
-    ERA_LOGI(NULL, "%s 创建: %dHz / %dch / 最多 %d 段\n",
+    ERA_LOGI(NULL, "%s created: %d Hz / %d ch / max %d bands\n",
             LOG_TAG, sample_rate, channels, max_bands);
     return eq;
 }

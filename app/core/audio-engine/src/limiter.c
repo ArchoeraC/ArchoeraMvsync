@@ -52,7 +52,7 @@ Limiter* limiter_create(int sample_rate, int channels)
     }
 #endif
 
-    ERA_LOGI(NULL, "%s 创建: %dHz / %dch / 阈值 %.1f dB\n",
+    ERA_LOGI(NULL, "%s created: %d Hz / %d ch / threshold %.1f dB\n",
             LOG_TAG, sample_rate, channels, lim->threshold_db);
     return lim;
 }

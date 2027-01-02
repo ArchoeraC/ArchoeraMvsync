@@ -412,7 +412,7 @@ const sample_oga = @embedFile("samples/oggflac_tiny.oga");
 /// 验收基准 生成（2.013s 44100 mono）：末页 EOS granule 88773（多音频页形态）
 const multi_oga = @embedFile("samples/oggflac_multi.oga");
 
-test "oggflac: open Info 时长（末页 granule 补齐 STREAMINFO total_samples=0）" {
+test "oggflac: duration from open info (last page granule fills STREAMINFO total_samples=0)" {
     var info: decoder.Info = undefined;
     var reader = io.Reader.openMem(sample_oga);
     var dc = try open(testing.allocator, &reader, &info);
@@ -434,7 +434,7 @@ test "oggflac: open Info 时长（末页 granule 补齐 STREAMINFO total_samples
     try testing.expect(total > 20000); // ≈0.5s 单声道 s16
 }
 
-test "oggflac: seek 150ms 后再 seek 0 与从头解码一致（重放元数据后跳过映射头）" {
+test "oggflac: seek 150ms then seek 0 matches decoding from the start (skip the mapping header after replaying metadata)" {
     var info: decoder.Info = undefined;
     var reader = io.Reader.openMem(multi_oga);
     var dc = try open(testing.allocator, &reader, &info);
@@ -453,7 +453,7 @@ test "oggflac: seek 150ms 后再 seek 0 与从头解码一致（重放元数据�
     try testing.expectEqualSlices(u8, ref[0..n], got[0..m]);
 }
 
-test "oggflac: EOS 页缺失 → estimate 降级" {
+test "oggflac: missing EOS page -> estimate fallback" {
     const cut = lastPageStart(multi_oga); // 砍掉音频 EOS 页
     try testing.expect(cut > 100);
     var info: decoder.Info = undefined;

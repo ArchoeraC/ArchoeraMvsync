@@ -225,12 +225,6 @@ mixin _AppPrefsMiscActions on Notifier<AppPrefs> {
     state.save();
   }
 
-  /// 设置命令行 shell 是否可用（默认可用）。
-  void setMcpShellEnabled(bool value) {
-    state = state.copyWithMcpShellEnabled(value);
-    state.save();
-  }
-
   /// 设置某能力组开关（默认全关）。
   void setMcpCapability(String id, bool value) {
     state = state.copyWithMcpCapability(id, value);

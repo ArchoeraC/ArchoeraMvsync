@@ -302,7 +302,7 @@ fn measureSine(
     return era_loudness_meter_finish(m);
 }
 
-test "era_r128: 立体声 1kHz 满幅正弦 ≈ 0.0 LUFS（规范锚点；验收基准 ebur128 复核）" {
+test "era_r128: stereo 1kHz full-scale sine ~= 0.0 LUFS (spec anchor, rechecked against baseline ebur128)" {
     // 说明：规范校准为 −23 dBFS 立体声 1kHz 正弦 ≈ −23.0 LUFS，故满幅 ≈ 0.0 LUFS。
     const r = try measureSine(testing.allocator, 48000, 2, 2, 1000.0, 1.0);
     try testing.expect(r.valid);
@@ -310,21 +310,21 @@ test "era_r128: 立体声 1kHz 满幅正弦 ≈ 0.0 LUFS（规范锚点；验收
     try testing.expectApproxEqAbs(@as(f64, 1.0), r.peak, 1e-4);
 }
 
-test "era_r128: 立体声 0.5 幅 ≈ −6.02 LUFS（幅度减半 = −6.02 LU）" {
+test "era_r128: stereo at 0.5 amplitude ~= -6.02 LUFS (halving the amplitude is -6.02 LU)" {
     const r = try measureSine(testing.allocator, 48000, 2, 2, 1000.0, 0.5);
     try testing.expect(r.valid);
     try testing.expectApproxEqAbs(@as(f64, -6.0206), r.integrated_lufs, 0.15);
     try testing.expectApproxEqAbs(@as(f64, 0.5), r.peak, 1e-4);
 }
 
-test "era_r128: 单声道与立体声相差 +3.01 LU（声道能量相加）" {
+test "era_r128: mono differs from stereo by +3.01 LU (channel energies add)" {
     const mono = try measureSine(testing.allocator, 48000, 1, 2, 1000.0, 0.5);
     const stereo = try measureSine(testing.allocator, 48000, 2, 2, 1000.0, 0.5);
     try testing.expect(mono.valid and stereo.valid);
     try testing.expectApproxEqAbs(mono.integrated_lufs + 3.0103, stereo.integrated_lufs, 0.05);
 }
 
-test "era_r128: 峰值取全声道最大 |样本|" {
+test "era_r128: the peak is the largest |sample| across all channels" {
     var buf = [_]f32{ 0.1, -0.7, 0.9, -0.2, 0.3, 0.0 };
     const m = try era_loudness_meter_init(testing.allocator, 48000, 2);
     defer m.deinit();
@@ -335,7 +335,7 @@ test "era_r128: 峰值取全声道最大 |样本|" {
     try testing.expect(!r.valid);
 }
 
-test "era_r128 gating: 相对门剔除远低于主体的安静块（−40 LU）" {
+test "era_r128 gating: the relative gate drops quiet blocks far below the body (-40 LU)" {
     // 5 个响块（z=1）+ 5 个安静块（z=1e-4，−40 LUFS）：安静块低于相对门 → 仅响块参与。
     var blocks: [10]f64 = undefined;
     for (0..5) |i| blocks[i] = 1.0;
@@ -344,7 +344,7 @@ test "era_r128 gating: 相对门剔除远低于主体的安静块（−40 LU）"
     try testing.expectApproxEqAbs(era_r128_offset_lufs, lufs, 1e-6);
 }
 
-test "era_r128 gating: 全部低于绝对门 → null；空块序列 → null" {
+test "era_r128 gating: everything below the absolute gate -> null; an empty block sequence -> null" {
     var quiet = [_]f64{ 1e-8, 1e-9, 1e-10 }; // 全 < −70 LUFS
     try testing.expect(era_r128_integrated_lufs(&quiet) == null);
     try testing.expect(era_r128_integrated_lufs(&[_]f64{}) == null);
@@ -352,13 +352,13 @@ test "era_r128 gating: 全部低于绝对门 → null；空块序列 → null" {
     try testing.expect(era_r128_integrated_lufs(&zero) == null);
 }
 
-test "era_r128 gating: 单独响块 → −0.691 + 10log10(z)" {
+test "era_r128 gating: a single loud block -> -0.691 + 10log10(z)" {
     var one = [_]f64{0.5};
     const lufs = era_r128_integrated_lufs(&one) orelse return error.TestUnexpectedResult;
     try testing.expectApproxEqAbs(era_r128_offset_lufs + 10.0 * @log10(0.5), lufs, 1e-9);
 }
 
-test "era_r128: 静音无通过门限的块 → valid=false，峰值为 0" {
+test "era_r128: silence with no block above the gate -> valid=false and peak 0" {
     const frames = 48000;
     const buf = try testing.allocator.alloc(f32, frames * 2);
     defer testing.allocator.free(buf);
@@ -371,7 +371,7 @@ test "era_r128: 静音无通过门限的块 → valid=false，峰值为 0" {
     try testing.expectEqual(@as(f64, 0.0), r.peak);
 }
 
-test "era_r128: 声道权重（>2ch 标准 G 表；LFE 不参与）" {
+test "era_r128: channel weights (standard G table above 2 channels; LFE excluded)" {
     try testing.expectEqual(@as(f64, 1.0), era_r128_channel_gain(0, 1));
     try testing.expectEqual(@as(f64, 1.0), era_r128_channel_gain(1, 2));
     // 5.1：LFE（index 3）为 0，环绕 +1.5dB
@@ -381,7 +381,7 @@ test "era_r128: 声道权重（>2ch 标准 G 表；LFE 不参与）" {
     try testing.expectEqual(@as(f64, 1.0), era_r128_channel_gain(3, 4));
 }
 
-test "era_r128: 参数非法（0 采样率 / 0 或超限声道）→ error" {
+test "era_r128: invalid params (0 sample rate, 0 or excessive channels) -> error" {
     try testing.expectError(error.InvalidArgument, era_loudness_meter_init(testing.allocator, 0, 2));
     try testing.expectError(error.InvalidArgument, era_loudness_meter_init(testing.allocator, 48000, 0));
     try testing.expectError(error.InvalidArgument, era_loudness_meter_init(testing.allocator, 48000, 9));

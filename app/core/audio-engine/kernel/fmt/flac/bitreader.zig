@@ -427,7 +427,7 @@ pub const BitReader = struct {
 
 const testing = std.testing;
 
-test "bitreader: MSB-first 位序 + 跨字节读取" {
+test "bitreader: MSB-first bit order + cross-byte reads" {
     // 0xB1 = 0b10110001, 0x6C = 0b01101100
     var r = io.Reader.openMem(&.{ 0xB1, 0x6C });
     var br = BitReader.init(&r);
@@ -437,7 +437,7 @@ test "bitreader: MSB-first 位序 + 跨字节读取" {
     try testing.expectError(error.Corrupt, br.readBit()); // 越界 → Corrupt
 }
 
-test "bitreader: readBitsSigned 符号扩展" {
+test "bitreader: readBitsSigned sign extension" {
     // 0x87 = 0b1000 0111
     var r = io.Reader.openMem(&.{0x87});
     var br = BitReader.init(&r);
@@ -449,7 +449,7 @@ test "bitreader: readBitsSigned 符号扩展" {
     try testing.expectEqual(@as(i32, -1), try br32.readBitsSigned(32));
 }
 
-test "bitreader: readBitsSigned64 33/64 位符号扩展" {
+test "bitreader: readBitsSigned64 33/64-bit sign extension" {
     // 33 位：0x1_0000_0000 → 最高位为 1 → -4294967296
     var r1 = io.Reader.openMem(&.{ 0x80, 0x00, 0x00, 0x00, 0x00 });
     var br1 = BitReader.init(&r1);
@@ -468,7 +468,7 @@ test "bitreader: readBitsSigned64 33/64 位符号扩展" {
     try testing.expectEqual(@as(i64, -91), try br4.readBitsSigned64(8)); // 0xA5
 }
 
-test "bitreader: readUnary 语义（stop 前的位数）" {
+test "bitreader: readUnary semantics (bit count before stop)" {
     // 0x2C = 0b0010 1100
     var r = io.Reader.openMem(&.{0x2C});
     var br = BitReader.init(&r);
@@ -481,7 +481,7 @@ test "bitreader: readUnary 语义（stop 前的位数）" {
     try testing.expectEqual(@as(u8, 5), try br0.readUnary(1, 5));
 }
 
-test "bitreader: readUnary1 跨字节长前缀（u64 缓存）" {
+test "bitreader: readUnary1 long cross-byte prefix (u64 cache)" {
     // 0x00 0x00 0x00 0x01 = 23 个 0 后 1，再 8 个 0
     var r = io.Reader.openMem(&.{ 0x00, 0x00, 0x01, 0x00 });
     var br = BitReader.init(&r);
@@ -492,7 +492,7 @@ test "bitreader: readUnary1 跨字节长前缀（u64 缓存）" {
     try testing.expectError(error.Corrupt, br.readBit());
 }
 
-test "bitreader: readUtf8 各长度边界" {
+test "bitreader: readUtf8 length boundaries" {
     // 1 字节：0x7F
     try expectUtf8(&.{0x7F}, 0x7F);
     // 2 字节：0x80 → C2 80；0x7FF → DF BF
@@ -508,7 +508,7 @@ test "bitreader: readUtf8 各长度边界" {
     try expectUtf8(&.{ 0xFC, 0x84, 0x80, 0x80, 0x80, 0x80 }, 0x4000000);
 }
 
-test "bitreader: readUtf8 非法输入 → Corrupt" {
+test "bitreader: readUtf8 invalid input -> Corrupt" {
     // 0xFF 开头非法
     var r1 = io.Reader.openMem(&.{ 0xFF, 0x80 });
     var br1 = BitReader.init(&r1);
@@ -523,7 +523,7 @@ test "bitreader: readUtf8 非法输入 → Corrupt" {
     try testing.expectError(error.Corrupt, br3.readUtf8());
 }
 
-test "bitreader: alignToByte 丢弃尾部残余位" {
+test "bitreader: alignToByte drops trailing residual bits" {
     // 0xF5 = 0b1111 0101
     var r = io.Reader.openMem(&.{ 0xF5, 0xA5 });
     var br = BitReader.init(&r);
@@ -534,7 +534,7 @@ test "bitreader: alignToByte 丢弃尾部残余位" {
     try testing.expectEqual(@as(u64, 2), r.pos);
 }
 
-test "bitreader: 帧头 CRC-8 即时校验为 0" {
+test "bitreader: frame header CRC-8 checks to 0" {
     const hdr = "hdr";
     var data: [hdr.len + 1]u8 = undefined;
     @memcpy(data[0..hdr.len], hdr);
@@ -550,7 +550,7 @@ test "bitreader: 帧头 CRC-8 即时校验为 0" {
     try testing.expectEqual(@as(u8, 0), br.crc8);
 }
 
-test "bitreader: 整帧 CRC-16 为 0 且不预读下一帧" {
+test "bitreader: whole-frame CRC-16 is 0 and never reads into the next frame" {
     const body = "frame-body-with-subframes-and-padding";
     var tail: [3]u8 = .{ 0x11, 0x22, 0x33 }; // 下一帧开头（不应被读入）
     var data: [body.len + 2 + tail.len]u8 = undefined;
@@ -577,7 +577,7 @@ test "bitreader: 整帧 CRC-16 为 0 且不预读下一帧" {
     try testing.expectEqual(@as(usize, body.len + 2), r.pos);
 }
 
-test "bitreader: 懒 CRC 不把预读的下一帧字节计入" {
+test "bitreader: lazy CRC excludes prefetched next-frame bytes" {
     // 首帧：4 字节 body + CRC-16；随后是下一帧数据
     const body = [_]u8{ 0xDE, 0xAD, 0xBE, 0xEF };
     var data: [body.len + 2 + 8]u8 = undefined;

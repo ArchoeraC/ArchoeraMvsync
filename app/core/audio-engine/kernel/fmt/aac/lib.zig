@@ -2353,7 +2353,7 @@ fn testDeinit(aac: *Aac, a: std.mem.Allocator) void {
     aac.deinit();
 }
 
-test "AAC Level-2: 结构本体不再内嵌重型网格（< 96KB）" {
+test "AAC level-2: struct no longer embeds a heavy grid (< 96KB)" {
     // 旧布局：64 槽 × ~126KB ChannelState 网格 + 内嵌 SBR ≈ 8.3MB；
     // Level-2 后仅余共享工作区（mdct/temp/vlc/sbr 输出缓冲）
     if (@import("builtin").mode != .fast) {
@@ -2364,7 +2364,7 @@ test "AAC Level-2: 结构本体不再内嵌重型网格（< 96KB）" {
     try testing.expect(@sizeOf(Aac) < 96 * 1024);
 }
 
-test "AAC Level-2: 稀疏元素——首用堆分配、未出现元素零分配" {
+test "AAC level-2: sparse elements, heap allocate on first use and zero alloc for absent ones" {
     const a = testing.allocator;
     var aac: Aac = .{};
     defer testDeinit(&aac, a);
@@ -2391,7 +2391,7 @@ test "AAC Level-2: 稀疏元素——首用堆分配、未出现元素零分配"
     try testing.expectEqual(@as(u64, 2), aac.stat_frames);
 }
 
-test "AAC Level-2: 多元素帧（SCE+CPE+LFE）→ 布局回推 + 全槽位分配" {
+test "AAC level-2: multi-element frame (SCE+CPE+LFE) -> layout recovery + full slot allocation" {
     const a = testing.allocator;
     var aac: Aac = .{};
     defer testDeinit(&aac, a);
@@ -2430,7 +2430,7 @@ test "AAC Level-2: 多元素帧（SCE+CPE+LFE）→ 布局回推 + 全槽位分�
     for (aac.out_buf.items) |b| try testing.expectEqual(@as(u8, 0), b);
 }
 
-test "AAC Level-2: CCE 首用分配 + 耦合目标应用不越界" {
+test "AAC level-2: allocate CCE on first use + apply coupling target without overrun" {
     const a = testing.allocator;
     var aac: Aac = .{};
     defer testDeinit(&aac, a);
@@ -2464,7 +2464,7 @@ test "AAC Level-2: CCE 首用分配 + 耦合目标应用不越界" {
     for (aac.out_buf.items) |b| try testing.expectEqual(@as(u8, 0), b);
 }
 
-test "AAC Level-2: 立体声 CPE 双声道输出 + 跨帧复用不重复分配" {
+test "AAC level-2: stereo CPE fills both channels + reuses across frames without realloc" {
     const a = testing.allocator;
     var aac: Aac = .{};
     defer testDeinit(&aac, a);
@@ -2480,7 +2480,7 @@ test "AAC Level-2: 立体声 CPE 双声道输出 + 跨帧复用不重复分配" 
     for (aac.out_buf.items) |b| try testing.expectEqual(@as(u8, 0), b);
 }
 
-test "AAC Level-2: initCommon 重入释放旧槽位；deinit 全量回收" {
+test "AAC level-2: initCommon re-entry frees old slots; deinit releases everything" {
     const a = testing.allocator;
     var aac: Aac = .{};
     defer testDeinit(&aac, a);
@@ -2500,7 +2500,7 @@ test "AAC Level-2: initCommon 重入释放旧槽位；deinit 全量回收" {
     try testing.expect(aac.che[0][0] != null);
 }
 
-test "AAC Level-2: 槽位分配 OOM → error.OutOfMemory，状态不劣化" {
+test "AAC level-2: slot alloc OOM -> error.OutOfMemory, state not degraded" {
     const a = testing.allocator;
     var aac: Aac = .{};
     defer testDeinit(&aac, a);

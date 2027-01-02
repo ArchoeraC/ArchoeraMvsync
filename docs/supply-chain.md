@@ -50,7 +50,7 @@
 - **PR 作者确认**：`author-confirm` 由 `.github/workflows/pr-author-confirm.yml` 产生，只接受 PR 作者本人的 `/confirm` 评论、不 checkout PR 代码；新提交不继承旧确认。修改
   workflow 名称或检查上下文时必须同步 ruleset，否则永久阻塞合并。写入的是 **commit status**（`context=author-confirm`）而非 check run——合并判定只统计与该 PR 关联的 check
   suite，issue_comment 触发的 REST check run 会落进无关 suite，必需检查永远停在 `Expected`。
-- **漏洞处置**：`security-audit.yml` 每周对 Rust crate（vault-rs / shell / tempo-rs / scraper-crypto）跑 `cargo audit`、对 Go 模块（songloft）跑 `govulncheck`；确属**不适用**的公告
+- **漏洞处置**：`security-audit.yml` 每周对 Rust crate（vault-rs / tempo-rs / scraper-crypto）跑 `cargo audit`、对 Go 模块（songloft）跑 `govulncheck`；确属**不适用**的公告
   才可 `ignore` 放行，且须在 workflow 注释写明理由（如 RUSTSEC-2023-0071：`rsa` 仅用于公钥加密、不持私钥）。
 - **CodeQL**：`cpp/*` 现状 **44 fixed / 0 open / 0 dismissed**。vendored 第三方库告警不进入告警面：`kernel/c/stb_vorbis.c` 的 1 条指针溢出由 `paths-ignore` 排除；`include/miniaudio.h`
   的 35 条整数乘法提升因 CodeQL 对 `#include` 进 `src/*.c` 的头文件不生效，改由 `.github/codeql/filter_sarif.py` 上传前按 SARIF 主位置路径剔除。`upload-sarif` 的 `category`

@@ -21,7 +21,7 @@ void main() {
 
   tearDown(() => setRuntime(runtime: previous));
 
-  test('设备身份首次生成并持久化，跨实例稳定（不随机换设备）', () {
+  test('device identity is generated once and persisted, stable across instances (no random device swapping)', () {
     final first = KugouApi();
     final saved = getRuntime().sessionStore.get('kugou_device');
 
@@ -39,11 +39,11 @@ void main() {
     expect(second.device.webgl, first.device.webgl);
   });
 
-  test('register_dev 使用 v3（v2 会频繁拿不到 dfid）', () {
+  test('register_dev uses v3 (v2 frequently fails to obtain a dfid)', () {
     expect(kgRegisterUrl, endsWith('/risk/v3/r_register_dev'));
   });
 
-  test('lite 验证码登录 t1：与 crypto-js/openssl 输出一致', () {
+  test('lite captcha login t1: matches the crypto-js/openssl output', () {
     expect(
       kgAesEncryptHexRawKeyIv(
         '|1700000000000',
@@ -54,7 +54,7 @@ void main() {
     );
   });
 
-  test('lite 验证码登录 t2：设备信封与 crypto-js/openssl 输出一致', () {
+  test('lite captcha login t2: the device envelope matches the crypto-js/openssl output', () {
     expect(
       kgAesEncryptHexRawKeyIv(
         '550e8400-e29b-41d4-a716-446655440000'

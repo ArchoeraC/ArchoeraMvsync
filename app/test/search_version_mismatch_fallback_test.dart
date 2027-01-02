@@ -42,13 +42,13 @@ void main() {
     appPrefsSnapshot = null;
   });
 
-  test('版本不符：open 拒绝（不抛错）→ era_search_fallback 仍返回结果', () {
+  test('version mismatch: open refuses (no throw) -> era_search_fallback still returns results', () {
     final lib = IndexerLibrary.load(soPath: soPath);
     final fixture = _Fixture.build(lib);
 
     // 对照：版本匹配时索引可打开（证明夹具本身可用）。
     final control = SearchIndex.open(fixture.searchDb, lib: lib);
-    expect(control, isNotNull, reason: '版本匹配时应能打开 EraStore');
+    expect(control, isNotNull, reason: 'EraStore opens when the versions match');
     control!.close();
 
     // 追加一首**只存在于 library.db、不在索引里**的曲目：降级 LIKE 才看得见。
@@ -58,12 +58,12 @@ void main() {
     expect(
       SearchIndex.isAvailable(fixture.searchDb),
       isTrue,
-      reason: 'CURRENT 仍在：不可用必须是版本门禁，而不是索引缺失',
+      reason: 'CURRENT still present: unavailability must be a version gate, not a missing index',
     );
     expect(
       SearchIndex.open(fixture.searchDb, lib: lib),
       isNull,
-      reason: 'metaVersion 过旧时 era_search_open 应拒绝（契约失败即 NULL）',
+      reason: 'era_search_open refuses an outdated metaVersion (contract failure returns NULL)',
     );
 
     // 降级路径本身（服务端 LIKE）：能找到索引里没有的 t3，且方案为 fallback@1。
@@ -76,13 +76,13 @@ void main() {
         'limit': 50,
       }),
     );
-    expect(code, 0, reason: 'era_search_fallback 应成功，实际: $code / $text');
+    expect(code, 0, reason: 'era_search_fallback succeeds, got: $code / $text');
     final root = jsonDecode(text) as Map<String, dynamic>;
     expect(root['scheme'], 'fallback@1');
     final ids = (root['items'] as List)
         .map((raw) => (raw as Map)['trackId'] as String)
         .toList();
-    expect(ids, containsAll(<String>['t1', 't3']), reason: 'LIKE 命中索引外曲目');
+    expect(ids, containsAll(<String>['t1', 't3']), reason: 'LIKE finds tracks outside the index');
 
     // 重建后恢复：证明拒绝原因就是 metaVersion，而不是文件损坏。
     final (rebuildCode, rebuildText) = lib.runBlocking(
@@ -91,13 +91,13 @@ void main() {
       full: true,
       onProgress: nullptr.cast<Void>(),
     );
-    expect(rebuildCode, 0, reason: '重建应成功，实际: $rebuildText');
+    expect(rebuildCode, 0, reason: 'the rebuild succeeds, got: $rebuildText');
     final healed = SearchIndex.open(fixture.searchDb, lib: lib);
-    expect(healed, isNotNull, reason: 'metaVersion 回到当前版本后应能重新打开');
+    expect(healed, isNotNull, reason: 'reopening works after metaVersion returns to the current version');
     healed!.close();
   }, skip: skip);
 
-  test('版本不符 + 无法重建：SearchService 降级 LIKE，不抛到 UI', () async {
+  test('version mismatch + rebuild impossible: SearchService degrades to LIKE without throwing to the UI', () async {
     final lib = IndexerLibrary.load(soPath: soPath);
     final fixture = _Fixture.build(lib);
     fixture.addTrack('t3', '晴天未索引');
@@ -111,9 +111,9 @@ void main() {
     appPrefsSnapshot = AppPrefs(initialData: {enableLocalSearchIndexKey: true});
 
     final hits = await SearchService.instance.search('晴天');
-    expect(hits, isNotNull, reason: '索引不可用必须降级 LIKE，而不是返回 null / 抛错');
+    expect(hits, isNotNull, reason: 'an unavailable index must degrade to LIKE instead of returning null or throwing');
     final ids = hits!.map((hit) => hit.trackId).toSet();
-    expect(ids, contains('t3'), reason: 'LIKE 命中索引外曲目 t3，证明未走索引');
+    expect(ids, contains('t3'), reason: 'LIKE finds track t3 outside the index, proving the index is bypassed');
     expect(ids, contains('t1'));
     expect(SearchService.instance.indexReady, isFalse);
   }, skip: skip);
@@ -166,7 +166,7 @@ class _Fixture {
       full: true,
       onProgress: nullptr.cast<Void>(),
     );
-    expect(code, 0, reason: 'era_index_run 应返回 0，实际: $text');
+    expect(code, 0, reason: 'era_index_run returns 0, got: $text');
     return _Fixture(dir);
   }
 
@@ -218,7 +218,7 @@ void _downgradeMetaVersion(String eraPath) {
     manifestOffset = offset;
     manifestLength = length;
   }
-  expect(bestSlot, greaterThanOrEqualTo(0), reason: 'EraStore 夹具应有有效提交');
+  expect(bestSlot, greaterThanOrEqualTo(0), reason: 'EraStore fixture should have a valid commit');
 
   final manifest = Uint8List.fromList(
     bytes.sublist(manifestOffset, manifestOffset + manifestLength),
@@ -227,7 +227,7 @@ void _downgradeMetaVersion(String eraPath) {
   // 定位 `"metaVersion":` 后的数字并把整段数字改成 0（同长度改写，保持 CRC 可重算）。
   final needle = ascii.encode('"metaVersion":');
   final at = _indexOf(manifest, needle);
-  expect(at, greaterThanOrEqualTo(0), reason: 'Manifest 应含 metaVersion');
+  expect(at, greaterThanOrEqualTo(0), reason: 'manifest should contain metaVersion');
   var digit = at + needle.length;
   var written = false;
   while (digit < manifest.length) {
@@ -237,7 +237,7 @@ void _downgradeMetaVersion(String eraPath) {
     digit++;
     written = true;
   }
-  expect(written, isTrue, reason: 'metaVersion 应为非空数字');
+  expect(written, isTrue, reason: 'metaVersion should be a non-empty number');
 
   bytes.setRange(manifestOffset, manifestOffset + manifestLength, manifest);
   _writeU32(

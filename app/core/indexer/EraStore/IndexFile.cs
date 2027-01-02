@@ -70,7 +70,7 @@ internal sealed class IndexFile : IDisposable
     {
         ArgumentNullException.ThrowIfNull(path);
         if (fileUuid.Length != EraFormat.FileUuidBytes)
-            throw new ArgumentException($"file_uuid 必须是 {EraFormat.FileUuidBytes} 字节", nameof(fileUuid));
+            throw new ArgumentException($"file_uuid must be {EraFormat.FileUuidBytes} bytes", nameof(fileUuid));
 
         var stream = new FileStream(path, FileMode.Create, FileAccess.ReadWrite, FileShare.Read);
         try
@@ -118,7 +118,7 @@ internal sealed class IndexFile : IDisposable
             ThrowIfDisposed();
             var offset = (ulong)_stream.Length;
             if (offset < EraFormat.DataStart)
-                throw new InvalidDataException("索引文件短于数据区起点");
+                throw new InvalidDataException("index file shorter than the data area start");
 
             _stream.Position = _stream.Length;
             _stream.Write(body);
@@ -143,7 +143,7 @@ internal sealed class IndexFile : IDisposable
             if (section.Length == 0) return Array.Empty<byte>();
             var end = section.Offset + section.Length;
             if (end < section.Offset || end > (ulong)_stream.Length)
-                throw new InvalidDataException($"段引用越界（off={section.Offset}, len={section.Length}）");
+                throw new InvalidDataException($"segment reference out of range (off={section.Offset}, len={section.Length})");
             var buffer = new byte[section.Length];
             ReadAt((long)section.Offset, buffer);
             return buffer;
@@ -161,15 +161,15 @@ internal sealed class IndexFile : IDisposable
         {
             ThrowIfDisposed();
             if (manifest.Gen <= _gen)
-                throw new ArgumentException($"新 gen {manifest.Gen} 必须大于当前 {_gen}", nameof(manifest));
+                throw new ArgumentException($"new gen {manifest.Gen} must be greater than current {_gen}", nameof(manifest));
             // 防「写出打不开的索引」：读取侧只接受 ≤64 条段引用，写侧必须先拒绝。
             if (manifest.Sections.Count > Manifest.MaxSections)
                 throw new InvalidOperationException(
-                    $"Manifest 段引用 {manifest.Sections.Count} 超过 {Manifest.MaxSections}");
+                    $"Manifest segment references {manifest.Sections.Count} exceed {Manifest.MaxSections}");
 
             var json = manifest.ToJsonBytes();
             if (json.Length > EraFormat.MaxManifestBytes)
-                throw new ArgumentException($"Manifest 超过 {EraFormat.MaxManifestBytes} 字节", nameof(manifest));
+                throw new ArgumentException($"Manifest exceeds {EraFormat.MaxManifestBytes} bytes", nameof(manifest));
 
             _stream.Flush(flushToDisk: true); // 1) 数据段落盘
 
@@ -212,7 +212,7 @@ internal sealed class IndexFile : IDisposable
     private void Recover()
     {
         if (_stream.Length < EraFormat.DataStart)
-            throw new InvalidDataException("索引文件短于 Header + 双槽");
+            throw new InvalidDataException("index file shorter than Header + dual slots");
 
         Span<byte> header = stackalloc byte[EraFormat.HeaderSize];
         ReadAt(0, header);
@@ -286,7 +286,7 @@ internal sealed class IndexFile : IDisposable
             throw new ArgumentOutOfRangeException(nameof(index));
         var at = EraFormat.CommitSlotOffset + index * EraFormat.CommitSlotSize;
         if (at + EraFormat.CommitSlotSize > _stream.Length)
-            throw new InvalidDataException("提交槽越界");
+            throw new InvalidDataException("commit slot out of range");
 
         Span<byte> raw = stackalloc byte[EraFormat.CommitSlotSize];
         ReadAt(at, raw);
@@ -340,21 +340,21 @@ internal sealed class IndexFile : IDisposable
     internal static void ValidateHeader(ReadOnlySpan<byte> header)
     {
         if (header.Length < EraFormat.HeaderSize)
-            throw new InvalidDataException("Header 长度不足");
+            throw new InvalidDataException("Header too short");
         if (!header[..EraFormat.Magic.Length].SequenceEqual(EraFormat.Magic))
-            throw new InvalidDataException("Header magic 不符");
+            throw new InvalidDataException("Header magic mismatch");
 
         var format = BinaryPrimitives.ReadUInt16LittleEndian(header[8..]);
         if (format != EraFormat.FormatVersion)
-            throw new InvalidDataException($"Header format {format} 不受支持");
+            throw new InvalidDataException($"Header format {format} unsupported");
         var flags = BinaryPrimitives.ReadUInt16LittleEndian(header[10..]);
         if (flags != 0)
-            throw new InvalidDataException($"Header 含未知必需 flags 0x{flags:X4}");
+            throw new InvalidDataException($"Header has unknown required flags 0x{flags:X4}");
         var headerSize = BinaryPrimitives.ReadUInt16LittleEndian(header[12..]);
         if (headerSize != EraFormat.HeaderSize)
-            throw new InvalidDataException($"Header header_size {headerSize} 不符");
+            throw new InvalidDataException($"Header header_size {headerSize} mismatch");
         if (BinaryPrimitives.ReadUInt32LittleEndian(header[60..]) != Crc32C.Compute(header[..60]))
-            throw new InvalidDataException("Header CRC 不符");
+            throw new InvalidDataException("Header CRC mismatch");
     }
 
     private void ThrowIfDisposed() => ObjectDisposedException.ThrowIf(_disposed, this);
@@ -394,7 +394,7 @@ internal static class CurrentPointer
     {
         ArgumentNullException.ThrowIfNull(directory);
         if (!IsValidName(fileName))
-            throw new ArgumentException("CURRENT 内容必须是 search-<N>.eraindex", nameof(fileName));
+            throw new ArgumentException("CURRENT content must be search-<N>.eraindex", nameof(fileName));
 
         Directory.CreateDirectory(directory);
         var final = Path.Combine(directory, FileName);
@@ -464,14 +464,14 @@ internal static class CurrentPointer
                 catch (Exception e) when (e is IOException or UnauthorizedAccessException)
                 {
                     // 旧世代被查询句柄占用（Windows）时只推迟回收，不影响 CURRENT。
-                    Log.LogWarn("indexer", $"旧世代暂未删除（下次重试）: {Path.GetFileName(file)}（{e.Message}）");
+                    Log.LogWarn("indexer", $"old generation not deleted yet (retried later): {Path.GetFileName(file)} ({e.Message})");
                 }
             }
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
             // 清理是尽力而为：失败只留下垃圾文件，不影响当前世代可读。
-            Log.LogWarn("indexer", $"旧世代清理失败（下次重试）: {e.Message}");
+            Log.LogWarn("indexer", $"old generation cleanup failed (retried later): {e.Message}");
         }
     }
 }

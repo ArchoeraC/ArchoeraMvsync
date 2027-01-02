@@ -118,13 +118,13 @@ final List<LyricGroup> _groups = <LyricGroup>[
 ];
 
 void main() {
-  test('全屏封面布局：歌词开关不可用（歌词常驻，无关闭入口）', () {
+  test('full screen artwork layout: the lyrics switch is unavailable (lyrics are permanent, no close entry)', () {
     expect(const PosterPlayerLayout().lyricsToggleable, isFalse);
     expect(const SplitPlayerLayout().lyricsToggleable, isTrue);
     expect(const VutronPlayerLayout().lyricsToggleable, isTrue);
   });
 
-  testWidgets('关闭歌词偏好也照常渲染右栏（该布局无歌词开关）', (tester) async {
+  testWidgets('the right column still renders with the lyrics preference off (this layout has no lyrics switch)', (tester) async {
     // hasLyrics=false 时右栏给占位提示（不依赖歌词引擎，可直接泵）；
     // hasLyrics=true 的常驻路径由 PlayerLyricsSlot 的 enabled 保证。
     await _pump(tester, hasLyrics: false, showLyrics: false);
@@ -132,7 +132,7 @@ void main() {
     expect(find.text('测试曲目'), findsOneWidget);
   });
 
-  testWidgets('曲目信息从整页 50% 处开始（渐隐尾部延伸到其下方）', (tester) async {
+  testWidgets('track info starts at 50% of the page (the fading tail extends below it)', (tester) async {
     await _pump(tester, hasLyrics: false);
     // coverInset = 1200 * 0.5 - 32 = 568；信息块左内边距 4。
     final left = tester.getTopLeft(find.text('测试曲目')).dx;
@@ -143,7 +143,7 @@ void main() {
     expect(center.dy, lessThan(180));
   });
 
-  testWidgets('竖向页面：顶部全幅封面 + 下方信息/占位', (tester) async {
+  testWidgets('vertical page: full-bleed artwork on top with info / placeholder below', (tester) async {
     await tester.binding.setSurfaceSize(const Size(640, 960));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await _pump(tester, hasLyrics: false, size: const Size(640, 960));
@@ -159,7 +159,7 @@ void main() {
     );
   });
 
-  testWidgets('歌词槽滑出期间不会叠加第二处「暂无歌词」', (tester) async {
+  testWidgets('no second no-lyrics placeholder stacks up while the lyrics slot slides out', (tester) async {
     // 从「有歌词」切到「无歌词」时歌词槽会在 ~480ms 内下滑卸载；滑出期间
     // 歌词块仍在树上，若它自己再画一份空态，就会和布局层居中占位同时出现
     // 两条「暂无歌词」（其中一条随槽滑动）。

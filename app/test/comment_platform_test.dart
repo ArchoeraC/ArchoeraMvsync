@@ -15,13 +15,13 @@ import 'package:archoera_mvsync/widgets/dialogs/comment_platform.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  test('已注册平台：source 与适配器一一对应', () {
+  test('registered platforms: source maps one-to-one with its adapter', () {
     for (final s in ['netease', 'kugou', 'qqmusic']) {
-      expect(commentPlatformFor(s).source, s, reason: '$s 未注册或错位');
+      expect(commentPlatformFor(s).source, s, reason: '$s not registered or misplaced');
     }
   });
 
-  test('能力矩阵：热门 Tab / 发表 / 回复 / 删除', () {
+  test('capability matrix: hot tab / post / reply / delete', () {
     final nt = commentPlatformFor('netease');
     expect(nt.supportsHot, isTrue);
     expect(nt.supportsSend, isTrue);
@@ -39,7 +39,7 @@ void main() {
     expect(qq.supportsSend, isFalse);
   });
 
-  test('未注册源回退 NT（历史行为：异源走 NT 云搜索匹配）', () {
+  test('unregistered sources fall back to NT (legacy: other sources match via NT cloud search)', () {
     expect(commentPlatformFor('streaming').source, 'netease');
     expect(commentPlatformFor('subsonic').source, 'netease');
   });

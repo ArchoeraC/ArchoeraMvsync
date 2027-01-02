@@ -15,7 +15,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:archoera_mvsync/stores/player_route_animation.dart';
 
 void main() {
-  test('旧实例清理不会抹掉新实例写入的路由动画', () {
+  test('cleaning up the old instance does not erase the route animation written by the new one', () {
     final container = ProviderContainer();
     addTearDown(container.dispose);
     final notifier = container.read(playerRouteAnimationProvider.notifier);
@@ -33,7 +33,7 @@ void main() {
     expect(
       container.read(playerRouteAnimationProvider),
       same(newRoute),
-      reason: '旧实例清空后壳层会拿到 AlwaysStoppedAnimation(0)，卡在折叠态',
+      reason: 'after the old instance clears, the shell gets AlwaysStoppedAnimation(0) and sticks in the collapsed state',
     );
 
     // 新实例自己 dispose：正常清空。
@@ -41,7 +41,7 @@ void main() {
     expect(container.read(playerRouteAnimationProvider), isNull);
   });
 
-  test('重复写入同一动画不触发通知；无动画时 clear 是空操作', () {
+  test('writing the same animation twice does not notify and clear is a no-op without an animation', () {
     final container = ProviderContainer();
     addTearDown(container.dispose);
     final notifier = container.read(playerRouteAnimationProvider.notifier);
@@ -54,7 +54,7 @@ void main() {
     expect(container.read(playerRouteAnimationProvider), same(route));
   });
 
-  test('clearDeferred 推迟到帧末写入，且仍只清自己写入的动画', () async {
+  test('clearDeferred defers the write to the end of the frame and still only clears its own animation', () async {
     final container = ProviderContainer();
     addTearDown(container.dispose);
     final notifier = container.read(playerRouteAnimationProvider.notifier);

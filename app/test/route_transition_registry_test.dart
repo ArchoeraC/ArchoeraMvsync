@@ -14,12 +14,12 @@ import 'package:archoera_mvsync/app/route_transitions/route_transition_registry.
 import 'package:archoera_mvsync/stores/prefs_appearance.dart' as prefs;
 
 void main() {
-  test('注册表 id 与偏好白名单一致', () {
+  test('registry ids match the prefs whitelist', () {
     final ids = routeTransitions.map((transition) => transition.id).toSet();
     expect(ids, equals(prefs.routeTransitionIds));
   });
 
-  test('未知转场回退 fade', () {
+  test('an unknown transition falls back to fade', () {
     expect(routeTransitionFor('fade').id, 'fade');
     expect(routeTransitionFor('none').id, 'none');
     expect(routeTransitionFor('slide').id, 'slide');
@@ -28,12 +28,12 @@ void main() {
     expect(routeTransitionFor('').id, 'fade');
   });
 
-  test('每个转场 id 唯一', () {
+  test('every transition id is unique', () {
     final ids = routeTransitions.map((transition) => transition.id).toList();
     expect(ids.toSet().length, ids.length);
   });
 
-  test('none 无动效，其余均有动效', () {
+  test('none has no animation, the rest all animate', () {
     expect(routeTransitionFor('none').isNoop, isTrue);
     for (final id in ['fade', 'slide', 'zoom']) {
       expect(routeTransitionFor(id).isNoop, isFalse);

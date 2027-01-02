@@ -119,7 +119,7 @@ class _BilibiliLoginDialogState extends ConsumerState<_BilibiliLoginDialog> {
           setState(() => _hint = context.l10n.loginBilibiliScanHint);
       }
     } catch (e) {
-      Log.e('bilibili', '检查登录异常: $e');
+      Log.e('bilibili', 'check login error: $e');
       if (mounted) setState(() => _hint = '${context.l10n.loginFailed}: $e');
     } finally {
       _checking = false;

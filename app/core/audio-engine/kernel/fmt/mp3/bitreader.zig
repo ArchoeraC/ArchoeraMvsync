@@ -48,7 +48,7 @@ pub const BitReader = struct {
 const testing = std.testing;
 const std = @import("std");
 
-test "get_bits 基本读取" {
+test "get_bits basic read" {
     const data = [_]u8{ 0xAB, 0xCD, 0xEF };
     var br = BitReader.init(&data);
     try testing.expectEqual(@as(u32, 0xA), br.getBits(4));
@@ -58,14 +58,14 @@ test "get_bits 基本读取" {
     try testing.expectEqual(@as(usize, 24), br.pos);
 }
 
-test "get_bits 跨字节 & 24 位" {
+test "get_bits cross-byte and 24-bit" {
     const data = [_]u8{ 0x12, 0x34, 0x56, 0x78, 0x9A };
     var br = BitReader.init(&data);
     try testing.expectEqual(@as(u32, 0x123456), br.getBits(24));
     try testing.expectEqual(@as(u32, 0x789A), br.getBits(16));
 }
 
-test "get_bits 越界返回 0" {
+test "get_bits out of range returns 0" {
     const data = [_]u8{ 0xFF, 0xFF };
     var br = BitReader.init(&data);
     try testing.expectEqual(@as(u32, 0xFFFF), br.getBits(16));
@@ -73,7 +73,7 @@ test "get_bits 越界返回 0" {
     try testing.expectEqual(@as(usize, 17), br.pos);
 }
 
-test "get_bits 非对齐起点" {
+test "get_bits unaligned start" {
     const data = [_]u8{ 0xAA, 0xCC, 0xF0 };
     var br = BitReader.init(&data);
     _ = br.getBits(3); // pos=3
@@ -95,7 +95,7 @@ fn refGetBits(buf: []const u8, pos: *usize, n: u32) u32 {
     return v;
 }
 
-test "get_bits 快/慢路径与逐位参照一致（随机缓冲长度 × 起始位 × 位宽）" {
+test "get_bits fast and slow paths match the bitwise reference (random buffer length x start bit x width)" {
     var prng = std.Random.DefaultPrng.init(0x5eed_0451);
     const rnd = prng.random();
     var data: [16]u8 = undefined;

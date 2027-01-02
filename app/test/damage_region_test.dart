@@ -12,7 +12,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:archoera_mvsync/services/render/damage_region.dart';
 
 void main() {
-  test('add 保留不相交矩形与插入顺序', () {
+  test('add keeps disjoint rects and the insertion order', () {
     final region = DamageRegion();
     region.add(const Rect.fromLTWH(0, 0, 10, 10));
     region.add(const Rect.fromLTWH(20, 0, 10, 10));
@@ -24,7 +24,7 @@ void main() {
     expect(region.isNotEmpty, isTrue);
   });
 
-  test('add 忽略空矩形', () {
+  test('add ignores empty rects', () {
     final region = DamageRegion();
     region.add(const Rect.fromLTWH(0, 0, 0, 5));
     region.add(const Rect.fromLTWH(3, 3, 4, 0));
@@ -32,21 +32,21 @@ void main() {
     expect(region.rects, isEmpty);
   });
 
-  test('add 对已包含的新矩形不动作', () {
+  test('add is a no-op for new rects already contained', () {
     final region = DamageRegion();
     region.add(const Rect.fromLTWH(0, 0, 10, 10));
     region.add(const Rect.fromLTWH(2, 2, 3, 3));
     expect(region.rects, [const Rect.fromLTWH(0, 0, 10, 10)]);
   });
 
-  test('add 丢弃被新矩形完全包含的旧矩形', () {
+  test('add drops old rects fully contained by the new one', () {
     final region = DamageRegion();
     region.add(const Rect.fromLTWH(2, 2, 3, 3));
     region.add(const Rect.fromLTWH(0, 0, 20, 20));
     expect(region.rects, [const Rect.fromLTWH(0, 0, 20, 20)]);
   });
 
-  test('add 达到上限时按最小增长合并', () {
+  test('add merges by the smallest growth when the cap is reached', () {
     final region = DamageRegion(maxRects: 3);
     region.add(const Rect.fromLTWH(0, 0, 1, 1));
     region.add(const Rect.fromLTWH(10, 0, 1, 1));
@@ -60,14 +60,14 @@ void main() {
     ]);
   });
 
-  test('intersects 命中与未命中', () {
+  test('intersects hit and miss', () {
     final region = DamageRegion();
     region.add(const Rect.fromLTWH(0, 0, 10, 10));
     expect(region.intersects(const Rect.fromLTWH(5, 5, 10, 10)), isTrue);
     expect(region.intersects(const Rect.fromLTWH(20, 20, 5, 5)), isFalse);
   });
 
-  test('union 并入另一实例的全部矩形', () {
+  test('union merges every rect of another instance', () {
     final a = DamageRegion()..add(const Rect.fromLTWH(0, 0, 10, 10));
     final b = DamageRegion()
       ..add(const Rect.fromLTWH(20, 20, 5, 5))
@@ -80,7 +80,7 @@ void main() {
     ]);
   });
 
-  test('intersect 裁剪并丢弃空结果', () {
+  test('intersect clips and drops empty results', () {
     final region = DamageRegion();
     region.add(const Rect.fromLTWH(0, 0, 10, 10));
     region.add(const Rect.fromLTWH(20, 20, 5, 5));
@@ -88,7 +88,7 @@ void main() {
     expect(region.rects, [const Rect.fromLTWH(0, 0, 5, 5)]);
   });
 
-  test('boundingRect 空时为 null，否则为最小包围盒', () {
+  test('boundingRect is null when empty and the minimal bounding box otherwise', () {
     final region = DamageRegion();
     expect(region.boundingRect, isNull);
     region.add(const Rect.fromLTWH(0, 0, 10, 10));
@@ -96,14 +96,14 @@ void main() {
     expect(region.boundingRect, const Rect.fromLTWH(0, 0, 25, 35));
   });
 
-  test('clear 清空全部状态', () {
+  test('clear wipes all state', () {
     final region = DamageRegion()..add(const Rect.fromLTWH(0, 0, 10, 10));
     region.clear();
     expect(region.isEmpty, isTrue);
     expect(region.boundingRect, isNull);
   });
 
-  test('rects 为不可修改视图', () {
+  test('rects is an unmodifiable view', () {
     final region = DamageRegion()..add(const Rect.fromLTWH(0, 0, 10, 10));
     expect(
       () => region.rects.add(const Rect.fromLTWH(0, 0, 1, 1)),
@@ -111,7 +111,7 @@ void main() {
     );
   });
 
-  test('maxRects 必须 >= 1', () {
+  test('maxRects must be >= 1', () {
     expect(() => DamageRegion(maxRects: 0), throwsA(isA<AssertionError>()));
   });
 }

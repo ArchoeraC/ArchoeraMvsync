@@ -82,7 +82,7 @@ class _VaultDegradedGateState extends State<VaultDegradedGate> {
     if (_shown || !mounted) return;
     _shown = true;
     if (!VaultDegradedGate.isSilentlyDegraded()) return;
-    Log.w('vault', '凭据保险库不可用，登录态仅本次会话（已向用户显示降级警告）');
+    Log.w('vault', 'vault unavailable, login state lasts only this session (degraded warning already shown to user)');
     if (!mounted) return;
     final l10n = context.l10n;
     final scheme = Theme.of(context).colorScheme;

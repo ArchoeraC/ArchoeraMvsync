@@ -649,7 +649,7 @@ fn writeGold(tmp: *testing.TmpDir, io: std.Io, name: []const u8) ![]u8 {
     return std.fs.path.join(testing.allocator, &.{ ".zig-cache", "tmp", tmp.sub_path[0..], name });
 }
 
-test "session: 分块长流解码 == 一次性解码（帧数/顺序一致，逐块 await）" {
+test "session: chunked long-stream decode == one-shot decode (same frame count and order, awaiting each chunk)" {
     var tmp = testing.tmpDir(.{});
     defer tmp.cleanup();
     const io = std.Io.Threaded.global_single_threaded.io();
@@ -717,7 +717,7 @@ test "session: 分块长流解码 == 一次性解码（帧数/顺序一致，逐
     try testing.expectEqual(SessState.closed, sess.state);
 }
 
-test "session: AS2 pinned 启动——专属 worker 串行分块解码 == 一次性；close 归还" {
+test "session: AS2 pinned start, a dedicated worker decodes chunked in series == one-shot; close returns the slot" {
     var tmp = testing.tmpDir(.{});
     defer tmp.cleanup();
     const io = std.Io.Threaded.global_single_threaded.io();
@@ -764,7 +764,7 @@ test "session: AS2 pinned 启动——专属 worker 串行分块解码 == 一次
     try testing.expect(!sess.isPinned());
 }
 
-test "session: 不可解码文件 start → failed（error 收尾，不 panic）" {
+test "session: start on an undecodable file -> failed (ends with an error, no panic)" {
     var tmp = testing.tmpDir(.{});
     defer tmp.cleanup();
     const io = std.Io.Threaded.global_single_threaded.io();
@@ -790,7 +790,7 @@ test "session: 不可解码文件 start → failed（error 收尾，不 panic）
     try testing.expectEqual(task.Outcome.failed, sess.step.outcome);
 }
 
-test "AS5 session: cancel 后 read 步首观察到 → failed(error.Aborted；不抢占运行中块)" {
+test "AS5 session: the cancel flag is observed at the first read step -> failed(error.Aborted; a running chunk is not preempted)" {
     var tmp = testing.tmpDir(.{});
     defer tmp.cleanup();
     const io = std.Io.Threaded.global_single_threaded.io();
@@ -822,7 +822,7 @@ test "AS5 session: cancel 后 read 步首观察到 → failed(error.Aborted；�
     try testing.expectEqual(error.Aborted, sess.step.err.?);
 }
 
-test "AS4 session: format_hint 路由——正确提示免 probe；错误提示回退 probe；均 start 成功" {
+test "AS4 session: format_hint routing, a correct hint skips probe, a wrong hint falls back to probe, both start fine" {
     var tmp = testing.tmpDir(.{});
     defer tmp.cleanup();
     const io = std.Io.Threaded.global_single_threaded.io();
@@ -874,7 +874,7 @@ test "AS4 session: format_hint 路由——正确提示免 probe；错误提示�
     }
 }
 
-test "方案A: open+prime 与普通 open+read 逐样本等价；跨块部分消费保持游标" {
+test "plan A: open+prime is sample equivalent to plain open+read; partial consumption across chunks keeps the cursor" {
     var tmp = testing.tmpDir(.{});
     defer tmp.cleanup();
     const ioinst = std.Io.Threaded.global_single_threaded.io();
@@ -957,7 +957,7 @@ test "方案A: open+prime 与普通 open+read 逐样本等价；跨块部分消�
     task.wait(s2.step);
 }
 
-test "方案A: prime 后立即 seek/close 作废旧代际；短文件 EOF 终态由消费侧传播" {
+test "plan A: seek or close right after prime invalidates the old generation; the EOF terminal state propagates from the consumer side" {
     var tmp = testing.tmpDir(.{});
     defer tmp.cleanup();
     const ioinst = std.Io.Threaded.global_single_threaded.io();
@@ -1031,7 +1031,7 @@ test "方案A: prime 后立即 seek/close 作废旧代际；短文件 EOF 终态
     task.wait(s3.step);
 }
 
-test "session: M2 StreamKey 在 seek/close 递增；旧步骤完成单元不覆盖新步骤事件" {
+test "session: M2 StreamKey increments on seek and close; a late completion unit does not overwrite the new step event" {
     var tmp = testing.tmpDir(.{});
     defer tmp.cleanup();
     const ioinst = std.Io.Threaded.global_single_threaded.io();

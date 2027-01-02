@@ -388,7 +388,7 @@ fn refPeekBits(data: []const u8, bitpos: usize, n: u32) u32 {
     return v;
 }
 
-test "hufCheck 64 位批量补位与逐位参照一致（4/8 字节窗口 + 超长 sh 逐字节兜底）" {
+test "hufCheck 64-bit batch refill matches the bitwise reference (4/8-byte window + byte fallback for long sh)" {
     var prng = std.Random.DefaultPrng.init(0x5eed_0903);
     const rnd = prng.random();
     var mem: [160]u8 = undefined;

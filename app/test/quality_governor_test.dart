@@ -13,8 +13,8 @@ void main() {
   const fast = Duration(milliseconds: 8);
   const slow = Duration(milliseconds: 33);
 
-  group('QualityGovernor.decide（纯函数）', () {
-    test('样本不足时不决策', () {
+  group('QualityGovernor.decide (pure function)', () {
+    test('no decision with too few samples', () {
       expect(
         QualityGovernor.decide(
           RenderQualityTier.full,
@@ -26,7 +26,7 @@ void main() {
       );
     });
 
-    test('超过 downgradeThreshold 降一档', () {
+    test('above downgradeThreshold drops one tier', () {
       expect(
         QualityGovernor.decide(
           RenderQualityTier.full,
@@ -43,7 +43,7 @@ void main() {
       );
     });
 
-    test('低于 upgradeThreshold 升一档', () {
+    test('below upgradeThreshold raises one tier', () {
       expect(
         QualityGovernor.decide(
           RenderQualityTier.performance,
@@ -60,7 +60,7 @@ void main() {
       );
     });
 
-    test('阈值带内保持（滞回，不抖动）', () {
+    test('holds within the threshold band (hysteresis, no flapping)', () {
       for (final tier in RenderQualityTier.values) {
         expect(
           QualityGovernor.decide(tier, const Duration(milliseconds: 15)),
@@ -69,7 +69,7 @@ void main() {
       }
     });
 
-    test('档位上下限饱和', () {
+    test('tiers saturate at the bounds', () {
       expect(
         QualityGovernor.decide(
           RenderQualityTier.performance,
@@ -87,8 +87,8 @@ void main() {
     });
   });
 
-  group('QualityGovernor 窗口与档位', () {
-    test('快帧保持 full', () {
+  group('QualityGovernor window and tier', () {
+    test('fast frames keep full', () {
       final governor = QualityGovernor();
       for (var i = 0; i < 200; i++) {
         governor.recordTotal(fast);
@@ -96,7 +96,7 @@ void main() {
       expect(governor.tier, RenderQualityTier.full);
     });
 
-    test('持续慢帧依次降级 balanced 再到 performance', () {
+    test('sustained slow frames degrade to balanced then performance', () {
       final governor = QualityGovernor();
       for (var i = 0; i < 30; i++) {
         governor.recordTotal(slow);
@@ -106,7 +106,7 @@ void main() {
       expect(governor.tier, RenderQualityTier.performance);
     });
 
-    test('升至 full 需持续快帧（无即时抖动）', () {
+    test('reaching full needs sustained fast frames (no instant flapping)', () {
       final governor = QualityGovernor(windowSize: 20, minSamples: 5);
       for (var i = 0; i < 40; i++) {
         governor.recordTotal(slow);
@@ -117,7 +117,7 @@ void main() {
       expect(
         governor.tier,
         RenderQualityTier.performance,
-        reason: '单帧快帧不应立即升级',
+        reason: 'a single fast frame does not upgrade immediately',
       );
 
       for (var i = 0; i < 30; i++) {
@@ -126,7 +126,7 @@ void main() {
       expect(governor.tier, RenderQualityTier.full);
     });
 
-    test('升档先经 balanced 再回 full', () {
+    test('upgrades pass through balanced before full', () {
       final governor = QualityGovernor(windowSize: 20, minSamples: 5);
       for (var i = 0; i < 40; i++) {
         governor.recordTotal(slow);
@@ -138,7 +138,7 @@ void main() {
       expect(governor.tier, RenderQualityTier.full);
     });
 
-    test('窗口有界，只保留最近 windowSize 帧', () {
+    test('the window is bounded and keeps only the latest windowSize frames', () {
       final governor = QualityGovernor(windowSize: 10);
       for (var i = 0; i < 100; i++) {
         governor.recordTotal(fast);
@@ -146,7 +146,7 @@ void main() {
       expect(governor.sampleCount, 10);
     });
 
-    test('旧样本被逐出，度量反映最近窗口', () {
+    test('old samples are evicted and the metric reflects the recent window', () {
       final governor = QualityGovernor(windowSize: 10, minSamples: 5);
       for (var i = 0; i < 50; i++) {
         governor.recordTotal(slow);
@@ -161,7 +161,7 @@ void main() {
       expect(governor.currentMetric, fast);
     });
 
-    test('可配置 EWMA 度量', () {
+    test('configurable EWMA metric', () {
       final governor = QualityGovernor(
         metric: FrameTimeMetric.ewma,
         windowSize: 30,
@@ -177,7 +177,7 @@ void main() {
       expect(governor.tier, RenderQualityTier.performance);
     });
 
-    test('reset 清空窗口与档位', () {
+    test('reset clears the window and tier', () {
       final governor = QualityGovernor();
       for (var i = 0; i < 40; i++) {
         governor.recordTotal(slow);
@@ -190,7 +190,7 @@ void main() {
       expect(governor.tier, RenderQualityTier.full);
     });
 
-    test('dispose 清空窗口与档位', () {
+    test('dispose clears the window and tier', () {
       final governor = QualityGovernor();
       for (var i = 0; i < 40; i++) {
         governor.recordTotal(slow);

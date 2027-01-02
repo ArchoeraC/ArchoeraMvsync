@@ -387,7 +387,7 @@ pub const Rc = struct {
 
 const testing = std.testing;
 
-test "opus rc: 原始位反向读取" {
+test "opus rc: raw bit reverse read" {
     var rc = Rc{ .gb = undefined, .range = 128, .total_bits = 9 };
     // 数据 0x12 0x34 0x56：反向读 = 先 0x56
     const data = [_]u8{ 0x12, 0x34, 0x56 };
@@ -398,7 +398,7 @@ test "opus rc: 原始位反向读取" {
     try testing.expectEqual(@as(u32, 0), rc.getRaw(8)); // 耗尽
 }
 
-test "opus rc: ff_sqrt 整数平方根" {
+test "opus rc: ff_sqrt integer square root" {
     try testing.expectEqual(@as(u32, 0), ffSqrt(0));
     try testing.expectEqual(@as(u32, 1), ffSqrt(1));
     try testing.expectEqual(@as(u32, 2), ffSqrt(4));
@@ -415,7 +415,7 @@ test "opus rc: opus_ilog" {
     try testing.expectEqual(@as(u32, 3), opusIlog(4));
 }
 
-test "opus rc: tell / tell_frac 单调性" {
+test "opus rc: tell and tell_frac monotonicity" {
     const data: [16]u8 = @splat(0);
     var rc = Rc.decInit(&data); // 归一化后 range > BOT，tell_frac 安全
     const t0 = rc.tell();
@@ -427,7 +427,7 @@ test "opus rc: tell / tell_frac 单调性" {
     try testing.expect(rc.tellFrac() > tf0);
 }
 
-test "opus rc: tellFrac 查表与逐次迭代一致（全 16 位尾数 + 随机 range）" {
+test "opus rc: tellFrac table matches iterative computation (all 16-bit mantissas + random range)" {
     // 参考实现（原 3 次平方迭代），与查表版逐值比对
     const Ref = struct {
         fn frac(range_in: u32, total_bits: u32) u32 {
@@ -463,7 +463,7 @@ test "opus rc: tellFrac 查表与逐次迭代一致（全 16 位尾数 + 随机 
     }
 }
 
-test "opus rc: dec_log 二分读取一致性" {
+test "opus rc: dec_log matches the bisection reference" {
     // 手工构造 8 字节零流（编码端补码 → 全 0xFF 位流）
     const data: [8]u8 = @splat(0x00);
     var rc = Rc.decInit(&data);

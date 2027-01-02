@@ -130,7 +130,7 @@ pub fn ofExt(ext: []const u8) Verdict {
 
 const testing = std.testing;
 
-test "takeover: bitmap 与 ofFormat 逐样本一致" {
+test "takeover: bitmap matches ofFormat sample by sample" {
     inline for (@typeInfo(probe.Format).@"enum".field_names) |name| {
         const fmt = @field(probe.Format, name);
         const bit = (bitmap >> @intCast(@intFromEnum(fmt))) & 1;
@@ -138,7 +138,7 @@ test "takeover: bitmap 与 ofFormat 逐样本一致" {
     }
 }
 
-test "takeover: ofExt 命中/未命中/大小写" {
+test "takeover: ofExt hit, miss and case handling" {
     try testing.expectEqual(Verdict.yes, ofExt(".flac"));
     try testing.expectEqual(Verdict.yes, ofExt("flac"));
     try testing.expectEqual(Verdict.yes, ofExt(".FLAC"));

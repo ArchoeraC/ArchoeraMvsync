@@ -337,14 +337,14 @@ mixin _DownloadControllerCore on Notifier<DownloadState> {
         allowQqMusic: true,
         // 下载流媒体一律取原文件（服务端转码会改变容器/扩展名，与标签/文件名不符）。
         streamingQuality: 'original',
-        log: (m) => Log.d('download', '下载回退解析: $m'),
+        log: (m) => Log.d('download', 'download fallback resolve: $m'),
       );
     } catch (e) {
-      Log.e('download', '下载回退解析异常: ${track.title}: $e');
+      Log.e('download', 'download fallback resolve error: ${track.title}: $e');
       return;
     }
     if (url == null || url.isEmpty) {
-      Log.e('download', '下载回退无可用播放源: ${track.title}');
+      Log.e('download', 'download fallback has no usable playback source: ${track.title}');
       return;
     }
     if (_removedIds.contains(taskId)) return;
@@ -364,9 +364,9 @@ mixin _DownloadControllerCore on Notifier<DownloadState> {
     );
     final code = engine.retryWithUrl(taskId, resolved);
     if (code == 0) {
-      Log.i('download', '下载回退已提交: ${track.title}');
+      Log.i('download', 'download fallback submitted: ${track.title}');
     } else {
-      Log.e('download', '下载回退提交失败(code=$code): ${track.title}');
+      Log.e('download', 'download fallback submit failed (code=$code): ${track.title}');
     }
   }
 

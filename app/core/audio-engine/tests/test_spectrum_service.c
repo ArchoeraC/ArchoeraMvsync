@@ -168,55 +168,55 @@ int main(void)
     cfg.bins = TEST_BINS;
     cfg.min_hz = 40.0f;
     cfg.max_hz = 16000.0f;
-    check(era_spectrum_service_create(&cfg) == NULL, "缺回调应拒绝创建");
+    check(era_spectrum_service_create(&cfg) == NULL, "missing callback should reject create");
     cfg.read = test_read;
     cfg.position = test_position;
     cfg.emit = test_emit;
     cfg.ctx = &sink;
     cfg.max_hz = 30000.0f; /* > Nyquist */
-    check(era_spectrum_service_create(&cfg) == NULL, "max_hz 超 Nyquist 应拒绝");
+    check(era_spectrum_service_create(&cfg) == NULL, "max_hz above Nyquist should be rejected");
 
     cfg.max_hz = 16000.0f;
     cfg.frames = TEST_FRAMES;
     svc = era_spectrum_service_create(&cfg);
-    check(svc != NULL, "合法配置应创建服务");
+    check(svc != NULL, "valid config creates service");
     if (!svc) {
         pthread_mutex_destroy(&sink.lock);
         pthread_cond_destroy(&sink.cv);
         return 1;
     }
-    check(!era_spectrum_service_is_running(svc), "create 后不应运行");
+    check(!era_spectrum_service_is_running(svc), "not running after create");
 
-    check(era_spectrum_service_start(svc) == 0, "start 应成功");
-    check(era_spectrum_service_is_running(svc), "start 后应运行");
+    check(era_spectrum_service_start(svc) == 0, "start ok");
+    check(era_spectrum_service_is_running(svc), "running after start");
 
-    check(wait_frames(&sink, 3, 3000), "3 秒内应收到至少 3 帧频谱");
+    check(wait_frames(&sink, 3, 3000), "at least 3 spectrum frames within 3 s");
     pthread_mutex_lock(&sink.lock);
-    check(sink.bad_value == 0, "频带/节拍值域应为 [0,1] 且有限");
-    check(sink.interval_ms == 50, "默认推送间隔应为 50ms");
-    check(sink.seq_last >= 2, "seq 应单调递增");
+    check(sink.bad_value == 0, "band/beat values finite and within [0,1]");
+    check(sink.interval_ms == 50, "default push interval 50 ms");
+    check(sink.seq_last >= 2, "seq monotonically increasing");
     /* 440Hz 在 40–16000Hz 对数轴上的期望带（128 带）。 */
     expected_band = (int)lround(
         (double)TEST_BINS * log(TEST_FREQ / 40.0) / log(16000.0 / 40.0));
     check(abs(sink.peak_l - expected_band) <= 3,
-          "左声道峰值带应接近 440Hz 对应带");
+          "left peak band near the 440 Hz band");
     check(abs(sink.peak_r - expected_band) <= 3,
-          "右声道峰值带应接近 440Hz 对应带");
+          "right peak band near the 440 Hz band");
     check(sink.max_l > 0.3f && sink.max_r > 0.3f,
-          "0dBFS 正弦峰值应明显高于底噪");
+          "0 dBFS sine peak well above noise floor");
     pthread_mutex_unlock(&sink.lock);
 
     /* stop 应快速返回（10ms 分片 + join）。 */
     t0 = now_ms();
     era_spectrum_service_stop(svc);
     elapsed = now_ms() - t0;
-    check(!era_spectrum_service_is_running(svc), "stop 后不应运行");
-    check(elapsed < 500, "stop 应在 500ms 内返回");
+    check(!era_spectrum_service_is_running(svc), "not running after stop");
+    check(elapsed < 500, "stop returns within 500 ms");
 
     /* reset / 重启幂等。 */
     era_spectrum_service_reset(svc);
-    check(era_spectrum_service_start(svc) == 0, "重复 start 应成功");
-    check(wait_frames(&sink, 4, 3000), "重启后应继续推送");
+    check(era_spectrum_service_start(svc) == 0, "repeated start ok");
+    check(wait_frames(&sink, 4, 3000), "pushes continue after restart");
     era_spectrum_service_stop(svc);
     era_spectrum_service_stop(svc); /* 幂等 */
 
@@ -228,12 +228,12 @@ int main(void)
     cfg.ctx = &sink2;
     g_last_read_end = -1;
     svc = era_spectrum_service_create(&cfg);
-    check(svc != NULL, "居中窗口服务应创建");
+    check(svc != NULL, "centered window service created");
     if (svc) {
-        check(era_spectrum_service_start(svc) == 0, "居中窗口服务应启动");
-        check(wait_frames(&sink2, 1, 3000), "居中窗口应推送至少 1 帧");
+        check(era_spectrum_service_start(svc) == 0, "centered window service started");
+        check(wait_frames(&sink2, 1, 3000), "centered window pushes at least 1 frame");
         check(g_last_read_end == 1000 + 128,
-              "居中窗口应读取未来 128ms（1000 → 1128）");
+              "centered window reads 128 ms ahead (1000 -> 1128)");
         era_spectrum_service_stop(svc);
         era_spectrum_service_destroy(svc);
     }

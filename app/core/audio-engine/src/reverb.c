@@ -331,12 +331,12 @@ static ReverbIr *ir_build_from_pcm(int sample_rate, int channels,
 #if !defined(HAS_ARCHOERA_KERNEL)
     (void)sample_rate; (void)channels; (void)frames; (void)pcm;
     (void)prefix; (void)content_hash; (void)quality;
-    set_err(errbuf, errcap, "未链接 EraAudio 内核，混响不可用");
+    set_err(errbuf, errcap, "EraAudio kernel not linked, reverb unavailable");
     return NULL;
 #else
     quality = clamp_quality(quality);
     if (frames <= 0 || channels <= 0) {
-        set_err(errbuf, errcap, "IR 为空或声道非法");
+        set_err(errbuf, errcap, "IR empty or invalid channels");
         return NULL;
     }
     uint64_t h = content_hash;
@@ -360,14 +360,14 @@ static ReverbIr *ir_build_from_pcm(int sample_rate, int channels,
     ZkReverbIr *zk = zk_dsp_reverb_ir_create_ex(sample_rate, channels, quality,
                                                 frames, pcm);
     if (!zk) {
-        set_err(errbuf, errcap, "IR 预编译失败（参数非法或内存不足）");
+        set_err(errbuf, errcap, "IR precompile failed (invalid params or out of memory)");
         return NULL;
     }
 
     ReverbIr *ir = (ReverbIr *)calloc(1, sizeof(*ir));
     if (!ir) {
         zk_dsp_reverb_ir_release(zk);
-        set_err(errbuf, errcap, "内部 IR 分配失败");
+        set_err(errbuf, errcap, "internal IR alloc failed");
         return NULL;
     }
     ir->sample_rate = sample_rate;
@@ -866,35 +866,35 @@ ReverbIr *reverb_ir_import_file_ex(const char *path, int sample_rate, int channe
                                    int quality, char *errbuf, int errcap)
 {
     if (!path || !path[0]) {
-        set_err(errbuf, errcap, "IR 路径为空");
+        set_err(errbuf, errcap, "IR path is empty");
         return NULL;
     }
     if (sample_rate <= 0 || channels <= 0 || channels > 2) {
-        set_err(errbuf, errcap, "IR 目标采样率/声道非法");
+        set_err(errbuf, errcap, "invalid IR target sample rate/channels");
         return NULL;
     }
     quality = clamp_quality(quality);
 #if !defined(HAS_ARCHOERA_KERNEL)
     (void)quality;
-    set_err(errbuf, errcap, "未链接 EraAudio 内核，混响不可用");
+    set_err(errbuf, errcap, "EraAudio kernel not linked, reverb unavailable");
     return NULL;
 #else
     decoder_install_log_callback();
     Decoder *dec = decoder_open(path);
     if (!dec) {
-        set_err(errbuf, errcap, "无法打开 IR 文件");
+        set_err(errbuf, errcap, "cannot open IR file");
         return NULL;
     }
     int src_sr = decoder_sample_rate(dec);
     int src_ch = decoder_channels(dec);
     if (src_sr <= 0 || src_ch <= 0) {
         decoder_close(dec);
-        set_err(errbuf, errcap, "IR 文件音频参数无效");
+        set_err(errbuf, errcap, "invalid audio params in IR file");
         return NULL;
     }
     if (src_ch > 2) {
         decoder_close(dec);
-        set_err(errbuf, errcap, "IR 仅支持单声道或双声道");
+        set_err(errbuf, errcap, "IR supports mono or stereo only");
         return NULL;
     }
 
@@ -903,7 +903,7 @@ ReverbIr *reverb_ir_import_file_ex(const char *path, int sample_rate, int channe
     float *raw = (float *)malloc((size_t)max_frames * (size_t)src_ch * sizeof(float));
     if (!raw) {
         decoder_close(dec);
-        set_err(errbuf, errcap, "IR 解码缓冲分配失败");
+        set_err(errbuf, errcap, "IR decode buffer alloc failed");
         return NULL;
     }
     int raw_frames = 0;
@@ -914,7 +914,7 @@ ReverbIr *reverb_ir_import_file_ex(const char *path, int sample_rate, int channe
     if (!rs) {
         free(raw);
         decoder_close(dec);
-        set_err(errbuf, errcap, "IR 重采样器创建失败");
+        set_err(errbuf, errcap, "IR resampler create failed");
         return NULL;
     }
 
@@ -926,7 +926,7 @@ ReverbIr *reverb_ir_import_file_ex(const char *path, int sample_rate, int channe
         ret = decoder_read_frame(dec, &frame);
         if (ret == 0) break;
         if (ret < 0) {
-            set_err(errbuf, errcap, "IR 解码失败");
+            set_err(errbuf, errcap, "IR decode failed");
             raw_frames = -1;
             break;
         }
@@ -940,13 +940,13 @@ ReverbIr *reverb_ir_import_file_ex(const char *path, int sample_rate, int channe
             int fch = frame->ch_layout.nb_channels > 0 ? frame->ch_layout.nb_channels : src_ch;
             if (fch <= 0 || fch > 2) {
                 av_frame_unref(frame);
-                set_err(errbuf, errcap, "IR 声道数非法");
+                set_err(errbuf, errcap, "invalid IR channel count");
                 raw_frames = -1;
                 break;
             }
             if (resampler_set_input_format(rs, fr, fch, frame->format) != 0) {
                 av_frame_unref(frame);
-                set_err(errbuf, errcap, "IR 重采样格式不支持");
+                set_err(errbuf, errcap, "IR resample format unsupported");
                 raw_frames = -1;
                 break;
             }
@@ -955,7 +955,7 @@ ReverbIr *reverb_ir_import_file_ex(const char *path, int sample_rate, int channe
         int64_t max_out64 = (int64_t)frame->nb_samples * sample_rate / in_rate + 512;
         if (max_out64 <= 0 || max_out64 > 1000000) {
             av_frame_unref(frame);
-            set_err(errbuf, errcap, "IR 帧尺寸异常");
+            set_err(errbuf, errcap, "invalid IR frame size");
             raw_frames = -1;
             break;
         }
@@ -964,7 +964,7 @@ ReverbIr *reverb_ir_import_file_ex(const char *path, int sample_rate, int channe
             float *nb = (float *)realloc(conv, (size_t)max_out * (size_t)src_ch * sizeof(float));
             if (!nb) {
                 av_frame_unref(frame);
-                set_err(errbuf, errcap, "IR 解析缓冲分配失败");
+                set_err(errbuf, errcap, "IR parse buffer alloc failed");
                 raw_frames = -1;
                 break;
             }
@@ -975,7 +975,7 @@ ReverbIr *reverb_ir_import_file_ex(const char *path, int sample_rate, int channe
                                     frame->nb_samples, conv, conv_cap);
         av_frame_unref(frame);
         if (got < 0) {
-            set_err(errbuf, errcap, "IR 重采样失败");
+            set_err(errbuf, errcap, "IR resample failed");
             raw_frames = -1;
             break;
         }
@@ -1019,11 +1019,11 @@ ReverbIr *reverb_ir_import_file_ex(const char *path, int sample_rate, int channe
 
     if (raw_frames <= 0) {
         free(raw);
-        if (raw_frames == 0) set_err(errbuf, errcap, "IR 文件无有效音频帧");
+        if (raw_frames == 0) set_err(errbuf, errcap, "IR file has no valid audio frames");
         return NULL;
     }
     if (truncated) {
-        ERA_LOGW(NULL, "%s 用户 IR 超过 %.1fs，已截断\n", LOG_TAG, REVERB_MAX_SECONDS);
+        ERA_LOGW(NULL, "%s user IR longer than %.1f s, truncated\n", LOG_TAG, REVERB_MAX_SECONDS);
     }
 
     /* 声道映射：单声道复制到左右（不衰减）；立体声目标单声道取平均 */
@@ -1031,7 +1031,7 @@ ReverbIr *reverb_ir_import_file_ex(const char *path, int sample_rate, int channe
     float *pcm = (float *)calloc((size_t)frames * (size_t)channels, sizeof(float));
     if (!pcm) {
         free(raw);
-        set_err(errbuf, errcap, "IR 缓冲分配失败");
+        set_err(errbuf, errcap, "IR buffer alloc failed");
         return NULL;
     }
     for (int t = 0; t < raw_frames; t++) {
@@ -1052,7 +1052,7 @@ ReverbIr *reverb_ir_import_file_ex(const char *path, int sample_rate, int channe
 
     if (ir_preprocess(pcm, &frames, channels) != 0) {
         free(pcm);
-        set_err(errbuf, errcap, "IR 能量为空或无效");
+        set_err(errbuf, errcap, "IR energy empty or invalid");
         return NULL;
     }
     uint64_t h = fnv1a64(pcm, (size_t)frames * (size_t)channels * sizeof(float));
@@ -1090,13 +1090,13 @@ Reverb *reverb_create(int sample_rate, int channels)
         zk_dsp_reverb_set_wet(rv->zk, rv->wet);
         zk_dsp_reverb_set_predelay(rv->zk, rv->predelay_ms);
         zk_dsp_reverb_set_enabled(rv->zk, 0);
-        ERA_LOGI(NULL, "%s 创建（内核）: %dHz / %dch / %s\n",
+        ERA_LOGI(NULL, "%s created (kernel): %d Hz / %d ch / %s\n",
                  LOG_TAG, sample_rate, channels, quality_name(rv->quality));
     } else {
-        ERA_LOGW(NULL, "%s 内核混响创建失败 → 旁通降级\n", LOG_TAG);
+        ERA_LOGW(NULL, "%s kernel reverb create failed -> bypass fallback\n", LOG_TAG);
     }
 #else
-    ERA_LOGI(NULL, "%s 创建（无内核，旁通降级）\n", LOG_TAG);
+    ERA_LOGI(NULL, "%s created (no kernel, bypass fallback)\n", LOG_TAG);
 #endif
     return rv;
 }
@@ -1259,23 +1259,23 @@ int reverb_apply_preset(Reverb *rv, const char *preset_id, char *errbuf, int err
 {
     if (!rv) return -1;
     if (!reverb_available(rv)) {
-        set_err(errbuf, errcap, "当前构建未启用混响内核");
+        set_err(errbuf, errcap, "reverb kernel not enabled in this build");
         return -1;
     }
     if (!reverb_is_builtin_preset(preset_id)) {
-        set_err(errbuf, errcap, "未知混响预设");
+        set_err(errbuf, errcap, "unknown reverb preset");
         return -1;
     }
     ReverbIr *ir = reverb_ir_get_preset_ex(preset_id, rv->sample_rate, rv->channels,
                                            rv->quality);
     if (!ir) {
-        set_err(errbuf, errcap, "混响预设生成失败");
+        set_err(errbuf, errcap, "reverb preset generation failed");
         return -1;
     }
     int ret = reverb_set_ir(rv, ir);
     reverb_ir_release(ir);
     if (ret != 0) {
-        set_err(errbuf, errcap, "混响预设绑定失败（采样率/声道/档位不匹配）");
+        set_err(errbuf, errcap, "reverb preset bind failed (sample rate/channels/quality mismatch)");
         return -1;
     }
     return 0;
@@ -1285,7 +1285,7 @@ int reverb_apply_ir_file(Reverb *rv, const char *path, char *errbuf, int errcap)
 {
     if (!rv) return -1;
     if (!reverb_available(rv)) {
-        set_err(errbuf, errcap, "当前构建未启用混响内核");
+        set_err(errbuf, errcap, "reverb kernel not enabled in this build");
         return -1;
     }
     ReverbIr *ir = reverb_ir_import_file_ex(path, rv->sample_rate, rv->channels,
@@ -1294,7 +1294,7 @@ int reverb_apply_ir_file(Reverb *rv, const char *path, char *errbuf, int errcap)
     int ret = reverb_set_ir(rv, ir);
     reverb_ir_release(ir);
     if (ret != 0) {
-        set_err(errbuf, errcap, "IR 绑定失败");
+        set_err(errbuf, errcap, "IR bind failed");
         return -1;
     }
     return 0;

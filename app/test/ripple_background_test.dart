@@ -45,7 +45,7 @@ Widget _wrap(Widget child) => MaterialApp(
 );
 
 void main() {
-  testWidgets('有水纹封面时渲染无异常并持续动画', (tester) async {
+  testWidgets('renders and keeps animating with ripple artwork', (tester) async {
     late final String path;
     await tester.runAsync(() async {
       path = await _writeTempCover();
@@ -71,14 +71,14 @@ void main() {
     expect(find.byType(CustomPaint), findsWidgets);
   });
 
-  testWidgets('无封面时回退底色且无异常', (tester) async {
+  testWidgets('falls back to a solid color without artwork and does not throw', (tester) async {
     await tester.pumpWidget(_wrap(const RippleBackground()));
     await tester.pump(const Duration(milliseconds: 50));
     expect(tester.takeException(), isNull);
     expect(find.byType(RippleBackground), findsOneWidget);
   });
 
-  testWidgets('性能模式（animate=false）不启动动画且无异常', (tester) async {
+  testWidgets('performance mode (animate=false) starts no animation and does not throw', (tester) async {
     late final String path;
     await tester.runAsync(() async {
       path = await _writeTempCover();
@@ -92,7 +92,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('封面确实被绘制且经折射（像素非单色）', (tester) async {
+  testWidgets('the cover is drawn and refracted (pixels are not monochrome)', (tester) async {
     late final String path;
     await tester.runAsync(() async {
       path = await _writeTempCover();
@@ -140,11 +140,11 @@ void main() {
       if (r < minR) minR = r;
       if (r > maxR) maxR = r;
     }
-    expect(maxR - minR, greaterThan(15), reason: '封面应被绘制（红→蓝渐变）');
+    expect(maxR - minR, greaterThan(15), reason: 'the cover is drawn (red to blue gradient)');
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('renderScale<1 低分辨率离屏路径（测试环境回退直绘）无异常', (tester) async {
+  testWidgets('renderScale<1 low-resolution offscreen path (test-env direct draw fallback) does not throw', (tester) async {
     late final String path;
     await tester.runAsync(() async {
       path = await _writeTempCover();
@@ -175,7 +175,7 @@ void main() {
     expect(find.byType(RippleBackground), findsOneWidget);
   });
 
-  testWidgets('damageClippedDynamic 损伤区裁剪路径（测试环境回退）无异常', (tester) async {
+  testWidgets('damageClippedDynamic clipped-damage path (test-env fallback) does not throw', (tester) async {
     late final String path;
     await tester.runAsync(() async {
       path = await _writeTempCover();

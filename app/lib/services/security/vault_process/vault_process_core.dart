@@ -155,12 +155,12 @@ Future<bool> _prepareVaultBinary() async {
     if (_binaryFromEnv) return true;
     if (_verifiedBinary == path) return true;
     final sw = Stopwatch()..start();
-    Log.i('vault', '凭据模块启动校验：$path --version');
+    Log.i('vault', 'credential module startup check: $path --version');
     await _verifyProduction(path);
     _vaultRetryAfter = null;
     Log.i(
       'vault',
-      '凭据模块启动校验通过（${sw.elapsedMilliseconds}ms）',
+      'credential module startup check passed (${sw.elapsedMilliseconds}ms)',
     );
     return true;
   } on VaultVersionException {
@@ -171,8 +171,8 @@ Future<bool> _prepareVaultBinary() async {
     _vaultRetryAfter = DateTime.now().add(_prepareRetryDelay);
     Log.w(
       'vault',
-      '凭据模块启动校验失败（本次启动按不可用降级，'
-      '${_prepareRetryDelay.inSeconds}s 后允许重试）：$e',
+      'credential module startup check failed (degrading to unavailable for '
+      'this start, retry allowed in ${_prepareRetryDelay.inSeconds}s): $e',
     );
     return false;
   }
@@ -203,7 +203,7 @@ void _tripVaultBreaker(String reason) {
   _vaultRetryAfter = DateTime.now().add(_prepareRetryDelay);
   Log.w(
     'vault',
-    '$reason；${_prepareRetryDelay.inSeconds}s 内不再尝试凭据模块',
+    '$reason; not retrying credential module for ${_prepareRetryDelay.inSeconds}s',
   );
 }
 
@@ -264,7 +264,7 @@ Future<void> _record(String dataDir, int code, {required bool normal}) async {
 /// fail-closed：非预期退出 → 连带终止主进程（物理内存随系统回收）。
 /// `ARCHOERA_VAULT_NO_ABORT=1`（测试/CI）或 `FLUTTER_TEST` 环境仅写标记不终止。
 void _abort(String dataDir) {
-  Log.f('vault', '凭据模块异常退出，fail-closed 终止主进程（$dataDir）');
+  Log.f('vault', 'credential module exited abnormally, fail-closed terminating main process ($dataDir)');
   if (Platform.environment[VaultProcess.envNoAbort] == '1' ||
       Platform.environment.containsKey('FLUTTER_TEST')) {
     return;
@@ -365,7 +365,7 @@ void _failVersion(
       final f = File(target);
       if (f.existsSync()) f.deleteSync();
     } catch (_) {
-      Log.e('vault', '删除异常 vault 副本失败，请手动清理 $target');
+      Log.e('vault', 'delete abnormal vault copy failed, clean up manually: $target');
     }
   }
   _binary = null;

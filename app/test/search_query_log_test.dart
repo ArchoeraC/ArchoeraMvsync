@@ -14,43 +14,43 @@ import 'package:archoera_mvsync/services/search/query_log_file.dart';
 /// 只测**纯函数与内存 sink**：文件 IO 由 `FileQueryLogSink` 覆盖（见下一组），
 /// 这里不碰真实数据目录。
 void main() {
-  group('shouldLogQuery（过滤噪声，但保留助词分析要看的形态）', () {
-    test('空 / 纯空白 / 单拉丁字符不记', () {
+  group('shouldLogQuery (filters noise but keeps the shapes particle analysis needs)', () {
+    test('empty / whitespace-only / single Latin char are not recorded', () {
       expect(shouldLogQuery(''), isFalse);
       expect(shouldLogQuery('   '), isFalse);
-      expect(shouldLogQuery('a'), isFalse, reason: '边打边搜的逐键中间态');
-      expect(shouldLogQuery('  w '), isFalse, reason: 'trim 后仍是单拉丁字符');
+      expect(shouldLogQuery('a'), isFalse, reason: 'per-keystroke intermediate state while typing');
+      expect(shouldLogQuery('  w '), isFalse, reason: 'still a single Latin char after trim');
     });
 
-    test('单个汉字 / 假名照记（不是输入中间态）', () {
+    test('a single hanzi / kana is recorded (not an intermediate input state)', () {
       expect(shouldLogQuery(' 我 '), isTrue);
       expect(shouldLogQuery('愛'), isTrue);
       expect(shouldLogQuery('あ'), isTrue);
     });
 
-    test('纯数字 / 标点不记（无语言信息）', () {
+    test('digit-only / punctuation is not recorded (no language information)', () {
       expect(shouldLogQuery('123'), isFalse);
       expect(shouldLogQuery('!!'), isFalse);
       expect(shouldLogQuery('12 34'), isFalse);
     });
 
-    test('助词形态的双假名 / 长词照记', () {
+    test('particle-shaped double kana / long words are still recorded', () {
       expect(shouldLogQuery('kimi wa'), isTrue);
       expect(shouldLogQuery('kimi ha'), isTrue);
       expect(shouldLogQuery('wo'), isTrue);
       expect(shouldLogQuery('ha'), isTrue);
       expect(shouldLogQuery('愛'), isTrue);
       expect(shouldLogQuery('米津'), isTrue);
-      expect(shouldLogQuery('사랑'), isTrue, reason: '谚文也算语言信息');
+      expect(shouldLogQuery('사랑'), isTrue, reason: 'Hangul counts as language information');
     });
 
-    test('中英混排照记', () {
+    test('mixed CJK and Latin text is still recorded', () {
       expect(shouldLogQuery('月亮 love'), isTrue);
     });
   });
 
-  group('PassCounts 差值（累加计数器 → 单次查询趟次）', () {
-    test('相减得到本次增量', () {
+  group('PassCounts delta (cumulative counter -> passes of a single query)', () {
+    test('the delta comes from subtraction', () {
       const before = PassCounts(pinyinLoose: 3, reading: 1, fuzzy: 2);
       const after = PassCounts(pinyinLoose: 4, reading: 1, fuzzy: 2);
       final delta = after - before;
@@ -59,12 +59,12 @@ void main() {
       expect(delta.fuzzy, 0);
     });
 
-    test('无变化 → 空趟列表（主趟即命中）', () {
+    test('no change -> empty pass list (the main pass already hit)', () {
       const counts = PassCounts();
       expect(passesOf(counts), isEmpty);
     });
 
-    test('趟名按查询层的渐进顺序输出', () {
+    test('pass names follow the progressive order of the query layer', () {
       const counts = PassCounts(
         dropTokens: 1,
         pinyinLoose: 1,
@@ -81,25 +81,25 @@ void main() {
       ]);
     });
 
-    test('丢词降级也计入差值', () {
+    test('dropped-term degradation also counts into the delta', () {
       const before = PassCounts(dropTokens: 2);
       const after = PassCounts(dropTokens: 3);
       expect((after - before).dropTokens, 1);
     });
   });
 
-  group('normalizeQueryKey（聚合键归一）', () {
-    test('小写 + 折叠空白', () {
+  group('normalizeQueryKey (aggregate key normalization)', () {
+    test('lowercase + collapsed whitespace', () {
       expect(normalizeQueryKey('  Kimi   WA  '), 'kimi wa');
     });
 
-    test('CJK 不受影响', () {
+    test('CJK unaffected', () {
       expect(normalizeQueryKey('米津 玄師'), '米津 玄師');
     });
   });
 
   group('MemoryQueryLogSink', () {
-    test('append 保序累积', () {
+    test('append accumulates in order', () {
       final sink = MemoryQueryLogSink();
       sink.append(const QueryLogEntry(query: 'kimi wa', hitCount: 2));
       sink.append(const QueryLogEntry(query: 'kimi ha', hitCount: 2));
@@ -107,13 +107,13 @@ void main() {
     });
   });
 
-  group('QueryLogEntry 序列化', () {
-    test('省略空可选字段（日志保持精简）', () {
+  group('QueryLogEntry serialization', () {
+    test('empty optional fields are omitted (logs stay compact)', () {
       const entry = QueryLogEntry(query: 'wo', hitCount: 5);
       expect(entry.toJson(), {'q': 'wo', 'n': 5});
     });
 
-    test('带趟次 / 耗时 / scope', () {
+    test('carries pass count / duration / scope', () {
       const entry = QueryLogEntry(
         query: 'kimi wa',
         hitCount: 1,
@@ -130,14 +130,14 @@ void main() {
       });
     });
 
-    test('JSONL 一行可解析回同样字段', () {
+    test('a JSONL line parses back to the same fields', () {
       const entry = QueryLogEntry(
         query: '愛',
         hitCount: 3,
         passes: ['crossLingual'],
       );
       final line = jsonEncode(entry.toJson());
-      expect(line.contains('\n'), isFalse, reason: 'JSONL 必须单行');
+      expect(line.contains('\n'), isFalse, reason: 'JSONL must be a single line');
       final back = jsonDecode(line) as Map<String, dynamic>;
       expect(back['q'], '愛');
       expect(back['n'], 3);
@@ -145,7 +145,7 @@ void main() {
     });
   });
 
-  group('FileQueryLogSink（真实文件，临时目录）', () {
+  group('FileQueryLogSink (real file, temp directory)', () {
     late Directory tmp;
     setUp(() => tmp = Directory.systemTemp.createTempSync('query_log_test'));
     tearDown(() {
@@ -154,7 +154,7 @@ void main() {
       } catch (_) {}
     });
 
-    test('写入后可按行读回', () {
+    test('readable line by line after writing', () {
       final path = '${tmp.path}/logs/search_queries.jsonl';
       final sink = FileQueryLogSink(path: path);
       sink.append(const QueryLogEntry(query: 'kimi wa', hitCount: 1));
@@ -168,24 +168,24 @@ void main() {
       expect(
         File(path).parent.path.endsWith('/logs'),
         isTrue,
-        reason: '目录自动创建',
+        reason: 'directories are created automatically',
       );
     });
 
-    test('超过上限后轮转到 .1，且新记录不丢', () {
+    test('past the cap it rotates to .1 without losing new records', () {
       final path = '${tmp.path}/search_queries.jsonl';
       final sink = FileQueryLogSink(path: path, maxBytes: 10);
       // 每次写都会触发体积检查（maxBytes 极小），轮转后继续追加。
       for (var i = 0; i < 5; i++) {
         sink.append(QueryLogEntry(query: 'query$i', hitCount: i));
       }
-      expect(File('$path.1').existsSync(), isTrue, reason: '发生过轮转');
+      expect(File('$path.1').existsSync(), isTrue, reason: 'wrapping occurred');
       final all = sink.readAll();
       expect(all.isNotEmpty, isTrue);
-      expect(all.last.query, 'query4', reason: '最新记录必须保留');
+      expect(all.last.query, 'query4', reason: 'the newest record is kept');
     });
 
-    test('clear 删除当前与上一代', () {
+    test('clear deletes the current and previous generation', () {
       final path = '${tmp.path}/q.jsonl';
       final sink = FileQueryLogSink(path: path, maxBytes: 10);
       for (var i = 0; i < 5; i++) {
@@ -197,7 +197,7 @@ void main() {
       expect(File('$path.1').existsSync(), isFalse);
     });
 
-    test('损坏行被跳过，不影响后续解析', () {
+    test('corrupted lines are skipped without affecting later parsing', () {
       final path = '${tmp.path}/q.jsonl';
       File(path).writeAsStringSync('not json\n{"q":"ok","n":1}\n');
       final all = FileQueryLogSink(path: path).readAll();
@@ -205,7 +205,7 @@ void main() {
       expect(all.single.query, 'ok');
     });
 
-    test('IO 失败静默（不向搜索主路径抛异常）', () {
+    test('IO failure is silent (nothing thrown into the search main path)', () {
       // 用一个非法路径（父级是文件）触发 IO 异常。
       final blocker = File('${tmp.path}/blocked');
       blocker.writeAsStringSync('x');
@@ -217,7 +217,7 @@ void main() {
     });
   });
 
-  group('QueryLogger.clear（关闭落盘后仍可清除既有记录）', () {
+  group('QueryLogger.clear (clears existing records even after flushing is disabled)', () {
     late Directory tmp;
     setUp(() => tmp = Directory.systemTemp.createTempSync('query_log_gate'));
     tearDown(() {
@@ -228,7 +228,7 @@ void main() {
       } catch (_) {}
     });
 
-    test('sink 为 null（日志关闭）时 clear 仍删除文件', () {
+    test('clear still deletes files when sink is null (logging disabled)', () {
       final path = '${tmp.path}/logs/search_queries.jsonl';
       FileQueryLogSink(path: path)
           .append(const QueryLogEntry(query: 'woaini', hitCount: 3));
@@ -237,7 +237,7 @@ void main() {
       // 关闭落盘：只停止写入，不应顺手删掉既有记录（否则用户无从取证 / 也无法预期）。
       QueryLogger.setEnabled(false, dataDir: tmp.path);
       expect(QueryLogger.enabled, isFalse);
-      expect(File(path).existsSync(), isTrue, reason: '关开关不应静默删除记录');
+      expect(File(path).existsSync(), isTrue, reason: 'turning the switch off does not silently delete records');
 
       // 「可随时清除」必须在关闭态成立——这正是 privacy.md 的承诺。
       QueryLogger.clear();
@@ -245,7 +245,7 @@ void main() {
       expect(File('$path.1').existsSync(), isFalse);
     });
 
-    test('未配置路径时 clear 不抛异常', () {
+    test('clear does not throw when no path is configured', () {
       QueryLogger.debugSetSink(null);
       expect(() => QueryLogger.clear(), returnsNormally);
     });

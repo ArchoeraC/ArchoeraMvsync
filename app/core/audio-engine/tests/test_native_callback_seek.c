@@ -147,18 +147,18 @@ static int compare_at(NativeDecoder *pd, NativeDecoder *cd, long long ms, int wa
     long na = read_n(pd, a, want, &ca);
     long nb = read_n(cd, b, want, &cb);
     if (na < 0 || nb < 0) {
-        fprintf(stderr, "  读错误 path=%ld cb=%ld @%lldms\n", na, nb, ms);
+        fprintf(stderr, "  read error path=%ld cb=%ld @%lld ms\n", na, nb, ms);
         return -1;
     }
     if (na != nb) {
-        fprintf(stderr, "  帧数不一致 path=%ld cb=%ld @%lldms\n", na, nb, ms);
+        fprintf(stderr, "  frame count mismatch path=%ld cb=%ld @%lld ms\n", na, nb, ms);
         return -1;
     }
     if (na == 0) return 0;
     if (ca != cb) return -1;
     size_t samples = (size_t)na * (size_t)(ca > 0 ? ca : 1);
     if (memcmp(a, b, samples * sizeof(float)) != 0) {
-        fprintf(stderr, "  PCM 不一致 @%lldms (%ld 帧)\n", ms, na);
+        fprintf(stderr, "  PCM mismatch @%lld ms (%ld frames)\n", ms, na);
         return -1;
     }
     return 0;
@@ -169,7 +169,7 @@ static int run_case(const char *path)
     size_t len = 0;
     unsigned char *buf = read_all(path, &len);
     if (!buf) {
-        fprintf(stderr, "SKIP: 读取失败 %s\n", path);
+        fprintf(stderr, "SKIP: read failed %s\n", path);
         return 0;
     }
 
@@ -180,7 +180,7 @@ static int run_case(const char *path)
     /* 路径后端（参照系）；未接管 → 跳过（该格式由 FFmpeg 负责） */
     NativeDecoder *pd = native_decoder_open(path, &mi, &st, err, sizeof(err));
     if (!pd) {
-        fprintf(stderr, "SKIP: 内核未接管 %s (status=%d %s)\n", path, st, err);
+        fprintf(stderr, "SKIP: kernel did not take over %s (status=%d %s)\n", path, st, err);
         free(buf);
         return 0;
     }
@@ -194,7 +194,7 @@ static int run_case(const char *path)
                                                (unsigned long long)len,
                                                &mi2, &st2, err2, sizeof(err2));
     if (!cd) {
-        fprintf(stderr, "FAIL: native_decoder_open_cb 失败 (status=%d %s)\n", st2, err2);
+        fprintf(stderr, "FAIL: native_decoder_open_cb failed (status=%d %s)\n", st2, err2);
         g_fail++;
         native_decoder_close(pd);
         free(buf);
@@ -202,10 +202,10 @@ static int run_case(const char *path)
     }
 
     /* N6：时长/流参数一致（cb 的 size_hint 已知，时长不应退化） */
-    CHECK(mi.sample_rate == mi2.sample_rate, "sample_rate 与路径后端一致");
-    CHECK(mi.channels == mi2.channels, "channels 与路径后端一致");
-    CHECK(mi.bits_per_sample == mi2.bits_per_sample, "bits_per_sample 与路径后端一致");
-    CHECK(mi.duration_us == mi2.duration_us, "duration_us 与路径后端一致");
+    CHECK(mi.sample_rate == mi2.sample_rate, "sample_rate matches path backend");
+    CHECK(mi.channels == mi2.channels, "channels match path backend");
+    CHECK(mi.bits_per_sample == mi2.bits_per_sample, "bits_per_sample matches path backend");
+    CHECK(mi.duration_us == mi2.duration_us, "duration_us matches path backend");
     fprintf(stderr, "  info: %dHz/%dch/%dbit dur=%lldus\n",
             mi2.sample_rate, mi2.channels, mi2.bits_per_sample,
             (long long)mi2.duration_us);
@@ -213,15 +213,15 @@ static int run_case(const char *path)
     /* 路径后端全量解码 = 参考 */
     Pcm ref = {0};
     long rf = drain(pd, &ref);
-    CHECK(rf > 0, "路径后端全量解码 > 0 帧");
+    CHECK(rf > 0, "path backend full decode > 0 frames");
 
     /* 回调后端全量解码 = 参考（逐字节） */
     Pcm cbf = {0};
     long cf = drain(cd, &cbf);
-    CHECK(cf == rf, "回调全量帧数与路径一致");
+    CHECK(cf == rf, "callback full decode frame count matches path");
     CHECK(cbf.n == ref.n && ref.data && cbf.data &&
           memcmp(ref.data, cbf.data, ref.n * sizeof(float)) == 0,
-          "回调全量 PCM 与路径逐样本一致");
+          "callback full PCM matches path sample by sample");
 
     /* N2：多位置 seek 后逐样本一致（含 0 / 近尾；按 duration 比例） */
     long long dur_ms = mi2.duration_us / 1000;
@@ -229,14 +229,14 @@ static int run_case(const char *path)
         const long long fracs[4] = {0, dur_ms / 10, dur_ms / 3, (dur_ms * 2) / 3};
         for (int i = 0; i < 4; i++) {
             char msg[96];
-            snprintf(msg, sizeof(msg), "seek %lldms 回调与路径逐样本一致", fracs[i]);
+            snprintf(msg, sizeof(msg), "seek %lld ms: callback matches path sample by sample", fracs[i]);
             CHECK(compare_at(pd, cd, fracs[i], 2048) == 0, msg);
         }
         /* 近尾 */
         CHECK(compare_at(pd, cd, dur_ms > 60 ? dur_ms - 60 : 0, 1024) == 0,
-              "seek 近尾回调与路径逐样本一致");
+              "seek near tail: callback matches path sample by sample");
     } else {
-        fprintf(stderr, "  (时长过短，跳过 seek 对比)\n");
+        fprintf(stderr, "  (duration too short, skipping seek comparison)\n");
     }
 
     /* N2：EOF 后 seek 回 0。cb 与 path 走**完全相同的序列**（此前都被 seek 过同一组
@@ -246,17 +246,17 @@ static int run_case(const char *path)
     Pcm p_eof = {0};
     (void)drain(cd, &cb_eof); /* 确保 cb 处在 EOF */
     (void)drain(pd, &p_eof);  /* 确保 path 处在 EOF */
-    CHECK(native_decoder_seek_ms(cd, 0) == 0, "回调 EOF 后 seek 0ms 成功");
-    CHECK(native_decoder_seek_ms(pd, 0) == 0, "路径 EOF 后 seek 0ms 成功");
+    CHECK(native_decoder_seek_ms(cd, 0) == 0, "callback seek to 0 ms after EOF ok");
+    CHECK(native_decoder_seek_ms(pd, 0) == 0, "path seek to 0 ms after EOF ok");
     Pcm cb_after = {0};
     Pcm p_after = {0};
     long cba = drain(cd, &cb_after);
     long pa = drain(pd, &p_after);
-    CHECK(cba == pa && cba > 0, "EOF 后 seek 重解帧数 cb/path 一致");
+    CHECK(cba == pa && cba > 0, "after EOF re-decode frame count cb/path match");
     CHECK(cb_after.n == p_after.n && p_after.data && cb_after.data &&
           memcmp(p_after.data, cb_after.data, p_after.n * sizeof(float)) == 0,
-          "EOF 后 seek 重解 PCM cb/path 逐样本一致");
-    CHECK(cba == rf, "EOF 后 seek 重解帧数等于首次全量参考");
+          "after EOF re-decode PCM cb/path match sample by sample");
+    CHECK(cba == rf, "after EOF re-decode frame count equals first full reference");
 
     /* seek 越界（远超时长）不应崩溃；允许返回错误或 EOF */
     if (dur_ms > 0) {
@@ -264,7 +264,7 @@ static int run_case(const char *path)
         static float tmp[256];
         int tch = 0;
         long tn = read_n(cd, tmp, 256, &tch);
-        CHECK(tn >= 0, "越界 seek 后读取不崩溃（EOF/错误均可）");
+        CHECK(tn >= 0, "read after out-of-range seek does not crash (EOF or error acceptable)");
         (void)rc;
     }
 

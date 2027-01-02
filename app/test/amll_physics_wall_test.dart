@@ -46,7 +46,7 @@ Future<void> settle(WidgetTester tester, {int frames = 90}) async {
 }
 
 void main() {
-  testWidgets('水平对齐（左 / 右）渲染无异常', (tester) async {
+  testWidgets('horizontal alignment (left / right) renders without exceptions', (tester) async {
     final groups = buildGroups(8);
     for (final align in [TextAlign.left, TextAlign.right]) {
       await tester.pumpWidget(
@@ -66,11 +66,11 @@ void main() {
         ),
       );
       await settle(tester);
-      expect(tester.takeException(), isNull, reason: '对齐 $align 不应抛异常');
+      expect(tester.takeException(), isNull, reason: 'alignment $align must not throw');
     }
   });
 
-  testWidgets('前奏无覆盖时锚定首行而非越界', (tester) async {
+  testWidgets('anchors the first line during the intro instead of overflowing', (tester) async {
     final groups = [
       LyricGroup(
         original: const LyricLine(timeMs: 5000, text: '第一句'),
@@ -89,7 +89,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('正常播放锚点跟随激活行', (tester) async {
+  testWidgets('the anchor follows the active line during normal playback', (tester) async {
     final groups = buildGroups(100);
     await tester.pumpWidget(buildWall(groups, 0));
     await settle(tester);
@@ -103,7 +103,7 @@ void main() {
     expect(s.debugAnchor(), 5);
   });
 
-  testWidgets('末尾越界保持末行，不回退首行', (tester) async {
+  testWidgets('keeps the last line past the end instead of falling back to the first', (tester) async {
     final groups = buildGroups(20);
     await tester.pumpWidget(buildWall(groups, 19 * 1000 + 200));
     await settle(tester);
@@ -118,7 +118,7 @@ void main() {
     expect(s.debugAnchor(), 19);
   });
 
-  testWidgets('大幅前进 seek 后行距保持、无重叠', (tester) async {
+  testWidgets('line spacing preserved and no overlap after a large forward seek', (tester) async {
     final groups = buildGroups(100);
     await tester.pumpWidget(buildWall(groups, 0));
     await settle(tester);
@@ -138,7 +138,7 @@ void main() {
     }
   });
 
-  testWidgets('大幅回退 seek 后锚点与行距正确', (tester) async {
+  testWidgets('anchor and line spacing correct after a large backward seek', (tester) async {
     final groups = buildGroups(100);
     await tester.pumpWidget(buildWall(groups, 80000));
     await settle(tester);
@@ -152,7 +152,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('高速换行期间锚点始终跟随、无异常', (tester) async {
+  testWidgets('the anchor keeps following during fast line switches without exceptions', (tester) async {
     final groups = buildGroups(400);
     await tester.pumpWidget(buildWall(groups, 0));
     await settle(tester);
@@ -169,7 +169,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('高速换行时上方行不堆叠（可见行保持单调递增）', (tester) async {
+  testWidgets('no stacking of lines above during fast switches (visible lines stay monotonic)', (tester) async {
     final groups = buildGroups(400);
     await tester.pumpWidget(buildWall(groups, 0));
     await settle(tester);
@@ -189,14 +189,14 @@ void main() {
         expect(
           visible[k],
           greaterThan(visible[k - 1] + 0.5),
-          reason: 'step $step 可见行重叠/交叉：$visible',
+          reason: 'step $step visible lines overlap/cross: $visible',
         );
       }
     }
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('seek 位移途中再次换行不瞬移', (tester) async {
+  testWidgets('no jump when another line switch happens mid-seek', (tester) async {
     final groups = buildGroups(100);
     await tester.pumpWidget(buildWall(groups, 0));
     await settle(tester);
@@ -218,7 +218,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('超长歌词自动换行（行高 > 单行，不再省略号截断）', (tester) async {
+  testWidgets('overlong lyrics wrap (line height > single line, no ellipsis truncation)', (tester) async {
     final groups = [
       LyricGroup(
         original: const LyricLine(
@@ -236,7 +236,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('段落缓存随视口有界（不随歌长增长）', (tester) async {
+  testWidgets('the paragraph cache is bounded by the viewport (does not grow with song length)', (tester) async {
     final groups = buildGroups(600);
     await tester.pumpWidget(buildWall(groups, 300 * 1000));
     await settle(tester);
@@ -254,7 +254,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('逐字扫亮活跃行渲染无异常（不缓存路径）', (tester) async {
+  testWidgets('word-by-word sweep on the active line renders without exceptions (uncached path)', (tester) async {
     final groups = [
       LyricGroup(
         original: const LyricLine(timeMs: 0, text: '逐字高亮'),
@@ -276,7 +276,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('手动浏览有界：不会无限上下滚出内容（上游历史遗留）', (tester) async {
+  testWidgets('manual browsing is bounded: content cannot be scrolled out indefinitely (upstream legacy)', (tester) async {
     final groups = buildGroups(20);
     await tester.pumpWidget(buildWall(groups, 10 * 1000));
     await settle(tester);
@@ -303,7 +303,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('手动浏览期间高亮继续跟随播放，不冻结在旧行', (tester) async {
+  testWidgets('the highlight keeps following playback during manual browsing instead of freezing on the old line', (tester) async {
     final groups = buildGroups(40);
     await tester.pumpWidget(buildWall(groups, 10 * 1000));
     await settle(tester, frames: 10);
@@ -333,7 +333,7 @@ void main() {
     expect(s.debugAnchor(), 12);
   });
 
-  testWidgets('手动浏览期间其他行不再失焦（滚动读词必须清晰）', (tester) async {
+  testWidgets('other lines stay sharp during manual browsing (word reading must stay clear)', (tester) async {
     final groups = buildGroups(20);
     await tester.pumpWidget(buildWall(groups, 10 * 1000));
     await settle(tester, frames: 30);
@@ -350,7 +350,7 @@ void main() {
     expect((s.debugBlur() as List<double>).every((v) => v < 0.5), isTrue);
   });
 
-  group('逐字行提前换行（kWordSwitchLeadMs=500）', () {
+  group('word-by-word lines switch early (kWordSwitchLeadMs=500)', () {
     /// 两行逐字歌词：第 0 行 0~2000 唱完（覆盖至 5000），第 1 行 5000 开始。
     List<LyricGroup> wordGroups({int line0LastFragEnd = 2000}) => [
       LyricGroup(
@@ -379,7 +379,7 @@ void main() {
       ),
     ];
 
-    testWidgets('上一行逐字已完成：提前 500ms 切到下一行', (tester) async {
+    testWidgets('previous word-by-word line done: switches 500 ms early', (tester) async {
       final groups = wordGroups();
       // 切换点之前（5000-500=4500 之前）：仍高亮第 0 行。
       await tester.pumpWidget(buildWall(groups, 4400));
@@ -394,7 +394,7 @@ void main() {
       expect(stateOf(tester).debugFragCacheEntries(), greaterThan(0));
     });
 
-    testWidgets('关闭逐字扫亮时不提前', (tester) async {
+    testWidgets('no early switch when the word sweep is disabled', (tester) async {
       final groups = wordGroups();
       Widget wall(int pos) => MaterialApp(
         home: Scaffold(
@@ -415,7 +415,7 @@ void main() {
       expect(stateOf(tester).debugActive(), 0);
     });
 
-    testWidgets('间隙不足 500ms：上一行扫亮完成后立即换行', (tester) async {
+    testWidgets('gap under 500 ms: switches right after the previous line finishes sweeping', (tester) async {
       // 第 0 行扫亮 4800 才结束（理想切换点 4500 吃不满）：
       // 退化为「扫亮一完成就换行」，不等行开始。
       final groups = wordGroups(line0LastFragEnd: 4800);
@@ -430,7 +430,7 @@ void main() {
       expect(stateOf(tester).debugActive(), 1);
     });
 
-    testWidgets('上一行扫亮越过下一行起点（对唱）：不提前', (tester) async {
+    testWidgets('previous sweep crosses the next line start (duet): no early switch', (tester) async {
       // 扫亮结束（5200）越过下一行起点（5000）：无空隙可用，按原时间切换。
       final groups = wordGroups(line0LastFragEnd: 5200);
       await tester.pumpWidget(buildWall(groups, 4900));
@@ -442,14 +442,14 @@ void main() {
       expect(stateOf(tester).debugActive(), 1);
     });
 
-    testWidgets('普通逐行歌词不提前（无逐字负载）', (tester) async {
+    testWidgets('plain line-by-line lyrics do not switch early (no word load)', (tester) async {
       final groups = buildGroups(10); // 每行 1000ms，无片段
       await tester.pumpWidget(buildWall(groups, 4700));
       await settle(tester, frames: 10);
       expect(stateOf(tester).debugActive(), 4);
     });
 
-    testWidgets('滚动预滚在 endMs 连续（=下一行起点）时仍然生效', (tester) async {
+    testWidgets('scroll pre-roll still applies when endMs is contiguous (= the next line start)', (tester) async {
       // 回归：生产数据 endMs 恒为下一行起点，预滚曾因此被整体钳没——
       // 高亮提前切换了，但滚动要等行开始才动。预滚判定必须用真实唱段结束
       // （行 0 逐字 2000 唱完），预滚窗口 = 5000-600 = 4400。
@@ -459,7 +459,7 @@ void main() {
       expect(stateOf(tester).debugAnchor(), 1);
     });
 
-    testWidgets('间奏末尾：下一行是逐字行时间奏提前结束', (tester) async {
+    testWidgets('end of interlude: the interlude ends early when the next line is word-by-word', (tester) async {
       final groups = [
         LyricGroup(
           original: const LyricLine(timeMs: 0, text: 'AAAA'),
@@ -489,7 +489,7 @@ void main() {
       expect(stateOf(tester).debugActive(), 1);
     });
 
-    testWidgets('高速刚性滚动退出时，500ms 逐字提前换行仍生效', (tester) async {
+    testWidgets('the 500 ms early switch still applies when leaving fast rigid scroll', (tester) async {
       // 0~39 行每 200ms（无间隙 → 不触发提前换行）；第 40 行 8800ms 开始，
       // 上一行逐字 7900ms 唱完 → 预滚窗口 8200ms、提前换行窗口 8300ms。
       final groups = <LyricGroup>[
@@ -523,7 +523,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 16));
       s = stateOf(tester);
       expect(s.debugAnchor(), 40);
-      expect(s.debugActive(), -1, reason: '8300ms 之前不提前高亮');
+      expect(s.debugActive(), -1, reason: 'no early highlight before 8300 ms');
 
       // 进入 500ms 提前窗口：高亮切到慢行；滚动锚点早已就位，两者不互相改写。
       await tester.pumpWidget(buildWall(groups, 8300));
@@ -539,8 +539,8 @@ void main() {
     });
   });
 
-  group('Spring1D 延迟语义', () {
-    test('延迟期间继续朝当前目标运动，不冻结', () {
+  group('Spring1D delayed semantics', () {
+    test('keeps moving toward the current target during the delay without freezing', () {
       final s = Spring1D();
       s.hardSet(0);
       s.setTarget(100);

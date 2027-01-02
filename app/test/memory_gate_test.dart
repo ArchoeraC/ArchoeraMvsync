@@ -8,7 +8,7 @@ import 'package:archoera_mvsync/services/playback/store_source.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  test('默认（未压低）：整首驻留上限为 64 MiB', () {
+  test('default (not throttled): the whole-track residency cap is 64 MiB', () {
     // env 不注入 → 读取进程真实 env；未设置时回落默认。
     expect(
       memoryWholeTrackLimitBytes(env: const {}),
@@ -16,11 +16,11 @@ void main() {
     );
   });
 
-  test('故意压低：ceiling 8MiB、floor 默认 32MiB → 缓存区 0（任何在线曲不可纯内存）', () {
+  test('throttled on purpose: ceiling 8 MiB with the default 32 MiB floor -> zero cache (no online track fits in memory)', () {
     final limit = memoryWholeTrackLimitBytes(
       env: const {'ARCHOERA_MEMORY_CEIL_MB': '8'},
     );
-    expect(limit, 0, reason: '8MiB - 32MiB(floor) ≤ 0 → 直接判定不可用');
+    expect(limit, 0, reason: '8 MiB - 32 MiB (floor) <= 0 -> declared unusable');
     final explain = memoryGateExplain(
       1 << 20,
       env: const {'ARCHOERA_MEMORY_CEIL_MB': '8'},
@@ -28,7 +28,7 @@ void main() {
     expect(explain, contains('回退 URL 路径'));
   });
 
-  test('故意压低：ceiling 48MiB - floor 32MiB → 仅 ≤16MiB 曲可整首驻留', () {
+  test('throttled on purpose: ceiling 48 MiB - floor 32 MiB -> only tracks up to 16 MiB stay fully resident', () {
     final env = const {
       'ARCHOERA_MEMORY_CEIL_MB': '48',
       'ARCHOERA_MEMORY_FLOOR_MB': '32',
@@ -38,7 +38,7 @@ void main() {
     expect(memoryGateExplain(20 << 20, env: env), contains('回退 URL 路径'));
   });
 
-  test('floor 覆盖：ceiling 64MiB + floor 1MiB → 63MiB 缓存区', () {
+  test('floor override: ceiling 64 MiB + floor 1 MiB -> 63 MiB cache', () {
     final env = const {
       'ARCHOERA_MEMORY_CEIL_MB': '64',
       'ARCHOERA_MEMORY_FLOOR_MB': '1',
@@ -46,22 +46,22 @@ void main() {
     expect(memoryWholeTrackLimitBytes(env: env), 63 << 20);
   });
 
-  test('M3 auto（引擎可用内存策略）：4GiB 可用 → cache≈avail×0.1−floor(32)', () {
+  test('M3 auto (engine available memory policy): 4 GiB available -> cache ~ avail x 0.1 - floor(32)', () {
     final cache = memoryPolicyCacheLimitBytes(availMb: 4096);
     expect(cache, greaterThan(377 << 20));
     expect(cache, lessThan(378 << 20));
   });
 
-  test('M3 auto：超大可用 → cache 钳到 0.8GiB−floor(32)', () {
+  test('M3 auto: very large availability -> cache clamped to 0.8 GiB - floor(32)', () {
     final cache = memoryPolicyCacheLimitBytes(availMb: 20000);
     expect(cache, kAutoCeilingBytes - (32 << 20));
   });
 
-  test('M3 auto：avail×0.1 < floor → cache=0（拒绝纯内存）', () {
+  test('M3 auto: avail x 0.1 < floor -> cache=0 (memory-only rejected)', () {
     expect(memoryPolicyCacheLimitBytes(availMb: 100), 0);
   });
 
-  test('M3 auto：avail 不可得 → 回落默认 64MiB', () {
+  test('M3 auto: availability unknown -> falls back to the default 64 MiB', () {
     expect(
       memoryPolicyCacheLimitBytes(availMb: 0),
       kMemorySourceWholeTrackLimit,

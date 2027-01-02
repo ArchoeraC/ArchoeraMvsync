@@ -85,7 +85,7 @@ int main(void) {
         fprintf(stderr, "stream_count should be 0 after close, got %llu\n", st.stream_count);
         zk_engine_shutdown(h); remove(path); return 1;
     }
-    printf("stream_count aggregate 1→0 OK\n");
+    printf("stream_count aggregate 1->0 OK\n");
 
     zk_engine_shutdown(h);
     remove(path);

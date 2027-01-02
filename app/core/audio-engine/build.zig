@@ -118,7 +118,7 @@ pub fn build(b: *std.Build) void {
     const test_optimize = b.option(
         std.builtin.Optimize,
         "test-optimize",
-        "单元测试构建优化模式（默认 safe = ReleaseSafe 语义）",
+        "unit test build optimization mode (default safe = ReleaseSafe semantics)",
     ) orelse .safe;
 
     // ---- C 头翻译（Zig 0.17 移除了 @cImport）----
@@ -322,7 +322,7 @@ pub fn build(b: *std.Build) void {
         .flags = &amr_flags,
     });
 
-    const test_step = b.step("test", "运行内核单元测试（zig build test）");
+    const test_step = b.step("test", "run kernel unit tests (zig build test)");
     // 直接执行测试产物（不经 build runner 的 test-server/listen 协议）：
     // 0.17 的 listen 协议路径在本内核 7xx 用例下偶发「process terminated with
     // signal SEGV」（同一二进制直接执行稳定通过）。直接执行仍是标准测试入口

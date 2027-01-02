@@ -16,8 +16,8 @@ Track _t(String id) =>
     Track(id: id, title: 'T$id', source: 'netease', artists: const []);
 
 void main() {
-  group('dailyShelfDayKey（逻辑日以 kDailyRolloverHour 为界）', () {
-    test('切换时刻之前算前一天、之后算当天', () {
+  group('dailyShelfDayKey (logical day bounded by kDailyRolloverHour)', () {
+    test('before the rollover hour counts as the previous day and after as the current day', () {
       expect(
         dailyShelfDayKey(DateTime(2026, 9, 30, kDailyRolloverHour - 1, 59)),
         '2026-09-29',
@@ -45,7 +45,7 @@ void main() {
       } catch (_) {}
     });
 
-    test('写入 / 读取 / 同日覆盖前插', () {
+    test('write / read / same-day overwrite', () {
       const store = DailyShelfStore();
       store.put(
         'u1',
@@ -72,7 +72,7 @@ void main() {
       expect(days[1].key, '2026-09-29');
     });
 
-    test('按账号隔离', () {
+    test('isolated per account', () {
       const store = DailyShelfStore();
       store.put(
         'u1',
@@ -89,7 +89,7 @@ void main() {
       expect(store.days('u2'), isNotEmpty);
     });
 
-    test('容量上限截断（保留最新）', () {
+    test('the capacity cap truncates and keeps the newest', () {
       const store = DailyShelfStore();
       for (var i = 0; i < kDailyShelfCap + 5; i++) {
         store.put(
@@ -107,7 +107,7 @@ void main() {
       expect(days.first.tracks.single.id, '${kDailyShelfCap + 4}');
     });
 
-    test('空曲目不写入；损坏文件安全返回空', () {
+    test('empty tracks are not written; a corrupted file safely returns empty', () {
       const store = DailyShelfStore();
       store.put(
         'u1',
@@ -119,7 +119,7 @@ void main() {
       expect(store.days('u1'), isEmpty);
     });
 
-    test('DailyShelfDay JSON 往返（含 Track）', () {
+    test('DailyShelfDay JSON round-trip (including Track)', () {
       final day = DailyShelfDay(
         key: '2026-09-30',
         savedAtMs: 123,

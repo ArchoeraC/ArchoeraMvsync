@@ -540,7 +540,7 @@ pub fn open(allocator: std.mem.Allocator, reader: *io.Reader, info: *decoder.Inf
 
 const testing = std.testing;
 
-test "mpegps/dvda: 声道分配表与布局映射（assignment 18：L R LE LS RS）" {
+test "mpegps/dvda: channel assignment table and layout mapping (assignment 18: L R LE LS RS)" {
     // 5.1（4+1 分组），24-bit/组，48k：assignment=18，q1=q2=2，f1=f2=0
     var h: [11]u8 = .{ 0, 0, 8, 0, 0, 0, 0x22, 0x00, 0, 18, 0 };
     const cfg = try parseConfig(&h);
@@ -694,7 +694,7 @@ fn readAll(dec: *decoder.Decoder, info: decoder.Info, chunk_frames: usize, alloc
     return list.toOwnedSlice(allocator);
 }
 
-test "mpegps/dvda 集成: mono 16-bit 解码、跨包读取与样本级 seek" {
+test "mpegps/dvda integration: mono 16-bit decode, cross-packet read and sample-level seek" {
     var info: decoder.Info = undefined;
     var dec = try openAob(&dvda_mono_aob, &info);
     defer dec.deinit();
@@ -737,7 +737,7 @@ test "mpegps/dvda 集成: mono 16-bit 解码、跨包读取与样本级 seek" {
     try testing.expectEqual(@as(usize, 0), try dec.read(&out, 10, &ch));
 }
 
-test "mpegps/dvda 集成: 5.1 24-bit 多组 + 布局映射（L R LFE LS RS）== 验收基准 s32" {
+test "mpegps/dvda integration: 5.1 24-bit multi-group + layout mapping (L R LFE LS RS) == baseline s32" {
     var info: decoder.Info = undefined;
     var dec = try openAob(&dvda_51_aob, &info);
     defer dec.deinit();
@@ -751,7 +751,7 @@ test "mpegps/dvda 集成: 5.1 24-bit 多组 + 布局映射（L R LFE LS RS）== 
     try testing.expectEqualSlices(u8, &dvda_51_pcm, all);
 }
 
-test "mpegps/dvda 集成: 混合量化组（24-bit + 16-bit → S32 左对齐）== 验收基准 s32" {
+test "mpegps/dvda integration: mixed quantization groups (24-bit + 16-bit -> S32 left aligned) == baseline s32" {
     var info: decoder.Info = undefined;
     var dec = try openAob(&dvda_mixed_aob, &info);
     defer dec.deinit();

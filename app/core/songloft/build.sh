@@ -12,11 +12,11 @@ case "$(uname -s)" in
   *) EXT="so" ;;
 esac
 
-echo "[songloft] 构建客户端 FFI 库 (go c-shared)..."
+echo "[songloft] building client FFI library (go c-shared)..."
 (cd "$ROOT" && CGO_ENABLED=1 go build -buildmode=c-shared -o "build/libarchoera_songloft.$EXT" .)
 
-echo "[songloft] 符号检查:"
+echo "[songloft] symbol check:"
 # `nm -g`（外部符号）三端通用；`-D` 是 GNU 专有，macOS 的 nm 会报
 # "File format has no dynamic symbol table"（虽不影响构建，但会污染 CI 日志）。
 nm -g "$ROOT/build/libarchoera_songloft.$EXT" | grep -E 'archoera_songloft' || true
-echo "[songloft] 构建完成"
+echo "[songloft] build ok"

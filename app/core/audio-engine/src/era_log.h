@@ -34,6 +34,11 @@ typedef void (*EraLogSink)(int level, const char *tag, const char *message);
 /* 注入/注销 sink（fn=NULL 注销）；min_level 以下丢弃。线程安全（启动期一次）。 */
 void era_log_set_sink(EraLogSink fn, int min_level);
 
+/* 写日志前的预钩子（fn=NULL 注销）：供 CLI 在 stderr 打日志前擦除动态进度行，
+ * 避免日志接在进度条尾部。在任何 sink/兜底输出之前调用。 */
+typedef void (*EraLogPreWriteFn)(void *user_data);
+void era_log_set_pre_write(EraLogPreWriteFn fn, void *user_data);
+
 /* 当前 sink（未注入为 NULL）。 */
 EraLogSink era_log_sink(void);
 

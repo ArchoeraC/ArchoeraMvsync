@@ -54,7 +54,7 @@ Widget _wrap({String? Function(Track)? lyricSnippetOf}) => ProviderScope(
 );
 
 void main() {
-  testWidgets('默认（lyricSnippetOf 为 null）：不显示歌词片段', (tester) async {
+  testWidgets('default (lyricSnippetOf null): no lyric snippet is shown', (tester) async {
     await tester.pumpWidget(_wrap());
     await tester.pumpAndSettle();
 
@@ -62,7 +62,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('有片段：行内显示该片段（次要样式、单行省略）', (tester) async {
+  testWidgets('snippet present: shows it inline (secondary style, single line ellipsis)', (tester) async {
     await tester.pumpWidget(_wrap(lyricSnippetOf: (_) => '…我爱你中国…'));
     await tester.pumpAndSettle();
 
@@ -70,7 +70,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('片段为空串：不显示', (tester) async {
+  testWidgets('empty snippet string: not shown', (tester) async {
     await tester.pumpWidget(_wrap(lyricSnippetOf: (_) => ''));
     await tester.pumpAndSettle();
 

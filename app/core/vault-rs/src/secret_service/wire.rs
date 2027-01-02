@@ -175,7 +175,7 @@ impl<'a> Decoder<'a> {
             .pos
             .checked_add(n)
             .filter(|p| *p <= self.buf.len())
-            .ok_or_else(|| unavailable("D-Bus 正文截断（对齐）"))?;
+            .ok_or_else(|| unavailable("D-Bus body truncated (alignment)"))?;
         Ok(())
     }
     fn take(&mut self, n: usize) -> Result<&'a [u8]> {
@@ -183,7 +183,7 @@ impl<'a> Decoder<'a> {
             .pos
             .checked_add(n)
             .filter(|e| *e <= self.buf.len())
-            .ok_or_else(|| unavailable("D-Bus 正文截断"))?;
+            .ok_or_else(|| unavailable("D-Bus body truncated"))?;
         let out = &self.buf[self.pos..end];
         self.pos = end;
         Ok(out)
@@ -209,7 +209,7 @@ impl<'a> Decoder<'a> {
     }
     pub(crate) fn value(&mut self) -> Result<Value> {
         if self.si >= self.sig.len() {
-            return Err(unavailable("D-Bus 签名耗尽"));
+            return Err(unavailable("D-Bus signature exhausted"));
         }
         let t = self.sig[self.si];
         self.si += 1;
@@ -247,7 +247,7 @@ impl<'a> Decoder<'a> {
                     .pos
                     .checked_add(len)
                     .filter(|e| *e <= self.buf.len())
-                    .ok_or_else(|| unavailable("D-Bus 数组越界"))?;
+                    .ok_or_else(|| unavailable("D-Bus array out of bounds"))?;
                 let mut items = Vec::new();
                 while self.pos < end {
                     let mut sub = Decoder {
@@ -259,13 +259,13 @@ impl<'a> Decoder<'a> {
                     };
                     let v = sub.value()?;
                     if sub.pos == 0 {
-                        return Err(unavailable("D-Bus 数组元素未消耗字节"));
+                        return Err(unavailable("D-Bus array element left bytes unconsumed"));
                     }
                     self.pos += sub.pos;
                     items.push(v);
                 }
                 if self.pos != end {
-                    return Err(unavailable("D-Bus 数组长度与元素不符"));
+                    return Err(unavailable("D-Bus array length does not match elements"));
                 }
                 Ok(Value::Array(items))
             }
@@ -298,7 +298,7 @@ impl<'a> Decoder<'a> {
                 Ok(Value::Struct(vec![k, v]))
             }
             other => Err(unavailable(format!(
-                "D-Bus 未支持的类型: {}",
+                "unsupported D-Bus type: {}",
                 other as char
             ))),
         }
@@ -335,10 +335,10 @@ fn type_spec_len(sig: &[u8], start: usize) -> Result<usize> {
                     return Ok(i - start);
                 }
             }
-            _ => return Err(unavailable("D-Bus 签名含未知类型")),
+            _ => return Err(unavailable("D-Bus signature contains an unknown type")),
         }
     }
-    Err(unavailable("D-Bus 签名不完整"))
+    Err(unavailable("D-Bus signature incomplete"))
 }
 
 fn align_of_type(t: u8) -> usize {
@@ -371,7 +371,7 @@ mod tests {
                 assert_eq!(first[0].as_str(), Some("xdg:schema"));
                 assert_eq!(first[1].as_str(), Some("archoera.vault"));
             }
-            other => panic!("期望数组，得到 {other:?}"),
+            other => panic!("expected array, got {other:?}"),
         }
 
         let paths = vec!["/org/freedesktop/secrets/collection/login".to_string()];
@@ -393,8 +393,8 @@ mod tests {
         let buf = e.finish();
         let l = u32::from_le_bytes([buf[0], buf[1], buf[2], buf[3]]) as usize;
         // 长度字段后：4 字节填充到 8 + 内容（键 15 + 1 填充 + 值 19 = 35）
-        assert_eq!(l, 35, "数组长度应为内容字节数（不含填充）");
-        assert_eq!(buf.len(), 4 + 4 + 35, "长度字段 + 填充 + 内容");
+        assert_eq!(l, 35, "array len should be content bytes (padding excluded)");
+        assert_eq!(buf.len(), 4 + 4 + 35, "length field + padding + content");
     }
 
     #[test]

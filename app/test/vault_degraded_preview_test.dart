@@ -61,7 +61,7 @@ void _useDegradedRuntime() {
 }
 
 void main() {
-  testWidgets('VaultDegradedGate：vault 降级时真实弹出警告', (tester) async {
+  testWidgets('VaultDegradedGate: shows the warning when the vault is degraded', (tester) async {
     await _loadFonts();
     tester.view.physicalSize = const Size(900, 600);
     tester.view.devicePixelRatio = 1.0;
@@ -74,7 +74,7 @@ void main() {
 
     // 走「vault 会话库未加载」的等价降级分支（不依赖进程环境变量）
     _useDegradedRuntime();
-    expect(VaultDegradedGate.isSilentlyDegraded(), isTrue, reason: '应判定为静默降级');
+    expect(VaultDegradedGate.isSilentlyDegraded(), isTrue, reason: 'should be judged as a silent downgrade');
 
     final frameKey = GlobalKey();
     await tester.pumpWidget(
@@ -103,7 +103,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // 真实门弹出了 SDialog：标题、正文、按钮都在
-    expect(find.byType(SDialog), findsOneWidget, reason: '应弹出降级警告 SDialog');
+    expect(find.byType(SDialog), findsOneWidget, reason: 'the degraded warning SDialog should appear');
     final l10n = lookupAppLocalizations(const Locale('zh', 'CN'));
     expect(find.text(l10n.vaultDegradedTitle), findsOneWidget);
     expect(find.text(l10n.vaultDegradedDesc), findsOneWidget);
@@ -126,12 +126,12 @@ void main() {
     // 点「知道了」可关闭（非阻塞）
     await tester.tap(find.text(l10n.vaultCrashDismiss));
     await tester.pumpAndSettle();
-    expect(find.byType(SDialog), findsNothing, reason: '点「知道了」应关闭弹窗');
+    expect(find.byType(SDialog), findsNothing, reason: 'tapping got it closes the dialog');
 
     expect(File('${outDir.path}/widget.png').existsSync(), isTrue);
   });
 
-  testWidgets('VaultDegradedGate：待解锁等正常态不弹窗', (tester) async {
+  testWidgets('VaultDegradedGate: no dialog in normal states such as locked', (tester) async {
     // 只验证判定分支（widget 层用例见上；这里不再 pump 整套材料，避免
     // 与 Flutter 测试框架的字体系统瞬态回调收尾纠缠）。
     setRuntime(
@@ -143,7 +143,7 @@ void main() {
     expect(
       VaultDegradedGate.isSilentlyDegraded(),
       isFalse,
-      reason: '待解锁（已有解锁门 UI）不应判定为静默降级',
+      reason: 'locked (an unlock gate already exists) is not a silent downgrade',
     );
   });
 }

@@ -134,7 +134,7 @@ mixin _PlaybackNotifierQueue on _PlaybackNotifierBase {
       );
       return true;
     } catch (e) {
-      _log('播放失败: ${track.title}: $e');
+      _log('play failed: ${track.title}: $e');
       return false;
     }
   }
@@ -159,7 +159,7 @@ mixin _PlaybackNotifierQueue on _PlaybackNotifierBase {
       guard++;
     }
     if (guard >= len) {
-      _log('Fuck DJ Mode：队列全为 DJ 曲目，跳过逻辑放弃');
+      _log('Fuck DJ Mode: queue is all DJ tracks, skip logic giving up');
     }
   }
 
@@ -177,7 +177,7 @@ mixin _PlaybackNotifierQueue on _PlaybackNotifierBase {
     try {
       url = await _resolveSource(playTrack, quality: state.quality);
     } catch (e) {
-      _log('解析播放源异常: ${playTrack.title}: $e');
+      _log('resolve playback source error: ${playTrack.title}: $e');
       await _handleTrackFailure(
         playTrack,
         currentL10n().playbackErrResolveSource,
@@ -186,7 +186,7 @@ mixin _PlaybackNotifierQueue on _PlaybackNotifierBase {
       return;
     }
     if (url == null || url.isEmpty) {
-      _log('无法解析播放源: ${playTrack.title}');
+      _log('cannot resolve playback source: ${playTrack.title}');
       await _handleTrackFailure(playTrack, currentL10n().playbackErrNoSource);
       return;
     }
@@ -206,18 +206,18 @@ mixin _PlaybackNotifierQueue on _PlaybackNotifierBase {
         sourcePlatform(track.source)
             .playbackErrorText(ref.read(l10nProvider), error) ??
         reason;
-    _log('播放失败: ${track.title}（$detail）');
+    _log('play failed: ${track.title} ($detail)');
     if (await _tryFallbackSource(track)) return;
     await _skipOnFailure(detail);
   }
 
   Future<void> _skipOnFailure(String reason) async {
-    _log('自动跳过无法播放的曲目: $reason');
+    _log('auto-skip unplayable track: $reason');
     _consecutiveFailures++;
     if (_consecutiveFailures >= _maxConsecutiveFailures ||
         _consecutiveFailures >= state.queue.length) {
       _consecutiveFailures = 0;
-      _log('连续失败达上限，停止播放');
+      _log('consecutive failures reached limit, stopping playback');
       await stop();
       // 停止时把「平台化」的失败说明显示一次（如「该视频没有可播放的音频轨」）。
       toast(ref.read(l10nProvider).toastPlayFailed(msg: reason));
@@ -240,7 +240,7 @@ mixin _PlaybackNotifierQueue on _PlaybackNotifierBase {
     try {
       candidates = await platform.fallbackCandidates(ref, track);
     } catch (e) {
-      _log('换源搜索失败: $e');
+      _log('fallback source search failed: $e');
       return false;
     }
     for (final cand in candidates) {
@@ -248,7 +248,7 @@ mixin _PlaybackNotifierQueue on _PlaybackNotifierBase {
       if (!_isSameTitleArtist(track, cand)) continue;
       final url = await _resolveSource(cand, quality: state.quality);
       if (url == null || url.isEmpty) continue;
-      _log('自动换源: ${track.title} → ${cand.source} 版本（${cand.title}）');
+      _log('auto fallback source: ${track.title} -> ${cand.source} version (${cand.title})');
       if (!_replaceCurrentWithFallback(cand)) return false;
       final ok = await _playTrackMeta(url, cand);
       return ok;
@@ -327,7 +327,7 @@ mixin _PlaybackNotifierQueue on _PlaybackNotifierBase {
     state = state.copyWith(queue: List.of(tracks), queueIndex: idx);
     if (state.shuffle) {
       _refillShuffleBag(excludeIndex: idx);
-      _log('随机模式：队列顺序不变，随机待播 ${_shuffleBag.length} 首');
+      _log('shuffle mode: queue order unchanged, ${_shuffleBag.length} tracks pending random pick');
     }
     await _playCurrent();
   }
@@ -348,7 +348,7 @@ mixin _PlaybackNotifierQueue on _PlaybackNotifierBase {
     if (q.isEmpty) {
       final url = resolvedUrl ?? await _resolveSource(track);
       if (url == null || url.isEmpty) {
-        _log('无法解析播放源: ${track.title}');
+        _log('cannot resolve playback source: ${track.title}');
         await _handleTrackFailure(track, currentL10n().playbackErrNoSource);
         return;
       }
@@ -372,7 +372,7 @@ mixin _PlaybackNotifierQueue on _PlaybackNotifierBase {
     state = state.copyWith(queue: nq, queueIndex: at);
     final url = resolvedUrl ?? await _resolveSource(track);
     if (url == null || url.isEmpty) {
-      _log('无法解析播放源: ${track.title}');
+      _log('cannot resolve playback source: ${track.title}');
       await _handleTrackFailure(track, currentL10n().playbackErrNoSource);
       return;
     }
@@ -446,7 +446,7 @@ mixin _PlaybackNotifierQueue on _PlaybackNotifierBase {
     if (!repeatModeCycle.contains(mode)) return;
     if (state.repeatMode == mode) return;
     state = state.copyWith(repeatMode: mode);
-    _log('播放模式 → ${repeatModeLabels[mode] ?? mode}');
+    _log('play mode -> ${repeatModeLabels[mode] ?? mode}');
   }
 
   void cycleRepeatMode() {
@@ -471,9 +471,9 @@ mixin _PlaybackNotifierQueue on _PlaybackNotifierBase {
     state = state.copyWith(shuffle: on);
     if (on) {
       _refillShuffleBag();
-      _log('随机播放已开启：队列顺序不变，将在整个队列中随机跳转');
+      _log('shuffle enabled: queue order unchanged, jumps randomly across the whole queue');
     } else {
-      _log('随机播放已关闭：按队列顺序播放');
+      _log('shuffle disabled: playing in queue order');
     }
   }
 
@@ -600,7 +600,7 @@ mixin _PlaybackNotifierQueue on _PlaybackNotifierBase {
     // 在本轮随机完队列后同样自动暂停，列表循环则自动开启下一轮。
     if (state.shuffle) {
       if (state.repeatMode == 'off' && _shuffleCycleExhausted()) {
-        _pauseAtQueueEnd('随机播放：本轮已随机播完队列，自动暂停');
+        _pauseAtQueueEnd('shuffle: random cycle for this round finished, pausing automatically');
         return;
       }
       await playNext();
@@ -610,7 +610,7 @@ mixin _PlaybackNotifierQueue on _PlaybackNotifierBase {
     // 此刻引擎已到 EOF 并自行退出，主动收尾销毁会话；之后按播放键走
     // 「无引擎」续播路径，从头重放本曲（与睡眠定时收尾同款处理）。
     if (isSequentialQueueEnd(state.repeatMode, state.queueIndex, q.length)) {
-      _pauseAtQueueEnd('顺序播放：已到队列末尾，自动暂停');
+      _pauseAtQueueEnd('sequential: reached queue end, pausing automatically');
       return;
     }
     await playNext();
@@ -623,14 +623,14 @@ mixin _PlaybackNotifierQueue on _PlaybackNotifierBase {
     final track = q[idx];
     final url = await _resolveSource(track, quality: state.quality);
     if (url == null || url.isEmpty) {
-      _log('单曲循环无法解析播放源: ${track.title}');
+      _log('repeat one cannot resolve playback source: ${track.title}');
       await _handleTrackFailure(
         track,
         currentL10n().playbackErrRepeatOneNoSource,
       );
       return;
     }
-    _log('单曲循环: ${track.title}');
+    _log('repeat one: ${track.title}');
     final ok = await _playTrackMeta(url, track);
     if (!ok) {
       await _handleTrackFailure(

@@ -53,22 +53,22 @@ internal static class SearchConcurrencyTests
         }
 
         var initial = Build(db, index, progress: null);
-        Program.Check("N20 初始构建 2 条", initial.Indexed == 2, initial.Indexed.ToString());
+        Program.Check("N20: the initial build has 2 entries", initial.Indexed == 2, initial.Indexed.ToString());
 
         var eraDir = Path.Combine(root, IndexerEngine.EraStoreDirName);
         var gen1Name = EraStore.CurrentPointer.Read(eraDir)
-            ?? throw new InvalidOperationException("初始构建未写 CURRENT");
+            ?? throw new InvalidOperationException("the initial build did not write CURRENT");
         var gen1Path = Path.Combine(eraDir, gen1Name);
 
         // 构建前打开的长生命周期句柄：跨整个重建存活。
         using var oldReader = new StoreReader(gen1Path);
-        Program.Check("N20 旧 reader 初始 2 文档",
+        Program.Check("N20: the old reader starts with 2 documents",
             oldReader.TotalDocs == 2, oldReader.TotalDocs.ToString());
-        Program.Check("N20 旧 reader 初始查询 2 命中",
+        Program.Check("N20: the old reader's first query gives 2 hits",
             LiteralHits(oldReader, "共同") == 2, LiteralHits(oldReader, "共同").ToString());
 
         var before = Query(index, "共同");
-        Program.Check("N20 构建前查询 2 命中", Ids(before) == "c1,c2", Ids(before));
+        Program.Check("N20: queries before the build give 2 hits", Ids(before) == "c1,c2", Ids(before));
 
         // 新增第 3 首：下一次全量重建会写新文件 + 切换 CURRENT。
         using (var conn = EndToEnd.Open(db))
@@ -107,41 +107,41 @@ internal static class SearchConcurrencyTests
         build.Start();
 
         // 构建线程停在 commit 阶段：新文件尚未写入，CURRENT 仍指向旧快照。
-        Program.Check("N20 后台构建停在 commit 阶段",
+        Program.Check("N20: the background build pauses at the commit phase",
             reached.Wait(TimeSpan.FromSeconds(30)), "timeout");
 
         var duringName = EraStore.CurrentPointer.Read(eraDir);
-        Program.Check("N20 构建中 CURRENT 仍指向旧快照",
+        Program.Check("N20: CURRENT still points at the old snapshot during the build",
             string.Equals(duringName, gen1Name, StringComparison.Ordinal), duringName ?? "(null)");
 
         var during = Query(index, "共同");
-        Program.Check("N20 构建中查询读旧快照（2 命中）", Ids(during) == "c1,c2", Ids(during));
-        Program.Check("N20 构建中旧 reader 仍完整",
+        Program.Check("N20: queries during the build read the old snapshot (2 hits)", Ids(during) == "c1,c2", Ids(during));
+        Program.Check("N20: the old reader stays complete during the build",
             oldReader.TotalDocs == 2 && LiteralHits(oldReader, "共同") == 2,
             $"{oldReader.TotalDocs}/{LiteralHits(oldReader, "共同")}");
 
         release.Set();
         var joined = build.Join(TimeSpan.FromSeconds(60));
-        Program.Check("N20 构建线程正常结束", joined && buildError is null,
+        Program.Check("N20: the build thread finishes normally", joined && buildError is null,
             buildError?.Message ?? (joined ? "ok" : "timeout"));
-        Program.Check("N20 重建结果 3 条", rebuilt?.Indexed == 3,
+        Program.Check("N20: the rebuild yields 3 entries", rebuilt?.Indexed == 3,
             rebuilt?.Indexed.ToString() ?? "(null)");
 
         // 新会话：必须看到新快照（CURRENT 已切换）。
         SearchSession.CloseCached();
         var gen2Name = EraStore.CurrentPointer.Read(eraDir);
-        Program.Check("N20 构建后 CURRENT 切到新快照",
+        Program.Check("N20: CURRENT switches to the new snapshot after the build",
             gen2Name is not null && !string.Equals(gen2Name, gen1Name, StringComparison.Ordinal),
             gen2Name ?? "(null)");
 
         var after = Query(index, "共同");
-        Program.Check("N20 构建后查询新快照（3 命中）", Ids(after) == "c1,c2,c3", Ids(after));
+        Program.Check("N20: queries after the build read the new snapshot (3 hits)", Ids(after) == "c1,c2,c3", Ids(after));
 
         // 旧句柄：旧文件已被清理，但已打开的 reader 仍是完整旧快照（Linux / Windows 均成立：
         // 前者 unlink 后 fd 仍可读，后者清理失败保留文件）。
-        Program.Check("N20 旧 reader 跨重建仍 2 文档",
+        Program.Check("N20: the old reader still has 2 documents across the rebuild",
             oldReader.TotalDocs == 2, oldReader.TotalDocs.ToString());
-        Program.Check("N20 旧 reader 跨重建仍 2 命中",
+        Program.Check("N20: the old reader still gives 2 hits across the rebuild",
             LiteralHits(oldReader, "共同") == 2, LiteralHits(oldReader, "共同").ToString());
     }
 

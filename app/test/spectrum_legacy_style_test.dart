@@ -20,7 +20,7 @@ void main() {
   const sourceMinHz = 40.0;
   const sourceMaxHz = 16000.0;
 
-  test('频谱设置项：legacy 已入白名单，偏好可持久化读回', () {
+  test('spectrum setting: legacy is whitelisted and the pref reads back after persistence', () {
     expect(spectrumStyles, contains('legacy'));
     expect(AppPrefs().spectrumStyle, defaultSpectrumStyle);
     final p = AppPrefs().copyWithSpectrumStyle('legacy');
@@ -29,8 +29,8 @@ void main() {
     expect(q.spectrumStyle, 'legacy');
   });
 
-  group('legacy 声明式样式', () {
-    test('声明 80–2000Hz 窗口、跳过最低 8 带、+5.7dB 旧量程', () {
+  group('legacy declarative style', () {
+    test('declares an 80-2000 Hz window, skips the lowest 8 bands, +5.7 dB legacy range', () {
       final style = const LegacySpectrumStyle();
       expect(style.id, 'legacy');
       final display = style.display;
@@ -43,7 +43,7 @@ void main() {
       expect(display.response.noiseFloor, 0.04);
     });
 
-    test('响应：零保持为零，正值按 dB/60 平移并夹到 [0,1]', () {
+    test('response: zero stays zero, positive values shift by dB/60 and clamp to [0,1]', () {
       const r = SpectrumResponseSpec(dbOffset: 5.7, noiseFloor: 0.04);
       expect(r.apply(0), 0);
       expect(r.apply(-1), 0);
@@ -71,7 +71,7 @@ void main() {
       band: band,
     );
 
-    test('输出每声道 120 带；低于显示窗口的源带不泄漏', () {
+    test('outputs 120 bands per channel; source bands below the display window do not leak', () {
       final r = make();
       expect(r.visibleBins, 120);
       expect(band.visibleBinsPerChannel, 120);
@@ -91,7 +91,7 @@ void main() {
       expect(dst.every((v) => v == 1), isTrue);
     });
 
-    test('正弦所在源带映射到旧版窗口的期望位置（～1kHz）', () {
+    test('the sine source band maps to the expected position in the legacy window (~1 kHz)', () {
       final r = make();
       const freq = 1000.0;
       final srcBin =
@@ -114,7 +114,7 @@ void main() {
       expect((peak - expected).abs(), lessThanOrEqualTo(2));
     });
 
-    test('重采样后应用响应：静音不抬底噪，有效值整体抬高', () {
+    test('post-resample response: mute leaves the noise floor alone, active values rise together', () {
       final r = make();
       final silent = Float64List(sourceBins);
       final loud = Float64List(sourceBins)..fillRange(0, sourceBins, 0.5);

@@ -13,7 +13,7 @@ import 'package:archoera_mvsync/services/lyrics/sources/streaming_lyric_source.d
 import 'package:archoera_mvsync/services/streaming/songloft/songloft_client.dart';
 
 void main() {
-  test('逐字格式识别：新版 YRC 不能被误判为 QRC', () {
+  test('per-char format detection: new YRC must not be mistaken for QRC', () {
     expect(
       detectStreamingLyricFormat('[0,2000](0,1000,0)晴(1000,1000,0)天'),
       'yrc',
@@ -25,7 +25,7 @@ void main() {
     );
     expect(detectStreamingLyricFormat('[00:00.000]普通歌词'), isNull);
   });
-  test('传统 YRC 原样交给引擎', () {
+  test('legacy YRC is handed to the engine verbatim', () {
     const raw = '[00:00.000]<0,1000>晴<1000,1000>天';
     final out = normalizeStreamingWordLyric(raw, 'yrc')!;
     expect(out.format, 'yrc');
@@ -34,7 +34,7 @@ void main() {
     expect(groups.single.original.text, '晴天');
   });
 
-  test('新版 YRC（[ms,dur](start,dur,flag)字）转传统 YRC', () {
+  test('new YRC ([ms,dur](start,dur,flag) lines) converts to legacy YRC', () {
     const raw = '[1200,2000](1200,800,0)晴(2000,1200,0)天';
     final out = normalizeStreamingWordLyric(raw, 'yrc')!;
     expect(out.format, 'yrc');
@@ -44,7 +44,7 @@ void main() {
     expect(groups.single.fragments?.map((f) => f.text).join(), '晴天');
   });
 
-  test('非标准 [ms,dur] 行头 + <rel,dur> 字级：只重写行头', () {
+  test('non-standard [ms,dur] line headers + <rel,dur> per-char: only the headers are rewritten', () {
     const raw = '[0,2000]<0,1000>晴<1000,1000>天';
     final out = normalizeStreamingWordLyric(raw, 'yrc')!;
     expect(out.content, startsWith('[00:00.000]<0,1000>晴'));
@@ -52,7 +52,7 @@ void main() {
     expect(groups.single.original.text, '晴天');
   });
 
-  test('QRC 原样返回，引擎按 qrc 归一化', () {
+  test('QRC returned verbatim, engine normalizes by qrc', () {
     const raw = '[0,2000]晴(0,1000)天(1000,1000)';
     final out = normalizeStreamingWordLyric(raw, 'qrc')!;
     expect(out.format, 'qrc');

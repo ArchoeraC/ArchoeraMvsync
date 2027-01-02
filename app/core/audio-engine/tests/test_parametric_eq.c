@@ -109,19 +109,19 @@ static void test_c_api_passthrough(void)
     if (!c) return;
 
     parametric_eq_process(c, a, N_FRAMES); /* 默认无段 = 直通 */
-    CHECK(memcmp(a, b, sizeof(a)) == 0, "peq 默认旁通非逐位一致");
+    CHECK(memcmp(a, b, sizeof(a)) == 0, "peq default bypass not bit-identical");
 
     /* 有段但全零增益仍逐位 */
     float zero[] = { PEQ_KIND_PEAK, 1000.0f, 1.0f, 0.0f };
     parametric_eq_set_bands(c, zero, 1);
     parametric_eq_process(c, a, N_FRAMES);
-    CHECK(memcmp(a, b, sizeof(a)) == 0, "peq 全零增益非逐位一致");
+    CHECK(memcmp(a, b, sizeof(a)) == 0, "peq all-zero gains not bit-identical");
 
     /* 显式禁用 → 逐位 */
     parametric_eq_set_bands(c, k_flat, K_BANDS);
     parametric_eq_set_enabled(c, false);
     parametric_eq_process(c, a, N_FRAMES);
-    CHECK(memcmp(a, b, sizeof(a)) == 0, "peq 禁用非逐位一致");
+    CHECK(memcmp(a, b, sizeof(a)) == 0, "peq disabled not bit-identical");
 
     parametric_eq_destroy(c);
 }
@@ -145,7 +145,7 @@ static void test_c_api_peak_boost(void)
     parametric_eq_process(c, buf, n);
     double r = rms_of(buf + n / 4, n / 2);
     printf("  PEQ peak +6dB @1k: rms=%.4f\n", r);
-    CHECK(r > 1.1, "peak 未抬升（rms=%.4f）", r);
+    CHECK(r > 1.1, "peak filter did not boost (rms=%.4f)", r);
 
     free(buf);
     parametric_eq_destroy(c);
@@ -172,7 +172,7 @@ static void test_c_api_guard(void)
     parametric_eq_process(c, buf, N_FRAMES);
     int ok = 1;
     for (int i = 0; i < N_SAMPLES; i++) if (!isfinite(buf[i])) { ok = 0; break; }
-    CHECK(ok, "peq 非法参数产生 NaN/Inf");
+    CHECK(ok, "peq invalid parameters produced NaN/Inf");
 
     parametric_eq_destroy(c);
 }
@@ -224,7 +224,7 @@ static void test_kernel_passthrough(void)
     if (!zk) return;
 
     zk_dsp_peq_process(zk, a, N_FRAMES);
-    CHECK(memcmp(a, b, sizeof(a)) == 0, "zk peq 默认旁通非逐位一致");
+    CHECK(memcmp(a, b, sizeof(a)) == 0, "zk peq default bypass not bit-identical");
 
     /* 一阶非法参数防护 */
     zk_dsp_peq_set_band(zk, 0, 0, NAN, 0.0f, INFINITY);
@@ -234,7 +234,7 @@ static void test_kernel_passthrough(void)
     zk_dsp_peq_process(zk, a, N_FRAMES);
     int ok = 1;
     for (int i = 0; i < N_SAMPLES; i++) if (!isfinite(a[i])) { ok = 0; break; }
-    CHECK(ok, "zk peq 非法参数产生 NaN/Inf");
+    CHECK(ok, "zk peq invalid parameters produced NaN/Inf");
 
     zk_dsp_peq_destroy(zk);
 }
@@ -242,7 +242,7 @@ static void test_kernel_passthrough(void)
 
 int main(void)
 {
-    printf("test_parametric_eq: 参数化 EQ（方向① D1）\n");
+    printf("test_parametric_eq: parametric EQ (direction 1 D1)\n");
     test_c_api_passthrough();
     test_c_api_peak_boost();
     test_c_api_guard();
@@ -250,11 +250,11 @@ int main(void)
     test_kernel_vs_c();
     test_kernel_passthrough();
 #else
-    printf("  (HAS_ARCHOERA_KERNEL 未定义，跳过内核对照)\n");
+    printf("  (HAS_ARCHOERA_KERNEL undefined, skipping kernel comparison)\n");
 #endif
 
     if (fails) {
-        fprintf(stderr, "test_parametric_eq: %d 处失败\n", fails);
+        fprintf(stderr, "test_parametric_eq: %d failure(s)\n", fails);
         return 1;
     }
     printf("test_parametric_eq: ALL PASS\n");

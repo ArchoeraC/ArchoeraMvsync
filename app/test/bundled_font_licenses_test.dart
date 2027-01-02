@@ -13,7 +13,7 @@ import 'package:archoera_mvsync/licenses/bundled_font_licenses.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  test('内嵌许可正文随包可得且为官方原文', () async {
+  test('bundled license texts are present and verbatim upstream', () async {
     final sections = await loadBundledFontLicenseSections();
     expect(sections, hasLength(bundledFontLicenses.length));
 
@@ -30,8 +30,8 @@ void main() {
 
     for (final (title, body) in sections) {
       expect(title.trim(), isNotEmpty);
-      expect(body.trim(), isNotEmpty, reason: '「$title」正文不应为空');
-      expect(body.startsWith('\n\n'), isTrue, reason: '正文须以换行起始（与标题分段渲染）');
+      expect(body.trim(), isNotEmpty, reason: '"$title" body must not be empty');
+      expect(body.startsWith('\n\n'), isTrue, reason: 'the body must start with a newline (sectioned rendering with the title)');
     }
   });
 }

@@ -212,14 +212,8 @@ const List<BundledThirdPartyLicense> bundledThirdPartyLicenses = [
     assetPath: 'assets/licenses/MIT.txt',
   ),
 
-  // ---- shell（Rust）/ songloft（Go）：依赖分组条目 ---
+  // ---- songloft（Go）：依赖分组条目 ---
   //      逐项清单（含传递依赖）随包 licenses/<模块>-THIRD-PARTY-LICENSES.md。
-  BundledThirdPartyLicense(
-    name: 'shell — Rust crates（serde_json/indexmap/libc 等）',
-    licenseId: 'MIT / Apache-2.0',
-    homeUrl: 'https://crates.io',
-    assetPath: 'assets/licenses/Apache-2.0.txt',
-  ),
   BundledThirdPartyLicense(
     name: 'songloft — Go 运行时 / 标准库',
     licenseId: 'BSD-3-Clause',

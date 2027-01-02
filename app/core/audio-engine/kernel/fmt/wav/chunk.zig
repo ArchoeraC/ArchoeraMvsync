@@ -129,14 +129,14 @@ inline fn readU64(b: []const u8, endian: std.builtin.Endian) u64 {
 
 const testing = std.testing;
 
-test "chunk: GUID 常量长度与唯一性" {
+test "chunk: GUID constant length and uniqueness" {
     try testing.expectEqual(@as(usize, 16), riff_guid.len);
     try testing.expect(std.mem.eql(u8, &fmt_guid, &data_guid) == false);
     try testing.expectEqual(@as(u8, 'f'), fmt_guid[0]);
     try testing.expectEqual(@as(u8, 'd'), data_guid[0]);
 }
 
-test "chunk: RIFF 头读取与跳过（含奇对齐）" {
+test "chunk: RIFF header read and skip (including odd alignment)" {
     // "fmt " size=16 + payload 16 + "JUNK" size=5 + payload 5 + pad
     var bytes = std.ArrayList(u8).empty;
     defer bytes.deinit(testing.allocator);
@@ -159,7 +159,7 @@ test "chunk: RIFF 头读取与跳过（含奇对齐）" {
     try testing.expect((try nextChunk(&reader, .riff, .little)) == null);
 }
 
-test "chunk: W64 头与 8 字节对齐" {
+test "chunk: W64 header and 8-byte alignment" {
     var bytes = std.ArrayList(u8).empty;
     defer bytes.deinit(testing.allocator);
     // riff GUID + filesize + wave GUID
@@ -183,7 +183,7 @@ test "chunk: W64 头与 8 字节对齐" {
     try testing.expect((try nextChunk(&reader, .w64, .little)) == null);
 }
 
-test "chunk: AIFF 头与奇对齐" {
+test "chunk: AIFF header and odd alignment" {
     var bytes = std.ArrayList(u8).empty;
     defer bytes.deinit(testing.allocator);
     try bytes.appendSlice(testing.allocator, "FORM\x00\x00\x00\x20AIFF");

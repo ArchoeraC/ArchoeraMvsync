@@ -56,7 +56,7 @@ internal sealed partial class SearchSession
         }
         catch (Exception ex) when (ex is InvalidDataException or InvalidOperationException)
         {
-            Log.LogWarn("indexer", $"丢词重排计数失败（按 0 处理）: {ex.Message}");
+            Log.LogWarn("indexer", $"dropped-term rerank count failed (treated as 0): {ex.Message}");
             return 0;
         }
     }
@@ -102,7 +102,7 @@ internal sealed partial class SearchSession
             }
             catch (Exception ex) when (ex is InvalidDataException or InvalidOperationException)
             {
-                Log.LogWarn("indexer", $"模糊词典加载失败，退回无词典过滤: {ex.Message}");
+                Log.LogWarn("indexer", $"fuzzy dictionary load failed, falling back to no dictionary filter: {ex.Message}");
                 terms.Clear();
             }
         }

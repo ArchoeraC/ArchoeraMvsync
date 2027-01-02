@@ -23,7 +23,7 @@ comptime {
     for (st.field_names, st.field_types) |name, ty| {
         if (std.mem.eql(u8, name, "fast")) fast_len = @typeInfo(ty).array.len;
     }
-    if (fast_len != 256) @compileError("huff.fast 表长必须为 256（prefix_bits=8）");
+    if (fast_len != 256) @compileError("huff.fast table length must be 256 (prefix_bits=8)");
 }
 
 pub const DCA_CHANNELS: usize = 7;
@@ -2061,7 +2061,7 @@ pub fn remapOrder(mask: u32, order: *[8]u32) usize {
     return nout;
 }
 
-test "dts core: remapOrder 声道序与 验收基准 一致" {
+test "dts core: remapOrder channel order matches the baseline" {
     var o: [8]u32 = undefined;
     try std.testing.expectEqual(@as(usize, 2), remapOrder(t.speaker_l | t.speaker_r, &o));
     try std.testing.expectEqual(@as(u32, 1), o[0]);
@@ -2081,7 +2081,7 @@ test "dts core: remapOrder 声道序与 验收基准 一致" {
 const golden_frame_48s = @embedFile("golden_48s_frame.bin");
 const golden_pcm_48s = @embedFile("golden_48s_frame_pcm.bin");
 
-test "dts core: 48k 立体声首帧 decode == 验收基准 逐样本一致 s32" {
+test "dts core: 48k stereo first frame decode == baseline, identical s32 samples" {
     var dec = DcaDecoder.init(std.testing.allocator);
     defer dec.deinit();
     var f: DecodedFrame = undefined;
@@ -2108,7 +2108,7 @@ test "dts core: 48k 立体声首帧 decode == 验收基准 逐样本一致 s32" 
 const core51_content_payload = @embedFile("core51_24_48_768_payload.bin");
 const core51_content_gt = @embedFile("core51_24_48_768_gt.s32.bin");
 
-test "dts core: 5.1 24bit 内容多帧（含 LFE）== 验收基准 逐样本一致（丢 2 初始帧后）" {
+test "dts core: 5.1 24-bit multi-frame content (with LFE) == baseline after dropping 2 leading frames" {
     var dec = DcaDecoder.init(std.testing.allocator);
     defer dec.deinit();
 
@@ -2165,7 +2165,7 @@ fn testPackBits(bytes: []u8, pos: *usize, value: u32, n: u5) void {
     }
 }
 
-test "dts core: parseBlockCodes 常数除数展开与运行期除法逐位一致" {
+test "dts core: parseBlockCodes constant divisor expansion matches runtime division bit for bit" {
     var dec = DcaDecoder.init(std.testing.allocator);
     defer dec.deinit();
     var prng = std.Random.DefaultPrng.init(0x0b10);
@@ -2214,7 +2214,7 @@ test "dts core: parseBlockCodes 常数除数展开与运行期除法逐位一致
     }
 }
 
-test "dts core: extractAudio Huffman 批量快路径与逐符号 huff.decode 一致" {
+test "dts core: extractAudio huffman batch fast path matches per-symbol huff.decode" {
     var dec = DcaDecoder.init(std.testing.allocator);
     defer dec.deinit();
     var prng = std.Random.DefaultPrng.init(0x5eed);

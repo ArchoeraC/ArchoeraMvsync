@@ -53,7 +53,7 @@ extension _PlaybackActions on _PlaybackSectionState {
         mode: ProcessStartMode.detached,
       );
     } catch (e) {
-      Log.e('engine', '重启应用失败（请手动重启）：$e');
+      Log.e('engine', 'restart app failed (please restart manually): $e');
     }
     await quitApplication(ref);
   }

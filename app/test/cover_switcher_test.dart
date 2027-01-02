@@ -44,7 +44,7 @@ Widget _app({
 );
 
 void main() {
-  testWidgets('fade：切歌瞬间新旧封面同时存在，结束后释放旧封面', (tester) async {
+  testWidgets('fade: old and new artwork coexist on a track switch and the old one is released after', (tester) async {
     final track = ValueNotifier(0);
     addTearDown(track.dispose);
 
@@ -90,7 +90,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('fade：新旧内容尺寸不同也不改变居中位置', (tester) async {
+  testWidgets('fade: differing sizes do not change the centered position', (tester) async {
     final track = ValueNotifier(0);
     addTearDown(track.dispose);
 
@@ -144,7 +144,7 @@ void main() {
     );
   });
 
-  testWidgets('fade：关闭系统动画时直接切换', (tester) async {
+  testWidgets('fade: switches directly when system animations are off', (tester) async {
     final track = ValueNotifier(0);
     addTearDown(track.dispose);
 
@@ -159,7 +159,7 @@ void main() {
     expect(find.text('cover-1'), findsOneWidget);
   });
 
-  testWidgets('scale：离场结束前不挂载新封面（out-in）', (tester) async {
+  testWidgets('scale: mounts no new artwork before the exit ends (out-in)', (tester) async {
     final track = ValueNotifier(0);
     addTearDown(track.dispose);
 
@@ -186,7 +186,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('slide：离场结束前不挂载新封面（out-in）', (tester) async {
+  testWidgets('slide: mounts no new artwork before the exit ends (out-in)', (tester) async {
     final track = ValueNotifier(0);
     addTearDown(track.dispose);
 
@@ -213,7 +213,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('未知样式回退 scale，仍是 out-in', (tester) async {
+  testWidgets('unknown styles fall back to scale and stay out-in', (tester) async {
     final track = ValueNotifier(0);
     addTearDown(track.dispose);
 
@@ -230,7 +230,7 @@ void main() {
     expect(find.text('cover-1'), findsOneWidget);
   });
 
-  testWidgets('scale：关闭系统动画时直接切换', (tester) async {
+  testWidgets('scale: switches directly when system animations are off', (tester) async {
     final track = ValueNotifier(0);
     addTearDown(track.dispose);
 

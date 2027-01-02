@@ -111,7 +111,7 @@ static void test_eq_passthrough(void)
     /* 默认全零增益 + preamp=0：逐位直通 */
     dspref_eq_process(cref, in_a, N_FRAMES);
     zk_dsp_eq_process(zk, in_b, N_FRAMES);
-    CHECK(memcmp(in_a, in_b, sizeof(in_a)) == 0, "eq passthrough 非逐位一致");
+    CHECK(memcmp(in_a, in_b, sizeof(in_a)) == 0, "eq passthrough not bit-identical");
 
     dspref_eq_destroy(cref);
     zk_dsp_eq_destroy(zk);
@@ -186,7 +186,7 @@ static void test_limiter_defaults(void)
     CHECK(zk != NULL, "limiter create failed");
     if (!zk) return;
     float t = zk_dsp_limiter_get_threshold(zk);
-    CHECK(fabsf(t - (-1.0f)) < 1e-6f, "limiter 默认阈值=%.4f != -1", t);
+    CHECK(fabsf(t - (-1.0f)) < 1e-6f, "limiter default threshold=%.4f != -1", t);
     zk_dsp_limiter_destroy(zk);
 }
 
@@ -224,7 +224,7 @@ static void test_loudness(void)
 
 int main(void)
 {
-    printf("test_dsp_kernel: Zig 内核 DSP vs C 实现对照\n");
+    printf("test_dsp_kernel: zig kernel DSP vs C reference\n");
     test_eq_passthrough();
     test_eq_processing();
     test_limiter(-1.0f);
@@ -233,7 +233,7 @@ int main(void)
     test_loudness();
 
     if (fails) {
-        fprintf(stderr, "test_dsp_kernel: %d 处失败\n", fails);
+        fprintf(stderr, "test_dsp_kernel: %d failure(s)\n", fails);
         return 1;
     }
     printf("test_dsp_kernel: ALL PASS\n");

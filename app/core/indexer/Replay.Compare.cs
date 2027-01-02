@@ -44,14 +44,14 @@ internal static partial class Replay
                 case "--out" when i + 1 < args.Length: outPath = args[++i]; break;
                 case "--allow-subset": allowSubset = true; break;
                 case "-h" or "--help": return PrintHelp();
-                default: return Fail($"未知参数: {args[i]}");
+                default: return Fail($"unknown argument: {args[i]}");
             }
         }
 
-        if (baselinePath is null) return Fail("缺少 --baseline <baseline.json>");
-        if (runPath is null) return Fail("缺少 --run <run.json>");
-        if (!File.Exists(baselinePath)) return Fail($"基线不存在: {baselinePath}");
-        if (!File.Exists(runPath)) return Fail($"待比较结果不存在: {runPath}");
+        if (baselinePath is null) return Fail("missing --baseline <baseline.json>");
+        if (runPath is null) return Fail("missing --run <run.json>");
+        if (!File.Exists(baselinePath)) return Fail($"baseline not found: {baselinePath}");
+        if (!File.Exists(runPath)) return Fail($"result to compare not found: {runPath}");
 
         BaselineFile baseline;
         BaselineFile run;
@@ -62,7 +62,7 @@ internal static partial class Replay
         }
         catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException or InvalidDataException)
         {
-            return Fail($"读取基线失败: {ex.Message}");
+            return Fail($"read baseline failed: {ex.Message}");
         }
 
         var baselineById = new Dictionary<string, BaselineResult>(baseline.Results.Count, StringComparer.Ordinal);
@@ -79,15 +79,15 @@ internal static partial class Replay
         {
             // 同集时 hash 必须相等：hash 由 (id, query, scope) 决定，相等才能保证「同查询集」。
             if (!string.Equals(baseline.QueriesHash, run.QueriesHash, StringComparison.Ordinal))
-                return Fail($"queries.hash 不同: {baseline.QueriesHash} vs {run.QueriesHash}（查询集不同不可比）");
+                return Fail($"queries.hash differs: {baseline.QueriesHash} vs {run.QueriesHash} (different query sets are not comparable)");
             compareIds = baseline.Results.Select(result => result.Id).ToList();
         }
         else if (!allowSubset)
         {
             return Fail(
-                $"查询集不同: 基线独有 {onlyBaseline.Count.ToString(CultureInfo.InvariantCulture)} 条、"
-                + $"结果独有 {onlyRun.Count.ToString(CultureInfo.InvariantCulture)} 条"
-                + $"{DescribeIds(onlyBaseline, onlyRun)}（查询集不同不可比；手工裁剪请加 --allow-subset）");
+                $"query sets differ: baseline only {onlyBaseline.Count.ToString(CultureInfo.InvariantCulture)} entries, "
+                + $"result only {onlyRun.Count.ToString(CultureInfo.InvariantCulture)} entries"
+                + $"{DescribeIds(onlyBaseline, onlyRun)} (different query sets are not comparable; add --allow-subset for a manual subset)");
         }
         else
         {
@@ -96,11 +96,11 @@ internal static partial class Replay
             // hash 相等，而是把两边 hash 写进日志，并把跳过条数写在汇总里，避免「悄悄少了查询」。
             compareIds = baseline.Results.Select(result => result.Id).Where(runById.ContainsKey).ToList();
             if (compareIds.Count == 0)
-                return Fail("--allow-subset: 两份结果没有共同查询，无可比较内容");
+                return Fail("--allow-subset: the two results share no query, nothing to compare");
             Log.LogWarn("replay",
-                $"--allow-subset: 只比较交集 {compareIds.Count.ToString(CultureInfo.InvariantCulture)} 条"
-                + $"（跳过基线独有 {onlyBaseline.Count.ToString(CultureInfo.InvariantCulture)} 条 / "
-                + $"结果独有 {onlyRun.Count.ToString(CultureInfo.InvariantCulture)} 条）；"
+                $"--allow-subset: comparing only the {compareIds.Count.ToString(CultureInfo.InvariantCulture)} shared entries"
+                + $" (skipping {onlyBaseline.Count.ToString(CultureInfo.InvariantCulture)} baseline-only entries / "
+                + $"{onlyRun.Count.ToString(CultureInfo.InvariantCulture)} result-only entries); "
                 + $"hash {baseline.QueriesHash} vs {run.QueriesHash}");
         }
 
@@ -113,7 +113,7 @@ internal static partial class Replay
             if (oldResult.Query.Length > 0 && newResult.Query.Length > 0
                 && !string.Equals(oldResult.Query, newResult.Query, StringComparison.Ordinal))
             {
-                return Fail($"查询文本不同: {id} 「{oldResult.Query}」 vs 「{newResult.Query}」（查询集不可比）");
+                return Fail($"query text differs: {id} \"{oldResult.Query}\" vs \"{newResult.Query}\" (query sets not comparable)");
             }
 
             var query = oldResult.Query.Length > 0 ? oldResult.Query : newResult.Query;
@@ -136,7 +136,7 @@ internal static partial class Replay
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
             {
-                return Fail($"写出 diff 失败: {ex.Message}");
+                return Fail($"write diff failed: {ex.Message}");
             }
             // stdout 始终有一条汇总 JSON（含 aggregate），便于 CI 直接抓取；完整报告落在 --out。
             Console.WriteLine(RenderDiff(diffs, baseline.QueriesHash, includeResults: false, outPath: fullOut));
@@ -152,47 +152,47 @@ internal static partial class Replay
         var root = document.RootElement;
 
         if (root.ValueKind != JsonValueKind.Object)
-            throw new InvalidDataException($"{path}: 顶层必须是 JSON 对象（§6.7.4 基线）");
+            throw new InvalidDataException($"{path}: top level must be a JSON object (§6.7.4 baseline)");
         if (!root.TryGetProperty("schema", out var schema)
             || schema.ValueKind != JsonValueKind.Number
             || !schema.TryGetInt32(out var version)
             || version != 1)
         {
-            throw new InvalidDataException($"{path}: schema 必须为 1（§6.7.4 基线）");
+            throw new InvalidDataException($"{path}: schema must be 1 (§6.7.4 baseline)");
         }
         if (!root.TryGetProperty("queries", out var queries) || queries.ValueKind != JsonValueKind.Object)
-            throw new InvalidDataException($"{path}: 缺少 queries 对象");
+            throw new InvalidDataException($"{path}: missing queries object");
         var hash = ReadString(queries, "hash");
         if (string.IsNullOrEmpty(hash))
-            throw new InvalidDataException($"{path}: queries.hash 缺失（无法判定查询集是否可比）");
+            throw new InvalidDataException($"{path}: queries.hash missing (cannot tell whether the query sets are comparable)");
         if (!root.TryGetProperty("results", out var results) || results.ValueKind != JsonValueKind.Object)
-            throw new InvalidDataException($"{path}: 缺少 results 对象");
+            throw new InvalidDataException($"{path}: missing results object");
 
         var list = new List<BaselineResult>();
         var seen = new HashSet<string>(StringComparer.Ordinal);
         foreach (var property in results.EnumerateObject())
         {
             if (!seen.Add(property.Name))
-                throw new InvalidDataException($"{path}: results.{property.Name} 重复（基线 id 不可复用）");
+                throw new InvalidDataException($"{path}: duplicate results.{property.Name} (a baseline id cannot be reused)");
 
             var entry = property.Value;
             if (entry.ValueKind != JsonValueKind.Object)
-                throw new InvalidDataException($"{path}: results.{property.Name} 必须是对象");
+                throw new InvalidDataException($"{path}: results.{property.Name} must be an object");
             if (!entry.TryGetProperty("ids", out var ids) || ids.ValueKind != JsonValueKind.Array)
-                throw new InvalidDataException($"{path}: results.{property.Name} 缺少 ids 数组");
+                throw new InvalidDataException($"{path}: results.{property.Name} is missing the ids array");
 
             var values = new List<string>();
             foreach (var id in ids.EnumerateArray())
             {
                 if (id.ValueKind != JsonValueKind.String)
-                    throw new InvalidDataException($"{path}: results.{property.Name}.ids 含非字符串元素");
+                    throw new InvalidDataException($"{path}: results.{property.Name}.ids contains non-string elements");
                 values.Add(id.GetString() ?? "");
             }
             list.Add(new BaselineResult(property.Name, ReadString(entry, "query") ?? "", values));
         }
 
         if (list.Count == 0)
-            throw new InvalidDataException($"{path}: results 为空（没有可比较的查询）");
+            throw new InvalidDataException($"{path}: results is empty (no query to compare)");
         return new BaselineFile(hash, list);
     }
 
@@ -360,9 +360,9 @@ internal static partial class Replay
         const int SampleLimit = 5;
         var parts = new List<string>(2);
         if (baselineOnly.Count > 0)
-            parts.Add("基线独有: " + string.Join(',', baselineOnly.Take(SampleLimit)));
+            parts.Add("baseline only: " + string.Join(',', baselineOnly.Take(SampleLimit)));
         if (runOnly.Count > 0)
-            parts.Add("结果独有: " + string.Join(',', runOnly.Take(SampleLimit)));
-        return parts.Count == 0 ? "" : "（" + string.Join("；", parts) + "）";
+            parts.Add("result only: " + string.Join(',', runOnly.Take(SampleLimit)));
+        return parts.Count == 0 ? "" : "(" + string.Join("; ", parts) + ")";
     }
 }

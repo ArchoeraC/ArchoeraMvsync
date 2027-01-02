@@ -49,7 +49,7 @@ internal static partial class EraQueryPlan
                 atoms.Add(new Atom(phrase.Tokens, phrase.PrefixLast, scope));
                 return new ScoreLeaf(atoms.Count - 1);
             default:
-                throw new InvalidOperationException($"未知 AST 节点 {node?.GetType().Name}");
+                throw new InvalidOperationException($"unknown AST node {node?.GetType().Name}");
         }
     }
 
@@ -63,7 +63,7 @@ internal static partial class EraQueryPlan
             or.Children.Select(child => BuildNode(child, scope, seg)).ToList()),
         FtsTerm term => BuildAtomIter(seg, new Atom(new[] { term.Token }, term.Prefix, scope)),
         FtsPhrase phrase => BuildAtomIter(seg, new Atom(phrase.Tokens, phrase.PrefixLast, scope)),
-        _ => throw new InvalidOperationException($"未知 AST 节点 {node?.GetType().Name}"),
+        _ => throw new InvalidOperationException($"unknown AST node {node?.GetType().Name}"),
     };
 
     private static IDocIter BuildAtomIter(SegmentReaders seg, Atom atom)

@@ -32,8 +32,7 @@ bash packaging/linux/build-release.sh all
   `dlopen` 的 Flutter 插件（`libcnativeapi.so` 等）也会显式 `--library` 传入，否则打包后启动报 `cannot open shared object file`。
 - **AppStream 元数据**：AppDir 里 `.desktop` 文件名必须等于组件 ID（`awa.archoera.betastudio2.archoera_mvsync.desktop`，与 deb/rpm/arch/nix/flatpak 一致），metainfo 以
   `<id>.metainfo.xml` 安装，并额外提供同名 `<id>.appdata.xml` 别名——appimagetool 只按桌面文件名找 appdata，缺了会打印 "AppStream upstream metadata is missing"。
-- **flatpak**：包装预构建 bundle（不源码构建），bundle 整体放 `/app`。**nix**：`package.sh nix` 预置 flake 工作目录，由 NixOS 环境 `nix build`。`archoera_mvsync` 自带
-  `archoerashell` 子命令（纯二进制 tar 与各包一致）。
+- **flatpak**：包装预构建 bundle（不源码构建），bundle 整体放 `/app`。**nix**：`package.sh nix` 预置 flake 工作目录，由 NixOS 环境 `nix build`。
 ## 3. macOS
 发布流程全部收敛在 `packaging/macos/build-release.sh`，**只能在 macOS 上运行**（`uname -s` 不是 Darwin 直接退出 2），只用 macOS 自带工具（`otool` / `install_name_tool` /
 `codesign` / `lipo` / `hdiutil` / `ditto` / `xcrun`）加 Homebrew 的 `dylibbundler`，不与 Linux 脚本混用。
@@ -42,7 +41,7 @@ bash packaging/linux/build-release.sh all
 bash packaging/macos/build-release.sh all --arch arm64
 #   all = bundle → verify → package；任一步失败即整体失败
 #   bundle  : native/ 装配 + dylibbundler + install_name 归一化 + 许可 + 重签 + 清单
-#   verify  : Mach-O 依赖守卫 + dyld 实际 dlopen 全部 FFI 库 + archoerashell --version
+#   verify  : Mach-O 依赖守卫 + dyld 实际 dlopen 全部 FFI 库
 #   package : DMG（拖拽安装）+ zip（ditto）
 #   可选：--app <.app>  --version <ver>  SKIP_DMG=1  ARCHOERA_SKIP_DLOPEN=1
 ```

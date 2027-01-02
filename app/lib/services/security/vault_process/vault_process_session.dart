@@ -67,7 +67,7 @@ class _VaultSession {
         includeParentEnvironment: false,
       ).timeout(_cmdTimeout);
     } on TimeoutException {
-      Log.e('vault', 'vault serve 启动超时（超过 ${_cmdTimeout.inSeconds}s）');
+      Log.e('vault', 'vault serve start timeout (over ${_cmdTimeout.inSeconds}s)');
       throw VaultException(
         'vault 进程启动超时（超过 ${_cmdTimeout.inSeconds}s）',
         reason: VaultErrorReason.processStartTimeout,

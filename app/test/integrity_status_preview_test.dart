@@ -44,7 +44,7 @@ Future<void> _loadFonts() async {
 }
 
 void main() {
-  testWidgets('渲染原生库完整性状态行（四态预览图）', (tester) async {
+  testWidgets('renders the native library integrity status row (four-state preview)', (tester) async {
     await _loadFonts();
 
     tester.view.physicalSize = const Size(900, 1400);
@@ -117,7 +117,7 @@ void main() {
     expect(
       File('${outDir.path}/missing.png').existsSync(),
       isTrue,
-      reason: '预览图应已写出',
+      reason: 'the preview image must be written',
     );
   });
 }

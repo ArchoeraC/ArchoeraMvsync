@@ -25,7 +25,7 @@ internal static class PlanVectorTests
         var dir = ResolvePlanDir();
         if (dir is null)
         {
-            Program.Check("plan vectors 目录存在", false, "找不到 tests/vectors/plan");
+            Program.Check("the plan vectors directory exists", false, "tests/vectors/plan not found");
             return;
         }
 
@@ -33,7 +33,7 @@ internal static class PlanVectorTests
         Array.Sort(files, StringComparer.Ordinal);
         if (files.Length == 0)
         {
-            Program.Check("plan vectors 非空", false, dir);
+            Program.Check("plan vectors are non-empty", false, dir);
             return;
         }
 
@@ -58,14 +58,14 @@ internal static class PlanVectorTests
                 }
                 catch (Exception ex) when (ex is JsonException or FormatException or InvalidOperationException)
                 {
-                    Program.Check($"plan {fileName}:{lineNumber} 行格式", false, ex.Message);
+                    Program.Check($"plan {fileName}:{lineNumber} line format", false, ex.Message);
                     continue;
                 }
 
                 if (!seenIds.Add(vector.Id))
                 {
-                    Program.Check($"plan {fileName}:{lineNumber} id 唯一", false,
-                        $"重复 id {vector.Id}");
+                    Program.Check($"plan {fileName}:{lineNumber} ids are unique", false,
+                        $"duplicate id {vector.Id}");
                     continue;
                 }
 
@@ -75,7 +75,7 @@ internal static class PlanVectorTests
         }
 
         if (caseCount == 0)
-            Program.Check("plan vectors 含用例", false, $"{dir} 中没有可解析的用例");
+            Program.Check("plan vectors contain cases", false, $"no parseable cases in {dir}");
         else
             Console.WriteLine($"plan vectors: {caseCount} cases / {files.Length} file(s)");
     }
@@ -115,7 +115,7 @@ internal static class PlanVectorTests
 
         // 2) terms 序列（逐项相等）。
         var actualTerms = plan.Terms.Select(t => t.Surface).ToArray();
-        Program.Check($"{c.Id} terms 数量", actualTerms.Length == c.Terms.Length,
+        Program.Check($"{c.Id} term count", actualTerms.Length == c.Terms.Length,
             $"expected {c.Terms.Length} / actual {actualTerms.Length}");
         var termCount = Math.Min(actualTerms.Length, c.Terms.Length);
         for (var i = 0; i < termCount; i++)
@@ -125,7 +125,7 @@ internal static class PlanVectorTests
         }
 
         // 3) steps：数量 + 顺序 + 每步结构字段。
-        Program.Check($"{c.Id} steps 数量", plan.Steps.Count == c.Steps.Count,
+        Program.Check($"{c.Id} step count", plan.Steps.Count == c.Steps.Count,
             $"expected {c.Steps.Count} / actual {plan.Steps.Count}");
         var stepCount = Math.Min(plan.Steps.Count, c.Steps.Count);
         for (var i = 0; i < stepCount; i++)
@@ -157,7 +157,7 @@ internal static class PlanVectorTests
         foreach (var forbidden in c.NotSteps)
         {
             Program.Check($"{c.Id} notSteps {forbidden}", !actualIds.Contains(forbidden),
-                "step 存在");
+                "the step exists");
         }
 
         // 5) 确定性：同输入再编译一次，序列化字节级一致。

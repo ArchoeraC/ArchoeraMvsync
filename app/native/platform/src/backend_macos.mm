@@ -281,7 +281,7 @@ static void popUpTrayMenu(NSStatusItem* item, NSMenu* menu) {
 /// ScreensDidSleep，不得触发退出）。仅上报一次会话结束，由 Dart 统一落盘退出。
 - (void)onWillPowerOff:(NSNotification*)note {
     (void)note;
-    archoera::log(1, "platform", "NSWorkspaceWillPowerOff → 系统会话结束");
+    archoera::log(1, "platform", "NSWorkspaceWillPowerOff -> system session ending");
     archoera::dispatch(archoera::makeSessionEnd());
 }
 
@@ -1427,7 +1427,7 @@ void applyTrayIcon(NSStatusItem* item, NSString* path) {
     if (path == nil || path.length == 0) return;
     NSImage* image = [[NSImage alloc] initWithContentsOfFile:path];
     if (image == nil) {
-        log(2, "platform", "tray: 图标加载失败");
+        log(2, "platform", "tray: failed to load icon");
         return;
     }
     image.size = NSMakeSize(18.0, 18.0);
@@ -1481,14 +1481,14 @@ int32_t trayCreate(const char* icon_path) {
       if (g_tray_item == nil) {
           NSStatusBar* bar = [NSStatusBar systemStatusBar];
           if (bar == nil) {
-              log(3, "platform", "trayCreate: systemStatusBar 不可用");
+              log(3, "platform", "trayCreate: systemStatusBar unavailable");
               return;
           }
           NSStatusItem* item =
               [bar statusItemWithLength:NSVariableStatusItemLength];
           NSStatusBarButton* button = item != nil ? item.button : nil;
           if (item == nil || button == nil) {
-              log(3, "platform", "trayCreate: statusItem 创建失败");
+              log(3, "platform", "trayCreate: statusItem creation failed");
               if (item != nil) [bar removeStatusItem:item];
               return;
           }

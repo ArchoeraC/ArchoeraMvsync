@@ -51,14 +51,14 @@ void main() {
     accessToken: token,
   );
 
-  test('save 后配置文件无凭据，vault 往返回读一致', () async {
+  test('after save the config file holds no credentials and the vault round-trips consistently', () async {
     StreamingStore.dataDirOverride = tmp.path;
     StreamingStore.save([
       cfg(password: 'S3cr3t-密码', token: 'tok-123'),
     ], 'srv-1');
     await StreamingStore.flush();
     if (!VaultProcess.available) {
-      markTestSkipped('vault 不可用，跳过持久化断言');
+      markTestSkipped('vault unavailable, skipping persistence assertion');
       return;
     }
 
@@ -70,19 +70,19 @@ void main() {
     expect(
       serverJson.containsKey('password'),
       isFalse,
-      reason: '配置文件不应含 password',
+      reason: 'the config file must not contain password',
     );
     expect(
       serverJson.containsKey('accessToken'),
       isFalse,
-      reason: '配置文件不应含 accessToken',
+      reason: 'the config file must not contain accessToken',
     );
 
     // 磁盘无明文（文件 + vault 条目均不含明文串）
     for (final f in tmp.listSync(recursive: true).whereType<File>()) {
       final text = utf8.decode(f.readAsBytesSync(), allowMalformed: true);
-      expect(text.contains('S3cr3t-密码'), isFalse, reason: '${f.path} 不应含明文');
-      expect(text.contains('tok-123'), isFalse, reason: '${f.path} 不应含明文');
+      expect(text.contains('S3cr3t-密码'), isFalse, reason: '${f.path} must not contain plaintext');
+      expect(text.contains('tok-123'), isFalse, reason: '${f.path} must not contain plaintext');
     }
 
     // 重建（清缓存模拟重启）：preloadSecrets 不批量解密，凭据惰性加载
@@ -93,14 +93,14 @@ void main() {
     expect(
       before.servers.single.password,
       isEmpty,
-      reason: 'preloadSecrets 不得逐服务器解密（SEC-03）',
+      reason: 'preloadSecrets must not decrypt per server (SEC-03)',
     );
     expect(before.servers.single.accessToken, isNull);
     expect(before.activeServerId, 'srv-1');
     expect(
       StreamingStore.hasSecret('srv-1'),
       isFalse,
-      reason: '未 loadSecret 前不得有内存凭据',
+      reason: 'no in-memory credentials before loadSecret',
     );
     await StreamingStore.loadSecret('srv-1');
     expect(StreamingStore.hasSecret('srv-1'), isTrue);
@@ -110,7 +110,7 @@ void main() {
     expect(loaded.activeServerId, 'srv-1');
   });
 
-  test('旧明文 streaming_servers.json 首启 load 自动迁移并去密覆写', () async {
+  test('the legacy plaintext streaming_servers.json auto-migrates on the first load and is overwritten without secrets', () async {
     StreamingStore.dataDirOverride = tmp.path;
     // 预置旧明文格式（vault 接管前：password/accessToken 落 JSON）
     File('${tmp.path}/streaming_servers.json').writeAsStringSync(
@@ -133,7 +133,7 @@ void main() {
     final loaded = StreamingStore.load();
     await StreamingStore.flush();
     if (!VaultProcess.available) {
-      markTestSkipped('vault 不可用，跳过迁移断言');
+      markTestSkipped('vault unavailable, skipping migration assertion');
       return;
     }
 
@@ -150,8 +150,8 @@ void main() {
     expect(serverJson.containsKey('accessToken'), isFalse);
     for (final f in tmp.listSync(recursive: true).whereType<File>()) {
       final text = utf8.decode(f.readAsBytesSync(), allowMalformed: true);
-      expect(text.contains('legacy-pass'), isFalse, reason: '${f.path} 不应含明文');
-      expect(text.contains('legacy-token'), isFalse, reason: '${f.path} 不应含明文');
+      expect(text.contains('legacy-pass'), isFalse, reason: '${f.path} must not contain plaintext');
+      expect(text.contains('legacy-token'), isFalse, reason: '${f.path} must not contain plaintext');
     }
 
     // 重建（清缓存）：preloadSecrets 不批量解密，loadSecret 按需回读
@@ -161,7 +161,7 @@ void main() {
     expect(
       StreamingStore.load().servers.single.password,
       isEmpty,
-      reason: 'preloadSecrets 不得逐服务器解密（SEC-03）',
+      reason: 'preloadSecrets must not decrypt per server (SEC-03)',
     );
     await StreamingStore.loadSecret('legacy-1');
     final reloaded = StreamingStore.load();
@@ -169,12 +169,12 @@ void main() {
     expect(reloaded.servers.single.accessToken, 'legacy-token');
   });
 
-  test('删除服务器 → vault 条目同步删除', () async {
+  test('deleting a server -> the vault entry is deleted too', () async {
     StreamingStore.dataDirOverride = tmp.path;
     StreamingStore.save([cfg(id: 'srv-1'), cfg(id: 'srv-2')], 'srv-1');
     await StreamingStore.flush();
     if (!VaultProcess.available) {
-      markTestSkipped('vault 不可用，跳过删除断言');
+      markTestSkipped('vault unavailable, skipping delete assertion');
       return;
     }
 
@@ -183,16 +183,16 @@ void main() {
     await StreamingStore.flush();
     final uid = 'streaming:srv-2';
     final raw = await VaultProcess.get(tmp.path, uid);
-    expect(raw == null || raw == 'null', isTrue, reason: '已删除服务器的 vault 条目应清除');
+    expect(raw == null || raw == 'null', isTrue, reason: 'vault entries of deleted servers are cleared');
   });
 
-  test('save 不带凭据（改名/排序）不覆盖既有 vault 凭据', () async {
+  test('saving without credentials (rename/reorder) does not overwrite vault credentials', () async {
     StreamingStore.dataDirOverride = tmp.path;
     final orig = cfg(id: 'srv-1', password: 'keep-me', token: 'tok-keep');
     StreamingStore.save([orig], 'srv-1');
     await StreamingStore.flush();
     if (!VaultProcess.available) {
-      markTestSkipped('vault 不可用，跳过断言');
+      markTestSkipped('vault unavailable, skipping assertion');
       return;
     }
     await StreamingStore.loadSecret('srv-1');
@@ -209,7 +209,7 @@ void main() {
     expect(
       raw != null && raw != 'null',
       isTrue,
-      reason: 'metadata-only 保存不得删除凭据',
+      reason: 'metadata-only saves must not delete credentials',
     );
 
     // 重建回读一致（password + token 均在）
@@ -221,12 +221,12 @@ void main() {
     expect(sec?['accessToken'], 'tok-keep');
   });
 
-  test('删除未加载凭据的服务器也删除 vault 条目', () async {
+  test('deleting a server whose credentials were never loaded also deletes the vault entry', () async {
     StreamingStore.dataDirOverride = tmp.path;
     StreamingStore.save([cfg(id: 'srv-1'), cfg(id: 'srv-2')], 'srv-1');
     await StreamingStore.flush();
     if (!VaultProcess.available) {
-      markTestSkipped('vault 不可用，跳过删除断言');
+      markTestSkipped('vault unavailable, skipping delete assertion');
       return;
     }
 
@@ -237,21 +237,21 @@ void main() {
     StreamingStore.save([cfg(id: 'srv-1')], 'srv-1');
     await StreamingStore.flush();
     final raw = await VaultProcess.get(tmp.path, 'streaming:srv-2');
-    expect(raw == null || raw == 'null', isTrue, reason: '未加载凭据的服务器删除后条目也应清除');
+    expect(raw == null || raw == 'null', isTrue, reason: 'entries for deleted servers whose credentials were never loaded are cleared too');
   });
 
-  test('destroy 后 vault 文件消失', () async {
+  test('vault files are gone after destroy', () async {
     StreamingStore.dataDirOverride = tmp.path;
     StreamingStore.save([cfg()], 'srv-1');
     await StreamingStore.flush();
     if (!VaultProcess.available) {
-      markTestSkipped('vault 不可用，跳过销毁断言');
+      markTestSkipped('vault unavailable, skipping destroy assertion');
       return;
     }
     final vaultFile = File('${tmp.path}/credentials.vault');
     expect(vaultFile.existsSync(), isTrue);
 
     await VaultProcess.destroy(tmp.path);
-    expect(vaultFile.existsSync(), isFalse, reason: 'destroy 应删除 vault 文件');
+    expect(vaultFile.existsSync(), isFalse, reason: 'destroy deletes the vault files');
   });
 }

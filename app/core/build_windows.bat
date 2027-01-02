@@ -11,7 +11,6 @@ rem    4b. indexer     : dotnet publish (NativeAOT, indexer-ffi) + e_sqlite3.dll
 rem    5. downloader   : cargo build --release (cdylib)
 rem    6. songloft     : go c-shared（Songloft 客户端 FFI）
 rem    7. vault        : cargo build（vault-rs，Rust 静态链接凭据保险库）
-rem    8. shell        : cargo staticlib（内嵌原生 CLI archoerashell，链入 Windows runner）
 rem
 rem  依赖（vcpkg FFmpeg、MSVC、Rust、Go、.NET、CMake）由 CI workflow 提前安装，
 rem  本脚本只做编译引导；vcpkg FFmpeg headers 缺失时会自动 install 兜底
@@ -40,10 +39,10 @@ rem ── 设置搜索索引：由设置源码生成（声明式，无需手工
 rem 必须在 flutter build / dart analyze 之前生成，否则索引会落后于设置页。
 where dart >nul 2>nul
 if %ERRORLEVEL%==0 (
-    echo [build_windows] ===== 生成设置搜索索引 =====
+    echo [build_windows] ===== generating settings search index =====
     pushd "%ROOT%.."
     call dart run tool\gen_settings_search_index.dart
-    if errorlevel 1 ( popd & echo ::error::设置搜索索引生成失败 & exit /b 1 )
+    if errorlevel 1 ( popd & echo ::error::settings search index generation failed & exit /b 1 )
     popd
 )
 
@@ -55,16 +54,16 @@ rem 本地开发无需手动预装；CI 已显式 install（仅为 vcpkg_install
 set "VCPKG_EXE=vcpkg"
 if exist "%VCPKG_ROOT%\vcpkg.exe" set "VCPKG_EXE=%VCPKG_ROOT%\vcpkg.exe"
 if not exist "%VCPKG_PREFIX%\include\libavformat\avformat.h" (
-    echo [build_windows] FFmpeg headers not found — 自动执行 vcpkg install ^(manifest 模式, triplet=%TRIPLET%^)...
+    echo [build_windows] FFmpeg headers not found — running vcpkg install ^(manifest mode, triplet=%TRIPLET%^)...
     pushd "%ROOT%.."
     call "%VCPKG_EXE%" install --triplet "%TRIPLET%"
     if errorlevel 1 (
-        echo [build_windows] ERROR: vcpkg install 失败
+        echo [build_windows] ERROR: vcpkg install failed
         exit /b 1
     )
     popd
     if not exist "%VCPKG_PREFIX%\include\libavformat\avformat.h" (
-        echo [build_windows] ERROR: vcpkg install 后仍缺 FFmpeg headers ^(检查 %VCPKG_PREFIX%^)
+        echo [build_windows] ERROR: FFmpeg headers still missing after vcpkg install ^(check %VCPKG_PREFIX%^)
         exit /b 1
     )
 )
@@ -75,7 +74,7 @@ rem =====================================================================
 set "VSROOT="
 for /f "usebackq delims=" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath`) do set "VSROOT=%%i"
 if not defined VSROOT (
-    echo [build_windows] ERROR: vswhere 未找到 VS C++ 工具集
+    echo [build_windows] ERROR: vswhere did not find the VS C++ toolset
     exit /b 1
 )
 echo [build_windows] Visual Studio: %VSROOT%
@@ -88,7 +87,7 @@ echo [build_windows] ===== audio-engine =====
 pushd "%ROOT%audio-engine"
 if not exist build mkdir build
 
-echo [build_windows] 构建 Rust tempo staticlib...
+echo [build_windows] building Rust tempo staticlib...
 cargo build --release --manifest-path tempo-rs\Cargo.toml --target-dir build\tempo-target
 if errorlevel 1 exit /b 1
 
@@ -101,7 +100,7 @@ for /r build\tempo-target %%f in (*audio_tempo.lib) do (
     )
 )
 if not defined TEMPO_FOUND (
-    echo [build_windows] ERROR: tempo staticlib 未找到
+    echo [build_windows] ERROR: tempo staticlib not found
     exit /b 1
 )
 
@@ -129,7 +128,7 @@ set "KERNEL_FLAG="
 set "KERNEL_LIB="
 where zig >nul 2>nul
 if not %errorlevel%==0 goto no_zig
-echo [build_windows] 构建 Zig 内核(EraAudio, windows-msvc ReleaseFast)...
+echo [build_windows] building Zig kernel (EraAudio, windows-msvc ReleaseFast)...
 zig build -Dtarget=x86_64-windows-msvc -Doptimize=ReleaseFast
 if errorlevel 1 exit /b 1
 if exist "zig-out\lib\archoera_kernel.lib" set "KERNEL_LIB=zig-out\lib\archoera_kernel.lib"
@@ -142,17 +141,17 @@ rem Zig 把 DLL 装在 zig-out\bin\（lib\ 下同名文件是 import lib，勿�
 rem 缺此 DLL 时播放首帧 DynamicLibrary.open(mediaengine) 即失败 → 闪退。
 if defined KERNEL_LIB if exist "zig-out\bin\archoera_kernel.dll" copy /y "zig-out\bin\archoera_kernel.dll" "build\" >nul
 if defined KERNEL_LIB if not exist "build\archoera_kernel.dll" (
-  echo [build_windows] ERROR: 已链接 EraSync 内核，但 build\archoera_kernel.dll 未就绪
-  echo                 （缺 zig-out\bin\archoera_kernel.dll）→ 运行期加载 mediaengine 会失败/闪退
+  echo [build_windows] ERROR: EraSync kernel linked, but build\archoera_kernel.dll is not ready
+  echo                 ^(missing zig-out\bin\archoera_kernel.dll^) → loading mediaengine at runtime will fail/crash
   exit /b 1
 )
 goto zig_done
 :no_zig
-echo [build_windows] 警告: 未检测到 zig，EraAudio 内核不编译（引擎以 FFmpeg/Stable 运行）
-echo             安装 Zig 0.17（https://ziglang.org/download）后重跑可启用 EraAudio
+echo [build_windows] warn: zig not found, EraAudio kernel not built (engine runs on FFmpeg/Stable)
+echo             install Zig 0.17 (https://ziglang.org/download) and rerun to enable EraAudio
 :zig_done
 
-echo [build_windows] 编译 archoera_mediaengine.dll...
+echo [build_windows] building archoera_mediaengine.dll...
 rem FFmpeg https：vcpkg 的 ffmpeg 端口在 **未启用 openssl 特性** 时会对 Windows 自动
 rem   加 `--enable-schannel`（系统原生 TLS，无额外 DLL；亦保持 LGPL-2.1+）。见 app/vcpkg.json。
 rem Zig 内核（EraAudio 原生 HTTP(S)/TLS）在 Windows 依赖系统库：crypt32（系统根证书
@@ -213,11 +212,11 @@ if errorlevel 1 exit /b 1
 rem csproj 的 CopyToScannerBuild target（AfterTargets=Publish）已把主库与
 rem e_sqlite3.dll 复制到 build/（publish 目录含 x64 子目录，不在此硬编码路径）
 if not exist "build\scanner-ffi.dll" (
-    echo [build_windows] ERROR: scanner-ffi.dll 未复制到 build/
+    echo [build_windows] ERROR: scanner-ffi.dll was not copied into build/
     exit /b 1
 )
 if not exist "build\e_sqlite3.dll" (
-    echo [build_windows] ERROR: SQLite 原生库缺失 ^(e_sqlite3.dll^)
+    echo [build_windows] ERROR: SQLite native library missing ^(e_sqlite3.dll^)
     exit /b 1
 )
 popd
@@ -241,11 +240,11 @@ if errorlevel 1 exit /b 1
 rem csproj 的 CopyToIndexerBuild target（AfterTargets=Publish）已把主库与
 rem e_sqlite3.dll 复制到 build/（publish 目录含 x64 子目录，不在此硬编码路径）
 if not exist "build\indexer-ffi.dll" (
-    echo [build_windows] ERROR: indexer-ffi.dll 未复制到 build/
+    echo [build_windows] ERROR: indexer-ffi.dll was not copied into build/
     exit /b 1
 )
 if not exist "build\e_sqlite3.dll" (
-    echo [build_windows] ERROR: SQLite 原生库缺失 ^(e_sqlite3.dll^)
+    echo [build_windows] ERROR: SQLite native library missing ^(e_sqlite3.dll^)
     exit /b 1
 )
 popd
@@ -266,21 +265,21 @@ echo [build_windows] ===== songloft =====
 pushd "%ROOT%songloft"
 if not exist build mkdir build
 
-echo [build_windows] 生成 Go 版本资源 (windows/amd64 .syso)...
+echo [build_windows] generating Go version resource (windows/amd64 .syso)...
 call :write_version_rc "version_windows_amd64.rc" "libarchoera_songloft.dll" "ArchoeraMvsync Songloft client" "archoera_songloft" "2"
 del /q version_windows_amd64.syso 2>nul
 where windres >nul 2>nul
 if errorlevel 1 (
-    echo [build_windows] 警告: 未找到 windres，跳过 Go 版本资源
+    echo [build_windows] warn: windres not found, skipping Go version resource
 ) else (
     windres -O coff -i version_windows_amd64.rc -o version_windows_amd64.syso
     if errorlevel 1 (
         del /q version_windows_amd64.syso 2>nul
-        echo [build_windows] 警告: windres 失败，跳过 Go 版本资源
+        echo [build_windows] warn: windres failed, skipping Go version resource
     )
 )
 
-echo [build_windows] 构建客户端 FFI 库 (go c-shared)...
+echo [build_windows] building client FFI library (go c-shared)...
 set CGO_ENABLED=1
 go build -buildmode=c-shared -o build\libarchoera_songloft.dll .
 if errorlevel 1 exit /b 1
@@ -307,7 +306,7 @@ popd
 goto vault_done
 :vault_fail
 popd
-echo [build_windows] ERROR: vault-rs（archoera-vault.exe）构建/复制失败
+echo [build_windows] ERROR: vault-rs (archoera-vault.exe) build/copy failed
 exit /b 1
 :vault_done
 
@@ -322,7 +321,7 @@ set "PLATFORM_CXXRT="
 rem 可选原生 C++/WinRT SMTC/Toast：CPPWINRT_INCLUDE 指向有效 winrt 头时启用
 rem （未启用时自动降级：SMTC 禁用、Toast 走 MessageBox）。
 if defined CPPWINRT_INCLUDE if exist "%CPPWINRT_INCLUDE%\winrt\Windows.UI.Notifications.h" set "PLATFORM_CXXRT=-DCPPWINRT_INCLUDE=%CPPWINRT_INCLUDE%"
-if defined PLATFORM_CXXRT echo [build_windows] C++/WinRT 启用: %CPPWINRT_INCLUDE%
+if defined PLATFORM_CXXRT echo [build_windows] C++/WinRT enabled: %CPPWINRT_INCLUDE%
 pushd "%ROOT%..\native\platform"
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release %PLATFORM_CXXRT%
 if errorlevel 1 goto platform_fail
@@ -332,7 +331,7 @@ popd
 goto platform_done
 :platform_fail
 popd
-echo [build_windows] ERROR: 平台桥接构建失败
+echo [build_windows] ERROR: platform bridge build failed
 exit /b 1
 :platform_done
 
@@ -352,23 +351,11 @@ popd
 goto log_done
 :log_fail
 popd
-echo [build_windows] ERROR: 统一日志核心构建失败
+echo [build_windows] ERROR: log core build failed
 exit /b 1
 :log_done
 
-rem =====================================================================
-rem  10. shell：内嵌原生 CLI（archoerashell，Rust staticlib）
-rem     产物 target\release\archoera_shell.lib，由 runner CMake（app/windows/
-rem     runner/CMakeLists.txt 的 shell_cargo 目标）链入主可执行文件；此处预构建
-rem     一次（幂等），独立跑本脚本时也能得到 .lib。
-rem =====================================================================
-echo [build_windows] ===== shell (Rust staticlib, archoerashell) =====
-pushd "%ROOT%shell"
-cargo build --release
-if errorlevel 1 exit /b 1
-popd
-
-echo [build_windows] 全部模块构建完成
+echo [build_windows] all modules built
 exit /b 0
 
 rem =====================================================================

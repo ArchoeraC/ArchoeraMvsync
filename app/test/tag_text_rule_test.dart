@@ -16,7 +16,7 @@ import 'package:archoera_mvsync/widgets/common/tag_text_rule_editor.dart';
 
 void main() {
   group('applyTagTextOp - none/prefix/suffix', () {
-    test('none 原样返回', () {
+    test('none returns the input verbatim', () {
       expect(
         applyTagTextOp(
           op: TagTextOp.none,
@@ -30,7 +30,7 @@ void main() {
       );
     });
 
-    test('prefix 支持 [index] 占位符', () {
+    test('prefix supports the [index] placeholder', () {
       expect(
         applyTagTextOp(
           op: TagTextOp.prefix,
@@ -44,7 +44,7 @@ void main() {
       );
     });
 
-    test('suffix 支持 [title] 与 [artist] 占位符', () {
+    test('suffix supports the [title] and [artist] placeholders', () {
       expect(
         applyTagTextOp(
           op: TagTextOp.suffix,
@@ -58,7 +58,7 @@ void main() {
       );
     });
 
-    test('未知占位符保持原样', () {
+    test('unknown placeholders stay as they are', () {
       expect(
         applyTagTextOp(
           op: TagTextOp.suffix,
@@ -74,7 +74,7 @@ void main() {
   });
 
   group('applyTagTextOp - findReplace', () {
-    test('默认区分大小写', () {
+    test('case sensitive by default', () {
       expect(
         applyTagTextOp(
           op: TagTextOp.findReplace,
@@ -88,7 +88,7 @@ void main() {
       );
     });
 
-    test('不区分大小写', () {
+    test('case insensitive', () {
       expect(
         applyTagTextOp(
           op: TagTextOp.findReplace,
@@ -103,7 +103,7 @@ void main() {
       );
     });
 
-    test('find 为空时不变', () {
+    test('unchanged when find is empty', () {
       expect(
         applyTagTextOp(
           op: TagTextOp.findReplace,
@@ -117,7 +117,7 @@ void main() {
       );
     });
 
-    test('正则 + 反向引用', () {
+    test('regex + backreferences', () {
       expect(
         applyTagTextOp(
           op: TagTextOp.findReplace,
@@ -132,7 +132,7 @@ void main() {
       );
     });
 
-    test('正则不区分大小写', () {
+    test('regex is case insensitive', () {
       expect(
         applyTagTextOp(
           op: TagTextOp.findReplace,
@@ -148,7 +148,7 @@ void main() {
       );
     });
 
-    test('非法正则：原样返回（不抛异常）', () {
+    test('an illegal regex returns the input verbatim (no throw)', () {
       expect(
         applyTagTextOp(
           op: TagTextOp.findReplace,
@@ -165,7 +165,7 @@ void main() {
   });
 
   group('tagTextVars / resolveTagTokens', () {
-    test('字段映射与空值处理', () {
+    test('field mapping and null handling', () {
       final vars = tagTextVars(
         TrackTags(
           title: 'T',
@@ -188,7 +188,7 @@ void main() {
       expect(vars['year'], '2024');
     });
 
-    test('resolveTagTokens 无占位符时快速返回', () {
+    test('resolveTagTokens returns fast when there is no placeholder', () {
       expect(resolveTagTokens('plain', const {'index': '1'}), 'plain');
     });
   });
@@ -197,29 +197,29 @@ void main() {
     TagTextRulePreset preset(String id) =>
         tagTextRulePresets.firstWhere((p) => p.id == id);
 
-    test('trim：去除首尾空白', () {
+    test('trim: strips leading and trailing whitespace', () {
       expect(preset('trim').snapshot.apply('  Hello  ', const {}), 'Hello');
     });
 
-    test('stripBrackets：去除结尾括号标注', () {
+    test('stripBrackets: removes trailing bracket annotations', () {
       expect(
         preset('stripBrackets').snapshot.apply('Song (Live)', const {}),
         'Song',
       );
     });
 
-    test('stripLive：不区分大小写', () {
+    test('stripLive: case insensitive', () {
       expect(
         preset('stripLive').snapshot.apply('Song (LIVE)', const {}),
         'Song',
       );
     });
 
-    test('stripFeat：去除 feat. 之后内容', () {
+    test('stripFeat: removes everything after feat.', () {
       expect(preset('stripFeat').snapshot.apply('A feat. B', const {}), 'A');
     });
 
-    test('indexSuffix：追加 [index] 后缀', () {
+    test('indexSuffix: appends the [index] suffix', () {
       expect(
         preset('indexSuffix').snapshot.apply('Song', const {'index': '3'}),
         'Song 3',
@@ -227,8 +227,8 @@ void main() {
     });
   });
 
-  group('TagTextRulePreset 序列化', () {
-    test('toStored / fromStored 往返', () {
+  group('TagTextRulePreset serialization', () {
+    test('toStored / fromStored round trip', () {
       final p = TagTextRulePreset(
         id: 'custom:x',
         customName: 'x',
@@ -253,7 +253,7 @@ void main() {
       expect(back.snapshot.apply('xax', const {}), 'xbx');
     });
 
-    test('fromStored 容忍未知 op / 缺失字段', () {
+    test('fromStored tolerates unknown ops / missing fields', () {
       final back = TagTextRulePreset.fromStored(const {'name': 'n'});
       expect(back.op, TagTextOp.none);
       expect(back.caseSensitive, isTrue);
@@ -262,7 +262,7 @@ void main() {
   });
 
   group('computeTextDiff', () {
-    test('无差异', () {
+    test('no diff', () {
       final d = computeTextDiff('abc', 'abc');
       expect(d.changed, isFalse);
       expect(d.prefix, 'abc');
@@ -271,7 +271,7 @@ void main() {
       expect(d.suffix, '');
     });
 
-    test('末尾新增（后缀场景）', () {
+    test('append at the tail (suffix case)', () {
       final d = computeTextDiff('Hello', 'Hello World');
       expect(d.changed, isTrue);
       expect(d.prefix, 'Hello');
@@ -280,7 +280,7 @@ void main() {
       expect(d.suffix, '');
     });
 
-    test('开头新增（前缀场景）', () {
+    test('insert at the head (prefix case)', () {
       final d = computeTextDiff('World', 'Hello World');
       expect(d.prefix, '');
       expect(d.added, 'Hello ');
@@ -288,7 +288,7 @@ void main() {
       expect(d.suffix, 'World');
     });
 
-    test('中段替换', () {
+    test('middle replacement', () {
       final d = computeTextDiff('Hello World', 'Hello There');
       expect(d.prefix, 'Hello ');
       expect(d.removed, 'World');
@@ -296,21 +296,21 @@ void main() {
       expect(d.suffix, '');
     });
 
-    test('删除中段', () {
+    test('delete from the middle', () {
       final d = computeTextDiff('abc123', 'abc');
       expect(d.prefix, 'abc');
       expect(d.removed, '123');
       expect(d.added, '');
     });
 
-    test('空 → 非空', () {
+    test('empty -> non-empty', () {
       final d = computeTextDiff('', 'X');
       expect(d.prefix, '');
       expect(d.removed, '');
       expect(d.added, 'X');
     });
 
-    test('非空 → 空', () {
+    test('non-empty -> empty', () {
       final d = computeTextDiff('X', '');
       expect(d.prefix, '');
       expect(d.removed, 'X');
@@ -325,17 +325,17 @@ void main() {
       {'name': 'c'},
     ];
 
-    test('上移', () {
+    test('move up', () {
       final r = movePresetEntry(sample(), 1, -1);
       expect(r.map((m) => m['name']), ['b', 'a', 'c']);
     });
 
-    test('下移', () {
+    test('move down', () {
       final r = movePresetEntry(sample(), 0, 1);
       expect(r.map((m) => m['name']), ['b', 'a', 'c']);
     });
 
-    test('越界不变且返回副本（不改原列表）', () {
+    test('out of range is unchanged and returns a copy (the source list is untouched)', () {
       final src = sample();
       final up = movePresetEntry(src, 0, -1);
       final down = movePresetEntry(src, 2, 1);
@@ -347,7 +347,7 @@ void main() {
   });
 
   group('renamePresetEntry', () {
-    test('基本改名保留顺序', () {
+    test('a plain rename keeps the order', () {
       final r = renamePresetEntry(
         [
           {'name': 'a'},
@@ -359,7 +359,7 @@ void main() {
       expect(r.map((m) => m['name']), ['z', 'b']);
     });
 
-    test('与既有同名时合并为一项', () {
+    test('merges into one entry when the name already exists', () {
       final r = renamePresetEntry(
         [
           {'name': 'a'},
@@ -372,7 +372,7 @@ void main() {
       expect(r.map((m) => m['name']), ['b']);
     });
 
-    test('同名 / 缺失原名时不变（返回副本）', () {
+    test('unchanged for the same name / missing original name (returns a copy)', () {
       final src = [
         {'name': 'a'},
       ];

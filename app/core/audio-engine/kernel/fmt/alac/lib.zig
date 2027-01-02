@@ -484,7 +484,7 @@ const TestBits = struct {
     }
 };
 
-test "alac config: 标准 cookie 解析" {
+test "alac config: standard cookie parse" {
     const cookie = makeCookie(4096, 16, 2, 44100, 40, 10, 14);
     const cfg = try Config.parse(&cookie);
     try testing.expectEqual(@as(u32, 4096), cfg.max_samples_per_frame);
@@ -498,14 +498,14 @@ test "alac config: 标准 cookie 解析" {
     try testing.expectEqual(@as(u5, 0), cfg.out_shift);
 }
 
-test "alac config: 24-bit → 32bit 输出左移 8" {
+test "alac config: 24-bit -> 32-bit output shifts left 8" {
     const cookie = makeCookie(4096, 24, 2, 96000, 40, 10, 14);
     const cfg = try Config.parse(&cookie);
     try testing.expectEqual(@as(u8, 32), cfg.out_bps);
     try testing.expectEqual(@as(u5, 8), cfg.out_shift);
 }
 
-test "alac config: 非法字段 → Corrupt" {
+test "alac config: invalid field -> Corrupt" {
     // 过短
     var short: [10]u8 = @splat(0);
     try testing.expectError(error.Corrupt, Config.parse(&short));
@@ -544,7 +544,7 @@ fn decodeTestFrame(
     return decoded_buf;
 }
 
-test "alac 帧: 未压缩单声道 16-bit 端到端" {
+test "alac frame: uncompressed mono 16-bit end to end" {
     const cookie = makeCookie(4096, 16, 1, 44100, 40, 10, 14);
     var cfg = try Config.parse(&cookie);
 
@@ -571,7 +571,7 @@ test "alac 帧: 未压缩单声道 16-bit 端到端" {
     try testing.expectEqualSlices(i32, &expect, buf[0..4]);
 }
 
-test "alac 帧: 未压缩立体声 16-bit（交错 → 逐声道分离）" {
+test "alac frame: uncompressed stereo 16-bit (interleaved -> per-channel split)" {
     const cookie = makeCookie(4096, 16, 2, 44100, 40, 10, 14);
     var cfg = try Config.parse(&cookie);
 
@@ -602,7 +602,7 @@ test "alac 帧: 未压缩立体声 16-bit（交错 → 逐声道分离）" {
     try testing.expectEqualSlices(i32, &.{ 2, 4, 6 }, buf[max .. max + 3]); // R
 }
 
-test "alac 帧: 压缩单声道 16-bit（Rice + LPC order 0 + 零块 + sign_modifier）" {
+test "alac frame: compressed mono 16-bit (Rice + LPC order 0 + zero block + sign_modifier)" {
     // 编码约定（对照 decode_scalar 的 escape 路径，确定性构造）：
     //   mult = 0（rice_hm=0）→ history 恒小，每样本后走零块分支；
     //   残差恒为 C=5000 → zigzag x = 10000；因 unary 上限 9，x≥9 一律编码为
@@ -647,7 +647,7 @@ test "alac 帧: 压缩单声道 16-bit（Rice + LPC order 0 + 零块 + sign_modi
     try testing.expectEqualSlices(i32, &expect, buf[0..nb]);
 }
 
-test "alac 帧: 缺 END → Corrupt" {
+test "alac frame: missing END -> Corrupt" {
     const cookie = makeCookie(4096, 16, 1, 44100, 40, 10, 14);
     var cfg = try Config.parse(&cookie);
     var w = TestBits.init();
@@ -677,7 +677,7 @@ test "alac 帧: 缺 END → Corrupt" {
     try testing.expectError(error.Corrupt, decodeFrame(&cfg, frame, &out, &scratch));
 }
 
-test "alac 帧: 元素未覆盖全部声道 → Corrupt" {
+test "alac frame: elements do not cover every channel -> Corrupt" {
     // cfg 声明 2 声道，但帧内只有 1 个 SCE（单声道）→ 解码后声道不足 → Corrupt
     const cookie = makeCookie(4096, 16, 2, 44100, 40, 10, 14);
     var cfg = try Config.parse(&cookie);
@@ -709,7 +709,7 @@ test "alac 帧: 元素未覆盖全部声道 → Corrupt" {
     try testing.expectError(error.Corrupt, decodeFrame(&cfg, frame, &out, &scratch));
 }
 
-test "alac 帧: 元素数超过声明声道 → Corrupt（越界防护）" {
+test "alac frame: element count exceeds declared channels -> Corrupt (overrun guard)" {
     // 2 声道配置但帧内含 3 个 SCE：第 3 个 SCE 使 ch 越界 → 先验上界拦截
     const cookie = makeCookie(4096, 16, 2, 44100, 40, 10, 14);
     var cfg = try Config.parse(&cookie);
@@ -742,7 +742,7 @@ test "alac 帧: 元素数超过声明声道 → Corrupt（越界防护）" {
     try testing.expectError(error.Corrupt, decodeFrame(&cfg, frame, &out, &scratch));
 }
 
-test "alac 帧: output_samples 超限 → Corrupt" {
+test "alac frame: output_samples over limit -> Corrupt" {
     const cookie = makeCookie(4096, 16, 1, 44100, 40, 10, 14);
     var cfg = try Config.parse(&cookie);
     var w = TestBits.init();

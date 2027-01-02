@@ -11,11 +11,11 @@ import 'package:archoera_mvsync/stores/app_prefs.dart';
 
 void main() {
   group('spectrumPeakHold', () {
-    test('默认关闭', () {
+    test('off by default', () {
       expect(AppPrefs().spectrumPeakHold, isFalse);
     });
 
-    test('开关可读回，且保留频谱开关与柱宽', () {
+    test('the switch reads back and keeps the spectrum switch and bar width', () {
       final base = AppPrefs().copyWithSpectrum(enable: true, barWidth: 7);
       expect(base.enableSpectrum, isTrue);
       expect(base.spectrumBarWidth, 7);
@@ -29,13 +29,13 @@ void main() {
       expect(off.spectrumPeakHold, isFalse);
     });
 
-    test('缺省键回落到默认关', () {
+    test('a missing key falls back to off', () {
       expect(AppPrefs(initialData: const {}).spectrumPeakHold, isFalse);
     });
   });
 
   group('spectrumAgc / spectrumGamma / spectrumTilt', () {
-    test('默认全部关闭，数值保留默认值', () {
+    test('all off by default, values keep their defaults', () {
       final p = AppPrefs();
       expect(p.spectrumAgc, isFalse);
       expect(p.spectrumGamma, isFalse);
@@ -44,7 +44,7 @@ void main() {
       expect(p.spectrumTiltValue, 0.5);
     });
 
-    test('关闭时数值仍保留，重新开启后恢复', () {
+    test('the value survives disabling and comes back on re-enable', () {
       final p = AppPrefs().copyWithSpectrumEnhance(
         gamma: true,
         tilt: true,
@@ -65,7 +65,7 @@ void main() {
       expect(on.spectrumTiltValue, 2.3);
     });
 
-    test('数值越界时按范围收敛', () {
+    test('out-of-range values converge into range', () {
       final p = AppPrefs().copyWithSpectrumEnhance(
         gammaValue: 99,
         tiltValue: -99,
@@ -74,7 +74,7 @@ void main() {
       expect(p.spectrumTiltValue, minSpectrumTiltValue);
     });
 
-    test('可独立开关，且互不影响', () {
+    test('switchable independently with no cross effect', () {
       final agc = AppPrefs().copyWithSpectrumEnhance(agc: true);
       expect(agc.spectrumAgc, isTrue);
       expect(agc.spectrumGamma, isFalse);

@@ -15,7 +15,7 @@ import 'package:archoera_mvsync/services/netease/track.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  test('mobilecdn 小写字段：album_id / album_audio_id', () {
+  test('mobilecdn lowercase fields: album_id / album_audio_id', () {
     final t = Track.fromKugouSong({
       'hash': 'C41E80A18D1448FA47086372999C7F43',
       'songname': '海阔天空',
@@ -42,7 +42,7 @@ void main() {
     expect(t.kugou?.mixSongId, 32155307);
   });
 
-  test('歌单条目：mixsongid 缺失时用 album_audio_id 兜底', () {
+  test('playlist entries fall back to album_audio_id without mixsongid', () {
     final t = kgTrackFromKgPlain({
       'hash': 'C41E80A18D1448FA47086372999C7F43',
       'name': 'BEYOND - 海阔天空',
@@ -55,7 +55,7 @@ void main() {
     expect(t.artistNames, 'BEYOND');
   });
 
-  test('不把 audio_id 当 mixSongId', () {
+  test('audio_id is not treated as mixSongId', () {
     final t = Track.fromKugouSong({
       'hash': 'H',
       'songname': 'x',

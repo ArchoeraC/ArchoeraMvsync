@@ -820,7 +820,7 @@ int32_t trayCreateImpl(const char* icon_path) {
     // 私有连接：与 MPRIS 共享连接隔离（见上方过滤器遮蔽说明）。
     DBusConnection* c = dbus_bus_get_private(DBUS_BUS_SESSION, &err);
     if (c == nullptr) {
-        log(2, "platform", "系统托盘：无法连接会话总线，能力降级");
+        log(2, "platform", "tray: cannot connect to session bus, capability degraded");
         dbus_error_free(&err);
         return ERR_BACKEND;
     }
@@ -835,7 +835,7 @@ int32_t trayCreateImpl(const char* icon_path) {
         regSni &&
         dbus_connection_register_object_path(c, kMenuPath, &vtable, nullptr);
     if (!regSni || !regMenu) {
-        log(2, "platform", "系统托盘：注册 D-Bus 对象路径失败");
+        log(2, "platform", "tray: register d-bus object path failed");
         dbus_connection_unregister_object_path(c, kSniPath);
         dbus_connection_unregister_object_path(c, kMenuPath);
         dbus_connection_close(c);
@@ -863,7 +863,7 @@ int32_t trayCreateImpl(const char* icon_path) {
         dbus_message_unref(reg);
     }
     if (!watcherOk) {
-        log(2, "platform", "系统托盘：StatusNotifierWatcher 不可用，能力降级");
+        log(2, "platform", "tray: StatusNotifierWatcher unavailable, capability degraded");
         dbus_connection_unregister_object_path(c, kSniPath);
         dbus_connection_unregister_object_path(c, kMenuPath);
         dbus_connection_close(c);
@@ -883,7 +883,7 @@ int32_t trayCreateImpl(const char* icon_path) {
     }
     g_tray_running.store(true, std::memory_order_release);
     g_tray_pump = new std::thread(trayPumpLoop);
-    log(1, "platform", "系统托盘已创建（StatusNotifierItem + dbusmenu）");
+    log(1, "platform", "tray created (StatusNotifierItem + dbusmenu)");
     return OK;
 }
 

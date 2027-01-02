@@ -30,13 +30,13 @@ case "$PROFILE" in
   full)
     if [ "${ALLOW_LONG_BENCH:-0}" != "1" ]; then
       cat >&2 <<'EOF'
-PROFILE=full 会持续满负载约 15 分钟（8 核编译 + 多轮全量构建 + 查询压测）。
+PROFILE=full runs at full load for about 15 minutes (8-core compile + several full builds + query stress).
 
-⚠ 散热受限的机器长时间满负载可能触发**强制关机**。
+⚠ a machine with limited cooling may be forced to shut down under long full load.
 
-  · 日常验证（推荐，~2 min）：PROFILE=quick bash run_bench.sh
-  · 确实要出正式基线：ALLOW_LONG_BENCH=1 bash run_bench.sh
-  · 只想刷新报告：已有 .work/metrics.json 时可直接重渲染 REPORT.md，无需重跑基准。
+  · daily verification (recommended, ~2 min): PROFILE=quick bash run_bench.sh
+  · to produce a formal baseline: ALLOW_LONG_BENCH=1 bash run_bench.sh
+  · to only refresh the report: with .work/metrics.json present, re-render REPORT.md instead of rerunning
 EOF
       exit 2
     fi
@@ -44,7 +44,7 @@ EOF
     : "${REPEATS:=60}"; : "${WARMUP:=5}"; : "${QUERY_LIMITS:=50,10000}"
     ;;
   *)
-    echo "未知 PROFILE=$PROFILE（可用：full / quick）" >&2; exit 2 ;;
+    echo "unknown PROFILE=$PROFILE (available: full / quick)" >&2; exit 2 ;;
 esac
 
 : "${SEED:=20261013}"
@@ -57,8 +57,8 @@ VOCAB="${VOCAB:-0}"
 WITH_LRC_FLAG=()
 if [ -n "${WITH_LRC:-}" ]; then WITH_LRC_FLAG=(--with-lrc); fi
 
-command -v python3 >/dev/null 2>&1 || { echo "需要 python3（仅标准库）" >&2; exit 1; }
-command -v dotnet  >/dev/null 2>&1 || { echo "需要 .NET 11 SDK（dotnet）" >&2; exit 1; }
+command -v python3 >/dev/null 2>&1 || { echo "python3 required (standard library only)" >&2; exit 1; }
+command -v dotnet  >/dev/null 2>&1 || { echo ".NET 11 SDK required (dotnet)" >&2; exit 1; }
 
 exec python3 run_bench.py \
   --tracks "$TRACKS" --seed "$SEED" \

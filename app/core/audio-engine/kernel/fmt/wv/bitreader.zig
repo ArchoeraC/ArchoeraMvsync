@@ -135,7 +135,7 @@ pub const BitReader = struct {
 
 const testing = std.testing;
 
-test "wv bitreader: LSB-first 位序 + 跨字节读取" {
+test "wv bitreader: LSB-first bit order + cross-byte reads" {
     // 0x6C = 0b01101100（bit0..7 = 0,0,1,1,0,1,1,0）
     var br = BitReader.init(&.{ 0x6C, 0xB1 });
     try testing.expectEqual(@as(u32, 0b100), try br.readBits(3)); // bit0..2 = 0,0,1
@@ -145,14 +145,14 @@ test "wv bitreader: LSB-first 位序 + 跨字节读取" {
     try testing.expectEqual(@as(usize, 0), br.remainingBits());
 }
 
-test "wv bitreader: readBits 越界 → Corrupt" {
+test "wv bitreader: readBits out of range -> Corrupt" {
     var br = BitReader.init(&.{ 0xFF, 0xFF });
     _ = try br.readBits(16);
     try testing.expectError(error.Corrupt, br.readBits(1));
     try testing.expectError(error.Corrupt, br.readBits(33));
 }
 
-test "wv bitreader: readBit 逐位（LSB-first）" {
+test "wv bitreader: readBit one bit at a time (LSB first)" {
     // 0x1B = 0b00011011 → 位序：1,1,0,1,1,0,0,0
     var br = BitReader.init(&.{0x1B});
     const expect = [_]u1{ 1, 1, 0, 1, 1, 0, 0, 0 };
@@ -161,7 +161,7 @@ test "wv bitreader: readBit 逐位（LSB-first）" {
     }
 }
 
-test "wv bitreader: readUnary0（stop=0）语义" {
+test "wv bitreader: readUnary0 (stop=0) semantics" {
     // 0x13 = 0b00010011：LSB 起 1,1,0 → unary = 2；随后 bit3=0 → unary = 0
     var br = BitReader.init(&.{0x13});
     try testing.expectEqual(@as(u32, 2), try br.readUnary0(33));

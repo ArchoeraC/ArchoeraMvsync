@@ -44,13 +44,13 @@ int main(void)
 
     SegStore *b = segstore_new(N, 0, 0);
     CHECK(b != NULL, "B new");
-    CHECK(segstore_fill(b, 0, pat, N) == 0, "B fill（应大量复用池段）");
+    CHECK(segstore_fill(b, 0, pat, N) == 0, "B fill (pool segments mostly reused)");
     unsigned char *out = (unsigned char *)malloc(N);
     CHECK(out != NULL, "buf alloc");
     intptr_t r = segstore_pread(b, out, N, 0);
-    CHECK(r == (intptr_t)N && memcmp(out, pat, N) == 0, "B 内容与 A 一致");
+    CHECK(r == (intptr_t)N && memcmp(out, pat, N) == 0, "B content matches A");
     uint64_t after = segstore_pool_reuses();
-    CHECK(after > before, "进程池复用计数上升（跨会话免 malloc）");
+    CHECK(after > before, "process pool reuse count increased (no malloc across sessions)");
     segstore_destroy(b);
 
     /* 关闭池并清空（无泄漏；valgrind 复查） */

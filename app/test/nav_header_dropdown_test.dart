@@ -32,7 +32,7 @@ class _NoSideEffectsPrefsNotifier extends AppPrefsNotifier {
 }
 
 void main() {
-  testWidgets('聚焦后下拉面板贴紧搜索框底边、左对齐、宽度一致', (tester) async {
+  testWidgets('the dropdown panel hugs the search field bottom edge, stays left aligned and equally wide after focus', (tester) async {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
@@ -75,7 +75,7 @@ void main() {
     _expectAligned(tester, textField, panel);
   });
 
-  testWidgets('竖屏/紧凑顶栏：下拉面板宽度同步为搜索框实测宽度且不溢出', (tester) async {
+  testWidgets('portrait / compact header: the panel width syncs to the measured search field width without overflow', (tester) async {
     tester.view.physicalSize = const Size(360, 720);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
@@ -129,7 +129,7 @@ void main() {
     expect(tester.getSize(textField).width, closeTo(compactWidth, 0.5));
   });
 
-  testWidgets('聚焦后搜索框宽度伸展至 420，失焦后收回 280', (tester) async {
+  testWidgets('the search field grows to 420 on focus and shrinks back to 280 on blur', (tester) async {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
@@ -173,7 +173,7 @@ void main() {
 /// 回归（2026-10）：播放页开始展开时，搜索下拉浮层（挂在**根 Overlay**，不在
 /// 壳子树内、不随壳内容缩放淡出）必须立刻收起，而不是悬在播放页上方。
 void _playerExpandRegression() {
-  testWidgets('播放页路由动画开始展开 → 搜索下拉收起并摘除', (tester) async {
+  testWidgets('player route animation starts expanding -> the search dropdown collapses and is removed', (tester) async {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
@@ -210,7 +210,7 @@ void _playerExpandRegression() {
     expect(
       find.byType(SingleChildScrollView),
       findsNothing,
-      reason: '播放页展开时下拉浮层必须收起，不能悬在播放页上方',
+      reason: 'the dropdown overlay must collapse while the player expands and must not hover above it',
     );
 
     // 先卸载 NavHeader（去掉动画监听）再由 teardown 销毁路由动画
@@ -271,32 +271,32 @@ void _shellUnmountRegression() {
     expect(
       find.byType(SingleChildScrollView),
       findsOneWidget,
-      reason: '聚焦后应展开下拉',
+      reason: 'the dropdown should expand after focus',
     );
 
     // 播放页展开：壳内容随动画结束停绘（Offstage，State 保留）
     expandCtrl.forward();
     await tester.pumpAndSettle();
-    expect(find.byType(NavHeader), findsNothing, reason: '壳内容应停绘');
+    expect(find.byType(NavHeader), findsNothing, reason: 'shell content should stop painting');
     expect(
       find.byType(NavHeader, skipOffstage: false),
       findsOneWidget,
-      reason: '壳内容不应被卸载',
+      reason: 'shell content should not be unmounted',
     );
 
     // 浮层必须随之摘除：否则会永久卡在根 Overlay 左上角
     expect(
       find.byType(SingleChildScrollView),
       findsNothing,
-      reason: '壳内容收起后下拉浮层必须移除（旧实现 whenComplete 永不触发 → 卡死）',
+      reason: 'the dropdown overlay must be removed once the shell collapses (the old whenComplete never fired -> deadlock)',
     );
   }
 
-  testWidgets('搜索下拉展开后壳内容停绘（播放页完全展开）→ 浮层不残留', (tester) async {
+  testWidgets('shell content stops painting after the search dropdown expands (player fully open) -> no overlay residue', (tester) async {
     await unmountWhileOpen(tester, openAnimation: const Duration(seconds: 1));
   });
 
-  testWidgets('聚焦后立刻展开播放页（下拉动画途中壳内容停绘）→ 浮层不残留', (tester) async {
+  testWidgets('opening the player right after focus (shell stops painting mid dropdown animation) -> no overlay residue', (tester) async {
     await unmountWhileOpen(
       tester,
       openAnimation: const Duration(milliseconds: 120),
@@ -306,7 +306,7 @@ void _shellUnmountRegression() {
 
 /// 回归：展开后单击输入框 / 清除按钮**不收起**；点外部才收起且外部能收到点击。
 void _searchBarKeepsOpenRegression() {
-  testWidgets('展开后再次点击搜索框保持展开；点外部才收起（且外部收到点击）', (tester) async {
+  testWidgets('tapping the search field again keeps it expanded while an outside tap collapses it (and the outside tap is delivered)', (tester) async {
     var outsideTaps = 0;
     await tester.pumpWidget(
       ProviderScope(
@@ -350,7 +350,7 @@ void _searchBarKeepsOpenRegression() {
     expect(
       find.byType(SingleChildScrollView),
       findsOneWidget,
-      reason: '聚焦后应展开下拉',
+      reason: 'the dropdown should expand after focus',
     );
     expect(tester.getSize(textField).width, closeTo(420, 0.5));
 
@@ -360,12 +360,12 @@ void _searchBarKeepsOpenRegression() {
     expect(
       find.byType(SingleChildScrollView),
       findsOneWidget,
-      reason: '点击输入框不应收起搜索栏',
+      reason: 'tapping the input must not collapse the search bar',
     );
     expect(
       tester.getSize(textField).width,
       closeTo(420, 0.5),
-      reason: '保持展开宽度',
+      reason: 'keeps the expanded width',
     );
 
     // ② 输入文字后点「清除」按钮：同属内部操作，仍保持展开
@@ -375,21 +375,21 @@ void _searchBarKeepsOpenRegression() {
       of: textField,
       matching: find.byType(IconButton),
     );
-    expect(clearBtn, findsOneWidget, reason: '有内容时应出现清除按钮');
+    expect(clearBtn, findsOneWidget, reason: 'the clear button should appear when there is content');
     await tester.tap(clearBtn);
     await tester.pumpAndSettle();
     expect(
       find.byType(SingleChildScrollView),
       findsOneWidget,
-      reason: '点清除按钮不应收起搜索栏（修复前被拦截层挡住）',
+      reason: 'tapping clear must not collapse the search bar (it was blocked by the barrier before the fix)',
     );
 
     // ③ 点组外：收起，且**外部收到这次点击**（旧拦截层会吞掉首次外部点击）
     await tester.tapAt(const Offset(200, 500));
     await tester.pumpAndSettle();
-    expect(find.byType(SingleChildScrollView), findsNothing, reason: '点外部应收起');
+    expect(find.byType(SingleChildScrollView), findsNothing, reason: 'an outside tap should collapse it');
     expect(tester.getSize(textField).width, closeTo(280, 0.5));
-    expect(outsideTaps, 1, reason: '外部点击不应被搜索栏吞掉');
+    expect(outsideTaps, 1, reason: 'the outside tap must not be swallowed by the search bar');
   });
 }
 

@@ -160,14 +160,14 @@ int main(int argc, char **argv)
     /* 环境变量默认值模式（CMake 以 ARCHOERA_ERA_WARM_MS=60000 单独跑一次）：
      * 首次 begin 读取 env 为默认温存超时；setter 仍可覆盖并立即回收。 */
     if (argc > 1 && strcmp(argv[1], "env") == 0) {
-        CHECK(native_decoder_pool_active() == 0, "[env] 初始无池");
-        CHECK(native_decoder_pool_begin(1, 2, 8) == 0, "[env] begin 成功");
+        CHECK(native_decoder_pool_active() == 0, "[env] no pool initially");
+        CHECK(native_decoder_pool_begin(1, 2, 8) == 0, "[env] begin ok");
         CHECK(native_decoder_pool_end_ex(1) == 0, "[env] end_ex(1)");
         armed = native_decoder_pool_warm_info(&gen, &epoch, &deadline, &now, &state);
         CHECK(armed == 1 && state == 2 && deadline > now,
-              "[env] ARCHOERA_ERA_WARM_MS 默认开启温存（armed/state=2/deadline）");
-        CHECK(native_decoder_pool_set_warm_ms(0) == 0, "[env] setter 覆盖为 0");
-        CHECK(native_decoder_pool_active() == 0, "[env] setter 覆盖后立即摘除停机");
+              "[env] ARCHOERA_ERA_WARM_MS enables warm by default (armed/state=2/deadline)");
+        CHECK(native_decoder_pool_set_warm_ms(0) == 0, "[env] setter overrides to 0");
+        CHECK(native_decoder_pool_active() == 0, "[env] setter override detaches and stops immediately");
         if (g_failures != 0) {
             fprintf(stderr, "%d check(s) failed\n", g_failures);
             return 1;
@@ -183,38 +183,38 @@ int main(int argc, char **argv)
 #endif
 
     /* ── 0) 从未建池：查询不建池 / 不触发任何状态 ── */
-    CHECK(native_decoder_pool_active() == 0, "初始 pool_active==0");
+    CHECK(native_decoder_pool_active() == 0, "initial pool_active==0");
     gen = epoch = deadline = now = 123;
     state = 77;
     armed = native_decoder_pool_warm_info(&gen, &epoch, &deadline, &now, &state);
     CHECK(armed == 0 && gen == 0 && epoch == 0 && deadline == 0 && state == 0,
-          "无池时 warm_info 返回未武装且字段清零");
-    CHECK(native_decoder_pool_active() == 0, "warm_info 查询不建池");
+          "warm_info without pool returns not armed and zeroed fields");
+    CHECK(native_decoder_pool_active() == 0, "warm_info query does not create a pool");
 
     /* ── 1) 默认 warm=0：最后业务引用归还立即停池（行为不变） ── */
-    CHECK(native_decoder_pool_begin(1, 2, 8) == 0, "默认 warm=0 begin 成功");
-    CHECK(native_decoder_pool_active() == 1, "默认 warm=0 池已启用");
-    CHECK(native_decoder_pool_end_ex(1) == 0, "默认 warm=0 end_ex(1)");
-    CHECK(native_decoder_pool_active() == 0, "默认 warm=0 最后归还立即停池");
+    CHECK(native_decoder_pool_begin(1, 2, 8) == 0, "default warm=0 begin ok");
+    CHECK(native_decoder_pool_active() == 1, "default warm=0 pool active");
+    CHECK(native_decoder_pool_end_ex(1) == 0, "default warm=0 end_ex(1)");
+    CHECK(native_decoder_pool_active() == 0, "default warm=0 stops pool on last release");
     armed = native_decoder_pool_warm_info(&gen, &epoch, &deadline, &now, &state);
-    CHECK(armed == 0 && state == 0 && gen == 0, "默认 warm=0 无温存轮次");
+    CHECK(armed == 0 && state == 0 && gen == 0, "default warm=0 has no warm round");
 
     /* ── 2) warm>0：最后归还保留、截止前 begin 复用、取消回收、到期摘除 ── */
     CHECK(native_decoder_pool_set_warm_ms(60000) == 0, "set_warm_ms(60000)");
     NativeDecoderWarmStats s0 = warm_stats();
     uint64_t misses0 = s0.warm_misses;
 
-    CHECK(native_decoder_pool_begin(1, 2, 8) == 0, "warm begin 成功");
-    CHECK(native_decoder_pool_active() == 1, "warm 池活跃");
+    CHECK(native_decoder_pool_begin(1, 2, 8) == 0, "warm begin ok");
+    CHECK(native_decoder_pool_active() == 1, "warm pool active");
     uint64_t gen1 = 0, epoch1 = 0, deadline1 = 0, now1 = 0;
     armed = native_decoder_pool_warm_info(&gen1, &epoch1, &deadline1, &now1, &state);
-    CHECK(armed == 0 && state == 1 && gen1 != 0, "业务引用持有期 state=1 active，未武装");
-    CHECK(native_decoder_pool_end_ex(1) == 0, "warm 最后归还 end_ex(1)");
+    CHECK(armed == 0 && state == 1 && gen1 != 0, "state=1 active while a business ref is held, not armed");
+    CHECK(native_decoder_pool_end_ex(1) == 0, "warm last release end_ex(1)");
     armed = native_decoder_pool_warm_info(&gen1, &epoch1, &deadline1, &now1, &state);
-    CHECK(armed == 1 && state == 2, "warm>0 最后归还后保留（state=2 warm）");
-    CHECK(gen1 != 0 && epoch1 != 0 && deadline1 > 0, "warm 具有 gen/epoch/deadline");
-    CHECK(native_decoder_pool_active() == 1, "温存期间 pool_active==1");
-    CHECK(warm_stats().warm_misses == misses0 + 1, "开启温存后新建池计入 warm_misses");
+    CHECK(armed == 1 && state == 2, "warm>0 kept after last release (state=2 warm)");
+    CHECK(gen1 != 0 && epoch1 != 0 && deadline1 > 0, "warm has gen/epoch/deadline");
+    CHECK(native_decoder_pool_active() == 1, "pool_active==1 during warm");
+    CHECK(warm_stats().warm_misses == misses0 + 1, "new pool while warm is on counts as warm_misses");
 
     /* 查询不续期：deadline/epoch 不变、不建池、不改变状态 */
     {
@@ -222,109 +222,109 @@ int main(int argc, char **argv)
         int st2 = -1;
         int a2 = native_decoder_pool_warm_info(&g2, &e2, &d2, &n2, &st2);
         CHECK(a2 == 1 && g2 == gen1 && e2 == epoch1 && d2 == deadline1 && st2 == 2,
-              "warm_info 查询不续期（deadline/epoch 不变）");
-        CHECK(native_decoder_pool_active() == 1, "查询期间池仍启用");
+              "warm_info query does not extend (deadline/epoch unchanged)");
+        CHECK(native_decoder_pool_active() == 1, "pool still active during query");
         CHECK(native_decoder_pool_warm_info(&g2, &e2, &d2, &n2, &st2) == 1 &&
                   d2 == deadline1 && e2 == epoch1,
-              "pool_active 查询不续期、不改 epoch");
+              "pool_active query does not extend or change epoch");
     }
 
     /* 截止前 begin：复用原池、取消本次回收（gen 不变、warm_hits+1） */
     uint64_t hits0 = warm_stats().warm_hits;
-    CHECK(native_decoder_pool_begin(1, 2, 8) == 0, "截止前 begin 成功");
+    CHECK(native_decoder_pool_begin(1, 2, 8) == 0, "begin before deadline ok");
     {
         uint64_t g2 = 0, e2 = 0, d2 = 0, n2 = 0;
         int st2 = -1;
         armed = native_decoder_pool_warm_info(&g2, &e2, &d2, &n2, &st2);
-        CHECK(armed == 0 && st2 == 1, "温存命中后 state=1 active");
-        CHECK(g2 == gen1, "温存命中复用原池（gen 不变）");
-        CHECK(d2 == 0, "命中取消本次回收（deadline 清零）");
-        CHECK(e2 != epoch1, "命中递增轮次代际（旧 timer 失效）");
+        CHECK(armed == 0 && st2 == 1, "state=1 active after warm hit");
+        CHECK(g2 == gen1, "warm hit reuses the same pool (gen unchanged)");
+        CHECK(d2 == 0, "hit cancels this reap (deadline cleared)");
+        CHECK(e2 != epoch1, "hit bumps round generation (old timer invalidated)");
     }
-    CHECK(warm_stats().warm_hits == hits0 + 1, "温存命中 warm_hits 递增");
+    CHECK(warm_stats().warm_hits == hits0 + 1, "warm hit increments warm_hits");
 
     /* 再次归还 → 进入新一轮温存（同 gen、新 epoch/deadline） */
-    CHECK(native_decoder_pool_end_ex(1) == 0, "再次 end_ex(1) 武装新一轮温存");
+    CHECK(native_decoder_pool_end_ex(1) == 0, "second end_ex(1) arms a new warm round");
     {
         uint64_t g2 = 0, e2 = 0, d2 = 0, n2 = 0;
         int st2 = -1;
         armed = native_decoder_pool_warm_info(&g2, &e2, &d2, &n2, &st2);
         CHECK(armed == 1 && st2 == 2 && g2 == gen1 && e2 != epoch1 && d2 > 0,
-              "新一轮温存：gen 不变、epoch/deadline 更新");
+              "new warm round: gen unchanged, epoch/deadline updated");
         /* 旧通知（旧 epoch/deadline）迟到：不得清退新一轮 */
         uint64_t stale0 = warm_stats().stale;
         CHECK(native_decoder_pool_reap_due(gen1, epoch1, deadline1, deadline1 + 1000000ULL) == 0,
-              "旧 epoch/deadline 的迟到 reap 不做动作");
-        CHECK(warm_stats().stale == stale0 + 1, "旧通知计入 stale");
+              "late reap with old epoch/deadline does nothing");
+        CHECK(warm_stats().stale == stale0 + 1, "old notification counted as stale");
         {
             int a3 = native_decoder_pool_warm_info(&g2, &e2, &d2, &n2, &st2);
-            CHECK(a3 == 1 && st2 == 2 && g2 == gen1, "迟到旧通知未清退新温存轮次");
+            CHECK(a3 == 1 && st2 == 2 && g2 == gen1, "late old notification does not tear down the new warm round");
         }
         /* 未到期 reap_due：不动作、不计数 */
         uint64_t stale1 = warm_stats().stale;
         CHECK(native_decoder_pool_reap_due(g2, e2, d2, d2 - 1) == 0,
-              "未到期 reap_due 返回 0");
-        CHECK(warm_stats().stale == stale1, "未到期不计入 stale");
+              "reap_due before deadline returns 0");
+        CHECK(warm_stats().stale == stale1, "not yet due is not counted as stale");
         /* 到期 reap_due：摘除并停机 */
         uint64_t reaps0 = warm_stats().reaps;
         uint64_t exp0 = warm_stats().expired;
-        CHECK(native_decoder_pool_reap_due(g2, e2, d2, d2) == 1, "到期 reap_due 返回 1");
-        CHECK(native_decoder_pool_active() == 0, "到期摘除后 pool_active==0");
-        CHECK(warm_stats().reaps == reaps0 + 1, "到期摘除计入 reaps");
-        CHECK(warm_stats().expired == exp0 + 1, "到期计入 expired");
+        CHECK(native_decoder_pool_reap_due(g2, e2, d2, d2) == 1, "reap_due at deadline returns 1");
+        CHECK(native_decoder_pool_active() == 0, "pool_active==0 after expiry detach");
+        CHECK(warm_stats().reaps == reaps0 + 1, "expiry detach counted as reaps");
+        CHECK(warm_stats().expired == exp0 + 1, "expiry counted as expired");
         {
             int a4 = native_decoder_pool_warm_info(&g2, &e2, &d2, &n2, &st2);
-            CHECK(a4 == 0 && st2 == 0 && g2 == 0, "到期摘除后无遗留温存状态");
+            CHECK(a4 == 0 && st2 == 0 && g2 == 0, "no leftover warm state after expiry detach");
         }
     }
 
     /* ── 3) 旧 gen 的迟到 reap 不影响新池（stale 计数） ── */
     {
         uint64_t gen2 = 0, epoch2 = 0, deadline2 = 0;
-        CHECK(native_decoder_pool_begin(1, 2, 8) == 0, "新池 begin 成功");
+        CHECK(native_decoder_pool_begin(1, 2, 8) == 0, "new pool begin ok");
         uint64_t g = 0, e = 0, d = 0, n = 0;
         int st = -1;
         armed = native_decoder_pool_warm_info(&g, &e, &d, &n, &st);
-        CHECK(armed == 0 && st == 1 && g != 0 && g != gen1, "新池 gen 与旧池不同");
+        CHECK(armed == 0 && st == 1 && g != 0 && g != gen1, "new pool gen differs from old pool");
         gen2 = g;
-        CHECK(native_decoder_pool_end_ex(1) == 0, "新池武装温存");
+        CHECK(native_decoder_pool_end_ex(1) == 0, "new pool arms warm");
         armed = native_decoder_pool_warm_info(&gen2, &epoch2, &deadline2, &n, &st);
-        CHECK(armed == 1 && st == 2 && gen2 != gen1 && deadline2 > 0, "新池温存已武装");
+        CHECK(armed == 1 && st == 2 && gen2 != gen1 && deadline2 > 0, "new pool warm armed");
         uint64_t stale0 = warm_stats().stale;
         CHECK(native_decoder_pool_reap_due(gen1, epoch1, deadline1, deadline2 + 1000000ULL) == 0,
-              "旧 gen/epoch/deadline 的迟到 reap 返回 0");
-        CHECK(warm_stats().stale == stale0 + 1, "旧 gen 迟到通知计入 stale");
+              "late reap with old gen/epoch/deadline returns 0");
+        CHECK(warm_stats().stale == stale0 + 1, "late old-gen notification counted as stale");
         {
             uint64_t g = 0, e = 0, d = 0, n = 0;
             int st = -1;
             int a = native_decoder_pool_warm_info(&g, &e, &d, &n, &st);
             CHECK(a == 1 && st == 2 && g == gen2 && e == epoch2 && d == deadline2,
-                  "旧 gen 迟到通知不影响新池温存");
+                  "late old-gen notification does not affect new pool warm");
         }
         /* 清理：显式禁用温存立即回收 */
         uint64_t reaps0 = warm_stats().reaps;
         uint64_t exp0 = warm_stats().expired;
-        CHECK(native_decoder_pool_set_warm_ms(0) == 0, "set_warm_ms(0) 禁用温存");
-        CHECK(native_decoder_pool_active() == 0, "禁用后空闲温存立即摘除停机");
-        CHECK(warm_stats().reaps == reaps0 + 1, "禁用立即回收计入 reaps");
-        CHECK(warm_stats().expired == exp0 + 1, "禁用撤销温存轮次计入 expired");
+        CHECK(native_decoder_pool_set_warm_ms(0) == 0, "set_warm_ms(0) disables warm");
+        CHECK(native_decoder_pool_active() == 0, "after disable the idle warm pool detaches and stops");
+        CHECK(warm_stats().reaps == reaps0 + 1, "immediate reap on disable counted as reaps");
+        CHECK(warm_stats().expired == exp0 + 1, "cancelled warm round on disable counted as expired");
         {
             uint64_t g = 0, e = 0, d = 0, n = 0;
             int st = -1;
             CHECK(native_decoder_pool_warm_info(&g, &e, &d, &n, &st) == 0 && st == 0 && g == 0,
-                  "禁用后无温存状态");
+                  "no warm state after disable");
         }
     }
 
     /* ── 4) 到期时仍有临时借用：先标过期、不释放池；归还后立即摘除且不重新计时 ── */
-    CHECK(native_decoder_pool_set_warm_ms(60000) == 0, "恢复 set_warm_ms(60000)");
+    CHECK(native_decoder_pool_set_warm_ms(60000) == 0, "restore set_warm_ms(60000)");
     {
         uint64_t g = 0, e = 0, d = 0, n = 0;
         int st = -1;
-        CHECK(native_decoder_pool_begin(1, 2, 8) == 0, "借用场景 begin");
-        CHECK(native_decoder_pool_end_ex(1) == 0, "借用场景武装温存");
+        CHECK(native_decoder_pool_begin(1, 2, 8) == 0, "borrow case begin");
+        CHECK(native_decoder_pool_end_ex(1) == 0, "borrow case arms warm");
         armed = native_decoder_pool_warm_info(&g, &e, &d, &n, &st);
-        CHECK(armed == 1 && st == 2 && d > 0, "借用场景温存已武装");
+        CHECK(armed == 1 && st == 2 && d > 0, "borrow case warm armed");
 
         uint64_t gen_w = g, epoch_w = e, deadline_w = d;
         BlockCtx b;
@@ -337,18 +337,18 @@ int main(int argc, char **argv)
             int st2 = -1;
             int a2 = native_decoder_pool_warm_info(&g2, &e2, &d2, &n2, &st2);
             CHECK(a2 == 1 && st2 == 2 && g2 == gen_w && e2 == epoch_w && d2 == deadline_w,
-                  "临时借用不续期、不改温存轮次");
+                  "temporary borrow does not extend or change the warm round");
         }
         uint64_t exp0 = warm_stats().expired;
         CHECK(native_decoder_pool_reap_due(gen_w, epoch_w, deadline_w, deadline_w + 1000) == 0,
-              "到期但仍有临时借用：reap_due 不摘除（返回 0）");
-        CHECK(warm_stats().expired == exp0 + 1, "到期计入 expired");
-        CHECK(native_decoder_pool_active() == 1, "借用未归还前池不释放（仍 active）");
+              "due but a temporary borrow is alive: reap_due does not detach (returns 0)");
+        CHECK(warm_stats().expired == exp0 + 1, "expiry counted as expired");
+        CHECK(native_decoder_pool_active() == 1, "pool not released before the borrow returns (still active)");
         {
             uint64_t g2 = 0, e2 = 0, d2 = 0, n2 = 0;
             int st2 = -1;
             int a2 = native_decoder_pool_warm_info(&g2, &e2, &d2, &n2, &st2);
-            CHECK(a2 == 0 && st2 == 3 && d2 == 0, "到期后标记 expired_pending（state=3, 无新期限）");
+            CHECK(a2 == 0 && st2 == 3 && d2 == 0, "marked expired_pending after expiry (state=3, no new deadline)");
         }
 
         /* 放行阻塞 open → 失败返回 → 临时借用归还 → 立即摘除停机 */
@@ -356,63 +356,63 @@ int main(int argc, char **argv)
         ctx_release(&b);
         pthread_join(th, NULL);
         ctx_destroy(&b);
-        CHECK(ot.dec == NULL, "阻塞 open 放行后失败返回（不留下跨池句柄）");
-        CHECK(native_decoder_pool_active() == 0, "最后一个临时借用归还后立即摘除停机");
-        CHECK(warm_stats().reaps == reaps0 + 1, "借用归还触发的停机计入 reaps");
+        CHECK(ot.dec == NULL, "blocked open returns failure after release (no cross-pool handle left)");
+        CHECK(native_decoder_pool_active() == 0, "detach and stop right after the last temporary borrow returns");
+        CHECK(warm_stats().reaps == reaps0 + 1, "stop triggered by borrow return counted as reaps");
         {
             uint64_t g2 = 0, e2 = 0, d2 = 0, n2 = 0;
             int st2 = -1;
             CHECK(native_decoder_pool_warm_info(&g2, &e2, &d2, &n2, &st2) == 0 &&
                       st2 == 0 && g2 == 0 && d2 == 0,
-                  "借用归还摘除后不重新开始计时（无遗留温存状态）");
+                  "no timing restart after borrow-return detach (no leftover warm state)");
         }
         uint64_t stale0 = warm_stats().stale;
         CHECK(native_decoder_pool_reap_due(gen_w, epoch_w, deadline_w, deadline_w + 2000) == 0,
-              "已摘除旧池的迟到 reap 返回 0");
-        CHECK(warm_stats().stale == stale0 + 1, "已摘除旧池的迟到 reap 计入 stale");
+              "late reap on the detached old pool returns 0");
+        CHECK(warm_stats().stale == stale0 + 1, "late reap on the detached old pool counted as stale");
     }
 
     /* ── 5) 失败路径/兼容 pool_end()：即使 warm>0 也不温存 ── */
     {
-        CHECK(native_decoder_pool_begin(1, 2, 8) == 0, "失败路径 begin");
+        CHECK(native_decoder_pool_begin(1, 2, 8) == 0, "failure path begin");
         native_decoder_pool_end(); /* 兼容语义 = allow_warm=0 */
-        CHECK(native_decoder_pool_active() == 0, "pool_end()（失败路径）不温存，立即停池");
+        CHECK(native_decoder_pool_active() == 0, "pool_end() (failure path) keeps no warm, stops pool immediately");
         uint64_t g = 0, e = 0, d = 0, n = 0;
         int st = -1;
         CHECK(native_decoder_pool_warm_info(&g, &e, &d, &n, &st) == 0 && st == 0,
-              "pool_end() 后无温存轮次");
+              "no warm round after pool_end()");
 
         CHECK(native_decoder_pool_begin(1, 2, 8) == 0, "end_ex(0) begin");
-        CHECK(native_decoder_pool_end_ex(0) == 0, "end_ex(0) 显式禁止温存");
-        CHECK(native_decoder_pool_active() == 0, "end_ex(0) 立即停池");
+        CHECK(native_decoder_pool_end_ex(0) == 0, "end_ex(0) explicitly disables warm");
+        CHECK(native_decoder_pool_active() == 0, "end_ex(0) stops pool immediately");
     }
 
     /* ── 6) 归还最后业务引用时仍有临时借用：不温存、不释放，借用归还不重新计时 ── */
     {
-        CHECK(native_decoder_pool_begin(1, 2, 8) == 0, "借用+end 场景 begin");
+        CHECK(native_decoder_pool_begin(1, 2, 8) == 0, "borrow + end case begin");
         BlockCtx b;
         OpenThread ot;
         pthread_t th = start_blocked_open(&b, &ot);
-        CHECK(native_decoder_pool_end_ex(1) == 0, "最后业务引用归还（临时借用未归）");
-        CHECK(native_decoder_pool_active() == 1, "临时借用未归还前不得释放池");
+        CHECK(native_decoder_pool_end_ex(1) == 0, "last business ref released (temporary borrow outstanding)");
+        CHECK(native_decoder_pool_active() == 1, "pool must not be released before the temporary borrow returns");
         {
             uint64_t g = 0, e = 0, d = 0, n = 0;
             int st = -1;
             int a = native_decoder_pool_warm_info(&g, &e, &d, &n, &st);
-            CHECK(a == 0 && st == 3 && d == 0, "有临时借用时不温存，标 expired_pending");
+            CHECK(a == 0 && st == 3 && d == 0, "with a temporary borrow no warm, mark expired_pending");
         }
         uint64_t reaps0 = warm_stats().reaps;
         ctx_release(&b);
         pthread_join(th, NULL);
         ctx_destroy(&b);
-        CHECK(ot.dec == NULL, "借用场景 open 失败返回");
-        CHECK(native_decoder_pool_active() == 0, "最后临时借用归还后立即摘除停机");
-        CHECK(warm_stats().reaps == reaps0 + 1, "借用归还停机计入 reaps");
+        CHECK(ot.dec == NULL, "borrow case open returns failure");
+        CHECK(native_decoder_pool_active() == 0, "detach and stop once the last temporary borrow returns");
+        CHECK(warm_stats().reaps == reaps0 + 1, "stop on borrow return counted as reaps");
         {
             uint64_t g = 0, e = 0, d = 0, n = 0;
             int st = -1;
             CHECK(native_decoder_pool_warm_info(&g, &e, &d, &n, &st) == 0 && st == 0,
-                  "借用归还不重新开始计时");
+                  "borrow return does not restart timing");
         }
     }
 
@@ -425,7 +425,7 @@ int main(int argc, char **argv)
         int open_ok = 0;
         int read_ok = 0;
         int warm_hits_before = (int)warm_stats().warm_hits;
-        CHECK(native_decoder_pool_set_warm_ms(60000) == 0, "真实路径 set_warm_ms(60000)");
+        CHECK(native_decoder_pool_set_warm_ms(60000) == 0, "real path set_warm_ms(60000)");
         for (int i = 0; i < rounds; i++) {
             NativeInfo info;
             char eb[128];
@@ -461,14 +461,14 @@ int main(int argc, char **argv)
         printf("real-path rounds: open=%d read=%d warm_armed=%d/%d warm_hits_delta=%d\n",
                open_ok, read_ok, armed_ok, rounds,
                (int)warm_stats().warm_hits - warm_hits_before);
-        CHECK(open_ok == rounds, "真实路径 100 次 open 全部成功");
-        CHECK(read_ok == rounds, "真实路径 100 次 read 全部出帧");
-        CHECK(armed_ok == rounds, "真实路径 100/100 收尾确定性武装温存");
+        CHECK(open_ok == rounds, "real path: all 100 opens ok");
+        CHECK(read_ok == rounds, "real path: all 100 reads produced frames");
+        CHECK(armed_ok == rounds, "real path: 100/100 teardowns arm warm deterministically");
     }
 
     /* 收尾：恢复默认配置并确认无遗留池/状态 */
     native_decoder_pool_set_warm_ms(0);
-    CHECK(native_decoder_pool_active() == 0, "测试结束无遗留池");
+    CHECK(native_decoder_pool_active() == 0, "no leftover pool at test end");
 
     if (g_failures != 0) {
         fprintf(stderr, "%d check(s) failed\n", g_failures);

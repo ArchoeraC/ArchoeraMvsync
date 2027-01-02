@@ -68,7 +68,7 @@ class FluidShaderLoader {
     try {
       _program = await ui.FragmentProgram.fromAsset(kFluidShaderAsset);
     } catch (e) {
-      Log.w('fluid', 'GLSL 着色器不可用，回退封面直铺: $e');
+      Log.w('fluid', 'GLSL shader unavailable, falling back to stretched artwork: $e');
       _program = null;
     }
     return _program;

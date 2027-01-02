@@ -47,11 +47,11 @@ internal static class LyricsStats
     private const int GuardByteLimit = LyricsPreprocess.MaxUtf8Bytes;
 
     private const string Usage = """
-        用法: indexer lyrics stats --library <library.db> [--out <json>] [--no-lrc]
-          --library   只读打开的真实曲库（scanner 写入的 library.db）
-          --out       可选：把完整统计写入该 JSON 文件（缺省只打 stdout 汇总）
-          --no-lrc    只统计内嵌 lyrics（默认包含 .lrc 侧车层）
-          --help      打印本段用法
+        usage: indexer lyrics stats --library <library.db> [--out <json>] [--no-lrc]
+          --library   real library opened read-only (library.db written by the scanner)
+          --out       optional: write the full stats into this JSON file (stdout summary only by default)
+          --no-lrc    count embedded lyrics only (the .lrc sidecar layer is included by default)
+          --help      print this usage
         """;
 
     public static int Run(string[] args)
@@ -69,7 +69,7 @@ internal static class LyricsStats
         }
 
         if (!string.Equals(args[0], "stats", StringComparison.OrdinalIgnoreCase))
-            return Fail($"未知 lyrics 子命令: {args[0]}");
+            return Fail($"unknown lyrics subcommand: {args[0]}");
 
         string? libraryPath = null;
         string? outPath = null;
@@ -89,9 +89,9 @@ internal static class LyricsStats
         }
 
         if (libraryPath is null)
-            return Fail("缺少 --library <library.db>");
+            return Fail("missing --library <library.db>");
         if (!File.Exists(libraryPath))
-            return Fail($"曲库不存在: {libraryPath}");
+            return Fail($"library not found: {libraryPath}");
 
         return RunStats(libraryPath, outPath, includeSidecar: !noLrc);
     }
@@ -168,7 +168,7 @@ internal static class LyricsStats
         catch (Exception ex) when (ex is SqliteException or IOException
             or UnauthorizedAccessException or ArgumentException or InvalidOperationException)
         {
-            return Fail($"统计歌词分布失败: {ex.Message}");
+            return Fail($"lyrics distribution stats failed: {ex.Message}");
         }
     }
 

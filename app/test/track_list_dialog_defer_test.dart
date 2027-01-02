@@ -20,7 +20,7 @@ import 'package:archoera_mvsync/stores/favorites_revision.dart';
 import 'package:archoera_mvsync/widgets/dialogs/track_list_dialog.dart';
 
 void main() {
-  testWidgets('TrackListDialog 延后调用 loader（不在构建期改 provider）', (
+  testWidgets('TrackListDialog defers the loader call (does not touch providers during build)', (
     WidgetTester tester,
   ) async {
     final container = ProviderContainer();
@@ -61,7 +61,7 @@ void main() {
 
     await tester.tap(find.text('open'));
     await tester.pump(); // 打开弹窗（触发 initState）这一帧
-    expect(loaderCalled, isFalse, reason: 'loader 不得在构建帧执行');
+    expect(loaderCalled, isFalse, reason: 'the loader must not run during a build frame');
 
     await tester.pump(const Duration(milliseconds: 1)); // 让出的一帧后执行
     await tester.pump(const Duration(milliseconds: 50));

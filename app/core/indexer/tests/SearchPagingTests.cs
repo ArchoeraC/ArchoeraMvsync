@@ -72,14 +72,14 @@ internal static class SearchPagingTests
         var hash = SearchPaging.SchemeHash("default@1");
         var encoded = SearchPaging.Encode(candidate, gen: 7, hash);
 
-        Program.Check("分页: 游标是不补位 base64url（43 字符）",
+        Program.Check("paging: the cursor is unpadded base64url (43 characters)",
             encoded.Length == 43 && encoded.All(c =>
                 (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z')
                 || (c >= '0' && c <= '9') || c == '-' || c == '_'),
             encoded);
 
         var ok = SearchPaging.TryDecode(encoded, out var decoded);
-        Program.Check("分页: 游标往返（gen / scheme / docId / bm25）",
+        Program.Check("paging: cursor round trip (gen, scheme, docId, bm25)",
             ok && decoded.Gen == 7 && decoded.SchemeHash == hash && decoded.DocId == 42
             && Math.Abs(decoded.Bm25 - -3.25) < 0.0001 && decoded.KindRank == (int)MatchKind.Exact,
             $"{ok} gen={decoded.Gen} doc={decoded.DocId}");
@@ -92,20 +92,20 @@ internal static class SearchPagingTests
             SearchRanker.ProximityUnknown), -1, "test");
         SearchPaging.TryDecode(SearchPaging.Encode(near, gen: 1, hash), out var nearCursor);
         SearchPaging.TryDecode(SearchPaging.Encode(far, gen: 1, hash), out var farCursor);
-        Program.Check("分页: 游标 proximity 往返（真实值）", nearCursor.Proximity == 2,
+        Program.Check("paging: cursor proximity round trip (real value)", nearCursor.Proximity == 2,
             nearCursor.Proximity.ToString());
-        Program.Check("分页: 游标 proximity 往返（算不出 → -1 → 哨兵）",
+        Program.Check("paging: cursor proximity round trip (not computable -> -1 -> sentinel)",
             farCursor.Proximity == SearchRanker.ProximityUnknown,
             farCursor.Proximity.ToString());
 
-        Program.Check("分页: 非法 base64 被拒", !SearchPaging.TryDecode("***", out _), "***");
-        Program.Check("分页: 长度不是 32 字节被拒",
+        Program.Check("paging: invalid base64 is rejected", !SearchPaging.TryDecode("***", out _), "***");
+        Program.Check("paging: a length other than 32 bytes is rejected",
             !SearchPaging.TryDecode(Convert.ToBase64String(new byte[31]), out _), "31B");
         var wrongVersion = Convert.FromBase64String(encoded.Replace('-', '+').Replace('_', '/') + "=");
         wrongVersion[0] = 2;
-        Program.Check("分页: 版本不是 1 被拒",
+        Program.Check("paging: a version other than 1 is rejected",
             !SearchPaging.TryDecode(Base64Url(wrongVersion), out _), "v2");
-        Program.Check("分页: 超长游标被拒",
+        Program.Check("paging: an over-long cursor is rejected",
             !SearchPaging.TryDecode(new string('A', SearchPaging.MaxCursorChars + 1), out _), "long");
     }
 
@@ -116,7 +116,7 @@ internal static class SearchPagingTests
     private static void Pages(string db, string index)
     {
         var full = SearchSession.Run(index, Request("", SearchTotalMode.Capped, limit: 100), db);
-        Program.Check("分页: 一次取全 30 条", full.Items.Count == Tracks,
+        Program.Check("paging: a single fetch returns all 30 entries", full.Items.Count == Tracks,
             full.Items.Count.ToString());
 
         var seen = new List<string>();
@@ -127,19 +127,19 @@ internal static class SearchPagingTests
             var page = SearchSession.Run(
                 index, Request(cursorRaw, SearchTotalMode.Capped, limit: 10), db);
             pages++;
-            Program.Check($"分页: 第 {pages} 页 restart=false / totalExact=false",
+            Program.Check($"paging: every page reports restart=false and totalExact=false",
                 !page.Restart && !page.TotalExact, $"restart={page.Restart}");
-            Program.Check($"分页: 第 {pages} 页 total=30", page.Total == Tracks, page.Total.ToString());
+            Program.Check($"paging: every page reports total=30", page.Total == Tracks, page.Total.ToString());
             seen.AddRange(page.Items.Select(hit => hit.TrackId));
             if (page.Next is null) break;
             cursorRaw = page.Next;
             if (pages > 10) break;
         }
 
-        Program.Check("分页: 三页取完（10+10+10）", pages == 3, pages.ToString());
-        Program.Check("分页: 两页之间无重复", seen.Distinct(StringComparer.Ordinal).Count() == seen.Count,
+        Program.Check("paging: three pages cover everything (10+10+10)", pages == 3, pages.ToString());
+        Program.Check("paging: consecutive pages never repeat", seen.Distinct(StringComparer.Ordinal).Count() == seen.Count,
             seen.Count.ToString());
-        Program.Check("分页: 无遗漏且顺序与一次取全一致",
+        Program.Check("paging: nothing is missed and the order matches a single fetch",
             seen.SequenceEqual(full.Items.Select(hit => hit.TrackId), StringComparer.Ordinal),
             $"{seen.Count}/{full.Items.Count}");
     }
@@ -151,14 +151,14 @@ internal static class SearchPagingTests
     private static void TotalModes(string db, string index)
     {
         var none = SearchSession.Run(index, Request(null, SearchTotalMode.None, limit: 10), db);
-        Program.Check("分页: total=none → -1", none.Total == -1 && !none.TotalExact, none.Total.ToString());
+        Program.Check("paging: total=none -> -1", none.Total == -1 && !none.TotalExact, none.Total.ToString());
 
         var capped = SearchSession.Run(index, Request(null, SearchTotalMode.Capped, limit: 10), db);
-        Program.Check("分页: total=capped → 30 且 totalExact=false",
+        Program.Check("paging: total=capped -> 30 with totalExact=false",
             capped.Total == Tracks && !capped.TotalExact, capped.Total.ToString());
 
         var exact = SearchSession.Run(index, Request(null, SearchTotalMode.Exact, limit: 10), db);
-        Program.Check("分页: total=exact → 30 且 totalExact=true",
+        Program.Check("paging: total=exact -> 30 with totalExact=true",
             exact.Total == Tracks && exact.TotalExact, exact.Total.ToString());
     }
 
@@ -169,11 +169,11 @@ internal static class SearchPagingTests
     private static void RestartOnGeneration(string db, string index)
     {
         var first = SearchSession.Run(index, Request(null, SearchTotalMode.Capped, limit: 10), db);
-        Program.Check("分页: 第一页有 next", first.Next is not null, "next=null");
+        Program.Check("paging: the first page has a next cursor", first.Next is not null, "next=null");
 
         var stale = Rebake(first.Next!, gen: 9999, schemeHash: null);
         var page = SearchSession.Run(index, Request(stale, SearchTotalMode.Capped, limit: 10), db);
-        Program.Check("分页: 世代不符 → restart / items=[] / next=null",
+        Program.Check("paging: a generation mismatch -> restart with items=[] and next=null",
             page.Restart && page.Items.Count == 0 && page.Next is null,
             $"restart={page.Restart} items={page.Items.Count} next={page.Next}");
     }
@@ -183,7 +183,7 @@ internal static class SearchPagingTests
         var first = SearchSession.Run(index, Request(null, SearchTotalMode.Capped, limit: 10), db);
         var stale = Rebake(first.Next!, gen: null, schemeHash: 123456u);
         var page = SearchSession.Run(index, Request(stale, SearchTotalMode.Capped, limit: 10), db);
-        Program.Check("分页: 方案不符 → restart / items=[]",
+        Program.Check("paging: a scheme mismatch -> restart with items=[]",
             page.Restart && page.Items.Count == 0,
             $"restart={page.Restart} items={page.Items.Count}");
     }
@@ -200,7 +200,7 @@ internal static class SearchPagingTests
         SearchSession.Run(index, Request(null, SearchTotalMode.Capped, limit: 10), db);
         var missesAfterHit = SearchSession.DebugCacheMisses;
         SearchSession.Run(index, Request(first.Next, SearchTotalMode.Capped, limit: 10), db);
-        Program.Check("分页: 缓存键区分 cursor（第一页命中、第二页未命中）",
+        Program.Check("paging: the cache key includes the cursor (page one hits, page two misses)",
             missesAfterHit == 1 && SearchSession.DebugCacheMisses == 2,
             $"{missesAfterHit} → {SearchSession.DebugCacheMisses}");
     }
@@ -212,19 +212,19 @@ internal static class SearchPagingTests
     private static void ApiShape()
     {
         var bad = SearchApiRequest.Parse("""{"api":2,"query":"晴天","cursor":"***"}""");
-        Program.Check("分页: 非法 cursor → 码 1 / reason=invalid_cursor",
+        Program.Check("paging: an invalid cursor -> code 1 with reason=invalid_cursor",
             bad.Error?.Code == SearchApiCodes.InvalidRequest
             && bad.Error.Reason == "invalid_cursor" && bad.Error.Field == "cursor",
             bad.Error?.Reason ?? "(ok)");
 
         var badTotal = SearchApiRequest.Parse("""{"api":2,"query":"晴天","total":"weird"}""");
-        Program.Check("分页: 非法 total → 码 1 / reason=invalid_total",
+        Program.Check("paging: an invalid total -> code 1 with reason=invalid_total",
             badTotal.Error?.Code == SearchApiCodes.InvalidRequest
             && badTotal.Error.Reason == "invalid_total" && badTotal.Error.Field == "total",
             badTotal.Error?.Reason ?? "(ok)");
 
         var ok = SearchApiRequest.Parse("""{"api":2,"query":"晴天","total":"capped"}""");
-        Program.Check("分页: total=capped 解析进请求",
+        Program.Check("paging: total=capped parses into the request",
             ok.Error is null && ok.Request!.Request.TotalMode == SearchTotalMode.Capped,
             ok.Error?.Reason ?? "none");
 
@@ -235,7 +235,7 @@ internal static class SearchPagingTests
             total: 30, totalExact: true, restart: false, next: "abc-_");
         using var doc = JsonDocument.Parse(json);
         var root = doc.RootElement;
-        Program.Check("分页: 响应写出 total / totalExact / restart / next",
+        Program.Check("paging: the response writes total, totalExact, restart and next",
             root.GetProperty("total").GetInt64() == 30
             && root.GetProperty("totalExact").GetBoolean()
             && !root.GetProperty("restart").GetBoolean()

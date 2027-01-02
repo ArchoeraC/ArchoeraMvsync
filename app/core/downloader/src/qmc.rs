@@ -399,19 +399,19 @@ fn read_unicode_tag_name(buf: &[u8], max_len: usize) -> String {
 
 pub fn parse_musicex_tag(data: &[u8]) -> Result<MusicExTag> {
     if data.len() < 16 {
-        bail!("无法解析的头文件或行为");
+        bail!("unrecognized container header or behavior");
     }
     let tail = &data[data.len() - 16..];
     let tag_size = u32::from_le_bytes(tail[0..4].try_into().unwrap());
     let tag_version = u32::from_le_bytes(tail[4..8].try_into().unwrap());
     if &tail[8..] != b"musicex\0" {
-        bail!("无法解析的头文件或行为");
+        bail!("unrecognized container header or behavior");
     }
     if tag_version != 1 {
-        bail!("无法解析的头文件或行为");
+        bail!("unrecognized container header or behavior");
     }
     if tag_size < 0xC0 || tag_size as usize > data.len() {
-        bail!("无法解析的头文件或行为");
+        bail!("unrecognized container header or behavior");
     }
     let tag = &data[data.len() - tag_size as usize..];
     Ok(MusicExTag {
@@ -444,12 +444,12 @@ pub fn qmc_decrypt(data: &[u8], keys: &HashMap<String, String>) -> Result<(Vec<u
             let text = String::from_utf8_lossy(meta);
             let items: Vec<&str> = text.split(',').collect();
             if items.len() != 3 {
-                bail!("无法解析的头文件或行为");
+                bail!("unrecognized container header or behavior");
             }
             key = Some(derive_key(items[0].as_bytes())?);
         }
         b"STag" => {
-            bail!("执行部分操作时发生错误");
+            bail!("error occurred while performing part of the operation");
         }
         b"cex\0" => {
             let tag = parse_musicex_tag(data)?;
@@ -457,7 +457,7 @@ pub fn qmc_decrypt(data: &[u8], keys: &HashMap<String, String>) -> Result<(Vec<u
             if let Some(ekey) = keys.get(&tag.media_file_name) {
                 key = Some(derive_key(ekey.as_bytes())?);
             } else {
-                bail!("执行部分操作时发生错误");
+                bail!("error occurred while performing part of the operation");
             }
         }
         _ => {
@@ -473,7 +473,7 @@ pub fn qmc_decrypt(data: &[u8], keys: &HashMap<String, String>) -> Result<(Vec<u
     }
 
     if audio_len > data.len() {
-        bail!("无法解析的头文件或行为");
+        bail!("unrecognized container header or behavior");
     }
     let cipher = Cipher::from_key(key.as_deref().unwrap_or(&[]));
     let mut out = data[..audio_len].to_vec();

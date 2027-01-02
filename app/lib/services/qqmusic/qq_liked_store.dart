@@ -132,7 +132,7 @@ class QqLikedStore extends ChangeNotifier {
           }),
         );
       } catch (e) {
-        Log.w('qq_liked', '写盘失败（不影响内存红心）: $e');
+        Log.w('qq_liked', 'write to disk failed (in-memory hearts unaffected): $e');
       }
     });
   }

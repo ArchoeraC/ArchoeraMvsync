@@ -122,7 +122,7 @@ class _AuthedNetease extends NeteaseAuthNotifier {
 void main() {
   // ── LikeController 权威对账语义 ──────────────────────────────────
 
-  group('LikeController.reconcileFromAuthoritative（双向对账）', () {
+  group('LikeController.reconcileFromAuthoritative (two-way reconcile)', () {
     late ProviderContainer container;
     late _FakeNeteaseApi api;
     late LikeController ctrl;
@@ -136,7 +136,7 @@ void main() {
       ctrl = container.read(likeControllerProvider);
     });
 
-    test('权威列表含 → 点亮；不含 → 熄灭；变化时通知 UI', () {
+    test('authoritative list contains -> light up, missing -> clear, notify UI on change', () {
       var notified = 0;
       ctrl.addListener(() => notified++);
       final a = _ntTrack('1');
@@ -159,14 +159,14 @@ void main() {
       expect(notified, 2);
     });
 
-    test('混合列表里只取同平台键（非本平台来源行不污染）', () {
+    test('mixed list keeps only same-platform keys (rows from other sources do not pollute)', () {
       final a = _ntTrack('1');
       final foreign = _kgTrack('ABC');
       ctrl.reconcileFromAuthoritative('netease', [a, foreign]);
       expect(ctrl.idsFor('netease'), {'1'});
     });
 
-    test('缓冲期：本端刚点亮（服务端写未完成）不被权威旧快照熄灭', () async {
+    test('grace window: local light-up (server write pending) not cleared by a stale authoritative snapshot', () async {
       final gate = Completer<void>();
       api.onLike = (id, {required bool like}) => gate.future;
       final a = _ntTrack('1');
@@ -176,14 +176,14 @@ void main() {
 
       // 旧快照（尚无 a，如服务端写未生效）刷新 → 不误熄灭
       ctrl.reconcileFromAuthoritative('netease', const <Track>[]);
-      expect(ctrl.isLiked(a), isTrue, reason: '缓冲期内本端刚点亮不应被权威旧快照清除');
+      expect(ctrl.isLiked(a), isTrue, reason: 'a local light-up within the grace window should not be cleared by a stale authoritative snapshot');
 
       gate.complete();
       await toggle;
       expect(ctrl.isLiked(a), isTrue);
     });
 
-    test('缓冲期：本端刚熄灭不被权威旧快照复活', () async {
+    test('grace window: local clear not revived by a stale authoritative snapshot', () async {
       final a = _ntTrack('1');
       ctrl.reconcileFromAuthoritative('netease', [a]);
       expect(ctrl.isLiked(a), isTrue);
@@ -195,14 +195,14 @@ void main() {
 
       // 服务端滞后仍含 a 的旧快照刷新 → 不复活
       ctrl.reconcileFromAuthoritative('netease', [a]);
-      expect(ctrl.isLiked(a), isFalse, reason: '缓冲期内本端刚熄灭不应被权威旧快照回光');
+      expect(ctrl.isLiked(a), isFalse, reason: 'a local clear within the grace window should not be revived by a stale authoritative snapshot');
 
       gate.complete();
       await toggle;
       expect(ctrl.isLiked(a), isFalse);
     });
 
-    test('toggle 失败回滚后缓冲清除，重新让位给服务端权威', () async {
+    test('after a failed toggle rollback the grace window clears and server authority takes over again', () async {
       final a = _ntTrack('1');
       final gate = Completer<void>();
       api.onLike = (id, {required bool like}) {
@@ -211,15 +211,15 @@ void main() {
       };
 
       final ok = await ctrl.toggle(a);
-      expect(ok, isFalse, reason: '服务端写失败应返回 false');
-      expect(ctrl.isLiked(a), isFalse, reason: '失败回滚');
+      expect(ok, isFalse, reason: 'server write failure should return false');
+      expect(ctrl.isLiked(a), isFalse, reason: 'failure rollback');
 
       // 缓冲已清除：权威列表（服务端仍收藏）刷新 → 恢复点亮
       ctrl.reconcileFromAuthoritative('netease', [a]);
       expect(ctrl.isLiked(a), isTrue);
     });
 
-    test('非权威平台（普通歌单来源）不入网：qqmusic 参数被忽略', () {
+    test('non-authoritative platform (plain playlist source) not wired in: qqmusic arg ignored', () {
       final q = _qqTrack('MIDX');
       ctrl.reconcileFromAuthoritative('qqmusic', [q]);
       expect(ctrl.idsFor('qqmusic'), isEmpty);
@@ -228,8 +228,8 @@ void main() {
 
   // ── LikedStore 刷新 → 红心对账（权威「我喜欢的」拉取点） ─────────
 
-  group('LikedStore.refresh → 权威列表对账红心', () {
-    test('KG：刷新新增点亮 / 移除熄灭（跨设备场景）', () async {
+  group('LikedStore.refresh -> like state reconciled from authoritative list', () {
+    test('KG: refresh lights up additions / clears removals (cross-device)', () async {
       final kg = _FakeKugouApi();
       final container = ProviderContainer(
         overrides: [kugouApiProvider.overrideWith((_) => kg)],
@@ -244,7 +244,7 @@ void main() {
       expect(
         ctrl.isLiked(_kgTrack('HASH_A')),
         isTrue,
-        reason: '跨设备新增的 A 在刷新后红心应点亮',
+        reason: 'A added on another device should be liked after refresh',
       );
       expect(ctrl.idsFor('kugou'), {'hash_a', 'hash_b'});
 
@@ -254,12 +254,12 @@ void main() {
       expect(
         ctrl.isLiked(_kgTrack('HASH_A')),
         isFalse,
-        reason: '跨设备移除的 A 在刷新后红心应熄灭',
+        reason: 'A removed on another device should not be liked after refresh',
       );
       expect(ctrl.isLiked(_kgTrack('HASH_B')), isTrue);
     });
 
-    test('NT：刷新返回服务端权威列表后红心与列表一致', () async {
+    test('NT: like state matches the list after refresh returns the server authoritative list', () async {
       final api = _FakeNeteaseApi();
       final container = ProviderContainer(
         overrides: [
@@ -285,8 +285,8 @@ void main() {
 
   // ── QQ：本机红心为主源，在线并入 add-only ───────────────────────
 
-  group('LikeController QQ 在线并入（add-only）', () {
-    test('mergeOnlineQq 只并入不熄灭（对应 QqLikedStore.mergeOnline）', () {
+  group('LikeController QQ online merge (add-only)', () {
+    test('mergeOnlineQq only merges in and never clears (matches QqLikedStore.mergeOnline)', () {
       final tmp = Directory.systemTemp.createTempSync('liked_reconcile_qq');
       addTearDown(() {
         if (tmp.existsSync()) tmp.deleteSync(recursive: true);

@@ -59,12 +59,12 @@ AnimationController _controller(WidgetTester tester) {
 
 void main() {
   group('ShellExpandTransition', () {
-    testWidgets('折叠态显示 child', (tester) async {
+    testWidgets('the collapsed state shows the child', (tester) async {
       await tester.pumpWidget(_host(const AlwaysStoppedAnimation<double>(0)));
       expect(find.text('child'), findsOneWidget);
     });
 
-    testWidgets('展开：动画途中 child 仍在，结束后只停绘不卸载', (tester) async {
+    testWidgets('expand: the child stays during the animation and afterwards is only stopped, not unmounted', (tester) async {
       final c = _controller(tester);
       await tester.pumpWidget(_host(c));
       expect(find.text('child'), findsOneWidget);
@@ -81,7 +81,7 @@ void main() {
       expect(find.text('child', skipOffstage: false), findsOneWidget);
     });
 
-    testWidgets('收起：从停绘态恢复 child', (tester) async {
+    testWidgets('collapse: the child comes back from the stopped state', (tester) async {
       final c = _controller(tester);
       await tester.pumpWidget(_host(c));
       c.value = 1;
@@ -95,7 +95,7 @@ void main() {
       expect(find.text('child'), findsOneWidget);
     });
 
-    testWidgets('展开/收起分别走 curve / reverseCurve', (tester) async {
+    testWidgets('expand/collapse use curve / reverseCurve', (tester) async {
       final c = _controller(tester);
       const open = Curves.easeOutQuad;
       const close = Curves.easeInQuad;
@@ -132,7 +132,7 @@ void main() {
       expect(reverseOpacity, closeTo(1 - close.transform(0.5), 1e-9));
     });
 
-    testWidgets('disableAnimations：展开/折叠均直切', (tester) async {
+    testWidgets('disableAnimations: expand/collapse switch instantly', (tester) async {
       final c = _controller(tester);
       await tester.pumpWidget(_host(c, disableAnimations: true));
       expect(find.text('child'), findsOneWidget);
@@ -147,7 +147,7 @@ void main() {
       expect(find.text('child'), findsOneWidget);
     });
 
-    testWidgets('展开/收起后滚动位置保留（State 不重建）', (tester) async {
+    testWidgets('the scroll offset survives expand/collapse (State not rebuilt)', (tester) async {
       final c = _controller(tester);
       final controller = ScrollController();
       addTearDown(controller.dispose);

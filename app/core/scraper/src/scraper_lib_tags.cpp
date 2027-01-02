@@ -111,14 +111,14 @@ extern "C" {
  *  "lyrics":..,"durationMs":int,"hasCover":bool,"coverMime":..,"coverBase64":..}
  * 失败：{"ok":false,"error":"..."} */
 ARCHOERA_SCRAPER_API const char* archoera_scraper_read_tags(const char* filePath) {
-    if (!filePath) return scraper::tagJsonError("filePath 为空");
+    if (!filePath) return scraper::tagJsonError("filePath is empty");
 
     scraper::EditTags tags;
     int durationMs = 0;
     std::string err;
     if (!scraper::TagEditor::read(filePath, tags, durationMs, err)) {
-        SCRAPER_LOGW(NULL, "[tag_editor] 读取标签失败 %s: %s", filePath, err.c_str());
-        return scraper::tagJsonError(err.empty() ? std::string("读取标签失败") : err);
+        SCRAPER_LOGW(NULL, "[tag_editor] read tags failed %s: %s", filePath, err.c_str());
+        return scraper::tagJsonError(err.empty() ? std::string("read tags failed") : err);
     }
 
     json j;
@@ -147,16 +147,16 @@ ARCHOERA_SCRAPER_API const char* archoera_scraper_read_tags(const char* filePath
  * 或 {"ok":false,"error":..}。字符串同样由 malloc 分配。 */
 ARCHOERA_SCRAPER_API const char* archoera_scraper_write_tags(const char* filePath,
                                                              const char* tagsJson) {
-    if (!filePath) return scraper::tagJsonError("filePath 为空");
-    if (!tagsJson) return scraper::tagJsonError("tagsJson 为空");
+    if (!filePath) return scraper::tagJsonError("filePath is empty");
+    if (!tagsJson) return scraper::tagJsonError("tagsJson is empty");
 
     json j;
     try {
         j = json::parse(tagsJson);
     } catch (const json::exception& e) {
-        return scraper::tagJsonError(std::string("tags JSON 解析失败: ") + e.what());
+        return scraper::tagJsonError(std::string("tags JSON parse failed: ") + e.what());
     }
-    if (!j.is_object()) return scraper::tagJsonError("tags JSON 必须为对象");
+    if (!j.is_object()) return scraper::tagJsonError("tags JSON must be an object");
 
     scraper::EditTags tags;
     tags.title = scraper::parseStr(j, "title", "");
@@ -175,16 +175,16 @@ ARCHOERA_SCRAPER_API const char* archoera_scraper_write_tags(const char* filePat
     if (tags.coverSet) {
         const std::string b64 = scraper::parseStr(j, "coverBase64", "");
         if (!b64.empty() && !scraper::tagB64Decode(b64, tags.coverData)) {
-            return scraper::tagJsonError("coverBase64 解码失败");
+            return scraper::tagJsonError("coverBase64 decode failed");
         }
     }
 
     scraper::TagEditor editor;
     std::string err;
     if (!editor.write(filePath, tags, err)) {
-        SCRAPER_LOGW(NULL, "[tag_editor] 写入标签失败 %s: %s", filePath,
+        SCRAPER_LOGW(NULL, "[tag_editor] write tags failed %s: %s", filePath,
                      err.empty() ? editor.lastError().c_str() : err.c_str());
-        return scraper::tagJsonError(err.empty() ? std::string("写入标签失败") : err);
+        return scraper::tagJsonError(err.empty() ? std::string("write tags failed") : err);
     }
 
     return scraper::tagJsonDup(json{{"ok", true}});
@@ -210,23 +210,23 @@ ARCHOERA_SCRAPER_API const char* archoera_scraper_write_tags(const char* filePat
  * isolate 调用以避免阻塞 UI 线程。 */
 ARCHOERA_SCRAPER_API const char* archoera_scraper_scrape_track(
         const char* configJson, const char* trackJson) {
-    if (!trackJson) return scraper::tagJsonError("trackJson 为空");
+    if (!trackJson) return scraper::tagJsonError("trackJson is empty");
 
     json cfgJ = json::object();
     if (configJson) {
         try {
             cfgJ = json::parse(configJson);
         } catch (const json::exception& e) {
-            return scraper::tagJsonError(std::string("config JSON 解析失败: ") + e.what());
+            return scraper::tagJsonError(std::string("config JSON parse failed: ") + e.what());
         }
     }
     json tJ;
     try {
         tJ = json::parse(trackJson);
     } catch (const json::exception& e) {
-        return scraper::tagJsonError(std::string("track JSON 解析失败: ") + e.what());
+        return scraper::tagJsonError(std::string("track JSON parse failed: ") + e.what());
     }
-    if (!tJ.is_object()) return scraper::tagJsonError("track JSON 必须为对象");
+    if (!tJ.is_object()) return scraper::tagJsonError("track JSON must be an object");
 
     scraper::ScraperConfig cfg;
     scraper::applyScraperConfigJson(cfgJ, cfg);
@@ -245,7 +245,7 @@ ARCHOERA_SCRAPER_API const char* archoera_scraper_scrape_track(
     track.isrc = scraper::parseStr(tJ, "isrc", "");
 
     if (track.title.empty() && track.artist.empty()) {
-        return scraper::tagJsonError("曲目标题与艺术家均为空，无法查询");
+        return scraper::tagJsonError("track title and artist are both empty, cannot query");
     }
 
     scraper::ScrapeResult r;
@@ -253,9 +253,9 @@ ARCHOERA_SCRAPER_API const char* archoera_scraper_scrape_track(
         scraper::MetadataResolver resolver(cfg);
         r = resolver.resolve(track);
     } catch (const std::exception& e) {
-        return scraper::tagJsonError(std::string("刮削失败: ") + e.what());
+        return scraper::tagJsonError(std::string("scrape failed: ") + e.what());
     } catch (...) {
-        return scraper::tagJsonError("刮削失败: unknown fatal error");
+        return scraper::tagJsonError("scrape failed: unknown fatal error");
     }
     // 与批量刮削一致：写标签前统一删除站点推广字段 / 歌词行。
     scraper::sanitize::sanitizeResult(r);

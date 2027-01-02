@@ -2027,7 +2027,7 @@ fn deinitCtxBuffers(ctx: *WvCtx) void {    if (ctx.block_buf.len > 0) ctx.alloca
 // 测试
 // ---------------------------------------------------------------------------
 
-test "wpExp2 定点指数" {
+test "wpExp2 fixed-point exponent" {
     // 参考实现语义：res = table|0x100，再 >>(9-int)（int = val>>8）
     try std.testing.expectEqual(@as(i32, 0), wpExp2(0));
     try std.testing.expectEqual(@as(i32, 1), wpExp2(256));
@@ -2037,14 +2037,14 @@ test "wpExp2 定点指数" {
     try std.testing.expectEqual(@as(i32, std.math.minInt(i32)), wpExp2(32000));
 }
 
-test "wpLog2 定点对数" {
+test "wpLog2 fixed-point logarithm" {
     try std.testing.expectEqual(@as(i32, 0), wpLog2(0));
     try std.testing.expectEqual(@as(i32, 256), wpLog2(1));
     try std.testing.expectEqual(@as(i32, 768), wpLog2(4)); // log2(4)=2 → 512 + 小数
     try std.testing.expectEqual(@as(i32, 2816), wpLog2(1024)); // log2(1024)=10 → 2560 + 小数
 }
 
-test "median 自适应收敛" {
+test "median adapts and converges" {
     var c = WvChannel{};
     c.median[0] = 0x100;
     const m0 = getMed(&c, 0);
@@ -2055,7 +2055,7 @@ test "median 自适应收敛" {
     try std.testing.expect(getMed(&c, 0) > m0);
 }
 
-test "getTail zigzag 区间" {
+test "getTail zigzag range" {
     // k=4：p=2, e=3。数据 0x05（LSB 位序 1,0,1）：读 2 位 = 0b01 = 1 < 3 → res = 1
     const data = [_]u8{0x05};
     var br = BitReader.init(&data);

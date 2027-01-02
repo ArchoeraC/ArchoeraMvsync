@@ -62,7 +62,7 @@ Future<void> _pumpTile(WidgetTester tester, DownloadTask task) async {
 }
 
 void main() {
-  testWidgets('total 已知：确定进度条 value 正确 + 百分比/大小/速度文本', (tester) async {
+  testWidgets('total known: determinate bar value correct plus percent/size/speed text', (tester) async {
     await _pumpTile(
       tester,
       _runningTask(received: 512, total: 1024, speed: 2048),
@@ -71,7 +71,7 @@ void main() {
     final bar = tester.widget<LinearProgressIndicator>(
       find.byType(LinearProgressIndicator),
     );
-    expect(bar.value, isNotNull, reason: 'total 已知应为确定进度条');
+    expect(bar.value, isNotNull, reason: 'a known total must render a determinate bar');
     expect(bar.value, closeTo(0.5, 0.0001));
 
     expect(find.textContaining('50%'), findsOneWidget);
@@ -79,7 +79,7 @@ void main() {
     expect(find.textContaining('2.0 KB/s'), findsOneWidget);
   });
 
-  testWidgets('total 未知但有字节：不定进度条 + 速度（无百分比）', (tester) async {
+  testWidgets('total unknown but bytes present: indeterminate bar plus speed (no percent)', (tester) async {
     await _pumpTile(
       tester,
       _runningTask(received: 4096, total: null, speed: 1536),
@@ -88,20 +88,20 @@ void main() {
     final bar = tester.widget<LinearProgressIndicator>(
       find.byType(LinearProgressIndicator),
     );
-    expect(bar.value, isNull, reason: 'total 未知应为不定进度条');
+    expect(bar.value, isNull, reason: 'an unknown total must render an indeterminate bar');
 
     expect(find.textContaining('%'), findsNothing);
     expect(find.textContaining('1.5 KB/s'), findsOneWidget);
   });
 
-  testWidgets('速度为 0：不显示速度后缀', (tester) async {
+  testWidgets('speed 0: no speed suffix', (tester) async {
     await _pumpTile(tester, _runningTask(received: 256, total: 1024, speed: 0));
 
     expect(find.textContaining('%'), findsOneWidget);
     expect(find.textContaining('B/s'), findsNothing);
   });
 
-  test('copyWith(resetProgress) 清空上一轮进度残留，保留其余字段', () {
+  test('copyWith(resetProgress) clears the previous round\'s progress and keeps other fields', () {
     final t = _runningTask(received: 512, total: 1024, speed: 2048);
     final reset = t.copyWith(status: 'resolving', resetProgress: true);
     expect(reset.received, 0);
@@ -112,14 +112,14 @@ void main() {
     expect(reset.taskId, 't1');
   });
 
-  test('copyWith 默认（暂停→恢复）保留已收字节', () {
+  test('copyWith default (pause -> resume) keeps the received bytes', () {
     final t = _runningTask(received: 512, total: 1024, speed: 2048);
     final resumed = t.copyWith(status: 'resolving');
     expect(resumed.received, 512);
     expect(resumed.total, 1024);
   });
 
-  testWidgets('解析阶段已清零：不显示进度条', (tester) async {
+  testWidgets('already zeroed during resolve: no progress bar', (tester) async {
     final t = _runningTask(
       received: 512,
       total: 1024,

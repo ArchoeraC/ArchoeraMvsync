@@ -28,7 +28,7 @@ bool isSilentlyDegraded({
 }
 
 void main() {
-  test('vault 降级判定：二进制缺失/加载失败 → 弹；待解锁/份额不配对 → 不弹', () {
+  test('vault degradation: missing binary / load failure -> dialog; locked / share mismatch -> no dialog', () {
     // 二进制不可用（缺失/无权限/被安全软件隔离）→ 弹
     expect(
       isSilentlyDegraded(
@@ -86,7 +86,7 @@ void main() {
     );
   });
 
-  test('VaultSessionStore 默认（未 initialize）不被误判为待解锁或份额不配对', () {
+  test('default VaultSessionStore (not initialized) is not misread as locked or share mismatch', () {
     final store = VaultSessionStore(dataDir: '/tmp/nonexistent-vault-test-dir');
     expect(store.needsPassword, isFalse);
     expect(store.needsRecovery, isFalse);
@@ -94,7 +94,7 @@ void main() {
     expect(store.vaultAvailable, isFalse);
   });
 
-  test('运行时注入内存会话存储时 getRuntime().sessionStore 可用', () {
+  test('getRuntime().sessionStore is available when an in-memory session store is injected', () {
     final store = VaultSessionStore(dataDir: '/tmp/nonexistent-vault-test-dir');
     setRuntime(
       runtime: ApisRuntime(sessionStore: store, getSetting: (_) => null),

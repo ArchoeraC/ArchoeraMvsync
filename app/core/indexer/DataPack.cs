@@ -55,7 +55,7 @@ internal sealed class DataPackManifest
     public static DataPackManifest Parse(ReadOnlySpan<byte> json)
     {
         if (json.Length == 0 || json.Length > MaxManifestBytes)
-            throw new InvalidDataException($"数据包 manifest 长度超出 1..{MaxManifestBytes} 字节");
+            throw new InvalidDataException($"data pack manifest length out of range 1..{MaxManifestBytes} bytes");
 
         JsonDocument document;
         try
@@ -64,18 +64,18 @@ internal sealed class DataPackManifest
         }
         catch (JsonException e)
         {
-            throw new InvalidDataException("数据包 manifest 不是合法 JSON", e);
+            throw new InvalidDataException("data pack manifest is not valid JSON", e);
         }
 
         using (document)
         {
             var root = document.RootElement;
             if (root.ValueKind != JsonValueKind.Object)
-                throw new InvalidDataException("数据包 manifest 根不是对象");
+                throw new InvalidDataException("data pack manifest root is not an object");
 
             var schema = RequireInt(root, "schema");
             if (schema != DataPack.SchemaVersion)
-                throw new InvalidDataException($"数据包 manifest schema 不受支持: {schema}");
+                throw new InvalidDataException($"unsupported data pack manifest schema: {schema}");
 
             var manifest = new DataPackManifest
             {
@@ -85,40 +85,40 @@ internal sealed class DataPackManifest
                 Unicode = RequireString(root, "unicode"),
                 Generator = RequireString(root, "generator"),
             };
-            if (manifest.Name.Length == 0) throw new InvalidDataException("数据包 manifest name 为空");
-            if (manifest.Version.Length == 0) throw new InvalidDataException("数据包 manifest version 为空");
+            if (manifest.Name.Length == 0) throw new InvalidDataException("data pack manifest name is empty");
+            if (manifest.Version.Length == 0) throw new InvalidDataException("data pack manifest version is empty");
 
             var files = root.TryGetProperty("files", out var filesElement)
                 ? filesElement
-                : throw new InvalidDataException("数据包 manifest 缺少 files");
+                : throw new InvalidDataException("data pack manifest is missing files");
             if (files.ValueKind != JsonValueKind.Array)
-                throw new InvalidDataException("数据包 manifest files 不是数组");
+                throw new InvalidDataException("data pack manifest files is not an array");
             if (files.GetArrayLength() == 0)
-                throw new InvalidDataException("数据包 manifest files 为空");
+                throw new InvalidDataException("data pack manifest files is empty");
 
             var seen = new HashSet<string>(StringComparer.Ordinal);
             foreach (var item in files.EnumerateArray())
             {
                 if (item.ValueKind != JsonValueKind.Object)
-                    throw new InvalidDataException("数据包 manifest file 不是对象");
+                    throw new InvalidDataException("data pack manifest file is not an object");
 
                 var name = RequireString(item, "name");
                 if (!DataPack.IsSafeFileName(name))
-                    throw new InvalidDataException($"数据包 manifest 文件名非法: {name}");
+                    throw new InvalidDataException($"invalid data pack manifest file name: {name}");
                 if (!seen.Add(name))
-                    throw new InvalidDataException($"数据包 manifest 文件重复: {name}");
+                    throw new InvalidDataException($"duplicate data pack manifest file: {name}");
 
                 var sha = RequireString(item, "sha256");
                 if (sha.Length != 64 || !IsLowerHex(sha))
-                    throw new InvalidDataException($"数据包 manifest sha256 非法: {name}");
+                    throw new InvalidDataException($"invalid data pack manifest sha256: {name}");
 
                 var bytes = RequireLong(item, "bytes");
                 if (bytes < 0)
-                    throw new InvalidDataException($"数据包 manifest bytes 为负: {name}");
+                    throw new InvalidDataException($"negative data pack manifest bytes: {name}");
 
                 var license = RequireString(item, "license");
                 if (license.Length == 0)
-                    throw new InvalidDataException($"数据包 manifest license 为空: {name}");
+                    throw new InvalidDataException($"empty data pack manifest license: {name}");
 
                 manifest.Files.Add(new DataPackFile
                 {
@@ -139,23 +139,23 @@ internal sealed class DataPackManifest
     private static JsonElement Require(JsonElement parent, string name) =>
         parent.TryGetProperty(name, out var element)
             ? element
-            : throw new InvalidDataException($"数据包 manifest 缺少字段 {name}");
+            : throw new InvalidDataException($"data pack manifest is missing field {name}");
 
     private static string RequireString(JsonElement parent, string name) =>
         Require(parent, name) is { ValueKind: JsonValueKind.String } element
         && element.GetString() is { } value
             ? value
-            : throw new InvalidDataException($"数据包 manifest 字段 {name} 非法");
+            : throw new InvalidDataException($"invalid data pack manifest field {name}");
 
     private static int RequireInt(JsonElement parent, string name) =>
         Require(parent, name).TryGetInt32(out var value)
             ? value
-            : throw new InvalidDataException($"数据包 manifest 字段 {name} 非法");
+            : throw new InvalidDataException($"invalid data pack manifest field {name}");
 
     private static long RequireLong(JsonElement parent, string name) =>
         Require(parent, name).TryGetInt64(out var value)
             ? value
-            : throw new InvalidDataException($"数据包 manifest 字段 {name} 非法");
+            : throw new InvalidDataException($"invalid data pack manifest field {name}");
 
     private static bool IsLowerHex(string text)
     {
@@ -261,7 +261,7 @@ internal sealed class EmbeddedDataPackSource : IDataPackSource
 
     public Stream Open(string name) =>
         _assembly.GetManifestResourceStream(ResourceName(name))
-        ?? throw new FileNotFoundException($"内嵌数据包文件缺失: {name}", name);
+        ?? throw new FileNotFoundException($"embedded data pack file missing: {name}", name);
 }
 
 /// <summary>磁盘目录来源：<c>verify --data</c>、测试与生成期校验使用。</summary>
@@ -274,7 +274,7 @@ internal sealed class DirectoryDataPackSource : IDataPackSource
     private string PathOf(string name)
     {
         if (!DataPack.IsSafeFileName(name))
-            throw new InvalidDataException($"数据包文件名非法: {name}");
+            throw new InvalidDataException($"invalid data pack file name: {name}");
         return Path.Combine(_directory, name);
     }
 
@@ -420,16 +420,16 @@ internal sealed class DataPack
             if (Present && FoundationOk) return "";
             if (!Present)
             {
-                return "内置搜索数据包缺失（data/manifest.json）：无法保证归一化 / 读音表正确性，"
-                    + "已停用索引（搜索回退基础匹配）。请重装应用恢复内置数据包。";
+                return "built-in search data pack missing (data/manifest.json): normalization / reading tables cannot be guaranteed correct, "
+                    + "index disabled (search falls back to basic matching). reinstall the app to restore the built-in data pack";
             }
             var missing = FoundationFiles
                 .Where(name => !IsUsable(name))
-                .Select(name => $"{name}（缺失或损坏）")
+                .Select(name => $"{name} (missing or corrupted)")
                 .ToArray();
-            return $"内置搜索数据包基础表不可用：{string.Join("、", missing)}。"
-                + "这些是对所有查询生效的归一化表，不允许缺；已拒绝构建 / 查询索引。"
-                + "请重装应用恢复内置数据包（app/core/indexer/data）。";
+            return $"built-in search data pack foundation tables unavailable: {string.Join(", ", missing)}. "
+                + "these are normalization tables that apply to every query and must not be missing; index build / query rejected. "
+                + "reinstall the app to restore the built-in data pack (app/core/indexer/data)";
         }
     }
 
@@ -446,7 +446,7 @@ internal sealed class DataPack
         {
             if (!source.Exists(ManifestFileName))
             {
-                pack.Error = "数据包 manifest 缺失";
+                pack.Error = "data pack manifest missing";
                 pack.RecalculateCapabilities();
                 return pack;
             }
@@ -464,7 +464,7 @@ internal sealed class DataPack
         {
             pack.Present = false;
             pack.Id = "";
-            pack.Error = "数据包 manifest 不可读: " + ex.Message;
+            pack.Error = "data pack manifest unreadable: " + ex.Message;
         }
         pack.RecalculateCapabilities();
         return pack;
@@ -515,7 +515,7 @@ internal sealed class DataPack
         report.Degraded.AddRange(DegradedCapabilities);
         if (!Present)
         {
-            report.Errors.Add(Error ?? "数据包不可读");
+            report.Errors.Add(Error ?? "data pack unreadable");
             report.Ok = false;
             return report;
         }
@@ -531,7 +531,7 @@ internal sealed class DataPack
                 {
                     if (!report.Corrupt.Contains(file.Name)) report.Corrupt.Add(file.Name);
                     if (!CorruptFiles.Contains(file.Name)) CorruptFiles.Add(file.Name);
-                    report.Errors.Add($"sha256 不符: {file.Name}（期望 {file.Sha256}，实际 {actual}）");
+                    report.Errors.Add($"sha256 mismatch: {file.Name} (expected {file.Sha256}, actual {actual})");
                     continue;
                 }
                 if (validateTables && DataPackTableValidator.IsTableFile(file.Name))
@@ -546,17 +546,17 @@ internal sealed class DataPack
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
                 if (!report.Corrupt.Contains(file.Name)) report.Corrupt.Add(file.Name);
-                report.Errors.Add($"{file.Name}: 读取失败（{ex.Message}）");
+                report.Errors.Add($"{file.Name}: read failed ({ex.Message})");
             }
         }
 
         foreach (var name in MissingFiles)
-            report.Errors.Add($"文件缺失: {name}");
+            report.Errors.Add($"file missing: {name}");
         if (!report.Match)
         {
             report.Errors.Add(
-                $"磁盘数据包 id 与索引器内嵌数据包不一致（磁盘 {Id} / 内嵌 {Embedded.Id}）："
-                + "请重新运行 manifest 生成并重建索引");
+                $"disk data pack id differs from the embedded data pack (disk {Id} / embedded {Embedded.Id}): "
+                + "rerun manifest generation and rebuild the index");
         }
         report.Degraded.Clear();
         report.Degraded.AddRange(DegradedCapabilities);
@@ -654,10 +654,10 @@ internal sealed class DataPack
         {
             var name = Path.GetFileName(path);
             if (!IsSafeFileName(name))
-                throw new InvalidDataException($"数据包文件名非法: {name}");
+                throw new InvalidDataException($"invalid data pack file name: {name}");
             if (!licenses.TryGetValue(name, out var license) || string.IsNullOrWhiteSpace(license))
                 throw new InvalidDataException(
-                    $"生成器缺少 {name} 的许可证登记（在 tools/gen_tables 的 LICENSE_BY_FILE 中补充）");
+                    $"generator is missing a license entry for {name} (add it to LICENSE_BY_FILE in tools/gen_tables)");
             var bytes = File.ReadAllBytes(path);
             manifest.Files.Add(new DataPackFile
             {
@@ -668,7 +668,7 @@ internal sealed class DataPack
             });
         }
         if (manifest.Files.Count == 0)
-            throw new InvalidDataException($"数据包目录没有 *.tsv: {directory}");
+            throw new InvalidDataException($"data pack directory has no *.tsv: {directory}");
         return manifest;
     }
 
@@ -735,11 +735,11 @@ internal static class DataPackTableValidator
         }
         catch (DecoderFallbackException)
         {
-            errors.Add("不是合法 UTF-8");
+            errors.Add("not valid utf-8");
             return errors;
         }
 
-        if (text.Length > 0 && text[0] == '\uFEFF') errors.Add("含 UTF-8 BOM");
+        if (text.Length > 0 && text[0] == '\uFEFF') errors.Add("contains utf-8 BOM");
 
         // 策展词表是 6 列（source/target/weight/source/license/note），与其它 KEY<TAB>VALUE
         // 表不同；这里只校验结构，语义校验（单字源 / 权重 / 许可证）由 LexiconCross 负责。
@@ -752,38 +752,38 @@ internal static class DataPackTableValidator
             lines++;
             if (lines > MaxLines)
             {
-                errors.Add($"行数超过 {MaxLines}");
+                errors.Add($"line count exceeds {MaxLines}");
                 break;
             }
             var line = raw.EndsWith('\r') ? raw[..^1] : raw;
             if (line.Length == 0 || line[0] == '#') continue;
             if (Encoding.UTF8.GetByteCount(line) > MaxLineBytes)
             {
-                errors.Add($"第 {lines} 行超过 {MaxLineBytes} 字节");
+                errors.Add($"line {lines} exceeds {MaxLineBytes} bytes");
                 continue;
             }
             var tab = line.IndexOf('\t');
             if (tab <= 0 || tab == line.Length - 1)
             {
-                errors.Add($"第 {lines} 行不是 KEY<TAB>VALUE");
+                errors.Add($"line {lines} is not KEY<TAB>VALUE");
                 continue;
             }
             if (line.IndexOf('\t', tab + 1) >= 0)
             {
-                errors.Add($"第 {lines} 行列数不是 2");
+                errors.Add($"line {lines} does not have 2 columns");
                 continue;
             }
             var key = line[..tab];
             if (!keys.Add(key))
             {
-                errors.Add($"重复键: {key}");
+                errors.Add($"duplicate key: {key}");
                 continue;
             }
             foreach (var ch in line)
             {
                 if ((ch < 0x20 && ch != '\t') || ch == 0x7F)
                 {
-                    errors.Add($"第 {lines} 行含控制字符");
+                    errors.Add($"line {lines} contains control characters");
                     break;
                 }
             }
@@ -797,12 +797,12 @@ internal static class DataPackTableValidator
         foreach (var raw in text.Split('\n'))
         {
             lines++;
-            if (lines > MaxLines) { errors.Add($"行数超过 {MaxLines}"); break; }
+            if (lines > MaxLines) { errors.Add($"line count exceeds {MaxLines}"); break; }
             var line = raw.EndsWith('\r') ? raw[..^1] : raw;
             if (line.Length == 0 || line[0] == '#') continue;
             if (Encoding.UTF8.GetByteCount(line) > MaxLineBytes)
             {
-                errors.Add($"第 {lines} 行超过 {MaxLineBytes} 字节");
+                errors.Add($"line {lines} exceeds {MaxLineBytes} bytes");
                 continue;
             }
             var tabs = 0;
@@ -811,11 +811,11 @@ internal static class DataPackTableValidator
                 if (ch == '\t') tabs++;
                 else if ((ch < 0x20) || ch == 0x7F)
                 {
-                    errors.Add($"第 {lines} 行含控制字符");
+                    errors.Add($"line {lines} contains control characters");
                     break;
                 }
             }
-            if (tabs != 5) errors.Add($"第 {lines} 行应为 6 列（实际 {tabs + 1} 列）");
+            if (tabs != 5) errors.Add($"line {lines} should have 6 columns (got {tabs + 1})");
         }
         return errors;
     }

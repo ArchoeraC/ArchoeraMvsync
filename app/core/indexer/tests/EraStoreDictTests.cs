@@ -50,13 +50,13 @@ internal static class EraStoreDictTests
         var (dict, index) = BuildThreeTrackDict().Build();
 
         // 块头 8B + 8 条共 88B = 96B；块索引 1 条 16B。
-        Program.Check("词典黄金: 段长 96B", dict.Length == 96, dict.Length.ToString());
-        Program.Check("词典黄金: 块索引 1 条",
+        Program.Check("dictionary golden: segment length 96B", dict.Length == 96, dict.Length.ToString());
+        Program.Check("dictionary golden: 1 block index entry",
             index.Length == 16
             && Convert.ToHexString(index) == "01E5A4A9000000000000000060000000",
             Convert.ToHexString(index));
 
-        Program.Check("词典黄金: 块头 count=8 first_len=3",
+        Program.Check("dictionary golden: block header count=8 first_len=3",
             dict[0] == 8 && dict[1] == 3 && dict[2] == 0 && dict[3] == 0,
             $"{dict[0]},{dict[1]},{dict[2]},{dict[3]}");
 
@@ -71,10 +71,10 @@ internal static class EraStoreDictTests
             "0103E99BA8010000000000" +
             "0403E5A4A9010000000000";
         var actualEntries = Convert.ToHexString(dict.AsSpan(8));
-        Program.Check("词典黄金: 8 条条目逐字节", actualEntries == expectedEntries, actualEntries);
+        Program.Check("dictionary golden: 8 entries match byte for byte", actualEntries == expectedEntries, actualEntries);
 
         var crc = System.Buffers.Binary.BinaryPrimitives.ReadUInt32LittleEndian(dict.AsSpan(4));
-        Program.Check("词典黄金: 块 CRC 覆盖块体", crc == Crc32C.Compute(dict.AsSpan(8)),
+        Program.Check("dictionary golden: the block CRC covers the block body", crc == Crc32C.Compute(dict.AsSpan(8)),
             $"0x{crc:X8}");
     }
 
@@ -83,20 +83,20 @@ internal static class EraStoreDictTests
         var (dict, index) = BuildThreeTrackDict().Build();
         var reader = new TermDictReader(dict, index);
 
-        Program.Check("词典读取: 晴天 df=2",
+        Program.Check("dictionary read: 晴天 df=2",
             reader.TryFind(FieldId.Title, "晴天", out var qingtian) && qingtian.Df == 2,
             reader.TryFind(FieldId.Title, "晴天", out var q2) ? q2.Df.ToString() : "miss");
-        Program.Check("词典读取: 天 df=2",
+        Program.Check("dictionary read: 天 df=2",
             reader.TryFind(FieldId.Title, "天", out var tian) && tian.Df == 2,
             reader.TryFind(FieldId.Title, "天", out var t2) ? t2.Df.ToString() : "miss");
-        Program.Check("词典读取: 娃娃 df=1",
+        Program.Check("dictionary read: 娃娃 df=1",
             reader.TryFind(FieldId.Title, "娃娃", out var wawa) && wawa.Df == 1,
             reader.TryFind(FieldId.Title, "娃娃", out var w2) ? w2.Df.ToString() : "miss");
-        Program.Check("词典读取: 不存在返回 false",
+        Program.Check("dictionary read: a missing term returns false",
             !reader.TryFind(FieldId.Title, "雪", out _));
 
         var all = reader.ReadAll().Select(x => x.Term).ToArray();
-        Program.Check("词典读取: 全量顺序",
+        Program.Check("dictionary read: full sequential read",
             string.Join('|', all) == "天|天娃|娃|娃娃|晴|晴天|雨|雨天",
             string.Join('|', all));
     }
@@ -110,17 +110,17 @@ internal static class EraStoreDictTests
         var reader = new TermDictReader(dict, index);
 
         var titlePrefix = reader.ScanPrefix(FieldId.Title, "晴", 10).Select(x => x.Term).ToArray();
-        Program.Check("词典前缀: title 晴 → 晴/晴天",
+        Program.Check("dictionary prefix: title 晴 -> 晴/晴天",
             string.Join('|', titlePrefix) == "晴|晴天", string.Join('|', titlePrefix));
 
         var artistPrefix = reader.ScanPrefix(FieldId.Artist, "晴", 10).Select(x => x.Term).ToArray();
-        Program.Check("词典前缀: artist 晴 → 晴天/晴天娃娃",
+        Program.Check("dictionary prefix: artist 晴 -> 晴天/晴天娃娃",
             string.Join('|', artistPrefix) == "晴天|晴天娃娃", string.Join('|', artistPrefix));
 
-        Program.Check("词典读取: 同词不同字段互不串",
+        Program.Check("dictionary read: the same term in different fields never mixes",
             reader.TryFind(FieldId.Title, "晴天", out var t) && t.Df == 2
             && reader.TryFind(FieldId.Artist, "晴天", out var a) && a.Df == 9,
-            "field 隔离失败");
+            "field isolation failed");
     }
 
     private static void DictLongTermEscape()
@@ -131,12 +131,12 @@ internal static class EraStoreDictTests
         b.Add(FieldId.Title, longTerm, 7, 0);
         var (dict, index) = b.Build();
 
-        Program.Check("词典长词: 触发 255 转义",
+        Program.Check("dictionary long terms: triggers the 255 escape",
             dict[9] == byte.MaxValue, $"suffix_len={dict[9]}");
         var reader = new TermDictReader(dict, index);
-        Program.Check("词典长词: 往返",
+        Program.Check("dictionary long terms: round trip",
             reader.TryFind(FieldId.Title, longTerm, out var info) && info.Df == 7,
-            "往返失败");
+            "round trip failed");
     }
 
     private static void DictCorruption()
@@ -153,7 +153,7 @@ internal static class EraStoreDictTests
         {
             threw = true;
         }
-        Program.Check("词典损坏: CRC 不符抛异常", threw);
+        Program.Check("dictionary corruption: a CRC mismatch throws", threw);
 
         var badIndex = false;
         try
@@ -164,7 +164,7 @@ internal static class EraStoreDictTests
         {
             badIndex = true;
         }
-        Program.Check("词典损坏: 块索引长度非法被拒", badIndex);
+        Program.Check("dictionary corruption: an invalid block index length is rejected", badIndex);
     }
 
     private static void DocStoreRoundTrip()
@@ -178,7 +178,7 @@ internal static class EraStoreDictTests
         var body = DocStoreWriter.Write(docs);
         var reader = new DocStoreReader(body);
 
-        Program.Check("DocStore: 文档数", reader.Count == 3, reader.Count.ToString());
+        Program.Check("DocStore: document count", reader.Count == 3, reader.Count.ToString());
         var ok = true;
         var detail = new StringBuilder();
         for (var i = 0; i < docs.Length; i++)
@@ -200,7 +200,7 @@ internal static class EraStoreDictTests
             if (reader.LrcMtime(i) != docs[i].LrcMtime) { ok = false; detail.Append($"lrcm{i};"); }
             if (reader.LrcSize(i) != docs[i].LrcSize) { ok = false; detail.Append($"lrcs{i};"); }
         }
-        Program.Check("DocStore: 全列往返", ok, detail.ToString());
+        Program.Check("DocStore: every column round trips", ok, detail.ToString());
     }
 
     private static void DocStoreLayout()
@@ -210,10 +210,10 @@ internal static class EraStoreDictTests
         var count = System.Buffers.Binary.BinaryPrimitives.ReadUInt32LittleEndian(body);
         var version = System.Buffers.Binary.BinaryPrimitives.ReadUInt16LittleEndian(body.AsSpan(4));
         var cols = System.Buffers.Binary.BinaryPrimitives.ReadUInt16LittleEndian(body.AsSpan(6));
-        Program.Check("DocStore 布局: 头字段",
+        Program.Check("DocStore layout: header fields",
             count == 1 && version == DocStoreWriter.Version && cols == DocStoreWriter.TextColumns,
             $"{count}/{version}/{cols}");
-        Program.Check("DocStore 布局: 版本 v6 / 六列",
+        Program.Check("DocStore layout: version v6 with six columns",
             DocStoreWriter.Version == 6 && DocStoreWriter.TextColumns == 6,
             $"{DocStoreWriter.Version}/{DocStoreWriter.TextColumns}");
 
@@ -221,7 +221,7 @@ internal static class EraStoreDictTests
         var titleOffsAt = 8 + 16 + 16 + 2 + 1 + 1 + 24 + 24;
         var first = System.Buffers.Binary.BinaryPrimitives.ReadUInt32LittleEndian(body.AsSpan(titleOffsAt));
         var second = System.Buffers.Binary.BinaryPrimitives.ReadUInt32LittleEndian(body.AsSpan(titleOffsAt + 4));
-        Program.Check("DocStore 布局: title 偏移表", first == 0 && second == 6,
+        Program.Check("DocStore layout: title offset table", first == 0 && second == 6,
             $"{first}/{second}");
     }
 

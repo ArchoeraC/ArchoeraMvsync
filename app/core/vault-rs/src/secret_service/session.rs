@@ -31,12 +31,12 @@ pub fn parse_bus_address(raw: &str) -> Result<BusAddress> {
     let trimmed = raw.trim();
     if trimmed.is_empty() {
         return Err(unavailable(
-            "Linux Secret Service 不可用（DBUS_SESSION_BUS_ADDRESS 为空）",
+            "Linux Secret Service unavailable (DBUS_SESSION_BUS_ADDRESS is empty)",
         ));
     }
     let body = trimmed
         .strip_prefix("unix:")
-        .ok_or_else(|| unavailable("Linux Secret Service 不可用（非 unix 传输的总线地址）"))?;
+        .ok_or_else(|| unavailable("Linux Secret Service unavailable (non-unix bus address)"))?;
     for part in body.split(',') {
         let part = part.trim();
         if let Some(path) = part.strip_prefix("path=") {
@@ -47,7 +47,7 @@ pub fn parse_bus_address(raw: &str) -> Result<BusAddress> {
         }
     }
     Err(unavailable(
-        "Linux Secret Service 不可用（总线地址缺少 path/abstract）",
+        "Linux Secret Service unavailable (bus address missing path/abstract)",
     ))
 }
 
@@ -109,11 +109,11 @@ impl SessionBus {
             BusAddress::Abstract(name) => {
                 use std::os::linux::net::SocketAddrExt;
                 let addr = std::os::unix::net::SocketAddr::from_abstract_name(name.as_bytes())
-                    .map_err(|e| unavailable(format!("D-Bus 抽象地址构造失败: {e}")))?;
+                    .map_err(|e| unavailable(format!("D-Bus abstract address build failed: {e}")))?;
                 UnixStream::connect_addr(&addr)
             }
         }
-        .map_err(|e| unavailable(format!("D-Bus 连接失败（桌面会话钥匙串不可用？）: {e}")))?;
+        .map_err(|e| unavailable(format!("D-Bus connect failed (desktop keyring unavailable?): {e}")))?;
         stream.set_read_timeout(Some(Duration::from_secs(10))).ok();
         stream.set_write_timeout(Some(Duration::from_secs(10))).ok();
         let mut bus = SessionBus { stream, serial: 0 };
@@ -133,14 +133,14 @@ impl SessionBus {
         let uid = unsafe { libc::getuid() };
         self.stream
             .write_all(&auth_line(uid))
-            .map_err(|e| unavailable(format!("D-Bus 认证写入失败: {e}")))?;
+            .map_err(|e| unavailable(format!("D-Bus auth write failed: {e}")))?;
         let reply = self.read_auth_line()?;
         if !reply.starts_with("OK ") {
-            return Err(unavailable(format!("D-Bus 认证被拒: {reply}")));
+            return Err(unavailable(format!("D-Bus auth rejected: {reply}")));
         }
         self.stream
             .write_all(b"BEGIN\r\n")
-            .map_err(|e| unavailable(format!("D-Bus BEGIN 失败: {e}")))?;
+            .map_err(|e| unavailable(format!("D-Bus BEGIN failed: {e}")))?;
         Ok(())
     }
 
@@ -150,14 +150,14 @@ impl SessionBus {
             let mut b = [0u8; 1];
             self.stream
                 .read_exact(&mut b)
-                .map_err(|e| unavailable(format!("D-Bus 认证读取失败: {e}")))?;
+                .map_err(|e| unavailable(format!("D-Bus auth read failed: {e}")))?;
             match b[0] {
                 b'\n' => break,
                 b'\r' => {}
                 c => out.push(c),
             }
             if out.len() > 4096 {
-                return Err(unavailable("D-Bus 认证响应过长"));
+                return Err(unavailable("D-Bus auth response too long"));
             }
         }
         Ok(String::from_utf8_lossy(&out).to_string())
@@ -176,7 +176,7 @@ impl SessionBus {
         match self.call_outcome(destination, path, interface, member, body_sig, body)? {
             CallOutcome::Reply(vals) => Ok(vals),
             CallOutcome::Error(name) => Err(unavailable(format!(
-                "Secret Service 调用 {member} 失败: {name}"
+                "Secret Service call {member} failed: {name}"
             ))),
         }
     }
@@ -205,7 +205,7 @@ impl SessionBus {
         );
         self.stream
             .write_all(&msg)
-            .map_err(|e| unavailable(format!("D-Bus 写入失败: {e}")))?;
+            .map_err(|e| unavailable(format!("D-Bus write failed: {e}")))?;
         loop {
             let m = self.read_message()?;
             if m.reply_serial != serial {
@@ -225,9 +225,9 @@ impl SessionBus {
         let mut fixed = [0u8; 16];
         self.stream
             .read_exact(&mut fixed)
-            .map_err(|e| unavailable(format!("D-Bus 读取失败: {e}")))?;
+            .map_err(|e| unavailable(format!("D-Bus read failed: {e}")))?;
         if fixed[0] != b'l' {
-            return Err(unavailable("D-Bus 报文非小端（不支持）"));
+            return Err(unavailable("D-Bus message is not little-endian (unsupported)"));
         }
         let kind = fixed[1];
         let body_len = u32::from_le_bytes([fixed[4], fixed[5], fixed[6], fixed[7]]) as usize;
@@ -235,20 +235,20 @@ impl SessionBus {
         let mut fields = vec![0u8; fields_len];
         self.stream
             .read_exact(&mut fields)
-            .map_err(|e| unavailable(format!("D-Bus 头部读取失败: {e}")))?;
+            .map_err(|e| unavailable(format!("D-Bus header read failed: {e}")))?;
         // 头部字段与正文之间按规范有 8 字节对齐填充（FIELDS_LEN 不含填充）
         let gap = align_to(16 + fields_len, 8);
         if gap > 0 {
             let mut skip = vec![0u8; gap];
             self.stream
                 .read_exact(&mut skip)
-                .map_err(|e| unavailable(format!("D-Bus 对齐填充读取失败: {e}")))?;
+                .map_err(|e| unavailable(format!("D-Bus alignment padding read failed: {e}")))?;
         }
         let body = if body_len > 0 {
             let mut b = vec![0u8; body_len];
             self.stream
                 .read_exact(&mut b)
-                .map_err(|e| unavailable(format!("D-Bus 正文读取失败: {e}")))?;
+                .map_err(|e| unavailable(format!("D-Bus body read failed: {e}")))?;
             b
         } else {
             Vec::new()
@@ -482,7 +482,7 @@ mod tests {
         );
         let fields_len = u32::from_le_bytes([msg[12], msg[13], msg[14], msg[15]]) as usize;
         let body_start = 16 + fields_len + align_to(16 + fields_len, 8);
-        assert_eq!(body_start % 8, 0, "正文起点必须 8 字节对齐");
-        assert_eq!(msg.len(), body_start, "空正文时报文长度即正文起点");
+        assert_eq!(body_start % 8, 0, "body start must be 8-byte aligned");
+        assert_eq!(msg.len(), body_start, "empty body: message len equals body start");
     }
 }

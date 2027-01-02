@@ -31,11 +31,11 @@ public:
         if (httpGetBinary(url, data, &code) && code == 200 && !data.empty()) {
             result.coverData = std::move(data);
             result.coverMime = detectImageMime(result.coverData);
-            SCRAPER_LOGI(NULL, "[scraper]   Cover Art Archive 封面下载成功: %zu bytes, mime=%s",
+            SCRAPER_LOGI(NULL, "[scraper]   Cover Art Archive cover download ok: %zu bytes, mime=%s",
                          result.coverData.size(), result.coverMime.c_str());
             return true;
         }
-        SCRAPER_LOGE(NULL, "[scraper]   Cover Art Archive 下载失败: HTTP %ld, 数据大小=%zu",
+        SCRAPER_LOGE(NULL, "[scraper]   Cover Art Archive download failed: HTTP %ld, size=%zu bytes",
                      code, data.size());
         return false;
     }
@@ -50,7 +50,7 @@ private:
         const bool ok = http_.perform("GET", url, cfg_.userAgent,
                                       cfg_.requestTimeoutMs, {}, nullptr, text, code, err);
         if (!ok) {
-            lastError_ = "GET 失败: " + err;
+            lastError_ = "GET failed: " + err;
             return false;
         }
         data.assign(text.begin(), text.end());

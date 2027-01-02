@@ -14,12 +14,12 @@ import 'package:archoera_mvsync/stores/prefs_player.dart';
 import 'package:archoera_mvsync/widgets/player/spectrum_view/styles/spectrum_style_registry.dart';
 
 void main() {
-  test('注册表 id 与偏好白名单一致', () {
+  test('registry ids match the prefs whitelist', () {
     final ids = spectrumStyleRenderers.map((style) => style.id).toSet();
     expect(ids, equals(spectrumStyles));
   });
 
-  test('未知样式回退 bars', () {
+  test('an unknown style falls back to bars', () {
     expect(spectrumStyleRendererFor('bars').id, 'bars');
     expect(spectrumStyleRendererFor('legacy').id, 'legacy');
     expect(spectrumStyleRendererFor('wave').id, 'wave');
@@ -28,7 +28,7 @@ void main() {
     expect(spectrumStyleRendererFor('').id, 'bars');
   });
 
-  test('每个频谱样式 id 唯一', () {
+  test('every spectrum style id is unique', () {
     final ids = spectrumStyleRenderers.map((style) => style.id).toList();
     expect(ids.toSet().length, ids.length);
   });

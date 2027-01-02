@@ -42,8 +42,8 @@ internal static class EraStoreFormatTests
         var n = Varint.Write(buf, value);
         var actual = Convert.ToHexString(buf.AsSpan(0, n)).Chunk(2).Select(c => new string(c));
         var actualHex = string.Join(' ', actual);
-        Program.Check($"{name} 字节序列", actualHex == expectedHex, $"{actualHex} != {expectedHex}");
-        Program.Check($"{name} Size 一致", Varint.Size(value) == n, $"{Varint.Size(value)} != {n}");
+        Program.Check($"{name} byte sequence", actualHex == expectedHex, $"{actualHex} != {expectedHex}");
+        Program.Check($"{name} Size matches", Varint.Size(value) == n, $"{Varint.Size(value)} != {n}");
     }
 
     private static void VarintRoundTrip()
@@ -72,7 +72,7 @@ internal static class EraStoreFormatTests
             }
         }
 
-        Program.Check("varint 1 万随机值往返", ok, detail.ToString());
+        Program.Check("varint round trip over 10k random values", ok, detail.ToString());
     }
 
     private static void VarintErrors()
@@ -81,7 +81,7 @@ internal static class EraStoreFormatTests
         var truncated = new byte[] { 0x80, 0x80 };
         var offset = 0;
         var ok = Varint.TryRead(truncated, ref offset, out _, out _);
-        Program.Check("varint 截断被拒绝", !ok && offset == 0, $"ok={ok} off={offset}");
+        Program.Check("varint truncation is rejected", !ok && offset == 0, $"ok={ok} off={offset}");
 
         // 10 字节且第 10 字节高 7 位非零 → 溢出。
         var overflow = new byte[10];
@@ -89,7 +89,7 @@ internal static class EraStoreFormatTests
         overflow[9] = 0x02;
         offset = 0;
         ok = Varint.TryRead(overflow, ref offset, out _, out _);
-        Program.Check("varint 溢出被拒绝", !ok && offset == 0, $"ok={ok} off={offset}");
+        Program.Check("varint overflow is rejected", !ok && offset == 0, $"ok={ok} off={offset}");
 
         // 合法 10 字节上界：9 个 0xFF + 0x01。
         var max = new byte[10];
@@ -97,7 +97,7 @@ internal static class EraStoreFormatTests
         max[9] = 0x01;
         offset = 0;
         var value = Varint.Read(max, ref offset);
-        Program.Check("varint u64.max 解码", value == ulong.MaxValue && offset == 10,
+        Program.Check("varint decodes u64.max", value == ulong.MaxValue && offset == 10,
             $"{value} off={offset}");
     }
 
@@ -107,7 +107,7 @@ internal static class EraStoreFormatTests
         var check = Crc32C.Compute("123456789"u8);
         Program.Check("CRC32C '123456789' = 0xE3069283", check == 0xE3069283u,
             $"0x{check:X8}");
-        Program.Check("CRC32C 空输入 = 0", Crc32C.Compute(ReadOnlySpan<byte>.Empty) == 0,
+        Program.Check("CRC32C of empty input = 0", Crc32C.Compute(ReadOnlySpan<byte>.Empty) == 0,
             $"0x{Crc32C.Compute(ReadOnlySpan<byte>.Empty):X8}");
 
         // 单字节 0x00 的已知值（反射多项式）。
@@ -122,7 +122,7 @@ internal static class EraStoreFormatTests
         w.WriteUInt32(0x89ABCDEF);
         w.WriteUInt64(0x0123456789ABCDEFUL);
         var hex = Convert.ToHexString(w.Span);
-        Program.Check("显式小端写出",
+        Program.Check("explicit little-endian write",
             hex == "3412EFCDAB89EFCDAB8967452301", hex);
     }
 
@@ -130,8 +130,8 @@ internal static class EraStoreFormatTests
     {
         var data = new byte[] { 1, 2, 3 };
         var r = new ByteReader(data);
-        Program.Check("ByteReader 读 u16", r.ReadUInt16() == 0x0201, r.Position.ToString());
-        Program.Check("ByteReader 剩余 1", r.Remaining == 1, r.Remaining.ToString());
+        Program.Check("ByteReader reads u16", r.ReadUInt16() == 0x0201, r.Position.ToString());
+        Program.Check("ByteReader has 1 byte left", r.Remaining == 1, r.Remaining.ToString());
 
         var threw = false;
         try
@@ -142,7 +142,7 @@ internal static class EraStoreFormatTests
         {
             threw = true;
         }
-        Program.Check("ByteReader 越界抛 InvalidDataException", threw);
+        Program.Check("ByteReader overrun throws InvalidDataException", threw);
     }
 
     private static void WriterPatch()
@@ -153,7 +153,7 @@ internal static class EraStoreFormatTests
         w.WriteByte(0xAA);
         w.PatchUInt32(at, 0xDEADBEEF);
         var hex = Convert.ToHexString(w.Span);
-        Program.Check("ByteWriter 回填 u32", hex == "EFBEADDEAA", hex);
+        Program.Check("ByteWriter backfills u32", hex == "EFBEADDEAA", hex);
 
         var patched = true;
         try
@@ -164,6 +164,6 @@ internal static class EraStoreFormatTests
         {
             patched = false;
         }
-        Program.Check("ByteWriter 回填越界抛异常", !patched);
+        Program.Check("ByteWriter backfill overrun throws", !patched);
     }
 }

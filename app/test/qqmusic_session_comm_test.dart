@@ -115,8 +115,8 @@ void main() {
     qmClearQQMusicCookies();
   });
 
-  group('config：Android 客户端伪装（对齐 config.ts）', () {
-    test('UA / Referer / Content-Type（UA 随设备档案）', () {
+  group('config: Android client disguise (aligned with config.ts)', () {
+    test('UA / Referer / Content-Type (UA follows the device profile)', () {
       final device = qmGetDevice();
       expect(qmHeaders['User-Agent'], device.userAgent);
       expect(
@@ -127,7 +127,7 @@ void main() {
       expect(qmHeaders['Content-Type'], 'application/json');
     });
 
-    test('getCommonParams 逐字段（设备身份来自持久化指纹，不再全零）', () {
+    test('getCommonParams field by field (device identity comes from the stored fingerprint, no longer all zeros)', () {
       final c = qmGetCommonParams();
       final device = qmGetDevice();
       expect(c['ct'], 11);
@@ -147,8 +147,8 @@ void main() {
     });
   });
 
-  group('session 引导与 comm 组装', () {
-    test('session:false 接口（comment）不打 GetSession、不注入 uid/sid/userip', () async {
+  group('session bootstrap and comm assembly', () {
+    test('session:false endpoints (comment) skip GetSession and inject no uid/sid/userip', () async {
       final calls = <Map<String, dynamic>>[];
       qmHttpTransport = (body, {extraHeaders, url}) async {
         calls.add(body);
@@ -156,7 +156,7 @@ void main() {
       };
 
       await qmCall('comment', {'id': '123'});
-      expect(calls, hasLength(1), reason: 'session:false 不应先引导 GetSession');
+      expect(calls, hasLength(1), reason: 'session:false does not bootstrap GetSession first');
       final r = _Req(calls.first);
       expect(r.module, 'music.globalComment.CommentRead');
       expect(r.comm.containsKey('uid'), isFalse);
@@ -165,7 +165,7 @@ void main() {
       expect(r.comm['uin'], '0');
     });
 
-    test('session:true 先 GetSession 再注入 uid/sid/userip；1h 内去重', () async {
+    test('session:true calls GetSession then injects uid/sid/userip; deduplicated within 1 h', () async {
       final calls = <Map<String, dynamic>>[];
       qmHttpTransport = (body, {extraHeaders, url}) async {
         calls.add(body);
@@ -174,7 +174,7 @@ void main() {
 
       // 第一次：GetSession + 业务两连发
       await qmCall('leaderboard', {'topid': 26});
-      expect(calls, hasLength(2), reason: 'session:true 应先引导 GetSession');
+      expect(calls, hasLength(2), reason: 'session:true bootstraps GetSession first');
       final gs = _Req(calls[0]);
       expect(gs.module, 'music.getSession.session');
       expect(gs.method, 'GetSession');
@@ -191,13 +191,13 @@ void main() {
       calls.clear();
       qmClearCache();
       await qmCall('leaderboard', {'topid': 26});
-      expect(calls, hasLength(1), reason: '1h 内 session 应命中缓存，不再 GetSession');
+      expect(calls, hasLength(1), reason: 'session hits the cache within 1 h and skips GetSession');
       final again = _Req(calls.first);
       expect(again.module, 'musicToplist.ToplistInfoServer');
       expect(again.comm['sid'], 'S1');
     });
 
-    test('GetSession 失败静默：业务请求仍发出（不注入 session 字段）', () async {
+    test('GetSession failure is silent: the business request still goes out (no session field injected)', () async {
       final calls = <Map<String, dynamic>>[];
       qmHttpTransport = (body, {extraHeaders, url}) async {
         calls.add(body);
@@ -215,7 +215,7 @@ void main() {
       };
 
       await qmCall('leaderboard', {'topid': 26});
-      expect(calls, hasLength(2), reason: 'GetSession 失败不阻塞后续业务请求');
+      expect(calls, hasLength(2), reason: 'GetSession failure does not block later business requests');
       final biz = _Req(calls[1]);
       expect(biz.comm.containsKey('uid'), isFalse);
       expect(biz.comm.containsKey('sid'), isFalse);
@@ -223,7 +223,7 @@ void main() {
     });
 
     test(
-      '已登录 cookie → comm 注入 uin/qq/authst/tmeLoginType（session:false 也不带 uid）',
+      'signed-in cookie -> comm injects uin/qq/authst/tmeLoginType (session:false carries no uid)',
       () async {
         qmMergeQQMusicCookies({
           'qm_str_musicid': '123456',
@@ -247,14 +247,14 @@ void main() {
         expect(
           r.comm.containsKey('uid'),
           isFalse,
-          reason: 'comment 为 session:false',
+          reason: 'comment uses session:false',
         );
         expect(r.comm.containsKey('sid'), isFalse);
       },
     );
 
     test(
-      '已登录 key 无 tmeLoginType cookie → comm 注入 tmeLoginType=2（QQ）',
+      'signed-in key without a tmeLoginType cookie -> comm injects tmeLoginType=2 (QQ)',
       () async {
         qmMergeQQMusicCookies({
           'qm_str_musicid': '888888',
@@ -274,7 +274,7 @@ void main() {
       },
     );
 
-    test('桌面签名搜索：已登录 comm 注入 uin/qq/authst/tmeLoginType=2', () async {
+    test('desktop signature search: signed-in comm injects uin/qq/authst/tmeLoginType=2', () async {
       qmMergeQQMusicCookies({
         'qm_str_musicid': '888888',
         'qm_keyst': 'key_abc',

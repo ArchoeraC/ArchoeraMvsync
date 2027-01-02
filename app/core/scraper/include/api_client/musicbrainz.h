@@ -52,10 +52,10 @@ public:
                     result.scrapedSources.push_back("musicbrainz");
                 }
             } catch (const json::exception& e) {
-                lastError_ = std::string("JSON 解析失败: ") + e.what();
+                lastError_ = std::string("JSON parse failed: ") + e.what();
             }
         } else {
-            lastError_ = "MusicBrainz 查询失败: HTTP " + std::to_string(code);
+            lastError_ = "MusicBrainz query failed: HTTP " + std::to_string(code);
         }
 
         // 如有 MBID，查询详细元数据
@@ -144,7 +144,7 @@ public:
                     }
 
                 } catch (const json::exception& e) {
-                    lastError_ = std::string("详细元数据解析失败: ") + e.what();
+                    lastError_ = std::string("detail metadata parse failed: ") + e.what();
                 }
             }
         }
@@ -174,7 +174,7 @@ public:
             }
             if (!artistOK || !titleOK) {
                 SCRAPER_LOGW(NULL,
-                    "[scraper]   ⚠ MusicBrainz 匹配结果可疑，放弃覆盖元数据: 原始=%s - %s, MB=%s - %s",
+                    "[scraper]   ⚠ MusicBrainz match looks suspicious, skip metadata override: original=%s - %s, MB=%s - %s",
                     track.artist.c_str(), track.title.c_str(),
                     mbArtist.c_str(), mbTitle.c_str());
                 // 仅保留 MusicBrainz 标识符，其余元数据字段置空
@@ -214,7 +214,7 @@ public:
         std::string err;
         const bool ok = http_.perform("GET", url, cfg_.userAgent,
                                       cfg_.requestTimeoutMs, {}, nullptr, body, code, err);
-        if (!ok) lastError_ = "GET 失败: " + err;
+        if (!ok) lastError_ = "GET failed: " + err;
         return ok;
     }
 

@@ -68,7 +68,7 @@ Future<void> settle(WidgetTester tester, {int frames = 90}) async {
 
 void main() {
   group('WallTimeline', () {
-    test('严格覆盖与背景行优先级', () {
+    test('strict override and background line priority', () {
       final timeline = WallTimeline.build([
         const LyricGroup(
           original: LyricLine(timeMs: 0, text: '主行'),
@@ -84,7 +84,7 @@ void main() {
       expect(timeline.activeAt(1500), -1);
     });
 
-    test('仅背景行覆盖时接管高亮', () {
+    test('a background-only override takes over the highlight', () {
       final timeline = WallTimeline.build([
         const LyricGroup(
           original: LyricLine(timeMs: 0, text: '背景'),
@@ -95,7 +95,7 @@ void main() {
       expect(timeline.activeAt(500), 0);
     });
 
-    test('预滚在行间隙前提前 600ms 起滚', () {
+    test('pre-roll starts 600 ms before the line gap', () {
       final timeline = WallTimeline.build([
         const LyricGroup(
           original: LyricLine(timeMs: 0, text: '前'),
@@ -111,7 +111,7 @@ void main() {
       expect(timeline.activeAt(2500), -1);
     });
 
-    test('长空隙识别为间奏并停在空隙前一行', () {
+    test('a long gap is detected as an interlude and it stops on the line before it', () {
       final timeline = WallTimeline.build([
         const LyricGroup(
           original: LyricLine(timeMs: 0, text: '前'),
@@ -128,7 +128,7 @@ void main() {
       expect(timeline.anchorAt(pos: 5000, previous: 0, seek: false), 0);
     });
 
-    test('逐字行在下一行开始前 500ms 提前高亮', () {
+    test('a syllable line highlights 500 ms before the next line starts', () {
       final timeline = WallTimeline.build([
         const LyricGroup(
           original: LyricLine(timeMs: 0, text: '前'),
@@ -149,7 +149,7 @@ void main() {
   });
 
   group('WallGeometry', () {
-    test('中心按半高与行间隙累计', () {
+    test('centers accumulate half heights and line gaps', () {
       final groups = buildGroups(3);
       final g = WallGeometry(
         groups: groups,
@@ -163,7 +163,7 @@ void main() {
       );
     });
 
-    test('可见窗口覆盖锚点附近', () {
+    test('the visible window covers the area around the anchor', () {
       final g = WallGeometry(
         groups: buildGroups(30),
         style: const WallGeometryStyle(fontSize: 18, maxWidth: 300),
@@ -180,7 +180,7 @@ void main() {
     });
   });
 
-  test('整墙偏移往返时单调收敛且不越过目标', () {
+  test('the wall offset converges monotonically and never overshoots on the way back', () {
     final motion = WallSmoother();
     for (final target in [-900.0, 80.0]) {
       for (var i = 0; i < 180; i++) {
@@ -196,7 +196,7 @@ void main() {
   });
 
   group('WallVisuals', () {
-    test('激活行保留缩放，但不推开相邻行', () {
+    test('the active line keeps its scale without pushing neighboring lines away', () {
       final v = WallVisuals();
       v.ensureRange(from: 0, to: 6, active: 1, blurTarget: (_) => 0);
       // 激活行整行放大 6%；开启非激活行缩小时，非激活行缩到 0.97。
@@ -206,7 +206,7 @@ void main() {
       expect(v.scaleAt(0, enableScale: true), closeTo(0.97, 1e-9));
     });
 
-    test('缩放水平锚点跟随声明式对齐', () {
+    test('the scale horizontal anchor follows the declarative alignment', () {
       expect(
         wallScaleAnchorX(align: TextAlign.left, width: 500, contentInset: 24),
         closeTo(12, 1e-9),
@@ -221,7 +221,7 @@ void main() {
       );
     });
 
-    test('缩放纵向锚点在锚定位置连续，不产生归位跳变', () {
+    test('the vertical scale anchor is continuous at the anchor position with no snap-back jump', () {
       double anchor(double cy, {double align = 0.5}) =>
           wallScaleAnchorY(cy: cy, height: 60, viewHeight: 500, align: align);
 
@@ -236,7 +236,7 @@ void main() {
         expect(
           (anchor(cy) - anchor(cy - 0.25)).abs(),
           lessThan(0.5),
-          reason: 'cy=$cy 处锚点出现跳变',
+          reason: 'the anchor jumps at cy=$cy',
         );
       }
 
@@ -246,12 +246,12 @@ void main() {
         expect(
           (anchor(cy, align: 0.3) - anchor(cy - 0.25, align: 0.3)).abs(),
           lessThan(0.5),
-          reason: 'align=0.3 时 cy=$cy 处锚点出现跳变',
+          reason: 'the anchor jumps at cy=$cy with align=0.3',
         );
       }
     });
 
-    test('新进入窗口的行吸附到目标过渡态', () {
+    test('rows entering the window snap into the target transition state', () {
       final v = WallVisuals();
       v.ensureRange(from: 3, to: 6, active: 4, blurTarget: (i) => 1.0);
       expect(v.fadeAt(4), 1);
@@ -263,7 +263,7 @@ void main() {
 
   group('LyricsWall', () {
     for (final amll in [false, true]) {
-      testWidgets('连续缩窄再放宽，未播放的折行和译文也保持净间距 amll=$amll', (tester) async {
+      testWidgets('wrapping and translation of unplayed lines keep their net spacing while narrowing and widening repeatedly amll=$amll', (tester) async {
         final groups = [
           for (var i = 0; i < 9; i++)
             LyricGroup(
@@ -315,7 +315,7 @@ void main() {
         }
       });
     }
-    testWidgets('整墙刚性滚动：任意行间距恒等于几何间距', (tester) async {
+    testWidgets('rigid wall scroll: any line spacing equals the geometric spacing', (tester) async {
       final groups = buildGroups(30);
       await tester.pumpWidget(buildWall(groups, 10000));
       await settle(tester, frames: 180);
@@ -333,7 +333,7 @@ void main() {
       expect(state.debugFrameOffset(), closeTo(state.debugOffset(), 1e-6));
     });
 
-    testWidgets('换行后画面仍有歌词（painter 使用实时滚动偏移）', (tester) async {
+    testWidgets('lyrics remain after a line wrap (the painter uses the live scroll offset)', (tester) async {
       final key = GlobalKey();
       await tester.pumpWidget(
         MaterialApp(
@@ -358,21 +358,21 @@ void main() {
       final boundary =
           key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
       final image = await tester.runAsync(boundary.toImage);
-      if (image == null) fail('截图失败');
+      if (image == null) fail('screenshot failed');
       final data = await tester.runAsync(
         () => image.toByteData(format: ui.ImageByteFormat.rawRgba),
       );
       image.dispose();
-      if (data == null) fail('读取像素失败');
+      if (data == null) fail('pixel read failed');
       final bytes = data.buffer.asUint8List();
       var painted = 0;
       for (var i = 3; i < bytes.length; i += 4) {
         if (bytes[i] > 8) painted++;
       }
-      expect(painted, greaterThan(0), reason: '换行后歌词不应整片空白');
+      expect(painted, greaterThan(0), reason: 'lyrics should not go fully blank after a line wrap');
     });
 
-    testWidgets('seek 后锚点/高亮直接落到新行', (tester) async {
+    testWidgets('the anchor / highlight lands on the new line right after seek', (tester) async {
       final groups = buildGroups(30);
       await tester.pumpWidget(buildWall(groups, 1000));
       await settle(tester, frames: 30);
@@ -386,7 +386,7 @@ void main() {
       expect(state.debugOffset(), closeTo(250 - c[25], 1.5));
     });
 
-    testWidgets('正常推进为整墙同步，收敛后行距回到几何值', (tester) async {
+    testWidgets('normal advance keeps the wall in sync and spacing returns to the geometric value after settling', (tester) async {
       final groups = buildGroups(20, stepMs: 400, durationMs: 400);
       var pos = 200;
       Widget wall() => buildWall(groups, pos, playing: true);
@@ -407,7 +407,7 @@ void main() {
           break;
         }
       }
-      expect(differential, isFalse, reason: '换行中段应为整墙平移，而不是逐行挤压');
+      expect(differential, isFalse, reason: 'mid-wrap should translate the whole wall instead of squeezing lines');
 
       await settle(tester, frames: 90);
       state = tester.state<LyricsWallState>(find.byType(LyricsWall));
@@ -418,7 +418,7 @@ void main() {
       }
     });
 
-    testWidgets('多行歌词换行时行距不被压到重叠', (tester) async {
+    testWidgets('spacing never collapses into overlap on multi-line wraps', (tester) async {
       const long =
           '这是一个很长很长的歌词行用来验证换行之后在多行高度下滚动时'
           '相邻歌词不会因为级联挤压而互相叠在一起再补充一点内容';
@@ -449,13 +449,13 @@ void main() {
           expect(
             visual,
             closeTo(18, 0.01),
-            reason: 'frame=$f pair=$i 净间距发生变化（$visual）',
+            reason: 'net spacing changed for frame=$f pair=$i ($visual)',
           );
         }
       }
     });
 
-    testWidgets('悬停时整层失焦强度平滑归零', (tester) async {
+    testWidgets('panel blur intensity eases to zero on hover', (tester) async {
       await tester.pumpWidget(buildWall(buildGroups(20), 5000));
       await settle(tester);
       final state = tester.state<LyricsWallState>(find.byType(LyricsWall));
@@ -469,7 +469,7 @@ void main() {
       expect(state.debugPanelBlur(), lessThan(0.1));
     });
 
-    testWidgets('自动档连续掉帧后关闭失焦', (tester) async {
+    testWidgets('the auto tier disables blur after consecutive dropped frames', (tester) async {
       await tester.pumpWidget(buildWall(buildGroups(20), 5000, playing: true));
       await tester.pump(const Duration(milliseconds: 16));
       final state = tester.state<LyricsWallState>(find.byType(LyricsWall));
@@ -482,7 +482,7 @@ void main() {
       expect(state.debugBlurMode(), WallBlurMode.off);
     });
 
-    testWidgets('拖拽浏览偏移有界且不破坏行距', (tester) async {
+    testWidgets('drag browsing keeps the offset bounded and preserves line spacing', (tester) async {
       await tester.pumpWidget(buildWall(buildGroups(30), 10000));
       await settle(tester);
       final state = tester.state<LyricsWallState>(find.byType(LyricsWall));
@@ -502,7 +502,7 @@ void main() {
       await gesture.up();
     });
 
-    testWidgets('滚轮浏览改变整墙偏移且保持浏览态', (tester) async {
+    testWidgets('wheel browsing changes the wall offset and keeps browsing mode', (tester) async {
       await tester.pumpWidget(buildWall(buildGroups(30), 10000));
       await settle(tester);
       final state = tester.state<LyricsWallState>(find.byType(LyricsWall));
@@ -521,11 +521,11 @@ void main() {
       expect(
         state.debugOffset(),
         lessThan(before - 1),
-        reason: '滚轮向下应把整墙内容向上推',
+        reason: 'scrolling down should push the wall content up',
       );
     });
 
-    testWidgets('旧 AMLL 入口仍能挂载绘制', (tester) async {
+    testWidgets('the legacy AMLL entry point still mounts and paints', (tester) async {
       await tester.pumpWidget(
         MaterialApp(
           home: Scaffold(
@@ -546,7 +546,7 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('逐字/译文/音译在整层与逐行档下都能绘制', (tester) async {
+    testWidgets('syllables / translation / romanization paint in both panel and per-line tiers', (tester) async {
       final groups = [
         const LyricGroup(
           original: LyricLine(timeMs: 0, text: '逐字歌词'),
@@ -602,7 +602,7 @@ void main() {
       }
     });
 
-    testWidgets('点击行 seek 到该行起点', (tester) async {
+    testWidgets('tapping a line seeks to its start', (tester) async {
       int? seeked;
       await tester.pumpWidget(
         buildWall(buildGroups(20), 0, onSeek: (ms) => seeked = ms),
@@ -614,7 +614,7 @@ void main() {
       expect(seeked, isNotNull);
     });
 
-    testWidgets('稳态帧走烘焙贴图路径', (tester) async {
+    testWidgets('steady frame uses the baked texture path', (tester) async {
       await tester.pumpWidget(buildWall(buildGroups(30), 2500));
       await tester.pumpAndSettle();
       final state = tester.state<LyricsWallState>(find.byType(LyricsWall));
@@ -623,7 +623,7 @@ void main() {
       expect(state.debugBakedLineCount(), greaterThan(0));
     });
 
-    testWidgets('换行过渡回退现行路径，稳定后恢复贴图', (tester) async {
+    testWidgets('line-wrap transition falls back to the current path and the texture is restored after settling', (tester) async {
       final groups = buildGroups(30);
       await tester.pumpWidget(buildWall(groups, 2500));
       await tester.pumpAndSettle();
@@ -639,7 +639,7 @@ void main() {
       expect(state.debugBakeActive(), isTrue);
     });
 
-    testWidgets('悬停时取消烘焙贴图', (tester) async {
+    testWidgets('hover invalidates the baked texture', (tester) async {
       await tester.pumpWidget(buildWall(buildGroups(20), 5000));
       await tester.pumpAndSettle();
       final state = tester.state<LyricsWallState>(find.byType(LyricsWall));
@@ -653,7 +653,7 @@ void main() {
       expect(state.debugBakeActive(), isFalse);
     });
 
-    testWidgets('关闭烘焙开关后不再走贴图路径', (tester) async {
+    testWidgets('the texture path is skipped once baking is turned off', (tester) async {
       await tester.pumpWidget(buildWall(buildGroups(20), 5000));
       await tester.pumpAndSettle();
       final state = tester.state<LyricsWallState>(find.byType(LyricsWall));
@@ -663,7 +663,7 @@ void main() {
       expect(state.debugBakeActive(), isFalse);
     });
 
-    testWidgets('烘焙图随组件销毁释放且不抛异常', (tester) async {
+    testWidgets('the baked image is released when the widget is disposed without throwing', (tester) async {
       await tester.pumpWidget(buildWall(buildGroups(30), 2500));
       await tester.pumpAndSettle();
       await tester.pumpWidget(const SizedBox.shrink());

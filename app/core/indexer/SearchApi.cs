@@ -90,14 +90,14 @@ internal sealed partial class SearchApiRequest
         }
         catch (JsonException)
         {
-            return (null, SearchApiError.Invalid("request_json 不是合法 JSON", "invalid_json"));
+            return (null, SearchApiError.Invalid("request_json is not valid JSON", "invalid_json"));
         }
 
         using (doc)
         {
             var root = doc.RootElement;
             if (root.ValueKind != JsonValueKind.Object)
-                return (null, SearchApiError.Invalid("request_json 必须是 JSON 对象", "invalid_request"));
+                return (null, SearchApiError.Invalid("request_json must be a JSON object", "invalid_request"));
 
             // 旧字段先查：它们的出现本身就是「调用方还没跟上 v2」的强信号，
             // 优先于其它字段错误报出来（detail.field 直接指名字段）。
@@ -123,7 +123,7 @@ internal sealed partial class SearchApiRequest
             if (root.TryGetProperty("query", out var queryElement))
             {
                 if (queryElement.ValueKind != JsonValueKind.String)
-                    return (null, SearchApiError.Invalid("query 必须是字符串", "invalid_type", "query"));
+                    return (null, SearchApiError.Invalid("query must be a string", "invalid_type", "query"));
                 query = (queryElement.GetString() ?? "").Trim();
             }
             query = TruncateCodePoints(query, MaxQueryCodePoints, out var queryTruncated);
@@ -134,7 +134,7 @@ internal sealed partial class SearchApiRequest
             if (root.TryGetProperty("scope", out var scopeElement))
             {
                 if (scopeElement.ValueKind != JsonValueKind.String)
-                    return (null, SearchApiError.Invalid("scope 必须是字符串", "invalid_type", "scope"));
+                    return (null, SearchApiError.Invalid("scope must be a string", "invalid_type", "scope"));
                 var scope = scopeElement.GetString();
                 if (string.Equals(scope, "metadata", StringComparison.OrdinalIgnoreCase))
                 {
@@ -147,7 +147,7 @@ internal sealed partial class SearchApiRequest
                 else if (!string.Equals(scope, "all", StringComparison.OrdinalIgnoreCase))
                 {
                     return (null, SearchApiError.Invalid(
-                        "scope 只能是 all / metadata / lyrics", "invalid_scope", "scope"));
+                        "scope must be all / metadata / lyrics", "invalid_scope", "scope"));
                 }
             }
 
@@ -157,7 +157,7 @@ internal sealed partial class SearchApiRequest
             if (root.TryGetProperty("limit", out var limitElement))
             {
                 if (limitElement.ValueKind != JsonValueKind.Number || !limitElement.TryGetDouble(out var limitValue))
-                    return (null, SearchApiError.Invalid("limit 必须是数字", "invalid_type", "limit"));
+                    return (null, SearchApiError.Invalid("limit must be a number", "invalid_type", "limit"));
                 var truncatedLimit = limitValue >= long.MaxValue ? long.MaxValue : (long)Math.Truncate(limitValue);
                 if (truncatedLimit < 1)
                 {
@@ -179,9 +179,9 @@ internal sealed partial class SearchApiRequest
             if (root.TryGetProperty("offset", out var offsetElement))
             {
                 if (offsetElement.ValueKind != JsonValueKind.Number || !offsetElement.TryGetDouble(out var offsetValue))
-                    return (null, SearchApiError.Invalid("offset 必须是数字", "invalid_type", "offset"));
+                    return (null, SearchApiError.Invalid("offset must be a number", "invalid_type", "offset"));
                 if (offsetValue < 0)
-                    return (null, SearchApiError.Invalid("offset 不能为负数", "invalid_offset", "offset"));
+                    return (null, SearchApiError.Invalid("offset must not be negative", "invalid_offset", "offset"));
                 offset = offsetValue >= int.MaxValue ? int.MaxValue : (int)Math.Truncate(offsetValue);
             }
 
@@ -191,12 +191,12 @@ internal sealed partial class SearchApiRequest
                 && totalElement.ValueKind != JsonValueKind.Null)
             {
                 if (totalElement.ValueKind != JsonValueKind.String)
-                    return (null, SearchApiError.Invalid("total 必须是字符串", "invalid_type", "total"));
+                    return (null, SearchApiError.Invalid("total must be a string", "invalid_type", "total"));
                 var totalText = totalElement.GetString();
                 if (!SearchPaging.TryParseTotalMode(totalText, out totalMode))
                 {
                     return (null, SearchApiError.Invalid(
-                        "total 只能是 none / capped / exact", "invalid_total", "total"));
+                        "total must be none / capped / exact", "invalid_total", "total"));
                 }
             }
 
@@ -207,17 +207,17 @@ internal sealed partial class SearchApiRequest
                 && cursorElement.ValueKind != JsonValueKind.Null)
             {
                 if (cursorElement.ValueKind != JsonValueKind.String)
-                    return (null, SearchApiError.Invalid("cursor 必须是字符串或 null", "invalid_type", "cursor"));
+                    return (null, SearchApiError.Invalid("cursor must be a string or null", "invalid_type", "cursor"));
                 cursorRaw = cursorElement.GetString() ?? "";
                 if (cursorRaw.Length == 0)
-                    return (null, SearchApiError.Invalid("cursor 不能为空串", "invalid_cursor", "cursor"));
+                    return (null, SearchApiError.Invalid("cursor must not be an empty string", "invalid_cursor", "cursor"));
                 if (cursorRaw.Length > SearchPaging.MaxCursorChars)
                 {
                     return (null, SearchApiError.Invalid(
-                        $"cursor 超过 {SearchPaging.MaxCursorChars} 字符上限", "invalid_cursor", "cursor"));
+                        $"cursor exceeds the {SearchPaging.MaxCursorChars} character limit", "invalid_cursor", "cursor"));
                 }
                 if (!SearchPaging.TryDecode(cursorRaw, out var decoded))
-                    return (null, SearchApiError.Invalid("cursor 非法（不是 v1 的 32 字节游标）", "invalid_cursor", "cursor"));
+                    return (null, SearchApiError.Invalid("invalid cursor (not a v1 32-byte cursor)", "invalid_cursor", "cursor"));
                 cursor = decoded;
             }
 
@@ -234,7 +234,7 @@ internal sealed partial class SearchApiRequest
             if (root.TryGetProperty("scheme", out var schemeElement))
             {
                 if (schemeElement.ValueKind != JsonValueKind.String)
-                    return (null, SearchApiError.Invalid("scheme 必须是字符串", "invalid_type", "scheme"));
+                    return (null, SearchApiError.Invalid("scheme must be a string", "invalid_type", "scheme"));
                 schemeRequested = schemeElement.GetString() ?? "";
             }
             var scheme = SchemeRegistry.TryGet(schemeRequested, out var resolvedScheme)

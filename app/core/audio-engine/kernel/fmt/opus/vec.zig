@@ -124,7 +124,7 @@ fn refF32ToS16(v: f32) i16 {
     return @intCast((s + 128) >> 8);
 }
 
-test "vec: f32ToS16x8 与标量逐样本一致（含特殊值/边界）" {
+test "vec: f32ToS16x8 matches scalar per sample (including special values and boundaries)" {
     const specials = [_]f32{
         0.0,  -0.0, 1.0,  -1.0,                          std.math.inf(f32), -std.math.inf(f32),
         std.math.nan(f32), 0.5 / 8388608.0, -0.5 / 8388608.0, 1.5 / 8388608.0,
@@ -155,7 +155,7 @@ test "vec: f32ToS16x8 与标量逐样本一致（含特殊值/边界）" {
     }
 }
 
-test "vec: scaleInPlace/scaleCopy/avgHalf/intToFloat 与标量逐样本一致" {
+test "vec: scaleInPlace/scaleCopy/avgHalf/intToFloat match scalar per sample" {
     var prng = std.Random.DefaultPrng.init(0xabcdef);
     const rnd = prng.random();
     var a: [64]f32 = undefined;
@@ -193,7 +193,7 @@ test "vec: scaleInPlace/scaleCopy/avgHalf/intToFloat 与标量逐样本一致" {
     try testing.expectEqualSlices(f32, &f_ref, &f_vec);
 }
 
-test "vec: copyForwardsGap8 与逐元素正向拷贝一致（gap ≥ 8）" {
+test "vec: copyForwardsGap8 matches element-wise forward copy (gap >= 8)" {
     var buf: [256]f32 = undefined;
     for (0..256) |i| buf[i] = @floatFromInt(i);
     const expect: [256]f32 = buf;

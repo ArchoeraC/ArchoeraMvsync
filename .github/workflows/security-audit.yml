@@ -45,7 +45,6 @@ jobs:
       matrix:
         dir:
           - app/core/vault-rs
-          - app/core/shell
           - app/core/audio-engine/tempo-rs
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
@@ -96,7 +95,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
-      - name: 安装 actionlint（pin 版本 + sha256 校验）
+      - name: Install actionlint (pinned version + sha256 verify)
         shell: bash
         env:
           # 升级时同步改版本号与 ACTIONLINT_SHA256（官方 checksums 里的值）。
@@ -117,27 +116,27 @@ jobs:
             "https://ghproxy.cc/" \
             "https://gh.llkk.cc/"; do
             url="${prefix}${base}/${asset}"
-            echo "尝试: ${url}"
+            echo "try: ${url}"
             if curl -sSfL --max-time 180 -o "/tmp/${asset}" "${url}"; then
               if echo "${ACTIONLINT_SHA256}  /tmp/${asset}" | sha256sum -c -; then
                 ok=1
                 break
               fi
-              echo "SHA256 不匹配: ${url}" >&2
+              echo "sha256 mismatch: ${url}" >&2
             fi
           done
           if [ "${ok}" != 1 ]; then
-            echo "::error::actionlint 下载失败（GitHub 与镜像均不可用或校验失败）"
+            echo "::error::actionlint download failed (GitHub and mirrors unavailable or checksum failed)"
             exit 1
           fi
           tar -C /tmp -xzf "/tmp/${asset}" actionlint
           /tmp/actionlint -version
-      - name: Lint 全部 workflow（YAML / 表达式 / uses 输入 / needs 图 / 注入）
+      - name: Lint all workflows (YAML / expressions / uses inputs / needs graph / injection)
         shell: bash
         run: |
           set -euo pipefail
           /tmp/actionlint .github/workflows/*.yml
-      - name: 脚本语法（bash -n / py_compile）
+      - name: Script syntax (bash -n / py_compile)
         shell: bash
         run: |
           set -euo pipefail

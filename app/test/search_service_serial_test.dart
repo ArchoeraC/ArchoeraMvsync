@@ -67,7 +67,7 @@ void main() {
     SearchService.debugLibraryDbPathOverride = null;
   });
 
-  test('并发 rebuild + reindex：严格串行、不重叠（后到者排队）', () async {
+  test('concurrent rebuild + reindex: strictly serial, never overlapping (later calls queue)', () async {
     appPrefsSnapshot = AppPrefs(initialData: {enableLocalSearchIndexKey: true});
     final ex = _ControlledExecutor(service);
 
@@ -79,11 +79,11 @@ void main() {
     ex.release.complete();
     await Future.wait<void>([first, second]);
 
-    expect(ex.count, 2, reason: '两个请求都应执行（排队而非丢弃）');
-    expect(ex.peak, 1, reason: '构建关键段不得重叠');
+    expect(ex.count, 2, reason: 'both requests run (queued, not dropped)');
+    expect(ex.peak, 1, reason: 'build critical sections must not overlap');
   });
 
-  test('rebuild 与 search→ensureIndex：串行、不重叠', () async {
+  test('rebuild and search->ensureIndex: serial, never overlapping', () async {
     appPrefsSnapshot = AppPrefs(initialData: {enableLocalSearchIndexKey: true});
     final ex = _ControlledExecutor(service);
 
@@ -97,10 +97,10 @@ void main() {
     await rebuildFuture;
     await ensureFuture;
 
-    expect(ex.peak, 1, reason: 'ensureIndex 与 rebuild 不得并发');
+    expect(ex.peak, 1, reason: 'ensureIndex and rebuild must not run concurrently');
   });
 
-  test('deleteIndex 与构建不冲突：构建结束前不删除 EraStore', () async {
+  test('deleteIndex does not race the build: EraStore is not deleted before the build ends', () async {
     appPrefsSnapshot = AppPrefs(initialData: {enableLocalSearchIndexKey: true});
     final tmp = await Directory.systemTemp.createTemp('search_gate_delete');
     addTearDown(() => tmp.deleteSync(recursive: true));
@@ -120,16 +120,16 @@ void main() {
     expect(
       File(dbPath).existsSync(),
       isTrue,
-      reason: '构建未结束时 deleteIndex 不得运行（避免并发删写）',
+      reason: 'deleteIndex must not run before the build ends (no concurrent delete and write)',
     );
 
     ex.release.complete();
     await Future.wait<void>([buildFuture, deleteFuture]);
-    expect(File(dbPath).existsSync(), isFalse, reason: '构建结束后再删除');
-    expect(eraCurrent.parent.existsSync(), isFalse, reason: 'EraStore 目录也必须删除');
+    expect(File(dbPath).existsSync(), isFalse, reason: 'delete after the build finishes');
+    expect(eraCurrent.parent.existsSync(), isFalse, reason: 'the EraStore directory must be deleted too');
   });
 
-  test('search 在构建中不抛异常（降级不可用 → 回退 LIKE 返回 null）', () async {
+  test('search does not throw during a build (degraded unavailable -> LIKE fallback returns null)', () async {
     appPrefsSnapshot = AppPrefs(initialData: {enableLocalSearchIndexKey: true});
     final ex = _ControlledExecutor(service);
 
@@ -144,7 +144,7 @@ void main() {
     await buildFuture;
   });
 
-  test('总开关关闭：构建门空闲也立即回退 null（不构建）', () async {
+  test('master switch off: falls back to null immediately even with an idle gate (no build)', () async {
     appPrefsSnapshot = AppPrefs(
       initialData: {enableLocalSearchIndexKey: false},
     );
@@ -156,10 +156,10 @@ void main() {
     expect(await service.search('周杰伦'), isNull);
     await service.rebuild();
     await service.reindex();
-    expect(calls, 0, reason: '总开关关闭：零成本，不触达构建');
+    expect(calls, 0, reason: 'master switch off: zero cost, no build work');
   });
 
-  test('dispose 后不再触达构建 / 查询', () async {
+  test('no build or query work after dispose', () async {
     appPrefsSnapshot = AppPrefs(initialData: {enableLocalSearchIndexKey: true});
     var calls = 0;
     service.debugBuildExecutor = ({required bool full}) async {
@@ -177,7 +177,7 @@ void main() {
     await service.deleteIndex();
     expect(await service.search('周杰伦'), isNull);
 
-    expect(calls, 1, reason: 'dispose 后不得再启动任何构建');
+    expect(calls, 1, reason: 'dispose must not start any further build');
     expect(service.status.isDisabled, isTrue);
   });
 }

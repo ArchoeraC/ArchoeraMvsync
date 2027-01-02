@@ -17,7 +17,7 @@ import 'package:archoera_mvsync/services/scraper/tag_editor_service.dart';
 
 void main() {
   group('TrackScrapeOptions.toJson', () {
-    test('默认全开且省略 workers', () {
+    test('all on by default with workers omitted', () {
       final json = const TrackScrapeOptions().toJson();
       expect(json['useMusicBrainz'], isTrue);
       expect(json['useDeezer'], isTrue);
@@ -34,7 +34,7 @@ void main() {
       expect(json.containsKey('concurrentWorkers'), isFalse);
     });
 
-    test('按开关映射并在 workers > 0 时带入并发数', () {
+    test('maps by switch and carries the concurrency when workers > 0', () {
       final json = const TrackScrapeOptions(
         musicBrainz: false,
         netease: false,
@@ -54,7 +54,7 @@ void main() {
   });
 
   group('ScrapedTrack.fromJson', () {
-    test('完整字段 + 封面 base64 + sources', () {
+    test('full fields + artwork base64 + sources', () {
       final cover = base64Encode([1, 2, 3, 4]);
       final r = ScrapedTrack.fromJson({
         'found': true,
@@ -88,7 +88,7 @@ void main() {
       expect(r.sources, ['musicbrainz', 'netease']);
     });
 
-    test('缺字段容错：found 假、无封面、空 sources', () {
+    test('missing fields tolerated: found false, no artwork, empty sources', () {
       final r = ScrapedTrack.fromJson(const {});
       expect(r.found, isFalse);
       expect(r.title, '');
@@ -97,7 +97,7 @@ void main() {
       expect(r.sources, isEmpty);
     });
 
-    test('损坏的封面 base64 按无封面处理', () {
+    test('a corrupted artwork base64 is treated as no artwork', () {
       final r = ScrapedTrack.fromJson(const {
         'found': true,
         'title': 'T',
@@ -107,7 +107,7 @@ void main() {
       expect(r.title, 'T');
     });
 
-    test('数字可为字符串（容错）', () {
+    test('numbers may be strings (tolerant)', () {
       final r = ScrapedTrack.fromJson(const {
         'found': true,
         'trackNumber': '7',

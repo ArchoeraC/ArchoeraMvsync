@@ -49,7 +49,7 @@ Widget _wrap(Widget child, {Brightness brightness = Brightness.dark}) =>
 }
 
 void main() {
-  test('通道映射：0/1/2/3 与越界回退', () {
+  test('channel mapping: 0/1/2/3 with out-of-range fallback', () {
     expect(ReleaseChannel.fromValue(0), ReleaseChannel.release);
     expect(ReleaseChannel.fromValue(1), ReleaseChannel.beta);
     expect(ReleaseChannel.fromValue(2), ReleaseChannel.dev);
@@ -58,11 +58,11 @@ void main() {
     expect(ReleaseChannel.fromValue(99), ReleaseChannel.dev);
   });
 
-  test('未传 define 时默认 Dev', () {
+  test('defaults to Dev when no define is passed', () {
     expect(ReleaseChannel.current, ReleaseChannel.dev);
   });
 
-  testWidgets('徽标显示通道名而非数字，且通道间颜色可区分', (tester) async {
+  testWidgets('badges show channel names instead of numbers, and colors differ per channel', (tester) async {
     final colors = <ReleaseChannel, Color?>{};
     for (final channel in ReleaseChannel.values) {
       await tester.pumpWidget(_wrap(ReleaseChannelBadge(channel: channel)));
@@ -73,7 +73,7 @@ void main() {
     expect(colors.values.toSet().length, ReleaseChannel.values.length);
   });
 
-  testWidgets('配色随明暗主题派生：底色是低透明度叠层，文字明暗取不同色阶', (tester) async {
+  testWidgets('the palette derives from light/dark: a low-alpha overlay background and different text shades per theme', (tester) async {
     for (final channel in ReleaseChannel.values) {
       await tester.pumpWidget(
         _wrap(
@@ -82,7 +82,7 @@ void main() {
         ),
       );
       final dark = _badgeColors(tester);
-      expect(dark.bg!.a, lessThan(1.0), reason: '底色应是叠在卡片表面的半透明层，而非高饱和实心块');
+      expect(dark.bg!.a, lessThan(1.0), reason: 'the background is a translucent layer over the card, not a saturated solid block');
 
       await tester.pumpWidget(
         _wrap(
@@ -91,11 +91,11 @@ void main() {
         ),
       );
       final light = _badgeColors(tester);
-      expect(light.fg, isNot(dark.fg), reason: '深浅主题应取不同文字色阶（深色提亮 / 浅色压暗）');
+      expect(light.fg, isNot(dark.fg), reason: 'light and dark themes pick different text shades (lighter on dark / darker on light)');
     }
   });
 
-  testWidgets('徽标文字在设置卡片底色上保持可读（对比度 ≥ 4.5:1）', (tester) async {
+  testWidgets('badge text stays readable on the settings card background (contrast >= 4.5:1)', (tester) async {
     for (final brightness in Brightness.values) {
       await tester.pumpWidget(
         _wrap(const SizedBox.shrink(), brightness: brightness),
@@ -116,7 +116,7 @@ void main() {
         expect(
           _contrast(c.fg!, chipBg),
           greaterThanOrEqualTo(4.5),
-          reason: '${brightness.name} 主题下 $channel 徽标文字对比度不足',
+          reason: '${brightness.name} theme: $channel badge text has insufficient contrast',
         );
       }
     }

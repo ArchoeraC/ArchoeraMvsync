@@ -41,7 +41,7 @@ internal static partial class Replay
             "sample" => RunSample(args[1..]),
             "compare" => CompareRuns(args[1..]),
             "-h" or "--help" => PrintHelp(),
-            _ => Fail($"未知 replay 子命令: {args[0]}"),
+            _ => Fail($"unknown replay subcommand: {args[0]}"),
         };
     }
 }

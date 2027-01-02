@@ -42,7 +42,7 @@ void main() {
 
   tearDown(() => tmpDir.deleteSync(recursive: true));
 
-  test('仅返回非空歌词的 id（跳过缺失 / 空串 / null）', () {
+  test('returns only ids with non-empty lyrics (skips missing / blank / null)', () {
     final db = TracksDb.open(dbPath);
     addTearDown(db.close);
     final out = db.lyricsByIds(['a', 'b', 'c', 'd', 'missing']);
@@ -51,7 +51,7 @@ void main() {
     expect(out['d'], '我们都有一个家');
   });
 
-  test('空输入返回空映射', () {
+  test('empty input returns an empty map', () {
     final db = TracksDb.open(dbPath);
     addTearDown(db.close);
     expect(db.lyricsByIds(const []), isEmpty);

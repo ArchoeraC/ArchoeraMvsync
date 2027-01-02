@@ -789,7 +789,7 @@ fn lcgInput(comptime T: type, len: usize, out: []T) void {
     }
 }
 
-test "MDCT 1024 前向（LTP）与验收基准向量逐样本一致" {
+test "MDCT 1024 forward (LTP) matches the acceptance vector sample by sample" {
     const M = Mdct(f32);
     const m = M.initLtp();
     var in: [2048]f32 = undefined;
@@ -807,7 +807,7 @@ test "MDCT 1024 前向（LTP）与验收基准向量逐样本一致" {
     }
 }
 
-test "MDCT 1024 与验收基准向量逐样本一致" {
+test "MDCT 1024 matches the acceptance vector sample by sample" {
     const M = Mdct(f32);
     const m = M.init(1024);
     var in: [1024]f32 = undefined;
@@ -825,7 +825,7 @@ test "MDCT 1024 与验收基准向量逐样本一致" {
     }
 }
 
-test "MDCT 128 与验收基准向量逐样本一致" {
+test "MDCT 128 matches the acceptance vector sample by sample" {
     const M = Mdct(f32);
     const m = M.init(128);
     var in: [128]f32 = undefined;

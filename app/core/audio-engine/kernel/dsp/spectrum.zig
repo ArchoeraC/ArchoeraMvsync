@@ -752,7 +752,7 @@ fn bandCenter(cfg: EraSpectrumConfig, i: usize) f64 {
     return eraBandCenter(cfg.min_hz, cfg.max_hz, cfg.bins, i);
 }
 
-test "era_spectrum: VQT 正弦峰值落在期望对数带 ±2" {
+test "era_spectrum: the VQT sine peak lands in the expected log band +-2" {
     const a = testing.allocator;
     const cfg = precisionConfig();
     const sp = try era_spectrum_create(a, cfg);
@@ -780,7 +780,7 @@ test "era_spectrum: VQT 正弦峰值落在期望对数带 ±2" {
     }
 }
 
-test "era_spectrum: 静音全 0；白噪声有限且非负" {
+test "era_spectrum: silence is all 0; white noise is finite and non-negative" {
     const a = testing.allocator;
     const cfg = precisionConfig();
     const sp = try era_spectrum_create(a, cfg);
@@ -819,7 +819,7 @@ test "era_spectrum: 静音全 0；白噪声有限且非负" {
     }
 }
 
-test "era_spectrum: 左右分离（仅 L 有信号 → R 全 0）" {
+test "era_spectrum: left/right separation (signal only in L -> R stays 0)" {
     const a = testing.allocator;
     const cfg = precisionConfig();
     const sp = try era_spectrum_create(a, cfg);
@@ -843,7 +843,7 @@ test "era_spectrum: 左右分离（仅 L 有信号 → R 全 0）" {
     try testing.expect(out_l[peakBand(out_l)] > 0.5);
 }
 
-test "era_spectrum: 量程校准（0dBFS ≈ 0.82）" {
+test "era_spectrum: range calibration (0dBFS ~= 0.82)" {
     const a = testing.allocator;
     const cfg = precisionConfig();
     const sp = try era_spectrum_create(a, cfg);
@@ -879,7 +879,7 @@ test "era_spectrum: 量程校准（0dBFS ≈ 0.82）" {
     try testing.expect(out_l[idx] < 0.01);
 }
 
-test "era_spectrum: 40–16k 扫频峰值带连续" {
+test "era_spectrum: a 40-16k sweep keeps a continuous peak band" {
     const a = testing.allocator;
     const cfg = precisionConfig();
     const sp = try era_spectrum_create(a, cfg);
@@ -906,7 +906,7 @@ test "era_spectrum: 40–16k 扫频峰值带连续" {
     }
 }
 
-test "era_spectrum: 120BPM 点击触发、持续正弦基本不触发" {
+test "era_spectrum: 120BPM clicks trigger, a steady sine mostly does not" {
     const a = testing.allocator;
     const cfg = precisionConfig();
     const sp = try era_spectrum_create(a, cfg);
@@ -972,7 +972,7 @@ test "era_spectrum: 120BPM 点击触发、持续正弦基本不触发" {
     try testing.expect(sine_max < 0.1);
 }
 
-test "era_spectrum: 任意输入长度不崩溃/不越界" {
+test "era_spectrum: any input length neither crashes nor overruns" {
     const a = testing.allocator;
     const cfg = precisionConfig();
     const sp = try era_spectrum_create(a, cfg);
@@ -1003,7 +1003,7 @@ test "era_spectrum: 任意输入长度不崩溃/不越界" {
     }
 }
 
-test "era_spectrum: 居中窗口消除长窗群延迟" {
+test "era_spectrum: the centred window removes the group delay of long windows" {
     const a = testing.allocator;
     const cfg = precisionConfig();
     const sp = try era_spectrum_create(a, cfg);
@@ -1034,7 +1034,7 @@ test "era_spectrum: 居中窗口消除长窗群延迟" {
     try testing.expect(out_l[0] < 0.01);
 }
 
-test "era_spectrum: 短窗前端补零与长窗尾部截取等价" {
+test "era_spectrum: short-window zero padding equals long-window tail truncation" {
     const a = testing.allocator;
     const cfg = precisionConfig();
     const sp = try era_spectrum_create(a, cfg);
@@ -1080,7 +1080,7 @@ test "era_spectrum: 短窗前端补零与长窗尾部截取等价" {
     try testing.expectEqualSlices(f32, out_a, out_b);
 }
 
-test "era_spectrum: AGC / γ / 倾斜 / 峰值保持" {
+test "era_spectrum: AGC, gamma, tilt and peak hold" {
     const a = testing.allocator;
     const n: usize = 12288;
     const l = try a.alloc(f32, n);
@@ -1160,7 +1160,7 @@ test "era_spectrum: AGC / γ / 倾斜 / 峰值保持" {
     try testing.expect(out_l[idx] > first);
 }
 
-test "era_spectrum: 运行时开关 AGC / γ / 倾斜" {
+test "era_spectrum: runtime toggles for AGC, gamma and tilt" {
     const a = testing.allocator;
     const cfg = precisionConfig();
     const sp = try era_spectrum_create(a, cfg);
@@ -1191,7 +1191,7 @@ test "era_spectrum: 运行时开关 AGC / γ / 倾斜" {
     try testing.expectEqual(@as(f32, 1.0), sp.agc_gain);
 }
 
-test "era_spectrum: reset 清空峰值/AGC/节拍状态、参数 getter 正确" {
+test "era_spectrum: reset clears peak, AGC and beat state; parameter getters are correct" {
     const a = testing.allocator;
     const cfg = precisionConfig();
     var cfg2 = cfg;
@@ -1227,7 +1227,7 @@ test "era_spectrum: reset 清空峰值/AGC/节拍状态、参数 getter 正确" 
     try testing.expectEqual(@as(f32, 1.0), sp.agc_gain);
 }
 
-test "era_spectrum: 非法配置拒绝" {
+test "era_spectrum: invalid config rejected" {
     const a = testing.allocator;
     try testing.expectError(error.InvalidArgument, era_spectrum_create(a, .{ .sample_rate = 0 }));
     try testing.expectError(error.InvalidArgument, era_spectrum_create(a, .{ .bins = 0 }));
@@ -1242,7 +1242,7 @@ test "era_spectrum: 非法配置拒绝" {
 // ---------------------------------------------------------------------------
 
 // 交错缓冲（前两声道）与平面缓冲走同一核心，结果应逐带一致。
-test "era_spectrum: Stage 交错立体声与平面路径一致" {
+test "era_spectrum: stage interleaved stereo matches the planar path" {
     const a = testing.allocator;
     var cfg = precisionConfig();
     cfg.max_window = 4096;
@@ -1292,7 +1292,7 @@ test "era_spectrum: Stage 交错立体声与平面路径一致" {
 }
 
 // 单声道输入左右镜像；峰值保持线与主路径共用同一状态。
-test "era_spectrum: Stage 单声道左右镜像" {
+test "era_spectrum: stage mono mirrors to both sides" {
     const a = testing.allocator;
     var cfg = precisionConfig();
     cfg.max_window = 4096;
@@ -1330,7 +1330,7 @@ test "era_spectrum: Stage 单声道左右镜像" {
 }
 
 // 空帧为无操作（保留上一帧），reset 清空输出与节拍。
-test "era_spectrum: Stage 空帧与 reset" {
+test "era_spectrum: stage empty frame and reset" {
     const a = testing.allocator;
     var cfg = precisionConfig();
     cfg.max_window = 2048;

@@ -44,7 +44,7 @@ public sealed partial class ScannerEngine
         // 安全预检：跳过空文件 / 超大文件
         if (info.Length == 0 || info.Length > _maxFileSizeBytes)
         {
-            LogWarn($"跳过异常文件 {filePath}: size={info.Length}");
+            LogWarn($"skip abnormal file {filePath}: size={info.Length}");
             failReason = "bad_size";
             return null;
         }
@@ -81,7 +81,7 @@ public sealed partial class ScannerEngine
         // 防止伪造/空壳音频（如仅有容器头、无音频帧）污染曲库。
         if (track.Duration <= 0)
         {
-            LogWarn($"跳过无实际音频内容的文件（疑似伪造/空壳）: {filePath} " +
+            LogWarn($"skip file without actual audio content (likely fake/empty shell): {filePath} " +
                     $"(size={info.Length}, codec={track.Codec ?? "?"})");
             failReason = "empty_audio";
             return null;
@@ -116,7 +116,7 @@ public sealed partial class ScannerEngine
         }
         catch (Exception ex)
         {
-            LogWarn($"解析失败 {filePath}: {ex.Message}");
+            LogWarn($"parse failed {filePath}: {ex.Message}");
             failReason = "taglib_error";
             return null;
         }
@@ -270,7 +270,7 @@ public sealed partial class ScannerEngine
         }
         catch (Exception ex)
         {
-            LogWarn($"封面写入失败 {id}: {ex.Message}");
+            LogWarn($"write artwork failed {id}: {ex.Message}");
             return null;
         }
     }

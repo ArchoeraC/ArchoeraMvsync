@@ -109,8 +109,8 @@ void main() {
     qmResetPacing();
   });
 
-  group('qmZzcSign（独立实现向量对照）', () {
-    test('与 baka qq.js:315 算法逐位一致', () {
+  group('qmZzcSign (independent implementation checked against vectors)', () {
+    test('matches the algorithm in baka qq.js:315 bit for bit', () {
       expect(
         qmZzcSign('zzc-sign-test-vector'),
         'zzc6f13ac4f6yhijjglgit0iit3ntggcepr1sae4144e4',
@@ -126,8 +126,8 @@ void main() {
     });
   });
 
-  group('请求形状', () {
-    test('走 musics.fcg?sign + ct=19 + DoSearchForQQMusicDesktop', () async {
+  group('request shape', () {
+    test('uses musics.fcg?sign + ct=19 + DoSearchForQQMusicDesktop', () async {
       Map<String, dynamic>? sent;
       String? sentUrl;
       qmHttpTransport = (body, {extraHeaders, url}) async {
@@ -160,7 +160,7 @@ void main() {
       expect(param['searchid'], matches(RegExp(r'^[0-9A-F]{32}[0-9]{5}$')));
     });
 
-    test('四类 search_type 映射（0/1/2/3），num_per_page 收敛为 50', () async {
+    test('four search_type mappings (0/1/2/3), num_per_page converges to 50', () async {
       final types = <int>[];
       final nums = <int>[];
       qmHttpTransport = (body, {extraHeaders, url}) async {
@@ -185,8 +185,8 @@ void main() {
     });
   });
 
-  group('四类解析', () {
-    test('单曲 type0 → Track（含完整音质字段）', () async {
+  group('four parse branches', () {
+    test('single track type0 -> Track (with full quality fields)', () async {
       qmHttpTransport = (body, {extraHeaders, url}) async =>
           _nodeOk(_data('song', [_song()], sum: 999));
 
@@ -200,7 +200,7 @@ void main() {
       expect(r.hasMore, isTrue);
     });
 
-    test('模块输出携带 sizeHiRes / hires_*', () async {
+    test('module output carries sizeHiRes / hires_*', () async {
       qmHttpTransport = (body, {extraHeaders, url}) async =>
           _nodeOk(_data('song', [_song()]));
 
@@ -217,7 +217,7 @@ void main() {
       expect(s['sizeFlac'], 55397039);
     });
 
-    test('歌手 type1 → CoverItem（去除 <em> 高亮）', () async {
+    test('artist type1 -> CoverItem (the em highlight is removed)', () async {
       qmHttpTransport = (body, {extraHeaders, url}) async =>
           _nodeOk(_data('singer', [_artist()], sum: 1));
 
@@ -229,7 +229,7 @@ void main() {
       expect(r.items.first.source, 'qqmusic');
     });
 
-    test('专辑 type2 → CoverItem', () async {
+    test('album type2 -> CoverItem', () async {
       qmHttpTransport = (body, {extraHeaders, url}) async =>
           _nodeOk(_data('album', [_album()], sum: 820));
 
@@ -242,7 +242,7 @@ void main() {
       expect(r.total, 820);
     });
 
-    test('歌单 type3 → CoverItem（creator / 曲目数）', () async {
+    test('playlist type3 -> CoverItem (creator / track count)', () async {
       qmHttpTransport = (body, {extraHeaders, url}) async =>
           _nodeOk(_data('songlist', [_playlist()], sum: 300));
 
@@ -256,8 +256,8 @@ void main() {
     });
   });
 
-  group('错误归一', () {
-    test('node.code=2001 → risk（不自动重试，只发一次）', () async {
+  group('error normalization', () {
+    test('node.code=2001 -> risk (no automatic retry, single request)', () async {
       var calls = 0;
       qmHttpTransport = (body, {extraHeaders, url}) async {
         calls++;
@@ -281,10 +281,10 @@ void main() {
               .having((e) => e.innerCode, 'innerCode', 2001),
         ),
       );
-      expect(calls, 1, reason: '风控错误不应重试（防刷高风控）');
+      expect(calls, 1, reason: 'risk-control errors are not retried (avoids inflating the risk count)');
     });
 
-    test('code0 但 meta.is_filter<0（额外验证过滤为空）→ risk', () async {
+    test('code0 but meta.is_filter<0 (filter also verified empty) -> risk', () async {
       var calls = 0;
       qmHttpTransport = (body, {extraHeaders, url}) async {
         calls++;
@@ -311,7 +311,7 @@ void main() {
       expect(calls, 1);
     });
 
-    test('普通非零业务码（node.code=700）→ code 错误', () async {
+    test('a normal non-zero business code (node.code=700) -> code error', () async {
       qmHttpTransport = (body, {extraHeaders, url}) async => {
         'code': 0,
         'music.search.SearchCgiService': {
@@ -333,7 +333,7 @@ void main() {
       );
     });
 
-    test('传输级错误 → transient，退避重试 1 次（旧实现 3 次，易触发风控）', () async {
+    test('transport errors -> transient, one backoff retry (the old 3 retries triggered risk control)', () async {
       var calls = 0;
       qmHttpTransport = (body, {extraHeaders, url}) async {
         calls++;
@@ -350,10 +350,10 @@ void main() {
           ),
         ),
       );
-      expect(calls, 2, reason: '初次 + 1 次退避重试');
+      expect(calls, 2, reason: 'first attempt + one backoff retry');
     });
 
-    test('空关键词 → 空结果且不发起请求', () async {
+    test('empty keyword -> empty result with no request', () async {
       var calls = 0;
       qmHttpTransport = (body, {extraHeaders, url}) async {
         calls++;
@@ -367,7 +367,7 @@ void main() {
     });
   });
 
-  group('评论', () {
+  group('comments', () {
     Map<String, dynamic> resp({int total = 2, bool hasMore = false}) => {
       'code': 0,
       'request': {
@@ -400,7 +400,7 @@ void main() {
       },
     };
 
-    test('songComments(hot) → 归一评论 + 方法/参数', () async {
+    test('songComments(hot) -> normalized comments + method/params', () async {
       Map<String, dynamic>? sent;
       qmHttpTransport = (body, {extraHeaders, url}) async {
         sent = body;
@@ -447,7 +447,7 @@ void main() {
       expect(req['method'], 'GetNewCommentList');
     });
 
-    test('空 mid → 空页且不发起请求', () async {
+    test('empty mid -> empty page with no request', () async {
       var calls = 0;
       qmHttpTransport = (body, {extraHeaders, url}) async {
         calls++;

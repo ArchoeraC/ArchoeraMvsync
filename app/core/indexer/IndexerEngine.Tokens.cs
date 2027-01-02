@@ -94,9 +94,9 @@ public sealed partial class IndexerEngine
         {
             if (!result.Truncated) return;
             truncatedLayers++;
-            if (truncatedDetail.Length > 0) truncatedDetail += "；";
+            if (truncatedDetail.Length > 0) truncatedDetail += "; ";
             truncatedDetail += layer + "("
-                + (result.TruncatedByLines ? $"{result.UniqueLines}行>{LyricsPreprocess.MaxUniqueLines}" : "")
+                + (result.TruncatedByLines ? $"{result.UniqueLines} lines > {LyricsPreprocess.MaxUniqueLines}" : "")
                 + (result.TruncatedByLines && result.TruncatedByBytes ? ", " : "")
                 + (result.TruncatedByBytes ? $"{result.DedupedBytes}B>{LyricsPreprocess.MaxUtf8Bytes}" : "")
                 + ")";
@@ -107,7 +107,7 @@ public sealed partial class IndexerEngine
         if (truncatedLayers > 0)
         {
             Log.LogWarn("indexer",
-                $"歌词层截断（V6 护栏，仅索引词元受影响）: track={track.Id} {truncatedDetail}");
+                $"lyrics layer truncated (V6 guardrail, only indexed tokens affected): track={track.Id} {truncatedDetail}");
         }
 
         // T4.2：层置信度（每层 2 bit，DocStore v4 的 layer_conf）与来源位（flags bit3–7）。

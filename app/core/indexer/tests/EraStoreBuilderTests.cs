@@ -46,8 +46,8 @@ internal static class EraStoreBuilderTests
             };
 
             var result = IndexBuilder.Build(path, docs, Options());
-            Program.Check("构建: SegmentCount=1", result.SegmentCount == 1, result.SegmentCount.ToString());
-            Program.Check("构建: FileBytes 与实际文件长度一致",
+            Program.Check("build: SegmentCount=1", result.SegmentCount == 1, result.SegmentCount.ToString());
+            Program.Check("build: FileBytes matches the real file length",
                 result.Manifest.FileBytes == new FileInfo(path).Length,
                 $"{result.Manifest.FileBytes}/{new FileInfo(path).Length}");
 
@@ -55,26 +55,26 @@ internal static class EraStoreBuilderTests
             Manifest manifest;
             using (var file = IndexFile.Open(path))
             {
-                Program.Check("构建: 已提交且 gen=1", file.HasCommit && file.Gen == 1,
+                Program.Check("build: committed with gen=1", file.HasCommit && file.Gen == 1,
                     file.Gen.ToString());
                 manifest = file.Current!;
             }
-            Program.Check("构建: DocCount=3", manifest.DocCount == 3, manifest.DocCount.ToString());
-            Program.Check("构建: CURRENT 指向新文件",
+            Program.Check("build: DocCount=3", manifest.DocCount == 3, manifest.DocCount.ToString());
+            Program.Check("build: CURRENT points at the new file",
                 CurrentPointer.Read(dir) == "search-1.eraindex", CurrentPointer.Read(dir) ?? "null");
 
             var sections = manifest.Sections;
             var docStore = new DocStoreReader(SectionBody(raw, Section(sections, SectionKind.DocStore, 0)));
-            Program.Check("DocStore: 段内 3 条", docStore.Count == 3, docStore.Count.ToString());
-            Program.Check("DocStore: track 与输入一致",
+            Program.Check("DocStore: 3 entries in the segment", docStore.Count == 3, docStore.Count.ToString());
+            Program.Check("DocStore: tracks match the input",
                 docStore.Track(0).SequenceEqual(docs[0].Track)
                 && docStore.Track(1).SequenceEqual(docs[1].Track)
                 && docStore.Track(2).SequenceEqual(docs[2].Track));
-            Program.Check("DocStore: title / artist 原文",
+            Program.Check("DocStore: title and artist keep the raw text",
                 docStore.Title(0) == "晴天 娃娃" && docStore.Title(1) == "晴天"
                 && docStore.Title(2) == "雨天"
                 && docStore.Artist(0) == "周杰伦" && docStore.Artist(2) == "孙燕姿");
-            Program.Check("DocStore: doc_len = 非空 token 数",
+            Program.Check("DocStore: doc_len equals the non-empty token count",
                 docStore.DocLen(0, FieldId.Title) == 2 && docStore.DocLen(0, FieldId.Artist) == 1
                 && docStore.DocLen(2, FieldId.Title) == 1,
                 $"{docStore.DocLen(0, FieldId.Title)}/{docStore.DocLen(0, FieldId.Artist)}");
@@ -86,24 +86,24 @@ internal static class EraStoreBuilderTests
 
             var found = dict.TryFind(FieldId.Title, "晴天", out var qing);
             var qingPostings = found ? postings.DecodeAll(qing.PostOffset, qing.Df) : new List<PostingEntry>();
-            Program.Check("词典: 晴天 df=2 且带位置",
+            Program.Check("dictionary: 晴天 df=2 with positions",
                 found && qing.Df == 2 && qing.Flags == 1, found ? $"df={qing.Df}" : "miss");
-            Program.Check("倒排: 晴天 命中 doc 0/1",
+            Program.Check("postings: 晴天 hits doc 0 and doc 1",
                 qingPostings.Count == 2 && qingPostings[0].Doc == 0 && qingPostings[1].Doc == 1,
                 string.Join(',', qingPostings.Select(x => x.Doc)));
-            Program.Check("倒排: 晴天 位置 [0]",
+            Program.Check("postings: 晴天 positions [0]",
                 qingPostings.Count == 2 && qingPostings[0].Positions is [0]
                 && qingPostings[1].Positions is [0]);
 
             var foundWawa = dict.TryFind(FieldId.Title, "娃娃", out var wawa);
             var wawaPostings = foundWawa ? postings.DecodeAll(wawa.PostOffset, wawa.Df) : new List<PostingEntry>();
-            Program.Check("倒排: 娃娃 位置 [1]",
+            Program.Check("postings: 娃娃 positions [1]",
                 foundWawa && wawaPostings.Count == 1 && wawaPostings[0].Positions is [1]);
 
             var foundZhou = dict.TryFind(FieldId.Artist, "周杰伦", out var zhou);
             var zhouPostings = foundZhou ? postings.DecodeAll(zhou.PostOffset, zhou.Df) : new List<PostingEntry>();
-            Program.Check("词典: artist 周杰伦 df=2", foundZhou && zhou.Df == 2, "miss");
-            Program.Check("倒排: 周杰伦 第二 doc 位置 [0]",
+            Program.Check("dictionary: artist 周杰伦 df=2", foundZhou && zhou.Df == 2, "miss");
+            Program.Check("postings: the second doc of 周杰伦 has positions [0]",
                 zhouPostings.Count == 2 && zhouPostings[1].Positions is [0]);
         }
         finally
@@ -129,8 +129,8 @@ internal static class EraStoreBuilderTests
             };
 
             var result = IndexBuilder.Build(path, docs, Options(docsPerSegment: 2));
-            Program.Check("多段: SegmentCount=3", result.SegmentCount == 3, result.SegmentCount.ToString());
-            Program.Check("多段: DocCount=5", result.Manifest.DocCount == 5, result.Manifest.DocCount.ToString());
+            Program.Check("multi segment: SegmentCount=3", result.SegmentCount == 3, result.SegmentCount.ToString());
+            Program.Check("multi segment: DocCount=5", result.Manifest.DocCount == 5, result.Manifest.DocCount.ToString());
 
             var raw = File.ReadAllBytes(path);
             Manifest manifest;
@@ -139,19 +139,19 @@ internal static class EraStoreBuilderTests
             var sections = manifest.Sections;
 
             var ids = sections.Select(x => x.SegmentId).Distinct().OrderBy(x => x).ToArray();
-            Program.Check("多段: SegmentId 依次 0/1/2",
+            Program.Check("multi segment: SegmentId runs 0/1/2",
                 ids.SequenceEqual(new ushort[] { 0, 1, 2 }), string.Join(',', ids));
 
             int Count(ushort seg) =>
                 new DocStoreReader(SectionBody(raw, Section(sections, SectionKind.DocStore, seg))).Count;
-            Program.Check("多段: DocStore 计数 2/2/1",
+            Program.Check("multi segment: the DocStore counts are 2/2/1",
                 Count(0) == 2 && Count(1) == 2 && Count(2) == 1,
                 $"{Count(0)}/{Count(1)}/{Count(2)}");
 
             var dict0 = DictReader(raw, sections, 0);
             var dict1 = DictReader(raw, sections, 1);
             var dict2 = DictReader(raw, sections, 2);
-            Program.Check("多段: zeta 只出现在第 3 段",
+            Program.Check("multi segment: zeta only appears in the third segment",
                 !dict0.TryFind(FieldId.Title, "zeta", out _)
                 && !dict1.TryFind(FieldId.Title, "zeta", out _)
                 && dict2.TryFind(FieldId.Title, "zeta", out var zeta) && zeta.Df == 1);
@@ -159,7 +159,7 @@ internal static class EraStoreBuilderTests
             var d0w2 = dict0.TryFind(FieldId.Title, "w2", out _);
             var d1w2 = dict1.TryFind(FieldId.Title, "w2", out _);
             var d1w4 = dict1.TryFind(FieldId.Title, "w4", out _);
-            Program.Check("多段: 段内词典不串段",
+            Program.Check("multi segment: per-segment dictionaries never leak",
                 d0w0 && !d0w2 && d1w2 && !d1w4, $"{d0w0}/{d0w2}/{d1w2}/{d1w4}");
         }
         finally
@@ -191,7 +191,7 @@ internal static class EraStoreBuilderTests
 
             var bytesA = File.ReadAllBytes(pathA);
             var bytesB = File.ReadAllBytes(pathB);
-            Program.Check("确定性: 两次构建逐字节一致",
+            Program.Check("determinism: two builds are byte identical",
                 bytesA.AsSpan().SequenceEqual(bytesB), $"{bytesA.Length}/{bytesB.Length}");
         }
         finally
@@ -218,13 +218,13 @@ internal static class EraStoreBuilderTests
             IndexBuilder.Build(path, docs, options);
 
             var analyze = events.Where(e => e.Phase == "analyze").Select(e => e.DocsDone).ToArray();
-            Program.Check("进度: 出现 analyze 阶段", analyze.Length > 0);
-            Program.Check("进度: 出现 write 阶段",
+            Program.Check("progress: the analyze phase appears", analyze.Length > 0);
+            Program.Check("progress: the write phase appears",
                 events.Any(e => e.Phase == "write" && e.SegmentId == 0));
-            Program.Check("进度: analyze 每 50 曲",
+            Program.Check("progress: analyze runs every 50 tracks",
                 analyze.SequenceEqual(new[] { 50, 100 }), string.Join(',', analyze));
             var last = events[^1];
-            Program.Check("进度: 结束 write DocsDone=120",
+            Program.Check("progress: write ends with DocsDone=120",
                 last.Phase == "write" && last.DocsDone == 120 && last.SegmentId == 0,
                 $"{last.Phase}/{last.DocsDone}/{last.SegmentId}");
         }
@@ -248,10 +248,10 @@ internal static class EraStoreBuilderTests
             Program.Check("50k: SegmentCount=4", result.SegmentCount == 4, result.SegmentCount.ToString());
 
             using (var file = IndexFile.Open(path))
-                Program.Check("50k: 回读 gen / doc 数",
+                Program.Check("50k: read back the gen and doc count",
                     file.Gen == 1 && file.Current is not null && file.Current.DocCount == 50_000,
                     file.Gen.ToString());
-            Program.Check("50k: FileBytes 与实际文件长度一致",
+            Program.Check("50k: FileBytes matches the real file length",
                 result.Manifest.FileBytes == new FileInfo(path).Length,
                 $"{result.Manifest.FileBytes}/{new FileInfo(path).Length}");
         }
@@ -270,7 +270,7 @@ internal static class EraStoreBuilderTests
             + "\"sections\":[{\"kind\":1,\"off\":128,\"len\":10,\"crc\":0,\"docs\":1}],"
             + "\"stats\":{\"docs\":1,\"liveBytes\":10,\"fileBytes\":210}}";
         var legacy = Manifest.Parse(Encoding.UTF8.GetBytes(legacyJson));
-        Program.Check("Manifest 兼容: 缺 seg 按 0",
+        Program.Check("manifest compatibility: a missing seg counts as 0",
             legacy.Sections.Count == 1 && legacy.Sections[0].SegmentId == 0);
 
         var withSeg = new Manifest { Gen = 1 };
@@ -284,9 +284,9 @@ internal static class EraStoreBuilderTests
             SegmentId = 7,
         });
         var json = withSeg.ToJsonBytes();
-        Program.Check("Manifest: seg 键写入", Encoding.UTF8.GetString(json).Contains("\"seg\":7"));
+        Program.Check("manifest: the seg key is written", Encoding.UTF8.GetString(json).Contains("\"seg\":7"));
         var parsed = Manifest.Parse(json);
-        Program.Check("Manifest: seg 往返",
+        Program.Check("manifest: the seg key round trips",
             parsed.Sections.Count == 1 && parsed.Sections[0].SegmentId == 7,
             parsed.Sections.Count == 1 ? parsed.Sections[0].SegmentId.ToString() : "miss");
 
@@ -295,7 +295,7 @@ internal static class EraStoreBuilderTests
             + "\"anchors\":{\"indexFormat\":2,\"normalizer\":1,\"tokenizer\":2,\"scheme\":1,\"dataPackId\":\"\"},"
             + "\"sections\":[{\"kind\":1,\"seg\":70000,\"off\":128,\"len\":1,\"crc\":0,\"docs\":1}],"
             + "\"stats\":{\"docs\":1,\"liveBytes\":1,\"fileBytes\":1}}";
-        Program.Check("Manifest: seg 超过 ushort 抛异常",
+        Program.Check("manifest: a seg beyond ushort throws",
             ThrowsInvalidData(() => Manifest.Parse(Encoding.UTF8.GetBytes(badSeg))));
     }
 
@@ -319,13 +319,13 @@ internal static class EraStoreBuilderTests
                 SectionBody(raw, Section(sections, SectionKind.Positions, 0)));
             var found = dict.TryFind(FieldId.Title, "a", out var a);
             var list = found ? postings.DecodeAll(a.PostOffset, a.Df) : new List<PostingEntry>();
-            Program.Check("token: 空串跳过且仍占位置",
+            Program.Check("token: an empty string is skipped but still takes a slot",
                 found && a.Df == 1 && list.Count == 1 && list[0].Tf == 2
                 && list[0].Positions is [0, 2],
                 found ? $"df={a.Df}" : "miss");
 
             var bad = MakeDoc(2, "b", "x", (FieldId.Title, new[] { "b", null! }));
-            Program.Check("token: null 抛 ArgumentException",
+            Program.Check("token: null throws ArgumentException",
                 ThrowsArgument(() => IndexBuilder.Build(
                     Path.Combine(dir, "search-2.eraindex"), new[] { bad }, Options())));
         }
@@ -343,14 +343,14 @@ internal static class EraStoreBuilderTests
         {
             var path = Path.Combine(dir, "search-1.eraindex");
             var result = IndexBuilder.Build(path, Array.Empty<AnalyzedDoc>(), Options());
-            Program.Check("空输入: SegmentCount=0", result.SegmentCount == 0,
+            Program.Check("empty input: SegmentCount=0", result.SegmentCount == 0,
                 result.SegmentCount.ToString());
-            Program.Check("空输入: DocCount=0 且无段",
+            Program.Check("empty input: DocCount=0 with no segments",
                 result.Manifest.DocCount == 0 && result.Manifest.Sections.Count == 0,
                 result.Manifest.Sections.Count.ToString());
 
             using (var file = IndexFile.Open(path))
-                Program.Check("空输入: 已提交且 FileBytes 准确",
+                Program.Check("empty input: committed with accurate FileBytes",
                     file.HasCommit && file.Gen == 1
                     && result.Manifest.FileBytes == new FileInfo(path).Length,
                     file.Gen.ToString());

@@ -30,11 +30,11 @@ internal static class QuerySemanticsTests
             ShortPinyinPrefix(index);
             ShortCircuitRequiresStrongKind(index);
             DfBudget(index);
-            Program.Check("query semantics: 夹具索引曲目数", indexed == 16, indexed.ToString());
+            Program.Check("query semantics: the fixture index track count", indexed == 16, indexed.ToString());
         }
         finally
         {
-            Program.Check("query semantics: 临时目录清理", TryDelete(root), root);
+            Program.Check("query semantics: temp directory cleanup", TryDelete(root), root);
         }
     }
 
@@ -78,11 +78,11 @@ internal static class QuerySemanticsTests
         var tokens = Analyzer.AnalyzeQuery("wan");
         var at3 = SearchQuery.PinyinBranch(tokens, includePrefix: true, minPinyinPrefixLength: 3) ?? "";
         var at4 = SearchQuery.PinyinBranch(tokens, includePrefix: true, minPinyinPrefixLength: 4) ?? "";
-        Program.Check("Q3: 门槛 3 的拼音支带前缀",
+        Program.Check("Q3: the pinyin branch uses a prefix at threshold 3",
             at3.Contains("\"wan\"*", StringComparison.Ordinal), at3);
-        Program.Check("Q3: 门槛 4 的拼音支不带前缀",
+        Program.Check("Q3: the pinyin branch drops the prefix at threshold 4",
             !at4.Contains('*') && at4.Contains("\"wan\"", StringComparison.Ordinal), at4);
-        Program.Check("Q3: 门槛只影响拼音支，字面支仍为前缀",
+        Program.Check("Q3: the threshold only affects the pinyin branch, the literal branch keeps the prefix",
             (SearchQuery.CompileLexical(tokens) ?? "").Contains('*'),
             SearchQuery.CompileLexical(tokens) ?? "<null>");
 
@@ -91,23 +91,23 @@ internal static class QuerySemanticsTests
             Analyzer.AnalyzeQuery("woaini"), includePrefix: true, minPinyinPrefixLength: 4) ?? "";
         var wordPrefix = SearchQuery.PinyinBranch(
             Analyzer.AnalyzeQuery("woai"), includePrefix: true, minPinyinPrefixLength: 4) ?? "";
-        Program.Check("Q3: woaini 在门槛 4 下仍是相邻短语",
+        Program.Check("Q3: woaini is still an adjacency phrase at threshold 4",
             joined == "{pinyin_meta_tok pinyin_lyrics_tok} : \"wo ai ni\"" && !joined.Contains('*'),
             joined);
-        Program.Check("Q3: woai 在门槛 4 下仍是相邻短语",
+        Program.Check("Q3: woai is still an adjacency phrase at threshold 4",
             wordPrefix == "{pinyin_meta_tok pinyin_lyrics_tok} : \"wo ai\"" && !wordPrefix.Contains('*'),
             wordPrefix);
 
         // 端到端：默认方案（字面 + 拼音前缀）里 `wan` 同时命中 晚 与 王（wang）；
         // exact-only 方案（minimal@1，Q5）没有任何 `*`，只命中 晚（wan）。
         var defaults = Query(index, "wan");
-        Program.Check("Q3: 默认方案 wan 命中 晚",
+        Program.Check("Q3: the default plan matches 晚 for wan",
             defaults.Items.Any(hit => hit.TrackId == "w1"), Ids(defaults));
-        Program.Check("Q3: 默认方案 wan 经字面前缀命中 王（wang）",
+        Program.Check("Q3: the default plan matches 王 (wang) through a literal prefix",
             defaults.Items.Any(hit => hit.TrackId == "w2"), Ids(defaults));
 
         var minimal = Query(index, "wan", scheme: SchemeIds.Minimal);
-        Program.Check("Q5/Q3: minimal@1 的 wan 只精确命中 晚",
+        Program.Check("Q5/Q3: minimal@1 matches 晚 exactly for wan and nothing else",
             minimal.Items.Any(hit => hit.TrackId == "w1")
             && !minimal.Items.Any(hit => hit.TrackId == "w2"), Ids(minimal));
     }
@@ -119,39 +119,39 @@ internal static class QuerySemanticsTests
     private static void ShortCircuitRequiresStrongKind(string index)
     {
         var weakOff = Query(index, "hello world", SearchPolicy.Default, explain: true);
-        Program.Check("Q4: 关闭时弱证据主趟直接短路",
+        Program.Check("Q4: with the option off the weak-evidence main pass short-circuits",
             weakOff.Passes.PinyinLoose == 0, Passes(weakOff));
-        Program.Check("Q4: 关闭时跳过原因仍是 min_exact",
+        Program.Check("Q4: with the option off the skip reason stays min_exact",
             weakOff.Trace?.Skipped.Any(skip => skip.Reason == "min_exact") == true,
             SkipReasons(weakOff));
 
-        Program.Check("Q4: 关闭时弱证据主趟也不跑丢词趟",
+        Program.Check("Q4: with the option off the weak-evidence main pass also skips the dropped-term pass",
             weakOff.Passes.DropTokens == 0, Passes(weakOff));
 
         var weakOn = Query(index, "hello world",
             SearchPolicy.Default with { RequireStrongKindForShortCircuit = true }, explain: true);
-        Program.Check("Q4: 开启时弱证据（Partial）继续跑拼音宽松趟",
+        Program.Check("Q4: with the option on weak evidence (Partial) still runs the relaxed pinyin pass",
             weakOn.Passes.PinyinLoose == 1, Passes(weakOn));
-        Program.Check("Q4: 开启时拼音宽松步记 ran",
+        Program.Check("Q4: with the option on the relaxed pinyin step records ran",
             weakOn.Trace?.Steps.Any(step => step.Step == "pinyin-loose@1" && step.State == "ran")
                 == true,
             States(weakOn));
-        Program.Check("Q4: 开启时弱证据（Partial）继续跑丢词趟",
+        Program.Check("Q4: with the option on weak evidence (Partial) still runs the dropped-term pass",
             weakOn.Passes.DropTokens == 1, Passes(weakOn));
-        Program.Check("Q4: 开启后弱证据轨仍在结果里",
+        Program.Check("Q4: with the option on the weak-evidence track is still in the results",
             weakOn.Items.Any(hit => hit.TrackId == "h1"), Ids(weakOn));
 
         // 生产默认方案（default@1）已启用 Q4 策略 → 同样的弱证据查询会跑兜底趟。
         var production = Query(index, "hello world", explain: true);
-        Program.Check("Q4: default@1 默认启用强证据短路策略",
+        Program.Check("Q4: default@1 enables the strong-evidence short-circuit policy",
             production.Passes.PinyinLoose == 1, Passes(production));
 
         // 强证据（晴天 = 单个 bigram 精确词元，Exact）仍然短路。
         var strong = Query(index, "晴天",
             SearchPolicy.Default with { RequireStrongKindForShortCircuit = true }, explain: true);
-        Program.Check("Q4: 开启时强证据仍短路",
+        Program.Check("Q4: with the option on strong evidence still short-circuits",
             strong.Passes.PinyinLoose == 0, Passes(strong));
-        Program.Check("Q4: 强证据短路原因保持 min_exact",
+        Program.Check("Q4: the strong-evidence short-circuit reason stays min_exact",
             strong.Trace?.Skipped.Any(skip =>
                 skip.Reason == "min_exact"
                 && strong.Trace.Steps[skip.I].Step == "pinyin-loose@1") == true,
@@ -173,10 +173,10 @@ internal static class QuerySemanticsTests
         };
 
         var broad = Query(index, "爱", budget, explain: true);
-        Program.Check("Q8: 宽查询主趟被 df_budget 跳过",
+        Program.Check("Q8: a broad query's main pass is skipped by df_budget",
             broad.Trace?.Skipped.Any(skip => skip.Reason == "df_budget") == true,
             SkipReasons(broad));
-        Program.Check("Q8: 宽查询不返回结果", broad.Items.Count == 0, Ids(broad));
+        Program.Check("Q8: a broad query returns nothing", broad.Items.Count == 0, Ids(broad));
 
         // 窄查询（晴天 估算约 3 ≤ 阈值 8）照常执行，top-1 与未开预算时一致。
         var narrow = SearchPolicy.Default with
@@ -186,15 +186,15 @@ internal static class QuerySemanticsTests
             DfBudgetCapMultiplier = 4,
         };
         var narrowBudget = Query(index, "晴天", narrow, explain: true);
-        Program.Check("Q8: 窄查询不触发 df_budget",
+        Program.Check("Q8: a narrow query does not trip df_budget",
             narrowBudget.Trace?.Skipped.All(skip => skip.Reason != "df_budget") == true,
             SkipReasons(narrowBudget));
-        Program.Check("Q8: 窄查询 top-1 命中 晴天",
+        Program.Check("Q8: a narrow query's top-1 is 晴天",
             narrowBudget.Items.Count > 0 && narrowBudget.Items[0].TrackId == "q1",
             Ids(narrowBudget));
 
         var plain = Query(index, "晴天");
-        Program.Check("Q8: 开 / 关预算的窄查询 top-1 一致",
+        Program.Check("Q8: narrow queries give the same top-1 with the budget on or off",
             plain.Items.Count > 0 && narrowBudget.Items[0].TrackId == plain.Items[0].TrackId,
             $"{Ids(plain)} / {Ids(narrowBudget)}");
     }

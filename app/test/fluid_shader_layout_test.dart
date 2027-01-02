@@ -25,7 +25,7 @@ const Map<String, int> _typeFloats = {
 };
 
 void main() {
-  test('fluid.frag 的浮点 uniform 偏移与 FluidUniforms 一致', () {
+  test('fluid.frag float uniform offsets match FluidUniforms', () {
     final src = File('shaders/fluid.frag').readAsStringSync();
     final re = RegExp(r'uniform\s+(\w+)\s+(\w+)\s*(?:\[(\d+)\])?\s*;');
 

@@ -162,7 +162,7 @@ extension _SecuritySectionVaultSwitchActions on _SecuritySectionState {
       );
     } catch (e) {
       snapshot?.restore();
-      Log.w('vault', '切换加密方案失败：$e');
+      Log.w('vault', 'switch credential scheme failed: $e');
       toast(
         '${l10n.vaultErrGeneric}\n${l10n.toastSchemeSwitchFailedKept}',
         type: ToastType.error,
@@ -224,7 +224,7 @@ extension _SecuritySectionVaultSwitchActions on _SecuritySectionState {
         mode: ProcessStartMode.detached,
       );
     } catch (e) {
-      Log.e('vault', '重启应用失败（请手动重启）：$e');
+      Log.e('vault', 'restart app failed (please restart manually): $e');
     }
     await quitApplication(ref);
   }

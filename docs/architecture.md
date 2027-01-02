@@ -122,7 +122,7 @@ setSpeed / setPitch / setPitchSync       → 命令 FIFO set_tempo_*（重启生
 | `--tempo` / `--tempo-speed` / `--tempo-pitch` / `--tempo-pitch-sync` | [0.5-2.0] / [-12..12] | 变速变调 |
 | `--interactive` + `--control-fd 3` | 关 | 交互模式：fd3 写控制命令；控制事件经 `--control-uds`（或 fd3）输出 |
 | `--stream-uds` / `--pcm-uds` / `--control-uds <path>` | — | OGG/Opus 流（引擎等消费者连上 15s 后才转码）/ float PCM 块 `[pos_ms\|samples\|channels] + float`（小端，4096 samples/帧；v2 频谱不走该路径）/ 控制事件 JSON 行（`control_send_line()` 优先 UDS，否则 fd3） |
-| `--player-file <path>` | — | 播放模式：转码 PCM 落盘为 WAV 并由 miniaudio 自播（桌面 FFI 会话必用） |
+| `--player-file <path>` | — | 播放模式：转码 PCM 落盘为 WAV 并由 miniaudio 自播（桌面 FFI 会话必用）；CLI 且 stderr 为 TTY 时自动显示动态进度条（`ARCHOERA_CLI_PROGRESS=0` 关闭，重定向/管道静默） |
 | `--engine-mode <0\|1>` / stdout / stderr | 0 | 0=Stable（FFmpeg 默认）/ 1=EraAudio（自研内核优先，失败回退 FFmpeg）；无 UDS 时 OGG/Opus 走 stdout，stderr 日志 |
 
 **QualityLevel → bitrate**：`hi-res` 256 / `lossless` 192 / `hq` 128 / `sq` 96 / `lq` 64 kbps。
@@ -197,7 +197,7 @@ setSpeed / setPitch / setPitchSync       → 命令 FIFO set_tempo_*（重启生
 
 > **MCP 控制服务（2026-10-07，可选，本节的显式例外）**：设置 →「MCP 接入」可显式开启**默认仅绑定回环 `127.0.0.1`** 的本地控制服务（MCP / REST /
 > WebSocket，默认关闭、要求访问密钥；`dart:io` 事件循环驱动、无轮询），可手动开启「允许局域网访问」（绑 `0.0.0.0`，默认关、需确认且仍要密钥）。
-> 另内置 `archoera_mvsync archoerashell ...`（不启动 GUI，经 REST 与运行实例通信）。不参与播放链路；详见 [mcp.md](mcp.md)。
+> 不参与播放链路；详见 [mcp.md](mcp.md)。
 
 ## 10. Flutter 层设计
 - **窗口**：Phase 1 单主窗口；动态岛/任务栏歌词走系统能力（**桌面歌词独立置顶窗已放弃**，不做多窗口）。**状态管理**：Riverpod；**路由**：go_router
@@ -371,7 +371,7 @@ ArchoeraMvsync/
 17. **桌面端 FFI 直连引擎**：Dart 加载 `libarchoera_mediaengine`，库内线程全速完整转码 → miniaudio 自播（`skip_encoder=true`），seek 走 miniaudio 即时 seek；事件 FIFO 50ms 轮询（position 只留最新，`set_event_interval` 降频协商）；FFT 自 2026-11-04 v2 起改为引擎 50ms 事件推送。
 18. ~~sidecar 播放路径收窄~~（已随去侧车化整体废弃）。
 19. **内存播放（不落盘，2026-09-08；S1 引擎 / S2 Dart 已实现，S3 基准收尾待办）**：默认开启、独立开关，与 Stable/EraAudio、SongCache 独立；解码 PCM 驻留进程内「全量块列表」（与 `stream.pcm` 文件块同构，达 cap 才滚动淘汰），频谱由引擎线程直读并 50ms 事件推送（不再用 `pcm_window`），不写 `stream.wav/.pcm`；无设备 + 内存模式 → error（不文件回退）；`cap` = auto（按可用内存均衡，**32 MiB 硬上限**，查询故障回落、append 后记账强制淘汰；另配 8 MiB 块缓冲复用池，`destroy` 时 `malloc_trim`）/ 自定义 / 无上限（须显式警告）。文件模式（设置关 / `ARCHOERA_ENGINE_FILE_MODE=1`）保留字节级现状。规格：`docs/audio-memory-playback.md`。
-20. **MCP 控制服务（2026-10-07，可选）**：默认关闭；开启后默认仅绑定 `127.0.0.1`（非特权端口），可手动开「允许局域网访问」绑 `0.0.0.0`（默认关、需确认 + 仍要密钥）。以 MCP Streamable HTTP / REST / WebSocket（JSON-RPC 2.0 / HTTP+JSON）暴露播放/队列/搜索/曲库/偏好只读/外观/收藏/历史/歌词能力；默认要求访问密钥、能力组默认全关。纯 Dart（`dart:io`，无轮询），不参与播放链路，是「零 TCP 端口」的显式可选例外；另内置 `archoera_mvsync archoerashell ...`。详见 `docs/mcp.md`。
+20. **MCP 控制服务（2026-10-07，可选）**：默认关闭；开启后默认仅绑定 `127.0.0.1`（非特权端口），可手动开「允许局域网访问」绑 `0.0.0.0`（默认关、需确认 + 仍要密钥）。以 MCP Streamable HTTP / REST / WebSocket（JSON-RPC 2.0 / HTTP+JSON）暴露播放/队列/搜索/曲库/偏好只读/外观/收藏/历史/歌词能力；默认要求访问密钥、能力组默认全关。纯 Dart（`dart:io`，无轮询），不参与播放链路，是「零 TCP 端口」的显式可选例外。详见 `docs/mcp.md`。
 21. **图片背景可读性下限（2026-11-09）**：图片外观强制暗色主题后正文恒为 `#ECECEC`，用户遮罩（0.3~0.9）在亮图上仍可能不可读 → 选图/启动时把图片解码成 32×32、取不透明像素相对亮度的 **90 分位**，反解出让正文达 4.5:1 的最小黑色遮罩，作为滑块**下限**（封顶 0.75）；生效值 = max(用户值, 下限)，`appearance.backgroundDim` 仍存用户意图；下限缓存 `appearance.backgroundLuminance` 保证重启首帧正确并后台重采样；widget 测试环境跳过采样。
 22. **渲染帧数上限（2026-11-09）**：设置「性能 / 渲染」新增 30~165 FPS 全局上限（默认 60；>60 转黄、>100 转红），经 `PowerSavingFrameBinding.scheduleFrame` 合并帧请求实现（Flutter 无公开帧率 API）：目标帧率不低于显示器刷新率时不节流，否则按 `1/fps` 提前 4% 合并；与节能档位取更严格者（失焦/熄屏 1 FPS，最小化停帧）；它只是上限。
 23. **UI 设计基准单一来源（2026-11-21）**：唯一原型为 [`ArchoeraC/ArchoeraMusic-UI`](https://github.com/ArchoeraC/ArchoeraMusic-UI)（skill `archoera-music-ui`），**禁止**以本仓库应用代码 / 现有 UI 源码 / 截图或 §10.7 历史 Web/Vue 版本反推规格；落地用 Flutter 原生实现，复制 skill 文本/代码/资源按 MIT 保留声明。许可：skill 现行 MIT、早期 AGPL-3.0-or-later，可与本仓库 AGPL-3.0-or-later 自由组合；反向把本仓库 AGPL 源码放进 MIT 仓库不改变其许可。细则见 `docs/ui-design-baseline.md`。

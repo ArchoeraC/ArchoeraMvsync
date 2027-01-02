@@ -15,7 +15,7 @@ import 'package:archoera_mvsync/services/kugou/kugou_parse.dart'
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  test('歌单搜索结果优先 gid（global_collection_id）而非数字 specialid', () {
+  test('playlist search results prefer gid (global_collection_id) over the numeric specialid', () {
     final id = kgSearchItemId({
       'specialid': 6409645,
       'gid': 'collection_3_2132029040_287_0',
@@ -24,12 +24,12 @@ void main() {
     expect(id, 'collection_3_2132029040_287_0');
   });
 
-  test('无 gid 时退回数字 specialid（由请求层换 global_specialid）', () {
+  test('falls back to the numeric specialid without gid (the request layer swaps in global_specialid)', () {
     expect(kgSearchItemId({'specialid': 6409645}, type: 'special'), '6409645');
     expect(kgSearchItemId({'SpecialID': 4184876}, type: 'special'), '4184876');
   });
 
-  test('global_collection_id / global_specialid 字段别名可直接使用', () {
+  test('the field aliases global_collection_id / global_specialid work directly', () {
     expect(
       kgSearchItemId({
         'global_collection_id': 'collection_1_1_2_0',
@@ -44,7 +44,7 @@ void main() {
     );
   });
 
-  test('专辑 / 歌手按分类取字段，不被其它分类字段干扰', () {
+  test('album / artist take fields by category without cross-category interference', () {
     expect(
       kgSearchItemId({
         'albumid': 1234,
@@ -65,12 +65,12 @@ void main() {
     expect(kgSearchItemId({'authorid': 42}, type: 'author'), '42');
   });
 
-  test('未知分类回退到通用字段顺序', () {
+  test('unknown categories fall back to the generic field order', () {
     expect(kgSearchItemId({'albumid': 1234}), '1234');
     expect(kgSearchItemId({'AuthorId': 6539}), '6539');
   });
 
-  test('缺 id 字段或空串返回空串（调用方跳过该条目）', () {
+  test('a missing id field or an empty string yields an empty string (the caller skips the entry)', () {
     expect(kgSearchItemId({'specialname': '无 id'}, type: 'special'), '');
     expect(kgSearchItemId({'albumid': ''}, type: 'album'), '');
   });

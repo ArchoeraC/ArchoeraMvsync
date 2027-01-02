@@ -96,13 +96,13 @@ static int swr_init_real(Resampler *r)
     int ret = r->swr ? 0 : -1;
 #endif
     if (ret < 0 || !r->swr) {
-        ERA_LOGE(NULL, "%s swr_alloc_set_opts2 失败\n", LOG_TAG);
+        ERA_LOGE(NULL, "%s swr_alloc_set_opts2 failed\n", LOG_TAG);
         return -1;
     }
 
     ret = swr_init(r->swr);
     if (ret < 0) {
-        ERA_LOGE(NULL, "%s swr_init 失败: %s\n", LOG_TAG, av_err2str(ret));
+        ERA_LOGE(NULL, "%s swr_init failed: %s\n", LOG_TAG, av_err2str(ret));
         swr_free(&r->swr);
         return -1;
     }
@@ -164,7 +164,7 @@ int resampler_process(Resampler *r,
         (uint8_t **)&out_buf, max_out,
         in_data, in_samples);
     if (out_samples < 0) {
-        ERA_LOGE(NULL, "%s swr_convert 失败\n", LOG_TAG);
+        ERA_LOGE(NULL, "%s swr_convert failed\n", LOG_TAG);
         return -1;
     }
     r->output_sample_count += out_samples;

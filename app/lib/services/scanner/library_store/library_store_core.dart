@@ -30,7 +30,7 @@ mixin _LibraryStoreCore on Notifier<LibraryState> {
         dirs = const [];
       }
     } catch (e, st) {
-      Log.w('library', '读取扫描目录失败（按空目录处理）: $e\n$st');
+      Log.w('library', 'read scan dirs failed (treating as empty): $e\n$st');
       dirs = const [];
     }
     state = state.copyWith(initialized: true, scanDirs: dirs);

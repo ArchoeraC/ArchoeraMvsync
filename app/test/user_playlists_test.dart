@@ -68,7 +68,7 @@ class _FakeNeteaseAuth extends NeteaseAuthNotifier {
 }
 
 void main() {
-  test('NT：分档判定 + 能力位 + 写操作联动', () async {
+  test('NT: tier decision + capability bits + write-path coupling', () async {
     final api = _FakeNeteaseApi()
       ..playlists = const [
         PlaylistItem(id: 'liked', name: '我喜欢的音乐'),
@@ -102,7 +102,7 @@ void main() {
     expect(api.log.last, 'add:own1:a+b');
   });
 
-  test('不支持音源的适配器：能力位 false、数据为空', () async {
+  test('adapter for an unsupported source: capability bits false, empty data', () async {
     final container = ProviderContainer();
     addTearDown(container.dispose);
     final store = container.read(userPlaylistsProvider);

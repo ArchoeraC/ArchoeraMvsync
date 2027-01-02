@@ -17,7 +17,7 @@ extension _TrayIntegrationLogic on _TrayIntegrationState {
       await _initTray();
       _trayReady = true;
     } catch (e) {
-      Log.w('tray', '初始化失败，降级为正常关闭退出: $e');
+      Log.w('tray', 'init failed, degrading to normal close and exit: $e');
       _trayReady = false;
       _disposeTray();
       return;
@@ -29,13 +29,13 @@ extension _TrayIntegrationLogic on _TrayIntegrationState {
       final window = ref.read(platformCapabilitiesProvider).window;
       _window = window;
       if (!await window.setEvents(true)) {
-        Log.w('tray', '窗口状态订阅不可用（关闭请求将无法拦截）');
+        Log.w('tray', 'window state subscription unavailable (close requests cannot be intercepted)');
       }
       _closeSub = window.closeRequests.listen((request) {
         unawaited(_onCloseRequest(request));
       });
     } catch (e) {
-      Log.w('tray', '窗口关闭拦截不可用，关闭将直接退出: $e');
+      Log.w('tray', 'window close interception unavailable, close will exit directly: $e');
     }
   }
 
@@ -143,7 +143,7 @@ extension _TrayIntegrationLogic on _TrayIntegrationState {
     final window = _window;
     if (window == null) return;
     if (!window.setVisible(false)) {
-      Log.w('tray', '窗口隐藏失败（桥接无控制能力），保持窗口可见');
+      Log.w('tray', 'window hide failed (bridge has no control), keeping window visible');
       return;
     }
     // 隐藏到托盘后进程会长期常驻，可能被系统直接杀掉而走不到统一退出；

@@ -192,7 +192,7 @@ internal sealed class Manifest
     public static Manifest Parse(ReadOnlySpan<byte> json)
     {
         if (json.Length == 0 || json.Length > EraFormat.MaxManifestBytes)
-            throw new InvalidDataException("Manifest 长度超出 1..64KB");
+            throw new InvalidDataException("Manifest length out of range 1..64KB");
 
         JsonDocument document;
         try
@@ -201,21 +201,21 @@ internal sealed class Manifest
         }
         catch (JsonException e)
         {
-            throw new InvalidDataException("Manifest JSON 无法解析", e);
+            throw new InvalidDataException("Manifest JSON cannot be parsed", e);
         }
 
         using (document)
         {
             var root = document.RootElement;
             if (root.ValueKind != JsonValueKind.Object)
-                throw new InvalidDataException("Manifest 根不是对象");
+                throw new InvalidDataException("Manifest root is not an object");
 
             var m = new Manifest { Gen = RequireU64(root, "gen", min: 1) };
             // 标识仅用于展示与显式检查，不作为打开条件；缺失 / 非法值静默跳过。
             m.Origin = OptionalString(root, "origin", EraFormat.OriginMarker);
             m.License = OptionalString(root, "license", EraFormat.LicenseIdentifier);
             if (!Require(root, "format").TryGetInt32(out var format) || format != EraFormat.FormatVersion)
-                throw new InvalidDataException("Manifest format 不受支持");
+                throw new InvalidDataException("unsupported Manifest format");
             m.Format = (ushort)format;
             m.MetaVersion = OptionalInt(root, "metaVersion");
             m.OptionsBits = OptionalInt(root, "optionsBits");
@@ -235,16 +235,16 @@ internal sealed class Manifest
 
             var sections = Require(root, "sections");
             if (sections.ValueKind != JsonValueKind.Array)
-                throw new InvalidDataException("Manifest sections 不是数组");
+                throw new InvalidDataException("Manifest sections is not an array");
             if (sections.GetArrayLength() > MaxSections)
-                throw new InvalidDataException($"Manifest sections 超过 {MaxSections} 条");
+                throw new InvalidDataException($"Manifest sections exceeds {MaxSections} entries");
             foreach (var item in sections.EnumerateArray())
             {
                 if (item.ValueKind != JsonValueKind.Object)
-                    throw new InvalidDataException("Manifest section 不是对象");
+                    throw new InvalidDataException("Manifest section is not an object");
                 var kind = RequireInt(item, "kind");
                 if (kind < 0 || kind > byte.MaxValue)
-                    throw new InvalidDataException("Manifest section kind 越界");
+                    throw new InvalidDataException("Manifest section kind out of range");
                 // 未知段类型允许存在，旧读者按规则跳过。
                 if (!Enum.IsDefined((SectionKind)(byte)kind)) continue;
                 m.Sections.Add(new SectionRef
@@ -269,32 +269,32 @@ internal sealed class Manifest
     private static JsonElement Require(JsonElement parent, string name) =>
         parent.TryGetProperty(name, out var element)
             ? element
-            : throw new InvalidDataException($"Manifest 缺少字段 {name}");
+            : throw new InvalidDataException($"Manifest is missing field {name}");
 
     private static JsonElement RequireObject(JsonElement parent, string name) =>
         Require(parent, name) is { ValueKind: JsonValueKind.Object } element
             ? element
-            : throw new InvalidDataException($"Manifest 字段 {name} 不是对象");
+            : throw new InvalidDataException($"Manifest field {name} is not an object");
 
     private static ulong RequireU64(JsonElement parent, string name, ulong min = 0) =>
         Require(parent, name).TryGetUInt64(out var value) && value >= min
             ? value
-            : throw new InvalidDataException($"Manifest 字段 {name} 非法");
+            : throw new InvalidDataException($"invalid Manifest field {name}");
 
     private static uint RequireU32(JsonElement parent, string name) =>
         Require(parent, name).TryGetUInt32(out var value)
             ? value
-            : throw new InvalidDataException($"Manifest 字段 {name} 非法");
+            : throw new InvalidDataException($"invalid Manifest field {name}");
 
     private static long RequireI64(JsonElement parent, string name) =>
         Require(parent, name).TryGetInt64(out var value) && value >= 0
             ? value
-            : throw new InvalidDataException($"Manifest 字段 {name} 非法");
+            : throw new InvalidDataException($"invalid Manifest field {name}");
 
     private static int RequireInt(JsonElement parent, string name) =>
         Require(parent, name).TryGetInt32(out var value) && value >= 0
             ? value
-            : throw new InvalidDataException($"Manifest 字段 {name} 非法");
+            : throw new InvalidDataException($"invalid Manifest field {name}");
 
     /// <summary>可选非负 int：缺失按 0；存在但非法抛异常。</summary>
     private static int OptionalInt(JsonElement parent, string name)
@@ -302,7 +302,7 @@ internal sealed class Manifest
         if (!parent.TryGetProperty(name, out var element)) return 0;
         return element.TryGetInt32(out var value) && value >= 0
             ? value
-            : throw new InvalidDataException($"Manifest 字段 {name} 非法");
+            : throw new InvalidDataException($"invalid Manifest field {name}");
     }
 
     /// <summary>可选字符串数组：缺失按空；存在但非字符串 / 非数组抛异常。</summary>
@@ -311,11 +311,11 @@ internal sealed class Manifest
         var list = new List<string>();
         if (!parent.TryGetProperty(name, out var element)) return list;
         if (element.ValueKind != JsonValueKind.Array)
-            throw new InvalidDataException($"Manifest 字段 {name} 不是数组");
+            throw new InvalidDataException($"Manifest field {name} is not an array");
         foreach (var item in element.EnumerateArray())
         {
             if (item.ValueKind != JsonValueKind.String || item.GetString() is not { } value)
-                throw new InvalidDataException($"Manifest 字段 {name} 含非字符串项");
+                throw new InvalidDataException($"Manifest field {name} contains non-string items");
             list.Add(value);
         }
         return list;
@@ -327,14 +327,14 @@ internal sealed class Manifest
         if (!parent.TryGetProperty(name, out var element)) return 0;
         return element.TryGetUInt16(out var value)
             ? value
-            : throw new InvalidDataException($"Manifest 字段 {name} 非法");
+            : throw new InvalidDataException($"invalid Manifest field {name}");
     }
 
     private static string RequireString(JsonElement parent, string name) =>
         Require(parent, name) is { ValueKind: JsonValueKind.String } element
         && element.GetString() is { } value
             ? value
-            : throw new InvalidDataException($"Manifest 字段 {name} 非法");
+            : throw new InvalidDataException($"invalid Manifest field {name}");
 
     /// <summary>可选字符串：缺失或非字符串时静默返回默认值（标识字段不作为打开条件）。</summary>
     private static string OptionalString(JsonElement parent, string name, string fallback) =>

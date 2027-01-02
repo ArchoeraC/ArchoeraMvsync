@@ -43,7 +43,7 @@ Widget _list(
 );
 
 void main() {
-  testWidgets('单次滚轮：多帧渐进，最终精确到达目标', (tester) async {
+  testWidgets('one wheel notch: progresses over frames and lands exactly on the target', (tester) async {
     final ctrl = SmoothWheelScrollController();
     addTearDown(ctrl.dispose);
     await tester.pumpWidget(_list(ctrl));
@@ -61,12 +61,12 @@ void main() {
     final end = ctrl.position.pixels;
 
     expect(early, greaterThan(0));
-    expect(early, lessThan(300), reason: '首帧不应已经瞬移到目标');
-    expect(mid, greaterThan(early), reason: '弹簧应逐帧推进');
+    expect(early, lessThan(300), reason: 'the first frame must not already jump to the target');
+    expect(mid, greaterThan(early), reason: 'the spring advances frame by frame');
     expect(end, closeTo(300, 0.5));
   });
 
-  testWidgets('快速连滚：位移累加、速度连续，不掉队', (tester) async {
+  testWidgets('rapid repeated scrolling: offsets accumulate and velocity stays continuous without lag', (tester) async {
     final ctrl = SmoothWheelScrollController();
     addTearDown(ctrl.dispose);
     await tester.pumpWidget(_list(ctrl));
@@ -86,12 +86,12 @@ void main() {
     expect(
       duringBurst,
       greaterThan(200),
-      reason: '连滚期间应已走出大部分位移（animateTo 方案这里只是几十像素）',
+      reason: 'most of the offset is covered during repeated scrolling (animateTo only covers a few dozen pixels here)',
     );
-    expect(end, closeTo(600, 1), reason: '6 档 × 100px 应全部落地，不丢位移');
+    expect(end, closeTo(600, 1), reason: 'all 6 steps of 100 px land, no offsets lost');
   });
 
-  testWidgets('位置被依赖变化重建后，连滚目标不得归零（跳回顶部回归）', (tester) async {
+  testWidgets('the scroll target must not reset to zero after the position rebuilds on dependency change (jump-to-top regression)', (tester) async {
     final ctrl = SmoothWheelScrollController();
     addTearDown(ctrl.dispose);
     await tester.pumpWidget(_list(ctrl));
@@ -113,9 +113,9 @@ void main() {
     expect(
       ctrl.position,
       isNot(same(posBefore)),
-      reason: '依赖变化应重建 ScrollPosition（本用例的前提）',
+      reason: 'a dependency change rebuilds the ScrollPosition (precondition of this case)',
     );
-    expect(ctrl.position.pixels, greaterThan(0), reason: '重建后像素不应丢失');
+    expect(ctrl.position.pixels, greaterThan(0), reason: 'pixels are not lost after the rebuild');
 
     // 同一轮连滚里再滚一档：目标应从 300 累加到 400。
     // 旧实现把累加目标存在 ScrollPosition 上，重建后归零 → 目标变成 100，
@@ -127,11 +127,11 @@ void main() {
     expect(
       ctrl.position.pixels,
       closeTo(400, 1),
-      reason: '连滚目标必须随活动迁移，不能因位置重建而归零',
+      reason: 'the scroll target migrates with the activity and must not reset on position rebuild',
     );
   });
 
-  testWidgets('性能模式（disableAnimations）保持瞬时滚动', (tester) async {
+  testWidgets('performance mode (disableAnimations) scrolls instantly', (tester) async {
     final ctrl = SmoothWheelScrollController();
     addTearDown(ctrl.dispose);
     await tester.pumpWidget(
@@ -147,7 +147,7 @@ void main() {
     expect(ctrl.position.pixels, closeTo(300, 0.5));
   });
 
-  testWidgets('触摸拖拽不受影响，并会打断弹簧', (tester) async {
+  testWidgets('touch drags are unaffected and interrupt the spring', (tester) async {
     final ctrl = SmoothWheelScrollController();
     addTearDown(ctrl.dispose);
     await tester.pumpWidget(_list(ctrl));
@@ -163,14 +163,14 @@ void main() {
     await gesture.up();
     await tester.pumpAndSettle();
 
-    expect(dragged, greaterThan(0), reason: '拖拽期间位置应跟随手指');
+    expect(dragged, greaterThan(0), reason: 'the position follows the finger while dragging');
     // 松手后不应继续被弹簧拖走（弹簧已被拖拽打断）。
     final afterRelease = ctrl.position.pixels;
     await tester.pump(const Duration(milliseconds: 300));
     expect(ctrl.position.pixels, closeTo(afterRelease, 60));
   });
 
-  testWidgets('触控板惯性取消（delta==0）收尾不抛异常', (tester) async {
+  testWidgets('trackpad inertia cancellation (delta==0) ends without throwing', (tester) async {
     final ctrl = SmoothWheelScrollController();
     addTearDown(ctrl.dispose);
     await tester.pumpWidget(_list(ctrl));

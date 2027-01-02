@@ -42,7 +42,7 @@ internal static class LayerConfidenceTests
         // 译文在前：中文不再被当成原文（含假名的行才是日文原文）。
         var transFirst = LrcReader.SplitText(
             "[00:01.00]我要变强\n[00:01.00]僕は強く\n[00:02.00]空を見上げた\n");
-        Program.Check("T4.2 分层: 译文在前时含假名的行当原文",
+        Program.Check("T4.2 layering: lines with kana stay source even when the translation comes first",
             transFirst.Original.Contains("僕は強く")
             && !transFirst.Original.Contains("我要变强")
             && transFirst.Translation.Contains("我要变强"),
@@ -50,14 +50,14 @@ internal static class LayerConfidenceTests
 
         // 韩文原文 + 中文译文（译文在前）同样按谚文归位。
         var korean = LrcReader.SplitText("[00:01.00]你好\n[00:01.00]안녕하세요\n");
-        Program.Check("T4.2 分层: 谚文行当原文",
+        Program.Check("T4.2 layering: hangul lines stay source",
             korean.Original.Contains("안녕하세요")
             && korean.Translation.Contains("你好"),
             $"{korean.Original} | {korean.Translation}");
 
         // 中文歌 + 英文译文：没有假名 / 谚文对照，中文仍按位置当原文。
         var chinese = LrcReader.SplitText("[00:01.00]你好世界\n[00:01.00]hello world\n");
-        Program.Check("T4.2 分层: 中文歌 + 英文译文保持中文原文",
+        Program.Check("T4.2 layering: a Chinese track with an English translation keeps the Chinese source",
             chinese.Original.Contains("你好世界")
             && chinese.Translation.Contains("hello world")
             && !chinese.Romaji.Contains("hello world"),
@@ -67,7 +67,7 @@ internal static class LayerConfidenceTests
         var japanese = LrcReader.SplitText(
             "[00:01.00]僕は強く\n[00:01.00]I must become stronger\n"
             + "[00:01.00]boku wa tsuyoku\n");
-        Program.Check("T4.2 分层: 日文原文 + 英文译文 + 罗马音",
+        Program.Check("T4.2 layering: Japanese source with an English translation and romaji",
             japanese.Original.Contains("僕は強く")
             && japanese.Translation.Contains("I must become stronger")
             && japanese.Romaji.Contains("boku wa tsuyoku"),
@@ -83,7 +83,7 @@ internal static class LayerConfidenceTests
         // 6 行全时间戳 + 显式侧车：2（比例）+1（单调）+1（行数）+1（显式）= 5 → 高。
         var full = TimedLines(6);
         var fullScore = LrcReader.ScoreText(full, explicitSidecar: true);
-        Program.Check("T4.2 打分: 全时间戳侧车 → 高",
+        Program.Check("T4.2 scoring: a fully timestamped sidecar -> high",
             fullScore.Confidence == LyricConfidence.High && fullScore.Score == 5,
             $"{fullScore.Score}/{fullScore.Confidence}");
 
@@ -92,18 +92,18 @@ internal static class LayerConfidenceTests
             Enumerable.Range(1, 6).Select(i => $"[00:{i:00}.00]line{i}")
                 .Concat(Enumerable.Range(7, 4).Select(i => $"plain{i}")));
         var partialScore = LrcReader.ScoreText(partial, explicitSidecar: true);
-        Program.Check("T4.2 打分: 60% 行带时间戳 → 中",
+        Program.Check("T4.2 scoring: 60% of lines timestamped -> medium",
             partialScore.Confidence == LyricConfidence.Medium,
             $"{partialScore.Score}/{partialScore.Confidence}");
 
         var noTags = string.Join('\n', Enumerable.Range(1, 6).Select(i => $"plain{i}"));
         var noTagSidecar = LrcReader.ScoreText(noTags, explicitSidecar: true);
-        Program.Check("T4.2 打分: 无时间戳的显式侧车 → 低",
+        Program.Check("T4.2 scoring: an explicit sidecar without timestamps -> low",
             noTagSidecar.Confidence == LyricConfidence.Low,
             $"{noTagSidecar.Score}/{noTagSidecar.Confidence}");
         // 内嵌原文（tags 自带纯文本歌词）是用户主来源：+3 基线 → 中，不能整库判低。
         var noTagEmbedded = LrcReader.ScoreText(noTags, explicitSidecar: false);
-        Program.Check("T4.2 打分: 无时间轴的内嵌原文 → 中（+3 基线）",
+        Program.Check("T4.2 scoring: embedded source without a timeline -> medium (+3 baseline)",
             noTagEmbedded.Confidence == LyricConfidence.Medium,
             $"{noTagEmbedded.Score}/{noTagEmbedded.Confidence}");
 
@@ -111,7 +111,7 @@ internal static class LayerConfidenceTests
         var corrupt = string.Join('\n',
             Enumerable.Range(1, 6).Select(i => $"[00:{i:00}.00]abc\uFFFDdef"));
         var corruptScore = LrcReader.ScoreText(corrupt, explicitSidecar: true);
-        Program.Check("T4.2 打分: U+FFFD >1% → 低",
+        Program.Check("T4.2 scoring: U+FFFD above 1% -> low",
             corruptScore.Confidence == LyricConfidence.Low,
             $"{corruptScore.Score}/{corruptScore.Confidence}");
 
@@ -119,7 +119,7 @@ internal static class LayerConfidenceTests
         var shuffled = string.Join('\n',
             new[] { 6, 1, 5, 2, 4, 3 }.Select(i => $"[00:{i:00}.00]line{i}"));
         var shuffledScore = LrcReader.ScoreText(shuffled, explicitSidecar: true);
-        Program.Check("T4.2 打分: 单调 > 乱序",
+        Program.Check("T4.2 scoring: monotonic ranks above shuffled",
             shuffledScore.Score < fullScore.Score
             && shuffledScore.Confidence != LyricConfidence.High,
             $"{shuffledScore.Score}/{shuffledScore.Confidence} vs {fullScore.Score}");
@@ -127,7 +127,7 @@ internal static class LayerConfidenceTests
         // ≥5 行门槛：4 行 → 中；5 行 → 高。
         var fourLines = LrcReader.ScoreText(TimedLines(4), explicitSidecar: true);
         var fiveLines = LrcReader.ScoreText(TimedLines(5), explicitSidecar: true);
-        Program.Check("T4.2 打分: 4 行中 / 5 行高",
+        Program.Check("T4.2 scoring: 4 lines is medium and 5 lines is high",
             fourLines.Confidence == LyricConfidence.Medium
             && fiveLines.Confidence == LyricConfidence.High,
             $"{fourLines.Score}/{fiveLines.Score}");
@@ -139,7 +139,7 @@ internal static class LayerConfidenceTests
             "[00:02.00]b", "[00:03.00]c", "[00:04.00]d", "[00:05.00]e",
         });
         var overlongScore = LrcReader.ScoreText(overlong, explicitSidecar: true);
-        Program.Check("T4.2 打分: 单行 >500 字符 −1（高→中）",
+        Program.Check("T4.2 scoring: a line over 500 chars costs -1 (high becomes medium)",
             overlongScore.Confidence == LyricConfidence.Medium,
             $"{overlongScore.Score}/{overlongScore.Confidence}");
 
@@ -147,14 +147,14 @@ internal static class LayerConfidenceTests
         var original = TimedLines(6);
         var aligned = LrcReader.ScoreLayers(
             embeddedRaw: null, mainRaw: original, transRaw: TimedLines(6, "trans"), romajiRaw: null);
-        Program.Check("T4.2 配对: 时间戳对齐的译文 → 高",
+        Program.Check("T4.2 pairing: a timestamp-aligned translation -> high",
             aligned.Translation.Confidence == LyricConfidence.High,
             $"{aligned.Translation.Score}/{aligned.Translation.Confidence}");
 
         var misaligned = LrcReader.ScoreLayers(
             embeddedRaw: null, mainRaw: original,
             transRaw: TimedLines(6, "trans", hour: 3), romajiRaw: null);
-        Program.Check("T4.2 配对: 时间戳错位的译文 → 低",
+        Program.Check("T4.2 pairing: a misaligned translation -> low",
             misaligned.Translation.Confidence == LyricConfidence.Low,
             $"{misaligned.Translation.Score}/{misaligned.Translation.Confidence}");
 
@@ -163,14 +163,14 @@ internal static class LayerConfidenceTests
         var plainTrans = string.Join('\n', Enumerable.Range(1, 6).Select(i => $"t{i}"));
         var lineCountOnly = LrcReader.ScoreLayers(
             embeddedRaw: null, mainRaw: plainLines, transRaw: plainTrans, romajiRaw: null);
-        Program.Check("T4.2 配对: 行数一致但无时间轴 → 中",
+        Program.Check("T4.2 pairing: matching line counts without a timeline -> medium",
             lineCountOnly.Translation.Confidence == LyricConfidence.Medium,
             $"{lineCountOnly.Translation.Score}/{lineCountOnly.Translation.Confidence}");
 
         var shortTrans = string.Join('\n', Enumerable.Range(1, 5).Select(i => $"t{i}"));
         var mismatched = LrcReader.ScoreLayers(
             embeddedRaw: null, mainRaw: plainLines, transRaw: shortTrans, romajiRaw: null);
-        Program.Check("T4.2 配对: 行数不一致且无时间轴 → 低",
+        Program.Check("T4.2 pairing: mismatched line counts without a timeline -> low",
             mismatched.Translation.Confidence == LyricConfidence.Low,
             $"{mismatched.Translation.Score}/{mismatched.Translation.Confidence}");
 
@@ -178,12 +178,12 @@ internal static class LayerConfidenceTests
         var romaji = LrcReader.ScoreLayers(
             embeddedRaw: null, mainRaw: original, transRaw: null,
             romajiRaw: TimedLines(6, "romaji"));
-        Program.Check("T4.2 配对: 显式音译对齐 → 高",
+        Program.Check("T4.2 pairing: an explicit transliteration aligns -> high",
             romaji.Romaji.Confidence == LyricConfidence.High,
             $"{romaji.Romaji.Score}/{romaji.Romaji.Confidence}");
         var noRomaji = LrcReader.ScoreLayers(
             embeddedRaw: original, mainRaw: null, transRaw: null, romajiRaw: null);
-        Program.Check("T4.2 配对: 无显式音译 → 音译层为空",
+        Program.Check("T4.2 pairing: without an explicit transliteration the layer is empty",
             !noRomaji.Romaji.HasText && noRomaji.Romaji.Confidence == LyricConfidence.None,
             noRomaji.Romaji.Text);
     }
@@ -206,19 +206,19 @@ internal static class LayerConfidenceTests
     {
         var packed = EraStore.DocStoreReader.PackLayerConf(
             LyricConfidence.High, LyricConfidence.Medium, LyricConfidence.Low);
-        Program.Check("T4.2 存储: layer_conf 2bit×3 打包",
+        Program.Check("T4.2 storage: layer_conf is packed as 2 bits x 3",
             packed == (3 | (2 << 2) | (1 << 4)),
             packed.ToString());
 
         var sources = EraStore.DocStoreReader.PackLayerSources(
             LyricSource.Lrc, LyricSource.ExplicitPair, LyricSource.Embedded);
-        Program.Check("T4.2 存储: 来源位 flags bit3–7",
+        Program.Check("T4.2 storage: the source bits are flags bit3 to bit7",
             EraStore.DocStoreReader.LayerSourceAt(sources, LrcReader.LayerOriginal) == LyricSource.Lrc
             && EraStore.DocStoreReader.LayerSourceAt(sources, LrcReader.LayerTranslation)
                 == LyricSource.ExplicitPair,
             sources.ToString());
 
-        Program.Check("T4.2 存储: 显式音译来源 1 bit",
+        Program.Check("T4.2 storage: the explicit transliteration source takes 1 bit",
             EraStore.DocStoreReader.LayerSourceAt(
                 EraStore.DocStoreReader.PackLayerSources(
                     LyricSource.Embedded, LyricSource.Embedded, LyricSource.ExplicitPair),
@@ -227,11 +227,11 @@ internal static class LayerConfidenceTests
 
     private static void StorageLayout()
     {
-        Program.Check("T4.2 存储: DocStore ≥v4 / metaVersion ≥3",
+        Program.Check("T4.2 storage: DocStore >= v4 with metaVersion >= 3",
             EraStore.DocStoreWriter.Version >= 4
             && EraStore.Manifest.CurrentMetaVersion >= 3,
             $"{EraStore.DocStoreWriter.Version}/{EraStore.Manifest.CurrentMetaVersion}");
-        Program.Check("T4.2 存储: tokenizer 版本已递增（5）",
+        Program.Check("T4.2 storage: the tokenizer version was bumped to 5",
             new EraStore.ManifestAnchors().TokenizerVersion == 5,
             new EraStore.ManifestAnchors().TokenizerVersion.ToString());
     }
@@ -255,7 +255,7 @@ internal static class LayerConfidenceTests
             var crossQuery = "爱情";
             var crossToken = Analyzer.AnalyzeQuery(crossQuery).CrossLingual
                 .FirstOrDefault(word => word.Length > 2 && word.All(char.IsAsciiLetter));
-            Program.Check("T4.2 夹具: 跨语言候选存在", crossToken is not null, crossQuery);
+            Program.Check("T4.2 fixture: cross-lingual candidates exist", crossToken is not null, crossQuery);
 
             EndToEnd.CreateLibrary(db, 1);
             using (var conn = EndToEnd.Open(db))
@@ -285,46 +285,46 @@ internal static class LayerConfidenceTests
             EndToEnd.RunEngine(db, index, full: true, lrc: true);
 
             // 层置信度落盘：hi=高 / md=中 / lo=低。
-            Program.Check("T4.2 查询: 层置信度落盘 hi=高",
+            Program.Check("T4.2 query: the stored layer confidence hi maps to high",
                 DocLayer(index, "hi").Confidence == LyricConfidence.High,
                 DocLayer(index, "hi").Confidence.ToString());
-            Program.Check("T4.2 查询: 层置信度落盘 md=中",
+            Program.Check("T4.2 query: the stored layer confidence md maps to medium",
                 DocLayer(index, "md").Confidence == LyricConfidence.Medium,
                 DocLayer(index, "md").Confidence.ToString());
-            Program.Check("T4.2 查询: 层置信度落盘 lo=低",
+            Program.Check("T4.2 query: the stored layer confidence lo maps to low",
                 DocLayer(index, "lo").Confidence == LyricConfidence.Low,
                 DocLayer(index, "lo").Confidence.ToString());
 
             // 低置信：scope=all 不参与，scope=lyrics 仍可搜到。
             var lowAll = Query(index, "あいあい");
-            Program.Check("T4.2 查询: 低置信不参与 scope=all",
+            Program.Check("T4.2 query: low confidence is excluded from scope=all",
                 !lowAll.Items.Any(hit => hit.TrackId == "lo"), Hits(lowAll));
             var lowLyrics = Query(index, "あいあい", lyrics: true);
-            Program.Check("T4.2 查询: 低置信仍参与 scope=lyrics",
+            Program.Check("T4.2 query: low confidence still participates in scope=lyrics",
                 lowLyrics.Items.Any(hit => hit.TrackId == "lo"), Hits(lowLyrics));
 
-            Program.Check("T4.2 查询: 普通内嵌歌词（中置信）参与 scope=all",
+            Program.Check("T4.2 query: plain embedded lyrics (medium) participate in scope=all",
                 Query(index, "plainunique").Items.Any(hit => hit.TrackId == "plain"),
                 string.Join(",", Query(index, "plainunique").Items.Select(h => h.TrackId)));
 
             // 中 / 高：scope=all 都参与。
             var mediumAll = Query(index, "mediumunique");
-            Program.Check("T4.2 查询: 中置信参与 scope=all",
+            Program.Check("T4.2 query: medium confidence participates in scope=all",
                 mediumAll.Items.Any(hit => hit.TrackId == "md"), Hits(mediumAll));
             var highAll = Query(index, "highestunique");
-            Program.Check("T4.2 查询: 高置信参与 scope=all",
+            Program.Check("T4.2 query: high confidence participates in scope=all",
                 highAll.Items.Any(hit => hit.TrackId == "hi"), Hits(highAll));
 
             // 跨语言：高置信参与、中置信不参与（与 scope 无关）。
             if (crossToken is not null)
             {
                 var crossAll = Query(index, crossQuery);
-                Program.Check("T4.2 查询: 跨语言命中高置信",
+                Program.Check("T4.2 query: cross-lingual only hits high confidence",
                     crossAll.Items.Any(hit => hit.TrackId == "hi"), Hits(crossAll));
-                Program.Check("T4.2 查询: 中置信不参与跨语言（scope=all）",
+                Program.Check("T4.2 query: medium confidence is excluded from cross-lingual (scope=all)",
                     !crossAll.Items.Any(hit => hit.TrackId == "md"), Hits(crossAll));
                 var crossLyrics = Query(index, crossQuery, lyrics: true);
-                Program.Check("T4.2 查询: 中置信不参与跨语言（scope=lyrics）",
+                Program.Check("T4.2 query: medium confidence is excluded from cross-lingual (scope=lyrics)",
                     !crossLyrics.Items.Any(hit => hit.TrackId == "md"), Hits(crossLyrics));
             }
 
@@ -332,30 +332,30 @@ internal static class LayerConfidenceTests
             var explained = Query(index, "highestunique", explain: true);
             if (explained.Explanations.TryGetValue("hi", out var explanation))
             {
-                Program.Check("T4.2 explain: 高置信侧车层 = lrc / high",
+                Program.Check("T4.2 explain: the high-confidence sidecar layer reports lrc / high",
                     explanation.Layer == "lrc" && explanation.Confidence == "high",
                     $"{explanation.Layer}/{explanation.Confidence}");
             }
             else
             {
-                Program.Check("T4.2 explain: 高置信命中存在解释", false, Hits(explained));
+                Program.Check("T4.2 explain: a high-confidence hit has an explanation", false, Hits(explained));
             }
 
             var explainedLow = Query(index, "あいあい", lyrics: true, explain: true);
             if (explainedLow.Explanations.TryGetValue("lo", out var lowExplanation))
             {
-                Program.Check("T4.2 explain: 低置信内嵌层 = embedded / low",
+                Program.Check("T4.2 explain: the low-confidence embedded layer reports embedded / low",
                     lowExplanation.Layer == "embedded" && lowExplanation.Confidence == "low",
                     $"{lowExplanation.Layer}/{lowExplanation.Confidence}");
             }
             else
             {
-                Program.Check("T4.2 explain: 低置信命中存在解释", false, Hits(explainedLow));
+                Program.Check("T4.2 explain: a low-confidence hit has an explanation", false, Hits(explainedLow));
             }
 
             // trace：scope=all 记录被过滤的低置信；跨语言另记 medium。
             var traceAll = Query(index, "highestunique", explain: true).Trace;
-            Program.Check("T4.2 trace: scope=all 记录 low_confidence",
+            Program.Check("T4.2 trace: scope=all records low_confidence",
                 traceAll is not null
                 && traceAll.Confidence.Any(entry =>
                     entry.Policy == "all" && entry.Layers.Contains("low")),
@@ -363,7 +363,7 @@ internal static class LayerConfidenceTests
             if (crossToken is not null)
             {
                 var traceCross = Query(index, crossQuery, explain: true).Trace;
-                Program.Check("T4.2 trace: 跨语言记录 low+medium",
+                Program.Check("T4.2 trace: cross-lingual records low and medium",
                     traceCross is not null
                     && traceCross.Confidence.Any(entry =>
                         entry.Policy == "crossLingual"
@@ -375,14 +375,14 @@ internal static class LayerConfidenceTests
             // 健康计数（§5.6.6，additive）。
             var counts = EraStore.LayerConfidenceStats.Collect(
                 Path.Combine(EndToEnd.EraDir(index), EraStore.CurrentPointer.Read(EndToEnd.EraDir(index))!));
-            Program.Check("T4.2 健康: high/medium/low/none 计数",
+            Program.Check("T4.2 health: counts for high, medium, low and none",
                 counts.High >= 1 && counts.Medium >= 1 && counts.Low >= 1 && counts.None >= 0
                 && counts.Total == 4,
                 $"{counts.High}/{counts.Medium}/{counts.Low}/{counts.None}");
 
             var health = SearchApiJson.HealthReady(
                 SearchSession.MetaFromManifest(EndToEnd.ReadManifest(index)), counts);
-            Program.Check("T4.2 健康: JSON 含 lyricsConfidence",
+            Program.Check("T4.2 health: JSON includes lyricsConfidence",
                 health.Contains("\"lyricsConfidence\"", StringComparison.Ordinal)
                 && health.Contains("\"high\":", StringComparison.Ordinal),
                 health);
@@ -427,16 +427,16 @@ internal static class LayerConfidenceTests
 
             EndToEnd.RunEngine(db, index, full: true, lrc: true);
 
-            Program.Check("T4.2 同层: 低内嵌 + 高侧车 → 侧车原文入列",
+            Program.Check("T4.2 same layer: low embedded with a high sidecar -> the sidecar source is indexed",
                 MatchContains(index, "{lyrics_tok} : \"sidecar\"*", "pickHi"),
                 DocLayer(index, "pickHi").Confidence.ToString());
-            Program.Check("T4.2 同层: 低内嵌 + 高侧车 → 内嵌原文不入列（不拼接）",
+            Program.Check("T4.2 same layer: low embedded with a high sidecar -> the embedded source is not indexed (no concatenation)",
                 !MatchContains(index, "{lyrics_tok} : \"embedded\"*", "pickHi"));
 
-            Program.Check("T4.2 同层: 较高内嵌 + 低侧车 → 内嵌原文入列",
+            Program.Check("T4.2 same layer: higher embedded with a low sidecar -> the embedded source is indexed",
                 MatchContains(index, "{lyrics_tok} : \"embedded\"*", "pickEmbedded"),
                 DocLayer(index, "pickEmbedded").Confidence.ToString());
-            Program.Check("T4.2 同层: 较高内嵌 + 低侧车 → 侧车原文不入列",
+            Program.Check("T4.2 same layer: higher embedded with a low sidecar -> the sidecar source is not indexed",
                 !MatchContains(index, "{lyrics_tok} : \"sidecar\"*", "pickEmbedded"));
         }
         finally
@@ -471,7 +471,7 @@ internal static class LayerConfidenceTests
 
             EndToEnd.RunEngine(db, index, full: true, lrc: true);
             var before = DocLayer(index, "keep");
-            Program.Check("T4.2 存储: 全量后高置信",
+            Program.Check("T4.2 storage: high confidence after a full build",
                 before.Confidence == LyricConfidence.High, before.Confidence.ToString());
 
             // 改成低置信（纯文本侧车）并推进 mtime → 增量重写该曲。
@@ -485,9 +485,9 @@ internal static class LayerConfidenceTests
             EndToEnd.RunEngine(db, index, full: false, lrc: true);
 
             var after = DocLayer(index, "keep");
-            Program.Check("T4.2 存储: 增量后置信度更新为低",
+            Program.Check("T4.2 storage: an incremental run lowers the confidence",
                 after.Confidence == LyricConfidence.Low, after.Confidence.ToString());
-            Program.Check("T4.2 存储: 置信度变化 → rev 变化",
+            Program.Check("T4.2 storage: a confidence change -> the rev changes",
                 !before.Rev.SequenceEqual(after.Rev),
                 $"{Convert.ToHexString(before.Rev)} -> {Convert.ToHexString(after.Rev)}");
 
@@ -500,13 +500,13 @@ internal static class LayerConfidenceTests
                 .ToList();
             EraStore.Merger.Merge(EraFile(index), segments);
             var merged = DocLayer(index, "keep");
-            Program.Check("T4.2 存储: 合并后置信度保持",
+            Program.Check("T4.2 storage: confidence is preserved after merging",
                 merged.Confidence == LyricConfidence.Low, merged.Confidence.ToString());
 
             // 去碎片：整段体复制，置信度同样保持。
             EraStore.Defragmenter.Defrag(EndToEnd.EraDir(index));
             var defragged = DocLayer(index, "keep");
-            Program.Check("T4.2 存储: 去碎片后置信度保持",
+            Program.Check("T4.2 storage: confidence is preserved after defrag",
                 defragged.Confidence == LyricConfidence.Low, defragged.Confidence.ToString());
         }
         finally

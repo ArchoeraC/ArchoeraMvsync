@@ -150,12 +150,12 @@ fn read_stdin_raw(buf: &mut [u8]) -> std::io::Result<usize> {
     use windows::Win32::Storage::FileSystem::ReadFile;
     use windows::Win32::System::Console::{GetStdHandle, STD_INPUT_HANDLE};
     let handle = unsafe { GetStdHandle(STD_INPUT_HANDLE) }
-        .map_err(|e| std::io::Error::other(format!("GetStdHandle 失败：{}", e.code().0)))?;
+        .map_err(|e| std::io::Error::other(format!("GetStdHandle failed: {}", e.code().0)))?;
     let handle: windows::Win32::Foundation::HANDLE = handle;
     let mut n = 0u32;
     unsafe {
         ReadFile(handle, Some(buf), Some(&mut n), None)
-            .map_err(|e| std::io::Error::other(format!("ReadFile 失败：{}", e.code().0)))?;
+            .map_err(|e| std::io::Error::other(format!("ReadFile failed: {}", e.code().0)))?;
     }
     Ok(n as usize)
 }
@@ -326,7 +326,7 @@ impl ServeSession {
 
     pub fn run(&self) -> i32 {
         if !self.service.initialized() {
-            return fail("vault 未初始化，请先 init");
+            return fail("vault not initialized, run init first");
         }
         let mode = match self.service.mode() {
             Ok(m) => m,
@@ -353,8 +353,8 @@ impl ServeSession {
         let line = Zeroizing::new(match reader.read_line(HANDSHAKE_TIMEOUT_SECONDS * 1000) {
             Ok(Some(l)) => l,
             Ok(None) => String::new(),
-            Err(ReadErr::Timeout) => return fail("握手超时"),
-            Err(ReadErr::Io) => return fail("握手读取失败"),
+            Err(ReadErr::Timeout) => return fail("handshake timeout"),
+            Err(ReadErr::Io) => return fail("handshake read failed"),
         });
         let parts: Vec<&str> = line.split_whitespace().collect();
         if parts.len() < min_fields || parts.len() > max_fields || parts[0] != "handshake" {
@@ -362,16 +362,16 @@ impl ServeSession {
         }
         let h = match b64_decode(parts[1]) {
             Ok(v) => v,
-            Err(_) => return fail("握手负载非 base64"),
+            Err(_) => return fail("handshake payload is not base64"),
         };
         let c = match b64_decode(parts[2]) {
             Ok(v) => v,
-            Err(_) => return fail("握手负载非 base64"),
+            Err(_) => return fail("handshake payload is not base64"),
         };
         let mut secret = if parts.len() >= 4 {
             match b64_decode(parts[3]) {
                 Ok(v) => Some(LockedBuffer::take(v)),
-                Err(_) => return fail("握手负载非 base64"),
+                Err(_) => return fail("handshake payload is not base64"),
             }
         } else {
             None
@@ -379,18 +379,18 @@ impl ServeSession {
         let label = if parts.len() >= 5 {
             match b64_decode(parts[4]) {
                 Ok(v) => Some(String::from_utf8_lossy(&v).into_owned()),
-                Err(_) => return fail("握手负载非 base64"),
+                Err(_) => return fail("handshake payload is not base64"),
             }
         } else {
             None
         };
         if h.len() != 32 || c.len() != 16 {
-            return fail("握手负载长度错误");
+            return fail("invalid handshake payload length");
         }
         if slot_mode == SlotsMode::M2a {
             if let Some(l) = &label {
                 if l != "rec" {
-                    return fail("握手标签未知：m2a 仅支持 \"rec\"（恢复码）");
+                    return fail("unknown handshake label: m2a supports only \"rec\" (recovery code)");
                 }
             }
         }
@@ -467,19 +467,19 @@ impl ServeSession {
             }
             Some(&"get") => {
                 if parts.len() != 2 {
-                    return err("get 需要 uid 参数");
+                    return err("get requires a uid argument");
                 }
                 self.handle_get(parts[1], master)
             }
             Some(&"set") => {
                 if parts.len() != 2 {
-                    return err("set 需要 uid 参数");
+                    return err("set requires a uid argument");
                 }
                 self.handle_set(parts[1], master, reader)
             }
             Some(&"delete") => {
                 if parts.len() != 2 {
-                    return err("delete 需要 uid 参数");
+                    return err("delete requires a uid argument");
                 }
                 self.handle_delete(parts[1], master)
             }
@@ -490,8 +490,8 @@ impl ServeSession {
                 }
                 DispatchResult::Continue
             }
-            Some(other) => err(&format!("未知命令: {other}")),
-            None => err("未知命令: "),
+            Some(other) => err(&format!("unknown command: {other}")),
+            None => err("unknown command: "),
         }
     }
 
@@ -512,20 +512,20 @@ impl ServeSession {
 
     fn handle_set(&self, uid: &str, master: &[u8], reader: &mut LineReader) -> DispatchResult {
         if uid == AUTH_UID {
-            return err("保留 uid，拒绝写入");
+            return err("reserved uid, refusing to write");
         }
         // 负载行与解码后的明文都短时持有（Zeroizing 用后零化）。
         let payload = Zeroizing::new(match reader.read_line(IDLE_TIMEOUT_SECONDS * 1000) {
             Ok(Some(p)) => p,
-            Err(ReadErr::Timeout) => return err("set 负载读取超时"),
-            _ => return err("set 缺少 stdin 负载行（base64）"),
+            Err(ReadErr::Timeout) => return err("set payload read timeout"),
+            _ => return err("set missing stdin payload line (base64)"),
         });
         if payload.is_empty() {
-            return err("set 缺少 stdin 负载行（base64）");
+            return err("set missing stdin payload line (base64)");
         }
         let mut plain = LockedBuffer::take(match b64_decode(&payload) {
             Ok(p) => p,
-            Err(_) => return err("set 负载非 base64"),
+            Err(_) => return err("set payload is not base64"),
         });
         match plain.with_plain(|p| self.service.set_with(uid, p, master)) {
             Ok(()) => emit("ok"),
@@ -558,11 +558,11 @@ fn handshake_usage(mode: crate::format::VaultMode, slot_mode: SlotsMode) -> Stri
     if mode == crate::format::VaultMode::Slots {
         return match slot_mode {
             SlotsMode::M2b => {
-                "握手格式错误：m2b 需要 `handshake <b64H> <b64C>`（device.key）".to_string()
+                "invalid handshake format: m2b requires `handshake <b64H> <b64C>` (device.key)".to_string()
             }
-            SlotsMode::M2a => "握手格式错误：m2a 需要 `handshake <b64H> <b64C> <b64password>` 或 `… <b64恢复码> <b64\"rec\">`".to_string(),
-            _ => "握手格式错误：m1 需要 `handshake <b64H> <b64C> <b64password>`".to_string(),
+            SlotsMode::M2a => "invalid handshake format: m2a requires `handshake <b64H> <b64C> <b64password>` or `... <b64recoverycode> <b64\"rec\">`".to_string(),
+            _ => "invalid handshake format: m1 requires `handshake <b64H> <b64C> <b64password>`".to_string(),
         };
     }
-    "握手格式错误：需要 `handshake <b64H> <b64C>`".to_string()
+    "invalid handshake format: expected `handshake <b64H> <b64C>`".to_string()
 }

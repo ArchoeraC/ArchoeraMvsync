@@ -98,7 +98,7 @@ class _EngineWarmControl implements EraWarmControl {
     try {
       EngineBindings.release();
     } catch (e) {
-      Log.w('warm', '释放 mediaengine 库引用失败: $e');
+      Log.w('warm', 'release mediaengine library reference failed: $e');
     }
   }
 }
@@ -301,7 +301,7 @@ class EraWarmKeeper {
     try {
       _control.releaseLibrary();
     } catch (e) {
-      Log.w('warm', '延迟释放 mediaengine 库引用失败: $e');
+      Log.w('warm', 'delayed release of mediaengine library reference failed: $e');
     }
   }
 

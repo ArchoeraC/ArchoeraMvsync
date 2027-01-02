@@ -105,12 +105,12 @@ static void test_c_api_passthrough(void)
     if (!lf) return;
 
     lowfreq_process(lf, a, N_FRAMES); /* 默认禁用 = 直通 */
-    CHECK(memcmp(a, b, sizeof(a)) == 0, "lowfreq 默认禁用非逐位一致");
+    CHECK(memcmp(a, b, sizeof(a)) == 0, "lowfreq disabled by default but output not bit-identical");
 
     /* 启用但 HPF 关闭、bass 0 → 仍逐位 */
     lowfreq_set_enabled(lf, true);
     lowfreq_process(lf, a, N_FRAMES);
-    CHECK(memcmp(a, b, sizeof(a)) == 0, "lowfreq 无有效处理非逐位一致");
+    CHECK(memcmp(a, b, sizeof(a)) == 0, "lowfreq with no active processing not bit-identical");
 
     lowfreq_destroy(lf);
 }
@@ -130,8 +130,8 @@ static void test_c_api_hpf_dc(void)
     if (!buf) { lowfreq_destroy(lf); return; }
     for (int i = 0; i < n; i++) buf[i] = 1.0f;
     lowfreq_process(lf, buf, n);
-    printf("  HPF2 DC 末样本=%.3e\n", buf[n - 1]);
-    CHECK(fabsf(buf[n - 1]) < 1e-3f, "HPF 未衰减 DC（末样本=%.3e）", buf[n - 1]);
+    printf("  HPF2 DC last sample=%.3e\n", buf[n - 1]);
+    CHECK(fabsf(buf[n - 1]) < 1e-3f, "HPF did not attenuate DC (last sample=%.3e)", buf[n - 1]);
 
     free(buf);
     lowfreq_destroy(lf);
@@ -153,8 +153,8 @@ static void test_c_api_bass(void)
     synth_sine(buf, n, 50.0, 48000.0);
     lowfreq_process(lf, buf, n);
     double r = rms_of(buf + n / 4, n / 2);
-    printf("  bass +9dB @100Hz 下 50Hz rms=%.4f\n", r);
-    CHECK(r > 1.2, "bass 未抬升低频（rms=%.4f）", r);
+    printf("  bass +9 dB @100 Hz -> 50 Hz rms=%.4f\n", r);
+    CHECK(r > 1.2, "bass did not boost low frequency (rms=%.4f)", r);
 
     free(buf);
     lowfreq_destroy(lf);
@@ -176,7 +176,7 @@ static void test_c_api_guard(void)
     lowfreq_process(lf, buf, N_FRAMES);
     int ok = 1;
     for (int i = 0; i < N_SAMPLES; i++) if (!isfinite(buf[i])) { ok = 0; break; }
-    CHECK(ok, "lowfreq 非法参数产生 NaN/Inf");
+    CHECK(ok, "lowfreq invalid parameters produced NaN/Inf");
 
     lowfreq_destroy(lf);
 }
@@ -255,7 +255,7 @@ static void test_kernel_passthrough(void)
     if (!zk) return;
 
     zk_dsp_lowfreq_process(zk, a, N_FRAMES);
-    CHECK(memcmp(a, b, sizeof(a)) == 0, "zk lowfreq 默认禁用非逐位一致");
+    CHECK(memcmp(a, b, sizeof(a)) == 0, "zk lowfreq disabled by default but output not bit-identical");
 
     zk_dsp_lowfreq_set_hpf(zk, NAN, 9);
     zk_dsp_lowfreq_set_bass(zk, INFINITY, -5.0f);
@@ -263,7 +263,7 @@ static void test_kernel_passthrough(void)
     zk_dsp_lowfreq_process(zk, a, N_FRAMES);
     int ok = 1;
     for (int i = 0; i < N_SAMPLES; i++) if (!isfinite(a[i])) { ok = 0; break; }
-    CHECK(ok, "zk lowfreq 非法参数产生 NaN/Inf");
+    CHECK(ok, "zk lowfreq invalid parameters produced NaN/Inf");
 
     zk_dsp_lowfreq_destroy(zk);
 }
@@ -271,7 +271,7 @@ static void test_kernel_passthrough(void)
 
 int main(void)
 {
-    printf("test_lowfreq: 次声/低频管理（方向① D2）\n");
+    printf("test_lowfreq: infrasound/low-frequency management (direction 1 D2)\n");
     test_c_api_passthrough();
     test_c_api_hpf_dc();
     test_c_api_bass();
@@ -281,11 +281,11 @@ int main(void)
     test_kernel_hpf1_vs_c();
     test_kernel_passthrough();
 #else
-    printf("  (HAS_ARCHOERA_KERNEL 未定义，跳过内核对照)\n");
+    printf("  (HAS_ARCHOERA_KERNEL undefined, skipping kernel comparison)\n");
 #endif
 
     if (fails) {
-        fprintf(stderr, "test_lowfreq: %d 处失败\n", fails);
+        fprintf(stderr, "test_lowfreq: %d failure(s)\n", fails);
         return 1;
     }
     printf("test_lowfreq: ALL PASS\n");

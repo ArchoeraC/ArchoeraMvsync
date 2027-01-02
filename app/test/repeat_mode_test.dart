@@ -43,27 +43,27 @@ class _FakePlaybackNotifier extends PlaybackNotifier {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  group('播放模式常量', () {
-    test('三态：顺序 / 列表循环 / 单曲循环，且每态都有中文文案', () {
+  group('playback mode constants', () {
+    test('three states: sequential / list loop / single loop, each with its own label text', () {
       expect(repeatModeCycle, ['off', 'list', 'one']);
       for (final mode in repeatModeCycle) {
-        expect(repeatModeLabels[mode], isNotNull, reason: '$mode 缺少文案');
+        expect(repeatModeLabels[mode], isNotNull, reason: '$mode is missing its label text');
       }
       expect(repeatModeLabels['off'], '顺序播放');
     });
 
-    test('isSequentialQueueEnd：仅顺序播放且位于队尾为真', () {
+    test('isSequentialQueueEnd: true only in sequential playback at the queue end', () {
       expect(isSequentialQueueEnd('off', 4, 5), isTrue);
       expect(isSequentialQueueEnd('off', 0, 1), isTrue);
-      expect(isSequentialQueueEnd('off', 3, 5), isFalse, reason: '未到队尾');
-      expect(isSequentialQueueEnd('list', 4, 5), isFalse, reason: '列表循环回绕');
-      expect(isSequentialQueueEnd('one', 4, 5), isFalse, reason: '单曲循环');
-      expect(isSequentialQueueEnd('off', 0, 0), isFalse, reason: '空队列');
+      expect(isSequentialQueueEnd('off', 3, 5), isFalse, reason: 'not yet at the queue end');
+      expect(isSequentialQueueEnd('list', 4, 5), isFalse, reason: 'list loop wraps around');
+      expect(isSequentialQueueEnd('one', 4, 5), isFalse, reason: 'single track loop');
+      expect(isSequentialQueueEnd('off', 0, 0), isFalse, reason: 'empty queue');
     });
   });
 
   group('cycleRepeatMode / setRepeatMode', () {
-    test('默认列表循环，按 列表 → 单曲 → 顺序 → 列表 轮换', () {
+    test('list loop by default, cycling list -> single -> sequential -> list', () {
       final s = _setupPlayback();
       final pb = s.playback;
       expect(pb.state.repeatMode, 'list');
@@ -75,53 +75,53 @@ void main() {
       expect(pb.state.repeatMode, 'list');
     });
 
-    test('setRepeatMode 接受三态、拒绝未知值', () {
+    test('setRepeatMode accepts three states and rejects unknown values', () {
       final s = _setupPlayback();
       final pb = s.playback;
       pb.setRepeatMode('off');
       expect(pb.state.repeatMode, 'off');
       pb.setRepeatMode('bogus');
-      expect(pb.state.repeatMode, 'off', reason: '非法模式应被忽略');
+      expect(pb.state.repeatMode, 'off', reason: 'illegal modes are ignored');
     });
   });
 
-  group('随机播放', () {
+  group('shuffle playback', () {
     List<Track> tracks(int n) => [
       for (var i = 0; i < n; i++)
         Track(id: '$i', title: 'T$i', source: 'local'),
     ];
 
-    test('待播袋一轮内不重复，取完后为空', () {
+    test('the upcoming bag has no repeats in one round and is empty afterwards', () {
       final bag = ShuffleBag(math.Random(7))..reset(['a', 'b', 'c', 'd']);
       final seen = <String>{};
       while (!bag.isEmpty) {
         final key = bag.take();
         expect(key, isNotNull);
-        expect(seen.add(key!), isTrue, reason: '同一轮不应重复取到 $key');
+        expect(seen.add(key!), isTrue, reason: '$key is not drawn twice in one round');
       }
       expect(seen, {'a', 'b', 'c', 'd'});
-      expect(bag.take(), isNull, reason: '空袋应返回 null');
+      expect(bag.take(), isNull, reason: 'an empty bag returns null');
     });
 
-    test('开启随机不重排队列，next 在整个队列内随机跳转且一轮不重复', () {
+    test('enabling shuffle keeps the queue order; next jumps randomly across the queue without repeats in one round', () {
       final queue = tracks(6);
       final s = _setupPlayback(PlaybackState(queue: queue, queueIndex: 2));
       final pb = s.playback;
 
       pb.setShuffle(true);
       expect(pb.state.shuffle, isTrue);
-      expect(pb.state.queue, queue, reason: '队列曲目位置必须保持原样');
-      expect(pb.state.queueIndex, 2, reason: '开启随机不应改变当前曲目');
+      expect(pb.state.queue, queue, reason: 'queue track positions must stay as they are');
+      expect(pb.state.queueIndex, 2, reason: 'enabling shuffle does not change the current track');
 
       final seen = <int>{2};
       for (var i = 0; i < queue.length - 1; i++) {
         pb.debugAdvanceNext();
-        expect(pb.state.queue, queue, reason: '随机切歌不得重排队列');
+        expect(pb.state.queue, queue, reason: 'random skips must not reorder the queue');
         final idx = pb.state.queueIndex;
         expect(idx, inInclusiveRange(0, queue.length - 1));
-        expect(seen.add(idx), isTrue, reason: '一轮内不应重复播放同一位置');
+        expect(seen.add(idx), isTrue, reason: 'the same position is not played twice in one round');
       }
-      expect(seen.length, queue.length, reason: '一轮应覆盖整个队列');
+      expect(seen.length, queue.length, reason: 'one round covers the whole queue');
 
       // 第二轮重新装填：仍不重排队列，且不立即重复当前曲。
       final before = pb.state.queueIndex;
@@ -131,20 +131,20 @@ void main() {
 
       final current = pb.state.queueIndex;
       pb.setShuffle(false);
-      expect(pb.state.queue, queue, reason: '关闭随机也不应改变队列顺序');
+      expect(pb.state.queue, queue, reason: 'turning shuffle off must not change the queue order');
       expect(pb.state.queueIndex, current);
     });
   });
 
-  group('会话快照播放模式校验', () {
-    test('保留合法三态', () {
+  group('session snapshot validates the playback mode', () {
+    test('keeps the three valid states', () {
       for (final mode in repeatModeCycle) {
         final snap = PlaybackSnapshot.fromJson({'repeatMode': mode});
         expect(snap.repeatMode, mode);
       }
     });
 
-    test('缺失/未知一律回落 list', () {
+    test('missing/unknown always falls back to list', () {
       expect(PlaybackSnapshot.fromJson(const {}).repeatMode, 'list');
       expect(
         PlaybackSnapshot.fromJson({'repeatMode': 'bogus'}).repeatMode,
@@ -153,14 +153,14 @@ void main() {
     });
   });
 
-  group('「已播完」提示文案', () {
-    test('各语言均有非空 queueFinished', () {
+  group('the finished hint text', () {
+    test('every locale has a non-empty queueFinished', () {
       for (final locale in AppLocalizations.supportedLocales) {
         final l = lookupAppLocalizations(locale);
         expect(
           l.queueFinished.trim(),
           isNotEmpty,
-          reason: '$locale 缺 queueFinished',
+          reason: '$locale is missing queueFinished',
         );
       }
     });

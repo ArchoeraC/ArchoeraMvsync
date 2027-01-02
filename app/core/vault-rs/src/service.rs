@@ -121,7 +121,7 @@ impl VaultService {
 
     fn ensure_initialized(&self) -> Result<()> {
         if !self.initialized() {
-            return Err(VaultError::invalid_operation("vault 未初始化，请先初始化"));
+            return Err(VaultError::invalid_operation("vault not initialized, initialize it first"));
         }
         Ok(())
     }
@@ -132,14 +132,14 @@ impl VaultService {
     pub fn init_crypto(&self, master: Option<Vec<u8>>) -> Result<()> {
         if self.initialized() {
             return Err(VaultError::invalid_operation(
-                "vault 已初始化，请先 destroy",
+                "vault already initialized, destroy it first",
             ));
         }
         // 跨进程写锁：初始化亦是「读-改-写」，与并发会话互斥（见 DataDirLock）。
         let _lock = DataDirLock::acquire(&self.data_dir)?;
         if let Some(m) = &master {
             if m.len() != KEY_SIZE {
-                return Err(VaultError::argument(format!("主密钥须为 {KEY_SIZE} 字节")));
+                return Err(VaultError::argument(format!("master key must be {KEY_SIZE} bytes")));
             }
         }
         self.lockout.clear(self.store());
@@ -178,7 +178,7 @@ impl VaultService {
     pub fn init_plain(&self) -> Result<()> {
         if self.initialized() {
             return Err(VaultError::invalid_operation(
-                "vault 已初始化，请先 destroy",
+                "vault already initialized, destroy it first",
             ));
         }
         let _lock = DataDirLock::acquire(&self.data_dir)?;
@@ -205,7 +205,7 @@ impl VaultService {
     pub fn init_slots(&self, password: &[u8], kdf: Option<KdfParams>) -> Result<()> {
         if self.initialized() {
             return Err(VaultError::invalid_operation(
-                "vault 已初始化，请先 destroy",
+                "vault already initialized, destroy it first",
             ));
         }
         let _lock = DataDirLock::acquire(&self.data_dir)?;
@@ -243,7 +243,7 @@ impl VaultService {
     pub fn init_m2a(&self, password: &[u8], kdf: Option<KdfParams>) -> Result<String> {
         if self.initialized() {
             return Err(VaultError::invalid_operation(
-                "vault 已初始化，请先 destroy",
+                "vault already initialized, destroy it first",
             ));
         }
         let _lock = DataDirLock::acquire(&self.data_dir)?;
@@ -323,7 +323,7 @@ impl VaultService {
     pub fn init_m2b(&self) -> Result<()> {
         if self.initialized() {
             return Err(VaultError::invalid_operation(
-                "vault 已初始化，请先 destroy",
+                "vault already initialized, destroy it first",
             ));
         }
         let _lock = DataDirLock::acquire(&self.data_dir)?;
@@ -384,20 +384,20 @@ impl VaultService {
             || vault.mac_input.is_none()
             || vault.trailer.is_none()
         {
-            return Err(VaultError::invalid_operation("该模式不支持更改 KDF"));
+            return Err(VaultError::invalid_operation("this mode does not support changing the KDF"));
         }
         let kinds: Vec<SlotKind> = vault.slots.iter().map(|s| s.kind).collect();
         let slot_mode = detect_slots_mode(&kinds);
         let target = match slot_mode {
             SlotsMode::M1 => SlotKind::Password,
             SlotsMode::M2a => SlotKind::PasswordDevice,
-            _ => return Err(VaultError::invalid_operation("该模式不支持更改 KDF")),
+            _ => return Err(VaultError::invalid_operation("this mode does not support changing the KDF")),
         };
         let index = vault
             .slots
             .iter()
             .position(|s| s.kind == target)
-            .ok_or_else(|| VaultError::invalid_operation("vault 缺少口令槽位，无法更改 KDF"))?;
+            .ok_or_else(|| VaultError::invalid_operation("vault has no password slot, cannot change the KDF"))?;
         let slot = vault.slots[index].clone();
         let vault_id = vault.vault_id.clone().unwrap();
         let ad = build_slot_ad(&vault_id, slot.kind);
@@ -429,7 +429,7 @@ impl VaultService {
         let mac = format::compute_slots_mac(&k, vault.mac_input.as_ref().unwrap());
         if !bool::from(mac.ct_eq(vault.trailer.as_ref().unwrap().as_slice())) {
             return Err(VaultError::auth_tag(
-                "slots vault 尾部 HMAC 校验失败（header/条目被篡改）",
+                "slots vault trailing HMAC verify failed (header/entries tampered)",
             ));
         }
 
@@ -468,13 +468,13 @@ impl VaultService {
         let vault = format::load(&self.vault_path())?;
         if vault.mode == VaultMode::Slots {
             let vault_id = vault.vault_id.clone().ok_or_else(|| {
-                VaultError::invalid_data("slots vault 头部不完整（缺 vaultId/HMAC），拒绝加载")
+                VaultError::invalid_data("incomplete slots vault header (missing vaultId/HMAC), refusing to load")
             })?;
             let mac_input = vault.mac_input.clone().ok_or_else(|| {
-                VaultError::invalid_data("slots vault 头部不完整（缺 vaultId/HMAC），拒绝加载")
+                VaultError::invalid_data("incomplete slots vault header (missing vaultId/HMAC), refusing to load")
             })?;
             let trailer = vault.trailer.clone().ok_or_else(|| {
-                VaultError::invalid_data("slots vault 头部不完整（缺 vaultId/HMAC），拒绝加载")
+                VaultError::invalid_data("incomplete slots vault header (missing vaultId/HMAC), refusing to load")
             })?;
             let kinds: Vec<SlotKind> = vault.slots.iter().map(|s| s.kind).collect();
             let slot_mode = detect_slots_mode(&kinds);
@@ -487,7 +487,7 @@ impl VaultService {
             let mac = k.with_plain(|kk| format::compute_slots_mac(kk, &mac_input));
             if !bool::from(mac.ct_eq(trailer.as_slice())) {
                 return Err(VaultError::auth_tag(
-                    "slots vault 尾部 HMAC 校验失败（header/条目被篡改）",
+                    "slots vault trailing HMAC verify failed (header/entries tampered)",
                 ));
             }
             return Ok(k);
@@ -512,7 +512,7 @@ impl VaultService {
             // 这里返回全零占位以满足统一会话签名。
             return Ok(LockedBuffer::take(vec![0u8; KEY_SIZE]));
         }
-        Err(VaultError::invalid_data("不支持的 vault 模式，拒绝加载"))
+        Err(VaultError::invalid_data("unsupported vault mode, refusing to load"))
     }
 
     fn select_slot_and_kek(
@@ -526,16 +526,16 @@ impl VaultService {
         match slot_mode {
             SlotsMode::M1 => {
                 if label.is_some() {
-                    return Err(VaultError::invalid_operation("m1：不接受槽位标签"));
+                    return Err(VaultError::invalid_operation("m1: slot label not accepted"));
                 }
                 let secret = secret.ok_or_else(|| {
-                    VaultError::invalid_operation("slots 模式：解锁需要口令（握手第 4 字段）")
+                    VaultError::invalid_operation("slots mode: unlock requires a passphrase (4th handshake field)")
                 })?;
                 let slot = vault
                     .slots
                     .iter()
                     .find(|s| s.kind == SlotKind::Password)
-                    .ok_or_else(|| VaultError::invalid_operation("vault 无口令槽位，无法解锁"))?
+                    .ok_or_else(|| VaultError::invalid_operation("vault has no password slot, cannot unlock"))?
                     .clone();
                 let ad = build_slot_ad(vault_id, slot.kind);
                 let kek = LockedBuffer::take(crypto::argon2id(
@@ -546,14 +546,14 @@ impl VaultService {
             SlotsMode::M2a => {
                 if label == Some("rec") {
                     let secret = secret.ok_or_else(|| {
-                        VaultError::invalid_operation("m2a 恢复路径：需要恢复码（握手第 4 字段）")
+                        VaultError::invalid_operation("m2a recovery path: recovery code required (4th handshake field)")
                     })?;
                     let slot = vault
                         .slots
                         .iter()
                         .find(|s| s.kind == SlotKind::Recovery)
                         .ok_or_else(|| {
-                            VaultError::invalid_operation("vault 无恢复槽位，无法用恢复码解锁")
+                            VaultError::invalid_operation("vault has no recovery slot, cannot unlock with a recovery code")
                         })?
                         .clone();
                     let code_bytes = Zeroizing::new(recovery::decode_utf8(secret)?);
@@ -566,18 +566,18 @@ impl VaultService {
                     Ok((slot, kek))
                 } else if let Some(l) = label {
                     Err(VaultError::invalid_operation(format!(
-                        "m2a：未知槽位标签 [{l}]"
+                        "m2a: unknown slot label [{l}]"
                     )))
                 } else {
                     let secret = secret.ok_or_else(|| {
-                        VaultError::invalid_operation("m2a：解锁需要口令（握手第 4 字段）")
+                        VaultError::invalid_operation("m2a: unlock requires a passphrase (4th handshake field)")
                     })?;
                     let pd_slot = vault
                         .slots
                         .iter()
                         .find(|s| s.kind == SlotKind::PasswordDevice)
                         .ok_or_else(|| {
-                            VaultError::invalid_operation("vault 无口令+设备槽位，无法解锁")
+                            VaultError::invalid_operation("vault has no password+device slot, cannot unlock")
                         })?
                         .clone();
                     let device_secret = Zeroizing::new(device::load(&self.data_dir)?);
@@ -599,14 +599,14 @@ impl VaultService {
             SlotsMode::M2b => {
                 if label.is_some() {
                     return Err(VaultError::invalid_operation(
-                        "m2b：不接受槽位标签（握手仅 3 字段）",
+                        "m2b: slot label not accepted (handshake has 3 fields only)",
                     ));
                 }
                 let slot = vault
                     .slots
                     .iter()
                     .find(|s| s.kind == SlotKind::Device)
-                    .ok_or_else(|| VaultError::invalid_operation("vault 无设备槽位，无法解锁"))?
+                    .ok_or_else(|| VaultError::invalid_operation("vault has no device slot, cannot unlock"))?
                     .clone();
                 let device_secret = Zeroizing::new(device::load(&self.data_dir)?);
                 let kek = LockedBuffer::take(crypto::hkdf_sha256(
@@ -618,7 +618,7 @@ impl VaultService {
                 Ok((slot, kek))
             }
             SlotsMode::None => Err(VaultError::invalid_data(
-                "slots vault 槽位集合无法识别（无可用因子），拒绝加载",
+                "unrecognized slots vault slot set (no usable factor), refusing to load",
             )),
         }
     }
@@ -670,7 +670,7 @@ impl VaultService {
         if vault.mode == VaultMode::Plain {
             if plaintext.len() > format::MAX_PLAIN_ENTRY_BYTES {
                 return Err(VaultError::argument(format!(
-                    "单条凭据过大：明文上限 {} B，当前 {} B",
+                    "credential too large: plaintext limit {} B, current {} B",
                     format::MAX_PLAIN_ENTRY_BYTES,
                     plaintext.len()
                 )));

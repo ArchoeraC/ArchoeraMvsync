@@ -11,7 +11,7 @@ import 'package:archoera_mvsync/stores/app_prefs.dart';
 
 void main() {
   group('lyricEngine', () {
-    test('三档：默认 / 歌词墙 / AMLL', () {
+    test('three modes: default / lyrics wall / AMLL', () {
       expect(AppPrefs().lyricEngine, 'legacy');
       expect(
         AppPrefs(initialData: {lyricEngineKey: 'wall'}).lyricEngine,
@@ -23,7 +23,7 @@ void main() {
       );
     });
 
-    test('非法值回落到默认', () {
+    test('invalid values fall back to default', () {
       expect(
         AppPrefs(initialData: {lyricEngineKey: 'unknown'}).lyricEngine,
         'legacy',
@@ -32,11 +32,11 @@ void main() {
   });
 
   group('lyricFollowAccent', () {
-    test('默认关闭', () {
+    test('off by default', () {
       expect(AppPrefs().lyricFollowAccent, isFalse);
     });
 
-    test('可开启且不影响手调高亮色的存储', () {
+    test('can be enabled without affecting the stored hand-tuned highlight color', () {
       final base = AppPrefs().copyWithLyricStyle(playedColor: 0xFF112233);
       expect(base.lyricPlayedColor, 0xFF112233);
 
@@ -50,18 +50,18 @@ void main() {
     });
   });
 
-  group('amllBlurQuality（失焦档位）', () {
-    test('默认 auto（自动，带帧预算兜底）', () {
+  group('amllBlurQuality (blur tier)', () {
+    test('auto by default (automatic, with a frame budget fallback)', () {
       expect(AppPrefs().amllBlurQuality, 'auto');
     });
 
-    test('四个档位都能写入并读回', () {
+    test('all four tiers round-trip through storage', () {
       for (final q in amllBlurQualities) {
         expect(AppPrefs().copyWithAmll(blurQuality: q).amllBlurQuality, q);
       }
     });
 
-    test('非法/未知值回落到 auto，不写入脏值', () {
+    test('invalid / unknown values fall back to auto without persisting junk', () {
       expect(
         AppPrefs(initialData: {amllBlurQualityKey: 'bogus'}).amllBlurQuality,
         'auto',
@@ -72,7 +72,7 @@ void main() {
       );
     });
 
-    test('旧键 amll.enableBlur=false 迁移为 off；新键优先', () {
+    test('legacy amll.enableBlur=false migrates to off and the new key wins', () {
       expect(
         AppPrefs(initialData: {amllEnableBlurKey: false}).amllBlurQuality,
         'off',
@@ -94,14 +94,14 @@ void main() {
     });
   });
 
-  group('AMLL DB 在线 TTML 歌词偏好', () {
-    test('默认关闭 + 默认服务端模板', () {
+  group('AMLL DB online TTML lyrics preference', () {
+    test('off by default with the default server template', () {
       final p = AppPrefs();
       expect(p.lyricEnableOnlineTtml, isFalse);
       expect(p.lyricAmllDbServer, defaultAmllDbServer);
     });
 
-    test('开关与服务端可写入读回', () {
+    test('the switch and the server template round-trip through storage', () {
       final p = AppPrefs().copyWithLyricTtml(
         enable: true,
         server: 'https://x/%p/%s.ttml',
@@ -111,7 +111,7 @@ void main() {
       expect(p.copyWithLyricTtml(enable: false).lyricEnableOnlineTtml, isFalse);
     });
 
-    test('非法模板（缺 %p/%s 或空）回落默认，不写入脏值', () {
+    test('an invalid template (missing %p/%s or empty) falls back to default without persisting junk', () {
       expect(
         AppPrefs(initialData: {lyricAmllDbServerKey: 'https://x/%s.ttml'})
             .lyricAmllDbServer,
@@ -128,8 +128,8 @@ void main() {
     });
   });
 
-  group('词级对唱混排开关', () {
-    test('默认开启，可关闭并写回', () {
+  group('word-level duet mixing switch', () {
+    test('on by default, can be turned off and written back', () {
       expect(AppPrefs().lyricDuetMix, isTrue);
       final off = AppPrefs().copyWithLyricDuetMix(false);
       expect(off.lyricDuetMix, isFalse);

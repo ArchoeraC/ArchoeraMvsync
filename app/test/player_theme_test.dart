@@ -48,18 +48,18 @@ ThemeData _playerTheme(String mode, {bool highContrast = false}) {
 }
 
 void main() {
-  test('浅色模式下播放页仍使用暗色主题（前景保持亮色）', () {
+  test('the player keeps the dark theme in light mode (foreground stays bright)', () {
     final theme = _playerTheme('light');
     expect(theme.brightness, Brightness.dark);
     expect(theme.colorScheme.brightness, Brightness.dark);
     expect(
       theme.colorScheme.onSurface.computeLuminance(),
       greaterThan(0.5),
-      reason: '前景必须为亮色，避免压在暗背景上出现「反色」',
+      reason: 'the foreground must be bright to avoid an inverted look on the dark background',
     );
   });
 
-  test('深色模式与浅色模式的播放页主题一致', () {
+  test('the player theme is identical in dark and light mode', () {
     final light = _playerTheme('light');
     final dark = _playerTheme('dark');
     expect(light.brightness, dark.brightness);
@@ -67,7 +67,7 @@ void main() {
     expect(light.colorScheme.surface, dark.colorScheme.surface);
   });
 
-  test('高对比度偏好同步到播放页主题（不再漏传）', () {
+  test('the high contrast preference reaches the player theme (no longer dropped)', () {
     final normal = _playerTheme('dark');
     final contrast = _playerTheme('dark', highContrast: true);
     // 描边/分隔线在高对比下更亮更粗，次级前景更亮。
@@ -86,11 +86,11 @@ void main() {
     expect(
       contrast.colorScheme.outlineVariant,
       isNot(normal.colorScheme.outlineVariant),
-      reason: 'outlineVariant 的不透明度也应随高对比度收紧',
+      reason: 'outlineVariant opacity should also tighten with high contrast',
     );
   });
 
-  test('高对比度：输入框/滚动条/滑块/进度条主题同步增强', () {
+  test('high contrast: input / scrollbar / slider / progress bar themes are strengthened too', () {
     final normal = _playerTheme('dark');
     final contrast = _playerTheme('dark', highContrast: true);
 

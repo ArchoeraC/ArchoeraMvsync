@@ -105,7 +105,7 @@ const zk_loudness_measure = loudness_capi.zk_loudness_measure;
 
 const testing = std.testing;
 
-test "zk_submit_decode: submit→wait 帧数/采样率与 sync 一致；重复 wait/free 安全" {
+test "zk_submit_decode: submit then wait gives the same frame count and sample rate as sync; repeated wait and free are safe" {
     var tmp = testing.tmpDir(.{});
     defer tmp.cleanup();
     const io_inst = std.Io.Threaded.global_single_threaded.io();
@@ -140,7 +140,7 @@ test "zk_submit_decode: submit→wait 帧数/采样率与 sync 一致；重复 w
     zk_task_free(null); // NULL 空操作
 }
 
-test "zk_submit_decode: 不存在的 path → 负状态码（与 decode_once 对齐）；未 wait 直接 free 安全" {
+test "zk_submit_decode: a missing path -> negative status (matches decode_once); free without wait is safe" {
     const h = try khost.Host.init(std.heap.c_allocator, .{ .min_workers = 1, .max_workers = 2, .cap_tasks = 4 });
     defer {
         h.shutdown();
@@ -162,7 +162,7 @@ test "zk_submit_decode: 不存在的 path → 负状态码（与 decode_once 对
     zk_task_free(t2);
 }
 
-test "zk_submit_decode: 参数非法（h/path/out 空、max_frames=0）→ null" {
+test "zk_submit_decode: invalid params (empty h, path or out; max_frames=0) -> null" {
     var out: [8]f32 = undefined;
     try testing.expect(zk_submit_decode(null, "x.wav", &out, 8, null) == null);
     const h = try khost.Host.init(std.heap.c_allocator, .{ .min_workers = 1, .max_workers = 1, .cap_tasks = 1 });
@@ -175,7 +175,7 @@ test "zk_submit_decode: 参数非法（h/path/out 空、max_frames=0）→ null"
     try testing.expect(zk_submit_decode(h, "x.wav", &out, 0, null) == null);
 }
 
-test "zk_submit_decode: 任务槽满（cap=1）→ null（InstanceLimit）；释放后可再提交" {
+test "zk_submit_decode: task slots full (cap=1) -> null (InstanceLimit); submit works again after release" {
     const h = try khost.Host.init(std.heap.c_allocator, .{ .min_workers = 1, .max_workers = 1, .cap_tasks = 1 });
     var gate = std.atomic.Value(bool).init(false);
     defer {
@@ -285,7 +285,7 @@ fn expectGold(pcm: []const f32) !void {
     }
 }
 
-test "zk_submit: decode 三源（path/mem/cb）逐样本与 sync 一致；outcome/status/frames 对齐" {
+test "zk_submit: all three decode sources (path/mem/cb) match sync samples; outcome, status and frames align" {
     var tmp = testing.tmpDir(.{});
     defer tmp.cleanup();
     const io_inst = std.Io.Threaded.global_single_threaded.io();
@@ -361,7 +361,7 @@ test "zk_submit: decode 三源（path/mem/cb）逐样本与 sync 一致；outcom
     }
 }
 
-test "zk_submit: metadata kind 池内 probe+open 填 ZkMetaInfo；参数非法 → null + errbuf 状态" {
+test "zk_submit: the metadata kind probes and opens inside the pool to fill ZkMetaInfo; invalid params -> null plus an errbuf status" {
     var tmp = testing.tmpDir(.{});
     defer tmp.cleanup();
     const io_inst = std.Io.Threaded.global_single_threaded.io();
@@ -416,7 +416,7 @@ test "zk_submit: metadata kind 池内 probe+open 填 ZkMetaInfo；参数非法 �
     try testing.expect(zk_submit(h, &req_eb) == null);
 }
 
-test "zk_submit: 未完工任务 wait_timeout 超时返回 0，放行后返回 1" {
+test "zk_submit: an unfinished task returns 0 from wait_timeout and 1 once released" {
     const h = try khost.Host.init(std.heap.c_allocator, .{ .min_workers = 1, .max_workers = 1, .cap_tasks = 2 });
     var gate = std.atomic.Value(bool).init(false);
     defer {
@@ -622,7 +622,7 @@ fn bigWavBytes(allocator: std.mem.Allocator, nframes: usize) ![]u8 {
     return b;
 }
 
-test "AS4 zk_submit format_hint: 正确提示免 probe；错误提示回退；均与 decode_once 逐样本一致" {
+test "AS4 zk_submit format_hint: a correct hint skips probe, a wrong hint falls back, both match decode_once samples" {
     var tmp = testing.tmpDir(.{});
     defer tmp.cleanup();
     const io_inst = std.Io.Threaded.global_single_threaded.io();
@@ -676,7 +676,7 @@ test "AS4 zk_submit format_hint: 正确提示免 probe；错误提示回退；�
     }
 }
 
-test "AS5 zk_task_cancel: 排队任务未开工即取消 → wait=-aborted、outcome=ERROR、status=aborted" {
+test "AS5 zk_task_cancel: a queued task cancelled before it starts -> wait=-aborted, outcome=ERROR, status=aborted" {
     const h = try khost.Host.init(std.heap.c_allocator, .{ .min_workers = 1, .max_workers = 1, .cap_tasks = 2 });
     var gate = std.atomic.Value(bool).init(false);
     defer {
@@ -722,7 +722,7 @@ test "AS5 zk_task_cancel: 排队任务未开工即取消 → wait=-aborted、out
     zk_task_free(t);
 }
 
-test "AS5 decodeIntoSource: 取消标志在解码中被观察到 → -aborted（chunk 边界协作）" {
+test "AS5 decodeIntoSource: the cancel flag is observed mid-decode -> -aborted (cooperative at chunk boundaries)" {
     const NFRAMES = 20000;
     const wav_bytes = try bigWavBytes(testing.allocator, NFRAMES);
     defer testing.allocator.free(wav_bytes);
@@ -788,7 +788,7 @@ test "AS5 decodeIntoSource: 取消标志在解码中被观察到 → -aborted（
     try testing.expectEqual(@as(isize, NFRAMES), n2);
 }
 
-test "N4 流缓冲预算: 超预算 cb 源拒绝打开；变长缓冲真实生效；释放后账目归零" {
+test "N4 stream buffer budget: an over-budget cb source refuses to open, the variable buffer really applies, accounting returns to zero after release" {
     defer {
         streambuf.setBudget(0);
         streambuf.setPeekBytes(@intCast(streambuf.default_peek_bytes));
@@ -871,7 +871,7 @@ fn sineWavBytes(
     return b;
 }
 
-test "zk_loudness_measure: 解码立体声 1kHz 正弦 WAV → 有效响应/峰值；缺失路径负码" {
+test "zk_loudness_measure: decoding a stereo 1kHz sine WAV gives a valid response and peak; a missing path gives a negative code" {
     var tmp = testing.tmpDir(.{});
     defer tmp.cleanup();
     const io_inst = std.Io.Threaded.global_single_threaded.io();

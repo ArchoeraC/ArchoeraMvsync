@@ -59,22 +59,22 @@ BoxDecoration _pillDecoration(WidgetTester tester) {
 }
 
 void main() {
-  testWidgets('暂停态为圆角方形，播放态为横向椭圆，且主题色实心底', (tester) async {
+  testWidgets('paused state is a rounded square and playing state a wide ellipse, both filled with the theme color', (tester) async {
     await _pump(tester, playing: false, onPressed: () {});
     final paused = _pillRect(tester);
-    expect(paused.width, closeTo(paused.height, 0.001), reason: '暂停时应为 1:1 方形');
+    expect(paused.width, closeTo(paused.height, 0.001), reason: 'should be a 1:1 square while paused');
     final pausedRadius =
         (_pillDecoration(tester).borderRadius! as BorderRadius).topLeft.x;
     expect(
       pausedRadius,
       closeTo(paused.height * PlayPauseButton.radiusFactor, 0.001),
-      reason: '暂停态为方圆角而非半圆（正圆）',
+      reason: 'the paused state uses square-rounded corners, not a half circle (full circle)',
     );
     expect(pausedRadius, lessThan(paused.height / 2));
 
     await _pump(tester, playing: true, onPressed: () {});
     final playing = _pillRect(tester);
-    expect(playing.width, greaterThan(playing.height), reason: '播放时应为横向椭圆');
+    expect(playing.width, greaterThan(playing.height), reason: 'should be a wide ellipse while playing');
     expect(
       playing.width / playing.height,
       closeTo(PlayPauseButton.ellipseFactor, 0.001),
@@ -88,14 +88,14 @@ void main() {
     );
     final playingRadius =
         (_pillDecoration(tester).borderRadius! as BorderRadius).topLeft.x;
-    expect(playingRadius, greaterThan(pausedRadius), reason: '播放态圆角展开为胶囊半圆');
+    expect(playingRadius, greaterThan(pausedRadius), reason: 'the playing state radius expands to a capsule half circle');
 
     final scheme = Theme.of(tester.element(find.byType(PlayPauseButton)))
         .colorScheme;
     expect(_pillDecoration(tester).color, scheme.primary);
   });
 
-  testWidgets('插槽随形状收紧/展开，两侧控件跟随让位（左右对称）', (tester) async {
+  testWidgets('the slot tightens / expands with the shape and both side controls yield symmetrically', (tester) async {
     Widget build(bool playing) => MaterialApp(
       home: Scaffold(
         body: Center(
@@ -119,7 +119,7 @@ void main() {
     expect(
       slotPaused.width,
       closeTo(slotPaused.height, 0.001),
-      reason: '暂停插槽=正圆',
+      reason: 'paused slot = full circle',
     );
 
     await tester.pumpWidget(build(true));
@@ -140,7 +140,7 @@ void main() {
     expect(
       slotPlay.width,
       closeTo(slotPlay.height * PlayPauseButton.ellipseFactor, 0.001),
-      reason: '播放插槽=椭圆宽',
+      reason: 'playing slot = ellipse width',
     );
     // 左右控件各让出相同距离 → 按钮始终居中。
     final leftDelta = leftPaused.left - leftPlay.left;
@@ -150,11 +150,11 @@ void main() {
     expect(
       slotPlay.center.dx,
       closeTo((leftPlay.right + rightPlay.left) / 2, 0.001),
-      reason: '按钮插槽在两侧控件间居中',
+      reason: 'the button slot centers between the side controls',
     );
   });
 
-  testWidgets('形状切换有过渡：中途宽度介于方形与椭圆之间', (tester) async {
+  testWidgets('shape switching animates: the mid-frame width lies between square and ellipse', (tester) async {
     Widget build(bool playing) => MaterialApp(
       home: Scaffold(
         body: Center(
@@ -171,7 +171,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 60));
     final mid = _pillRect(tester).width;
-    expect(mid, greaterThan(circle), reason: '应从方形开始展开');
+    expect(mid, greaterThan(circle), reason: 'should start expanding from the square');
     expect(
       mid,
       lessThan(
@@ -184,10 +184,10 @@ void main() {
 
     await tester.pump(const Duration(milliseconds: 400));
     final ellipse = _pillRect(tester).width;
-    expect(ellipse, greaterThan(mid), reason: '最终展开成椭圆');
+    expect(ellipse, greaterThan(mid), reason: 'finally expands into an ellipse');
   });
 
-  testWidgets('缓冲中显示进度圈且不可点', (tester) async {
+  testWidgets('shows a progress ring while buffering and is not tappable', (tester) async {
     var taps = 0;
     await _pump(
       tester,
@@ -201,7 +201,7 @@ void main() {
     expect(taps, 0);
   });
 
-  testWidgets('有内容时点击触发回调，无内容时禁用', (tester) async {
+  testWidgets('tapping fires the callback when there is content and is disabled without it', (tester) async {
     var taps = 0;
     await _pump(tester, playing: false, onPressed: () => taps++);
     await tester.tap(find.byType(PlayPauseButton));

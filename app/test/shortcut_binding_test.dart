@@ -40,7 +40,7 @@ void main() {
     expect(ShortcutAction.back.defaultBinding, 'escape');
   });
 
-  test('parseBinding 可关闭系统自动重复', () {
+  test('parseBinding can disable system key repeat', () {
     final repeating = parseBinding('ctrl+k');
     final oneShot = parseBinding('ctrl+k', includeRepeats: false);
     expect((repeating! as SingleActivator).includeRepeats, isTrue);
@@ -49,7 +49,7 @@ void main() {
     expect(encodeBinding(oneShot), 'ctrl+k');
   });
 
-  test('开关/导航类动作不响应按键重复，持续型动作响应', () {
+  test('toggle/navigation actions ignore key repeat, continuous actions respond', () {
     for (final action in [
       ShortcutAction.openPlayer,
       ShortcutAction.back,

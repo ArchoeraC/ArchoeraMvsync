@@ -52,13 +52,13 @@ String _fieldText(WidgetTester tester) =>
     tester.widget<TextField>(find.byType(TextField)).controller!.text;
 
 void main() {
-  testWidgets('壳内容卸载重建后：文本按 store 回填（搜索不丢）', (tester) async {
+  testWidgets('shell content rebuild after unmount: text refilled from store (search not lost)', (tester) async {
     // 「store」：真值在组件之外，卸载不丢失（等价 libraryStoreProvider）。
     var store = '周杰伦';
     void onChanged(String q) => store = q;
 
     await _pump(tester, show: true, query: store, onChanged: onChanged);
-    expect(_fieldText(tester), '周杰伦', reason: '初次构建按 store 回填');
+    expect(_fieldText(tester), '周杰伦', reason: 'first build refills from store');
 
     // 播放页完全展开 → 壳内容卸载（搜索框整棵子树被移除）
     await _pump(tester, show: false, query: store, onChanged: onChanged);
@@ -67,17 +67,17 @@ void main() {
     // 关闭播放页 → 壳内容重建：文本必须仍是 store 里的查询（旧实现这里为空，
     // 而列表仍是筛选结果 → 用户可见的不一致）
     await _pump(tester, show: true, query: store, onChanged: onChanged);
-    expect(_fieldText(tester), '周杰伦', reason: '重建后不得清空（列表仍按该查询筛选）');
+    expect(_fieldText(tester), '周杰伦', reason: 'must not be cleared after rebuild (list still filters by that query)');
   });
 
-  testWidgets('输入回写 store；store 清空时文本跟随清空', (tester) async {
+  testWidgets('input writes back to store; empty store clears the text', (tester) async {
     var store = '';
     await _pump(tester, show: true, query: store, onChanged: (q) => store = q);
     expect(_fieldText(tester), isEmpty);
 
     // 输入 → onChanged 回写 store（调用方写 store；这里模拟 store 同步生效）
     await tester.enterText(find.byType(TextField), '林俊杰');
-    expect(store, '林俊杰', reason: '输入必须回写 store（真值来源）');
+    expect(store, '林俊杰', reason: 'input must write back to store (source of truth)');
 
     // store 同步回灌：文本不变（不打断输入）
     await _pump(tester, show: true, query: store, onChanged: (q) => store = q);
@@ -88,7 +88,7 @@ void main() {
     expect(_fieldText(tester), isEmpty);
   });
 
-  testWidgets('清除按钮：清空文本并回写空串', (tester) async {
+  testWidgets('clear button: clears text and writes an empty string back', (tester) async {
     String? last;
     await _pump(tester, show: true, query: '周杰伦', onChanged: (q) => last = q);
     expect(_fieldText(tester), '周杰伦');

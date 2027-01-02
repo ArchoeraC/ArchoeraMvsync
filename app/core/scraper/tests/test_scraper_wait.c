@@ -118,16 +118,16 @@ int main(void)
     void* h = make_handle(dir, db);
     CHECK(h != NULL, "A create");
     if (h) {
-        CHECK(archoera_scraper_run(h) == 1, "A run 启动");
+        CHECK(archoera_scraper_run(h) == 1, "A run started");
         char buf[4096];
         long long t0 = now_ms();
         int r = archoera_scraper_wait_event(h, buf, sizeof(buf), 8000);
         long long dt = now_ms() - t0;
-        CHECK(r > 0, "A 事件即时返回 (>0)");
-        CHECK(strstr(buf, "\"type\"") != NULL, "A 事件为 JSON 行");
+        CHECK(r > 0, "A event returned immediately (>0)");
+        CHECK(strstr(buf, "\"type\"") != NULL, "A event is a JSON line");
         if (r > 0) fprintf(stderr, "        first event: %.*s (%.0fms)\n",
                            r < 80 ? r : 80, buf, (double)dt);
-        CHECK(dt < 3000, "A 到达应即时（<3s，非轮询节拍）");
+        CHECK(dt < 3000, "A arrival must be immediate (<3s, not a polling tick)");
 
         /* worker 跑完（empty+done）后排空，制造「无事件」稳态 */
         wait_done(h, 10000);
@@ -140,10 +140,10 @@ int main(void)
             int r2 = archoera_scraper_wait_event(h, buf, sizeof(buf), 300);
             long long dt2 = now_ms() - w0;
             double cpu = (double)(clock() - c0) / CLOCKS_PER_SEC;
-            CHECK(r2 == 0, "B 超时（无事件）返 0");
+            CHECK(r2 == 0, "B timeout (no event) returned 0");
             CHECK(dt2 >= 250 && dt2 < 3000,
-                  "B 超时按时返回（约 300ms，非忙等暴走）");
-            CHECK(cpu < 0.2, "B 阻塞期间 CPU≈0（条件变量睡眠，非轮询自旋）");
+                  "B timeout returned on time (about 300ms, not busy waiting)");
+            CHECK(cpu < 0.2, "B CPU≈0 while blocked (condvar sleep, not spin)");
             fprintf(stderr, "        timeout elapsed=%lldms cpu=%.0fms\n",
                     dt2, cpu * 1000.0);
         }
@@ -155,7 +155,7 @@ int main(void)
             memset(&w, 0, sizeof(w));
             w.h = h;
             CHECK(pthread_create(&th, NULL, waiter_fn, &w) == 0,
-                  "C 派生阻塞等待线程");
+                  "C spawn blocking waiter thread");
             /* 确定性：等线程即将进入 wait_event 再留调度余量，确保其已
                阻塞在条件变量上（destroy 与 wait_event 并发契约的落点） */
             {
@@ -169,11 +169,11 @@ int main(void)
                 struct timespec ts = {0, 50 * 1000000L};
                 nanosleep(&ts, NULL);
             }
-            CHECK(w.finished == 0, "C 等待线程此刻仍阻塞（未自退）");
+            CHECK(w.finished == 0, "C waiter thread still blocked (did not exit)");
             archoera_scraper_destroy(h); /* 应唤醒 + drain + 释放 */
             pthread_join(th, NULL);
-            CHECK(w.finished == 1, "C destroy 后等待线程返回");
-            CHECK(w.r == -1, "C 等待线程返回 -1（已销毁）");
+            CHECK(w.finished == 1, "C waiter thread returned after destroy");
+            CHECK(w.r == -1, "C waiter thread returned -1 (already destroyed)");
             h = NULL; /* 已释放 */
         }
 
@@ -189,9 +189,9 @@ int main(void)
             int r3 = archoera_scraper_wait_event(h, buf, sizeof(buf), 1500);
             long long dt3 = now_ms() - w0;
             double cpu = (double)(clock() - c0) / CLOCKS_PER_SEC;
-            CHECK(r3 == 0, "E 静置 1.5s 超时返 0");
-            CHECK(dt3 >= 1300 && dt3 < 5000, "E 约 1.5s 返回");
-            CHECK(cpu < 0.3, "E 1.5s 静置 CPU≈0（无周期唤醒/自旋）");
+            CHECK(r3 == 0, "E idle 1.5s timeout returned 0");
+            CHECK(dt3 >= 1300 && dt3 < 5000, "E returned in about 1.5s");
+            CHECK(cpu < 0.3, "E CPU≈0 during 1.5s idle (no periodic wakeup/spin)");
             fprintf(stderr, "        idle elapsed=%lldms cpu=%.0fms\n",
                     dt3, cpu * 1000.0);
             archoera_scraper_destroy(h);
@@ -203,12 +203,12 @@ int main(void)
     /* ── D：create/run/destroy/再 create 稳定（无泄漏/无悬垂） ──── */
     for (int i = 0; i < 3; i++) {
         void* h2 = make_handle(dir, db);
-        CHECK(h2 != NULL, "D create 循环");
+        CHECK(h2 != NULL, "D create loop");
         if (h2) {
-            CHECK(archoera_scraper_run(h2) == 1, "D run 循环");
+            CHECK(archoera_scraper_run(h2) == 1, "D run loop");
             char buf[4096];
             int r = archoera_scraper_wait_event(h2, buf, sizeof(buf), 8000);
-            CHECK(r > 0, "D 新句柄事件可取");
+            CHECK(r > 0, "D new handle event available");
             archoera_scraper_destroy(h2);
         }
     }

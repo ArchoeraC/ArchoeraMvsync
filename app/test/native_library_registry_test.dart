@@ -33,9 +33,9 @@ String? _probeLib() {
 
 void main() {
   final lib = _probeLib();
-  test('acquire/release 引用计数与卸载', () {
+  test('acquire / release ref counting and unload', () {
     if (lib == null) {
-      markTestSkipped('本机无可用探测库');
+      markTestSkipped('no probe library available on this machine');
       return;
     }
     expect(registry.isOpen(NativeModule.scraper), isFalse);
@@ -51,9 +51,9 @@ void main() {
     expect(registry.isOpen(NativeModule.scraper), isFalse);
   });
 
-  test('重复 release 安全', () {
+  test('duplicate release is safe', () {
     if (lib == null) {
-      markTestSkipped('本机无可用探测库');
+      markTestSkipped('no probe library available on this machine');
       return;
     }
     expect(registry.release(NativeModule.scraper), isFalse);

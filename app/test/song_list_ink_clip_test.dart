@@ -26,7 +26,7 @@ class _FakeAppPrefsNotifier extends AppPrefsNotifier {
 }
 
 void main() {
-  testWidgets('SongList 的歌曲列表被 InkClip 包裹', (tester) async {
+  testWidgets('the SongList song list is wrapped in InkClip', (tester) async {
     const track = Track(
       id: '1',
       title: 'Test Track',

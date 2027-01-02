@@ -50,7 +50,7 @@ extension _FavoritesPageActions on _FavoritesPageState {
       });
     } catch (e) {
       if (!mounted) return;
-      Log.e('favorites', '拉取收藏失败 ($key): $e');
+      Log.e('favorites', 'fetch favorites failed ($key): $e');
       setState(() {
         _error[key] = '$e';
         _loading.remove(key);

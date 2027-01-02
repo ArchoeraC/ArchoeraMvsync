@@ -103,11 +103,11 @@ func Open(cfg Config) (*Session, error) {
 		scheme = "http"
 	}
 	if scheme != "http" && scheme != "https" {
-		return nil, newError(CodeProtocol, "不支持的协议 %q", cfg.Scheme)
+		return nil, newError(CodeProtocol, "unsupported scheme %q", cfg.Scheme)
 	}
 	host := strings.TrimSpace(cfg.Host)
 	if host == "" {
-		return nil, newError(CodeProtocol, "服务器地址为空")
+		return nil, newError(CodeProtocol, "server address is empty")
 	}
 	port := cfg.Port
 	if port <= 0 {
@@ -185,7 +185,7 @@ func (s *Session) Call(id, method string, params json.RawMessage) error {
 	closed := s.closed
 	s.mu.Unlock()
 	if closed {
-		return newError(CodeCanceled, "会话已关闭")
+		return newError(CodeCanceled, "session closed")
 	}
 	go func() {
 		data, err := s.dispatch(method, params)
@@ -244,7 +244,7 @@ func (s *Session) dispatch(method string, raw json.RawMessage) (any, error) {
 	case "getCover":
 		return s.cover(ctx, raw)
 	default:
-		return nil, newError(CodeProtocol, "不支持的方法 %q", method)
+		return nil, newError(CodeProtocol, "unsupported method %q", method)
 	}
 }
 
@@ -290,7 +290,7 @@ func (s *Session) ensureToken(ctx context.Context) error {
 
 func (s *Session) login(ctx context.Context) error {
 	if s.cfg.Username == "" {
-		return newError(CodeAuth, "缺少用户名")
+		return newError(CodeAuth, "missing username")
 	}
 	body := map[string]string{"username": s.cfg.Username, "password": s.cfg.Password}
 	res, err := s.doJSON(ctx, http.MethodPost, "/api/v1/auth/login", nil, body, nil, false)
@@ -299,10 +299,10 @@ func (s *Session) login(ctx context.Context) error {
 	}
 	var lr loginResp
 	if err := json.Unmarshal(res, &lr); err != nil {
-		return newError(CodeProtocol, "登录响应解析失败: %v", err)
+		return newError(CodeProtocol, "login response decode failed: %v", err)
 	}
 	if lr.AccessToken == "" {
-		return newError(CodeAuth, "登录未返回 access_token")
+		return newError(CodeAuth, "login returned no access_token")
 	}
 	s.setTokens(lr.AccessToken, lr.RefreshToken, lr.ExpiresIn)
 	return nil
@@ -313,7 +313,7 @@ func (s *Session) refreshToken(ctx context.Context) error {
 	refresh := s.refresh
 	s.mu.Unlock()
 	if refresh == "" {
-		return newError(CodeAuth, "缺少 refresh_token")
+		return newError(CodeAuth, "missing refresh_token")
 	}
 	body := map[string]string{"refresh_token": refresh}
 	res, err := s.doJSON(ctx, http.MethodPost, "/api/v1/auth/refresh", nil, body, nil, false)
@@ -322,10 +322,10 @@ func (s *Session) refreshToken(ctx context.Context) error {
 	}
 	var lr loginResp
 	if err := json.Unmarshal(res, &lr); err != nil {
-		return newError(CodeProtocol, "刷新响应解析失败: %v", err)
+		return newError(CodeProtocol, "refresh response decode failed: %v", err)
 	}
 	if lr.AccessToken == "" {
-		return newError(CodeAuth, "刷新未返回 access_token")
+		return newError(CodeAuth, "refresh returned no access_token")
 	}
 	s.setTokens(lr.AccessToken, lr.RefreshToken, lr.ExpiresIn)
 	return nil
@@ -398,7 +398,7 @@ func (s *Session) doJSON(
 	}
 	if target != nil {
 		if err := json.Unmarshal(raw, target); err != nil {
-			return nil, newError(CodeProtocol, "响应解析失败: %v", err)
+			return nil, newError(CodeProtocol, "response decode failed: %v", err)
 		}
 	}
 	return raw, nil
@@ -414,7 +414,7 @@ func (s *Session) do(
 	if body != nil {
 		b, err := json.Marshal(body)
 		if err != nil {
-			return nil, 0, newError(CodeProtocol, "请求编码失败: %v", err)
+			return nil, 0, newError(CodeProtocol, "request encode failed: %v", err)
 		}
 		reader = bytes.NewReader(b)
 	}
@@ -424,7 +424,7 @@ func (s *Session) do(
 	}
 	req, err := http.NewRequestWithContext(ctx, method, u, reader)
 	if err != nil {
-		return nil, 0, newError(CodeProtocol, "请求构造失败: %v", err)
+		return nil, 0, newError(CodeProtocol, "request build failed: %v", err)
 	}
 	req.Header.Set("Accept", "application/json")
 	req.Header.Set("User-Agent", "ArchoeraMvsync")
@@ -448,17 +448,17 @@ func (s *Session) do(
 
 func transportError(err error) error {
 	if errors.Is(err, context.DeadlineExceeded) {
-		return newError(CodeTimeout, "请求超时")
+		return newError(CodeTimeout, "request timeout")
 	}
 	var ne net.Error
 	if errors.As(err, &ne) && ne.Timeout() {
-		return newError(CodeTimeout, "请求超时: %v", err)
+		return newError(CodeTimeout, "request timeout: %v", err)
 	}
 	var ue *url.Error
 	if errors.As(err, &ue) && ue.Timeout() {
-		return newError(CodeTimeout, "请求超时: %v", err)
+		return newError(CodeTimeout, "request timeout: %v", err)
 	}
-	return newError(CodeNetwork, "网络请求失败: %v", err)
+	return newError(CodeNetwork, "network request failed: %v", err)
 }
 
 func statusError(status int, body []byte) error {
@@ -480,9 +480,9 @@ func statusError(status int, body []byte) error {
 	}
 	switch status {
 	case http.StatusUnauthorized, http.StatusForbidden:
-		return newError(CodeAuth, "鉴权失败 (HTTP %d)", status)
+		return newError(CodeAuth, "auth failed (http %d)", status)
 	case http.StatusNotFound:
-		return newError(CodeNotFound, "资源不存在 (HTTP 404)")
+		return newError(CodeNotFound, "resource not found (http 404)")
 	}
 	if msg == "" {
 		msg = fmt.Sprintf("HTTP %d", status)
@@ -546,7 +546,7 @@ func (s *Session) listSongs(ctx context.Context, raw json.RawMessage) (any, erro
 	var p listParams
 	if len(raw) > 0 {
 		if err := json.Unmarshal(raw, &p); err != nil {
-			return nil, newError(CodeProtocol, "参数解析失败: %v", err)
+			return nil, newError(CodeProtocol, "argument decode failed: %v", err)
 		}
 	}
 	q := url.Values{}
@@ -600,7 +600,7 @@ func (s *Session) listFacets(ctx context.Context, field string, raw json.RawMess
 	var p listParams
 	if len(raw) > 0 {
 		if err := json.Unmarshal(raw, &p); err != nil {
-			return nil, newError(CodeProtocol, "参数解析失败: %v", err)
+			return nil, newError(CodeProtocol, "argument decode failed: %v", err)
 		}
 	}
 	q := url.Values{"field": {field}}
@@ -690,11 +690,11 @@ func (s *Session) playlistSongs(ctx context.Context, raw json.RawMessage) (any, 
 	}
 	if len(raw) > 0 {
 		if err := json.Unmarshal(raw, &p); err != nil {
-			return nil, newError(CodeProtocol, "参数解析失败: %v", err)
+			return nil, newError(CodeProtocol, "argument decode failed: %v", err)
 		}
 	}
 	if p.PlaylistID <= 0 {
-		return nil, newError(CodeProtocol, "缺少 playlistId")
+		return nil, newError(CodeProtocol, "missing playlistId")
 	}
 	q := url.Values{}
 	if p.Limit > 0 {
@@ -724,11 +724,11 @@ func (s *Session) streamURL(raw json.RawMessage) (any, error) {
 	}
 	if len(raw) > 0 {
 		if err := json.Unmarshal(raw, &p); err != nil {
-			return nil, newError(CodeProtocol, "参数解析失败: %v", err)
+			return nil, newError(CodeProtocol, "argument decode failed: %v", err)
 		}
 	}
 	if p.SongID <= 0 {
-		return nil, newError(CodeProtocol, "缺少 songId")
+		return nil, newError(CodeProtocol, "missing songId")
 	}
 	q := url.Values{}
 	switch p.Quality {
@@ -759,11 +759,11 @@ func (s *Session) lyrics(ctx context.Context, raw json.RawMessage) (any, error) 
 	}
 	if len(raw) > 0 {
 		if err := json.Unmarshal(raw, &p); err != nil {
-			return nil, newError(CodeProtocol, "参数解析失败: %v", err)
+			return nil, newError(CodeProtocol, "argument decode failed: %v", err)
 		}
 	}
 	if p.SongID <= 0 {
-		return nil, newError(CodeProtocol, "缺少 songId")
+		return nil, newError(CodeProtocol, "missing songId")
 	}
 	var lp lyricPayload
 	_, err := s.doJSON(ctx, http.MethodGet,
@@ -790,11 +790,11 @@ func (s *Session) cover(ctx context.Context, raw json.RawMessage) (any, error) {
 	}
 	if len(raw) > 0 {
 		if err := json.Unmarshal(raw, &p); err != nil {
-			return nil, newError(CodeProtocol, "参数解析失败: %v", err)
+			return nil, newError(CodeProtocol, "argument decode failed: %v", err)
 		}
 	}
 	if p.ID <= 0 {
-		return nil, newError(CodeProtocol, "缺少封面 id")
+		return nil, newError(CodeProtocol, "missing artwork id")
 	}
 	var path string
 	switch p.Kind {
@@ -803,7 +803,7 @@ func (s *Session) cover(ctx context.Context, raw json.RawMessage) (any, error) {
 	case "playlist":
 		path = fmt.Sprintf("/api/v1/playlists/%d/cover", p.ID)
 	default:
-		return nil, newError(CodeProtocol, "不支持的封面类型 %q", p.Kind)
+		return nil, newError(CodeProtocol, "unsupported artwork kind %q", p.Kind)
 	}
 
 	dir := filepath.Join(s.cfg.CoverCacheDir, s.cfg.ServerID)
@@ -825,25 +825,25 @@ func (s *Session) cover(ctx context.Context, raw json.RawMessage) (any, error) {
 		}
 	}
 	if err := os.MkdirAll(dir, 0o755); err != nil {
-		return nil, newError(CodeProtocol, "创建封面缓存目录失败: %v", err)
+		return nil, newError(CodeProtocol, "create artwork cache dir failed: %v", err)
 	}
 	tmp, err := os.CreateTemp(dir, ".cover-*")
 	if err != nil {
-		return nil, newError(CodeProtocol, "创建封面缓存文件失败: %v", err)
+		return nil, newError(CodeProtocol, "create artwork cache file failed: %v", err)
 	}
 	tmpName := tmp.Name()
 	if _, err := tmp.Write(data); err != nil {
 		_ = tmp.Close()
 		_ = os.Remove(tmpName)
-		return nil, newError(CodeProtocol, "写入封面缓存失败: %v", err)
+		return nil, newError(CodeProtocol, "write artwork cache failed: %v", err)
 	}
 	if err := tmp.Close(); err != nil {
 		_ = os.Remove(tmpName)
-		return nil, newError(CodeProtocol, "关闭封面缓存失败: %v", err)
+		return nil, newError(CodeProtocol, "close artwork cache failed: %v", err)
 	}
 	if err := os.Rename(tmpName, target); err != nil {
 		_ = os.Remove(tmpName)
-		return nil, newError(CodeProtocol, "提交封面缓存失败: %v", err)
+		return nil, newError(CodeProtocol, "commit artwork cache failed: %v", err)
 	}
 	return map[string]any{"path": target, "contentType": ct, "bytes": len(data), "cached": false}, nil
 }
@@ -851,7 +851,7 @@ func (s *Session) cover(ctx context.Context, raw json.RawMessage) (any, error) {
 func (s *Session) fetchBinary(ctx context.Context, path string) ([]byte, string, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, s.base+path, nil)
 	if err != nil {
-		return nil, "", newError(CodeProtocol, "请求构造失败: %v", err)
+		return nil, "", newError(CodeProtocol, "request build failed: %v", err)
 	}
 	req.Header.Set("User-Agent", "ArchoeraMvsync")
 	if tok := s.token(); tok != "" {

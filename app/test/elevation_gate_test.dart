@@ -34,7 +34,7 @@ const _admin = ProcessElevation(
 );
 
 void main() {
-  test('原生返回值映射：0/1/2 与失败降级', () {
+  test('native return mapping: 0/1/2 and the failure fallback', () {
     expect(ProcessElevation.fromNative(0)?.elevated, isFalse);
     expect(ProcessElevation.fromNative(1)?.kind, ProcessElevationKind.root);
     expect(
@@ -46,7 +46,7 @@ void main() {
     expect(ProcessElevation.fromNative(-2), isNull);
   });
 
-  testWidgets('默认出口是「退出」，点击返回 false（不放行）', (tester) async {
+  testWidgets('the default exit is "quit" and tapping returns false (not allowed)', (tester) async {
     bool? decision;
     await tester.pumpWidget(_host(_admin, (v) => decision = v));
 
@@ -56,7 +56,7 @@ void main() {
     expect(decision, isFalse);
   });
 
-  testWidgets('显式点击「仍要继续」才返回 true', (tester) async {
+  testWidgets('returns true only after explicitly tapping "continue anyway"', (tester) async {
     bool? decision;
     await tester.pumpWidget(_host(_admin, (v) => decision = v));
 
@@ -66,7 +66,7 @@ void main() {
     expect(decision, isTrue);
   });
 
-  testWidgets('Windows 管理员形态显示对应文案', (tester) async {
+  testWidgets('the Windows admin form shows its message', (tester) async {
     await tester.pumpWidget(_host(_admin, (_) {}));
 
     final l10n = lookupAppLocalizations(_locale);
@@ -78,7 +78,7 @@ void main() {
     );
   });
 
-  testWidgets('POSIX root 形态显示对应文案', (tester) async {
+  testWidgets('the POSIX root form shows its message', (tester) async {
     await tester.pumpWidget(
       _host(
         const ProcessElevation(elevated: true, kind: ProcessElevationKind.root),

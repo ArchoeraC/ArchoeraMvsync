@@ -12,7 +12,7 @@ import 'package:archoera_mvsync/widgets/player/lyrics_amll/lyrics_physics_wall.d
 
 void main() {
   group('LyricsBlurBudget', () {
-    test('窗口未满不下结论', () {
+    test('no verdict before the window fills', () {
       final b = LyricsBlurBudget(windowFrames: 10, minJankFrames: 8);
       for (var i = 0; i < 9; i++) {
         expect(b.onFrame(30, uiMs: 2), isFalse);
@@ -20,14 +20,14 @@ void main() {
       expect(b.sampledFrames, 9);
     });
 
-    test('窗口内超预算帧数达到阈值才建议降级', () {
+    test('degrade is only suggested once over-budget frames in the window reach the threshold', () {
       final b = LyricsBlurBudget(windowFrames: 10, minJankFrames: 8);
       var fired = false;
       // 7 帧超预算 + 3 帧正常 = 窗口满但不到阈值。
       for (var i = 0; i < 10; i++) {
         fired = b.onFrame(i < 7 ? 30 : 5, uiMs: 2) || fired;
       }
-      expect(fired, isFalse, reason: '只有 7 帧超预算（< 8）');
+      expect(fired, isFalse, reason: 'only 7 over-budget frames (< 8)');
       expect(b.jankFrames, 7);
 
       // 再来 8 帧超预算（把窗口里的正常帧挤出去）→ 触发。
@@ -38,7 +38,7 @@ void main() {
       expect(b.jankFrames, greaterThanOrEqualTo(8));
     });
 
-    test('UI 线程也超预算的帧不计入（那是 UI 的锅，不是失焦）', () {
+    test('frames where the UI thread is also over budget are not counted (that is the UI, not the blur)', () {
       final b = LyricsBlurBudget(windowFrames: 10, minJankFrames: 6);
       for (var i = 0; i < 10; i++) {
         expect(b.onFrame(30, uiMs: 20), isFalse);
@@ -46,7 +46,7 @@ void main() {
       expect(b.jankFrames, 0);
     });
 
-    test('reset 清空窗口', () {
+    test('reset clears the window', () {
       final b = LyricsBlurBudget(windowFrames: 4, minJankFrames: 4);
       for (var i = 0; i < 3; i++) {
         b.onFrame(30, uiMs: 1);
@@ -58,7 +58,7 @@ void main() {
   });
 
   group('resolveLyricsBlurMode', () {
-    test('auto：默认整层档（层数恒定，弱机友好），降级后关闭', () {
+    test('auto: panel tier by default (constant layer count, weak-device friendly), disabled after degrading', () {
       expect(
         resolveLyricsBlurMode(
           quality: LyricsBlurQuality.auto,
@@ -75,7 +75,7 @@ void main() {
       );
     });
 
-    test('fast → 整层；lite → 轻量；quality → 逐行；off → 关闭', () {
+    test('fast -> panel, lite -> lightweight, quality -> per line, off -> disabled', () {
       expect(
         resolveLyricsBlurMode(
           quality: LyricsBlurQuality.fast,
@@ -106,7 +106,7 @@ void main() {
       );
     });
 
-    test('显式档位不吃自动降级（决定权交给用户）', () {
+    test('explicit tiers skip auto downgrade (the user decides)', () {
       expect(
         resolveLyricsBlurMode(
           quality: LyricsBlurQuality.fast,
@@ -130,7 +130,7 @@ void main() {
       );
     });
 
-    test('诊断用环境变量覆盖优先于一切（含自动降级）', () {
+    test('diagnostic env override wins over everything (including auto downgrade)', () {
       expect(
         resolveLyricsBlurMode(
           quality: LyricsBlurQuality.off,
@@ -143,7 +143,7 @@ void main() {
   });
 
   group('LyricsBlurQuality.parse', () {
-    test('识别四个档位', () {
+    test('recognizes all four tiers', () {
       expect(LyricsBlurQuality.parse('auto'), LyricsBlurQuality.auto);
       expect(LyricsBlurQuality.parse('fast'), LyricsBlurQuality.fast);
       expect(LyricsBlurQuality.parse('lite'), LyricsBlurQuality.lite);
@@ -151,7 +151,7 @@ void main() {
       expect(LyricsBlurQuality.parse('off'), LyricsBlurQuality.off);
     });
 
-    test('未知/空 → auto（默认档）', () {
+    test('unknown / empty -> auto (default tier)', () {
       expect(LyricsBlurQuality.parse(null), LyricsBlurQuality.auto);
       expect(LyricsBlurQuality.parse(''), LyricsBlurQuality.auto);
       expect(LyricsBlurQuality.parse('fancy'), LyricsBlurQuality.auto);
@@ -159,7 +159,7 @@ void main() {
   });
 
   group('lyricsBlurOverrideFrom', () {
-    test('识别三种档位与别名', () {
+    test('recognizes three tiers and their aliases', () {
       expect(lyricsBlurOverrideFrom('perline'), LyricsBlurMode.perLine);
       expect(lyricsBlurOverrideFrom(' PER-LINE '), LyricsBlurMode.perLine);
       expect(lyricsBlurOverrideFrom('per_line'), LyricsBlurMode.perLine);
@@ -169,7 +169,7 @@ void main() {
       expect(lyricsBlurOverrideFrom('0'), LyricsBlurMode.off);
     });
 
-    test('无法识别 → null（走默认档位）', () {
+    test('unrecognized -> null (falls back to the default tier)', () {
       expect(lyricsBlurOverrideFrom(null), isNull);
       expect(lyricsBlurOverrideFrom(''), isNull);
       expect(lyricsBlurOverrideFrom('fancy'), isNull);

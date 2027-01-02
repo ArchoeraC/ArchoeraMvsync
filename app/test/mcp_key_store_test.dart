@@ -15,27 +15,27 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   setUp(McpKeyStore.reset);
 
-  test('uidFor 指向凭据保险库条目 mcp:accessKey', () {
+  test('uidFor points at vault entry mcp:accessKey', () {
     expect(McpKeyStore.uidFor, 'mcp:accessKey');
   });
 
-  test('mcpAccessKey getter 优先返回 vault 缓存', () {
+  test('the mcpAccessKey getter returns the vault cache first', () {
     McpKeyStore.setCached('vault-key');
     final prefs = AppPrefs(initialData: {mcpAccessKeyKey: 'legacy-key'});
     expect(prefs.mcpAccessKey, 'vault-key');
   });
 
-  test('无缓存时回退 prefs.json 历史明文值（并 trim）', () {
+  test('falls back to the legacy plaintext value in prefs.json when uncached (trimmed)', () {
     final prefs = AppPrefs(initialData: {mcpAccessKeyKey: '  legacy-key  '});
     expect(prefs.mcpAccessKey, 'legacy-key');
   });
 
-  test('无缓存也无历史值时为空串', () {
+  test('empty string when there is neither cache nor legacy value', () {
     final prefs = AppPrefs();
     expect(prefs.mcpAccessKey, '');
   });
 
-  test('copyWithMcpAccessKey 不再把密钥写回 data（SEC-10）', () {
+  test('copyWithMcpAccessKey no longer writes the key back into data (SEC-10)', () {
     final prefs = AppPrefs(initialData: {mcpAccessKeyKey: 'old'});
     final next = prefs.copyWithMcpAccessKey('new-secret');
     expect(next.data.containsKey(mcpAccessKeyKey), isFalse);
@@ -43,7 +43,7 @@ void main() {
     expect(next.mcpAccessKey, '');
   });
 
-  test('readLegacy / clearLegacy 只移除历史明文键，保留其它偏好', () {
+  test('readLegacy / clearLegacy only remove the legacy plaintext key and keep other preferences', () {
     final dir = Directory.systemTemp.createTempSync('mcp-key-store');
     addTearDown(() => dir.deleteSync(recursive: true));
     final f = File('${dir.path}/prefs.json');
@@ -61,7 +61,7 @@ void main() {
     McpKeyStore.clearLegacy(dir.path);
   });
 
-  test('readLegacy 对缺失/损坏文件返回 null', () {
+  test('readLegacy returns null for missing / corrupted files', () {
     final dir = Directory.systemTemp.createTempSync('mcp-key-store-empty');
     addTearDown(() => dir.deleteSync(recursive: true));
     expect(McpKeyStore.readLegacy(dir.path), isNull);
@@ -69,7 +69,7 @@ void main() {
     expect(McpKeyStore.readLegacy(dir.path), isNull);
   });
 
-  test('Log.scrub 掩码 X-Archoera-Key 请求头（SEC-10）', () {
+  test('Log.scrub masks the X-Archoera-Key request header (SEC-10)', () {
     final out = Log.scrub('X-Archoera-Key: MCPSEKRIT');
     expect(out.contains('MCPSEKRIT'), isFalse);
     expect(out.startsWith('X-Archoera-Key: '), isTrue);

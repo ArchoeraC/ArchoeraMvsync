@@ -852,11 +852,11 @@ const sbr_vlc: SbrVlc = blk: {
         while (k < nb) : (k += 1) {
             const l: u8 = huff.sbr_huff_lengths[base + k];
             if (l == 0) continue;
-            if (l < last_l) @compileError("sbr_huff 码长须按长度升序（canonical 前提）");
+            if (l < last_l) @compileError("sbr_huff code lengths must be ascending (canonical requirement)");
             last_l = l;
             const sym: i32 = @as(i32, huff.sbr_huff_symbols[base + k]) + offset;
             const sval: i32 = sym + SbrVlc.bias;
-            if (sval < 0 or sval > 255) @compileError("sbr_vlc 符号超出 8 位打包范围");
+            if (sval < 0 or sval > 255) @compileError("sbr_vlc symbol out of the 8-bit packing range");
             const hi: u32 = @intCast(code >> @intCast(32 - @as(u6, @intCast(l))));
             if (out.count[ti][l] == 0) {
                 out.first_code[ti][l] = hi;

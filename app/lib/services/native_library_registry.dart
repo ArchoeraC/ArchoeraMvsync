@@ -81,9 +81,9 @@ bool release(NativeModule m) {
   _entries.remove(m);
   try {
     e.lib.close();
-    Log.i('ffi', '已卸载 ${m.fileName}（引用归零）');
+    Log.i('ffi', 'unloaded ${m.fileName} (refcount reached zero)');
   } catch (err) {
-    Log.w('ffi', '卸载 ${m.fileName} 失败: $err');
+    Log.w('ffi', 'unloading ${m.fileName} failed: $err');
   }
   return true;
 }

@@ -95,23 +95,23 @@ void main() {
     expect(
       find.byType(AlertDialog),
       findsNothing,
-      reason: '扫码登录页为全屏毛玻璃形态，不应再使用 AlertDialog',
+      reason: 'QR login page is full screen frosted glass, no longer an AlertDialog',
     );
     // 全屏毛玻璃层（BackdropFilter）填满视口（默认 800×600 测试视口）
     final size = tester.getSize(find.byType(BackdropFilter));
-    expect(size.width, 800, reason: '登录页应铺满视口宽（实际 ${size.width}）');
-    expect(size.height, 600, reason: '登录页应铺满视口高（实际 ${size.height}）');
+    expect(size.width, 800, reason: 'login page should fill viewport width (actual ${size.width})');
+    expect(size.height, 600, reason: 'login page should fill viewport height (actual ${size.height})');
     // 长错误消息可见（限 4 行截断，但不缺渲染）
     expect(find.textContaining('模拟网络错误'), findsOneWidget);
     // 无布局溢出（RenderFlex overflow 等）
-    expect(tester.takeException(), isNull, reason: '登录页不应有布局溢出');
+    expect(tester.takeException(), isNull, reason: 'login page should not overflow');
   }
 
-  testWidgets('网易扫码登录页：全屏毛玻璃形态，长错误消息无溢出', (tester) async {
+  testWidgets('netease QR login page: full screen frosted glass, long error message does not overflow', (tester) async {
     await expectFullscreenLogin(tester, showNeteaseLoginDialog);
   });
 
-  testWidgets('KG扫码登录页：全屏毛玻璃形态，长错误消息无溢出', (tester) async {
+  testWidgets('KG QR login page: full screen frosted glass, long error message does not overflow', (tester) async {
     await expectFullscreenLogin(
       tester,
       (context) => showDialog<void>(

@@ -513,7 +513,7 @@ test "decl: WAV mu-LAW（tag 7）" {
     try testing.expectEqual(@as(usize, 1), fmt.block_align);
 }
 
-test "decl: WAVEFORMATEXTENSIBLE 子格式 PCM" {
+test "decl: WAVEFORMATEXTENSIBLE PCM subformat" {
     // fmt + cbSize(22): wValidBits(16) mask(3) + GUID(01 00 00 00 + MEDIASUBTYPE 尾段)
     var buf: [40]u8 = undefined;
     const base = fmtBytes(0xFFFE, 2, 48000, 192000, 8, 24, .little);
@@ -533,7 +533,7 @@ test "decl: WAVEFORMATEXTENSIBLE 子格式 PCM" {
     try testing.expectEqual(@as(usize, 8), fmt.block_align);
 }
 
-test "decl: EXTENSIBLE 未知子格式 → Unsupported" {
+test "decl: EXTENSIBLE unknown subformat -> Unsupported" {
     var buf: [40]u8 = undefined;
     const base = fmtBytes(0xFFFE, 2, 48000, 192000, 8, 16, .little);
     @memcpy(buf[0..16], &base);
@@ -546,13 +546,13 @@ test "decl: EXTENSIBLE 未知子格式 → Unsupported" {
     try testing.expectError(error.UnsupportedFormat, parseWavFmt(&reader, 40, .little));
 }
 
-test "decl: 非法位深（PCM 12-bit）→ Unsupported" {
+test "decl: invalid bit depth (PCM 12-bit) -> Unsupported" {
     var f = fmtBytes(1, 1, 8000, 12000, 2, 12, .little);
     var reader = io.Reader.openMem(&f);
     try testing.expectError(error.UnsupportedFormat, parseWavFmt(&reader, 16, .little));
 }
 
-test "decl: 80-bit extended 采样率解析" {
+test "decl: 80-bit extended sample rate parse" {
     // 8000 Hz：exp = 16383 + 12，尾数 8000 << 51
     var b: [10]u8 = undefined;
     std.mem.writeInt(u16, b[0..2], 16383 + 12, .big);
@@ -560,7 +560,7 @@ test "decl: 80-bit extended 采样率解析" {
     try testing.expectEqual(@as(u32, 8000), parseExtended80(&b));
 }
 
-test "decl: AIFF COMM 纯 AIFF（大端 PCM 16）" {
+test "decl: AIFF COMM for pure AIFF (big-endian PCM 16)" {
     // channels(2) frames(4) bits(2) rate(10)
     var buf: [18]u8 = undefined;
     std.mem.writeInt(u16, buf[0..2], 1, .big);
@@ -590,7 +590,7 @@ test "decl: AIFF-C ulaw" {
     try testing.expectEqual(@as(usize, 1), comm.fmt.block_align);
 }
 
-test "decl: WAV float16（tag 3 + bits 16）放行" {
+test "decl: WAV float16 (tag 3 + bits 16) accepted" {
     var f = fmtBytes(3, 2, 48000, 192000, 4, 16, .little);
     var reader = io.Reader.openMem(&f);
     const fmt = try parseWavFmt(&reader, 16, .little);
@@ -631,7 +631,7 @@ test "decl: WAV float16 F16LE（tag 1 + bits 32 + extradata [01 00]）" {
     try testing.expectEqual(@as(usize, 8), fmt.block_align);
 }
 
-test "decl: F16 判定负例（extradata != [01 00]）→ 保持 pcm_int s32" {
+test "decl: F16 negative case (extradata != [01 00]) -> stays pcm_int s32" {
     var buf: [20]u8 = undefined;
     const base = fmtBytes(1, 2, 48000, 384000, 8, 32, .little);
     @memcpy(buf[0..16], &base);
@@ -643,7 +643,7 @@ test "decl: F16 判定负例（extradata != [01 00]）→ 保持 pcm_int s32" {
     try testing.expectEqual(@as(u16, 32), fmt.bits);
 }
 
-test "decl: RIFX 大端不触发 F16/F24 判定" {
+test "decl: RIFX big-endian does not trigger the F16/F24 detection" {
     // 大端（RIFX）4B 槽位保持普通 PCM（验收基准 无 RIFX F16/F24 变体）
     var f = fmtBytes(1, 2, 48000, 384000, 8, 24, .big);
     var reader = io.Reader.openMem(&f);
@@ -652,7 +652,7 @@ test "decl: RIFX 大端不触发 F16/F24 判定" {
     try testing.expectEqual(@as(u16, 24), fmt.bits);
 }
 
-test "decl: WAV XAN DPCM（tag 0x594A）解析" {
+test "decl: WAV XAN DPCM (tag 0x594A) parse" {
     var f = fmtBytes(0x594A, 1, 8000, 16000, 4, 16, .little);
     var reader = io.Reader.openMem(&f);
     const fmt = try parseWavFmt(&reader, 16, .little);
@@ -673,7 +673,7 @@ test "decl: WAV XAN DPCM（tag 0x594A）解析" {
     try testing.expectError(error.Corrupt, parseWavFmt(&reader3, 16, .little));
 }
 
-test "decl: ADPCM DK3（tag 0x62）解析与通道限制" {
+test "decl: ADPCM DK3 (tag 0x62) parse and channel limit" {
     // 立体声 DK3：block_align 16
     var f = fmtBytes(0x62, 2, 22050, 22050, 16, 4, .little);
     var reader = io.Reader.openMem(&f);
@@ -691,7 +691,7 @@ test "decl: ADPCM DK3（tag 0x62）解析与通道限制" {
     try testing.expectError(error.Corrupt, parseWavFmt(&reader3, 16, .little));
 }
 
-test "decl: ADPCM XBOX（tag 0x69）解析与位深限制" {
+test "decl: ADPCM XBOX (tag 0x69) parse and bit depth limit" {
     // 立体声 XBOX：block_align 32（4B×2 头 + 3 轮 ×8B）
     var f = fmtBytes(0x69, 2, 48000, 1536000, 32, 4, .little);
     var reader = io.Reader.openMem(&f);
@@ -706,7 +706,7 @@ test "decl: ADPCM XBOX（tag 0x69）解析与位深限制" {
     try testing.expectError(error.Corrupt, parseWavFmt(&reader2, 16, .little));
 }
 
-test "decl: ADPCM SANYO（tag 0x125）解析与扩展区校验" {
+test "decl: ADPCM SANYO (tag 0x125) parse and extension validation" {
     // mono 3-bit SANYO：fmt + cbSize=2 + 每块样本数 LE16 = 200
     var buf: [20]u8 = undefined;
     const base = fmtBytes(0x125, 1, 8000, 8000, 79, 3, .little);
@@ -734,7 +734,7 @@ test "decl: ADPCM SANYO（tag 0x125）解析与扩展区校验" {
     try testing.expectError(error.Corrupt, parseWavFmt(&reader4, 16, .little));
 }
 
-test "decl: 采样率上限放宽至 4 MHz（DXD 768k 通过 / 超限拒绝）" {
+test "decl: sample rate ceiling raised to 4 MHz (DXD 768k passes, beyond is rejected)" {
     var f = fmtBytes(1, 1, 768000, 1536000, 2, 16, .little); // DXD 768k
     var reader = io.Reader.openMem(&f);
     const fmt = try parseWavFmt(&reader, 16, .little);
@@ -745,7 +745,7 @@ test "decl: 采样率上限放宽至 4 MHz（DXD 768k 通过 / 超限拒绝）" 
     try testing.expectError(error.Corrupt, parseWavFmt(&reader2, 16, .little));
 }
 
-test "decl: WAV GSM_MS（tag 0x31）解析" {
+test "decl: WAV GSM_MS (tag 0x31) parse" {
     // 真实 gsm_ref.wav 头：tag 0x31、mono、8000Hz、byte_rate 1625、align 65、bits 2
     var f = fmtBytes(0x31, 1, 8000, 1625, 65, 2, .little);
     var reader = io.Reader.openMem(&f);
@@ -765,7 +765,7 @@ test "decl: WAV GSM_MS（tag 0x31）解析" {
     try testing.expectError(error.UnsupportedFormat, parseWavFmt(&reader3, 16, .little));
 }
 
-test "decl: AIFF-C GSM 压缩类型（'GSM '）解析" {
+test "decl: AIFF-C GSM compression type parse" {
     // COMM 18B + compressionType "GSM "
     var buf: [22]u8 = undefined;
     std.mem.writeInt(u16, buf[0..2], 1, .big); // channels
@@ -782,7 +782,7 @@ test "decl: AIFF-C GSM 压缩类型（'GSM '）解析" {
     try testing.expectEqualStrings("GSM ", &comm.tag);
 }
 
-test "decl: AIFF-C MACE 压缩类型（'MAC3'/'MAC6'）解析" {
+test "decl: AIFF-C MACE compression types MAC3 and MAC6 parse" {
     // COMM 18B + compressionType（22B，无压缩名）
     var buf: [22]u8 = undefined;
     std.mem.writeInt(u16, buf[0..2], 1, .big); // channels
@@ -820,7 +820,7 @@ test "decl: AIFF-C MACE 压缩类型（'MAC3'/'MAC6'）解析" {
     try testing.expectError(error.Corrupt, parseAiffComm(&r3x, 22, true));
 }
 
-test "decl: WAV G.722（tag 0x028F）解析与单声道限制" {
+test "decl: WAV G.722 (tag 0x028F) parse and mono limit" {
     // 真实 g722_mono.wav 头：tag 0x028F、mono、16kHz、byte_rate 16000、align 1、bits 4
     var f = fmtBytes(0x028F, 1, 16000, 16000, 1, 4, .little);
     var reader = io.Reader.openMem(&f);
@@ -836,7 +836,7 @@ test "decl: WAV G.722（tag 0x028F）解析与单声道限制" {
     try testing.expectError(error.UnsupportedFormat, parseWavFmt(&reader2, 16, .little));
 }
 
-test "decl: WAV G.726（tag 0x0045/0x0014）解析与 code_size 覆盖" {
+test "decl: WAV G.726 (tag 0x0045/0x0014) parse and code_size override" {
     // 真实 g726_4.wav 头：tag 0x0045、mono、8kHz、byte_rate 4000、bits 4
     // code_size = byte_rate*8/sample_rate = 4000*8/8000 = 4
     var f = fmtBytes(0x0045, 1, 8000, 4000, 1, 4, .little);
@@ -870,7 +870,7 @@ test "decl: WAV G.726（tag 0x0045/0x0014）解析与 code_size 覆盖" {
     try testing.expectError(error.Corrupt, parseWavFmt(&reader6, 16, .little));
 }
 
-test "decl: WAV IMA Citrix（tag 0x0400）解析与参数校验" {
+test "decl: WAV IMA Citrix (tag 0x0400) parse and parameter validation" {
     var f = fmtBytes(0x0400, 1, 8000, 8000, 8, 2, .little);
     var reader = io.Reader.openMem(&f);
     const fmt = try parseWavFmt(&reader, 16, .little);
@@ -898,7 +898,7 @@ test "decl: WAV IMA Citrix（tag 0x0400）解析与参数校验" {
     try testing.expectError(error.Corrupt, parseWavFmt(&reader5, 16, .little));
 }
 
-test "decl: WAV Rhetorex（tag 0x0100）解析、单声道限制与 bits==3 采样率覆盖" {
+test "decl: WAV Rhetorex (tag 0x0100) parse, mono limit and bits==3 sample rate override" {
     var f = fmtBytes(0x0100, 1, 8000, 4000, 1, 4, .little);
     var reader = io.Reader.openMem(&f);
     const fmt = try parseWavFmt(&reader, 16, .little);

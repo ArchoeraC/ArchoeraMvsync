@@ -756,7 +756,7 @@ fn buildSingleFrameFlac(
     return stream.toOwnedSlice(allocator);
 }
 
-test "flac 集成: 单声道 verbatim 端到端（Info + read）" {
+test "flac integration: mono verbatim end to end (info + read)" {
     const vals = [_]i32{ 100, 200, -300, -400 };
     const file = try buildSingleFrameFlac(testing.allocator, 1, 16, &vals, 4, 4);
     defer testing.allocator.free(file);
@@ -780,7 +780,7 @@ test "flac 集成: 单声道 verbatim 端到端（Info + read）" {
     try testing.expectEqual(@as(usize, 0), try dec.read(&out, 8, &ch)); // EOF
 }
 
-test "flac 集成: 立体声独立 + 24bit → 32bit 输出左移 8" {
+test "flac integration: independent stereo + 24-bit -> 32-bit output shifted left 8" {
     const vals = [_]i32{ 1, 2, 3, 4, -1, -2, -3, -4 }; // L ×4, R ×4
     const file = try buildSingleFrameFlac(testing.allocator, 2, 24, &vals, 4, 4);
     defer testing.allocator.free(file);
@@ -803,7 +803,7 @@ test "flac 集成: 立体声独立 + 24bit → 32bit 输出左移 8" {
     try testing.expectEqualSlices(u8, &expect, &out);
 }
 
-test "flac 集成: mid_side 去相关端到端" {
+test "flac integration: mid_side decorrelation end to end" {
     // mid=ch0, side=ch1（17 位）；解码 a=mid-(side>>1) → L=a+side, R=a
     // mid=0, side=2 → a=-1 → L=1, R=-1
     const vals = [_]i32{ 0, 0, 0, 0, 2, 2, 2, 2 }; // mid ×4, side ×4
@@ -842,7 +842,7 @@ test "flac 集成: mid_side 去相关端到端" {
     try testing.expectEqualSlices(u8, &expect, &out);
 }
 
-test "flac 集成: 整帧 CRC-16 损坏 → Corrupt" {
+test "flac integration: corrupted whole-frame CRC-16 -> Corrupt" {
     const vals = [_]i32{ 1, 2, 3, 4 };
     const file = try buildSingleFrameFlac(testing.allocator, 1, 16, &vals, 4, 4);
     defer testing.allocator.free(file);
@@ -856,7 +856,7 @@ test "flac 集成: 整帧 CRC-16 损坏 → Corrupt" {
     try testing.expectError(error.Corrupt, dec.read(&out, 8, &ch));
 }
 
-test "flac 集成: 中间帧损坏 → 重同步跳过继续（坏帧不中断后续）" {
+test "flac integration: corrupted middle frame -> resync skips it and decoding continues" {
     // 3 帧 verbatim（blocksize 4），值 1..12；破坏第 2 帧 CRC-16 → 重同步跳过
     const bs: u16 = 4;
     var w = TestBits.init();
@@ -905,7 +905,7 @@ test "flac 集成: 中间帧损坏 → 重同步跳过继续（坏帧不中断�
     try testing.expectEqual(@as(usize, 0), try dec.read(&out, 12, &ch));
 }
 
-test "flac 集成: 帧头与 STREAMINFO 不一致（bps）→ Corrupt" {
+test "flac integration: header bps disagrees with STREAMINFO -> Corrupt" {
     var stream = std.ArrayList(u8).empty;
     defer stream.deinit(testing.allocator);
     try stream.appendSlice(testing.allocator, "fLaC");
@@ -932,7 +932,7 @@ test "flac 集成: 帧头与 STREAMINFO 不一致（bps）→ Corrupt" {
     try testing.expectError(error.Corrupt, dec.read(&out, 8, &ch));
 }
 
-test "flac 集成: 多帧顺序读取 + EOF + position" {
+test "flac integration: sequential multi-frame read + EOF + position" {
     // 6 帧 verbatim（blocksize 4096），值 1..24576，total=24576
     const bs: u16 = 4096;
     var stream = std.ArrayList(u8).empty;
@@ -986,7 +986,7 @@ test "flac 集成: 多帧顺序读取 + EOF + position" {
     try testing.expectEqual(@as(i64, 557), dec.positionMs()); // 24576/44100 s
 }
 
-test "flac 集成: seektable 定位 + 帧对齐 seek" {
+test "flac integration: seektable lookup + frame-aligned seek" {
     // 6 帧 verbatim（blocksize 4096），值 1..24576；SEEKTABLE 每帧一点
     const bs: u16 = 4096;
     var w = TestBits.init();
@@ -1049,7 +1049,7 @@ test "flac 集成: seektable 定位 + 帧对齐 seek" {
     try testing.expectEqualSlices(u8, &.{ 0x01, 0x00 }, &out); // 1
 }
 
-test "flac 集成: SEEKTABLE 规范相对偏移（音频起点 + 表中偏移）seek" {
+test "flac integration: canonical SEEKTABLE relative offset seek (audio start + table offset)" {
     // 回归：seekpoint stream_offset 依 FLAC 规范为「相对首个音频帧」偏移（音频
     // 起点后常有 PICTURE/VORBIS_COMMENT 等大块元数据）；此前按文件绝对偏移 seek
     // 会落进元数据区 → Corrupt，导致 EraAudio 断点续播/播放中 seek 失败。
@@ -1116,7 +1116,7 @@ test "flac 集成: SEEKTABLE 规范相对偏移（音频起点 + 表中偏移）
     try testing.expectEqualSlices(u8, &.{ 0x01, 0x30 }, &out); // 12289 LE
 }
 
-test "flac 集成: 无 seektable 时估算 + sync 扫描 seek" {
+test "flac integration: estimate then sync-scan seek without a seektable" {
     // 12 帧 verbatim（blocksize 4096），值 1..49152，total=49152；无 seektable
     const bs: u16 = 4096;
     var w = TestBits.init();
@@ -1159,7 +1159,7 @@ test "flac 集成: 无 seektable 时估算 + sync 扫描 seek" {
     try testing.expect(v0 >= 24577 and v0 <= 40960);
 }
 
-test "flac 集成: 尾部垃圾不足一帧 → EOF" {
+test "flac integration: trailing garbage shorter than a frame -> EOF" {
     const vals = [_]i32{ 1, 2, 3, 4 };
     const file = try buildSingleFrameFlac(testing.allocator, 1, 16, &vals, 4, 4);
     defer testing.allocator.free(file);
@@ -1179,7 +1179,7 @@ test "flac 集成: 尾部垃圾不足一帧 → EOF" {
     try testing.expectEqual(@as(usize, 0), try dec.read(&out, 8, &ch)); // EOF（尾部忽略）
 }
 
-test "flac 集成: VORBIS_COMMENT + CUESHEET + PICTURE 端到端（Info 填充 + 解码不受影响）" {
+test "flac integration: VORBIS_COMMENT + CUESHEET + PICTURE end to end (info filled, decode unaffected)" {
     // 音频帧：1 帧 verbatim（值 100,200,-300,-400）
     const vals = [_]i32{ 100, 200, -300, -400 };
     var w = TestBits.init();

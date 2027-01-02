@@ -125,7 +125,7 @@ Future<void> _pump(
 }
 
 void main() {
-  testWidgets('无歌词时封面按比例正确居中（不写死位移）', (tester) async {
+  testWidgets('without lyrics the artwork centers proportionally (no hardcoded offset)', (tester) async {
     // 0.6 的占比：旧实现会用 11/18 的固定位移，明显偏离主体中心。
     await _pump(tester, ratio: 0.6, showLyrics: false, hasLyrics: false);
     expect(tester.takeException(), isNull);
@@ -133,7 +133,7 @@ void main() {
     expect(cover.center.dx, closeTo(600, 1));
   });
 
-  testWidgets('有歌词时封面留在左侧栏', (tester) async {
+  testWidgets('the artwork stays in the left column when lyrics are shown', (tester) async {
     await _pump(tester, ratio: 0.6, showLyrics: true, hasLyrics: true);
     expect(tester.takeException(), isNull);
     final cover = tester.getRect(find.byType(PlayerCoverBlock));
@@ -141,7 +141,7 @@ void main() {
     expect(cover.center.dx, closeTo(360, 1));
   });
 
-  testWidgets('竖向页面：封面在上居中，无歌词时整体居中', (tester) async {
+  testWidgets('portrait page: artwork on top and centered; everything centers when there are no lyrics', (tester) async {
     await _pump(
       tester,
       ratio: 0.45,
@@ -155,7 +155,7 @@ void main() {
     expect(cover.center.dy, closeTo(480, 2));
   });
 
-  testWidgets('竖向页面：有歌词时封面在上、歌词在下', (tester) async {
+  testWidgets('portrait page: artwork on top and lyrics below when lyrics are shown', (tester) async {
     await _pump(
       tester,
       ratio: 0.45,

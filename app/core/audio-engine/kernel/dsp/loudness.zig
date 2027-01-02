@@ -98,7 +98,7 @@ fn processThunk(ctx: *anyopaque, pcm: []f32, frames: usize) void {
 
 const testing = std.testing;
 
-test "era_loudness: 默认禁用为直通；启用后按增益线性放大" {
+test "era_loudness: disabled by default (passthrough); when enabled it scales linearly by gain" {
     const l = try era_loudness_create(testing.allocator, 48000, 2);
     defer era_loudness_destroy(l);
 
@@ -115,7 +115,7 @@ test "era_loudness: 默认禁用为直通；启用后按增益线性放大" {
     try testing.expectApproxEqAbs(-0.2 * g, pcm[3], 1e-6);
 }
 
-test "era_loudness: 禁用后还原；gain=0 时逐位直通" {
+test "era_loudness: disabling restores the input; gain=0 is bit-accurate passthrough" {
     const l = try era_loudness_create(testing.allocator, 48000, 1);
     defer era_loudness_destroy(l);
 
@@ -132,7 +132,7 @@ test "era_loudness: 禁用后还原；gain=0 时逐位直通" {
     try testing.expectEqualSlices(f32, &orig, &pcm2);
 }
 
-test "era_loudness: stage 统一接口派发与直调一致" {
+test "era_loudness: stage dispatch through the common interface matches direct calls" {
     const a = try era_loudness_create(testing.allocator, 48000, 2);
     defer era_loudness_destroy(a);
     const b = try era_loudness_create(testing.allocator, 48000, 2);

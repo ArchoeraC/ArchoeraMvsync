@@ -708,7 +708,7 @@ pub fn avLog2(v: usize) u32 {
 
 const testing = std.testing;
 
-test "BitReader: MSB-first 读位/读多位" {
+test "BitReader: MSB-first single and multi-bit reads" {
     var br = BitReader.init(&[_]u8{ 0b10110001, 0b11110000 });
     try testing.expectEqual(@as(u1, 1), br.readBit());
     try testing.expectEqual(@as(u1, 0), br.readBit());
@@ -717,7 +717,7 @@ test "BitReader: MSB-first 读位/读多位" {
     try testing.expectEqual(@as(u32, 0), br.readBits(0));
 }
 
-test "BitReader: getURJpegLS Rice 码（unary + k 位后缀）" {
+test "BitReader: getURJpegLS rice code (unary + k-bit suffix)" {
     // k=0：值 n 编码为 n 个 0 + 终止 1；0x20 = 00 1 00000 → 值 2
     var br = BitReader.init(&[_]u8{0b00100000});
     try testing.expectEqual(@as(u32, 2), br.getURJpegLS(0));
@@ -732,7 +732,7 @@ test "BitReader: getURJpegLS Rice 码（unary + k 位后缀）" {
     try testing.expectEqual(@as(u32, 20), br4.getURJpegLS(2));
 }
 
-test "BitReader: getSRShorten zigzag（(u>>1) ^ -(u&1)，k+1 位参数）" {
+test "BitReader: getSRShorten zigzag ((u>>1) ^ -(u&1), k+1 bit parameter)" {
     // k=0：uvar = getUR(1)。
     // uvar=0 → 0：位 1（终止）+ 后缀 0 → 0x80
     var br0 = BitReader.init(&[_]u8{0b10000000});
@@ -757,7 +757,7 @@ test "BitReader: getSRShorten zigzag（(u>>1) ^ -(u&1)，k+1 位参数）" {
     try testing.expectEqual(@as(i32, -2), br6.getSRShorten(1));
 }
 
-test "BitReader: EOF 零填充语义（越界读 0，bits_left 为负）" {
+test "BitReader: EOF zero-fill semantics (reads 0 past the end, bits_left goes negative)" {
     var br = BitReader.init(&[_]u8{0b10000000});
     // 终止 1 立即出现：i=0，后缀 0 位 → 值 0
     try testing.expectEqual(@as(u32, 0), br.getURJpegLS(0));
@@ -768,7 +768,7 @@ test "BitReader: EOF 零填充语义（越界读 0，bits_left 为负）" {
     try testing.expectEqual(@as(u32, 0), br.getURJpegLS(0)); // 全 0 → bits_left ≤ 0 停止，i=0
 }
 
-test "avLog2 对齐 验收基准" {
+test "avLog2 matches baseline" {
     try testing.expectEqual(@as(u32, 8), avLog2(256));
     try testing.expectEqual(@as(u32, 0), avLog2(0));
     try testing.expectEqual(@as(u32, 0), avLog2(1));
@@ -776,7 +776,7 @@ test "avLog2 对齐 验收基准" {
     try testing.expectEqual(@as(u32, 5), avLog2(63));
 }
 
-test "clip 对齐 av_clip_uint8 / av_clip_int16" {
+test "clip matches av_clip_uint8 / av_clip_int16" {
     try testing.expectEqual(@as(u8, 0), clipU8(-1));
     try testing.expectEqual(@as(u8, 255), clipU8(300));
     try testing.expectEqual(@as(u8, 128), clipU8(128));

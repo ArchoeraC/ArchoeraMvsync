@@ -81,13 +81,13 @@ public static void WriteNfkcTable(string output, List<(int CodePoint, string Fol
         builder.AppendLine();
     }
     File.WriteAllText(output, builder.ToString(), new UTF8Encoding(false));
-    Console.WriteLine($"nfkc.tsv         : {rows.Count} 条 -> {output}");
+    Console.WriteLine($"nfkc.tsv         : {rows.Count} rows -> {output}");
 }
 
 public static List<(int CodePoint, string Readings)> BuildJapaneseReadingRows(string zipPath)
 {
     if (!File.Exists(zipPath))
-        throw new FileNotFoundException($"缺少 Unihan 数据：{Path.GetFullPath(zipPath)}", zipPath);
+        throw new FileNotFoundException($"missing Unihan data: {Path.GetFullPath(zipPath)}", zipPath);
 
     var readings = new SortedDictionary<int, List<string>>();
     foreach (var (cp, tag, value) in ReadUnihanRows(zipPath, "Unihan_Readings.txt"))
@@ -141,7 +141,7 @@ public static void WriteJapaneseReadingsTable(string output, List<(int CodePoint
         builder.AppendLine();
     }
     File.WriteAllText(output, builder.ToString(), new UTF8Encoding(false));
-    Console.WriteLine($"ja_readings.tsv  : {rows.Count} 字 -> {output}");
+    Console.WriteLine($"ja_readings.tsv  : {rows.Count} chars -> {output}");
 }
 
 /// <summary>英文停用词（与 Python 版 <c>STOPWORDS</c> 逐项一致）。</summary>
@@ -168,7 +168,7 @@ public static (Dictionary<string, List<int>> En2Hanzi, SortedDictionary<int, Lis
     BuildGlossTables(string zipPath)
 {
     if (!File.Exists(zipPath))
-        throw new FileNotFoundException($"缺少 Unihan 数据：{Path.GetFullPath(zipPath)}", zipPath);
+        throw new FileNotFoundException($"missing Unihan data: {Path.GetFullPath(zipPath)}", zipPath);
 
     var hanzi2en = new SortedDictionary<int, List<string>>();
     foreach (var (cp, tag, value) in ReadUnihanRows(zipPath, "Unihan_Readings.txt"))
@@ -251,8 +251,7 @@ public static void WriteEn2HanziTable(string output, Dictionary<string, List<int
         builder.AppendLine();
     }
     File.WriteAllText(output, builder.ToString(), new UTF8Encoding(false));
-    Console.WriteLine($"def_en2hanzi.tsv : {table.Count} 词，候选码点共 " +
-                      $"{table.Values.Sum(v => v.Count)} -> {output}");
+    Console.WriteLine($"def_en2hanzi.tsv : {table.Count} words, {table.Values.Sum(v => v.Count)} candidate code points -> {output}");
 }
 
 public static void WriteHanzi2EnTable(string output, SortedDictionary<int, List<string>> table)
@@ -270,7 +269,7 @@ public static void WriteHanzi2EnTable(string output, SortedDictionary<int, List<
         builder.AppendLine();
     }
     File.WriteAllText(output, builder.ToString(), new UTF8Encoding(false));
-    Console.WriteLine($"def_hanzi2en.tsv : {table.Count} 字 -> {output}");
+    Console.WriteLine($"def_hanzi2en.tsv : {table.Count} chars -> {output}");
 }
 
 /// <summary>逐行读取 Unihan zip 内某个 txt（`U+XXXX\tTAG\tVALUE`，跳过注释与空行）。</summary>

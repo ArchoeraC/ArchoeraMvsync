@@ -33,21 +33,21 @@ internal static class DataPackTests
     {
         var dir = RequireDataDir();
         var pack = DataPack.FromDirectory(dir);
-        Program.Check("数据包: manifest 可读", pack.Present && pack.Error is null, pack.Error);
-        Program.Check("数据包: 基础表齐全", pack.FoundationOk, string.Join(',', pack.MissingFiles));
-        Program.Check("数据包: 无降级能力", pack.DegradedCapabilities.Count == 0,
+        Program.Check("data pack: the manifest is readable", pack.Present && pack.Error is null, pack.Error);
+        Program.Check("data pack: the foundation tables are complete", pack.FoundationOk, string.Join(',', pack.MissingFiles));
+        Program.Check("data pack: no degraded capabilities", pack.DegradedCapabilities.Count == 0,
             string.Join(',', pack.DegradedCapabilities));
-        Program.Check("数据包: id 形如 sha256:<64hex>",
+        Program.Check("data pack: the id looks like sha256:<64hex>",
             pack.Id.StartsWith("sha256:", StringComparison.Ordinal) && pack.Id.Length == 71, pack.Id);
-        Program.Check("数据包: 内嵌 id == 磁盘 id", pack.Id == DataPack.Embedded.Id,
+        Program.Check("data pack: embedded id == disk id", pack.Id == DataPack.Embedded.Id,
             $"{pack.Id} / {DataPack.Embedded.Id}");
-        Program.Check("数据包: 8 个文件全部登记", pack.Manifest.Files.Count == 8,
+        Program.Check("data pack: all 8 files are registered", pack.Manifest.Files.Count == 8,
             pack.Manifest.Files.Count.ToString());
 
         // 文件顺序（manifest 里的排列）不影响 id：canonical 按 name 排序。
         var reordered = DataPack.FromDirectory(dir).Manifest;
         reordered.Files.Reverse();
-        Program.Check("数据包: manifest 文件顺序不影响 id",
+        Program.Check("data pack: manifest file order does not affect the id",
             DataPackId.Compute(reordered) == pack.Id, DataPackId.Compute(reordered));
 
         // 内容（sha256）变化 → id 变化。
@@ -60,14 +60,14 @@ internal static class DataPackTests
             Bytes = first.Bytes,
             License = first.License,
         };
-        Program.Check("数据包: sha256 变化 → id 变化",
+        Program.Check("data pack: a sha256 change -> id changes",
             DataPackId.Compute(mutated) != pack.Id, DataPackId.Compute(mutated));
 
         // 只改排版（空白 / 换行）不影响 id：重新解析后 id 相同。
         var pretty = JsonNode.Parse(File.ReadAllText(Path.Combine(dir, DataPack.ManifestFileName)))!
             .ToJsonString(new JsonSerializerOptions { WriteIndented = true });
         var reformatted = DataPackManifest.Parse(Encoding.UTF8.GetBytes(pretty));
-        Program.Check("数据包: manifest 排版不影响 id",
+        Program.Check("data pack: manifest formatting does not affect the id",
             DataPackId.Compute(reformatted) == pack.Id);
     }
 
@@ -83,40 +83,40 @@ internal static class DataPackTests
             File.Delete(Path.Combine(dir, DataPack.GlossEnToHanziFile));
             File.Delete(Path.Combine(dir, DataPack.GlossHanziToEnFile));
             var pack = DataPack.FromDirectory(dir);
-            Program.Check("缺释义表: manifest 仍可读", pack.Present, pack.Error);
-            Program.Check("缺释义表: 文件进 missing",
+            Program.Check("missing gloss table: the manifest is still readable", pack.Present, pack.Error);
+            Program.Check("missing gloss table: the file lands in missing",
                 pack.MissingFiles.Contains(DataPack.GlossEnToHanziFile)
                 && pack.MissingFiles.Contains(DataPack.GlossHanziToEnFile),
                 string.Join(',', pack.MissingFiles));
-            Program.Check("缺释义表: 只降级 cross_lingual",
+            Program.Check("missing gloss table: only cross_lingual is degraded",
                 pack.DegradedCapabilities.Count == 1
                 && pack.DegradedCapabilities[0] == DataPack.CapabilityCrossLingual,
                 string.Join(',', pack.DegradedCapabilities));
-            Program.Check("缺释义表: 基础表仍齐全（不拒绝构建）", pack.FoundationOk);
+            Program.Check("missing gloss table: foundation tables stay complete (the build is not rejected)", pack.FoundationOk);
 
             DataPack.TestOverride = pack;
             try
             {
                 // 重新加载表：缺表应得到空表（TryOpen=false），而不是抛异常。
                 HanziData.ResetTablesForTests();
-                Program.Check("缺释义表: 表加载为空（不抛）",
+                Program.Check("missing gloss table: the table loads empty (no throw)",
                     HanziData.GlossHanziToEnEntryCount == 0);
                 var query = Analyzer.AnalyzeQuery("love");
-                Program.Check("缺释义表: 查询无跨语言候选（不崩）",
+                Program.Check("missing gloss table: no cross-lingual candidates (no crash)",
                     query.CrossLingual.Count == 0, string.Join('|', query.CrossLingual));
 
                 // 健康页 / explain 的 `missing`：不能静默少召回。
                 var health = SearchApiJson.HealthReady(
                     new StoreMeta { SchemaVersion = Manifest.CurrentMetaVersion },
                     null, pack.Health(pack.Id));
-                Program.Check("缺释义表: 健康 JSON dataPack.missing 含文件",
+                Program.Check("missing gloss table: health JSON dataPack.missing lists the file",
                     health.Contains("\"missing\":[\"def_en2hanzi.tsv\"", StringComparison.Ordinal)
                     || health.Contains("\"missing\":[\"def_hanzi2en.tsv\"", StringComparison.Ordinal),
                     health);
-                Program.Check("缺释义表: 健康 JSON degradedCapabilities 含 cross_lingual",
+                Program.Check("missing gloss table: health JSON degradedCapabilities includes cross_lingual",
                     health.Contains("\"degradedCapabilities\":[\"cross_lingual\"]", StringComparison.Ordinal),
                     health);
-                Program.Check("缺释义表: 健康 JSON 顶层 missing 含 cross_lingual",
+                Program.Check("missing gloss table: health JSON top-level missing includes cross_lingual",
                     health.Contains("\"missing\":[\"cross_lingual\"]", StringComparison.Ordinal),
                     health);
             }
@@ -127,7 +127,7 @@ internal static class DataPackTests
             }
 
             // 恢复内嵌包后表仍可用（证明降级是「按包」而非永久损坏）。
-            Program.Check("恢复内嵌包: 释义表重新可用",
+            Program.Check("restored embedded pack: the gloss table is usable again",
                 HanziData.GlossHanziToEnEntryCount > 20000,
                 HanziData.GlossHanziToEnEntryCount.ToString());
         }
@@ -149,11 +149,11 @@ internal static class DataPackTests
         {
             File.Delete(Path.Combine(dir, DataPack.NfkcFile));
             var pack = DataPack.FromDirectory(dir);
-            Program.Check("缺 nfkc: 基础表不齐全", !pack.FoundationOk);
-            Program.Check("缺 nfkc: missing 含 nfkc",
+            Program.Check("missing nfkc: the foundation tables are incomplete", !pack.FoundationOk);
+            Program.Check("missing nfkc: missing lists nfkc",
                 pack.MissingFiles.Contains(DataPack.NfkcFile), string.Join(',', pack.MissingFiles));
-            Program.Check("缺 nfkc: 错误可操作（含重装）",
-                pack.FoundationError.Contains("重装", StringComparison.Ordinal), pack.FoundationError);
+            Program.Check("missing nfkc: the error is actionable (mentions reinstalling)",
+                pack.FoundationError.Contains("reinstall", StringComparison.Ordinal), pack.FoundationError);
 
             DataPack.TestOverride = pack;
             try
@@ -163,16 +163,16 @@ internal static class DataPackTests
                 EndToEnd.CreateLibrary(db, generation: 1);
                 var buildError = Capture<InvalidDataException>(
                     () => EndToEnd.RunEngine(db, index, full: true, lrc: false));
-                Program.Check("缺 nfkc: 构建拒绝（InvalidDataException）", buildError is not null);
-                Program.Check("缺 nfkc: 构建错误含重装",
-                    buildError?.Message.Contains("重装", StringComparison.Ordinal) == true,
+                Program.Check("missing nfkc: the build rejects with InvalidDataException", buildError is not null);
+                Program.Check("missing nfkc: the build error mentions reinstalling",
+                    buildError?.Message.Contains("reinstall", StringComparison.Ordinal) == true,
                     buildError?.Message ?? "(no error)");
 
                 var queryError = Capture<InvalidDataException>(
                     () => SearchSession.Run(index, new SearchRequest { Query = "晴天" }));
-                Program.Check("缺 nfkc: 查询拒绝（InvalidDataException）", queryError is not null);
-                Program.Check("缺 nfkc: 查询错误含重装",
-                    queryError?.Message.Contains("重装", StringComparison.Ordinal) == true,
+                Program.Check("missing nfkc: the query rejects with InvalidDataException", queryError is not null);
+                Program.Check("missing nfkc: the query error mentions reinstalling",
+                    queryError?.Message.Contains("reinstall", StringComparison.Ordinal) == true,
                     queryError?.Message ?? "(no error)");
             }
             finally
@@ -198,10 +198,10 @@ internal static class DataPackTests
         try
         {
             var good = DataPack.FromDirectory(dir).VerifyAll(validateTables: true);
-            Program.Check("verify --data: 正常数据包通过", good.Ok, string.Join(" | ", good.Errors));
-            Program.Check("verify --data: 磁盘 id == 内嵌 id", good.Match,
+            Program.Check("verify --data: a healthy data pack passes", good.Ok, string.Join(" | ", good.Errors));
+            Program.Check("verify --data: disk id == embedded id", good.Match,
                 $"{good.Id} / {good.EmbeddedId}");
-            Program.Check("verify --data: 无缺失 / 损坏",
+            Program.Check("verify --data: nothing missing or corrupted",
                 good.Missing.Count == 0 && good.Corrupt.Count == 0);
 
             using (var doc = JsonDocument.Parse(IndexVerifier.VerifyDataPack(
@@ -209,7 +209,7 @@ internal static class DataPackTests
             {
                 var root = doc.RootElement;
                 Program.Check("verify --data: JSON ok=true", root.GetProperty("ok").GetBoolean());
-                Program.Check("verify --data: JSON dataPack.id 非空",
+                Program.Check("verify --data: JSON dataPack.id is non-empty",
                     root.GetProperty("dataPack").GetProperty("id").GetString()?.StartsWith(
                         "sha256:", StringComparison.Ordinal) == true);
             }
@@ -220,11 +220,11 @@ internal static class DataPackTests
             bytes[bytes.Length / 2] ^= 0xFF;
             File.WriteAllBytes(target, bytes);
             var bad = DataPack.FromDirectory(dir).VerifyAll(validateTables: true);
-            Program.Check("verify --data: 损坏数据包失败", !bad.Ok);
-            Program.Check("verify --data: corrupt 列出 nfkc.tsv",
+            Program.Check("verify --data: a corrupted data pack fails", !bad.Ok);
+            Program.Check("verify --data: corrupt lists nfkc.tsv",
                 bad.Corrupt.Contains(DataPack.NfkcFile), string.Join(',', bad.Corrupt));
             // id 只由 manifest 决定：改文件内容不改 manifest → id 不变，但 sha256 必须报错。
-            Program.Check("verify --data: 文件内容变化不改 manifest id", bad.Match);
+            Program.Check("verify --data: file content changes do not change the manifest id", bad.Match);
         }
         finally
         {
@@ -248,31 +248,31 @@ internal static class DataPackTests
 
             var original = DataPack.Embedded.Id;
             var first = EndToEnd.RunEngine(db, index, full: true, lrc: false);
-            Program.Check("数据包: 构建写入 dataPackId",
+            Program.Check("data pack: the build writes dataPackId",
                 EndToEnd.ReadManifest(index).Anchors.DataPackId == original,
                 EndToEnd.ReadManifest(index).Anchors.DataPackId);
-            Program.Check("数据包: verify 回显存储的 dataPackId",
+            Program.Check("data pack: verify echoes the stored dataPackId",
                 IndexVerifier.Verify(EndToEnd.EraDir(index)).DataPackId == original);
 
             var unchanged = EndToEnd.RunEngine(db, index, full: false, lrc: false);
-            Program.Check("数据包: 未变化 → 增量（不重建）", !unchanged.Full);
+            Program.Check("data pack: unchanged -> incremental (no rebuild)", !unchanged.Full);
 
             // 同一批文件、只改 manifest version → 新 id（等价于「复用文件但换表语义」）。
             RewriteVersion(packDir, "1.0.1-test");
             var changed = DataPack.FromDirectory(packDir);
-            Program.Check("数据包: 版本变化 → id 变化", changed.Id != original,
+            Program.Check("data pack: a version change -> id changes", changed.Id != original,
                 $"{changed.Id} / {original}");
 
             DataPack.TestOverride = changed;
             try
             {
                 var rebuilt = EndToEnd.RunEngine(db, index, full: false, lrc: false);
-                Program.Check("数据包: id 变化 → 强制全量重建", rebuilt.Full);
-                Program.Check("数据包: 重建后写入新 id",
+                Program.Check("data pack: an id change -> forced full rebuild", rebuilt.Full);
+                Program.Check("data pack: the rebuild writes the new id",
                     EndToEnd.ReadManifest(index).Anchors.DataPackId == changed.Id,
                     EndToEnd.ReadManifest(index).Anchors.DataPackId);
                 var stable = EndToEnd.RunEngine(db, index, full: false, lrc: false);
-                Program.Check("数据包: 新 id 稳定 → 增量", !stable.Full);
+                Program.Check("data pack: a stable new id -> incremental", !stable.Full);
             }
             finally
             {
@@ -307,9 +307,9 @@ internal static class DataPackTests
         {
             Console.SetOut(original);
         }
-        Program.Check("verify --data: CLI 退出码 0", code == 0, code.ToString());
+        Program.Check("verify --data: CLI exit code 0", code == 0, code.ToString());
         var json = stdout.ToString().Trim();
-        Program.Check("verify --data: stdout 是 JSON 且 ok=true",
+        Program.Check("verify --data: stdout is JSON with ok=true",
             json.Contains("\"ok\":true", StringComparison.Ordinal)
             && json.Contains("\"dataPack\":", StringComparison.Ordinal),
             json.Length > 300 ? json[..300] : json);
@@ -325,7 +325,7 @@ internal static class DataPackTests
         {
             Console.SetOut(original);
         }
-        Program.Check("verify: 缺 --index / --data 退出码 1", code == 1, code.ToString());
+        Program.Check("verify: missing --index or --data exits with 1", code == 1, code.ToString());
     }
 
     /* ------------------------------------------------------------------ */
@@ -334,7 +334,7 @@ internal static class DataPackTests
 
     private static string RequireDataDir() =>
         DataPack.FindDirectory()
-        ?? throw new InvalidOperationException("找不到 app/core/indexer/data（manifest.json）");
+        ?? throw new InvalidOperationException("cannot find app/core/indexer/data (manifest.json)");
 
     private static string CopyPack()
     {
@@ -349,7 +349,7 @@ internal static class DataPackTests
     {
         var path = Path.Combine(dir, DataPack.ManifestFileName);
         var node = JsonNode.Parse(File.ReadAllText(path))
-            ?? throw new InvalidDataException("manifest 不可读");
+            ?? throw new InvalidDataException("manifest is not readable");
         node["version"] = version;
         File.WriteAllText(path, node.ToJsonString());
     }

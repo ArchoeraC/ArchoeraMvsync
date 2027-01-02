@@ -43,12 +43,12 @@ void main() {
     ],
   );
 
-  group('评论适配器', () {
-    test('kw 已注册（不再回退 NT）', () {
+  group('comment adapter', () {
+    test('kw registered (no NT fallback)', () {
       expect(commentPlatformFor('kuwo').source, 'kuwo');
     });
 
-    test('能力位只读：无发表 / 回复 / 点赞 / 删除', () {
+    test('capabilities are read-only: no post / reply / like / delete', () {
       final platform = commentPlatformFor('kuwo');
       expect(platform.supportsSend, isFalse);
       expect(platform.supportsReply, isFalse);
@@ -56,23 +56,23 @@ void main() {
       expect(platform.supportsDelete, isFalse);
     });
 
-    test('音源注册表把「评论」菜单暴露给 KW 曲目', () {
+    test('the source registry exposes the comment menu for KW tracks', () {
       expect(allSourcePlatforms().map((p) => p.source), contains('kuwo'));
       expect(sourcePlatform('kuwo').trackMenuComment, isTrue);
     });
   });
 
-  group('收藏注册表', () {
-    test('kw 已注册：收藏页 + 云端「我喜欢」（只读同步）', () {
+  group('favorites registry', () {
+    test('kw registered: favorites page + cloud liked list (read-only sync)', () {
       final platform = collectionPlatform('kuwo');
       expect(platform.source, 'kuwo');
       expect(platform.supportsFavorites, isTrue);
       // 「我喜欢」走新云同步（pl3_getuserlists → pl3_getlist），只读。
       expect(platform.supportsLiked, isTrue);
-      expect(platform.likedAvailable(scoped()), isFalse, reason: '未登录不可用');
+      expect(platform.likedAvailable(scoped()), isFalse, reason: 'unusable when signed out');
     });
 
-    test('红心可写（维护本地增量）、参与对账、键用 rid', () {
+    test('liked is writable (keeps a local delta), takes part in reconcile and is keyed by rid', () {
       final platform = collectionPlatform('kuwo');
       expect(platform.likedLocalDelta, isTrue);
       expect(platform.reconcileLiked, isTrue);
@@ -90,14 +90,14 @@ void main() {
       );
     });
 
-    test('分类 Tab 与收藏页 Tab id 一致（收藏的歌单）', () {
+    test('category tab ids match the favorites page tab ids (collected playlists)', () {
       final platform = collectionPlatform('kuwo');
       expect(platform.tabIds, ['collectedPlaylist']);
       expect(platform.defaultTabId, 'collectedPlaylist');
       expect(platform.tabIds, contains(platform.defaultTabId));
     });
 
-    test('sid 失效（USER_INVALID）不能静默成空列表', () async {
+    test('an expired sid (USER_INVALID) must not silently become an empty list', () async {
       final c = scoped();
       // 伪造「已登录」：仅有 uid/sid，服务端会回 USER_INVALID。
       final store = getRuntime().sessionStore;
@@ -111,7 +111,7 @@ void main() {
       );
     }, timeout: const Timeout(Duration(seconds: 40)));
 
-    test('未登录不发请求、返回空列表（登录态门槛由页面把关）', () async {
+    test('signed out sends no request and returns an empty list (the page gates the login)', () async {
       final c = scoped();
       final platform = collectionPlatform('kuwo');
       expect(platform.loggedIn(c), isFalse);
@@ -120,8 +120,8 @@ void main() {
     });
   });
 
-  group('「我喜欢」（新云同步）', () {
-    test('未登录同步直接抛错，不返回空列表', () async {
+  group('liked list (new cloud sync)', () {
+    test('syncing while signed out throws instead of returning an empty list', () async {
       final c = scoped();
       final platform = collectionPlatform('kuwo');
       await expectLater(
@@ -130,7 +130,7 @@ void main() {
       );
     });
 
-    test('未登录写红心 → 明确抛错（不假成功）', () async {
+    test('writing a like while signed out throws explicitly (no fake success)', () async {
       final c = scoped();
       final platform = collectionPlatform('kuwo');
       await expectLater(
@@ -143,7 +143,7 @@ void main() {
       );
     });
 
-    test('红心请求体按客户端 FastWriter 精确复刻', () {
+    test('the like request body replicates the client FastWriter exactly', () {
       // pl3_add：data → pid → pos（字典序），紧凑无空格，末尾 LF。
       expect(
         kwCloudFavoriteBody(like: true, rids: ['156328818'], pid: '3746652488'),
@@ -175,7 +175,7 @@ void main() {
       );
     });
 
-    test('云列表条目解析：MYFAVORITE 识别 + 字段口径', () {
+    test('cloud list entry parsing: MYFAVORITE detection + field semantics', () {
       final list = KwCloudList.fromJson({
         'pid': '3150000000',
         'title': '我喜欢听',
@@ -199,7 +199,7 @@ void main() {
       );
     });
 
-    test('云歌曲：线上字段与旧接口 musiclist 一致（id/name/fpay）', () {
+    test('cloud songs: the online fields match the legacy musiclist (id/name/fpay)', () {
       // 实测（2026-12-15）：`info.musiclist` 元素字段与 getlistinfo 完全相同，
       // 不是拆包文档里客户端结构体的 rid/song。
       final song = kwSongFromCloudSong({
@@ -221,7 +221,7 @@ void main() {
       expect(song.mInfo, contains('2000'));
     });
 
-    test('云歌曲：兼容文档口径的 rid/song 兜底', () {
+    test('cloud songs: fall back to the documented rid/song', () {
       final song = kwSongFromCloudSong({
         'rid': 228908,
         'song': '晴天',
@@ -231,7 +231,7 @@ void main() {
       expect(song?.name, '晴天');
     });
 
-    test('URL：op 里的 &pid=&sig= 不被百分号编码', () {
+    test('URL: the &pid=&sig= inside op is not percent-encoded', () {
       final url = kwCloudUrl(
         'pl3_getlist&pid=3746652488&sig=0',
         uid: '10001',
@@ -247,7 +247,7 @@ void main() {
       );
     });
 
-    test('响应码语义：603 = 登录态失效', () {
+    test('response code semantics: 603 = login expired', () {
       const r = KwCloudResponse(
         errcode: 603,
         body: {},
@@ -262,8 +262,8 @@ void main() {
     });
   });
 
-  group('登录接入', () {
-    test('KuwoApi 暴露登录态 / 昵称 / 头像 / 登出（账号菜单依赖）', () async {
+  group('login integration', () {
+    test('KuwoApi exposes login state / nickname / avatar / logout (the account menu relies on it)', () async {
       final c = scoped();
       final api = c.read(kuwoApiProvider);
       expect(api.isLoggedIn, isFalse);
@@ -272,7 +272,7 @@ void main() {
       expect(() => api.logout(), returnsNormally);
     });
 
-    test('扫码确认后落盘昵称与头像', () async {
+    test('a QR confirmation persists the nickname and avatar', () async {
       final store = getRuntime().sessionStore;
       addTearDown(() => store.clear('kuwo'));
       // 模拟扫码回包里带 userInfo 的落盘结果。
@@ -292,7 +292,7 @@ void main() {
       expect(api.nickname, '');
     });
 
-    test('登录动作走弹窗（与登录按钮同一入口）', () {
+    test('the login action opens a dialog (same entry as the login button)', () {
       // 账号菜单通过 showKuwoLoginDialog 接入；这里只断言注册表侧的
       // login() 不抛、且未登录时可用（真实弹窗需要控件树）。
       final c = scoped();
@@ -301,20 +301,20 @@ void main() {
       expect(
         () => platform.lyricSources(c),
         returnsNormally,
-        reason: '登录前后的注册表读取都不能抛',
+        reason: 'registry reads must not throw before or after login',
       );
     });
   });
 
-  group('聚合搜索来源徽标', () {
-    test('所有可搜索源的徽标互不重复（酷狗已占用「酷」）', () {
+  group('aggregated search source badges', () {
+    test('all searchable source badges are mutually unique (kugou already owns its badge)', () {
       final labels = <String, String>{};
       for (final p in allSourcePlatforms()) {
         if (!p.searchable || p.badgeLabel.isEmpty) continue;
         expect(
           labels.containsKey(p.badgeLabel),
           isFalse,
-          reason: '「${p.badgeLabel}」已被 ${labels[p.badgeLabel]} 占用，${p.source} 不能重复',
+          reason: '"${p.badgeLabel}" is taken by ${labels[p.badgeLabel]}, so ${p.source} must not duplicate it',
         );
         labels[p.badgeLabel] = p.source;
       }
@@ -322,22 +322,22 @@ void main() {
       expect(labels['我'], 'kuwo');
     });
 
-    test('KW 徽标色与酷狗区分（不是同一底色）', () {
+    test('the KW badge color differs from kugou (not the same background)', () {
       final kuwo = sourcePlatform('kuwo');
       final kugou = sourcePlatform('kugou');
       expect(kuwo.badgeColor, isNot(kugou.badgeColor));
       expect(kuwo.badgeLabel, isNot(kugou.badgeLabel));
     });
 
-    test('KW 参与聚合搜索并带来源标记', () {
+    test('KW takes part in aggregated search with a source tag', () {
       final kw = sourcePlatform('kuwo');
       expect(kw.inAggregate, isTrue);
       expect(kw.suggestBadge, isTrue);
     });
   });
 
-  group('歌词来源', () {
-    test('注册表暴露 kw 歌词源，且为在线源', () {
+  group('lyrics sources', () {
+    test('the registry exposes the kw lyrics source and it is an online source', () {
       final c = scoped();
       final sources = sourcePlatform('kuwo').lyricSources(c);
       final kw = sources.where((s) => s.id == 'kuwo');

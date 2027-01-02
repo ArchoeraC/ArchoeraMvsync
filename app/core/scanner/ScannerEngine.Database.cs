@@ -20,21 +20,21 @@ public sealed partial class ScannerEngine
         ConcurrentDictionary<string, TrackSnapshot>? trackSnapshot = null;
         if (!_incremental)
         {
-            LogInfo("全量扫描模式：清空所有曲目记录 + 错误记录");
+            LogInfo("full scan mode: clear all track records + parse error records");
             try { _db.ClearAllTracksAsync(ct).GetAwaiter().GetResult(); }
-            catch (Exception ex) { LogWarn($"清空曲目失败: {ex.Message}"); }
+            catch (Exception ex) { LogWarn($"clear tracks failed: {ex.Message}"); }
             try { _db.ClearParseErrorsAsync(ct).GetAwaiter().GetResult(); }
-            catch (Exception ex) { LogWarn($"清空错误记录失败: {ex.Message}"); }
+            catch (Exception ex) { LogWarn($"clear parse error records failed: {ex.Message}"); }
             try { _db.ClearStagedTracksAsync(ct).GetAwaiter().GetResult(); }
-            catch (Exception ex) { LogWarn($"清空 staging 失败: {ex.Message}"); }
+            catch (Exception ex) { LogWarn($"clear staging failed: {ex.Message}"); }
         }
         else
         {
-            LogInfo("增量扫描模式：加载已有曲目快照...");
+            LogInfo("incremental scan mode: loading existing track snapshot...");
             try { trackSnapshot = _db.LoadTrackSnapshotAsync(ct).GetAwaiter().GetResult(); }
-            catch (Exception ex) { LogWarn($"加载快照失败，将退化到全量扫描: {ex.Message}"); }
+            catch (Exception ex) { LogWarn($"load snapshot failed, falling back to full scan: {ex.Message}"); }
             try { _db.ClearStagedTracksAsync(ct).GetAwaiter().GetResult(); }
-            catch (Exception ex) { LogWarn($"清空 staging 失败: {ex.Message}"); }
+            catch (Exception ex) { LogWarn($"clear staging failed: {ex.Message}"); }
         }
         return trackSnapshot;
     }
@@ -49,9 +49,9 @@ public sealed partial class ScannerEngine
             try
             {
                 errorSnapshot = _db.LoadErrorSnapshotAsync(ct).GetAwaiter().GetResult();
-                LogInfo($"加载错误快照: {errorSnapshot.Count} 个异常路径状态");
+                LogInfo($"loaded error snapshot: {errorSnapshot.Count} error path states");
             }
-            catch (Exception ex) { LogWarn($"加载错误快照失败: {ex.Message}"); }
+            catch (Exception ex) { LogWarn($"load error snapshot failed: {ex.Message}"); }
         }
         return errorSnapshot;
     }
@@ -69,7 +69,7 @@ public sealed partial class ScannerEngine
         var paths = _db.GetTrainedPathsAsync(ct).GetAwaiter().GetResult();
         if (paths.Count == 0) return;
 
-        LogInfo($"开始隔离 {paths.Count} 个损坏文件 → {_quarantineDir}");
+        LogInfo($"start quarantine of {paths.Count} corrupted files -> {_quarantineDir}");
         Directory.CreateDirectory(_quarantineDir);
 
         var moved = 0;
@@ -106,7 +106,7 @@ public sealed partial class ScannerEngine
             }
             catch (Exception ex)
             {
-                LogWarn($"隔离文件失败 {path}: {ex.Message}");
+                LogWarn($"quarantine file failed {path}: {ex.Message}");
                 failedMove.Add(path);
             }
         }
@@ -115,23 +115,23 @@ public sealed partial class ScannerEngine
         try
         {
             var delTracks = _db.DeleteTracksByPathsAsync(paths, ct).GetAwaiter().GetResult();
-            if (delTracks > 0) LogInfo($"隔离后清理 {delTracks} 条曲目记录");
+            if (delTracks > 0) LogInfo($"cleared {delTracks} track records after quarantine");
         }
-        catch (Exception ex) { LogWarn($"清理隔离曲目记录失败: {ex.Message}"); }
+        catch (Exception ex) { LogWarn($"clear quarantined track records failed: {ex.Message}"); }
 
         try
         {
             var delErrors = _db.DeleteParseErrorsByPathsAsync(paths, ct).GetAwaiter().GetResult();
-            if (delErrors > 0) LogInfo($"隔离后清理 {delErrors} 条错误记录");
+            if (delErrors > 0) LogInfo($"cleared {delErrors} parse error records after quarantine");
         }
-        catch (Exception ex) { LogWarn($"清理隔离错误记录失败: {ex.Message}"); }
+        catch (Exception ex) { LogWarn($"clear quarantined error records failed: {ex.Message}"); }
 
         _db.ClearTrainedAsync(ct).GetAwaiter().GetResult();
 
         if (failedMove.Count > 0)
-            LogWarn($"隔离完成: {moved}/{paths.Count} 成功, {failedMove.Count} 移动失败（记录已清理）");
+            LogWarn($"quarantine done: {moved}/{paths.Count} ok, {failedMove.Count} move failed (records cleared)");
         else
-            LogInfo($"隔离完成: {moved} 个文件已移入 {_quarantineDir}");
+            LogInfo($"quarantine done: {moved} files moved into {_quarantineDir}");
     }
 
     /// <summary>
@@ -141,7 +141,7 @@ public sealed partial class ScannerEngine
     private void WriterLoop(BlockingCollection<TrackMetadata> queue, ScanCounters counters, CancellationToken ct)
     {
         var dynamicBatchSize = _adaptiveBatch.Initial();
-        LogInfo($"写入线程启动，初始批量大小: {dynamicBatchSize}");
+        LogInfo($"writer thread started, initial batch size: {dynamicBatchSize}");
         var batch = new List<TrackMetadata>(dynamicBatchSize);
 
         foreach (var track in queue.GetConsumingEnumerable())
@@ -153,7 +153,7 @@ public sealed partial class ScannerEngine
                 var previous = dynamicBatchSize;
                 dynamicBatchSize = _adaptiveBatch.Adjust(previous, elapsedMs);
                 if (dynamicBatchSize != previous)
-                    LogInfo($"批量调整: {previous} → {dynamicBatchSize} (上批耗时 {elapsedMs:F0}ms)");
+                    LogInfo($"batch adjusted: {previous} -> {dynamicBatchSize} (last batch took {elapsedMs:F0}ms)");
             }
         }
         if (batch.Count > 0)
@@ -169,7 +169,7 @@ public sealed partial class ScannerEngine
         }
         catch (Exception ex)
         {
-            LogError($"批量写入失败: {ex.Message}");
+            LogError($"batch write failed: {ex.Message}");
             Interlocked.Add(ref counters.Errors, batch.Count);
         }
         finally

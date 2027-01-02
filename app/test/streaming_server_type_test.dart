@@ -13,7 +13,7 @@ import 'package:archoera_mvsync/l10n/generated/app_localizations.dart';
 import 'package:archoera_mvsync/services/streaming/streaming_types.dart';
 
 void main() {
-  test('默认端口按服务器类型区分', () {
+  test('default ports differ per server type', () {
     expect(StreamingServerType.subsonic.defaultPort, 4040);
     expect(StreamingServerType.airsonic.defaultPort, 4040);
     expect(StreamingServerType.navidrome.defaultPort, 4533);
@@ -24,7 +24,7 @@ void main() {
     expect(StreamingServerType.songloft.defaultPort, 58091);
   });
 
-  test('名称占位符 / 端口提示使用所选类型', () {
+  test('the name placeholder / port hint use the selected type', () {
     final l10n = lookupAppLocalizations(const Locale('zh'));
     expect(
       l10n.streamingServerNamePlaceholder(type: 'Songloft'),

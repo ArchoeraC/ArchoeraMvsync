@@ -46,7 +46,7 @@ Finder findLyricText(String content) => find.byWidgetPredicate(
 );
 
 void main() {
-  testWidgets('长行自动换行且不再省略号截断', (tester) async {
+  testWidgets('long lines wrap and are no longer ellipsis-truncated', (tester) async {
     final long = '长' * 200;
     final groups = buildGroups(40, longTextAt5: long);
     await tester.pumpWidget(buildView(groups, 5000));
@@ -55,25 +55,25 @@ void main() {
     final finder = findLyricText(long);
     expect(finder, findsOneWidget);
     final text = tester.widget<Text>(finder);
-    expect(text.maxLines, isNull, reason: '不应再限制单行');
-    expect(text.overflow, isNull, reason: '不应再省略号截断');
+    expect(text.maxLines, isNull, reason: 'should no longer be limited to one line');
+    expect(text.overflow, isNull, reason: 'should no longer be ellipsis-truncated');
     // 换行后高度明显大于单行。
     expect(tester.getSize(finder).height, greaterThan(30));
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('可变行高下当前行仍定位到视口中心', (tester) async {
+  testWidgets('the current line still centers in the viewport with variable line heights', (tester) async {
     final long = '长' * 200;
     final groups = buildGroups(40, longTextAt5: long);
     await tester.pumpWidget(buildView(groups, 5000));
     await tester.pumpAndSettle();
 
     final center = tester.getCenter(findLyricText(long));
-    expect((center.dy - 200).abs(), lessThan(80), reason: '当前行应居中');
+    expect((center.dy - 200).abs(), lessThan(80), reason: 'the current line should be centered');
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('跳转到靠后行仍能正确定位（懒加载下按实测偏移滚动）', (tester) async {
+  testWidgets('jumping to a late line still positions correctly (scrolls by measured offset under lazy loading)', (tester) async {
     final groups = buildGroups(60);
     await tester.pumpWidget(buildView(groups, 0));
     await tester.pumpAndSettle();
@@ -87,7 +87,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('当前行只做轻微放大（不再 +3px）', (tester) async {
+  testWidgets('the current line scales only slightly (no longer +3 px)', (tester) async {
     final groups = buildGroups(3);
     await tester.pumpWidget(buildView(groups, 0));
     await tester.pumpAndSettle();
@@ -101,7 +101,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('滚轮浏览时暂停跟随，3 秒后平滑回到当前行', (tester) async {
+  testWidgets('follow pauses while scrolling with the wheel and eases back to the current line after 3 seconds', (tester) async {
     final groups = buildGroups(50);
     await tester.pumpWidget(buildView(groups, 5500));
     await tester.pumpAndSettle();
@@ -130,16 +130,16 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  group('滚动预滚', () {
-    test('下一行进入 500ms 窗口时提前成为滚动目标', () {
+  group('scroll pre-roll', () {
+    test('the next line becomes the scroll target once it enters the 500 ms window', () {
       final groups = buildGroups(10);
       expect(lyricScrollIndexAt(groups, 0), 0);
-      expect(lyricScrollIndexAt(groups, 5300), 5, reason: '距下一行 700ms，仍看当前行');
-      expect(lyricScrollIndexAt(groups, 5600), 6, reason: '距下一行 400ms，提前滚到下一行');
+      expect(lyricScrollIndexAt(groups, 5300), 5, reason: '700 ms before the next line, still on the current line');
+      expect(lyricScrollIndexAt(groups, 5600), 6, reason: '400 ms before the next line, already scrolled to the next line');
       expect(lyricScrollIndexAt(groups, 9500), 9);
     });
 
-    test('首句之前锚定第 0 行，空歌词返回 -1', () {
+    test('anchors to line 0 before the first line and empty lyrics return -1', () {
       final groups = [
         LyricGroup(
           original: const LyricLine(timeMs: 3000, text: '开头'),
@@ -150,7 +150,7 @@ void main() {
       expect(lyricScrollIndexAt(const <LyricGroup>[], 0), -1);
     });
 
-    testWidgets('开唱前下一行已经滚到视口中心', (tester) async {
+    testWidgets('the next line is already centered before it starts', (tester) async {
       final groups = buildGroups(20);
       await tester.pumpWidget(buildView(groups, 5600));
       await tester.pumpAndSettle();
@@ -159,16 +159,16 @@ void main() {
       expect(
         (next.dy - 200).abs(),
         lessThan(50),
-        reason: '第 6 行应在 6000ms 开唱前就位，实测 ${next.dy}',
+        reason: 'line 6 should be in place before 6000 ms, measured ${next.dy}',
       );
       // 高亮仍严格跟随播放位置（第 5 行此时仍在演唱，停在中心上方）。
       final current = tester.getCenter(find.text('第 5 行'));
-      expect(current.dy, lessThan(200), reason: '第 5 行仍是当前行');
+      expect(current.dy, lessThan(200), reason: 'line 5 is still the current line');
       expect(tester.takeException(), isNull);
     });
   });
 
-  testWidgets('逐字长行平衡换行后仍能正常渲染', (tester) async {
+  testWidgets('balanced syllable lines still render correctly after wrapping', (tester) async {
     final text = '长' * 60;
     final fragments = <LyricFragment>[
       for (var i = 0; i < text.length; i++)
@@ -186,11 +186,11 @@ void main() {
 
     final paint = find.byKey(kKaraokePaintKey);
     expect(paint, findsOneWidget);
-    expect(tester.getSize(paint).height, greaterThan(30), reason: '长逐字行应换行后变高');
+    expect(tester.getSize(paint).height, greaterThan(30), reason: 'a long syllable line should grow taller after wrapping');
     expect(tester.takeException(), isNull);
   });
 
-  group('逐字扫亮', () {
+  group('per-syllable sweep', () {
     LyricGroup groupWithFragments() => LyricGroup(
       original: const LyricLine(timeMs: 1000, text: 'AB'),
       endMs: 4000,
@@ -200,7 +200,7 @@ void main() {
       ],
     );
 
-    test('按片段时长线性推进，且带 80ms 预滚上限', () {
+    test('advances linearly by segment duration with an 80 ms pre-roll cap', () {
       final g = groupWithFragments();
       expect(lyricWordSweepProgress(g, g.fragments![0], 1000), 0.0);
       expect(
@@ -217,7 +217,7 @@ void main() {
       expect(lyricWordSweepProgress(g, g.fragments![1], 3000), 1.0);
     });
 
-    test('片段缺时长时退化为到点即亮', () {
+    test('degrades to on-off lighting when the segment duration is missing', () {
       final g = LyricGroup(
         original: const LyricLine(timeMs: 2000, text: 'X'),
         fragments: const [LyricFragment(text: 'X', startMs: 500)],
@@ -226,7 +226,7 @@ void main() {
       expect(lyricWordSweepProgress(g, g.fragments!.first, 2500), 1.0);
     });
 
-    testWidgets('逐字扫亮是横向渐变（左亮右暗）', (tester) async {
+    testWidgets('the syllable sweep is a horizontal gradient (bright left, dark right)', (tester) async {
       final group = LyricGroup(
         original: const LyricLine(timeMs: 1000, text: 'A'),
         endMs: 2000,
@@ -254,11 +254,11 @@ void main() {
 
       // 进度 50%，羽化 7px：左侧字已亮，右侧仍是未唱暗态。
       expect(alphaAt(2), greaterThan(alphaAt(stride - 3)));
-      expect(alphaAt(stride - 3), greaterThan(0), reason: '未唱部分仍可见');
+      expect(alphaAt(stride - 3), greaterThan(0), reason: 'the unsung part is still visible');
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('片段跨行时回退到整字插值', (tester) async {
+    testWidgets('falls back to whole-glyph interpolation when a segment spans lines', (tester) async {
       final long = 'W' * 80;
       final group = LyricGroup(
         original: LyricLine(timeMs: 0, text: long),

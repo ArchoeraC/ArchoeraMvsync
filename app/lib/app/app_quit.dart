@@ -33,7 +33,7 @@ import '../stores/vault_session_store.dart';
 /// - 短暂等待引擎 FFI / 后台 isolate 收尾（引擎线程随进程退出回收）。
 ///
 /// [reason] 仅用于日志区分退出来源（用户请求 / 系统关机注销）。
-Future<void> quitApplication(WidgetRef ref, {String reason = '用户请求'}) =>
+Future<void> quitApplication(WidgetRef ref, {String reason = 'user request'}) =>
     quitApplicationWith(ProviderScope.containerOf(ref.context), reason: reason);
 
 /// 与 [quitApplication] 相同，但以 [ProviderContainer] 为输入。
@@ -42,9 +42,9 @@ Future<void> quitApplication(WidgetRef ref, {String reason = '用户请求'}) =>
 /// 落盘 / 平台桥接收尾 / `exit(0)` 路径，避免多套退出逻辑。
 Future<void> quitApplicationWith(
   ProviderContainer container, {
-  String reason = '用户请求',
+  String reason = 'user request',
 }) async {
-  Log.i('lifecycle', '正常退出（$reason）');
+  Log.i('lifecycle', 'normal quit ($reason)');
   // 播放现场同步落盘（会话记忆关闭时 _persistSession 内部自行跳过）
   container.read(playbackProvider.notifier).persistNow();
   // vault 会话写队列 flush（登录态/凭据不丢；仅 vault 实现有异步队列）

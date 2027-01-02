@@ -69,7 +69,7 @@ public:
             {"User-Agent", "QQ%E9%9F%B3%E4%B9%90/73222 CFNetwork/1406.0.3 Darwin/22.4.0"},
         };
         if (!httpPost(url, jsonBody, body, &code, hdrs) || code != 200) {
-            SCRAPER_LOGE(NULL, "[scraper]   QQ音乐 POST 失败: HTTP %ld", code);
+            SCRAPER_LOGE(NULL, "[scraper]   QQMusic POST failed: HTTP %ld", code);
             return songs;
         }
 
@@ -102,11 +102,11 @@ public:
                 cs.resource = "qmusic";
                 songs.push_back(std::move(cs));
             }
-            SCRAPER_LOGI(NULL, "[scraper]   QQ音乐返回 %zu 条结果%s", songs.size(),
+            SCRAPER_LOGI(NULL, "[scraper]   QQMusic returned %zu results%s", songs.size(),
                          (songs.empty() ? std::string()
-                                        : (", 首个albumImg=" + songs[0].albumImg)).c_str());
+                                        : (", first albumImg=" + songs[0].albumImg)).c_str());
         } catch (const json::exception& e) {
-            lastError_ = std::string("QQ音乐 JSON 解析失败: ") + e.what();
+            lastError_ = std::string("QQMusic JSON parse failed: ") + e.what();
         }
         return songs;
     }

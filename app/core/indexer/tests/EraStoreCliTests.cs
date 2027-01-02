@@ -32,20 +32,20 @@ internal static class EraStoreCliTests
         try
         {
             var report = IndexVerifier.Verify(path);
-            Program.Check("verify: 正常索引 Ok", report.Ok,
+            Program.Check("verify: a healthy index is Ok", report.Ok,
                 string.Join(" | ", report.Errors));
-            Program.Check("verify: gen 一致", report.Gen == 1, report.Gen.ToString());
-            Program.Check("verify: docs 一致", report.Docs == result.Manifest.DocCount,
+            Program.Check("verify: the gen agrees", report.Gen == 1, report.Gen.ToString());
+            Program.Check("verify: docs agree", report.Docs == result.Manifest.DocCount,
                 report.Docs.ToString());
             Program.Check("verify: segments=3", report.Segments == 3, report.Segments.ToString());
-            Program.Check("verify: sections 与 Manifest 一致",
+            Program.Check("verify: sections agree with the manifest",
                 report.Sections == result.Manifest.Sections.Count,
                 $"{report.Sections}/{result.Manifest.Sections.Count}");
 
             using var doc = JsonDocument.Parse(report.ToJson());
             Program.Check("verify: JSON ok=true",
                 doc.RootElement.GetProperty("ok").GetBoolean());
-            Program.Check("verify: JSON errors 为空数组",
+            Program.Check("verify: JSON errors is an empty array",
                 doc.RootElement.GetProperty("errors").GetArrayLength() == 0);
         }
         finally
@@ -74,12 +74,12 @@ internal static class EraStoreCliTests
             }
 
             var report = IndexVerifier.Verify(path);
-            Program.Check("verify 翻转字节: Ok=false", !report.Ok);
-            Program.Check("verify 翻转字节: 错误含 crc 与段号",
+            Program.Check("verify with a flipped byte: Ok=false", !report.Ok);
+            Program.Check("verify with a flipped byte: the error mentions crc and the segment id",
                 report.Errors.Any(e => e.Contains("crc", StringComparison.OrdinalIgnoreCase)
                     && e.Contains("seg=0", StringComparison.Ordinal)),
                 string.Join(" | ", report.Errors));
-            Program.Check("verify 翻转字节: CLI 退出码 1",
+            Program.Check("verify with a flipped byte: the CLI exits 1",
                 RunCli("verify", "--index", path) == 1);
         }
         finally
@@ -94,14 +94,14 @@ internal static class EraStoreCliTests
         var (dir, path, _) = BuildFixture();
         try
         {
-            Program.Check("verify 目录: CURRENT 解析成功", IndexVerifier.Verify(dir).Ok);
-            Program.Check("verify 目录: CLI 退出码 0",
+            Program.Check("verify directory: CURRENT resolves", IndexVerifier.Verify(dir).Ok);
+            Program.Check("verify directory: the CLI exits 0",
                 RunCli("verify", "--index", dir) == 0);
 
             File.WriteAllText(Path.Combine(dir, CurrentPointer.FileName), "not-a-generation\n");
-            Program.Check("verify 目录: 非法 CURRENT 抛 InvalidDataException",
+            Program.Check("verify directory: an invalid CURRENT throws InvalidDataException",
                 ThrowsInvalidData(() => IndexVerifier.Verify(dir)));
-            Program.Check("verify 目录: 非法 CURRENT CLI 退出码 1",
+            Program.Check("verify directory: an invalid CURRENT makes the CLI exit 1",
                 RunCli("verify", "--index", dir) == 1);
         }
         finally
@@ -120,12 +120,12 @@ internal static class EraStoreCliTests
             File.WriteAllBytes(path, raw.AsSpan(0, raw.Length / 2).ToArray());
 
             var report = IndexVerifier.Verify(path);
-            Program.Check("verify 截断: Ok=false", !report.Ok);
-            Program.Check("verify 截断: 有错误信息", report.Errors.Count > 0,
+            Program.Check("verify truncated: Ok=false", !report.Ok);
+            Program.Check("verify truncated: an error message is present", report.Errors.Count > 0,
                 report.Errors.Count.ToString());
 
             using var doc = JsonDocument.Parse(report.ToJson());
-            Program.Check("verify 截断: JSON 可解析",
+            Program.Check("verify truncated: the JSON is parseable",
                 doc.RootElement.GetProperty("ok").GetBoolean() == false);
         }
         finally
@@ -141,12 +141,12 @@ internal static class EraStoreCliTests
         try
         {
             var stats = IndexStats.Collect(path);
-            Program.Check("stats: docs 一致", stats.Docs == result.Manifest.DocCount,
+            Program.Check("stats: docs agree", stats.Docs == result.Manifest.DocCount,
                 stats.Docs.ToString());
             Program.Check("stats: segments=3", stats.Segments == 3, stats.Segments.ToString());
-            Program.Check("stats: liveBytes 一致", stats.LiveBytes == result.Manifest.LiveBytes,
+            Program.Check("stats: liveBytes agree", stats.LiveBytes == result.Manifest.LiveBytes,
                 $"{stats.LiveBytes}/{result.Manifest.LiveBytes}");
-            Program.Check("stats: fileBytes 与实际文件一致",
+            Program.Check("stats: fileBytes matches the real file",
                 stats.FileBytes == new FileInfo(path).Length,
                 $"{stats.FileBytes}/{new FileInfo(path).Length}");
             Program.Check("stats: overheadBytes >= 0", stats.OverheadBytes >= 0,
@@ -154,11 +154,11 @@ internal static class EraStoreCliTests
 
             var keys = stats.Sections.Select(s => (s.Segment, (int)s.Kind)).ToList();
             var sortedKeys = keys.OrderBy(k => k.Item1).ThenBy(k => k.Item2).ToList();
-            Program.Check("stats: sections 按 (seg, kind) 排序",
+            Program.Check("stats: sections sort by (seg, kind)",
                 keys.SequenceEqual(sortedKeys));
 
             using var doc = JsonDocument.Parse(stats.ToJson());
-            Program.Check("stats: JSON sections 数量一致",
+            Program.Check("stats: the JSON section count agrees",
                 doc.RootElement.GetProperty("sections").GetArrayLength() == stats.Sections.Count);
         }
         finally
@@ -174,32 +174,32 @@ internal static class EraStoreCliTests
         try
         {
             var all = IndexDumper.Dump(path, null, null, 1000);
-            Program.Check("dump: 全量 9 条", all.Terms.Count == 9, all.Terms.Count.ToString());
-            Program.Check("dump: 段号非降",
+            Program.Check("dump: all 9 entries", all.Terms.Count == 9, all.Terms.Count.ToString());
+            Program.Check("dump: segment ids never decrease",
                 all.Terms.Zip(all.Terms.Skip(1)).All(p => p.First.Segment <= p.Second.Segment));
 
             var titles = IndexDumper.Dump(path, FieldId.Title, null, 1000);
-            Program.Check("dump: --field Title 5 条", titles.Terms.Count == 5,
+            Program.Check("dump: --field Title gives 5 entries", titles.Terms.Count == 5,
                 titles.Terms.Count.ToString());
 
             var prefix = IndexDumper.Dump(path, FieldId.Title, "晴", 1000);
-            Program.Check("dump: --prefix 晴 命中 1 条",
+            Program.Check("dump: --prefix 晴 hits 1 entry",
                 prefix.Terms.Count == 1 && prefix.Terms[0].Term == "晴天",
                 prefix.Terms.Count.ToString());
 
             var artists = IndexDumper.Dump(path, FieldId.Artist, "周", 1000);
-            Program.Check("dump: artist 前缀 周 命中 3 条",
+            Program.Check("dump: the artist prefix 周 hits 3 entries",
                 artists.Terms.Count == 3 && artists.Terms.All(t => t.Field == FieldId.Artist),
                 artists.Terms.Count.ToString());
 
             var limited = IndexDumper.Dump(path, null, null, 2);
-            Program.Check("dump: --limit 截断到 2", limited.Terms.Count == 2,
+            Program.Check("dump: --limit truncates to 2", limited.Terms.Count == 2,
                 limited.Terms.Count.ToString());
 
             using var doc = JsonDocument.Parse(all.ToJson());
-            Program.Check("dump: JSON terms 数量一致",
+            Program.Check("dump: the JSON term count agrees",
                 doc.RootElement.GetProperty("terms").GetArrayLength() == 9);
-            Program.Check("dump: CLI 退出码 0", RunCli("dump", "--index", path) == 0);
+            Program.Check("dump: the CLI exits 0", RunCli("dump", "--index", path) == 0);
         }
         finally
         {
@@ -214,10 +214,10 @@ internal static class EraStoreCliTests
         try
         {
             var snapshot = HeaderInspector.Read(path);
-            Program.Check("header: format 与当前实现一致",
+            Program.Check("header: the format matches the current implementation",
                 snapshot.Format == EraFormat.FormatVersion && snapshot.HeaderSize == EraFormat.HeaderSize,
                 $"{snapshot.Format}/{snapshot.HeaderSize}");
-            Program.Check("header: 来源/许可/标识版本正确",
+            Program.Check("header: source, license and marker versions are correct",
                 snapshot.Origin == EraFormat.OriginMarker
                 && snapshot.License == EraFormat.LicenseMarker
                 && snapshot.MarkerVersion == EraFormat.MarkerVersion,
@@ -227,7 +227,7 @@ internal static class EraStoreCliTests
 
             using (var doc = JsonDocument.Parse(snapshot.ToJson(checkLicense: true)))
             {
-                Program.Check("header: JSON 带 licenseOk=true",
+                Program.Check("header: the JSON reports licenseOk=true",
                     doc.RootElement.GetProperty("licenseOk").GetBoolean());
                 Program.Check("header: JSON origin/license",
                     doc.RootElement.GetProperty("origin").GetString() == EraFormat.OriginMarker
@@ -235,13 +235,13 @@ internal static class EraStoreCliTests
             }
 
             using (var doc = JsonDocument.Parse(snapshot.ToJson(checkLicense: false)))
-                Program.Check("header: 默认不输出 licenseOk",
+                Program.Check("header: licenseOk is omitted by default",
                     !doc.RootElement.TryGetProperty("licenseOk", out _));
 
-            Program.Check("CLI: header 退出码 0", RunCli("header", "--index", path) == 0);
-            Program.Check("CLI: header --check-license 退出码 0",
+            Program.Check("CLI: header exits 0", RunCli("header", "--index", path) == 0);
+            Program.Check("CLI: header --check-license exits 0",
                 RunCli("header", "--index", path, "--check-license") == 0);
-            Program.Check("CLI: header 缺 --index 退出码 1", RunCli("header") == 1);
+            Program.Check("CLI: header without --index exits 1", RunCli("header") == 1);
         }
         finally
         {
@@ -255,10 +255,10 @@ internal static class EraStoreCliTests
         var (dir, path, _) = BuildFixture();
         try
         {
-            Program.Check("CLI: stats 正常退出码 0",
+            Program.Check("CLI: stats exits 0 normally",
                 RunCli("stats", "--index", path) == 0);
-            Program.Check("CLI: stats 缺 --index 退出码 1", RunCli("stats") == 1);
-            Program.Check("CLI: verify 缺 --index 退出码 1", RunCli("verify") == 1);
+            Program.Check("CLI: stats without --index exits 1", RunCli("stats") == 1);
+            Program.Check("CLI: verify without --index exits 1", RunCli("verify") == 1);
         }
         finally
         {

@@ -75,10 +75,10 @@ impl VaultError {
             | Self::ShareMissing(m)
             | Self::Io(m) => m.clone(),
             Self::ShareBackendMismatch { stored, current } => format!(
-                "份额存储后端不配对：vault 记录 [{stored}]，当前为 [{current}]——\
-                 不同构建形态混用同一数据目录所致，请销毁重建 vault"
+                "share backend mismatch: vault records [{stored}], current is [{current}] -- \
+                 different build forms shared the same data directory, destroy and rebuild the vault"
             ),
-            Self::Lockout(secs) => format!("解锁失败过多，已临时锁定 {secs} 秒后重试"),
+            Self::Lockout(secs) => format!("too many failed unlocks, temporarily locked for {secs} seconds"),
         }
     }
 }

@@ -35,7 +35,7 @@ Future<ScrapeState> _waitSettled(
 }
 
 void main() {
-  test('事件泵：空目录刮削自动收敛 + 连续会话稳定（去 120ms 轮询）', () async {
+  test('event pump: empty-directory scraping settles and consecutive sessions stay stable (no 120 ms polling)', () async {
     final so = ScraperBindings.resolveSoPath();
     if (so == null) {
       markTestSkipped(
@@ -65,12 +65,12 @@ void main() {
       expect(
         container.read(scrapeControllerProvider).scraping,
         isTrue,
-        reason: '第 $round 轮 start 后应立即进入 scraping',
+        reason: 'round $round enters scraping right after start',
       );
 
       final st = await _waitSettled(container);
-      expect(st.scraping, isFalse, reason: '第 $round 轮终态后 scraping=false');
-      expect(st.error, isNull, reason: '第 $round 轮不应有 error');
+      expect(st.scraping, isFalse, reason: 'scraping=false after the final state of round $round');
+      expect(st.error, isNull, reason: 'round $round should have no error');
 
       // 终态事件（empty/done）后留出自动收尾窗口（_finish 一次性复查），
       // 再进入下一轮以暴露残留泵/未销毁句柄导致的挂死或崩溃。

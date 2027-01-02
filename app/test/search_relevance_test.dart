@@ -10,7 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:archoera_mvsync/utils/search_relevance.dart';
 
 void main() {
-  test('标题全等 > 前缀 > 包含 > 无关', () {
+  test('exact title > prefix > contains > unrelated', () {
     final exact = searchRelevanceScore('晴天', '晴天', '周杰伦');
     final prefix = searchRelevanceScore('晴天', '晴天娃娃', '');
     final contains = searchRelevanceScore('晴天', '我的晴天', '');
@@ -20,13 +20,13 @@ void main() {
     expect(contains, greaterThan(unrelated));
   });
 
-  test('歌手命中提升相关度', () {
+  test('an artist hit raises relevance', () {
     final withArtist = searchRelevanceScore('周杰伦 晴天', '晴天', '周杰伦');
     final otherArtist = searchRelevanceScore('周杰伦 晴天', '晴天', '蔡依林');
     expect(withArtist, greaterThan(otherArtist));
   });
 
-  test('原唱优先：版本/翻唱降权（Live/伴奏/翻唱）', () {
+  test('original first: versions/covers are downranked (live / instrumental / cover)', () {
     final original = searchRelevanceScore('晴天', '晴天', '周杰伦');
     final live = searchRelevanceScore('晴天', '晴天 (Live)', '周杰伦');
     final cover = searchRelevanceScore('晴天', '晴天 (翻唱)', '张三');
@@ -36,12 +36,12 @@ void main() {
     expect(original, greaterThan(inst));
   });
 
-  test('空查询 → 0', () {
+  test('empty query -> 0', () {
     expect(searchRelevanceScore('', '晴天', '周杰伦'), 0);
     expect(searchRelevanceScore('   ', '晴天', '周杰伦'), 0);
   });
 
-  test('sortByRelevance：跨来源按匹配度重排', () {
+  test('sortByRelevance: reorders across sources by match score', () {
     // 模拟三平台结果：同曲不同来源，另有一条弱相关。
     final items = [
       ('kugou', '晴天', '周杰伦'),
@@ -59,13 +59,13 @@ void main() {
     expect(sorted.last.$2, '阴天');
   });
 
-  test('sortByRelevance：同分保持原顺序（稳定）', () {
+  test('sortByRelevance: ties keep the original order (stable)', () {
     final items = ['b', 'a', 'c'];
     final sorted = sortByRelevance<String>('q', items, (_) => 1);
     expect(sorted, items);
   });
 
-  test('歌名查询：不因歌手名更长而把原唱降权（回归）', () {
+  test('title query: a longer artist name does not downrank the original (regression)', () {
     // 三拜红尘凉：原唱尹昔眠（3 字）vs 翻唱黄龄/酒禾（2 字），歌名全等时
     // 三者相关度应一致，不得让短歌手名压过原唱。
     final original = searchRelevanceScore('三拜红尘凉', '三拜红尘凉', '尹昔眠');
@@ -73,7 +73,7 @@ void main() {
     expect(original, equals(cover));
   });
 
-  test('歌名查询：同分下保留各源原生名次（原唱在各源首位则仍居首）', () {
+  test('title query: ties keep the native rank of each source (the original stays first when it leads every source)', () {
     final items = [
       ('netease', '三拜红尘凉', '尹昔眠'),
       ('netease', '三拜红尘凉', '黄龄'),

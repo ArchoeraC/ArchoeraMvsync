@@ -29,16 +29,16 @@ internal static class LyricsPreprocessTests
     private static void Basics()
     {
         var result = LyricsPreprocess.Apply("  第一句 \n\n第二句\r\n第一句\n第三句\n   \n");
-        Program.Check("预处理: trim / 丢空 / 去重后保序",
+        Program.Check("preprocessing: trims, drops empty lines and deduplicates while keeping order",
             result.Text == "第一句\n第二句\n第三句", Escape(result.Text));
-        Program.Check("预处理: raw=4 / unique=3",
+        Program.Check("preprocessing: raw=4 and unique=3",
             result.RawLines == 4 && result.UniqueLines == 3,
             $"{result.RawLines}/{result.UniqueLines}");
-        Program.Check("预处理: 正常文本不触发护栏", !result.Truncated,
+        Program.Check("preprocessing: ordinary text does not trip a guard", !result.Truncated,
             $"{result.TruncatedByLines}/{result.TruncatedByBytes}");
 
         var empty = LyricsPreprocess.Apply("");
-        Program.Check("预处理: 空层零值",
+        Program.Check("preprocessing: an empty layer yields zero values",
             empty.Text.Length == 0 && empty.RawLines == 0 && empty.UniqueLines == 0
             && !empty.Truncated,
             $"{empty.RawLines}/{empty.UniqueLines}/{empty.Truncated}");
@@ -58,12 +58,12 @@ internal static class LyricsPreprocessTests
             + "晴天\n雨天\n");
 
         const string expected = "Hello World\nＡＢＣ\n愛してる\nBeyoncé\n晴天\n雨天";
-        Program.Check("预处理: 归一化键合并大小写 / 全半角 / 异体 / 音标",
+        Program.Check("preprocessing: the normalized key merges case, full and half width, variants and accents",
             result.Text == expected, Escape(result.Text));
-        Program.Check("预处理: 归一化合并后 raw=10 / unique=6",
+        Program.Check("preprocessing: after normalization raw=10 and unique=6",
             result.RawLines == 10 && result.UniqueLines == 6,
             $"{result.RawLines}/{result.UniqueLines}");
-        Program.Check("预处理: 不同行不误合并（晴天 / 雨天都在）",
+        Program.Check("preprocessing: distinct lines are not merged (both 晴天 and 雨天 remain)",
             result.Text.Contains("晴天", StringComparison.Ordinal)
             && result.Text.Contains("雨天", StringComparison.Ordinal),
             Escape(result.Text));
@@ -75,12 +75,12 @@ internal static class LyricsPreprocessTests
         var text = string.Join('\n', Enumerable.Range(0, 4097).Select(i => "L" + i));
         var result = LyricsPreprocess.Apply(text);
 
-        Program.Check("预处理: 4097 行触发行数护栏",
+        Program.Check("preprocessing: 4097 lines trips the line guard",
             result.TruncatedByLines && !result.TruncatedByBytes
             && result.UniqueLines == 4097,
             $"{result.UniqueLines}/{result.TruncatedByLines}/{result.TruncatedByBytes}");
         var lines = result.Text.Split('\n');
-        Program.Check("预处理: 行数护栏保留前 4096 行",
+        Program.Check("preprocessing: the line guard keeps the first 4096 lines",
             lines.Length == LyricsPreprocess.MaxUniqueLines
             && lines[0] == "L0" && lines[^1] == "L4095",
             $"{lines.Length}/{lines[^1]}");
@@ -95,12 +95,12 @@ internal static class LyricsPreprocessTests
         var text = string.Join('\n', longLines);
         var result = LyricsPreprocess.Apply(text);
 
-        Program.Check("预处理: >128 KiB 触发字节护栏",
+        Program.Check("preprocessing: more than 128 KiB trips the byte guard",
             result.TruncatedByBytes && !result.TruncatedByLines
             && result.UniqueLines == 100
             && result.DedupedBytes > LyricsPreprocess.MaxUtf8Bytes,
             $"{result.DedupedBytes}/{result.TruncatedByBytes}/{result.TruncatedByLines}");
-        Program.Check("预处理: 字节护栏保留 UTF-8 前缀且不超限",
+        Program.Check("preprocessing: the byte guard keeps a UTF-8 prefix within the limit",
             result.RetainedBytes <= LyricsPreprocess.MaxUtf8Bytes
             && text.StartsWith(result.Text, StringComparison.Ordinal),
             $"{result.RetainedBytes}/{Encoding.UTF8.GetByteCount(result.Text)}");
@@ -110,7 +110,7 @@ internal static class LyricsPreprocessTests
         var cjkText = string.Join('\n', Enumerable.Range(0, 4000)
             .Select(i => new string('歌', 40) + i.ToString("D4")));
         var cjk = LyricsPreprocess.Apply(cjkText);
-        Program.Check("预处理: 字节截断不破坏 UTF-8 / rune",
+        Program.Check("preprocessing: byte truncation never breaks UTF-8 runes",
             cjk.TruncatedByBytes && !cjk.TruncatedByLines
             && Encoding.UTF8.GetByteCount(cjk.Text) <= LyricsPreprocess.MaxUtf8Bytes
             && !cjk.Text.Contains('\uFFFD', StringComparison.Ordinal),
@@ -122,7 +122,7 @@ internal static class LyricsPreprocessTests
     {
         const string text = "晴天\n雨天\n阴天\n第一行\n第二行";
         var result = LyricsPreprocess.Apply(text);
-        Program.Check("预处理: 正常文本输出不变",
+        Program.Check("preprocessing: ordinary text is unchanged",
             result.Text == text
             && result.RawLines == 5 && result.UniqueLines == 5
             && result.DedupedBytes == Encoding.UTF8.GetByteCount(text)

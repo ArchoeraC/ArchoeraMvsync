@@ -102,7 +102,7 @@ int main(void) {
     zk_engine_shutdown(h);
     remove(fifo);
     remove(path);
-    printf("task cancel (queued → -ZK_ABORTED / ERROR) OK\n");
+    printf("task cancel (queued -> -ZK_ABORTED / ERROR) OK\n");
     printf("ALL PASS\n");
     return 0;
 #else

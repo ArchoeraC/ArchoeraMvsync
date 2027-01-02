@@ -302,7 +302,7 @@ fn bitPattern(comptime code: u32, comptime len: u6) []const u1 {
     return &out;
 }
 
-test "BitReader 基础" {
+test "bitReader basics" {
     var br = BitReader.init(&.{ 0b1011_0010, 0b0100_0000 });
     try std.testing.expectEqual(@as(u32, 0b101), try br.readBits(3));
     try std.testing.expectEqual(@as(u32, 0b100100), try br.showBits(6)); // 剩余 6 位
@@ -313,7 +313,7 @@ test "BitReader 基础" {
     try std.testing.expectEqual(@as(u32, 0b01), try br.readBits(2));
 }
 
-test "Vlc 构建与解码（scalefactor 表）" {
+test "vlc build and decode (scalefactor table)" {
     var vlc: Vlc = .{};
     vlc.build(&h.scalefactor_code, &h.scalefactor_bits, null);
     // 已知锚点：code=0x00000 len=1 是符号 60（SCALE_DIFF_ZERO，最常见）
@@ -322,7 +322,7 @@ test "Vlc 构建与解码（scalefactor 表）" {
     try std.testing.expectEqual(@as(u16, 60), try vlc.decode(&br));
 }
 
-test "Vlc 解码往返：全表逐符号编码回读" {
+test "vlc decode round trip: encode every symbol of the table and read back" {
     var vlc: Vlc = .{};
     vlc.build(&h.scalefactor_code, &h.scalefactor_bits, null);
 
@@ -344,7 +344,7 @@ test "Vlc 解码往返：全表逐符号编码回读" {
     }
 }
 
-test "频谱码本往返（book 11 抽样）" {
+test "spectral codebook round trip (book 11 sample)" {
     var vlc: Vlc = .{};
     vlc.build(h.spectral_codes[10], h.spectral_bits[10], h.spectral_idx[10]);
     var checked: usize = 0;
@@ -441,7 +441,7 @@ fn crossCheckVlc(vlc: *const Vlc, codes: anytype, bits: []const u8, syms: ?[]con
     try std.testing.expect(checked > 0);
 }
 
-test "Vlc 前缀查表与逐位判定对拍（全表 × 偏移 × 尾部截断）" {
+test "vlc prefix table lookup matches bit-by-bit decode (full table x offset x tail truncation)" {
     var buf: [24]u8 = undefined;
     {
         var vlc: Vlc = .{};

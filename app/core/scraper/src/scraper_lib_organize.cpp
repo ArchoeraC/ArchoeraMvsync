@@ -172,14 +172,14 @@ void runOrganize(ScraperHandle* h) {
     try {
         if (dirs.empty() || target.empty()) {
             pushEvent({{"type", "error"},
-                       {"message", "整理目录与目标目录不能为空（config.dirs / organizeTargetDir）"}});
+                       {"message", "organize directory and target directory must not be empty (config.dirs / organizeTargetDir)"}});
             return;
         }
         std::error_code ec;
         const fs::path targetRoot = fs::absolute(utf8ToPath(target), ec);
         if (ec || !fs::is_directory(targetRoot, ec)) {
             pushEvent({{"type", "error"},
-                       {"message", "整理目标目录不存在或不可访问: " + target}});
+                       {"message", "organize target directory not found or not accessible: " + target}});
             return;
         }
         fs::create_directories(targetRoot, ec);  // 幂等，确保可写
@@ -189,7 +189,7 @@ void runOrganize(ScraperHandle* h) {
         auto tracks = scanner.scanDirs(dirs);
         const int total = static_cast<int>(tracks.size());
         if (tracks.empty()) {
-            pushEvent({{"type", "empty"}, {"message", "目录中无音频文件"}});
+            pushEvent({{"type", "empty"}, {"message", "no audio files in directory"}});
             pushEvent({{"type", "done"},
                        {"total", 0}, {"scraped", 0}, {"success", 0}, {"failed", 0},
                        {"skipped", 0}, {"notFound", 0}, {"canceled", false}});
@@ -199,7 +199,7 @@ void runOrganize(ScraperHandle* h) {
         pushEvent({{"type", "progress"},
                    {"total", total}, {"scraped", 0}, {"success", 0}, {"failed", 0},
                    {"skipped", 0}, {"notFound", 0},
-                   {"current", "准备整理 " + std::to_string(total) + " 个文件"}});
+                   {"current", "preparing to organize " + std::to_string(total) + " files"}});
 
         int moved = 0, skipped = 0, failed = 0;
         bool canceled = false;
@@ -232,7 +232,7 @@ void runOrganize(ScraperHandle* h) {
                 if (ec2) {
                     failed++;
                     failures.push_back({{"file", from},
-                                        {"reason", "创建目录失败: " + ec2.message()}});
+                                        {"reason", "create directory failed: " + ec2.message()}});
                 } else {
                     std::error_code ec3;
                     fs::rename(canonFrom, dest, ec3);
@@ -247,14 +247,14 @@ void runOrganize(ScraperHandle* h) {
                                 failed++;
                                 failures.push_back(
                                     {{"file", from},
-                                     {"reason", "复制后删除源失败: " + ecDel.message()}});
+                                     {"reason", "remove source after copy failed: " + ecDel.message()}});
                             } else {
                                 moved++;
                             }
                         } else {
                             failed++;
                             failures.push_back({{"file", from},
-                                                {"reason", "移动失败: " + ecCopy.message()}});
+                                                {"reason", "move failed: " + ecCopy.message()}});
                         }
                     } else {
                         moved++;
@@ -282,9 +282,9 @@ void runOrganize(ScraperHandle* h) {
                    {"failed", failed}, {"skipped", skipped}, {"notFound", 0},
                    {"canceled", canceled}, {"failures", failures}});
     } catch (const std::exception& e) {
-        pushEvent({{"type", "error"}, {"message", std::string("仅目录整理失败: ") + e.what()}});
+        pushEvent({{"type", "error"}, {"message", std::string("organize only failed: ") + e.what()}});
     } catch (...) {
-        pushEvent({{"type", "error"}, {"message", "仅目录整理失败: unknown fatal error"}});
+        pushEvent({{"type", "error"}, {"message", "organize only failed: unknown fatal error"}});
     }
 }
 

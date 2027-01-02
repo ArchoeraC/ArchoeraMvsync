@@ -96,7 +96,7 @@ void main() {
     if (root.existsSync()) root.deleteSync(recursive: true);
   });
 
-  test('正确摘要通过；篡改后抛 StateError', () {
+  test('a correct digest passes and tampering throws StateError', () {
     final lib = File('${nativeDir.path}/libx.so')
       ..writeAsBytesSync(List<int>.generate(32, (i) => i));
     final digest = sha256.convert(lib.readAsBytesSync()).toString();
@@ -113,7 +113,7 @@ void main() {
     );
   });
 
-  test('清单存在但文件未登记 → 抛 StateError（fail-closed）', () {
+  test('manifest present but file unregistered -> StateError (fail-closed)', () {
     manifest().writeAsStringSync('${'a' * 64}  other.so\n');
     final lib = File('${nativeDir.path}/libx.so')..writeAsBytesSync([1, 2, 3]);
     expect(
@@ -122,7 +122,7 @@ void main() {
     );
   });
 
-  test('文件缺失（无法读取）→ 抛 StateError（fail-closed）', () {
+  test('missing file (unreadable) -> StateError (fail-closed)', () {
     manifest().writeAsStringSync('${'a' * 64}  libx.so\n');
     expect(
       () => NativeIntegrity.verifyOrThrow('${nativeDir.path}/libx.so'),
@@ -130,18 +130,18 @@ void main() {
     );
   });
 
-  test('原生库为符号链接 → 立即 fail-closed（不跟随链接、不阻塞）', () {
+  test('native library is a symlink -> immediate fail-closed (no link following, no blocking)', () {
     final real = File('${nativeDir.path}/real.so')..writeAsBytesSync([1, 2, 3]);
     final link = Link('${nativeDir.path}/libx.so')..createSync(real.path);
     manifest().writeAsStringSync('${sha256.convert([1, 2, 3])}  libx.so\n');
     expect(
       () => NativeIntegrity.verifyOrThrow(link.path),
       throwsA(isA<StateError>()),
-      reason: '被校验文件是符号链接时必须判完整性失败（否则会顺着链接读别处）',
+      reason: 'a symlinked validated file must fail the integrity check (otherwise the link reads elsewhere)',
     );
   });
 
-  test('清单为符号链接 → 视同无清单（不阻塞）', () {
+  test('manifest is a symlink -> treated as no manifest (no blocking)', () {
     final real = File('${root.path}/real-manifest.txt')
       ..writeAsStringSync('${'a' * 64}  libx.so\n');
     Link(manifest().path).createSync(real.path);
@@ -150,7 +150,7 @@ void main() {
     expect(() => NativeIntegrity.verifyOrThrow(lib.path), returnsNormally);
   });
 
-  test('签名文件为符号链接 → 视为签名非法（fail-closed）', () {
+  test('signature file is a symlink -> illegal signature (fail-closed)', () {
     final lib = File('${nativeDir.path}/libx.so')..writeAsBytesSync([1, 2, 3]);
     final text = '${sha256.convert([1, 2, 3])}  libx.so\n';
     manifest().writeAsStringSync(text);
@@ -160,17 +160,17 @@ void main() {
     expect(
       () => NativeIntegrity.verifyOrThrow(lib.path),
       throwsA(isA<StateError>()),
-      reason: '签名文件非普通文件 → 签名不合法 → fail-closed',
+      reason: 'signature file is not a regular file -> illegal signature -> fail-closed',
     );
   });
 
-  test('无清单时跳过校验（dev）', () {
+  test('validation is skipped without a manifest (dev)', () {
     final lib = File('${nativeDir.path}/libx.so')..writeAsBytesSync([1, 2, 3]);
     expect(NativeIntegrity.manifestPresent, isFalse);
     expect(() => NativeIntegrity.verifyOrThrow(lib.path), returnsNormally);
   });
 
-  test('有效签名通过（自生成 P-256 公钥验签）', () {
+  test('a valid signature passes (verified with a self-generated P-256 public key)', () {
     NativeIntegrity.debugPublicKeyHex = _pubHexOf(
       (ECCurve_secp256r1().G * _testD)!,
     );
@@ -187,7 +187,7 @@ void main() {
     expect(() => NativeIntegrity.verifyOrThrow(lib.path), returnsNormally);
   });
 
-  test('清单被篡改（签名失效）→ 先验签抛 StateError', () {
+  test('tampered manifest (invalid signature) -> the signature check throws StateError first', () {
     NativeIntegrity.debugPublicKeyHex = _pubHexOf(
       (ECCurve_secp256r1().G * _testD)!,
     );
@@ -210,7 +210,7 @@ void main() {
     );
   });
 
-  test('无签名清单回退 hash-only（合法通过 / 篡改抛摘要错）', () {
+  test('an unsigned manifest falls back to hash-only (legal passes / tampering throws a digest error)', () {
     final lib = File('${nativeDir.path}/libx.so')
       ..writeAsBytesSync(List<int>.generate(32, (i) => i));
     final digest = sha256.convert(lib.readAsBytesSync()).toString();
@@ -232,7 +232,7 @@ void main() {
     );
   });
 
-  test('state 反映设置页展示的四态', () {
+  test('state reflects the four states shown in settings', () {
     // 无清单（测试接缝下不算打包布局）→ dev，设置页不提示
     expect(NativeIntegrity.state, NativeIntegrityState.unavailableDev);
 

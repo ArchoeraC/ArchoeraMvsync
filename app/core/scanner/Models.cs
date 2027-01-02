@@ -24,7 +24,7 @@ public sealed class LongTimestampConverter : JsonConverter<long>
         }
         if (reader.TokenType == JsonTokenType.String && long.TryParse(reader.GetString(), out var parsed))
             return parsed;
-        throw new JsonException($"无法将 {reader.TokenType} 转换为 long");
+        throw new JsonException($"cannot convert {reader.TokenType} to long");
     }
 
     public override void Write(Utf8JsonWriter writer, long value, JsonSerializerOptions options)

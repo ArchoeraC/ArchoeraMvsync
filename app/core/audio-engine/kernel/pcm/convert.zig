@@ -306,7 +306,7 @@ fn writeSample(dst: []u8, idx: usize, bits: u8, endian: std.builtin.Endian, v: i
     }
 }
 
-test "convert: 向量快路径与标量逐位一致（8/16/24/32-bit × 双字节序 × 各长度）" {
+test "convert: vector fast path matches scalar bit for bit (8/16/24/32-bit x two byte orders x all lengths)" {
     var prng = std.Random.DefaultPrng.init(0x5EED_1234);
     const rnd = prng.random();
     // 各长度覆盖：0、不足一整个向量（1..7）、正好一个向量（8）、
@@ -340,7 +340,7 @@ test "convert: 向量快路径与标量逐位一致（8/16/24/32-bit × 双字�
     }
 }
 
-test "convert: 24-bit 向量路径符号扩展边界（LE/BE）" {
+test "convert: 24-bit vector path sign extension boundaries (LE/BE)" {
     // -8388608 / -1 / 0 / 1 / 8388607，跨 8 样本向量环与尾部
     const vals = [_]i32{ -8388608, 8388607, -1, 1, 0, -8388608, 8388607, -1, 1, 0 };
     inline for ([_]std.builtin.Endian{ .little, .big }) |endian| {
@@ -357,7 +357,7 @@ test "convert: 24-bit 向量路径符号扩展边界（LE/BE）" {
     }
 }
 
-test "convert: 8/24/32-bit 尾部不足一个样本时截断" {
+test "convert: 8/24/32-bit truncation when the tail is shorter than one sample" {
     // 16-bit：3 字节 = 1.5 样本 → 1
     {
         const src = [_]u8{ 0, 1, 2 };
@@ -384,7 +384,7 @@ test "convert: 8/24/32-bit 尾部不足一个样本时截断" {
     }
 }
 
-test "convert: 16-bit LE 归一化" {
+test "convert: 16-bit LE normalize" {
     var src: [4]u8 = undefined;
     std.mem.writeInt(i16, src[0..2], 32767, .little); // → ≈ 0.99997
     std.mem.writeInt(i16, src[2..4], -32768, .little); // → -1.0
@@ -395,7 +395,7 @@ test "convert: 16-bit LE 归一化" {
     try testing.expectApproxEqAbs(@as(f32, -1.0), out[1], 1e-6);
 }
 
-test "convert: 16-bit BE 与 LE 对照" {
+test "convert: 16-bit BE compared with LE" {
     var src: [4]u8 = undefined;
     std.mem.writeInt(i16, src[0..2], 1000, .little);
     std.mem.writeInt(i16, src[2..4], 1000, .big);
@@ -405,7 +405,7 @@ test "convert: 16-bit BE 与 LE 对照" {
     try testing.expectApproxEqAbs(out[0], out[1], 1e-9);
 }
 
-test "convert: 24-bit 符号扩展" {
+test "convert: 24-bit sign extension" {
     // -1（0xFF 0xFF 0xFF）与 -8388608（0x80 0x00 0x00）
     const src = [_]u8{ 0xFF, 0xFF, 0xFF, 0x00, 0x00, 0x80 };
     var out: [2]f32 = undefined;
@@ -415,7 +415,7 @@ test "convert: 24-bit 符号扩展" {
     try testing.expectApproxEqAbs(@as(f32, -1.0), out[1], 1e-6);
 }
 
-test "convert: 32-bit 整数" {
+test "convert: 32-bit integer" {
     var src: [8]u8 = undefined;
     std.mem.writeInt(i32, src[0..4], 2147483647, .little);
     std.mem.writeInt(i32, src[4..8], -2147483648, .little);
@@ -425,7 +425,7 @@ test "convert: 32-bit 整数" {
     try testing.expectApproxEqAbs(@as(f32, -1.0), out[1], 1e-7);
 }
 
-test "convert: 32-bit float 直通" {
+test "convert: 32-bit float passthrough" {
     const vals = [_]f32{ 0.5, -1.25, 3.0 };
     var src: [12]u8 = undefined;
     for (vals, 0..) |v, i| {
@@ -439,7 +439,7 @@ test "convert: 32-bit float 直通" {
     }
 }
 
-test "convert: 64-bit float 降为 f32" {
+test "convert: 64-bit float down to f32" {
     var src: [16]u8 = undefined;
     const vals = [_]f64{ 0.25, -1.0 };
     for (vals, 0..) |v, i| {
@@ -452,7 +452,7 @@ test "convert: 64-bit float 降为 f32" {
     try testing.expectApproxEqAbs(@as(f32, -1.0), out[1], 1e-7);
 }
 
-test "convert: 8-bit 无符号（中心 128）" {
+test "convert: 8-bit unsigned (centre 128)" {
     const src = [_]u8{ 128, 255, 0 };
     var out: [3]f32 = undefined;
     const n = toFloat(&out, &src, 8, false, .little);
@@ -474,7 +474,7 @@ test "convert: 16-bit IEEE half → f32（LE）" {
     try testing.expectApproxEqAbs(@as(f32, -2.0), out[1], 1e-7);
 }
 
-test "convert: 16-bit IEEE half BE 与 LE 对照" {
+test "convert: 16-bit IEEE half BE compared with LE" {
     const vals = [_]f16{ 0.5, -1.25, 1.5 };
     var le: [6]u8 = undefined;
     var be: [6]u8 = undefined;

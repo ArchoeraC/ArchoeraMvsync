@@ -805,23 +805,23 @@ fn goldenCase(allocator: Allocator, name: []const u8, data: []const u8, ref: []c
     if (bit_exact) try testing.expectEqual(r.n, r.equal);
 }
 
-test "spx golden: NB q6 8k（验收基准 native speex 对拍）" {
+test "spx golden: NB q6 8k (against the baseline native speex)" {
     try goldenCase(testing.allocator, "q6_8k", q6_spx, q6_ref, 8000, 24160, true);
 }
 
-test "spx golden: WB q8 16k（验收基准 libspeex 参考）" {
+test "spx golden: WB q8 16k (baseline libspeex reference)" {
     try goldenCase(testing.allocator, "q8_16k", q8_spx, q8_ref, 16000, 48320, false);
 }
 
-test "spx golden: UWB q10 32k（三层；验收基准 libspeex 参考）" {
+test "spx golden: UWB q10 32k (three layers; baseline libspeex reference)" {
     try goldenCase(testing.allocator, "q10_32k", q10_spx, q10_ref, 32000, 64640, false);
 }
 
-test "spx golden: VBR vbr3 16k（验收基准 libspeex 参考）" {
+test "spx golden: VBR vbr3 16k (baseline libspeex reference)" {
     try goldenCase(testing.allocator, "vbr3_16k", vbr_spx, vbr_ref, 16000, 48320, false);
 }
 
-test "spx golden: WB 立体声（inband 强度立体声；验收基准 libspeex 参考）" {
+test "spx golden: WB stereo (inband intensity stereo; baseline libspeex reference)" {
     var out = std.ArrayList(i16).empty;
     defer out.deinit(testing.allocator);
     const info = try decodeAll(testing.allocator, st_spx, &out);
@@ -835,7 +835,7 @@ test "spx golden: WB 立体声（inband 强度立体声；验收基准 libspeex 
     try testing.expect(r.corr >= 0.9999);
 }
 
-test "spx golden: NB 4帧/包（terminator + 多帧包）" {
+test "spx golden: NB 4 frames per packet (terminator + multi-frame packets)" {
     var out = std.ArrayList(i16).empty;
     defer out.deinit(testing.allocator);
     const info = try decodeAll(testing.allocator, fpp4_spx, &out);
@@ -849,7 +849,7 @@ test "spx golden: NB 4帧/包（terminator + 多帧包）" {
     try testing.expectEqual(r.n, r.equal);
 }
 
-test "spx: seek_ms 冒烟（granule 定位 + 状态重建 + 位置推进）" {
+test "spx: seek_ms smoke (granule lookup + state rebuild + position advance)" {
     var info: decoder.Info = undefined;
     var reader = io.Reader.openMem(q8_spx);
     var dec = try open(testing.allocator, &reader, &info);
@@ -875,7 +875,7 @@ fn repeatByte(comptime byte: u8, comptime n: usize) [n]u8 {
     return @splat(byte);
 }
 
-test "spx: SpeexHeader 解析（q6_8k 头）" {
+test "spx: SpeexHeader parse (q6_8k header)" {
     const h = try parseHeader(q6_spx[27 + 1 ..][0..80]);
     try testing.expectEqual(@as(i32, 8000), h.rate);
     try testing.expectEqual(@as(i32, 0), h.mode);
@@ -889,7 +889,7 @@ test "spx: SpeexHeader 解析（q6_8k 头）" {
     try testing.expectError(error.Corrupt, parseHeader("OggSxxxx" ++ repeatByte('x', 72)));
 }
 
-test "spx: 头部包与 comment 跳过后首帧可解（open 全链路 Info）" {
+test "spx: first frame decodes after skipping header and comment packets (open info path)" {
     var info: decoder.Info = undefined;
     var reader = io.Reader.openMem(q6_spx);
     var dec = try open(testing.allocator, &reader, &info);
@@ -906,7 +906,7 @@ test "spx: 头部包与 comment 跳过后首帧可解（open 全链路 Info）" 
     try testing.expectEqual(@as(usize, 160), n);
 }
 
-test "spx: EOS 页缺失 → estimate 降级（退前一音频页 granule）" {
+test "spx: missing EOS page -> estimate fallback (previous audio page granule)" {
     // 截掉末页（EOS）：前一音频页 granule 23480 → 23480 − first_pts(−40)
     // = 23520 样本 @8k = 2.94s
     const cut = lastPageStart(q6_spx);
@@ -919,7 +919,7 @@ test "spx: EOS 页缺失 → estimate 降级（退前一音频页 granule）" {
     try testing.expectEqual(@as(i64, 2_940_000), info.duration_us);
 }
 
-test "spx: 尾页损坏 → estimate 降级" {
+test "spx: corrupted last page -> estimate fallback" {
     const corrupted = try testing.allocator.dupe(u8, q6_spx);
     defer testing.allocator.free(corrupted);
     corrupted[corrupted.len - 10] ^= 0xFF; // 破坏末页 CRC → parsePage 拒绝
@@ -936,7 +936,7 @@ test "spx: 尾页损坏 → estimate 降级" {
     try testing.expectEqual(@as(usize, 160), n);
 }
 
-test "spx: toS16 偶舍入与饱和（s16 域输入）" {
+test "spx: toS16 rounds to even and saturates (s16 input)" {
     try testing.expectEqual(@as(i16, 0), toS16(0));
     try testing.expectEqual(@as(i16, 1), toS16(1.0)); // s16 域原值还原
     try testing.expectEqual(@as(i16, -1), toS16(-1.0));

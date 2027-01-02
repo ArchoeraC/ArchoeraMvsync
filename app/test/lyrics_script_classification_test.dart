@@ -10,7 +10,7 @@ import 'package:archoera_mvsync/services/lyrics/ttml_parser.dart';
 
 void main() {
   group('lyricScriptOf', () {
-    test('假名 / 谚文 / 汉字 / 拉丁', () {
+    test('kana / hangul / han / latin', () {
       expect(lyricScriptOf('僕は強く'), LyricScript.kana);
       expect(lyricScriptOf('東京'), LyricScript.han);
       expect(lyricScriptOf('我要变强'), LyricScript.han);
@@ -20,8 +20,8 @@ void main() {
     });
   });
 
-  group('parseLyricGroups 同时间戳归位', () {
-    test('原文在前：第二行当译文', () {
+  group('parseLyricGroups assigns lines sharing a timestamp', () {
+    test('original first: the second line becomes the translation', () {
       final groups = parseLyricGroups(
         content:
             '[00:01.000]僕は強くならなきゃいけない\n'
@@ -33,7 +33,7 @@ void main() {
       expect(groups.single.translation, '必须要让自己变得强大起来');
     });
 
-    test('译文在前：含假名的行仍当原文，中文归译文', () {
+    test('translation first: the line with kana stays original and the Chinese line becomes the translation', () {
       final groups = parseLyricGroups(
         content:
             '[00:01.000]必须要让自己变得强大起来\n'
@@ -45,7 +45,7 @@ void main() {
       expect(groups.single.translation, '必须要让自己变得强大起来');
     });
 
-    test('原文 + 译文 + 罗马音：三行全部归位，不再多出一条主歌词', () {
+    test('original + translation + romaji: all three lines are assigned with no extra main lyric', () {
       final groups = parseLyricGroups(
         content:
             '[00:01.000]僕は強くならなきゃいけない\n'
@@ -59,7 +59,7 @@ void main() {
       expect(groups.single.romaji, 'boku wa tsuyoku naranakya ikenai');
     });
 
-    test('中文歌 + 英文译文：中文原文不被英文顶掉', () {
+    test('Chinese song + English translation: the Chinese original is not replaced by English', () {
       final groups = parseLyricGroups(
         content: '[00:01.000]你好世界\n[00:01.000]hello world\n',
         format: 'lrc',
@@ -69,7 +69,7 @@ void main() {
       expect(groups.single.translation, 'hello world');
     });
 
-    test('单独给出 translation 时，正文里重复的译文行不再当主歌词', () {
+    test('a duplicated translation line in the body is no longer a main lyric when translation is supplied separately', () {
       final groups = parseLyricGroups(
         content:
             '[00:01.000]僕は強くならなきゃいけない\n'
@@ -83,7 +83,7 @@ void main() {
       expect(groups[0].translation, '必须要让自己变得强大起来');
     });
 
-    test('单独给出 translation 且正文含罗马音：拉丁行归音译而不是顶替译文', () {
+    test('with translation supplied separately and romaji in the body, the latin line counts as romanization instead of replacing the translation', () {
       final groups = parseLyricGroups(
         content:
             '[00:01.000]僕は強くならなきゃいけない\n'
@@ -97,7 +97,7 @@ void main() {
       expect(groups.single.romaji, 'boku wa tsuyoku naranakya ikenai');
     });
 
-    test('同一时刻的两句日文原文（对唱）都保留为主行', () {
+    test('two Japanese originals at the same timestamp (duet) both stay main lines', () {
       final groups = parseLyricGroups(
         content: '[00:01.000]僕は強く\n[00:01.000]君を守る\n',
         format: 'lrc',
@@ -109,7 +109,7 @@ void main() {
       expect(groups[1].translation, isNull);
     });
 
-    test('背景人声行不参与归位', () {
+    test('background vocal lines are not assigned', () {
       final groups = parseLyricGroups(
         content:
             '[00:01.000]僕は強く（和声）\n'
@@ -124,11 +124,11 @@ void main() {
     });
   });
 
-  group('parseTtmlLyrics 同一时间戳多段落归位', () {
+  group('parseTtmlLyrics assigns multiple paragraphs sharing a timestamp', () {
     String wrap(String body) =>
         '<tt xmlns="http://www.w3.org/ns/ttml"><body><div>$body</div></body></tt>';
 
-    test('段落级 x-translation（排在正文前面）挂到正文行', () {
+    test('a paragraph-level x-translation (placed before the body) attaches to the body line', () {
       final groups = parseTtmlLyrics(
         wrap(
           '<p begin="1s" end="3s" ttm:role="x-translation">我要变强</p>'
@@ -140,7 +140,7 @@ void main() {
       expect(groups.single.translation, '我要变强');
     });
 
-    test('两个无 role 的 <p>（中文在前）：含假名的仍当原文', () {
+    test('two role-less <p> elements (Chinese first): the one with kana is still the original', () {
       final groups = parseTtmlLyrics(
         wrap(
           '<p begin="1s" end="3s">我要变强</p>'
@@ -152,7 +152,7 @@ void main() {
       expect(groups.single.translation, '我要变强');
     });
 
-    test('同一时刻两句日文 <p> 都保留为主行', () {
+    test('two Japanese <p> at the same timestamp both stay main lines', () {
       final groups = parseTtmlLyrics(
         wrap(
           '<p begin="1s" end="3s">僕は強く</p>'
@@ -164,7 +164,7 @@ void main() {
       expect(groups[1].original.text, '君を守る');
     });
 
-    test('只含 x-translation 子 span 的 <p> 不产生空主行', () {
+    test('a <p> holding only an x-translation sub-span produces no empty main line', () {
       final groups = parseTtmlLyrics(
         wrap(
           '<p begin="1s" end="3s">'
@@ -177,7 +177,7 @@ void main() {
       expect(groups.single.translation, '我要变强');
     });
 
-    test('段落级 x-bg 作为背景行且不挂译文', () {
+    test('a paragraph-level x-bg becomes a background line without a translation', () {
       final groups = parseTtmlLyrics(
         wrap(
           '<p begin="1s" end="3s">僕は強く</p>'

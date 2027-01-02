@@ -47,7 +47,7 @@ Future<String> _writeCover(int Function(int x, int y) argbAt) async {
 }
 
 void main() {
-  testWidgets('浅色背景封面仍能提取到主体色', (tester) async {
+  testWidgets('extracts a dominant color even from a light artwork', (tester) async {
     late final String path;
     await tester.runAsync(() async {
       // 近白底 + 中央饱和蓝主体（浅色封面此前易判失败）。
@@ -59,13 +59,13 @@ void main() {
     final color = await tester.runAsync(
       () => extractDominantColor('file://$path'),
     );
-    expect(color, isNotNull, reason: '浅色封面不应失败');
+    expect(color, isNotNull, reason: 'a light artwork must not fail');
     final hct = Hct.fromInt(color!.toARGB32());
-    expect(hct.hue, inInclusiveRange(200, 280), reason: '应取到主体蓝色相');
-    expect(hct.tone, inInclusiveRange(28, 72), reason: '基色色调应受约束');
+    expect(hct.hue, inInclusiveRange(200, 280), reason: 'must pick up the dominant blue hue');
+    expect(hct.tone, inInclusiveRange(28, 72), reason: 'the base tone must stay constrained');
   });
 
-  testWidgets('复杂多彩封面能提取代表色', (tester) async {
+  testWidgets('extracts a representative color from a busy multicolor artwork', (tester) async {
     late final String path;
     await tester.runAsync(() async {
       path = await _writeCover((x, y) {
@@ -77,11 +77,11 @@ void main() {
     final color = await tester.runAsync(
       () => extractDominantColor('file://$path'),
     );
-    expect(color, isNotNull, reason: '复杂封面应能出代表色');
-    expect(color!.toARGB32() & 0xFFFFFF, isNot(0), reason: '非黑');
+    expect(color, isNotNull, reason: 'a busy artwork must yield a representative color');
+    expect(color!.toARGB32() & 0xFFFFFF, isNot(0), reason: 'not black');
   });
 
-  testWidgets('单调灰封面保持近中性（不再判无效）', (tester) async {
+  testWidgets('a flat gray artwork stays near neutral (no longer treated as invalid)', (tester) async {
     late final String path;
     await tester.runAsync(() async {
       path = await _writeCover((x, y) => 0xFF808080);
@@ -89,13 +89,13 @@ void main() {
     final color = await tester.runAsync(
       () => extractDominantColor('file://$path'),
     );
-    expect(color, isNotNull, reason: '纯灰封面也应出基色（近中性），不判无效');
+    expect(color, isNotNull, reason: 'a pure gray artwork must still yield a base color (near neutral) instead of failing');
     final hct = Hct.fromInt(color!.toARGB32());
-    expect(hct.chroma, lessThan(2), reason: '纯灰保持近中性');
+    expect(hct.chroma, lessThan(2), reason: 'pure gray stays near neutral');
     expect(hct.tone, inInclusiveRange(28, 72));
   });
 
-  testWidgets('偏色灰封面采用其色相（低色度门槛 _minChroma=2）', (tester) async {
+  testWidgets('a tinted gray artwork keeps its hue (low chroma threshold _minChroma=2)', (tester) async {
     late final String path;
     await tester.runAsync(() async {
       path = await _writeCover((x, y) => 0xFF807C88); // 略偏紫的灰
@@ -105,7 +105,7 @@ void main() {
     );
     expect(color, isNotNull);
     final hct = Hct.fromInt(color!.toARGB32());
-    expect(hct.chroma, greaterThanOrEqualTo(2), reason: '偏色灰应保留色相并抬到可用色度');
+    expect(hct.chroma, greaterThanOrEqualTo(2), reason: 'tinted gray must keep its hue and be raised to a usable chroma');
     expect(hct.tone, inInclusiveRange(28, 72));
   });
 }

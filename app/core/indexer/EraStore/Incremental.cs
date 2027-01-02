@@ -121,11 +121,11 @@ internal static class IncrementalUpdater
             (merged, mergedSegments) = MergeUntilSettled(path, opt);
         mergeWatch.Stop();
         Log.LogInfo("indexer",
-            $"EraStore 增量: apply {applyWatch.ElapsedMilliseconds}ms / merge {mergeWatch.ElapsedMilliseconds}ms"
-            + $"（{merged} 轮 / {mergedSegments} 段），upserts={upserts.Count} deletes={deletes.Count}");
+            $"EraStore incremental: apply {applyWatch.ElapsedMilliseconds}ms / merge {mergeWatch.ElapsedMilliseconds}ms"
+            + $" ({merged} rounds / {mergedSegments} segments), upserts={upserts.Count} deletes={deletes.Count}");
 
         var final = StoreReader.TryReadManifest(path)
-            ?? throw new InvalidDataException("增量提交后无法读取 Manifest");
+            ?? throw new InvalidDataException("cannot read Manifest after the incremental commit");
         var segmentCount = CountSegments(final);
         return new IncrementalResult
         {
@@ -151,7 +151,7 @@ internal static class IncrementalUpdater
         var path = IndexPaths.Resolve(indexPath);
         var (rounds, _) = MergeUntilSettled(path, opt);
         var manifest = StoreReader.TryReadManifest(path)
-            ?? throw new InvalidDataException("无法读取 Manifest");
+            ?? throw new InvalidDataException("cannot read Manifest");
         return (rounds > 0, CountSegments(manifest));
     }
 
@@ -163,7 +163,7 @@ internal static class IncrementalUpdater
     {
         using var file = IndexFile.Open(path);
         if (!file.HasCommit || file.Current is null)
-            throw new InvalidDataException("EraStore 索引没有有效提交");
+            throw new InvalidDataException("EraStore index has no valid commit");
         var old = file.Current;
 
         // 1) track → (seg, doc)；只读 DocStore 的 track 列，顺带读墓碑避免把已死行当活行。
@@ -198,7 +198,7 @@ internal static class IncrementalUpdater
         foreach (var doc in upserts)
         {
             if (doc.Track is null || doc.Track.Length != EraFormat.TrackIdBytes)
-                throw new ArgumentException($"track 必须是 {EraFormat.TrackIdBytes} 字节", nameof(upserts));
+                throw new ArgumentException($"track must be {EraFormat.TrackIdBytes} bytes", nameof(upserts));
             fresh[TrackKey(doc.Track)] = doc;
         }
 
@@ -218,7 +218,7 @@ internal static class IncrementalUpdater
         foreach (var track in deletes)
         {
             if (track is null || track.Length != EraFormat.TrackIdBytes)
-                throw new ArgumentException($"delete track 必须是 {EraFormat.TrackIdBytes} 字节", nameof(deletes));
+                throw new ArgumentException($"delete track must be {EraFormat.TrackIdBytes} bytes", nameof(deletes));
             var key = TrackKey(track);
             deletedTracks.Add(key);
             if (trackMap.TryGetValue(key, out var hit)) Kill(hit.Segment, hit.Doc);
@@ -303,7 +303,7 @@ internal static class IncrementalUpdater
         manifest.DocCount = docs < 0 ? 0 : (uint)docs;
         if (manifest.Sections.Count > Manifest.MaxSections)
             throw new InvalidOperationException(
-                $"增量后的段引用 {manifest.Sections.Count} 超过 {Manifest.MaxSections}，需先合并 / 全量重建");
+                $"after the incremental update segment references {manifest.Sections.Count} exceed {Manifest.MaxSections}, merge or rebuild fully first");
 
         IndexBuilder.FillFileBytes(manifest, file.Length);
         file.Commit(manifest);
@@ -470,7 +470,7 @@ internal static class IncrementalUpdater
         foreach (var section in manifest.Sections)
             if (section.SegmentId > max) max = section.SegmentId;
         if (max >= ushort.MaxValue)
-            throw new InvalidOperationException("段号超过 ushort 上限，需全量重建");
+            throw new InvalidOperationException("segment id exceeds the ushort limit, a full rebuild is required");
         return max + 1;
     }
 

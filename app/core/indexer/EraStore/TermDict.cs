@@ -74,9 +74,9 @@ internal sealed class TermDictBuilder
     /// <summary>加入一条原始键（供合并 / 差分测试使用）。</summary>
     public void AddKey(FieldId field, ReadOnlySpan<byte> termBytes, uint df, uint postOffset, byte flags = 0)
     {
-        if (termBytes.Length == 0) throw new ArgumentException("词条不能为空", nameof(termBytes));
+        if (termBytes.Length == 0) throw new ArgumentException("term must not be empty", nameof(termBytes));
         if (termBytes.Length > EraFormat.MaxTermBytes)
-            throw new ArgumentException($"词条超过 {EraFormat.MaxTermBytes}B", nameof(termBytes));
+            throw new ArgumentException($"term exceeds {EraFormat.MaxTermBytes}B", nameof(termBytes));
 
         var key = new byte[1 + termBytes.Length];
         key[0] = (byte)field;
@@ -96,7 +96,7 @@ internal sealed class TermDictBuilder
         {
             if (_entries[i].Key.AsSpan().SequenceEqual(_entries[i - 1].Key))
                 throw new InvalidOperationException(
-                    $"词典键重复: field={(FieldId)_entries[i].Key[0]} term={Encoding.UTF8.GetString(_entries[i].Key, 1, _entries[i].Key.Length - 1)}");
+                    $"duplicate dictionary key: field={(FieldId)_entries[i].Key[0]} term={Encoding.UTF8.GetString(_entries[i].Key, 1, _entries[i].Key.Length - 1)}");
         }
 
         var dict = new ByteWriter(Math.Max(256, _entries.Count * 12));
@@ -120,7 +120,7 @@ internal sealed class TermDictBuilder
             {
                 var e = _entries[start + i];
                 var shared = CommonPrefix(prevKey, e.Key);
-                if (shared > byte.MaxValue) throw new InvalidOperationException("shared 超过 255");
+                if (shared > byte.MaxValue) throw new InvalidOperationException("shared exceeds 255");
 
                 dict.WriteByte((byte)shared);
                 var suffixLen = e.Key.Length - shared;
@@ -150,7 +150,7 @@ internal sealed class TermDictBuilder
             index.WriteUInt32((uint)blockLen);
 
             if ((uint)blockStart > uint.MaxValue || (uint)blockLen > uint.MaxValue)
-                throw new InvalidOperationException("词典段超过 4GB");
+                throw new InvalidOperationException("dictionary segment exceeds 4GB");
         }
 
         return (dict.ToArray(), index.ToArray());
@@ -187,7 +187,7 @@ internal sealed class TermDictReader
     public TermDictReader(ReadOnlyMemory<byte> dict, ReadOnlyMemory<byte> index)
     {
         if (index.Length % IndexEntrySize != 0)
-            throw new InvalidDataException("词典块索引长度不是 16 的整数倍");
+            throw new InvalidDataException("dictionary block index length is not a multiple of 16");
         _dict = dict;
         _index = index;
     }
@@ -331,7 +331,7 @@ internal sealed class TermDictReader
         var off = (int)System.Buffers.Binary.BinaryPrimitives.ReadUInt32LittleEndian(_index.Span[(at + 8)..]);
         var len = (int)System.Buffers.Binary.BinaryPrimitives.ReadUInt32LittleEndian(_index.Span[(at + 12)..]);
         if (off < 0 || len < BlockHeaderSize || (long)off + len > _dict.Length)
-            throw new InvalidDataException("词典块越界");
+            throw new InvalidDataException("dictionary block out of range");
         return (off, len);
     }
 
@@ -360,14 +360,14 @@ internal sealed class TermDictReader
         var reader = new ByteReader(span, 4);
         var crc = reader.ReadUInt32();
         var computed = Crc32C.Compute(span[BlockHeaderSize..]);
-        if (crc != computed) throw new InvalidDataException("词典块 CRC 不符");
+        if (crc != computed) throw new InvalidDataException("dictionary block CRC mismatch");
 
         count = span[0];
         var firstLen = span[1];
         if (count == 0 || count > EraFormat.DictBlockTerms)
-            throw new InvalidDataException("词典块词条数非法");
+            throw new InvalidDataException("invalid dictionary block term count");
         if (firstLen > EraFormat.MaxTermBytes)
-            throw new InvalidDataException("词典块首词长度非法");
+            throw new InvalidDataException("invalid dictionary block first-term length");
         return span;
     }
 
@@ -401,13 +401,13 @@ internal sealed class TermDictReader
         ref ByteReader reader, Span<byte> keyBuf, ref int keyLen)
     {
         var shared = reader.ReadByte();
-        if (shared > keyLen) throw new InvalidDataException("词典 shared 超过上一条键长");
+        if (shared > keyLen) throw new InvalidDataException("dictionary shared exceeds the previous key length");
 
         int suffixLen = reader.ReadByte();
         if (suffixLen == byte.MaxValue) suffixLen = reader.ReadUInt16();
 
         if (shared + suffixLen > keyBuf.Length)
-            throw new InvalidDataException("词典词条超过 256B");
+            throw new InvalidDataException("dictionary term exceeds 256B");
 
         var suffix = reader.ReadBytes(suffixLen);
         suffix.CopyTo(keyBuf[shared..]);

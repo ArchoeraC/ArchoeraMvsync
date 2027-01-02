@@ -51,7 +51,7 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('软件声明弹窗：含开源许可章节与页脚', (tester) async {
+  testWidgets('software notices dialog: has open source license section and footer', (tester) async {
     await openDialog(tester, showSoftwareDeclarationDialog);
     expect(find.text('软件声明'), findsOneWidget);
     // 新增章节：开源许可与源代码。
@@ -62,7 +62,7 @@ void main() {
     expect(find.textContaining('仅用于技术探索与研究'), findsOneWidget);
   });
 
-  testWidgets('隐私政策弹窗：含基本原则与联系我们', (tester) async {
+  testWidgets('privacy policy dialog: has basic principles and contact us', (tester) async {
     await openDialog(tester, showPrivacyPolicyDialog);
     expect(find.text('隐私政策'), findsOneWidget);
     expect(find.textContaining('一、基本原则'), findsOneWidget);
@@ -70,7 +70,7 @@ void main() {
     expect(find.textContaining('GitHub 仓库与 Issue'), findsOneWidget);
   });
 
-  testWidgets('字体署名弹窗：宽屏点条目展开宽度并在右侧显示正文', (tester) async {
+  testWidgets('font credits dialog: wide screen widens on entry tap and shows body on the right', (tester) async {
     await openDialog(tester, showFontCreditsDialog);
     expect(find.text('字体署名'), findsOneWidget);
     // 简介列出全部内置字体（MiSans / Manrope 等）。
@@ -113,7 +113,7 @@ void main() {
     );
   });
 
-  testWidgets('字体署名弹窗：竖屏窄窗点条目后显示正文与返回按钮', (tester) async {
+  testWidgets('font credits dialog: portrait narrow view shows body and back button after entry tap', (tester) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
@@ -135,7 +135,7 @@ void main() {
     expect(find.textContaining('SIL Open Font License 1.1'), findsWidgets);
   });
 
-  testWidgets('正文切换沿用旧版 LicensePage 的上滑入，且只保留滑入不叠淡入', (tester) async {
+  testWidgets('body switch keeps the legacy LicensePage slide-in and does not stack a fade-in', (tester) async {
     await openDialog(tester, showThirdPartyLicensesDialog);
     await tester.tap(find.textContaining('Apache-2.0').first);
     await tester.pumpAndSettle();
@@ -153,7 +153,7 @@ void main() {
         .map((w) => w.position.value)
         .where((o) => o.dy > 0)
         .toList();
-    expect(slides, isNotEmpty, reason: '新正文应自下向上滑入');
+    expect(slides, isNotEmpty, reason: 'new body should slide in from bottom to top');
     expect(slides.first.dy, lessThan(0.06));
     // 只滑入：不出现透明度过渡（旧版 FadeUpwards 的淡入已去掉）。
     final fades = tester
@@ -161,14 +161,14 @@ void main() {
         .map((w) => w.opacity.value)
         .where((o) => o > 0 && o < 1)
         .toList();
-    expect(fades, isEmpty, reason: '只保留滑入，不应叠加淡入');
+    expect(fades, isEmpty, reason: 'slide-in only, no stacked fade-in');
     // 旧正文已立即移除，不同时布局两份长文本。
     expect(find.textContaining('Apache License'), findsNothing);
     await tester.pumpAndSettle();
     expect(find.textContaining('UNICODE LICENSE V3'), findsWidgets);
   });
 
-  testWidgets('第三方开源许可弹窗：分组条目列表，点开在右侧显示许可正文', (tester) async {
+  testWidgets('third party license dialog: grouped entry list shows license body on the right when opened', (tester) async {
     await openDialog(tester, showThirdPartyLicensesDialog);
     expect(find.text('第三方开源许可'), findsOneWidget);
     // 分组小标题。

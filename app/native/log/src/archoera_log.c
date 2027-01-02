@@ -623,7 +623,7 @@ static LONG WINAPI era_crash_filter(EXCEPTION_POINTERS *ep) {
     }
 #define ERA_WIN_W(s) do { const char *era_s = (s); \
     WriteFile(h, era_s, (DWORD)strlen(era_s), &written, NULL); } while (0)
-    ERA_WIN_W("\n=== ArchoeraMvsync 崩溃报告 ===\n");
+    ERA_WIN_W("\n=== ArchoeraMvsync crash report ===\n");
     snprintf(buf, sizeof(buf), "time=%04u-%02u-%02u %02u:%02u:%02u\n",
              (unsigned)st.wYear, (unsigned)st.wMonth, (unsigned)st.wDay,
              (unsigned)st.wHour, (unsigned)st.wMinute, (unsigned)st.wSecond);
@@ -638,12 +638,12 @@ static LONG WINAPI era_crash_filter(EXCEPTION_POINTERS *ep) {
                                          : (void *)0);
     ERA_WIN_W(buf);
     nframes = CaptureStackBackTrace(0, 48, frames, NULL);
-    ERA_WIN_W("--- 调用栈 ---\n");
+    ERA_WIN_W("--- call stack ---\n");
     for (i = 0; i < (int)nframes; i++) {
         snprintf(buf, sizeof(buf), "#%02d %p\n", i, frames[i]);
         ERA_WIN_W(buf);
     }
-    ERA_WIN_W("--- 最近日志 ---\n");
+    ERA_WIN_W("--- recent log lines ---\n");
     {
         unsigned total = g_crash_ring_total;
         unsigned n = total < ERA_CRASH_RING_LINES ? total : ERA_CRASH_RING_LINES;
@@ -653,7 +653,7 @@ static LONG WINAPI era_crash_filter(EXCEPTION_POINTERS *ep) {
             ERA_WIN_W(l);
         }
     }
-    ERA_WIN_W("=== 报告结束 ===\n");
+    ERA_WIN_W("=== end of report ===\n");
 #undef ERA_WIN_W
     if (h != GetStdHandle(STD_ERROR_HANDLE)) {
         FlushFileBuffers(h);
@@ -676,7 +676,7 @@ int archoera_crash_install(const char *dir) {
     SetUnhandledExceptionFilter(era_crash_filter);
     g_crash_installed = 1;
     archoera_log_writef(ERA_LOG_INFO, "crash",
-                        "崩溃捕获已启用：报告目录 %s", g_crash_dir);
+                        "crash capture enabled: report directory %s", g_crash_dir);
     return 0;
 }
 
@@ -750,12 +750,12 @@ static const char *era_sig_name(int sig) {
    两者定位方向完全不同（UAF 释放/卸载 vs 跳到不可执行页），报告必须写清。 */
 static const char *era_si_hint(int sig, int code) {
     if (sig == SIGSEGV) {
-        if (code == 1) return " (MAPERR: 地址未映射)";
-        if (code == 2) return " (ACCERR: 已映射但无访问/执行权限)";
+        if (code == 1) return " (MAPERR: address not mapped)";
+        if (code == 2) return " (ACCERR: mapped but no access/exec permission)";
     }
     if (sig == SIGBUS) {
-        if (code == 1) return " (BUS_ADRALN: 地址未对齐)";
-        if (code == 2) return " (BUS_ADRERR: 物理地址不存在)";
+        if (code == 1) return " (BUS_ADRALN: address not aligned)";
+        if (code == 2) return " (BUS_ADRERR: physical address does not exist)";
     }
     return "";
 }
@@ -855,7 +855,7 @@ static void era_crash_handler(int sig, siginfo_t *si, void *uc) {
     if (pthread_getname_np(pthread_self(), tname, sizeof(tname)) != 0) tname[0] = '\0';
 #endif
 
-    era_cw(fd, "\n=== ArchoeraMvsync 崩溃报告 ===\n");
+    era_cw(fd, "\n=== ArchoeraMvsync crash report ===\n");
     era_cw(fd, "time=");
     era_cw_dec(fd, (unsigned long long)time(NULL));
     era_cw(fd, " pid=");
@@ -887,7 +887,7 @@ static void era_crash_handler(int sig, siginfo_t *si, void *uc) {
     }
 
 #if defined(ERA_HAVE_BACKTRACE)
-    era_cw(fd, "--- 调用栈（module + offset）---\n");
+    era_cw(fd, "--- call stack (module + offset) ---\n");
     {
         void *frames[64];
         int nf = backtrace(frames, 64);
@@ -896,17 +896,17 @@ static void era_crash_handler(int sig, siginfo_t *si, void *uc) {
         if (nf > 0) backtrace_symbols_fd(frames, nf, fd);
     }
 #else
-    era_cw(fd, "--- 调用栈不可用（缺 execinfo.h）---\n");
+    era_cw(fd, "--- call stack unavailable (missing execinfo.h) ---\n");
 #endif
 
-    era_cw(fd, "--- 最近日志 ---\n");
+    era_cw(fd, "--- recent log lines ---\n");
     total = g_crash_ring_total;
     n = total < ERA_CRASH_RING_LINES ? total : ERA_CRASH_RING_LINES;
     start = (g_crash_ring_pos + ERA_CRASH_RING_LINES - n) % ERA_CRASH_RING_LINES;
     for (i = 0; i < (int)n; i++) {
         era_cw(fd, g_crash_ring[(start + (unsigned)i) % ERA_CRASH_RING_LINES]);
     }
-    era_cw(fd, "=== 报告结束 ===\n");
+    era_cw(fd, "=== end of report ===\n");
 
     if (fd > 2) {
         if (fsync(fd) != 0) { /* 忽略：报告已写出即达成目的 */ }
@@ -965,7 +965,7 @@ int archoera_crash_install(const char *dir) {
     }
     g_crash_installed = 1;
     archoera_log_writef(ERA_LOG_INFO, "crash",
-                        "崩溃捕获已启用：报告目录 %s", g_crash_dir);
+                        "crash capture enabled: report directory %s", g_crash_dir);
     return 0;
 }
 

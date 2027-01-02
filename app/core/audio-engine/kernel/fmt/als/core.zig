@@ -1303,13 +1303,13 @@ pub const Decoder = struct {
 // ---------------------------------------------------------------------------
 const testing = std.testing;
 
-test "parseConfig 拒绝非 ALS（AOT 非 36）" {
+test "parseConfig rejects non-ALS (AOT not 36)" {
     const dsi = [_]u8{ 0x11, 0x90, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00 };
     try testing.expectError(error.UnsupportedFormat, parseConfig(&dsi));
 }
 
 // 512ch conformance（als_09）端到端 core 解码 == 验收基准（整数无损，整轨 MD5 + 前缀逐字节）。
-test "als core: 512ch（mcc+bgmc+块切换+RA）解码 == 验收基准（逐样本一致 MD5+前缀）" {
+test "als core: 512ch (mcc+bgmc+block switch+RA) decode == acceptance baseline (matching md5 + prefix)" {
     const dsi = @embedFile("samples/als09.dsi");
     const frames = @embedFile("samples/als09.frames");
     const pre = @embedFile("samples/als09_prefix.s16");
@@ -1351,7 +1351,7 @@ test "als core: 512ch（mcc+bgmc+块切换+RA）解码 == 验收基准（逐样�
     try testing.expectEqualSlices(u8, pre, out.items[0..pre.len]);
 }
 
-test "als core: parseConfig 短/空 dsi 返回 UnsupportedFormat（不 panic）" {
+test "als core: parseConfig returns UnsupportedFormat for short or empty dsi (no panic)" {
     try testing.expectError(error.UnsupportedFormat, parseConfig(""));
     try testing.expectError(error.UnsupportedFormat, parseConfig("ALS"));
 }

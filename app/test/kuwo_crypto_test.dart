@@ -30,7 +30,7 @@ const _fetchPlain =
 
 void main() {
   group('DES', () {
-    test('与 Go crypto/des 逐字节一致（单块 / 多块 / 零填充）', () {
+    test('byte-identical to Go crypto/des (single block / multi block / zero padding)', () {
       // 向量由 `crypto/des` 生成：DES-ECB + 补零 + 标准 Base64。
       expect(kwEncodeParam('a=1', kwLoginKey), 'keCHMjigBMk=');
       expect(kwEncodeParam('abc', kwFetchKey), 'Q50f7zFB+Us=');
@@ -48,7 +48,7 @@ void main() {
       );
     });
 
-    test('标准向量：明文 0123456789ABCDEF、密钥 133457799BBCDFF1', () {
+    test('standard vector: plaintext 0123456789ABCDEF, key 133457799BBCDFF1', () {
       // 期望值由 Go `crypto/des` 与 OpenSSL `-des-ecb -nopad` 双向确认
       // （补零到 16 字节后再加密，即两块的 ECB 结果）。
       final key = String.fromCharCodes([
@@ -61,21 +61,21 @@ void main() {
       );
     });
 
-    test('密钥只取前 8 字节（kwFetchKey 里的 \$2016 不参与）', () {
+    test('the key uses only the first 8 bytes (the kwFetchKey marker is not involved)', () {
       expect(kwDesKey(kwFetchKey), utf8.encode('MUSIC.*#'));
       expect(kwDesKey(kwLoginKey), utf8.encode('kw@#d09b'));
       // 短于 8 字节补 0。
       expect(kwDesKey('abc'), [97, 98, 99, 0, 0, 0, 0, 0]);
     });
 
-    test('空明文仍加密一个补零分组', () {
+    test('empty plaintext still encrypts one zero-padded block', () {
       expect(kwDesEncrypt(Uint8List(0), kwLoginKey).length, 8);
       expect(kwEncodeParam('', kwLoginKey), isNotEmpty);
     });
   });
 
-  group('取流查询串', () {
-    test('必须带 type / br / rid（缺 type→404，缺 br/rid→4011）', () {
+  group('stream query string', () {
+    test('must carry type / br / rid (missing type -> 404, missing br/rid -> 4011)', () {
       final url = kwBuildUrl(kwFetchUrl, {
         'type': 'convert_url_with_sign',
         'br': '320kmp3',
@@ -97,8 +97,8 @@ void main() {
     });
   });
 
-  group('旧版 JSON', () {
-    test('musiclist 小写字段（歌手曲目 / 榜单）→ KwSong', () {
+  group('legacy JSON', () {
+    test('musiclist lowercase fields (artist tracks / charts) -> KwSong', () {
       final body = Map<String, dynamic>.from(
         decodeKwLegacyJson(
               "{'artist':'周杰伦','total':'1705','musiclist':[{"
@@ -124,7 +124,7 @@ void main() {
       expect(kwLevelFromMInfo(song.mInfo), 'hi-res');
     });
 
-    test('搜索 abslist 大写字段仍可解析（两套口径共存）', () {
+    test('search abslist uppercase fields still parse (both conventions coexist)', () {
       final body = Map<String, dynamic>.from(
         decodeKwLegacyJson(
               "{'TOTAL':'1','abslist':[{"
@@ -140,7 +140,7 @@ void main() {
       expect(song.pay, isFalse);
     });
 
-    test('不可播条目（无 rid / 无歌名）被丢弃', () {
+    test('unplayable entries (no rid / no name) are dropped', () {
       final body = Map<String, dynamic>.from(
         decodeKwLegacyJson(
               "{'musiclist':[{'name':'无 id'},{'musicrid':'1','name':''}]}",
@@ -150,7 +150,7 @@ void main() {
       expect(kwSongsFromBody(body), isEmpty);
     });
 
-    test('HTML 实体与相对封面路径', () {
+    test('HTML entities and relative artwork paths', () {
       expect(decodeKwText('A&nbsp;B&amp;C'), 'A B&C');
       expect(
         kwCover('120/s4s75/52/1458871193.jpg'),
@@ -162,7 +162,7 @@ void main() {
       );
     });
 
-    test('裸换行与内嵌双引号不破坏单引号 JSON', () {
+    test('raw newlines and embedded double quotes do not break the single-quoted JSON', () {
       final body = decodeKwLegacyJson(
         "{'info':'第一行\n第二行 \"带引号\"'}",
       );
@@ -170,8 +170,8 @@ void main() {
     });
   });
 
-  group('音质串', () {
-    test('解析去重并按码率降序；最高档 / 体积从串里推', () {
+  group('quality string', () {
+    test('parses, dedupes and sorts by bitrate desc; the top tier / size are inferred from the string', () {
       const minfo =
           'level:ff,bitrate:2000,format:flac,size:52.83Mb;'
           'level:p,bitrate:320,format:mp3,size:10.29Mb;'
@@ -184,7 +184,7 @@ void main() {
     });
   });
 
-  group('取流结果校验', () {
+  group('stream result validation', () {
     const placeholder = {
       'code': 200,
       'data': {
@@ -196,11 +196,11 @@ void main() {
       },
     };
 
-    test('rid 与请求不符 → null（点 A 播 B）', () {
+    test('rid mismatch -> null (clicking A plays B)', () {
       expect(kwParseAudioInfo(placeholder, expectRid: '228908'), isNull);
     });
 
-    test('码率 1 的占位流 → null（即便 rid 对得上）', () {
+    test('a placeholder stream with bitrate 1 -> null (even with a matching rid)', () {
       expect(
         kwParseAudioInfo({
           ...placeholder,
@@ -210,7 +210,7 @@ void main() {
       );
     });
 
-    test('正常响应 → KwAudioInfo，档位按实际码率反推', () {
+    test('a normal response -> KwAudioInfo with tiers inferred from the actual bitrate', () {
       final info = kwParseAudioInfo({
         'code': 200,
         'data': {
@@ -227,7 +227,7 @@ void main() {
       expect(info.duration, 269);
     });
 
-    test('业务失败码 / 无 url → null', () {
+    test('a business failure code / no url -> null', () {
       expect(kwParseAudioInfo({'code': 4011, 'msg': 'parameter error'}), isNull);
       expect(
         kwParseAudioInfo({
@@ -239,8 +239,8 @@ void main() {
     });
   });
 
-  group('分页参数', () {
-    test('旧版页码从 0 起、带 rformat=json', () {
+  group('paging params', () {
+    test('the legacy page number starts at 0 and carries rformat=json', () {
       final params = kwLegacyPageParams(page: 0, limit: 30);
       expect(params['pn'], '0');
       expect(params['rn'], '30');

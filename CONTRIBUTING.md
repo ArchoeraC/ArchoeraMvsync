@@ -171,7 +171,7 @@ cd app && flutter run -d linux      # 本地调试
 
 - NativeAOT 约束：避免重型反射 / `dynamic` / 未注解序列化，发布模式必须可 AOT。
 
-### 5.4 Rust（`vault-rs/`、`tempo-rs/`、`downloader/`、`shell/`、`scraper-crypto/`）
+### 5.4 Rust（`vault-rs/`、`tempo-rs/`、`downloader/`、`scraper-crypto/`）
 
 - 提交前 `cargo fmt --check` 与 `cargo clippy` 无新增警告；测试放 `tests/`。
 - FFI 导出符号（`#[no_mangle] pub extern`）是契约（戒律 10），签名变更需同步 Dart 绑定与冒烟测试（如 `app/test/engine_config_abi_test.dart`）。
@@ -202,7 +202,6 @@ cd app && flutter run -d linux      # 本地调试
 | Dart 静态检查 | `cd app && flutter analyze` | 每次 PR |
 | Dart 单元 / Widget | `cd app && flutter test`（`app/test/`） | 每次 PR |
 | 原生模块测试 | 各模块 `tests/`；Zig `zig build test`；Rust `cargo test --manifest-path app/core/<mod>/Cargo.toml` | 改动对应模块时 |
-| 内嵌原生 CLI | `cargo test --manifest-path app/core/shell/Cargo.toml`；ARB 改动后 `flutter gen-l10n` | 改动 `app/core/shell` 或 `app/lib/l10n/*.arb` 时 |
 | vault 端到端 | `app/core/vault-rs/test.sh`（Linux）/ `test-windows.sh`（Wine）/ `cross-macos.sh` | 改动 vault / 会话存储时 |
 | 三端构建 | `.github/workflows/build-all.yml`（tag `v*` 或手动触发） | 合入主干后由维护者触发 |
 | 手动回归 | 播放 / seek / 切歌 / 登录 / 扫描 / 刮削核心路径 | 涉及播放链路与数据面改动时 |

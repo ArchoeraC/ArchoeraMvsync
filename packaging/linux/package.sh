@@ -1,19 +1,20 @@
 #!/usr/bin/env bash
-# ArchoeraMvsync Linux 打包脚本（CI 与本地均可用）。
+# ArchoeraMvsync Linux packaging script (CI and local runs).
 #
-# 用法：
-#   package.sh tar       <bundle> <版本>   → dist/linux/*.tar.gz          纯二进制（保留）
-#   package.sh deb       <bundle> <版本>   → dist/linux/*.deb             Debian/Ubuntu 系
-#   package.sh rpm       <bundle> <版本>   → dist/linux/*.rpm             Fedora/RHEL/openSUSE 系
-#   package.sh appimage  <bundle> <版本>   → dist/linux/*.AppImage        通用便携
-#   package.sh arch      <bundle> <版本>   → dist/linux/*.pkg.tar.zst     Arch/Manjaro 系
-#                                          （arch 仅预置工作目录，makepkg 由
-#                                            workflow 在 archlinux 容器内执行）
-#   package.sh nix       <bundle> <版本>   → work/nix/ 预置 flake 工作目录
-#                                          （bundle + desktop + icon + 版本注入，
-#                                            nix build 由 workflow 在 nixos/nix 容器内执行）
+# usage:
+#   package.sh tar       <bundle> <version>  -> dist/linux/*.tar.gz          plain binaries (kept)
+#   package.sh deb       <bundle> <version>  -> dist/linux/*.deb            Debian/Ubuntu family
+#   package.sh rpm       <bundle> <version>  -> dist/linux/*.rpm            Fedora/RHEL/openSUSE family
+#   package.sh appimage  <bundle> <version>  -> dist/linux/*.AppImage       portable, works anywhere
+#   package.sh arch      <bundle> <version>  -> dist/linux/*.pkg.tar.zst    Arch/Manjaro family
+#                                           (arch only stages a work dir; the workflow runs
+#                                            makepkg inside an archlinux container)
+#   package.sh nix       <bundle> <version>  -> work/nix/ staged flake work dir
+#                                           (bundle + desktop + icon + version injected; the
+#                                            workflow runs nix build inside a nixos/nix container)
 #
-# 说明：bundle 必须保持完整目录结构（FFI 与引擎子进程均相对可执行文件定位）。
+# note: the bundle must keep its full directory tree (both the FFI libraries and the
+#       engine subprocess resolve files relative to the executable).
 set -euo pipefail
 
 APP_NAME="ArchoeraMvsync"
@@ -29,7 +30,7 @@ WORK="$HERE/work"
 
 fmt="${1:-}"; bundle="${2:-}"; version="${3:-}"
 if [[ -z "$fmt" || -z "$bundle" || -z "$version" ]]; then
-  echo "用法: package.sh <tar|deb|rpm|appimage|arch|nix> <bundle路径> <版本>" >&2
+  echo "usage: package.sh <tar|deb|rpm|appimage|arch|nix> <bundle path> <version>" >&2
   exit 2
 fi
 bundle="$(cd "$bundle" && pwd)"
@@ -94,14 +95,14 @@ write_build_info() {
   fi
   cat > "$stage_bundle/BUILD-INFO.txt" <<EOF
 ArchoeraMvsync $version
-构建目标   : $DISTRO_TAG
-构建基线   : $BUILD_BASE
-适用系统   : ${DISTRO_NOTE:-通用（见最低 glibc）}
-最低 glibc : ${glibc_max:-未知}
-构建时间   : $(date -u +%Y-%m-%dT%H:%M:%SZ)
-提交       : ${GITHUB_SHA:-$(git -C "$ROOT" rev-parse --short HEAD 2>/dev/null || echo unknown)}
-运行库     : FFmpeg 9.1（自建最小纯 LGPL·仅音频）、libopus、TagLib 已内嵌于 native/（RUNPATH=\$ORIGIN）
-许可       : AGPL-3.0-or-later（见 LICENSE）；第三方许可见 licenses/
+Build target : $DISTRO_TAG
+Build base   : $BUILD_BASE
+Applies to   : ${DISTRO_NOTE:-generic (see minimum glibc)}
+Min glibc    : ${glibc_max:-unknown}
+Built at     : $(date -u +%Y-%m-%dT%H:%M:%SZ)
+Commit       : ${GITHUB_SHA:-$(git -C "$ROOT" rev-parse --short HEAD 2>/dev/null || echo unknown)}
+Runtime      : FFmpeg 9.1 (self-built minimal LGPL-only audio build), libopus and TagLib are embedded under native/ (RUNPATH=\$ORIGIN)
+License      : AGPL-3.0-or-later (see LICENSE); third-party licenses under licenses/
 EOF
 }
 write_build_info
@@ -156,7 +157,7 @@ Description: An open-source music player
 EOF
   # 发行版专属适用性说明（如「仅 Deepin 25」），作为 Description 的续行
   if [[ -n "$DISTRO_NOTE" ]]; then
-    printf ' 适用系统: %s\n' "$DISTRO_NOTE" >> "$root/DEBIAN/control"
+    printf ' Applies to: %s\n' "$DISTRO_NOTE" >> "$root/DEBIAN/control"
   fi
   cat > "$root/DEBIAN/postinst" <<'EOF'
 #!/bin/sh
@@ -256,7 +257,7 @@ pkg_appimage() {
       --desktop-file "$desktop" \
       --icon-file "$appdir/usr/share/icons/hicolor/512x512/apps/$APP_ID.png"
   else
-    echo "警告: 未提供 LINUXDEPLOY，AppImage 不收拢依赖（仅构建机同系发行版可用）" >&2
+    echo "warn: LINUXDEPLOY not provided, AppImage will not bundle dependencies (only usable on build-host-like distros)" >&2
   fi
 
   # CI 无 FUSE：用 --appimage-extract-and-run 运行 appimagetool 本体。
@@ -283,7 +284,7 @@ pkg_arch() {
   cp "$stage_icons/hicolor/512x512/apps/$APP_ID.png" \
     "$arch_dir/$APP_ID.png"
   # 运行 makepkg 的容器命令（由 workflow 执行）：
-  echo "→ $arch_dir （docker: archlinux 容器内运行 makepkg -f --skipinteg --nocheck --nodeps）"
+  echo "→ $arch_dir (docker: run makepkg -f --skipinteg --nocheck --nodeps inside an archlinux container)"
 }
 
 # ── nix：预置 flake 工作目录（nixos/nix 容器内执行 nix build）────────
@@ -297,7 +298,7 @@ pkg_nix() {
   cp "$stage_desktop" "$nix_dir/archoera-mvsync.desktop"
   cp "$stage_icons/hicolor/512x512/apps/$APP_ID.png" \
     "$nix_dir/awa.archoera.betastudio2.archoera_mvsync.png"
-  echo "→ $nix_dir （docker: nixos/nix 容器内运行 nix build .#default）"
+  echo "→ $nix_dir (docker: run nix build .#default inside a nixos/nix container)"
 }
 
 case "$fmt" in
@@ -307,5 +308,5 @@ case "$fmt" in
   appimage) pkg_appimage ;;
   arch)     pkg_arch ;;
   nix)      pkg_nix ;;
-  *) echo "未知格式: $fmt" >&2; exit 2 ;;
+  *) echo "unknown format: $fmt" >&2; exit 2 ;;
 esac

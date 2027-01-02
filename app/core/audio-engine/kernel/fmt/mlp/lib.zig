@@ -1817,7 +1817,7 @@ fn readMajorSyncInto(br: *BitReader, mh: *MLPHeaderInfo) bool {
 
 const testing = std.testing;
 
-test "mlp: 主同步识别 BB(MLP) / BA(TrueHD)（偏移 0/4）" {
+test "mlp: major sync detects BB (MLP) / BA (TrueHD) at offset 0/4" {
     const bb = [_]u8{ 0xf8, 0x72, 0x6f, 0xbb, 0x00, 0x00, 0x00, 0x00 };
     const ba = [_]u8{ 0xf8, 0x72, 0x6f, 0xba, 0x00, 0x00, 0x00, 0x00 };
     try testing.expect(isMajorSyncAt(&bb, 0));
@@ -1972,67 +1972,67 @@ fn expect16SourcePaddedTo24(got24: []const u8, want_s16: []const u8) !void {
     }
 }
 
-test "mlp: BB 立体声（24-bit 容器）解码，高 16 位 == 参考 s16" {
+test "mlp: BB stereo (24-bit container) decode, high 16 bits == reference s16" {
     const got = try decodeMlpToBytes(m_stereo, "mlp", 2, 24);
     defer testing.allocator.free(got);
     try expectHigh16Matches(got, ref_stereo);
 }
 
-test "mlp: TrueHD BA 立体声首读不再 Corrupt，高 16 位 == 参考 s16" {
+test "mlp: TrueHD BA stereo first read is no longer Corrupt, high 16 bits == reference s16" {
     const got = try decodeMlpToBytes(t_stereo, "truehd", 2, 24);
     defer testing.allocator.free(got);
     try expectHigh16Matches(got, ref_stereo);
 }
 
-test "mlp: BB 5.1 解码（24-bit 容器），高 16 位 == 参考 s16" {
+test "mlp: BB 5.1 decode (24-bit container), high 16 bits == reference s16" {
     const got = try decodeMlpToBytes(m_51, "mlp", 6, 24);
     defer testing.allocator.free(got);
     try expectHigh16Matches(got, ref_51);
 }
 
-test "mlp: TrueHD BA 5.1 解码（24-bit 容器），高 16 位 == 参考 s16" {
+test "mlp: TrueHD BA 5.1 decode (24-bit container), high 16 bits == reference s16" {
     const got = try decodeMlpToBytes(t_51, "truehd", 6, 24);
     defer testing.allocator.free(got);
     try expectHigh16Matches(got, ref_51);
 }
 
-test "mlp: BB group1_bits=16 立体声 == 参考 s16（16-bit 原生分支）" {
+test "mlp: BB group1_bits=16 stereo == reference s16 (native 16-bit branch)" {
     const got = try decodeMlpToBytes(m16_stereo, "mlp", 2, 16);
     defer testing.allocator.free(got);
     try testing.expectEqualSlices(u8, ref16_stereo, got);
 }
 
-test "mlp: TrueHD 16-bit 源（24-bit 容器）高 16 位 == 参考 s16，低 8 位补零" {
+test "mlp: TrueHD 16-bit source (24-bit container) high 16 bits == reference s16, low 8 bits zeroed" {
     const got = try decodeMlpToBytes(t16_stereo, "truehd", 2, 24);
     defer testing.allocator.free(got);
     try expect16SourcePaddedTo24(got, ref16_stereo);
 }
 
-test "mlp: BB 24-bit 立体声 == 参考 s24（group1_bits=24 原生 24-bit）" {
+test "mlp: BB 24-bit stereo == reference s24 (group1_bits=24 native 24-bit)" {
     const got = try decodeMlpToBytes(m24_stereo, "mlp", 2, 24);
     defer testing.allocator.free(got);
     try testing.expectEqualSlices(u8, ref24_stereo, got);
 }
 
-test "mlp: TrueHD 24-bit 立体声 == 参考 s24（BA 高精度路径）" {
+test "mlp: TrueHD 24-bit stereo == reference s24 (BA high precision path)" {
     const got = try decodeMlpToBytes(t24_stereo, "truehd", 2, 24);
     defer testing.allocator.free(got);
     try testing.expectEqualSlices(u8, ref24_stereo, got);
 }
 
-test "mlp: BB 24-bit 5.1 == 参考 s24（多声道 + 高精度）" {
+test "mlp: BB 24-bit 5.1 == reference s24 (multi-channel + high precision)" {
     const got = try decodeMlpToBytes(m24_51, "mlp", 6, 24);
     defer testing.allocator.free(got);
     try testing.expectEqualSlices(u8, ref24_51, got);
 }
 
-test "mlp: TrueHD 24-bit 5.1 == 参考 s24（stream mask + 高精度）" {
+test "mlp: TrueHD 24-bit 5.1 == reference s24 (stream mask + high precision)" {
     const got = try decodeMlpToBytes(t24_51, "truehd", 6, 24);
     defer testing.allocator.free(got);
     try testing.expectEqualSlices(u8, ref24_51, got);
 }
 
-test "mlp: MLP 20-bit（group1_bits=20）24-bit 容器 == 参考 s24，低 4 位保真" {
+test "mlp: MLP 20-bit (group1_bits=20) in a 24-bit container == reference s24, low 4 bits kept" {
     const got = try decodeMlpToBytes(m20_stereo, "mlp", 2, 24);
     defer testing.allocator.free(got);
     try testing.expectEqualSlices(u8, ref20_stereo, got);
@@ -2041,7 +2041,7 @@ test "mlp: MLP 20-bit（group1_bits=20）24-bit 容器 == 参考 s24，低 4 位
     while (i < got.len) : (i += 3) try testing.expectEqual(@as(u8, 0), got[i] & 0x0f);
 }
 
-test "mlp: 96k/192k MLP/TrueHD 完整 PCM == 参考 s24（高采样率）" {
+test "mlp: 96k/192k MLP/TrueHD full PCM == reference s24 (high sample rate)" {
     const cases = [_]struct {
         file: []const u8,
         codec: []const u8,
@@ -2060,13 +2060,13 @@ test "mlp: 96k/192k MLP/TrueHD 完整 PCM == 参考 s24（高采样率）" {
     }
 }
 
-test "TrueHD: 7.1 多子流（8ch、2 substream）完整 PCM == 参考 s24（声道映射）" {
+test "TrueHD: 7.1 multi-substream (8ch, 2 substreams) full PCM == reference s24 (channel mapping)" {
     const got = try decodeMlpToBytes(t24_71, "truehd", 8, 24);
     defer testing.allocator.free(got);
     try testing.expectEqualSlices(u8, ref24_71, got);
 }
 
-test "mlp: restart header checksum 校验（篡改校验位必须 Corrupt）" {
+test "mlp: restart header checksum validation (tampered bits must Corrupt)" {
     // m_test 首 AU（232 字节）restart header 的校验字从 substream 数据起始
     // 第 399 bit 开始；byte 50 的最高位是校验字第 2 位（原 0→1 即失配）。
     var bad: [m_stereo.len]u8 = undefined;
@@ -2085,7 +2085,7 @@ test "mlp: restart header checksum 校验（篡改校验位必须 Corrupt）" {
 // 稀疏独立重启点索引（Phase 0 / seek / 抽稀 / 截断）
 // ---------------------------------------------------------------------------
 
-test "TrueHD 7.1: 首子流校验失败不建索引，解码返回 Corrupt" {
+test "TrueHD 7.1: first substream checksum failure builds no index and decode returns Corrupt" {
     const bad = try testing.allocator.dupe(u8, t24_71);
     defer testing.allocator.free(bad);
     // 首 AU 的双声道子流从字节 36 开始，校验字跨字节 51、52。
@@ -2103,7 +2103,7 @@ test "TrueHD 7.1: 首子流校验失败不建索引，解码返回 Corrupt" {
     try testing.expectEqual(@as(i64, 0), dec.positionSamples());
 }
 
-test "MLP: 扫描预算不足帧头、差一字节及恰好覆盖首 AU" {
+test "MLP: scan budget short of the header, one byte short and exactly covering the first AU" {
     var dec = try openIndexCase(m_stereo, "mlp", 2, 24);
     defer dec.deinit();
     const f = indexCtx(&dec);
@@ -2173,7 +2173,7 @@ fn decodeAll(dec: *decoder.Decoder, channels: u8, sample_bytes: u8) ![]u8 {
     return list.toOwnedSlice(testing.allocator);
 }
 
-test "TrueHD: 4801 帧尾块裁掉 39 帧，首次越尾 seek 与顺序解码一致" {
+test "TrueHD: the tail block of 4801 frames drops 39 frames, first seek past the tail matches sequential decode" {
     // ffmpeg -f lavfi -i sine=r=48000 -af atrim=end_sample=4801 -ac 2 -c:a truehd -strict -2
     const file = @embedFile("samples/t_tail.thd");
     var dec = try openIndexCase(file, "truehd", 2, 24);
@@ -2223,7 +2223,7 @@ fn expectDecodedSamples(
     );
 }
 
-test "mlp: Phase 0 统计每个 major sync 的独立重启安全性，并逐点重启对齐" {
+test "mlp: phase 0 verifies every major sync restarts independently and each restart aligns" {
     for (index_cases) |cs| {
         var dec = try openIndexCase(cs.file, cs.codec, cs.channels, cs.bits);
         defer dec.deinit();
@@ -2291,7 +2291,7 @@ test "mlp: Phase 0 统计每个 major sync 的独立重启安全性，并逐点�
     }
 }
 
-test "mlp: 稀疏索引 seek 序列（含 EOF 回退）逐字节 == 整曲参考" {
+test "mlp: sparse index seek sequence (including EOF fallback) matches the whole-track reference byte for byte" {
     const sequences = [_]i64{ 0, 17, 51, 0, 200, 51 };
     for (index_cases) |cs| {
         var dec = try openIndexCase(cs.file, cs.codec, cs.channels, cs.bits);
@@ -2342,7 +2342,7 @@ test "mlp: 稀疏索引 seek 序列（含 EOF 回退）逐字节 == 整曲参考
     }
 }
 
-test "mlp: 候选安全点损坏时回退更早 entry 仍逐字节正确" {
+test "mlp: corrupted candidate safe point falls back to an earlier entry, still byte exact" {
     const cs = index_cases[6]; // m-test
     var dec = try openIndexCase(cs.file, cs.codec, cs.channels, cs.bits);
     defer dec.deinit();
@@ -2369,7 +2369,7 @@ test "mlp: 候选安全点损坏时回退更早 entry 仍逐字节正确" {
     try testing.expect(f.index_seek_hits > 0);
 }
 
-test "mlp: 无安全点/禁用索引时回退从头重解仍逐字节正确" {
+test "mlp: without a safe point or with the index disabled the fallback re-decodes from the start, still byte exact" {
     const cs = index_cases[6]; // m-test：0.25 s，含 200 ms 目标
     var dec = try openIndexCase(cs.file, cs.codec, cs.channels, cs.bits);
     defer dec.deinit();
@@ -2396,7 +2396,7 @@ test "mlp: 无安全点/禁用索引时回退从头重解仍逐字节正确" {
     try testing.expectEqual(@as(usize, 0), f.index_seek_hits);
 }
 
-test "mlp: random_access=false 回调源不建索引，seek 回退顺序重解仍正确" {
+test "mlp: random_access=false callback source builds no index, seek falls back to sequential re-decode" {
     const cs = index_cases[2]; // m24-2.0
     const Cb = struct {
         data: []const u8,
@@ -2480,7 +2480,7 @@ test "mlp: random_access=false 回调源不建索引，seek 回退顺序重解�
     try expectDecodedSamples(ref, buf2[0 .. got2 * @as(usize, cs.channels) * (cs.bits / 8)], @intCast(target), 97, cs.channels, cs.bits);
 }
 
-test "mlp: 首次 seek 惰性扫描索引并跨目标继续扫描，逐字节 == 整曲参考" {
+test "mlp: first seek lazily scans the index and keeps scanning past the target, byte exact vs the whole track" {
     const cs = index_cases[6]; // m-test：0.25 s，含 200 ms 目标
     const ref = try decodeMlpToBytes(cs.file, cs.codec, cs.channels, cs.bits);
     defer testing.allocator.free(ref);
@@ -2512,7 +2512,7 @@ test "mlp: 首次 seek 惰性扫描索引并跨目标继续扫描，逐字节 ==
     try testing.expect(f.index_seek_hits > 0);
 }
 
-test "mlp: 惰性扫描预算耗尽后回退有界重解仍逐字节正确" {
+test "mlp: exhausted lazy scan budget falls back to bounded re-decode, still byte exact" {
     const cs = index_cases[6]; // m-test：0.25 s，含 200 ms 目标
     const ref = try decodeMlpToBytes(cs.file, cs.codec, cs.channels, cs.bits);
     defer testing.allocator.free(ref);
@@ -2543,7 +2543,7 @@ test "mlp: 惰性扫描预算耗尽后回退有界重解仍逐字节正确" {
     try testing.expect(f.index_seek_hits > 0);
 }
 
-test "mlp: 索引容量满后隔项抽稀、步长翻倍且有界" {
+test "mlp: a full index thins every other entry and doubles the step within bounds" {
     var f: DecoderCtx = undefined;
     f.allocator = testing.allocator;
     f.reader = io.Reader.openMem("");
@@ -2571,7 +2571,7 @@ test "mlp: 索引容量满后隔项抽稀、步长翻倍且有界" {
     }
 }
 
-test "mlp: 截断尾帧不越界，输出为完整参考的前缀" {
+test "mlp: a truncated tail frame stays in bounds and the output is a prefix of the reference" {
     const cs = index_cases[2]; // m24-2.0
     const full = try decodeMlpToBytes(cs.file, cs.codec, cs.channels, cs.bits);
     defer testing.allocator.free(full);

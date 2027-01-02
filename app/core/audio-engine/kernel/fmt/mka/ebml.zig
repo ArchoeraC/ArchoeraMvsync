@@ -83,7 +83,7 @@ pub fn elem(data: []const u8, off: usize, end: usize) ?Elem {
 
 const testing = std.testing;
 
-test "ebml: vint 长度与值" {
+test "ebml: vint length and value" {
     // 1 字节：0xA3 → len1 值 0x23
     const v1 = readVint(&[_]u8{ 0xA3, 0xFF }, 0).?;
     try testing.expectEqual(@as(u8, 1), v1.len);
@@ -101,7 +101,7 @@ test "ebml: vint 长度与值" {
     try testing.expect(readVint(&[_]u8{}, 0) == null);
 }
 
-test "ebml: 元素遍历（EBML 头样例）" {
+test "ebml: element walk (EBML header sample)" {
     // 1A45DFA3 | 8F | 4286 81 01 | 4282 86 'matroska'
     const data = [_]u8{
         0x1A, 0x45, 0xDF, 0xA3, 0x8F, // EBML 头 id + size=15
@@ -119,7 +119,7 @@ test "ebml: 元素遍历（EBML 头样例）" {
     try testing.expectEqual(@as(usize, e0.payload.len), e2.next);
 }
 
-test "ebml: end 截断 → truncated" {
+test "ebml: truncated end -> truncated error" {
     // 声明 payload 10 字节，end 只给 4
     const data = [_]u8{ 0xA3, 0x8A, 1, 2, 3, 4 }; // SimpleBlock size=10
     const e = elem(&data, 0, 6).?;

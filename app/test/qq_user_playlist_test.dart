@@ -24,7 +24,7 @@ void main() {
     qmHttpGetTransport = original;
   });
 
-  test('未登录：user_created_diss / profile_order_* 返回 301', () async {
+  test('signed out: user_created_diss / profile_order_* return 301', () async {
     qmHttpGetTransport = (uri, {extraHeaders}) async => const {};
     expect(
       (await qmUserCreatedDiss(const {})) as Map,
@@ -40,7 +40,7 @@ void main() {
     );
   });
 
-  test('QQ 封面：优先 song[cover]，否则由 albumMid 现算', () {
+  test('QQ artwork: prefer song[cover], otherwise derive from albumMid', () {
     final withCover = Track.fromQqMusicSong({
       'id': '1',
       'mid': 'm1',
@@ -59,7 +59,7 @@ void main() {
     expect(fromMid.cover, contains('AM2'));
   });
 
-  test('qmNormalizeCover：协议相对 / http 统一升级 https', () {
+  test('qmNormalizeCover: protocol-relative / http URLs upgrade to https', () {
     expect(
       qmNormalizeCover('//qpic.y.qq.com/a.jpg'),
       'https://qpic.y.qq.com/a.jpg',
@@ -73,7 +73,7 @@ void main() {
     expect(qmNormalizeCover(null), '');
   });
 
-  group('QM 收藏歌单封面（已登录 + fake 传输）', () {
+  group('QM liked playlist artwork (signed in + fake transport)', () {
     setUp(() {
       qmMergeQQMusicCookies({'qm_keyst': 'k', 'qm_str_musicid': '12345'});
       qmHttpGetTransport = (uri, {extraHeaders}) async {
@@ -134,20 +134,20 @@ void main() {
 
     tearDown(qmClearQQMusicCookies);
 
-    test('收藏歌单封面 logo 归一为 https', () async {
+    test('liked playlist artwork logos normalize to https', () async {
       final body = await qmProfileOrderPlaylists({'limit': 10}) as Map;
       final first = (body['playlists'] as List).first as Map;
       expect(first['cover'], 'https://qpic.y.qq.com/logo.jpg');
     });
 
-    test('自建歌单兼容旧 list 数组（imgurl）并归一封面', () async {
+    test('user playlists accept the legacy list array (imgurl) and normalize artwork', () async {
       final body = await qmUserCreatedDiss({'limit': 10}) as Map;
       final first = (body['playlists'] as List).first as Map;
       expect(first['cover'], 'https://qpic.y.qq.com/old.jpg');
       expect(first['name'], '旧接口歌单');
     });
 
-    test('profile_order_songs duration 归一为毫秒', () async {
+    test('profile_order_songs normalizes duration to milliseconds', () async {
       final body = await qmProfileOrderSongs({'num': 10}) as Map;
       final first = (body['songs'] as List).first as Map;
       expect(first['duration'], 200 * 1000);

@@ -903,24 +903,24 @@ fn expectGaplessMatch(
     });
 }
 
-test "mp3 gapless: CBR Lavc/Info mono 44.1k → 与 验收基准 长度与内容对齐（chunk 大）" {
+test "mp3 gapless: CBR Lavc/Info mono 44.1k -> length and content match baseline (large chunks)" {
     try expectGaplessMatch("cbr_mono/big", s_cbr_mono, s_cbr_mono_s16, 65536 / 2, 44100, 1, .exact);
 }
 
-test "mp3 gapless: CBR Lavc/Info mono 44.1k → 与 验收基准 长度与内容对齐（chunk 小/跨帧）" {
+test "mp3 gapless: CBR Lavc/Info mono 44.1k -> length and content match baseline (small and cross-frame chunks)" {
     // 小 chunk 强制帧尾残余（tail）与裁剪点跨 read 边界，输出必须与整块一致
     try expectGaplessMatch("cbr_mono/small", s_cbr_mono, s_cbr_mono_s16, 37, 44100, 1, .exact);
 }
 
-test "mp3 gapless: LAME CBR mono 44.1k（真 LAME 标签）→ 与 验收基准 对齐" {
+test "mp3 gapless: LAME CBR mono 44.1k (real LAME tag) -> matches baseline" {
     try expectGaplessMatch("lame_mono/big", s_lame_mono, s_lame_mono_s16, 65536 / 2, 44100, 1, .exact);
 }
 
-test "mp3 gapless: LAME CBR stereo 22.05k（MPEG2/LSF）→ 与 验收基准 对齐" {
+test "mp3 gapless: LAME CBR stereo 22.05k (MPEG2/LSF) -> matches baseline" {
     try expectGaplessMatch("lame_lsf/big", s_lame_lsf, s_lame_lsf_s16, 65536 / 4, 22050, 2, .exact);
 }
 
-test "mp3 无 Xing：全帧解码不裁剪，与 验收基准 对齐" {
+test "mp3 without Xing: full-frame decode without trimming, matches baseline" {
     // 无 Xing → 验收基准 不裁 delay/padding（全物理帧解码），mine 须一致；
     // 无精确帧数 → duration 为按首帧参数估算（estimate）
     try expectGaplessMatch("noxing/big", s_noxing, s_noxing_s16, 65536 / 4, 44100, 2, .estimate);
@@ -966,25 +966,25 @@ fn expectSeekMatch(label: []const u8, file: []const u8, rate: u32, ch: u8, targe
     }
 }
 
-test "mp3 seek 样本级对齐: Info/CBR mono 44.1k" {
+test "mp3 seek sample alignment: Info/CBR mono 44.1k" {
     try expectSeekMatch("cbr_mono", s_cbr_mono, 44100, 1, &.{ 120, 300, 480, 1500 });
 }
 
-test "mp3 seek 样本级对齐: LAME mono 44.1k" {
+test "mp3 seek sample alignment: LAME mono 44.1k" {
     try expectSeekMatch("lame_mono", s_lame_mono, 44100, 1, &.{ 120, 300, 480, 4000 });
 }
 
-test "mp3 seek 样本级对齐: LAME MPEG2/LSF stereo 22.05k" {
+test "mp3 seek sample alignment: LAME MPEG2/LSF stereo 22.05k" {
     try expectSeekMatch("lame_lsf", s_lame_lsf, 22050, 2, &.{ 120, 300, 480, 4000 });
 }
 
-test "mp3 seek 样本级对齐: 无 Xing（VBR 扫描路径）stereo 44.1k" {
+test "mp3 seek sample alignment: no Xing (VBR scan path) stereo 44.1k" {
     try expectSeekMatch("noxing", s_noxing, 44100, 2, &.{ 120, 300, 480, 4000 });
 }
 
 // ---- byteOffsetOfFrame（精确帧索引）----
 
-test "mp3 帧索引: 帧 0 = stream_start 且相邻帧偏移差 = 帧字节数" {
+test "mp3 frame index: frame 0 = stream_start and the offset delta between frames = frame bytes" {
     const cases = [_]struct { file: []const u8, sr: u32, frames: u64 }{
         .{ .file = s_cbr_mono, .sr = 44100, .frames = 78 },
         .{ .file = s_lame_mono, .sr = 44100, .frames = 193 },
@@ -1069,14 +1069,14 @@ test "parseXing: Xing(LAME) VBR → frames + encoder delay/padding" {
     try testing.expectEqual(@as(u32, 1260), xing.padding);
 }
 
-test "parseXing: 编码扩展非 LAME/Lavf/Lavc → 无 gapless 语义" {
+test "parseXing: encoder extension other than LAME/Lavf/Lavc -> no gapless semantics" {
     const buf = buildXingFrame(.{ 'I', 'n', 'f', 'o' }, .{ 'F', 'r', 'a', 'c' }, 576, 864);
     const xing = (try parseXingOf(&buf)).?;
     try testing.expectEqual(@as(u64, 4595), xing.frames);
     try testing.expect(!xing.has_enc);
 }
 
-test "parseXing: 首帧无 Xing 标记 → null" {
+test "parseXing: first frame without a Xing marker -> null" {
     const buf = buildXingFrame(.{ 'Z', 'Z', 'Z', 'Z' }, .{ 'L', 'a', 'v', 'c' }, 576, 864);
     try testing.expect((try parseXingOf(&buf)) == null);
 }

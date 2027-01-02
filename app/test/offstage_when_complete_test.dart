@@ -14,7 +14,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:archoera_mvsync/widgets/common/offstage_when_complete.dart';
 
 void main() {
-  testWidgets('完成阈值前后切换停绘，子树状态保留', (tester) async {
+  testWidgets('painting stops around the completion threshold and subtree state is preserved', (tester) async {
     final controller = AnimationController(
       vsync: const TestVSync(),
       duration: const Duration(milliseconds: 300),
@@ -51,20 +51,20 @@ void main() {
     controller.value = 1.0;
     await tester.pump();
     expect(offstageOf().offstage, isTrue);
-    expect(tickerModeOf().enabled, isFalse, reason: '被遮挡期间子树动画应暂停');
-    expect(built, buildsBefore, reason: '停绘不应触发 child 重建（保留状态）');
+    expect(tickerModeOf().enabled, isFalse, reason: 'subtree animations should pause while occluded');
+    expect(built, buildsBefore, reason: 'stopping paint should not rebuild the child (state preserved)');
 
     // 回退：重新显示，仍是同一份子树。
     controller.value = 0.2;
     await tester.pump();
     expect(offstageOf().offstage, isFalse);
     expect(tickerModeOf().enabled, isTrue);
-    expect(built, buildsBefore, reason: '恢复显示不应重建 child');
+    expect(built, buildsBefore, reason: 'restoring visibility should not rebuild the child');
 
     controller.dispose();
   });
 
-  testWidgets('阈值边界：0.999 视为完成，0.998 仍绘制', (tester) async {
+  testWidgets('threshold boundary: 0.999 counts as complete while 0.998 still paints', (tester) async {
     final controller = AnimationController(
       vsync: const TestVSync(),
       duration: const Duration(milliseconds: 300),

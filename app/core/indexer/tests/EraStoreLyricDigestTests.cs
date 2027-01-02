@@ -60,42 +60,42 @@ internal static class EraStoreLyricDigestTests
         // v5 段体恒有 4 B/doc 的偏移表（空摘要也一样）；这里对比同一版本、
         // 只差哈希 blob 的两份段体，所以差值应恰好是 8 B/行。
         var expectedOverhead = (uint)(8 * totalHashes);
-        Program.Check("Q1 格式: 体积 = 8B/行哈希（偏移表 4B/doc 恒定存在）",
+        Program.Check("Q1 format: size = 8B per line hash (the 4B per doc offset table always exists)",
             body.Length == plain.Length + expectedOverhead,
             $"{body.Length} vs {plain.Length}+{expectedOverhead}");
 
         var reader = new DocStoreReader(body);
-        Program.Check("Q1 格式: 文档数", reader.Count == 3, reader.Count.ToString());
-        Program.Check("Q1 格式: 空歌词 doc 摘要为空", reader.LyricDigestCount(1) == 0,
+        Program.Check("Q1 format: document count", reader.Count == 3, reader.Count.ToString());
+        Program.Check("Q1 format: a doc with empty lyrics has an empty digest", reader.LyricDigestCount(1) == 0,
             reader.LyricDigestCount(1).ToString());
 
         var digests = reader.LyricDigestArray(0);
-        Program.Check("Q1 格式: 归一化重复行只存一个哈希", digests.Length == 2, digests.Length.ToString());
-        Program.Check("Q1 格式: 哈希严格递增", LyricDigest.IsSortedUnique(digests));
+        Program.Check("Q1 format: identical normalized lines store a single hash", digests.Length == 2, digests.Length.ToString());
+        Program.Check("Q1 format: hashes are strictly ascending", LyricDigest.IsSortedUnique(digests));
 
         var lineHash = LyricDigest.HashLine("夜空中 最亮的星")!.Value;
         var queryHash = SearchExactness.HashQuery(SearchExactness.NormalizeQuery("  夜空  中最亮的星 "))!.Value;
-        Program.Check("Q1 相等: 空格不敏感（行 / 查询同哈希）",
+        Program.Check("Q1 equality: spaces do not matter (line and query hash the same)",
             lineHash == queryHash, $"{lineHash}/{queryHash}");
-        Program.Check("Q1 相等: 整行命中", reader.ContainsLyricLine(0, lineHash));
+        Program.Check("Q1 equality: whole-line hit", reader.ContainsLyricLine(0, lineHash));
 
         var latinLine = LyricDigest.HashLine("love is all we need")!.Value;
-        Program.Check("Q1 相等: 大小写 / 多空格不敏感（拉丁）",
+        Program.Check("Q1 equality: case and extra spaces do not matter (latin)",
             latinLine == LyricDigest.HashLine("LOVE   IS ALL WE NEED")!.Value
             && reader.ContainsLyricLine(2, latinLine), latinLine.ToString());
 
         var traditional = LyricDigest.HashLine("我愛你 時光不老")!.Value;
-        Program.Check("Q1 相等: 繁简归一（繁体行 / 简体查询）",
+        Program.Check("Q1 equality: traditional and simplified normalize (traditional line, simplified query)",
             traditional == LyricDigest.HashLine("我爱你 时光不老")!.Value
             && reader.ContainsLyricLine(2, traditional),
             traditional.ToString());
 
-        Program.Check("Q1 相等: 部分行不命中",
+        Program.Check("Q1 equality: a partial line does not match",
             !reader.ContainsLyricLine(0, LyricDigest.HashLine("夜空中最亮的星 请指引我")!.Value)
             && !reader.ContainsLyricLine(0, LyricDigest.HashLine("夜空中")!.Value));
 
         // 旧 v5 / v4 / v3 段体拒绝并提示重建（写入侧版本 6）。
-        Program.Check("Q1 版本: 当前 DocStore v6 / 六列",
+        Program.Check("Q1 version: the current DocStore is v6 with six columns",
             DocStoreWriter.Version == 6 && DocStoreWriter.TextColumns == 6,
             $"{DocStoreWriter.Version}/{DocStoreWriter.TextColumns}");
         foreach (var old in new ushort[] { 3, 4, 5 })
@@ -103,8 +103,8 @@ internal static class EraStoreLyricDigestTests
             var patched = body.ToArray();
             System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(patched.AsSpan(4), old);
             var message = ThrowsInvalidDataWithMessage(() => new DocStoreReader(patched));
-            Program.Check($"Q1 版本: v{old} 段体拒绝且提示全量重建",
-                message is not null && message.Contains("重建", StringComparison.Ordinal),
+            Program.Check($"Q1 version: a v{old} segment body is rejected with a full rebuild hint",
+                message is not null && message.Contains("rebuilt", StringComparison.Ordinal),
                 message ?? "(no throw)");
         }
     }
@@ -132,7 +132,7 @@ internal static class EraStoreLyricDigestTests
             var result = Merger.Merge(path, new[] { 0, 1 });
             var after = LiveDigests(path);
 
-            Program.Check("Q1 合并: 活 doc 数不变", result.LiveDocs == 4 && after.Count == 4,
+            Program.Check("Q1 merge: the live doc count is unchanged", result.LiveDocs == 4 && after.Count == 4,
                 $"{result.LiveDocs}/{after.Count}");
 
             var same = before.Count == after.Count;
@@ -144,12 +144,12 @@ internal static class EraStoreLyricDigestTests
                     same = false;
                 }
             }
-            Program.Check("Q1 合并: 摘要列逐字节一致（不重新哈希）", same,
+            Program.Check("Q1 merge: the digest column matches byte for byte (no rehash)", same,
                 string.Join(',', before.Keys));
 
-            Program.Check("Q1 合并: 夹具覆盖「非空 / 空」两类 doc",
+            Program.Check("Q1 merge: the fixture covers both non-empty and empty docs",
                 before.Values.Any(d => d.Length > 0) && before.Values.Any(d => d.Length == 0));
-            Program.Check("Q1 合并: verify 通过", IndexVerifier.Verify(path).Ok,
+            Program.Check("Q1 merge: verify passes", IndexVerifier.Verify(path).Ok,
                 string.Join(" | ", IndexVerifier.Verify(path).Errors));
         }
         finally
@@ -200,17 +200,17 @@ internal static class EraStoreLyricDigestTests
 
         var ordered = Query(index, query, metadata: false, explain: true);
         var ids = Ids(ordered);
-        Program.Check("Q1 排序: 整行相等排到 #1", ids.StartsWith("x1", StringComparison.Ordinal), ids);
-        Program.Check("Q1 排序: 整行等价的 track 记 exact=equal",
+        Program.Check("Q1 ranking: a whole-line match ranks #1", ids.StartsWith("x1", StringComparison.Ordinal), ids);
+        Program.Check("Q1 ranking: a whole-line equivalent track records exact=equal",
             Explain(ordered, "x1") is { } x1
             && x1.Exact == "equal" && x1.Bucket[3] == SearchExactness.Equal
             && x1.Field == "lyrics",
             BucketOf(ordered, "x1"));
-        Program.Check("Q1 排序: 部分行命中仍是 exact=none",
+        Program.Check("Q1 ranking: a partial line hit stays exact=none",
             Explain(ordered, "x2") is { } x2
             && x2.Exact == "none" && x2.Bucket[3] == SearchExactness.None,
             BucketOf(ordered, "x2"));
-        Program.Check("Q1 排序: 部分行 bm25 确实更好（不是靠分数取胜）",
+        Program.Check("Q1 ranking: the partial line has a genuinely better bm25 (not a win on score alone)",
             Explain(ordered, "x2") is { } x2b && Explain(ordered, "x1") is { } x1b
             && x2b.Bm25 < x1b.Bm25,
             $"{BucketOf(ordered, "x1")} vs {BucketOf(ordered, "x2")}");
@@ -226,7 +226,7 @@ internal static class EraStoreLyricDigestTests
             Explain = true,
             Cache = false,
         });
-        Program.Check("Q1 排序: scope=lyrics 也用整行相等",
+        Program.Check("Q1 ranking: scope=lyrics also uses whole-line equality",
             Ids(lyricsOnly).StartsWith("x1", StringComparison.Ordinal)
             && Explain(lyricsOnly, "x1") is { } lx1
             && lx1.Exact == "equal" && lx1.Field == "lyrics",
@@ -236,7 +236,7 @@ internal static class EraStoreLyricDigestTests
         SearchExactness.DebugCapOverride = 0;
         var bm25Order = Ids(Query(index, query, metadata: false, explain: false));
         SearchExactness.DebugCapOverride = null;
-        Program.Check("Q1 排序: 关闭复核后 x2 凭 bm25 领先", bm25Order.StartsWith("x2", StringComparison.Ordinal),
+        Program.Check("Q1 ranking: with the recheck off, x2 leads on bm25", bm25Order.StartsWith("x2", StringComparison.Ordinal),
             bm25Order);
     }
 
@@ -263,30 +263,30 @@ internal static class EraStoreLyricDigestTests
 
         SearchExactness.DebugResetDocReads();
         var metadata = Query(index, "晴天", metadata: true, explain: true);
-        Program.Check("Q1 元数据: title 相等仍 exact=equal",
+        Program.Check("Q1 metadata: an equal title stays exact=equal",
             Explain(metadata, "m1") is { } m1
             && m1.Exact == "equal" && m1.Bucket[3] == SearchExactness.Equal
             && m1.Field == "title",
             BucketOf(metadata, "m1"));
-        Program.Check("Q1 元数据: title 前缀仍 exact=startsWith",
+        Program.Check("Q1 metadata: a title prefix stays exact=startsWith",
             Explain(metadata, "m2") is { } m2
             && m2.Exact == "startsWith" && m2.Bucket[3] == SearchExactness.StartsWith,
             BucketOf(metadata, "m2"));
-        Program.Check("Q1 元数据: scope=metadata 不读歌词摘要",
+        Program.Check("Q1 metadata: scope=metadata never reads lyrics digests",
             SearchExactness.DebugLyricDigestReads == 0,
             SearchExactness.DebugLyricDigestReads.ToString());
 
         var all = Query(index, "晴天", metadata: false, explain: true);
-        Program.Check("Q1 元数据: 歌词整行相等拿 equal + 保守 field=lyrics",
+        Program.Check("Q1 metadata: a whole-line lyrics match gets equal with a conservative field=lyrics",
             Explain(all, "m3") is { } m3
             && m3.Exact == "equal" && m3.Bucket[3] == SearchExactness.Equal
             && m3.Field == "lyrics",
             BucketOf(all, "m3"));
-        Program.Check("Q1 元数据: 歌词部分行仍是 none",
+        Program.Check("Q1 metadata: a partial lyrics line stays none",
             Explain(all, "m4") is { } m4
             && m4.Exact == "none" && m4.Bucket[3] == SearchExactness.None,
             BucketOf(all, "m4"));
-        Program.Check("Q1 元数据: 字段桶仍 title → artist → album → lyrics",
+        Program.Check("Q1 metadata: field buckets stay title -> artist -> album -> lyrics",
             Ids(all) == "m1,m2,m3,m4", Ids(all));
     }
 
@@ -304,15 +304,15 @@ internal static class EraStoreLyricDigestTests
         {
             SearchExactness.DebugCapOverride = null;
         }
-        Program.Check("Q1 成本: 宽命中步不读摘要", SearchExactness.DebugLyricDigestReads == 0,
+        Program.Check("Q1 cost: a broad hit step does not read digests", SearchExactness.DebugLyricDigestReads == 0,
             SearchExactness.DebugLyricDigestReads.ToString());
 
         SearchExactness.DebugResetDocReads();
         Query(index, "夜空中最亮的星", metadata: false, explain: false);
-        Program.Check("Q1 成本: 预算内按候选读摘要（2 条）",
+        Program.Check("Q1 cost: digests are read per candidate within budget (2 entries)",
             SearchExactness.DebugLyricDigestReads == 2,
             SearchExactness.DebugLyricDigestReads.ToString());
-        Program.Check("Q1 成本: 元数据复核只跑字面主趟（2 条）",
+        Program.Check("Q1 cost: the metadata recheck only runs the literal main pass (2 entries)",
             SearchExactness.DebugDocReads == 2,
             SearchExactness.DebugDocReads.ToString());
     }
@@ -347,7 +347,7 @@ internal static class EraStoreLyricDigestTests
 
         // 夹具自检：两首都能被主趟召回，且标题不含查询（否则字段桶会掩盖 exactness 的效果）。
         var probe = Query(index, query, metadata: false, explain: true);
-        Program.Check("Q1 夹具: 两条命中都在 lyrics 桶",
+        Program.Check("Q1 fixture: both hits are in the lyrics bucket",
             Explain(probe, "x1") is { Field: "lyrics" }
             && Explain(probe, "x2") is { Field: "lyrics" }
             && Ids(probe) == "x1,x2",

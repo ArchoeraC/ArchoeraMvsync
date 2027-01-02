@@ -957,7 +957,7 @@ pub fn quantBand(
 
 const testing = std.testing;
 
-test "pvq: U(N,K) 递推校验（表一致性）" {
+test "pvq: U(N,K) recurrence check (table consistency)" {
     // U(n,k) = U(n,k-1) + U(n-1,k-1) + U(n-1,k)
     for (1..14) |n| {
         for (@as(usize, n)..13) |k| {
@@ -968,14 +968,14 @@ test "pvq: U(N,K) 递推校验（表一致性）" {
     }
 }
 
-test "pvq: celt_cos 定点值" {
+test "pvq: celt_cos fixed-point values" {
     try testing.expectEqual(@as(i32, 32768), celtCos(0)); // cos 0
     try testing.expectEqual(@as(i32, 23171), celtCos(8192)); // cos(pi/4)·32768
     try testing.expectEqual(@as(i32, 0), celtCos(16384)); // cos(pi/2)
     try testing.expectEqual(@as(i32, 32768), celtCos(16384 - 16384)); // cos 0
 }
 
-test "pvq: cwrsi 索引解码 round-trip（小规模）" {
+test "pvq: cwrsi index decode round trip (small scale)" {
     // 对 N=3, K=2：V(3,2)=U(3,2)+U(3,3)=25+13=38 个向量
     const N: u32 = 3;
     const K: u32 = 2;
@@ -1003,7 +1003,7 @@ test "pvq: cwrsi 索引解码 round-trip（小规模）" {
     }
 }
 
-test "pvq: 转置表 u_by_n 与原表 u(n,k) 逐项一致" {
+test "pvq: transposed table u_by_n matches u(n,k) entry by entry" {
     const offs = tables.era_celt_pvq_u_row_offsets;
     const src_len = tables.celt_pvq_u.len;
     for (0..PVQ_U_K_MAX + 1) |mn| {
@@ -1016,7 +1016,7 @@ test "pvq: 转置表 u_by_n 与原表 u(n,k) 逐项一致" {
     }
 }
 
-test "pvq: bits2pulses 查表与二分参考实现一致（全部子表 × bits 范围）" {
+test "pvq: bits2pulses table matches the bisection reference (every subtable x bit range)" {
     const src = tables.era_celt_cache_bits;
     const idx = tables.era_celt_cache_index;
     for (idx) |ci| {

@@ -29,7 +29,7 @@ Future<void> _hover(WidgetTester tester, Finder finder) async {
 }
 
 void main() {
-  testWidgets('MouseDodge 包真实 SButton：开启后悬停位移（内层 opaque MouseRegion 场景）', (
+  testWidgets('MouseDodge wrapping a real SButton: shifts on hover when enabled (inner opaque MouseRegion case)', (
     tester,
   ) async {
     easterEggDodge.value = true;
@@ -56,10 +56,10 @@ void main() {
     final before = tester.getTopLeft(probe);
 
     await _hover(tester, find.byType(SButton));
-    expect(tester.getTopLeft(probe), isNot(before), reason: 'SButton 悬停应位移');
+    expect(tester.getTopLeft(probe), isNot(before), reason: 'SButton should shift on hover');
   });
 
-  testWidgets('MouseDodge：开启后指针扫过 → 组件位移且不回位', (tester) async {
+  testWidgets('MouseDodge: the widget shifts when the pointer sweeps over it while enabled and does not snap back', (tester) async {
     const key = Key('probe');
     easterEggDodge.value = true;
     addTearDown(() => easterEggDodge.value = false);
@@ -84,7 +84,7 @@ void main() {
     expect(
       tester.getTopLeft(find.byKey(key)),
       isNot(before),
-      reason: '鼠标扫过后组件应位移',
+      reason: 'the widget should shift after the mouse sweeps over it',
     );
     // 不回位：再 pump 若干帧位置不变。
     final moved = tester.getTopLeft(find.byKey(key));
@@ -92,7 +92,7 @@ void main() {
     expect(tester.getTopLeft(find.byKey(key)), moved);
   });
 
-  testWidgets('MouseDodge：未开启时不动', (tester) async {
+  testWidgets('MouseDodge: does not move while disabled', (tester) async {
     const key = Key('probe2');
     await tester.pumpWidget(
       MaterialApp(

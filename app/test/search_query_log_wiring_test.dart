@@ -15,7 +15,7 @@ import 'package:archoera_mvsync/services/search/query_log_file.dart';
 void main() {
   tearDown(() => QueryLogger.debugSetSink(null));
 
-  test('未装配 sink 时 record 是 no-op（不崩溃、不写盘）', () {
+  test('record is a no-op without a sink (no crash, no disk write)', () {
     QueryLogger.debugSetSink(null);
     expect(QueryLogger.enabled, isFalse);
     expect(
@@ -24,7 +24,7 @@ void main() {
     );
   });
 
-  test('装配后 enabled 为真且记录进入 sink', () {
+  test('enabled is true after wiring and records reach the sink', () {
     final sink = MemoryQueryLogSink();
     QueryLogger.debugSetSink(sink);
     expect(QueryLogger.enabled, isTrue);
@@ -32,13 +32,13 @@ void main() {
     expect(sink.entries.single.query, 'kimi wa');
   });
 
-  test('关闭日志（setEnabled false）后不再记录', () {
+  test('no records after logging is disabled (setEnabled false)', () {
     final sink = MemoryQueryLogSink();
     QueryLogger.debugSetSink(sink);
     QueryLogger.record(const QueryLogEntry(query: 'wo', hitCount: 1));
     QueryLogger.setEnabled(false, dataDir: '/tmp/archoera-nonexistent');
     expect(QueryLogger.enabled, isFalse);
     QueryLogger.record(const QueryLogEntry(query: 'wo', hitCount: 1));
-    expect(sink.entries.length, 1, reason: '关闭后不应再有新记录');
+    expect(sink.entries.length, 1, reason: 'no new records after disabling');
   });
 }

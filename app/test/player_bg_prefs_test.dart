@@ -10,15 +10,15 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:archoera_mvsync/stores/app_prefs.dart';
 
 void main() {
-  group('播放页背景偏好', () {
-    test('默认渐变、速度 3', () {
+  group('player page background preference', () {
+    test('gradient by default with speed 3', () {
       final prefs = AppPrefs();
       expect(prefs.playerBgType, defaultPlayerBgType);
       expect(prefs.playerBgType, 'gradient');
       expect(prefs.playerBgRippleSpeed, defaultPlayerBgRippleSpeed);
     });
 
-    test('copyWithPlayerBackground 读写', () {
+    test('copyWithPlayerBackground round-trips', () {
       final prefs = AppPrefs().copyWithPlayerBackground(
         type: 'solid',
         rippleSpeed: 5,
@@ -27,7 +27,7 @@ void main() {
       expect(prefs.playerBgRippleSpeed, 5);
     });
 
-    test('非法类型不写入（回退默认）、速度收敛到 1~6', () {
+    test('an illegal type is not persisted (falls back to default) and speed is clamped to 1-6', () {
       final prefs = AppPrefs().copyWithPlayerBackground(
         type: 'bogus',
         rippleSpeed: 99,
@@ -39,7 +39,7 @@ void main() {
       expect(low.playerBgRippleSpeed, 1);
     });
 
-    test('自适应画质默认开，copyWith 读写', () {
+    test('adaptive quality is on by default and copyWith round-trips', () {
       final prefs = AppPrefs();
       expect(prefs.adaptiveRenderQuality, defaultAdaptiveRenderQuality);
       expect(prefs.adaptiveRenderQuality, isTrue);

@@ -29,7 +29,7 @@ const TestCtx = struct {
     }
 };
 
-test "runtime: init → submit N jobs → shutdown 排空且全 join（run-to-completion）" {
+test "runtime: init -> submit N jobs -> shutdown drains and joins everything (run to completion)" {
     var ctx = TestCtx{};
     const rt = try Runtime.init(std.heap.c_allocator, .{ .min_workers = 4 });
     defer rt.deinit();
@@ -48,17 +48,17 @@ test "runtime: init → submit N jobs → shutdown 排空且全 join（run-to-co
     try testing.expectEqual(@as(usize, 0), rt.workerCount());
 }
 
-test "runtime: cfg 校验 min_workers > max_workers → InvalidCfg（不半初始化）" {
+test "runtime: cfg validation min_workers > max_workers -> InvalidCfg (no half init)" {
     try testing.expectError(error.InvalidCfg, Runtime.init(std.heap.c_allocator, .{ .min_workers = 8, .max_workers = 4 }));
 }
 
-test "runtime: shutdown with 0 jobs 立即干净退出" {
+test "runtime: shutdown with 0 jobs exits cleanly at once" {
     const rt = try Runtime.init(std.heap.c_allocator, .{ .min_workers = 1 });
     defer rt.deinit();
     rt.shutdown();
 }
 
-test "runtime: 停机后 submit 被拒绝（不悬挂入队）" {
+test "runtime: submit after shutdown is rejected (no dangling enqueue)" {
     var ctx = TestCtx{};
     const rt = try Runtime.init(std.heap.c_allocator, .{ .min_workers = 1 });
     defer rt.deinit();
@@ -72,7 +72,7 @@ test "runtime: 停机后 submit 被拒绝（不悬挂入队）" {
     try testing.expect(rt.queue_head == null);
 }
 
-test "runtime: 大 batch（5000）× 懒就绪排空 + 停机（队列深度压力）" {
+test "runtime: large batch (5000) x lazy readiness drains and shuts down (queue depth stress)" {
     var ctx = TestCtx{};
     const rt = try Runtime.init(std.heap.c_allocator, .{ .min_workers = 0, .cap_jobs = 5000 });
     defer {
@@ -90,7 +90,7 @@ test "runtime: 大 batch（5000）× 懒就绪排空 + 停机（队列深度压�
     rt.shutdown();
 }
 
-test "runtime: 懒就绪 min_workers=0 → 首任务由 Master spawn，排空后 shutdown" {
+test "runtime: lazy readiness with min_workers=0 -> the Master spawns for the first task and shutdown follows the drain" {
     var ctx = TestCtx{};
     const rt = try Runtime.init(std.heap.c_allocator, .{ .min_workers = 0 });
     defer rt.deinit();
@@ -110,7 +110,7 @@ test "runtime: 懒就绪 min_workers=0 → 首任务由 Master spawn，排空后
     rt.shutdown();
 }
 
-test "runtime: 弹性扩容——积压驱动补建至 cap，max 界住线程数（确定性）" {
+test "runtime: elastic growth driven by backlog up to cap, max bounds the thread count (deterministic)" {
     const rt = try Runtime.init(std.heap.c_allocator, .{ .min_workers = 1, .max_workers = 8 });
     defer {
         rt.shutdown();
@@ -199,7 +199,7 @@ fn waitJobEntered(entered: *const std.atomic.Value(bool)) bool {
     return true;
 }
 
-test "runtime: §5.2 层2 停滞——长转 worker 被 detach，池继续可用、停机干净（确定性）" {
+test "runtime: section 5.2 level 2 stall, a long-running worker is detached, the pool stays usable and shutdown is clean (deterministic)" {
     // 长转探针：进入即置 entered，自旋至 stop（稳定态；不依赖 sleep/真实 tick）。
     const Probe = struct {
         entered: std.atomic.Value(bool) = std.atomic.Value(bool).init(false),
@@ -288,7 +288,7 @@ test "runtime: §5.2 层2 停滞——长转 worker 被 detach，池继续可用
     // defer 的 shutdown：跳过已 detach 停滞 worker 的 join，干净返回即证明无悬挂
 }
 
-test "runtime: stall 启用但无卡死任务 → 不误杀、stall_count 保持 0、停机干净" {
+test "runtime: stall enabled without a stuck task -> no false kill, stall_count stays 0 and shutdown is clean" {
     var ctx = TestCtx{};
     const rt = try Runtime.init(std.heap.c_allocator, .{
         .min_workers = 2,
@@ -358,7 +358,7 @@ fn pollDrained(rt: *Runtime, done: *const std.atomic.Value(u32), want: u32, iter
     return done.load(.acquire) == want and rt.busyCount() == 0;
 }
 
-test "runtime: F3 in-use 记账——停滞 detach 后 busyCount 只算服役 worker，不误计已放弃格（确定性）" {
+test "runtime: F3 in-use accounting, after a stall detach busyCount only counts serving workers and abandoned cells are not counted (deterministic)" {
     var probe = StallJob{ .budget_ns = 60 * std.time.ns_per_s };
     const rt = try Runtime.init(std.heap.c_allocator, .{
         .min_workers = 1,
@@ -427,7 +427,7 @@ test "runtime: F3 in-use 记账——停滞 detach 后 busyCount 只算服役 wo
     rt.mutex.unlock(rt.io);
 }
 
-test "runtime: F3 槽位容量恢复——停滞自返后槽复用，二次突发可再达 max_workers 满编" {
+test "runtime: F3 slot capacity recovery, a stalled slot self-returns and a second burst reaches max_workers again" {
     var probe = StallJob{ .budget_ns = 60 * std.time.ns_per_s };
     const rt = try Runtime.init(std.heap.c_allocator, .{
         .min_workers = 1,
@@ -556,7 +556,7 @@ const DecHolder = struct {
     }
 };
 
-test "pool: 并发 decode 各自实例与 sync 一致（实例隔离；懒就绪 spawn）" {
+test "pool: concurrent decodes each keep their own instance and match sync (instance isolation, lazy spawn)" {
     // 造黄金 WAV（8kHz mono 8 帧，i16）
     var tmp = testing.tmpDir(.{});
     defer tmp.cleanup();
@@ -613,7 +613,7 @@ test "pool: 并发 decode 各自实例与 sync 一致（实例隔离；懒就绪
     }
 }
 
-test "pool: worker 状态注册表维护（完工全 idle、可回收候选 = worker 数）" {
+test "pool: worker state registry stays consistent (all idle after completion, reclaim candidates = worker count)" {
     var ctx = TestCtx{};
     const rt = try Runtime.init(std.heap.c_allocator, .{ .min_workers = 4, .max_workers = 4 });
     defer {
@@ -638,7 +638,7 @@ test "pool: worker 状态注册表维护（完工全 idle、可回收候选 = wo
     try testing.expectEqual(active, cand);
 }
 
-test "pool: 畸形输入走 error（不 panic），池随后仍健康解码" {
+test "pool: malformed input goes to error (no panic) and the pool keeps decoding afterwards" {
     var tmp = testing.tmpDir(.{});
     defer tmp.cleanup();
     const ioinst = Io.Threaded.global_single_threaded.io();
@@ -719,7 +719,7 @@ const SweepCtx = struct {
     }
 };
 
-test "pool: 截断扫描解码只 error 不 panic（fuzz-lite，并发喂池）" {
+test "pool: truncated scan decode only errors and never panics (fuzz lite, fed concurrently)" {
     const sample = @embedFile("fmt/mka/samples/out_flac.mka");
     const full_frames: usize = 110250; // fmt/mka e2e：44100 mono 全量
     var tmp = testing.tmpDir(.{});
@@ -767,7 +767,7 @@ test "pool: 截断扫描解码只 error 不 panic（fuzz-lite，并发喂池）"
     try testing.expect(!holders[cuts.len - 1].errored);
 }
 
-test "runtime: 停机与提交并发竞争不 panic、不悬挂" {
+test "runtime: shutdown racing submits neither panics nor hangs" {
     const Runner = struct {
         rt: *Runtime,
         ctx: *TestCtx,
@@ -804,7 +804,7 @@ test "runtime: 停机与提交并发竞争不 panic、不悬挂" {
     );
 }
 
-test "pool: 128 路混合格式并发解码（mka/FLAC + LATM/AAC）实例隔离、零 panic" {
+test "pool: 128 concurrent mixed-format decodes (mka/FLAC + LATM/AAC) keep instances isolated with zero panics" {
     const mka = @embedFile("fmt/mka/samples/out_flac.mka");
     const latm = @embedFile("fmt/latm_tiny_mono.latm");
     const mka_frames: usize = 110250;
@@ -878,7 +878,7 @@ fn nsNow() i96 {
     return Io.Timestamp.now(Io.Threaded.global_single_threaded.io(), .awake).nanoseconds;
 }
 
-test "runtime: F1 shrink——大并发波撑满后，小并发波排空回落至 min_workers（确定性同步点）" {
+test "runtime: F1 shrink, after a big wave fills the pool a small wave drains back to min_workers (deterministic sync point)" {
     // 用「汇聚任务」强制 Master 补建到 max_workers：12 个任务必须 8 个 worker 才能全部
     // 开工（并发达峰=8）→ 不依赖任务完成速度/调度顺序；再以单任务波（峰=1）回落 min=1。
     var done = std.atomic.Value(u32).init(0);
@@ -918,7 +918,7 @@ test "runtime: F1 shrink——大并发波撑满后，小并发波排空回落�
     try testing.expectEqual(@as(u32, 1), one.load(.acquire));
 }
 
-test "runtime: F1 100×500 同尺寸波——容量有界、无 spawn 失败风暴、计数精确" {
+test "runtime: F1 100x500 same-size waves, capacity stays bounded, no spawn failure storm, exact counts" {
     var ctx = TestCtx{};
     const rt = try Runtime.init(std.heap.c_allocator, .{ .min_workers = 1, .max_workers = 8 });
     defer {
@@ -947,7 +947,7 @@ test "runtime: F1 100×500 同尺寸波——容量有界、无 spawn 失败风�
     try testing.expectEqual(@as(usize, 0), rt.spawn_failed_count.load(.acquire)); // 无 spawn 失败风暴
 }
 
-test "runtime: F1 lazy min_workers=0——大并发波保留容量、小波回落后可再扩容无死锁（确定性同步点）" {
+test "runtime: F1 lazy min_workers=0, a big wave keeps capacity and after a small wave it can grow again without deadlock" {
     // 纯事件语义：池按「上一波真实并发需求」保留容量（min_workers=0 也不在干活时撤到 0）。
     // 大波用汇聚任务**强制补建**（≥4 worker 才能全部开工）；随后单任务小波把容量收敛回 1；
     // 再次大波可复用退役槽扩容（无死锁/无 spawn 失败/计数精确）。
@@ -995,7 +995,7 @@ test "runtime: F1 lazy min_workers=0——大并发波保留容量、小波回�
     try testing.expect(rt.workerCount() <= 8);
 }
 
-test "runtime: F1 400 波(每波 1000 + 每 5 波追加 8 小)——快速终止、计数精确、spawn-failed≈0" {
+test "runtime: F1 400 waves (1000 each plus 8 extra every 5 waves), fast termination, exact counts, spawn-failed ~= 0" {
     // 曾复现 churn/挂起的确切波形：大批波次后接小任务。要求快速终止（无挂起/无 churn 抖动）、
     // 已执行 == 已提交、spawn 失败≈0。
     var ctx = TestCtx{};
@@ -1037,7 +1037,7 @@ test "runtime: F1 400 波(每波 1000 + 每 5 波追加 8 小)——快速终止
 
 // ---- AS3 容量调节器：目标容量 / 空闲回收降容 / 最老优先 + floor + pinned 排除 ----
 
-test "runtime: AS3 调节器目标容量——load_factor 折算 + spare 安全垫（确定性）" {
+test "runtime: AS3 regulator target capacity, load_factor scaling plus a spare margin (deterministic)" {
     const rt = try Runtime.init(std.heap.c_allocator, .{
         .min_workers = 0,
         .max_workers = 16,
@@ -1064,7 +1064,7 @@ test "runtime: AS3 调节器目标容量——load_factor 折算 + spare 安全�
     rt.mutex.unlock(rt.io);
 }
 
-test "runtime: AS3 markOldestIdleLocked——最老优先 + floor 下限 + pinned 排除（确定性）" {
+test "runtime: AS3 markOldestIdleLocked, oldest first plus a floor plus pinned exclusion (deterministic)" {
     var done = std.atomic.Value(u32).init(0);
     var jobs: [4]SleepJob = undefined;
     for (&jobs) |*j| j.* = .{ .ms = 5, .done = &done };
@@ -1096,7 +1096,7 @@ test "runtime: AS3 markOldestIdleLocked——最老优先 + floor 下限 + pinne
     rt.mutex.unlock(rt.io);
 }
 
-test "runtime: AS3 调节器参数——收步长上限 + 空闲年龄过滤（markOldestIdleLocked）" {
+test "runtime: AS3 regulator params, shrink step ceiling and idle age filter (markOldestIdleLocked)" {
     var done = std.atomic.Value(u32).init(0);
     var jobs: [4]SleepJob = undefined;
     for (&jobs) |*j| j.* = .{ .ms = 5, .done = &done };
@@ -1139,7 +1139,7 @@ const As2Ctx = struct {
     }
 };
 
-test "runtime: AS2 pinned 1:1——定向步骤同线程执行；全局任务不占 pinned worker" {
+test "runtime: AS2 pinned 1:1, directed steps run on the same thread and global tasks do not occupy a pinned worker" {
     const io_inst = Io.Threaded.global_single_threaded.io();
     const rt = try Runtime.init(std.heap.c_allocator, .{ .min_workers = 2, .max_workers = 4 });
     defer {
@@ -1187,7 +1187,7 @@ test "runtime: AS2 pinned 1:1——定向步骤同线程执行；全局任务不
     try testing.expect(became_elastic);
 }
 
-test "runtime: AS3 滞后死区——serving 在 target+keep 内不回收，越过才收（确定性）" {
+test "runtime: AS3 hysteresis dead band, serving workers within target+keep are kept and trimmed only past it (deterministic)" {
     // 1) 纯裁决原语 reclaimBudget：不做簿记、不依赖线程/时钟
     try testing.expectEqual(@as(usize, 0), reclaimBudget(4, 2, 2, 0)); // 4 <= 2+2 → 死区
     try testing.expectEqual(@as(usize, 0), reclaimBudget(5, 2, 3, 0)); // 5 <= 5 → 死区边界
@@ -1245,7 +1245,7 @@ test "runtime: AS3 滞后死区——serving 在 target+keep 内不回收，越�
     try testing.expectEqual(@as(usize, 2), Count.retired(rt));
 }
 
-test "runtime: AS3 空闲回收降容——大波撑满后无新事件也回落 min_workers（idle_timeout）" {
+test "runtime: AS3 idle reclaim shrinks back to min_workers with no new events after a big wave (idle_timeout)" {
     var done = std.atomic.Value(u32).init(0);
     var jobs: [12]SleepJob = undefined;
     for (&jobs) |*j| j.* = .{ .ms = 25, .done = &done };
@@ -1278,7 +1278,7 @@ test "runtime: AS3 空闲回收降容——大波撑满后无新事件也回落 
     try testing.expectEqual(@as(usize, 0), rt.spawn_failed_count.load(.acquire));
 }
 
-test "runtime: P3 任务节点池——串行 submit 复用节点，自由表有界" {
+test "runtime: P3 task node pool, serial submits reuse nodes and the free list is bounded" {
     const rt = try Runtime.init(std.heap.c_allocator, .{ .min_workers = 1, .max_workers = 2 });
     defer {
         rt.shutdown();
@@ -1302,7 +1302,7 @@ test "runtime: P3 任务节点池——串行 submit 复用节点，自由表有
 
 // ---- 第 4 节步骤 1：初始化回滚 / 句柄 / 专属唤醒 / 容量 ----
 
-test "runtime: init 部分分配失败全回滚（FailingAllocator 逐分配点）" {
+test "runtime: partial allocation failure during init rolls back completely (FailingAllocator at every allocation point)" {
     try testing.checkAllAllocationFailures(std.testing.allocator, struct {
         fn run(allocator: std.mem.Allocator) !void {
             const rt = try Runtime.init(allocator, .{ .min_workers = 2, .max_workers = 4 });
@@ -1314,7 +1314,7 @@ test "runtime: init 部分分配失败全回滚（FailingAllocator 逐分配点�
     }.run, .{});
 }
 
-test "runtime: init 线程创建失败回滚（Master 失败 / 首个 Worker 失败 / 第二个 Worker 失败）" {
+test "runtime: thread creation failure during init rolls back (Master fails, first worker fails, second worker fails)" {
     // Master spawn 失败（第 1 次尝试）：不残留线程与分配。
     try testing.expectError(error.SystemResources, Runtime.init(std.testing.allocator, .{
         .min_workers = 2,
@@ -1335,7 +1335,7 @@ test "runtime: init 线程创建失败回滚（Master 失败 / 首个 Worker 失
     }));
 }
 
-test "runtime: 双专属 + 全局任务——各自定向执行、全局不落 pinned、释放后回全局" {
+test "runtime: two dedicated slots plus global tasks, each runs directed, global never lands on pinned and returns after release" {
     const io_inst = Io.Threaded.global_single_threaded.io();
     // 保守预留：绑两个专属需至少 3 个可服务线程（保留一个全局执行者）。
     const rt = try Runtime.init(std.heap.c_allocator, .{ .min_workers = 3, .max_workers = 4 });
@@ -1380,7 +1380,7 @@ test "runtime: 双专属 + 全局任务——各自定向执行、全局不落 p
     try testing.expectEqual(@as(usize, 0), rt.stats().pinned);
 }
 
-test "runtime: 解绑不得静默丢弃已接收任务" {
+test "runtime: unbinding must not silently drop already accepted tasks" {
     const io_inst = Io.Threaded.global_single_threaded.io();
     const rt = try Runtime.init(std.heap.c_allocator, .{ .min_workers = 2, .max_workers = 4 });
     defer {
@@ -1413,7 +1413,7 @@ test "runtime: 解绑不得静默丢弃已接收任务" {
     try testing.expectEqual(tables.Class.elastic, rt.reg.entries[id].class);
 }
 
-test "runtime: pinned 容量约束——拒绝占满最后可服务槽，全局任务仍可执行" {
+test "runtime: pinned capacity constraint, occupying the last serviceable slot is rejected while global tasks still run" {
     const io_inst = Io.Threaded.global_single_threaded.io();
     // min==max==2：两个槽都是可服务槽，绑定第 2 个会占满全部 → 拒绝。
     const rt = try Runtime.init(std.heap.c_allocator, .{ .min_workers = 2, .max_workers = 2 });
@@ -1433,7 +1433,7 @@ test "runtime: pinned 容量约束——拒绝占满最后可服务槽，全局�
     try testing.expect(rt.acquirePinned() != null);
 }
 
-test "runtime: 全局容量裁决扣除 pinned 在跑/排队（needsMoreLocked）" {
+test "runtime: the global capacity ruling subtracts pinned running and queued tasks (needsMoreLocked)" {
     const rt = try Runtime.init(std.heap.c_allocator, .{ .min_workers = 3, .max_workers = 8, .load_factor = 1 });
     defer {
         rt.shutdown();
@@ -1471,7 +1471,7 @@ test "runtime: 全局容量裁决扣除 pinned 在跑/排队（needsMoreLocked�
     rt.releasePinned(b);
 }
 
-test "runtime: 退役槽 join 后 spawn 失败留空槽，不恢复已消费句柄、shutdown 不重复 join" {
+test "runtime: a retiring slot whose spawn fails after join stays empty, consumed handles are not restored and shutdown does not join twice" {
     const rt = try Runtime.init(std.heap.c_allocator, .{ .min_workers = 2, .max_workers = 2 });
     defer {
         rt.shutdown();
@@ -1501,7 +1501,7 @@ test "runtime: 退役槽 join 后 spawn 失败留空槽，不恢复已消费句�
     // defer shutdown：仅 join 有效句柄，不重复 join 已消费槽。
 }
 
-test "runtime: pinned 槽停滞放弃后计数归零（pinned_slots/inflight/running）" {
+test "runtime: counters return to zero after a stalled pinned slot is abandoned (pinned_slots/inflight/running)" {
     const rt = try Runtime.init(std.heap.c_allocator, .{
         .min_workers = 2,
         .max_workers = 4,
@@ -1534,7 +1534,7 @@ test "runtime: pinned 槽停滞放弃后计数归零（pinned_slots/inflight/run
 
 // ---- 第二代调度内核 §4.1/§5.3：可拒绝提交与未执行失败回传 ----
 
-test "runtime: 定容队列满即拒，不产生回调和 inflight 泄漏" {
+test "runtime: a fixed-capacity queue rejects when full without leaking callbacks or inflight work" {
     const rt = try Runtime.init(std.heap.c_allocator, .{ .min_workers = 1, .max_workers = 1, .cap_jobs = 2 });
     defer {
         rt.shutdown();
@@ -1562,7 +1562,7 @@ test "runtime: 定容队列满即拒，不产生回调和 inflight 泄漏" {
     try testing.expectEqual(@as(u32, 0), ctx.counter.load(.acquire));
 }
 
-test "runtime: 懒池首任务已接收后 spawn 失败 → 一次明确失败，Host 槽可复用" {
+test "runtime: spawn failure after the lazy pool accepted the first task -> one clear failure and the host slot is reusable" {
     const Host = @import("khost.zig").Host;
     const h = try Host.init(std.heap.c_allocator, .{
         .min_workers = 0,
@@ -1594,7 +1594,7 @@ test "runtime: 懒池首任务已接收后 spawn 失败 → 一次明确失败�
     try testing.expectEqual(@as(usize, 0), h.active());
 }
 
-test "runtime: 保守预留——唯一可服务线程拒绝绑定并请求扩容；扩容后绑定不饿死全局任务" {
+test "runtime: conservative reservation, the only serviceable thread refuses binding and asks for growth; after growth binding does not starve global tasks" {
     const Host = @import("khost.zig").Host;
     const h = try Host.init(std.heap.c_allocator, .{
         .min_workers = 1,
@@ -1647,7 +1647,7 @@ test "runtime: 保守预留——唯一可服务线程拒绝绑定并请求扩�
     h.rt.releasePinnedEx(b);
 }
 
-test "runtime: 已接受任务无执行者且无创建在途（全部槽被 pinned 占用）→ 失败回传，不悬挂" {
+test "runtime: an accepted task with no executor and no creation in flight (all slots pinned) -> failure reported back without hanging" {
     const rt = try Runtime.init(std.heap.c_allocator, .{ .min_workers = 2, .max_workers = 2 });
     defer {
         rt.shutdown();
@@ -1674,7 +1674,7 @@ test "runtime: 已接受任务无执行者且无创建在途（全部槽被 pinn
     try testing.expectEqual(@as(usize, 0), rt.inflight);
 }
 
-test "runtime: R04 双专属交错投递，首次取走前解绑并立即重绑，旧 release 不清新绑定" {
+test "runtime: R04 dual dedicated interleaved dispatch, unbind and rebind before the first pickup, the old release does not clear the new binding" {
     const io_inst = Io.Threaded.global_single_threaded.io();
     const rt = try Runtime.init(std.heap.c_allocator, .{ .min_workers = 3, .max_workers = 4 });
     defer {
@@ -1719,7 +1719,7 @@ test "runtime: R04 双专属交错投递，首次取走前解绑并立即重绑�
     _ = io_inst;
 }
 
-test "runtime: R05 解绑时任务仍执行不丢；绑定与执行计数分别守恒" {
+test "runtime: R05 a task still running at unbind is not lost; bind and run counters each stay consistent" {
     const io_inst = Io.Threaded.global_single_threaded.io();
     const rt = try Runtime.init(std.heap.c_allocator, .{ .min_workers = 2, .max_workers = 4 });
     defer {
@@ -1752,7 +1752,7 @@ test "runtime: R05 解绑时任务仍执行不丢；绑定与执行计数分别�
     _ = io_inst;
 }
 
-test "runtime: R06/R14 重复等待一致；已完成结果不被迟到失败覆盖" {
+test "runtime: R06/R14 repeated waits agree; a completed result is not overwritten by a late failure" {
     var t = task_mod.Task{ .run = struct {
         fn run(task: *task_mod.Task) void {
             task.outcome = .done;
@@ -1768,7 +1768,7 @@ test "runtime: R06/R14 重复等待一致；已完成结果不被迟到失败覆
     try testing.expect(t.err == null);
 }
 
-test "runtime: R08 合法消费等待（idle pinned）不被停滞扫描误杀" {
+test "runtime: R08 a legitimate consuming wait (idle pinned) is not killed by the stall scan" {
     const rt = try Runtime.init(std.heap.c_allocator, .{
         .min_workers = 2,
         .max_workers = 4,
@@ -1806,7 +1806,7 @@ const DeliveryGate = struct {
     }
 };
 
-test "runtime: 普通事件与期限同时到达，取消宽限不得跨任务" {
+test "runtime: a normal event and a deadline arriving together must not carry the cancel grace across tasks" {
     const Clock = struct {
         fn read(ctx: ?*anyopaque) u64 {
             const now: *std.atomic.Value(u64) = @ptrCast(@alignCast(ctx.?));
@@ -1853,7 +1853,7 @@ test "runtime: 普通事件与期限同时到达，取消宽限不得跨任务" 
     try testing.expectEqual(@as(?u64, 21 * sec), next);
 }
 
-test "runtime: 懒启动拒绝裸任务，失败交付前不能物理排空" {
+test "runtime: lazy startup rejects bare tasks; before the failure is delivered the pool cannot physically drain" {
     const rt = try Runtime.init(testing.allocator, .{ .min_workers = 0, .max_workers = 1, .fault_spawn_fail_at = 2 });
     var gate = DeliveryGate{};
     defer {
@@ -1874,7 +1874,7 @@ test "runtime: 懒启动拒绝裸任务，失败交付前不能物理排空" {
     try testing.expectEqual(@as(usize, 0), rt.delivering);
 }
 
-test "runtime: 撤销唯一执行者时结算已排队任务，不等旧线程返回" {
+test "runtime: revoking the only executor settles queued tasks without waiting for the old thread to return" {
     const rt = try Runtime.init(testing.allocator, .{ .min_workers = 1, .max_workers = 1, .stall_timeout_ns = 60 * std.time.ns_per_s });
     var gate = DeliveryGate{};
     var queued = task_mod.Task{ .run = struct {
@@ -1898,7 +1898,7 @@ test "runtime: 撤销唯一执行者时结算已排队任务，不等旧线程�
     rt.waitIdle();
 }
 
-test "runtime: 专属槽加全局下限不产生不可执行的空闲期限" {
+test "runtime: dedicated slots plus a global floor never create an unexecutable idle deadline" {
     const rt = try Runtime.init(testing.allocator, .{ .min_workers = 1, .max_workers = 2, .idle_timeout_ns = 60 * std.time.ns_per_s });
     defer {
         rt.shutdown();
@@ -1916,7 +1916,7 @@ test "runtime: 专属槽加全局下限不产生不可执行的空闲期限" {
     rt.releasePinnedEx(b);
 }
 
-test "runtime: R03 反向顺序——绑定后全局提交并注入补建失败，全局任务仍完成不悬挂" {
+test "runtime: R03 reverse order, submit globally after binding and inject a spawn failure, global tasks still finish without hanging" {
     // 保守预留：min=1/max=2，先绑定请求被拒并扩容；扩容后绑定一个（留 1 个全局执行者），
     // 此后全局提交即使补建失败也由剩余全局线程完成；不遗留无人负责的全局任务。
     const Host = @import("khost.zig").Host;
@@ -1958,7 +1958,7 @@ test "runtime: R03 反向顺序——绑定后全局提交并注入补建失败�
     h.rt.releasePinnedEx(b);
 }
 
-test "runtime: M2 完整身份键——TaskKey/WorkerKey/BindingKey/StreamKey 非零且代际变更" {
+test "runtime: M2 full identity keys, TaskKey, WorkerKey, BindingKey and StreamKey are non-zero and the generation changes" {
     const a = tables.TaskKey{ .pool_epoch = 1, .task_slot = 2, .sequence = 3 };
     const b = tables.TaskKey{ .pool_epoch = 1, .task_slot = 2, .sequence = 4 };
     try testing.expect(a.isValid() and b.isValid());
@@ -1999,7 +1999,7 @@ test "runtime: M2 完整身份键——TaskKey/WorkerKey/BindingKey/StreamKey �
     try testing.expectEqual(rt.pool_epoch, key.pool_epoch);
 }
 
-test "runtime: M2 停滞撤销只写控制位/槽生命周期，不改写 Worker 独占执行状态" {
+test "runtime: M2 a stall revocation only writes control bits and slot lifecycle, never the worker exclusive run state" {
     const rt = try Runtime.init(std.heap.c_allocator, .{
         .min_workers = 1,
         .max_workers = 2,
@@ -2028,7 +2028,7 @@ test "runtime: M2 停滞撤销只写控制位/槽生命周期，不改写 Worker
     try testing.expectEqual(@as(usize, 1), rt.stall_count.load(.acquire));
 }
 
-test "runtime: M3 虚拟单调时钟——运行期限先合作式取消，宽限到期才隔离" {
+test "runtime: M3 virtual monotonic clock, the run deadline cancels cooperatively first and isolates only when the grace expires" {
     const VClock = struct {
         now: std.atomic.Value(u64),
         fn read(ctx: ?*anyopaque) u64 {
@@ -2095,7 +2095,7 @@ test "runtime: M3 虚拟单调时钟——运行期限先合作式取消，宽�
     try testing.expect(rt.reg.entries[0].exited.load(.acquire));
 }
 
-test "runtime: M3 按事件求最早绝对期限；提前期限覆盖后到期限，撤销后不再等待" {
+test "runtime: M3 earliest absolute deadline per event; an earlier deadline overrides a later one and nothing waits after revocation" {
     const VClock = struct {
         now: std.atomic.Value(u64),
         fn read(ctx: ?*anyopaque) u64 {
@@ -2161,7 +2161,7 @@ fn runtime_support_deadline_null_check() ?u64 {
     return @import("runtime_support.zig").deadlineFrom(123, 0);
 }
 
-test "runtime: M3 持续普通事件不饿死更早期限（事件序号递增、期限保持）" {
+test "runtime: M3 a steady stream of normal events does not starve an earlier deadline (sequence grows, deadline kept)" {
     const VClock = struct {
         now: std.atomic.Value(u64),
         fn read(ctx: ?*anyopaque) u64 {
@@ -2198,7 +2198,7 @@ test "runtime: M3 持续普通事件不饿死更早期限（事件序号递增�
     try testing.expectEqual(@as(u64, 1), rt.eventSeq() - seq0);
 }
 
-test "runtime: M5 撤销隔离时结算 mailbox.pending 并归还配额，旧代迟到不污染" {
+test "runtime: M5 revocation settles mailbox.pending on isolation and returns the quota; a late old generation does not pollute" {
     const rt = try Runtime.init(std.heap.c_allocator, .{
         .min_workers = 2,
         .max_workers = 2,
@@ -2252,7 +2252,7 @@ test "runtime: M5 撤销隔离时结算 mailbox.pending 并归还配额，旧代
     rt.waitIdle();
 }
 
-test "runtime: M4 已接收未运行的会话步骤失败会回写 failed 状态并交付失败终态" {
+test "runtime: M4 an accepted but not yet running session step fails, writes back failed and delivers a terminal state" {
     const rt = try Runtime.init(std.heap.c_allocator, .{ .min_workers = 0, .max_workers = 1 });
     defer {
         rt.shutdown();
@@ -2278,7 +2278,7 @@ test "runtime: M4 已接收未运行的会话步骤失败会回写 failed 状态
     try testing.expect(sess.step.err != null);
 }
 
-test "runtime: M5/R14 隔离线程未退时 Host shutdown/deinit 不提前销毁仍被引用的记录" {
+test "runtime: M5/R14 host shutdown and deinit do not destroy records still referenced by an isolated thread that has not exited" {
     const Host = @import("khost.zig").Host;
     const h = try Host.init(std.heap.c_allocator, .{
         .min_workers = 1,
@@ -2315,7 +2315,7 @@ test "runtime: M5/R14 隔离线程未退时 Host shutdown/deinit 不提前销毁
     try testing.expect(h.rt.reg.entries[0].exited.load(.acquire));
 }
 
-test "M6: 默认配置下普通解码/专属任务不读单调时钟、不逐任务唤醒 Master" {
+test "M6: with the default config normal and dedicated decodes never read the monotonic clock and never wake the Master per task" {
     // 注入计数单调时钟：默认配置（stall/run/idle 期限全 0）下任务提交、开工、完工与
     // 空闲切换都不得取时间戳；min==max 时排空无回落空间，Master 不应被逐任务唤醒
     // （event_seq 只在真正扩容/回收/期限变化/停机时推进）。

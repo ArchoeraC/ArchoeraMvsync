@@ -28,7 +28,7 @@ public:
             {"User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:80.0) Gecko/20100101 Firefox/80.0"},
         };
         if (!httpGet(url, body, &code, hdrs) || code != 200) {
-            SCRAPER_LOGE(NULL, "[scraper]   咪咕 API 失败: HTTP %ld", code);
+            SCRAPER_LOGE(NULL, "[scraper]   Migu API failed: HTTP %ld", code);
             return songs;
         }
 
@@ -44,11 +44,11 @@ public:
                 cs.resource = "migu";
                 songs.push_back(std::move(cs));
             }
-            SCRAPER_LOGI(NULL, "[scraper]   咪咕返回 %zu 条结果%s", songs.size(),
+            SCRAPER_LOGI(NULL, "[scraper]   Migu returned %zu results%s", songs.size(),
                          (songs.empty() ? std::string()
-                                        : (", 首个albumImg=" + songs[0].albumImg)).c_str());
+                                        : (", first albumImg=" + songs[0].albumImg)).c_str());
         } catch (const json::exception& e) {
-            lastError_ = std::string("咪咕 JSON 解析失败: ") + e.what();
+            lastError_ = std::string("Migu JSON parse failed: ") + e.what();
         }
         return songs;
     }

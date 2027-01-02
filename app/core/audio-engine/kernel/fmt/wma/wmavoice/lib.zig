@@ -340,13 +340,13 @@ test "wmavoice dump f32 (env-gated)" {
     }
 }
 
-test "wmavoice golden: 8kHz 7kbps（lsp10，ds=9）float 逐位 vs 验收基准 no-asm" {
+test "wmavoice golden: 8kHz 7kbps (lsp10, ds=9) float bit exact vs baseline no-asm" {
     try runGolden(s7, g7, 8000);
 }
-test "wmavoice golden: 8kHz 11kbps（lsp10，ds=3，tilt_corr）float 逐位 vs 验收基准 no-asm" {
+test "wmavoice golden: 8kHz 11kbps (lsp10, ds=3, tilt_corr) float bit exact vs baseline no-asm" {
     try runGolden(s11, g11, 8000);
 }
-test "wmavoice golden: 16kHz 19kbps（lsp16，ds=3）float 逐位 vs 验收基准 no-asm" {
+test "wmavoice golden: 16kHz 19kbps (lsp16, ds=3) float bit exact vs baseline no-asm" {
     try runGolden(s19, g19, 16000);
 }
 

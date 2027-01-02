@@ -87,7 +87,7 @@ LowFreq* lowfreq_create(int sample_rate, int channels)
     }
 #endif
 
-    ERA_LOGI(NULL, "%s 创建: %dHz / %dch\n", LOG_TAG, sample_rate, channels);
+    ERA_LOGI(NULL, "%s created: %d Hz / %d ch\n", LOG_TAG, sample_rate, channels);
     return lf;
 }
 

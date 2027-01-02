@@ -186,7 +186,7 @@ fn resetDecoder(f: *AlsCtx) Error!void {
 // ---------------------------------------------------------------------------
 const testing = std.testing;
 
-test "parseConfig: 识别非 ALS 数据返回 null" {
+test "parseConfig: non-ALS data returns null" {
     // AOT = AAC-LC (2) 的 5 字节 DSI 形态
     const aac_dsi = [_]u8{ 0x11, 0x90, 0x00, 0x00, 0x00 };
     try testing.expectEqual(@as(?SpecificConfig, null), try tryParseConfig(&aac_dsi));

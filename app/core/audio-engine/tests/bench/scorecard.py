@@ -117,7 +117,7 @@ def main():
     scorecard_measure.FFMPEG_THREADS = a.ffmpeg_threads
     engine = os.path.abspath(a.engine)
     if not os.path.isfile(engine):
-        print(f"错误：引擎不存在 {engine}", file=sys.stderr)
+        print(f"error: engine not found {engine}", file=sys.stderr)
         return 1
     if not a.no_gen:
         ensure_corpus(a.corpus)
@@ -140,7 +140,7 @@ def main():
     }
     for t in ("ffmpeg", "flac", "lame", "speexdec"):
         if subprocess.run(["which", t], capture_output=True).returncode != 0:
-            print(f"警告：工具缺失 {t}", file=sys.stderr)
+            print(f"warn: tool missing {t}", file=sys.stderr)
 
     fields = ["date", "build_tag", "format", "file", "codec", "cls", "sr", "ch",
               "dur_s", "engine", "takeover", "rc", "wall_s", "user_s", "rss_kb",

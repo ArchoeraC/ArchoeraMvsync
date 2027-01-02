@@ -16,5 +16,5 @@ pub fn b64_encode(data: &[u8]) -> String {
 pub fn b64_decode(s: &str) -> Result<Vec<u8>> {
     STANDARD
         .decode(s.trim())
-        .map_err(|e| VaultError::argument(format!("base64 解码失败：{e}")))
+        .map_err(|e| VaultError::argument(format!("base64 decode failed: {e}")))
 }

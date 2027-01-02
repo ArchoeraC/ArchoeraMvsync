@@ -52,31 +52,31 @@ internal static partial class EndToEnd
 
         var result = RunEngine(db, index, full: true, lrc: false);
         var canonical = EraStore.TermCodec.Canonicalize(longWord);
-        Program.Check("超长词条: 构建成功且两首全部索引", result.Indexed == 2, result.Indexed.ToString());
-        Program.Check("超长词条: oversizeTokens == 0（改为哈希词条而非丢弃）",
+        Program.Check("oversized terms: the build succeeds and both tracks are indexed", result.Indexed == 2, result.Indexed.ToString());
+        Program.Check("oversized terms: oversizeTokens == 0 (hashed instead of dropped)",
             result.OversizeTokens == 0, result.OversizeTokens.ToString());
-        Program.Check("超长词条: 规范化词条已入歌词词典",
+        Program.Check("oversized terms: the normalized term is in the lyrics dictionary",
             MatchContainsTrack(index, "{lyrics_tok} : " + SearchQuery.Quote(canonical), "longWord"),
             canonical);
         // 直接拼原始词条（绕过 Quote 的规范化）验证词典里**没有** 300B 原文键。
-        Program.Check("超长词条: 词典里没有原始 300B 词条",
+        Program.Check("oversized terms: the raw 300B term is not in the dictionary",
             !MatchContainsTrack(index, "{lyrics_tok} : \"" + longWord + "\"", "longWord"),
             "raw 300B term found");
-        Program.Check("超长词条: 查询原始 300B 词命中该曲（生产查询路径）",
+        Program.Check("oversized terms: querying the raw 300B term hits the track (production query path)",
             SessionHit(index, db, longWord, "longWord"));
-        Program.Check("超长词条: 长首字母曲的首字母 bigram 正常入库",
+        Program.Check("oversized terms: initials bigrams of the long-initials track are indexed normally",
             MatchContainsTrack(index, "{initials_lyrics_tok} : \"aa\"", "longInitials"),
             "aa not found");
-        Program.Check("超长词条: 同曲其余词仍可检索",
+        Program.Check("oversized terms: the other terms of the track are still searchable",
             MatchContainsTrack(index, "{lyrics_tok} : \"晴天\"", "longWord"),
             "晴天 not found");
-        Program.Check("超长词条: 普通查询仍命中同曲（生产查询路径）",
+        Program.Check("oversized terms: a plain query still hits the track (production query path)",
             SessionHit(index, db, "晴天", "longWord"));
-        Program.Check("超长词条: 结果 JSON additive 字段",
+        Program.Check("oversized terms: the result JSON keeps its additive fields",
             IndexerJson.Result(result).Contains("\"oversizeTokens\":", StringComparison.Ordinal),
             IndexerJson.Result(result));
         var stats = EraStore.IndexStats.Collect(EraDir(index));
-        Program.Check("超长词条: 索引仍可统计（2 曲 / 0 死行）",
+        Program.Check("oversized terms: stats still work (2 tracks, 0 dead rows)",
             stats.Docs == 2 && stats.DeadDocs == 0, $"{stats.Docs}/{stats.DeadDocs}");
     }
 
@@ -121,11 +121,11 @@ internal static partial class EndToEnd
                 LyricsPinyin = true,
                 RomajiLyrics = true,
             });
-        Program.Check("生产免位置: indexed==2", result.Indexed == 2, result.Indexed.ToString());
-        Program.Check("生产免位置: romaji 选项已开",
+        Program.Check("prod positionless: indexed==2", result.Indexed == 2, result.Indexed.ToString());
+        Program.Check("prod positionless: the romaji option is on",
             ManifestHas(ReadManifest(index), EraStore.ManifestOptionsBits.RomajiLyrics));
 
-        Program.Check("生产免位置: BuildDefaults 只含歌词音译层",
+        Program.Check("prod positionless: BuildDefaults only includes the lyrics romanization layer",
             EraStore.BuildDefaults.NoPositionFields.SequenceEqual(new[]
             {
                 EraStore.FieldId.LyricsRomanization,
@@ -144,17 +144,17 @@ internal static partial class EndToEnd
             if (seg.Dict.TryFind(EraStore.FieldId.LyricsRomanization, "qing", out var roman))
             {
                 sawRoman = true;
-                Program.Check("生产免位置: LyricsRomanization 词条 flags bit0=0",
+                Program.Check("prod positionless: LyricsRomanization terms have flags bit0=0",
                     !roman.HasPositions, $"flags=0x{roman.Flags:X2}");
                 var cursor = seg.Postings.Open(roman.PostOffset, roman.Df);
-                Program.Check("生产免位置: LyricsRomanization 游标 HasPositions=false",
+                Program.Check("prod positionless: the LyricsRomanization cursor has HasPositions=false",
                     cursor.Next() && !cursor.HasPositions,
                     $"hasPos={cursor.HasPositions} tf={cursor.CurrentTf}");
                 if (PhraseDocs(seg, EraStore.FieldId.LyricsRomanization, "qing", "tian",
                         out var positioned) is { } docs)
                 {
                     sawRomanPhrase = true;
-                    Program.Check("生产免位置: 歌词音译短语 qing tian 降级 AND（doc0+doc1 / Positioned=false）",
+                    Program.Check("prod positionless: the lyrics romanization phrase qing tian degrades to AND (doc0 and doc1, Positioned=false)",
                         docs == "0,1" && !positioned, $"{docs}/{positioned}");
                 }
             }
@@ -162,17 +162,17 @@ internal static partial class EndToEnd
             if (seg.Dict.TryFind(EraStore.FieldId.PinyinLyrics, "qing", out var pinyinLyrics))
             {
                 sawPinyinLyrics = true;
-                Program.Check("生产免位置: PinyinLyrics 仍带位置",
+                Program.Check("prod positionless: PinyinLyrics still carries positions",
                     pinyinLyrics.HasPositions, $"flags=0x{pinyinLyrics.Flags:X2}");
                 var cursor = seg.Postings.Open(pinyinLyrics.PostOffset, pinyinLyrics.Df);
-                Program.Check("生产免位置: PinyinLyrics 游标 HasPositions=true",
+                Program.Check("prod positionless: the PinyinLyrics cursor has HasPositions=true",
                     cursor.Next() && cursor.HasPositions,
                     $"hasPos={cursor.HasPositions} tf={cursor.CurrentTf}");
                 if (PhraseDocs(seg, EraStore.FieldId.PinyinLyrics, "qing", "tian",
                         out var positioned) is { } docs)
                 {
                     sawPinyinPhrase = true;
-                    Program.Check("生产免位置: 歌词拼音短语仍校验相邻（只有 doc0 / Positioned=true）",
+                    Program.Check("prod positionless: lyrics pinyin phrases still check adjacency (only doc0, Positioned=true)",
                         docs == "0" && positioned, $"{docs}/{positioned}");
                 }
             }
@@ -181,20 +181,20 @@ internal static partial class EndToEnd
             {
                 sawPinyinMeta = true;
                 var cursor = seg.Postings.Open(pinyinMeta.PostOffset, pinyinMeta.Df);
-                Program.Check("生产免位置: PinyinMeta 仍带位置（短语精度不回退）",
+                Program.Check("prod positionless: PinyinMeta still carries positions (phrase accuracy does not regress)",
                     pinyinMeta.HasPositions && cursor.Next() && cursor.HasPositions,
                     $"flags=0x{pinyinMeta.Flags:X2} hasPos={cursor.HasPositions}");
             }
         }
 
-        Program.Check("生产免位置: 两个字段都出现在词典", sawRoman && sawPinyinLyrics,
+        Program.Check("prod positionless: both fields appear in the dictionary", sawRoman && sawPinyinLyrics,
             $"roman={sawRoman} pinyinLyrics={sawPinyinLyrics}");
-        Program.Check("生产免位置: 元数据拼音仍带位置", sawPinyinMeta, sawPinyinMeta.ToString());
-        Program.Check("生产免位置: 音译降级 / 拼音保位置都已覆盖",
+        Program.Check("prod positionless: metadata pinyin still carries positions", sawPinyinMeta, sawPinyinMeta.ToString());
+        Program.Check("prod positionless: romanization degradation and pinyin positions are both covered",
             sawRomanPhrase && sawPinyinPhrase, $"roman={sawRomanPhrase} pinyin={sawPinyinPhrase}");
 
         var verify = EraStore.IndexVerifier.Verify(EraFile(index));
-        Program.Check("生产免位置: IndexVerifier.Verify 通过", verify.Ok,
+        Program.Check("prod positionless: IndexVerifier.Verify passes", verify.Ok,
             string.Join("; ", verify.Errors));
     }
 
@@ -250,23 +250,23 @@ internal static partial class EndToEnd
         // ---- 默认关 ----
         var off = RunEngine(db, index, full: true,
             options: new IndexerOptions { Pinyin = true, LyricsPinyin = true });
-        Program.Check("歌词首字母: 默认关 indexed==1", off.Indexed == 1, off.Indexed.ToString());
+        Program.Check("lyrics initials: disabled by default gives indexed==1", off.Indexed == 1, off.Indexed.ToString());
         var offManifest = ReadManifest(index);
-        Program.Check("歌词首字母: 默认关 meta.initials_lyrics==0",
+        Program.Check("lyrics initials: disabled by default sets meta.initials_lyrics==0",
             !ManifestHas(offManifest, EraStore.ManifestOptionsBits.InitialsLyrics));
-        Program.Check("歌词首字母: 默认关不宣称 initials_lyrics 能力",
+        Program.Check("lyrics initials: disabled by default does not advertise initials_lyrics",
             !offManifest.Capabilities.Contains(IndexCapabilities.InitialsLyrics),
             string.Join(',', offManifest.Capabilities));
-        Program.Check("歌词首字母: 默认关 initials_lyrics_tok 无词条",
+        Program.Check("lyrics initials: disabled by default leaves initials_lyrics_tok empty",
             MatchCount(index, LyricsInitials) == 0, MatchCount(index, LyricsInitials).ToString());
-        Program.Check("歌词首字母: 默认关歌词拼音仍可召回",
+        Program.Check("lyrics initials: disabled by default lyrics pinyin still recalls",
             MatchContainsTrack(index, LyricsPinyin, "il1"));
-        Program.Check("歌词首字母: 默认关元数据首字母不受影响",
+        Program.Check("lyrics initials: disabled by default leaves metadata initials unaffected",
             MatchContainsTrack(index, "{initials_meta_tok} : \"cs\"", "il1"));
-        Program.Check("歌词首字母: 默认关查询路径不命中歌词首字母串",
+        Program.Check("lyrics initials: disabled by default the query path misses the lyrics initials string",
             !SessionHit(index, db, "wanzg", "il1"));
         var offHealth = SearchApiJson.HealthReady(SearchSession.MetaFromManifest(offManifest));
-        Program.Check("歌词首字母: 默认关健康元数据报 false",
+        Program.Check("lyrics initials: disabled by default reports false in health metadata",
             offHealth.Contains("\"initialsLyrics\":false", StringComparison.Ordinal), offHealth);
 
         // ---- 开启（增量请求也会因选项变化升级为全量）----
@@ -277,32 +277,32 @@ internal static partial class EndToEnd
                 LyricsPinyin = true,
                 InitialsLyrics = true,
             });
-        Program.Check("歌词首字母: 开关翻转触发全量重建", on.Full, $"full={on.Full}");
+        Program.Check("lyrics initials: toggling the flag triggers a full rebuild", on.Full, $"full={on.Full}");
         var onManifest = ReadManifest(index);
-        Program.Check("歌词首字母: 开启 meta.initials_lyrics==1",
+        Program.Check("lyrics initials: enabled sets meta.initials_lyrics==1",
             ManifestHas(onManifest, EraStore.ManifestOptionsBits.InitialsLyrics));
-        Program.Check("歌词首字母: 开启宣称 initials_lyrics 能力",
+        Program.Check("lyrics initials: enabled advertises the initials_lyrics capability",
             onManifest.Capabilities.Contains(IndexCapabilities.InitialsLyrics),
             string.Join(',', onManifest.Capabilities));
-        Program.Check("歌词首字母: 开启后列有词条",
+        Program.Check("lyrics initials: enabled fills the column",
             MatchContainsTrack(index, LyricsInitials, "il1"));
-        Program.Check("歌词首字母: 开启后查询命中歌词首字母串",
+        Program.Check("lyrics initials: enabled queries hit the lyrics initials string",
             SessionHit(index, db, "wanzg", "il1"));
         var onHealth = SearchApiJson.HealthReady(SearchSession.MetaFromManifest(onManifest));
-        Program.Check("歌词首字母: 开启健康元数据报 true",
+        Program.Check("lyrics initials: enabled reports true in health metadata",
             onHealth.Contains("\"initialsLyrics\":true", StringComparison.Ordinal), onHealth);
 
         // ---- 再关闭：只写偏好，保留现有索引 ----
         var back = RunEngine(db, index, full: false,
             options: new IndexerOptions { Pinyin = true, LyricsPinyin = true });
-        Program.Check("歌词首字母: 关闭不强制重建", !back.Full, $"full={back.Full}");
-        Program.Check("歌词首字母: 旧索引仍保留词条（重建后才会清）",
+        Program.Check("lyrics initials: disabling does not force a rebuild", !back.Full, $"full={back.Full}");
+        Program.Check("lyrics initials: the old index keeps its terms (cleared only after a rebuild)",
             MatchCount(index, LyricsInitials) > 0, MatchCount(index, LyricsInitials).ToString());
 
         // 用户显式全量重建才清空。
         var drop = RunEngine(db, index, full: true,
             options: new IndexerOptions { Pinyin = true, LyricsPinyin = true });
-        Program.Check("歌词首字母: 手动全量重建后列词条归零", drop.Full
+        Program.Check("lyrics initials: a manual full rebuild zeroes the column", drop.Full
             && MatchCount(index, LyricsInitials) == 0, MatchCount(index, LyricsInitials).ToString());
     }
 }

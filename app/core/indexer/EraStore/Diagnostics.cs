@@ -92,20 +92,20 @@ internal static class IndexPaths
     public static string Resolve(string indexPath)
     {
         if (string.IsNullOrWhiteSpace(indexPath))
-            throw new InvalidDataException("索引路径为空");
+            throw new InvalidDataException("index path is empty");
 
         if (Directory.Exists(indexPath))
         {
             var name = CurrentPointer.Read(indexPath)
-                ?? throw new InvalidDataException($"目录 {indexPath} 缺少有效的 CURRENT");
+                ?? throw new InvalidDataException($"directory {indexPath} has no valid CURRENT");
             if (name.Contains('/') || name.Contains('\\')
                 || name.Contains(Path.DirectorySeparatorChar) || name.Contains(Path.AltDirectorySeparatorChar))
-                throw new InvalidDataException($"CURRENT 内容含路径分隔符: {name}");
+                throw new InvalidDataException($"CURRENT content contains a path separator: {name}");
             return Path.Combine(indexPath, name);
         }
 
         if (!File.Exists(indexPath))
-            throw new FileNotFoundException($"索引文件不存在: {indexPath}", indexPath);
+            throw new FileNotFoundException($"index file not found: {indexPath}", indexPath);
         return indexPath;
     }
 }
@@ -145,7 +145,7 @@ internal static class IndexVerifier
             report.Gen = file.Gen;
             if (!file.HasCommit || file.Current is null)
             {
-                report.Errors.Add("commit: 两个提交槽都没有有效提交");
+                report.Errors.Add("commit: neither commit slot holds a valid commit");
                 report.Ok = false;
                 return report;
             }
@@ -216,7 +216,7 @@ internal static class IndexVerifier
             var key = (section.SegmentId, section.Kind);
             if (!kinds.TryAdd(key, section))
             {
-                report.Errors.Add($"seg={section.SegmentId} {section.Kind} 段重复");
+                report.Errors.Add($"seg={section.SegmentId} {section.Kind} duplicate segment");
                 untrusted.Add(key);
                 continue;
             }
@@ -232,8 +232,8 @@ internal static class IndexVerifier
             if (actual != section.Crc)
             {
                 report.Errors.Add(
-                    $"seg={section.SegmentId} {section.Kind} 段体 crc 不符"
-                    + $"（0x{actual:X8} != 0x{section.Crc:X8}）");
+                    $"seg={section.SegmentId} {section.Kind} segment body crc mismatch"
+                    + $"(0x{actual:X8} != 0x{section.Crc:X8})");
                 untrusted.Add(key);
             }
         }
@@ -250,20 +250,20 @@ internal static class IndexVerifier
         if (section.Offset < EraFormat.DataStart)
         {
             report.Errors.Add(
-                $"seg={section.SegmentId} {section.Kind} 段偏移 {section.Offset} 小于数据区起点");
+                $"seg={section.SegmentId} {section.Kind} segment offset {section.Offset} is before the data area start");
             return false;
         }
         if (section.Offset > fileLength || section.Length > fileLength - section.Offset)
         {
             report.Errors.Add(
-                $"seg={section.SegmentId} {section.Kind} 段越界"
-                + $"（off={section.Offset}, len={section.Length}, file={raw.Length}）");
+                $"seg={section.SegmentId} {section.Kind} segment out of range"
+                + $"(off={section.Offset}, len={section.Length}, file={raw.Length})");
             return false;
         }
         if (manifestStart is long start && section.Offset + section.Length > (ulong)start)
         {
             report.Errors.Add(
-                $"seg={section.SegmentId} {section.Kind} 段体覆盖 Manifest 起始位置（{start}）");
+                $"seg={section.SegmentId} {section.Kind} segment body overlaps the Manifest start ({start})");
             return false;
         }
         return true;
@@ -279,8 +279,8 @@ internal static class IndexVerifier
             if (current.Offset < prev.Offset + prev.Length)
             {
                 report.Errors.Add(
-                    $"seg={current.SegmentId} {current.Kind} 段体与"
-                    + $" seg={prev.SegmentId} {prev.Kind} 段体重叠（off={current.Offset}）");
+                    $"seg={current.SegmentId} {current.Kind} segment body and"
+                    + $" seg={prev.SegmentId} {prev.Kind} segment body overlap (off={current.Offset})");
             }
         }
     }
@@ -296,7 +296,7 @@ internal static class IndexVerifier
         if (segmentIds.Length == 0)
         {
             if (manifest.DocCount > 0)
-                report.Errors.Add("缺少 DocStore 段（Manifest 声明了文档）");
+                report.Errors.Add("missing DocStore segment (the Manifest declares docs)");
             return;
         }
 
@@ -305,7 +305,7 @@ internal static class IndexVerifier
         foreach (var segment in segmentIds)
         {
             if (!kinds.ContainsKey((segment, SectionKind.DocStore)))
-                report.Errors.Add($"seg={segment} 缺少 DocStore 段");
+                report.Errors.Add($"seg={segment} missing DocStore segment");
 
             if (kinds.TryGetValue((segment, SectionKind.DocStore), out var docStore)
                 && !untrusted.Contains((segment, SectionKind.DocStore)))
@@ -315,11 +315,11 @@ internal static class IndexVerifier
                     var reader = new DocStoreReader(Body(raw, docStore));
                     if (reader.Count != docStore.Docs)
                         report.Errors.Add(
-                            $"seg={segment} DocStore 文档数 {reader.Count} != 声明 {docStore.Docs}");
+                            $"seg={segment} DocStore doc count {reader.Count} != declared {docStore.Docs}");
                 }
                 catch (InvalidDataException e)
                 {
-                    report.Errors.Add($"seg={segment} DocStore 解码失败: {e.Message}");
+                    report.Errors.Add($"seg={segment} DocStore decode failed: {e.Message}");
                 }
             }
 
@@ -358,7 +358,7 @@ internal static class IndexVerifier
         }
         catch (InvalidDataException e)
         {
-            report.Errors.Add($"seg={segment} Tombs 解码失败: {e.Message}");
+            report.Errors.Add($"seg={segment} Tombs decode failed: {e.Message}");
         }
     }
 
@@ -374,9 +374,9 @@ internal static class IndexVerifier
         var hasIndex = kinds.TryGetValue((segment, SectionKind.DictIndex), out var index);
         var hasPostings = kinds.TryGetValue((segment, SectionKind.Postings), out var postings);
         if (dict.Length > 0 && !hasIndex)
-            report.Errors.Add($"seg={segment} 有 Dict 但缺少 DictIndex 段");
+            report.Errors.Add($"seg={segment} has Dict but no DictIndex segment");
         if (!hasPostings)
-            report.Errors.Add($"seg={segment} 有 Dict 但缺少 Postings 段");
+            report.Errors.Add($"seg={segment} has Dict but no Postings segment");
 
         // 空 Dict 允许缺块索引；也无需解码。
         if (dict.Length == 0) return;
@@ -393,7 +393,7 @@ internal static class IndexVerifier
         }
         catch (InvalidDataException e)
         {
-            report.Errors.Add($"seg={segment} 词典解码失败: {e.Message}");
+            report.Errors.Add($"seg={segment} dictionary decode failed: {e.Message}");
             return;
         }
 
@@ -413,14 +413,14 @@ internal static class IndexVerifier
                     if (entry.Positions is not null && entry.Positions.Length != entry.Tf)
                     {
                         report.Errors.Add(
-                            $"seg={segment} 词条 '{term.Term}' 的 tf 与位置数不一致（doc={entry.Doc}）");
+                            $"seg={segment} term '{term.Term}' tf does not match position count (doc={entry.Doc})");
                         return;
                     }
                 }
             }
             catch (InvalidDataException e)
             {
-                report.Errors.Add($"seg={segment} 词条 '{term.Term}' 倒排解码失败: {e.Message}");
+                report.Errors.Add($"seg={segment} term '{term.Term}' postings decode failed: {e.Message}");
                 return;
             }
         }
@@ -500,7 +500,7 @@ internal static class IndexStats
         var path = IndexPaths.Resolve(indexPath);
         using var file = IndexFile.Open(path);
         if (!file.HasCommit || file.Current is null)
-            throw new InvalidDataException("索引没有有效提交");
+            throw new InvalidDataException("index has no valid commit");
 
         var manifest = file.Current;
         var fileBytes = new FileInfo(path).Length;
@@ -599,7 +599,7 @@ internal static class IndexDumper
         using (var file = IndexFile.Open(path))
         {
             if (!file.HasCommit || file.Current is null)
-                throw new InvalidDataException("索引没有有效提交");
+                throw new InvalidDataException("index has no valid commit");
             report.Gen = file.Gen;
             sections = file.Current.Sections;
         }
@@ -614,7 +614,7 @@ internal static class IndexDumper
             var dict = group.First();
             var index = sections.FirstOrDefault(
                 s => s.SegmentId == group.Key && s.Kind == SectionKind.DictIndex)
-                ?? throw new InvalidDataException($"seg={group.Key} 有 Dict 但缺少 DictIndex 段");
+                ?? throw new InvalidDataException($"seg={group.Key} has Dict but no DictIndex segment");
 
             var terms = new TermDictReader(
                 raw.AsMemory((int)dict.Offset, (int)dict.Length),

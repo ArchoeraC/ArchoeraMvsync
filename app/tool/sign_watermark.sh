@@ -12,7 +12,7 @@ set -euo pipefail
 
 # 安全护栏：本脚本会打印私钥材料（供你配置 CI Secret），**禁止在 CI/公共日志中运行**。
 if [ -n "${CI:-}" ]; then
-  echo "拒绝在 CI 环境运行 sign_watermark.sh（会打印私钥材料）。密钥轮换请本地执行。" >&2
+  echo "refusing to run sign_watermark.sh in CI (it prints private key material), rotate keys locally" >&2
   exit 1
 fi
 
@@ -22,7 +22,7 @@ PAYLOAD="${ARCHOERA_WM_PAYLOAD:-ARCHOERA DESIGNED|ArchoeraMvsync|BetaStudio2|AGP
 
 mkdir -p "$KEYDIR"
 if [ ! -f "$PRIV" ]; then
-  echo "[watermark] 生成新的 ECDSA P-256 私钥: ${PRIV}（请离线备份，切勿提交）"
+  echo "[watermark] generated new ECDSA P-256 private key: ${PRIV} (back it up offline, never commit)"
   openssl ecparam -name prime256v1 -genkey -noout -out "$PRIV"
   chmod 600 "$PRIV"
 fi
@@ -37,7 +37,7 @@ PUBHEX="$(openssl ec -in "$PRIV" -pubout -conv_form uncompressed -outform DER 2>
 SIGHEX="$(xxd -p -c 400 "$TMP/sig.der")"
 
 echo
-echo "把以下常量更新进 app/lib/app/watermark.dart："
+echo "update the following constants in app/lib/app/watermark.dart:"
 echo "  archoeraWatermarkPayload  = '$PAYLOAD'"
 echo "  archoeraWatermarkPubKeyHex = '$PUBHEX'"
 echo "  archoeraWatermarkSigDerHex = '$SIGHEX'"
@@ -45,9 +45,9 @@ echo "  archoeraWatermarkSigDerHex = '$SIGHEX'"
 # CI 发布签名用的私钥（切勿公开、切勿入库）。推荐存成 GitHub Environment Secret：
 #   ARCHOERA_WM_KEY1_PEM = 整个 PEM 文件内容
 echo
-echo "⚠ 私钥材料（仅用于配置 CI Environment secret，勿打印到公共日志）："
-echo "  ARCHOERA_WM_KEY1_PEM = <$PRIV 的完整内容>"
+echo "warning: private key material (only for the CI environment secret, never print it to public logs):"
+echo "  ARCHOERA_WM_KEY1_PEM = <full contents of $PRIV>"
 echo
-echo -n "openssl 自检: "
+echo -n "openssl self-check: "
 openssl dgst -sha256 -verify <(openssl ec -in "$PRIV" -pubout 2>/dev/null) \
   -signature "$TMP/sig.der" "$TMP/payload.bin"

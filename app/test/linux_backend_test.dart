@@ -25,46 +25,46 @@ void main() {
     if (dir.existsSync()) dir.deleteSync(recursive: true);
   });
 
-  test('默认（无标记文件）= auto', () {
+  test('default (no marker file) = auto', () {
     expect(linuxBackendPreference(dataDir: dir.path), linuxBackendAuto);
   });
 
-  test('写入 x11：文件内容可读且偏好为 x11', () {
+  test('write x11: file content is readable and preference is x11', () {
     expect(setLinuxBackendPreference(linuxBackendX11, dataDir: dir.path), isTrue);
     final path = linuxBackendMarkerPath(dir.path);
     expect(File(path).readAsStringSync().trim(), linuxBackendX11);
     expect(linuxBackendPreference(dataDir: dir.path), linuxBackendX11);
   });
 
-  test('写回 auto：标记文件被删除，偏好回到 auto', () {
+  test('write back auto: marker file removed and preference returns to auto', () {
     setLinuxBackendPreference(linuxBackendX11, dataDir: dir.path);
     expect(setLinuxBackendPreference(linuxBackendAuto, dataDir: dir.path), isTrue);
     expect(File(linuxBackendMarkerPath(dir.path)).existsSync(), isFalse);
     expect(linuxBackendPreference(dataDir: dir.path), linuxBackendAuto);
   });
 
-  test('未知内容按 auto 处理（不因为脏文件强制 X11）', () {
+  test('unknown content treated as auto (a dirty file does not force X11)', () {
     File(linuxBackendMarkerPath(dir.path)).writeAsStringSync('wayland\n');
     expect(linuxBackendPreference(dataDir: dir.path), linuxBackendAuto);
   });
 
-  test('大小写 / 尾随空白容错', () {
+  test('tolerates case / trailing whitespace', () {
     File(linuxBackendMarkerPath(dir.path)).writeAsStringSync('  X11  \n');
     expect(linuxBackendPreference(dataDir: dir.path), linuxBackendX11);
   });
 
-  test('auto 在文件本就不存在时也返回 true（幂等）', () {
+  test('auto also returns true when the file never existed (idempotent)', () {
     expect(setLinuxBackendPreference(linuxBackendAuto, dataDir: dir.path), isTrue);
   });
 
-  test('写入失败时返回 false 而不是抛异常', () {
+  test('write failure returns false instead of throwing', () {
     // 标记路径被同名目录占住：原子写必然失败。
     Directory(linuxBackendMarkerPath(dir.path)).createSync(recursive: true);
     expect(setLinuxBackendPreference(linuxBackendX11, dataDir: dir.path), isFalse);
     expect(linuxBackendPreference(dataDir: dir.path), linuxBackendAuto);
   });
 
-  test('当前后端判定只给出 x11 / wayland / null', () {
+  test('current backend resolution only yields x11 / wayland / null', () {
     expect(linuxActiveBackend(), anyOf(isNull, 'x11', 'wayland'));
   });
 }

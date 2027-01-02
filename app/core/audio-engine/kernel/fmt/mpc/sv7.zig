@@ -418,7 +418,7 @@ fn idxToQuant(d: *Decoder7, br: *vlc.BitReader, idx: i32, dst: []i32) Error!void
 
 const testing = std.testing;
 
-test "sv7: parse 头部与帧链（FATE inside-mp7）" {
+test "sv7: parse the header and frame chain (FATE inside-mp7)" {
     const data = @embedFile("samples/inside-mp7.mpc");
     var parsed = try parse(data, testing.allocator);
     defer parsed.deinit();
@@ -439,7 +439,7 @@ test "sv7: parse 头部与帧链（FATE inside-mp7）" {
     try testing.expectEqual(false, parsed.frames[455].last);
 }
 
-test "sv7: 全流解码帧数与位校验" {
+test "sv7: full stream decode frame count and bit checks" {
     const alloc = testing.allocator;
     const data = @embedFile("samples/inside-mp7.mpc");
     var d = try Decoder7.init(alloc, data);

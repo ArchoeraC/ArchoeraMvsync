@@ -147,7 +147,7 @@ internal static class LexiconCross
         if (rejected > 0)
         {
             Log.LogWarn("indexer",
-                $"{FileName}: 拒绝 {rejected} 行非法条目（列数 / weight / 来源 / 许可证 / 单字源 / 控制字符）");
+                $"{FileName}: rejected {rejected} invalid entries (column count / weight / source / license / single-char source / control characters)");
         }
         _ = lineNo;
         return result;

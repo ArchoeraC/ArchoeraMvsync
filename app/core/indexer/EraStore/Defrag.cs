@@ -94,13 +94,13 @@ internal static class Defragmenter
         var resolved = IndexPaths.Resolve(indexPath);
         var full = Path.GetFullPath(resolved);
         var dir = Path.GetDirectoryName(full)
-            ?? throw new InvalidDataException($"无法确定索引目录: {indexPath}");
+            ?? throw new InvalidDataException($"cannot determine index directory: {indexPath}");
         var fileName = Path.GetFileName(full);
 
         var current = CurrentPointer.Read(dir);
         if (current is not null && !string.Equals(current, fileName, StringComparison.Ordinal))
             throw new InvalidDataException(
-                $"defrag 只能作用于当前世代：CURRENT={current}，给定={fileName}");
+                $"defrag only works on the current generation: CURRENT={current}, given={fileName}");
 
         var fileBytesBefore = new FileInfo(full).Length;
         var (fileUuid, createdMs) = IndexFile.ReadIdentity(full);
@@ -131,8 +131,8 @@ internal static class Defragmenter
                     var appended = target.AppendSection(section.Kind, body.Span, section.Docs);
                     if (appended.Crc != section.Crc)
                         throw new InvalidDataException(
-                            $"seg={section.SegmentId} {section.Kind} 段体 CRC 不符"
-                            + $"（0x{appended.Crc:X8} != 0x{section.Crc:X8}），拒绝复制损坏数据");
+                            $"seg={section.SegmentId} {section.Kind} segment body CRC mismatch"
+                            + $" (0x{appended.Crc:X8} != 0x{section.Crc:X8}), refusing to copy corrupted data");
                     sections.Add(new SectionRef
                     {
                         Kind = section.Kind,
@@ -219,7 +219,7 @@ internal static class Defragmenter
         ArgumentNullException.ThrowIfNull(indexPath);
         var resolved = IndexPaths.Resolve(indexPath);
         var manifest = StoreReader.TryReadManifest(resolved)
-            ?? throw new InvalidDataException("索引没有有效提交");
+            ?? throw new InvalidDataException("index has no valid commit");
         var fileBytes = new FileInfo(resolved).Length;
         var overhead = Math.Max(0, fileBytes - EraFormat.DataStart - manifest.LiveBytes);
         var garbage = Math.Max(0, overhead - manifest.ToJsonBytes().Length);

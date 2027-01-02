@@ -11,8 +11,8 @@ import 'package:archoera_mvsync/services/source/source_platform.dart';
 import 'package:archoera_mvsync/widgets/dialogs/collection_platform.dart';
 
 void main() {
-  group('Bilibili 注册表', () {
-    test('SourcePlatform 能力位', () {
+  group('Bilibili registry', () {
+    test('SourcePlatform capabilities', () {
       final platform = sourcePlatform('bilibili');
       expect(platform.source, 'bilibili');
       expect(platform.searchable, isTrue);
@@ -38,7 +38,7 @@ void main() {
       expect(platform.mediaHeaders['Referer'], 'https://www.bilibili.com/');
     });
 
-    test('B 站只有收藏夹（只读），没有我喜欢；写操作不回退 NT', () {
+    test('Bilibili has favorite folders only (read-only) and no liked list; writes do not fall back to NT', () {
       final adapter = collectionPlatform('bilibili');
       expect(adapter.source, 'bilibili');
       expect(adapter.supportsLiked, isFalse);
@@ -52,7 +52,7 @@ void main() {
       expect(collectionPlatform('netease').source, 'netease');
     });
 
-    test('DownloadPlatform 落盘为 m4a', () {
+    test('DownloadPlatform writes m4a', () {
       final platform = downloadPlatform('bilibili');
       expect(platform.nativeResolver, isTrue);
       expect(platform.playbackFallback, isTrue);
@@ -71,7 +71,7 @@ void main() {
       expect(headers, contains(const ['Referer', 'https://www.bilibili.com/']));
     });
 
-    test('Track JSON 保留 bvid/cid', () {
+    test('Track JSON keeps bvid/cid', () {
       const track = Track(
         id: 'BV1Cjxy68EKv:123',
         title: '视频',
@@ -88,7 +88,7 @@ void main() {
       expect(restored.bilibili?.pageTitle, 'P1');
     });
 
-    test('B 站图片带 Referer/UA', () {
+    test('Bilibili images carry Referer/UA', () {
       final headers = mediaHeadersForUrl(
         'https://i0.hdslb.com/bfs/archive/example.jpg',
       );

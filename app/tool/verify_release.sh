@@ -10,8 +10,8 @@ set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PUB1="$HERE/watermark_pub.pem"
 DIST="${1:-dist/linux}"
-[ -f "$PUB1" ] || { echo "缺少公钥 $PUB1" >&2; exit 1; }
-[ -d "$DIST" ] || { echo "产物目录不存在: $DIST" >&2; exit 1; }
+[ -f "$PUB1" ] || { echo "missing public key $PUB1" >&2; exit 1; }
+[ -d "$DIST" ] || { echo "artifact directory not found: $DIST" >&2; exit 1; }
 
 fail=0
 for f in "$DIST"/*.tar.gz "$DIST"/*.tar.xz "$DIST"/*.deb "$DIST"/*.rpm \

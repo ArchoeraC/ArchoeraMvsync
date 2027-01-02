@@ -45,43 +45,43 @@ internal static partial class EndToEnd
             FullBuildMaxSegmentBytesOverride = 256L * 1024,
         });
 
-        Program.Check("S1 全量压缩: 触发自动压缩", result.EraCompacted,
+        Program.Check("S1 full compaction: automatic compaction triggers", result.EraCompacted,
             $"compacted={result.EraCompacted} seg={result.EraSegments}");
-        Program.Check("S1 全量压缩: 夹具至少 24 段",
+        Program.Check("S1 full compaction: the fixture has at least 24 segments",
             result.EraSegmentsBeforeCompact >= EraStore.Merger.MergeTriggerSegments,
             result.EraSegmentsBeforeCompact.ToString());
-        Program.Check("S1 全量压缩: 压回触发线以下",
+        Program.Check("S1 full compaction: it compacts below the trigger",
             result.EraSegments < EraStore.Merger.MergeTriggerSegments,
             $"{result.EraSegmentsBeforeCompact}->{result.EraSegments}");
-        Program.Check("S1 全量压缩: 不再需要 defrag（EraDefragged=false）",
+        Program.Check("S1 full compaction: no defrag is needed (EraDefragged=false)",
             !result.EraDefragged, result.EraDefragged.ToString());
 
         var eraDir = EraDir(index);
         var current = EraStore.CurrentPointer.Read(eraDir);
-        Program.Check("S1 全量压缩: CURRENT 指向新世代", current is not null, current ?? "(null)");
-        Program.Check("S1 全量压缩: 目录只剩 CURRENT 指向的一个文件",
+        Program.Check("S1 full compaction: CURRENT points at the new generation", current is not null, current ?? "(null)");
+        Program.Check("S1 full compaction: the directory keeps only the file CURRENT points at",
             EraGenerationFiles(eraDir).Length == 1, string.Join(',', EraGenerationFiles(eraDir)));
 
         var stats = EraStore.IndexStats.Collect(eraDir);
         var manifest = ReadManifest(index);
         var manifestBytes = manifest.ToJsonBytes().Length;
-        Program.Check("S1 全量压缩: fileBytes = 活数据 + Manifest",
+        Program.Check("S1 full compaction: fileBytes = live data + manifest",
             stats.FileBytes == stats.LiveBytes + EraStore.EraFormat.DataStart + manifestBytes,
             $"file={stats.FileBytes} live={stats.LiveBytes} manifest={manifestBytes}");
-        Program.Check("S1 全量压缩: overhead 只剩 Manifest",
+        Program.Check("S1 full compaction: overhead is only the manifest",
             stats.OverheadBytes == manifestBytes, stats.OverheadBytes.ToString());
-        Program.Check("S1 全量压缩: EraFileBytesAfter 与当前文件一致",
+        Program.Check("S1 full compaction: EraFileBytesAfter matches the current file",
             result.EraFileBytesAfter == stats.FileBytes,
             $"{result.EraFileBytesAfter}/{stats.FileBytes}");
-        Program.Check("S1 全量压缩: 活 doc 数不变", stats.Docs == tracks, stats.Docs.ToString());
+        Program.Check("S1 full compaction: the live doc count is unchanged", stats.Docs == tracks, stats.Docs.ToString());
 
-        Program.Check("S1 全量压缩: 标题仍可命中",
+        Program.Check("S1 full compaction: titles still match",
             MatchContainsTrack(index, Analyzed(Word(0)), "c0"));
-        Program.Check("S1 全量压缩: 歌词唯一词仍可命中",
+        Program.Check("S1 full compaction: the unique lyrics term still matches",
             MatchContainsTrack(index, Analyzed(Word(1000)), "c0"));
-        Program.Check("S1 全量压缩: 末曲仍可命中",
+        Program.Check("S1 full compaction: the last track still matches",
             MatchContainsTrack(index, Analyzed(Word(tracks - 1)), $"c{tracks - 1}"));
-        Program.Check("S1 全量压缩: verify 通过",
+        Program.Check("S1 full compaction: verify passes",
             EraStore.IndexVerifier.Verify(eraDir).Ok,
             string.Join(" | ", EraStore.IndexVerifier.Verify(eraDir).Errors));
     }
@@ -121,11 +121,11 @@ internal static partial class EndToEnd
         }
 
         var full = RunEngine(db, index, full: true, lrc: false);
-        Program.Check("维护: 全量构建压缩到 1 段", full.EraSegments == 1, full.EraSegments.ToString());
+        Program.Check("maintenance: the full build compacts to 1 segment", full.EraSegments == 1, full.EraSegments.ToString());
 
         var eraDir = EraDir(index);
         var current = EraStore.CurrentPointer.Read(eraDir);
-        Program.Check("维护: CURRENT 可解析", current is not null, eraDir);
+        Program.Check("maintenance: CURRENT resolves", current is not null, eraDir);
         var eraPath = Path.Combine(eraDir, current!);
 
         // 直接改写 2 首（同 track / 同 mtime，引擎不会判脏）并关闭合并：
@@ -141,23 +141,23 @@ internal static partial class EndToEnd
                 Merge = false,
                 DocsPerSegment = 100,
             });
-        Program.Check("维护: 构造 2 段 + 2 死行",
+        Program.Check("maintenance: builds 2 segments with 2 dead rows",
             applied.SegmentCount == 2 && applied.DeadDocs == 2,
             $"{applied.SegmentCount}/{applied.DeadDocs}");
 
         // 无脏曲运行：Maintain 看到死行比例过阈值 → 合并回收。
         var maintained = RunEngine(db, index, full: false, lrc: false);
         var stats = EraStore.IndexStats.Collect(eraPath);
-        Program.Check("维护: 无脏曲也触发合并", maintained.EraMerged && maintained.EraWritten,
+        Program.Check("maintenance: a merge triggers even with no dirty tracks", maintained.EraMerged && maintained.EraWritten,
             $"{maintained.EraMerged}/{maintained.EraWritten}");
-        Program.Check("维护: 合并后回到 1 段 / 0 死行",
+        Program.Check("maintenance: back to 1 segment and 0 dead rows after the merge",
             maintained.EraSegments == 1 && stats.DeadDocs == 0,
             $"{maintained.EraSegments}/{stats.DeadDocs}");
-        Program.Check("维护: 活 doc 仍为 4", stats.Docs == 4, stats.Docs.ToString());
+        Program.Check("maintenance: still 4 live docs", stats.Docs == 4, stats.Docs.ToString());
 
         // 达标后再次运行：Maintain 只读 Manifest，不写文件。
         var clean = RunEngine(db, index, full: false, lrc: false);
-        Program.Check("维护: 达标后重复运行零写入", !clean.EraWritten && clean.EraSegments == 1,
+        Program.Check("maintenance: repeated runs write nothing once the target is met", !clean.EraWritten && clean.EraSegments == 1,
             $"{clean.EraWritten}/{clean.EraSegments}");
     }
 

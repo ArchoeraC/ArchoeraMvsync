@@ -11,7 +11,7 @@ import 'package:archoera_mvsync/widgets/player/spectrum_view/spectrum_timing.dar
 
 void main() {
   group('spectrumInterpolationProgress', () {
-    test('按实测间隔线性推进并夹紧到 [0,1]', () {
+    test('advances linearly with the measured interval and clamps to [0,1]', () {
       expect(spectrumInterpolationProgress(1000, 1000, 50), 0);
       expect(spectrumInterpolationProgress(1025, 1000, 50), closeTo(0.5, 1e-9));
       expect(spectrumInterpolationProgress(1050, 1000, 50), 1);
@@ -20,25 +20,25 @@ void main() {
       expect(spectrumInterpolationProgress(900, 1000, 50), 0);
     });
 
-    test('间隔非法时直接饱和', () {
+    test('illegal intervals saturate directly', () {
       expect(spectrumInterpolationProgress(1000, 900, 0), 1);
       expect(spectrumInterpolationProgress(1000, 900, -1), 1);
     });
   });
 
-  group('攻/放归一化', () {
-    test('60fps 帧时长下与原常量一致', () {
+  group('attack/release normalization', () {
+    test('frame duration at 60 fps matches the original constant', () {
       expect(spectrumAttackFactor(spectrumFrameMs), closeTo(0.4, 1e-9));
       expect(spectrumDecayFactor(spectrumFrameMs), closeTo(0.88, 1e-9));
     });
 
-    test('两帧时长等价于连续两次原系数', () {
+    test('two frames equal two consecutive applications of the original coefficient', () {
       final twoFrames = spectrumFrameMs * 2;
       expect(spectrumAttackFactor(twoFrames), closeTo(1 - 0.6 * 0.6, 1e-9));
       expect(spectrumDecayFactor(twoFrames), closeTo(0.88 * 0.88, 1e-9));
     });
 
-    test('高刷屏单帧系数更小，掉帧系数更大', () {
+    test('high refresh screens get a smaller per-frame factor, dropped frames a larger one', () {
       expect(
         spectrumAttackFactor(spectrumFrameMs / 2),
         lessThan(spectrumAttackFactor(spectrumFrameMs)),
@@ -53,7 +53,7 @@ void main() {
       );
     });
 
-    test('极端 dt 被夹紧，不产生 NaN/越界', () {
+    test('extreme dt is clamped with no NaN or out-of-range values', () {
       expect(spectrumAttackFactor(0), 0);
       expect(spectrumAttackFactor(10000), inInclusiveRange(0, 1));
       expect(spectrumDecayFactor(0), 1);
@@ -62,20 +62,20 @@ void main() {
   });
 
   group('updateSpectrumInterval', () {
-    test('档位切换（50 → 1000ms）直接跟随实测', () {
+    test('tier switches (50 -> 1000 ms) follow the measurement directly', () {
       expect(
         updateSpectrumInterval(50, 1000, configuredMs: 1000),
         closeTo(1000, 1e-9),
       );
     });
 
-    test('小幅投递抖动做 EMA 平滑', () {
+    test('small delivery jitter is EMA-smoothed', () {
       final v = updateSpectrumInterval(50, 55, configuredMs: 50);
       expect(v, greaterThan(50));
       expect(v, lessThan(55));
     });
 
-    test('超长空档（暂停/seek）回落到配置值', () {
+    test('long gaps (pause/seek) fall back to the configured value', () {
       expect(
         updateSpectrumInterval(1000, 5000, configuredMs: 50),
         closeTo(50, 1e-9),
@@ -86,7 +86,7 @@ void main() {
       );
     });
 
-    test('非法配置值被夹紧到合法区间', () {
+    test('illegal config values are clamped into range', () {
       expect(
         updateSpectrumInterval(50, 0, configuredMs: 1),
         spectrumMinIntervalMs,

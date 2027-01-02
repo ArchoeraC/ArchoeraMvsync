@@ -17,7 +17,7 @@ void main() {
     final l10n = AppLocalizationsZhCn();
     final platform = sourcePlatform('bilibili');
 
-    test('无可用音轨与仅预览分别给出不同文案', () {
+    test('no usable track and preview-only produce different messages', () {
       expect(
         platform.playbackErrorText(
           l10n,
@@ -41,7 +41,7 @@ void main() {
       expect(l10n.bilibiliNoAudioTrack, isNot(l10n.bilibiliPreviewOnly));
     });
 
-    test('登录 / 风控 / 未知异常走各自分支', () {
+    test('login / risk control / unknown errors go to their own branches', () {
       expect(
         platform.playbackErrorText(
           l10n,

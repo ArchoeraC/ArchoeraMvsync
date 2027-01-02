@@ -22,6 +22,26 @@ add_engine_test(test_equalizer test_equalizer.c)
 add_engine_test(test_limiter test_limiter.c)
 add_engine_test(test_loudness test_loudness.c)
 
+# CLI 播放进度条格式化（纯函数；无 TTY/设备依赖）
+add_executable(test_cli_progress test_cli_progress.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/cli_progress.c)
+target_include_directories(test_cli_progress PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src
+)
+add_test(NAME test_cli_progress COMMAND test_cli_progress)
+set_tests_properties(test_cli_progress PROPERTIES
+    PASS_REGULAR_EXPRESSION "ALL PASS")
+
+# era_log 预写钩子（日志前擦进度行契约；纯内存，无 TTY/设备依赖）
+add_executable(test_era_log_hook test_era_log_hook.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/era_log.c)
+target_include_directories(test_era_log_hook PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src
+)
+add_test(NAME test_era_log_hook COMMAND test_era_log_hook)
+set_tests_properties(test_era_log_hook PROPERTIES
+    PASS_REGULAR_EXPRESSION "ALL PASS")
+
 # 文件模式 stream.pcm 按位置取窗：增量索引 / 跨块 / 前缀补零 / 下混 /
 # 截断重建（headless，临时文件自建自删）。
 add_engine_test(test_pcm_file_reader test_pcm_file_reader.c)

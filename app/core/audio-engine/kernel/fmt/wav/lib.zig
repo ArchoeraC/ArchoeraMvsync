@@ -1616,7 +1616,7 @@ fn openMem(allocator: std.mem.Allocator, file: []const u8, info: *decoder.Info) 
     return open(allocator, &reader, info);
 }
 
-test "wav 集成: RIFF PCM s16 立体声" {
+test "wav integration: RIFF PCM s16 stereo" {
     const fmt = testFmt(1, 2, 44100, 176400, 4, 16, .little);
     var pcm: [16]u8 = undefined;
     const vals = [_]i16{ 1000, -1000, 2000, -2000, 3000, -3000, 4000, -4000 };
@@ -1650,7 +1650,7 @@ test "wav 集成: RIFF PCM s16 立体声" {
     try testing.expectEqual(@as(usize, 0), try dec.read(&out, 2, &ch)); // EOF
 }
 
-test "wav 集成: RIFF PCM u8（8-bit 无符号）" {
+test "wav integration: RIFF PCM u8 (8-bit unsigned)" {
     const fmt = testFmt(1, 1, 8000, 8000, 1, 8, .little);
     const pcm = [_]u8{ 128, 0, 255, 64 };
     const file = try buildRiff(testing.allocator, "RIFF", .little, &.{
@@ -1671,7 +1671,7 @@ test "wav 集成: RIFF PCM u8（8-bit 无符号）" {
     try testing.expectEqualSlices(u8, &pcm, out[0..4]);
 }
 
-test "wav 集成: RIFF IEEE float f32 立体声" {
+test "wav integration: RIFF IEEE float f32 stereo" {
     const fmt = testFmt(3, 2, 48000, 384000, 8, 32, .little);
     var pcm: [16]u8 = undefined;
     const vals = [_]f32{ 0.5, -0.25, 1.0, -1.0 };
@@ -1698,7 +1698,7 @@ test "wav 集成: RIFF IEEE float f32 立体声" {
     try testing.expectEqual(@as(usize, 0), try dec.read(&out, 1, &ch));
 }
 
-test "wav 集成: F24LE 解码（tag 1 + bits 24 + 4B 槽位 → f32 × 2^-23）" {
+test "wav integration: F24LE decode (tag 1 + bits 24 + 4B slot -> f32 x 2^-23)" {
     // fmt: PCM tag 1 + bits 24 + block_align ch*4（F24LE 判定，镜像 wavdec 671-674）
     const fmt = testFmt(1, 2, 48000, 384000, 8, 24, .little);
     var pcm: [16]u8 = undefined;
@@ -1732,7 +1732,7 @@ test "wav 集成: F24LE 解码（tag 1 + bits 24 + 4B 槽位 → f32 × 2^-23）
     try testing.expectEqual(@as(usize, 0), try dec.read(&out, 2, &ch));
 }
 
-test "wav 集成: F16LE 解码（tag 1 + bits 32 + extradata [01 00] → f32 × 2^-15）" {
+test "wav integration: F16LE decode (tag 1 + bits 32 + extradata [01 00] -> f32 x 2^-15)" {
     // fmt: PCM tag 1 + bits 32 + block_align ch*4 + cbSize 2 + extradata [01 00]
     var fbuf: [20]u8 = undefined;
     const base = testFmt(1, 1, 48000, 192000, 4, 32, .little);
@@ -1769,7 +1769,7 @@ test "wav 集成: F16LE 解码（tag 1 + bits 32 + extradata [01 00] → f32 × 
     try testing.expectEqual(@as(usize, 0), try dec.read(&out, 2, &ch));
 }
 
-test "wav 集成: XAN DPCM 块解码（tag 0x594A）" {
+test "wav integration: XAN DPCM block decode (tag 0x594A)" {
     // fmt: tag 0x594A, mono, 8k, block_align 4（2B predictor 头 + 2B 数据）
     const fmt = testFmt(0x594A, 1, 8000, 16000, 4, 16, .little);
     // 块 1：predictor 100，数据 0x04, 0x83 → 164, -860
@@ -1806,7 +1806,7 @@ test "wav 集成: XAN DPCM 块解码（tag 0x594A）" {
     try testing.expectEqual(@as(usize, 0), try dec.read(&out, 4, &ch));
 }
 
-test "wav 集成: W64 双 data 段跨段拼接读取" {
+test "wav integration: W64 dual data chunks read across the seam" {
     const fmt = testFmt(1, 1, 8000, 16000, 2, 16, .little);
     var d1: [4]u8 = undefined; // 段 1：2 帧
     std.mem.writeInt(i16, d1[0..2], 100, .little);
@@ -1842,7 +1842,7 @@ test "wav 集成: W64 双 data 段跨段拼接读取" {
     try testing.expectEqual(@as(usize, 0), try dec.read(&out, 3, &ch));
 }
 
-test "wav 集成: RF64 ds64 大文件头" {
+test "wav integration: RF64 ds64 large-file header" {
     const fmt = testFmt(1, 1, 8000, 16000, 2, 16, .little);
     var ds: [24]u8 = undefined; // riffSize(0) + dataSize(8) + sampleCount(4)
     std.mem.writeInt(u64, ds[0..8], 0, .little);
@@ -1872,7 +1872,7 @@ test "wav 集成: RF64 ds64 大文件头" {
     try testing.expectEqualSlices(u8, &pcm, &out);
 }
 
-test "wav 集成: AIFF 大端 PCM s16 + 80-bit 采样率" {
+test "wav integration: AIFF big-endian PCM s16 + 80-bit sample rate" {
     var comm: [18]u8 = undefined;
     std.mem.writeInt(u16, comm[0..2], 1, .big); // channels
     std.mem.writeInt(u32, comm[2..6], 2, .big); // frames
@@ -1906,7 +1906,7 @@ test "wav 集成: AIFF 大端 PCM s16 + 80-bit 采样率" {
     try testing.expectEqualSlices(u8, ssnd[8..12], &out); // 大端原始字节
 }
 
-test "wav 集成: AIFC sowt（小端覆盖）" {
+test "wav integration: AIFC sowt (little-endian override)" {
     var comm: [22]u8 = undefined; // 18 + compressionType "sowt"
     std.mem.writeInt(u16, comm[0..2], 1, .big);
     std.mem.writeInt(u32, comm[2..6], 2, .big);
@@ -1937,7 +1937,7 @@ test "wav 集成: AIFC sowt（小端覆盖）" {
     try testing.expectEqualSlices(u8, ssnd[8..12], &out);
 }
 
-test "wav 集成: AIFC ulaw（G.711 端到端）" {
+test "wav integration: AIFC ulaw (G.711 end to end)" {
     var comm: [22]u8 = undefined; // 18 + compressionType "ulaw"
     std.mem.writeInt(u16, comm[0..2], 1, .big);
     std.mem.writeInt(u32, comm[2..6], 4, .big);
@@ -1973,7 +1973,7 @@ test "wav 集成: AIFC ulaw（G.711 端到端）" {
     try testing.expectEqualSlices(u8, &expect, &out);
 }
 
-test "wav 集成: seek 与 position_ms" {
+test "wav integration: seek and position_ms" {
     // 8000 帧（1 秒）静音，8000 Hz mono s16
     const frames: usize = 8000;
     const pcm = try testing.allocator.alloc(u8, frames * 2);
@@ -2007,7 +2007,7 @@ test "wav 集成: seek 与 position_ms" {
     try testing.expectEqual(@as(i64, 0), dec.positionMs());
 }
 
-test "wav 畸形: 未知 fmt tag（ADPCM 0x0050）→ UnsupportedFormat" {
+test "wav malformed: unknown fmt tag (ADPCM 0x0050) -> UnsupportedFormat" {
     const fmt = testFmt(0x0050, 1, 8000, 8000, 1, 8, .little);
     const pcm = [_]u8{ 0, 0 };
     const file = try buildRiff(testing.allocator, "RIFF", .little, &.{
@@ -2019,7 +2019,7 @@ test "wav 畸形: 未知 fmt tag（ADPCM 0x0050）→ UnsupportedFormat" {
     try testing.expectError(error.UnsupportedFormat, openMem(testing.allocator, file, &info));
 }
 
-test "wav 畸形: RIFF 非 WAVE → Corrupt" {
+test "wav malformed: RIFF that is not WAVE -> Corrupt" {
     const file = try buildRiff(testing.allocator, "RIFF", .little, &.{});
     defer testing.allocator.free(file);
     // 覆写 "WAVE" 为 "AVI "
@@ -2028,7 +2028,7 @@ test "wav 畸形: RIFF 非 WAVE → Corrupt" {
     try testing.expectError(error.Corrupt, openMem(testing.allocator, file, &info));
 }
 
-test "wav 畸形: data 段越界 → clamp 到文件尾" {
+test "wav malformed: data chunk out of range -> clamped to the end of the file" {
     const fmt = testFmt(1, 1, 8000, 16000, 2, 16, .little);
     const pcm = [_]u8{ 0x64, 0x00, 0x38, 0xFF, 0x2C, 0x01, 0x70, 0xFE }; // 4 帧
     // 声明 100 字节但文件只有 8 字节 payload
@@ -2050,7 +2050,7 @@ test "wav 畸形: data 段越界 → clamp 到文件尾" {
     try testing.expectEqual(@as(usize, 0), try dec.read(&out, 8, &ch));
 }
 
-test "wav 畸形: 缺 fmt chunk → Corrupt" {
+test "wav malformed: missing fmt chunk -> Corrupt" {
     const junk: [4]u8 = @splat(0);
     const file = try buildRiff(testing.allocator, "RIFF", .little, &.{
         .{ .id = "JUNK".*, .payload = &junk },
@@ -2086,7 +2086,7 @@ fn msStereoBlock(d0: i16, d1: i16, data: []const u8) []u8 {
     return blk;
 }
 
-test "wav 集成: IMA ADPCM（tag 0x11）块边界解码" {
+test "wav integration: IMA ADPCM (tag 0x11) block boundary decode" {
     const d1 = [_]u8{ 0x12, 0x34, 0x56, 0x78 };
     const d2 = [_]u8{ 0x01, 0x23, 0x45, 0x67 };
     const b1 = imaMonoBlock(0, 0, &d1);
@@ -2125,7 +2125,7 @@ test "wav 集成: IMA ADPCM（tag 0x11）块边界解码" {
     try testing.expectEqual(@as(usize, 0), try dec.read(&out, 64, &ch)); // EOF
 }
 
-test "wav 集成: MS ADPCM（tag 2）立体声 + seek 对齐块边界" {
+test "wav integration: MS ADPCM (tag 2) stereo + seek aligned to block boundaries" {
     const d1 = [_]u8{ 0x0F, 0xE0, 0x55, 0xAA, 0x10, 0x2F, 0x80, 0xFF };
     const d2 = [_]u8{ 0x00, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77 };
     const b1 = msStereoBlock(100, 50, &d1);
@@ -2170,7 +2170,7 @@ test "wav 集成: MS ADPCM（tag 2）立体声 + seek 对齐块边界" {
     try testing.expectEqualSlices(u8, std.mem.sliceAsBytes(expect[20..30]), out[0..20]);
 }
 
-test "wav 集成: AIFC ima4（ADPCM IMA QT）端到端" {
+test "wav integration: AIFC ima4 (ADPCM IMA QT) end to end" {
     var comm: [22]u8 = undefined; // 18 + compressionType "ima4"
     std.mem.writeInt(u16, comm[0..2], 1, .big); // channels
     std.mem.writeInt(u32, comm[2..6], 64, .big); // frames
@@ -2203,7 +2203,7 @@ test "wav 集成: AIFC ima4（ADPCM IMA QT）端到端" {
     try testing.expectEqual(@as(usize, 0), try dec.read(&out, 64, &ch)); // EOF
 }
 
-test "wav 集成: IMA DK4（tag 0x61）块边界解码 mono + stereo" {
+test "wav integration: IMA DK4 (tag 0x61) block boundary decode for mono and stereo" {
     // mono：两块，每块 4B hdr + 4B data = 8B → spb = 1+8/1 = 9
     const d1 = [_]u8{ 0x12, 0x34, 0x56, 0x78 };
     const d2 = [_]u8{ 0x01, 0x23, 0x45, 0x67 };
@@ -2312,72 +2312,72 @@ fn checkGolden(
     try testing.expectEqualSlices(u8, expect, got);
 }
 
-test "wav 集成: DK3（tag 0x62）黄金样本 逐样本一致（验收基准 对照）" {
+test "wav integration: DK3 (tag 0x62) golden samples match (against baseline)" {
     try checkGolden(&adpcm.golden_dk3_fmt, &adpcm.golden_dk3_data, &adpcm.golden_dk3_expect, "adpcm_ima_dk3", 22050, 2, 3537);
 }
 
-test "wav 集成: XBOX（tag 0x69）黄金样本 逐样本一致（验收基准 对照）" {
+test "wav integration: XBOX (tag 0x69) golden samples match (against baseline)" {
     try checkGolden(&adpcm.golden_xbox_fmt, &adpcm.golden_xbox_data, &adpcm.golden_xbox_expect, "adpcm_ima_xbox", 48000, 2, 1000);
 }
 
-test "wav 集成: SANYO 3-bit（tag 0x125）黄金样本 逐样本一致（验收基准 对照）" {
+test "wav integration: SANYO 3-bit (tag 0x125) golden samples match (against baseline)" {
     try checkGolden(&adpcm.golden_sanyo_m3_fmt, &adpcm.golden_sanyo_m3_data, &adpcm.golden_sanyo_m3_expect, "adpcm_sanyo", 8000, 1, 30000);
 }
 
-test "wav 集成: SANYO 5-bit（tag 0x125）黄金样本 逐样本一致（验收基准 对照）" {
+test "wav integration: SANYO 5-bit (tag 0x125) golden samples match (against baseline)" {
     try checkGolden(&adpcm.golden_sanyo_s5_fmt, &adpcm.golden_sanyo_s5_data, &adpcm.golden_sanyo_s5_expect, "adpcm_sanyo", 8000, 2, 16000);
 }
 
 
-test "wav 集成: IMA Citrix（tag 0x0400）mono 黄金样本 逐样本一致（验收基准 对照）" {
+test "wav integration: IMA Citrix (tag 0x0400) mono golden samples match (against baseline)" {
     try checkGolden(&adpcm.golden_citrix_mono_fmt, &adpcm.golden_citrix_mono_data, &adpcm.golden_citrix_mono_expect, "adpcm_citrix", 8000, 1, 6375);
 }
 
-test "wav 集成: IMA Citrix（tag 0x0400）stereo 黄金样本 逐样本一致（验收基准 对照）" {
+test "wav integration: IMA Citrix (tag 0x0400) stereo golden samples match (against baseline)" {
     try checkGolden(&adpcm.golden_citrix_stereo_fmt, &adpcm.golden_citrix_stereo_data, &adpcm.golden_citrix_stereo_expect, "adpcm_citrix", 8000, 2, 4250);
 }
 
-test "wav 集成: Rhetorex（tag 0x0100）黄金样本 逐样本一致（验收基准 对照）" {
+test "wav integration: Rhetorex (tag 0x0100) golden samples match (against baseline)" {
     try checkGolden(&adpcm.golden_rhetorex_fmt, &adpcm.golden_rhetorex_data, &adpcm.golden_rhetorex_expect, "adpcm_rhetorex", 8000, 1, 16000);
 }
 
-test "wav 集成: Rhetorex bits==3 采样率覆盖（6000Hz）黄金样本一致 + seek 重置状态" {
+test "wav integration: Rhetorex bits==3 sample rate override (6000Hz) golden match + seek resets state" {
     try checkGolden(&adpcm.golden_rhetorex_b3_fmt, &adpcm.golden_rhetorex_b3_data, &adpcm.golden_rhetorex_b3_expect, "adpcm_rhetorex", 6000, 1, 21333);
 }
 
-test "wav 集成: ZORK（tag 0x11 + bits 8）黄金样本 逐样本一致（验收基准 对照）" {
+test "wav integration: ZORK (tag 0x11 + bits 8) golden samples match (against baseline)" {
     try checkGolden(&adpcm.golden_zork_fmt, &adpcm.golden_zork_data, &adpcm.golden_zork_expect, "adpcm_zork", 8000, 2, 25000);
 }
 
-test "wav 集成: SWF mono（tag 0x5346）黄金样本 逐样本一致（验收基准 对照）" {
+test "wav integration: SWF mono (tag 0x5346) golden samples match (against baseline)" {
     try checkGolden(&adpcm.golden_swf_mono_fmt, &adpcm.golden_swf_mono_data, &adpcm.golden_swf_mono_expect, "adpcm_swf", 8000, 1, 12625);
 }
 
-test "wav 集成: SWF stereo（tag 0x5346）黄金样本 逐样本一致（验收基准 对照）" {
+test "wav integration: SWF stereo (tag 0x5346) golden samples match (against baseline)" {
     try checkGolden(&adpcm.golden_swf_stereo_fmt, &adpcm.golden_swf_stereo_data, &adpcm.golden_swf_stereo_expect, "adpcm_swf", 8000, 2, 8125);
 }
 
-test "wav 集成: G.722（tag 0x028F）黄金样本 逐样本一致（验收基准 对照）" {
+test "wav integration: G.722 (tag 0x028F) golden samples match (against baseline)" {
     try checkGolden(&adpcm.golden_g722_mono_fmt, &adpcm.golden_g722_mono_data, &adpcm.golden_g722_mono_expect, "adpcm_g722", 16000, 1, 1000000);
 }
 
-test "wav 集成: G.726（tag 0x0045）code_size 2 黄金样本 逐样本一致（验收基准 对照）" {
+test "wav integration: G.726 (tag 0x0045) code_size 2 golden samples match (against baseline)" {
     try checkGolden(&adpcm.golden_g726_2_fmt, &adpcm.golden_g726_2_data, &adpcm.golden_g726_2_expect, "adpcm_g726", 8000, 1, 1000000);
 }
 
-test "wav 集成: G.726（tag 0x0045）code_size 3 黄金样本 逐样本一致（验收基准 对照）" {
+test "wav integration: G.726 (tag 0x0045) code_size 3 golden samples match (against baseline)" {
     try checkGolden(&adpcm.golden_g726_3_fmt, &adpcm.golden_g726_3_data, &adpcm.golden_g726_3_expect, "adpcm_g726", 8000, 1, 1000000);
 }
 
-test "wav 集成: G.726（tag 0x0045）code_size 4 黄金样本 逐样本一致（验收基准 对照）" {
+test "wav integration: G.726 (tag 0x0045) code_size 4 golden samples match (against baseline)" {
     try checkGolden(&adpcm.golden_g726_4_fmt, &adpcm.golden_g726_4_data, &adpcm.golden_g726_4_expect, "adpcm_g726", 8000, 1, 1000000);
 }
 
-test "wav 集成: G.726（tag 0x0045）code_size 5 黄金样本 逐样本一致（验收基准 对照）" {
+test "wav integration: G.726 (tag 0x0045) code_size 5 golden samples match (against baseline)" {
     try checkGolden(&adpcm.golden_g726_5_fmt, &adpcm.golden_g726_5_data, &adpcm.golden_g726_5_expect, "adpcm_g726", 8000, 1, 1000000);
 }
 
-test "wav 集成: OKI ADPCM（tag 0x10）连续流 mono" {
+test "wav integration: OKI ADPCM (tag 0x10) continuous mono stream" {
     const data = [_]u8{ 0x00, 0x00, 0x00, 0x00 }; // 每字节 2 帧 → 8 帧
     // mono：block_align=1（每帧 1 字节）
     const fmt = testFmt(0x10, 1, 8000, 8000, 1, 4, .little);
@@ -2405,7 +2405,7 @@ test "wav 集成: OKI ADPCM（tag 0x10）连续流 mono" {
     try testing.expectEqual(@as(usize, 0), try dec.read(&out, 64, &ch));
 }
 
-test "wav 集成: Yamaha ADPCM（tag 0x20）连续流 stereo + seek 重置状态" {
+test "wav integration: Yamaha ADPCM (tag 0x20) continuous stereo stream + seek resets state" {
     const data = [_]u8{ 0x12, 0x34, 0x56, 0x78 }; // 每字节 1 帧（stereo）→ 4 帧
     // stereo：block_align=2（每帧 2 字节）
     const fmt = testFmt(0x20, 2, 8000, 16000, 2, 4, .little);
@@ -2437,7 +2437,7 @@ test "wav 集成: Yamaha ADPCM（tag 0x20）连续流 stereo + seek 重置状态
     try testing.expectEqualSlices(u8, std.mem.sliceAsBytes(expect[0..8]), out[0..16]);
 }
 
-test "wav 集成: Creative CT（tag 0x200）连续流 mono（open 时 step=511 初始化）" {
+test "wav integration: Creative CT (tag 0x200) continuous mono stream (step=511 at open)" {
     const data = [_]u8{ 0x00, 0x00, 0x00, 0x00 }; // 每字节 2 帧 → 8 帧
     const fmt = testFmt(0x200, 1, 8000, 8000, 1, 4, .little);
     const file = try buildRiff(testing.allocator, "RIFF", .little, &.{
@@ -2463,7 +2463,7 @@ test "wav 集成: Creative CT（tag 0x200）连续流 mono（open 时 step=511 �
     try testing.expectEqualSlices(u8, std.mem.sliceAsBytes(expect[0..8]), out[0..16]);
 }
 
-test "wav 集成: OKI ADPCM（tag 0x10）连续流 stereo 交错" {
+test "wav integration: OKI ADPCM (tag 0x10) continuous stereo stream interleaving" {
     const data = [_]u8{ 0x01, 0x02, 0x03, 0x04 }; // 每字节 1 帧（stereo）→ 4 帧
     const fmt = testFmt(0x10, 2, 8000, 16000, 2, 4, .little);
     const file = try buildRiff(testing.allocator, "RIFF", .little, &.{
@@ -2501,7 +2501,7 @@ fn appendInfoField(list: *std.ArrayList(u8), id: [4]u8, text: []const u8) !void 
     if (text.len & 1 == 1) try list.appendSlice(testing.allocator, &[_]u8{0});
 }
 
-test "wav 集成: RIFF LIST-INFO 标签元数据" {
+test "wav integration: RIFF LIST-INFO tag metadata" {
     const fmt = testFmt(1, 1, 8000, 16000, 2, 16, .little);
     const pcm = [_]u8{ 0x64, 0x00, 0x38, 0xFF }; // 2 帧
 
@@ -2539,7 +2539,7 @@ test "wav 集成: RIFF LIST-INFO 标签元数据" {
     try testing.expectEqualSlices(u8, &pcm, out[0..4]);
 }
 
-test "wav 集成: AIFF NAME/AUTH/ANNO 标签元数据" {
+test "wav integration: AIFF NAME/AUTH/ANNO tag metadata" {
     var comm: [18]u8 = undefined;
     std.mem.writeInt(u16, comm[0..2], 1, .big);
     std.mem.writeInt(u32, comm[2..6], 2, .big);
@@ -2585,7 +2585,7 @@ test "wav 集成: AIFF NAME/AUTH/ANNO 标签元数据" {
     try testing.expectEqualSlices(u8, ssnd[8..12], &out);
 }
 
-test "wav 集成: RIFF LIST 非 INFO（adtl）跳过" {
+test "wav integration: RIFF LIST that is not INFO (adtl) skipped" {
     const fmt = testFmt(1, 1, 8000, 16000, 2, 16, .little);
     const pcm = [_]u8{ 0x64, 0x00, 0x38, 0xFF };
     const adtl = [_]u8{ 'a', 'd', 't', 'l', 0x01, 0x02, 0x03, 0x04 }; // LIST adtl
@@ -2606,7 +2606,7 @@ test "wav 集成: RIFF LIST 非 INFO（adtl）跳过" {
     try testing.expectEqual(@as(usize, 2), try dec.read(&out, 8, &ch));
 }
 
-test "wav 畸形: LIST-INFO 声明超长 → 截断不崩溃" {
+test "wav malformed: LIST-INFO declares an overlong size -> truncated without crashing" {
     const fmt = testFmt(1, 1, 8000, 16000, 2, 16, .little);
     const pcm = [_]u8{ 0x64, 0x00, 0x38, 0xFF };
     // LIST 声明 0xFFFF 字节但实际只有 "INFO" + 一个截断字段（text 16B 声明 / 2B 实际）
@@ -2634,7 +2634,7 @@ test "wav 畸形: LIST-INFO 声明超长 → 截断不崩溃" {
     try testing.expectEqual(@as(usize, 2), try dec.read(&out, 8, &ch));
 }
 
-test "wav 集成: GSM_MS（tag 0x31）端到端黄金 + seek 块对齐" {
+test "wav integration: GSM_MS (tag 0x31) end-to-end golden + seek block alignment" {
     // 真实数据：libgsm_ms 编码 960 样本 440Hz 正弦（/tmp/gsm_ref.wav data 区，3 块 × 65B），
     // 解码期望与 验收基准 原生输出逐字节一致（gsm.zig 已锚定黄金）。
     const data = [_]u8{
@@ -2704,7 +2704,7 @@ test "wav 集成: GSM_MS（tag 0x31）端到端黄金 + seek 块对齐" {
     try testing.expectEqualSlices(u8, std.mem.sliceAsBytes(expect_seek[0..640]), out[0..1280]);
 }
 
-test "wav 集成: AIFC GSM（'GSM '）端到端" {
+test "wav integration: AIFC GSM end to end" {
     // 与 GSM_MS 同源音频的纯 GSM 封装（198B = 6 帧 × 33B，MSB 位序）
     var comm: [22]u8 = undefined; // 18 + compressionType "GSM "
     std.mem.writeInt(u16, comm[0..2], 1, .big); // channels
@@ -2765,7 +2765,7 @@ test "wav 集成: AIFC GSM（'GSM '）端到端" {
     try testing.expectEqual(@as(usize, 0), try dec.read(&out, 960, &ch)); // EOF
 }
 
-test "wav 集成: AIFC MAC6（'MAC6'）mono 端到端黄金 + seek 块对齐" {
+test "wav integration: AIFC MAC6 mono end-to-end golden + seek block alignment" {
     // 黄金数据（mace.zig）由独立 Python 参考实现生成，并已与 验收基准 官方 mace6 解码器逐样本一致
     const data = mace.golden_m6m;
     var comm: [22]u8 = undefined; // 18 + compressionType "MAC6"
@@ -2810,7 +2810,7 @@ test "wav 集成: AIFC MAC6（'MAC6'）mono 端到端黄金 + seek 块对齐" {
     try testing.expectEqualSlices(u8, std.mem.sliceAsBytes(&expect_seek), out[0..156]);
 }
 
-test "wav 集成: AIFC MAC3（'MAC3'）mono 端到端黄金" {
+test "wav integration: AIFC MAC3 mono end-to-end golden" {
     const data = mace.golden_m3m;
     var comm: [22]u8 = undefined;
     std.mem.writeInt(u16, comm[0..2], 1, .big);
@@ -2843,7 +2843,7 @@ test "wav 集成: AIFC MAC3（'MAC3'）mono 端到端黄金" {
     try testing.expectEqual(@as(usize, 0), try dec.read(&out, 60, &ch)); // EOF
 }
 
-test "wav 集成: AIFC MAC6（'MAC6'）立体声端到端" {
+test "wav integration: AIFC MAC6 stereo end to end" {
     const data = mace.golden_m6s;
     var comm: [22]u8 = undefined;
     std.mem.writeInt(u16, comm[0..2], 2, .big); // channels
@@ -2877,7 +2877,7 @@ test "wav 集成: AIFC MAC6（'MAC6'）立体声端到端" {
     try testing.expectEqual(@as(usize, 0), try dec.read(&out, 60, &ch)); // EOF
 }
 
-test "wav 集成: RIFF smpl + cue 解析（循环点/提示点）" {
+test "wav integration: RIFF smpl + cue parse (loop and cue points)" {
     const fmt = testFmt(1, 2, 44100, 176400, 4, 16, .little);
     const pcm = [_]u8{ 0x64, 0x00, 0x38, 0xFF, 0x00, 0x01, 0xFE, 0xFF }; // 2 帧交错（8B）
 
@@ -2938,7 +2938,7 @@ test "wav 集成: RIFF smpl + cue 解析（循环点/提示点）" {
     try testing.expectEqualSlices(u8, &pcm, out[0..8]);
 }
 
-test "wav 畸形: smpl/cue 计数超载 → clamp 保留已解析条目" {
+test "wav malformed: smpl/cue count overloaded -> clamp and keep parsed entries" {
     const fmt = testFmt(1, 1, 8000, 16000, 2, 16, .little);
     const pcm = [_]u8{ 0x64, 0x00, 0x38, 0xFF };
 
@@ -2972,7 +2972,7 @@ test "wav 畸形: smpl/cue 计数超载 → clamp 保留已解析条目" {
     try testing.expectEqual(@as(usize, 0), info.cue_points.len);
 }
 
-test "wav 集成: RIFX（大端）smpl/cue 解析" {
+test "wav integration: RIFX (big-endian) smpl/cue parse" {
     // 大端字段验证：ctx.endian 应用于 smpl/cue 的字段读取
     var smpl: [36 + 24]u8 = @splat(0);
     std.mem.writeInt(u32, smpl[28..32], 1, .big);
@@ -3068,7 +3068,7 @@ fn buildAu(allocator: std.mem.Allocator, encoding: u32, rate: u32, channels: u32
     return buf.toOwnedSlice(allocator);
 }
 
-test "caf 集成: lpcm s16le mono（镜像 验收基准 布局：desc + chan + info + data）" {
+test "caf integration: lpcm s16le mono (mirrors the baseline layout: desc + chan + info + data)" {
     // data：4 帧 s16 LE
     var pcm: [8]u8 = undefined;
     const vals = [_]i16{ 1000, -1000, 2000, -2000 };
@@ -3107,7 +3107,7 @@ test "caf 集成: lpcm s16le mono（镜像 验收基准 布局：desc + chan + i
     try testing.expectEqual(@as(usize, 0), try dec.read(&out, 4, &ch)); // EOF
 }
 
-test "caf 集成: lpcm s16be stereo（chan 后置跳过 + 大端直出）" {
+test "caf integration: lpcm s16be stereo (chan skipped after desc + big-endian passthrough)" {
     var pcm: [8]u8 = undefined;
     const vals = [_]i16{ 1000, -1000, 2000, -2000 };
     for (vals, 0..) |v, i| std.mem.writeInt(i16, pcm[2 * i ..][0..2], v, .big);
@@ -3138,7 +3138,7 @@ test "caf 集成: lpcm s16be stereo（chan 后置跳过 + 大端直出）" {
     try testing.expectEqual(@as(usize, 0), try dec.read(&out, 4, &ch));
 }
 
-test "caf 集成: lpcm f32le（flags 0x3 = float|LE）与 f64be（flags 0x1）" {
+test "caf integration: lpcm f32le (flags 0x3 = float|LE) and f64be (flags 0x1)" {
     // f32le mono：2 样本
     var p32: [8]u8 = undefined;
     const f32v = [_]f32{ 0.5, -1.25 };
@@ -3189,7 +3189,7 @@ test "caf 集成: lpcm f32le（flags 0x3 = float|LE）与 f64be（flags 0x1）" 
     try testing.expectEqualSlices(u8, p64[0..32], out64[0..32]);
 }
 
-test "caf 畸形: 非 lpcm codec（alac）→ UnsupportedFormat" {
+test "caf malformed: non-lpcm codec (alac) -> UnsupportedFormat" {
     const desc = cafDescPayload(44100.0, "alac".*, 0, 0, 0, 2, 0);
     const file = try buildCaf(testing.allocator, &.{.{ .id = "desc".*, .payload = &desc }});
     defer testing.allocator.free(file);
@@ -3197,7 +3197,7 @@ test "caf 畸形: 非 lpcm codec（alac）→ UnsupportedFormat" {
     try testing.expectError(error.UnsupportedFormat, openMem(testing.allocator, file, &info));
 }
 
-test "caf 畸形: desc 可变包（fpp 0）→ UnsupportedFormat；缺 desc → Corrupt" {
+test "caf malformed: variable packets in desc (fpp 0) -> UnsupportedFormat; missing desc -> Corrupt" {
     // lpcm + frames_per_packet 0（可变 → 需 pakt）
     const desc = cafDescPayload(44100.0, "lpcm".*, 0x2, 2, 0, 1, 16);
     const file = try buildCaf(testing.allocator, &.{.{ .id = "desc".*, .payload = &desc }});
@@ -3211,7 +3211,7 @@ test "caf 畸形: desc 可变包（fpp 0）→ UnsupportedFormat；缺 desc → 
     try testing.expectError(error.Corrupt, openMem(testing.allocator, file2, &info));
 }
 
-test "au 集成: s16be mono + s24be stereo（大端 PCM 直出，annotation 跳过）" {
+test "au integration: s16be mono + s24be stereo (big-endian PCM passthrough, annotation skipped)" {
     // s16be mono 4 帧
     var p16: [8]u8 = undefined;
     const v16 = [_]i16{ 1000, -2000, 3000, -4000 };
@@ -3256,7 +3256,7 @@ test "au 集成: s16be mono + s24be stereo（大端 PCM 直出，annotation 跳�
     try testing.expectEqualSlices(u8, &p24, &out24);
 }
 
-test "au 集成: f32be + f64be float 直通；s8 有符号 codec" {
+test "au integration: f32be + f64be float passthrough; s8 signed codec" {
     var pf: [8]u8 = undefined;
     const f32v = [_]f32{ 0.5, -0.25 };
     for (f32v, 0..) |v, i| std.mem.writeInt(u32, pf[4 * i ..][0..4], @bitCast(v), .big);
@@ -3286,7 +3286,7 @@ test "au 集成: f32be + f64be float 直通；s8 有符号 codec" {
     try testing.expectEqualSlices(u8, &s8, out8[0..4]);
 }
 
-test "au 畸形: encoding 1（mulaw）→ UnsupportedFormat；data_size 未知 0xFFFFFFFF" {
+test "au malformed: encoding 1 (mulaw) -> UnsupportedFormat; data_size unknown 0xFFFFFFFF" {
     var p16: [4]u8 = undefined;
     std.mem.writeInt(i16, p16[0..2], 100, .big);
     std.mem.writeInt(i16, p16[2..4], -100, .big);

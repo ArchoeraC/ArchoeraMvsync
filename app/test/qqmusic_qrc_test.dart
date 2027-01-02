@@ -12,7 +12,7 @@ import 'package:archoera_mvsync/apis/qqmusic/core/qrc.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  test('qmDecryptQrc：无数据抛错', () {
+  test('qmDecryptQrc: throws when there is no data', () {
     expect(() => qmDecryptQrc(''), throwsA(anything));
   });
 }

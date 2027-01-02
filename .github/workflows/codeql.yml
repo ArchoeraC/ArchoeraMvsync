@@ -68,7 +68,7 @@ jobs:
         with:
           output: ${{ runner.temp }}/codeql-results
           upload: never
-      - name: 过滤 vendored 第三方 SARIF 结果
+      - name: Filter vendored third-party SARIF results
         shell: bash
         run: |
           set -euo pipefail

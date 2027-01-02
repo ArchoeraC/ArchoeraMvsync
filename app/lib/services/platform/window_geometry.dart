@@ -60,6 +60,6 @@ void saveWindowGeometry(ProviderContainer container) {
           y: geometry.y,
         );
   } catch (err) {
-    Log.w('lifecycle', '窗口几何保存失败（忽略）: $err');
+    Log.w('lifecycle', 'save window geometry failed (ignored): $err');
   }
 }

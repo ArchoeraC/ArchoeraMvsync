@@ -24,7 +24,7 @@ internal static partial class EndToEnd
         var audio = Path.Combine(dir, "song.mp3");
 
         LrcReader.ResetDirectoryCache();
-        Program.Check("lrc 缓存: 空目录无侧车", LrcReader.FindSidecar(audio) is null,
+        Program.Check("lrc cache: an empty directory has no sidecar", LrcReader.FindSidecar(audio) is null,
             LrcReader.FindSidecar(audio) ?? "(null)");
 
         // 主侧车（小写）+ 显式分层侧车：一次目录枚举后应三类都能解析
@@ -37,9 +37,9 @@ internal static partial class EndToEnd
         LrcReader.ResetDirectoryCache();
 
         var layers = LrcReader.Read(audio);
-        Program.Check("lrc 缓存: 主侧车命中", layers.Exists && layers.Text == "原文", layers.Text);
-        Program.Check("lrc 缓存: 译文层命中", layers.Translation == "译文", layers.Translation);
-        Program.Check("lrc 缓存: 音译层命中", layers.Romaji == "yi wen", layers.Romaji);
+        Program.Check("lrc cache: the main sidecar hits", layers.Exists && layers.Text == "原文", layers.Text);
+        Program.Check("lrc cache: the translation layer hits", layers.Translation == "译文", layers.Translation);
+        Program.Check("lrc cache: the transliteration layer hits", layers.Romaji == "yi wen", layers.Romaji);
 
         // 同名多份（仅大小写 / 名字序不同）→ 取文件名序（Ordinal）最小者，确定性
         var dupUpper = Path.Combine(dir, "SONG.lrc");
@@ -48,21 +48,21 @@ internal static partial class EndToEnd
         File.WriteAllText(dupLower, "[00:01.00]小写\n", new UTF8Encoding(false));
         LrcReader.ResetDirectoryCache();
         // Ordinal 序：'S'(0x53) < 's'(0x73)，且 'O'(0x4F) < 'o'(0x6F) → SONG.lrc 胜出
-        Program.Check("lrc 缓存: 同名取 Ordinal 最小者", LrcReader.FindSidecar(audio) == dupUpper,
+        Program.Check("lrc cache: same-name files pick the smallest ordinal", LrcReader.FindSidecar(audio) == dupUpper,
             Path.GetFileName(LrcReader.FindSidecar(audio) ?? "(null)"));
 
         // 新增侧车且**目录 mtime 前进**（显式推进，避免依赖 FS 时间粒度）→ 缓存失效、立即可见
         var added = Path.Combine(dir, "added.mp3");
-        Program.Check("lrc 缓存: 新曲目初始无侧车", LrcReader.FindSidecar(added) is null);
+        Program.Check("lrc cache: a new track starts without a sidecar", LrcReader.FindSidecar(added) is null);
         var addedLrc = Path.Combine(dir, "added.lrc");
         File.WriteAllText(addedLrc, "[00:01.00]新增\n", new UTF8Encoding(false));
         Directory.SetLastWriteTimeUtc(dir, Directory.GetLastWriteTimeUtc(dir).AddSeconds(2));
-        Program.Check("lrc 缓存: 目录 mtime 变化后可见", LrcReader.FindSidecar(added) == addedLrc,
+        Program.Check("lrc cache: visible once the directory mtime changes", LrcReader.FindSidecar(added) == addedLrc,
             Path.GetFileName(LrcReader.FindSidecar(added) ?? "(null)"));
 
         // 显式清空缓存（每次构建开始前调用）：清后仍能正确解析
-        Program.Check("lrc 缓存: Reset 返回清理条目数", LrcReader.ResetDirectoryCache() >= 1);
-        Program.Check("lrc 缓存: Reset 后主侧车仍命中", LrcReader.FindSidecar(audio) == dupUpper,
+        Program.Check("lrc cache: Reset returns the number of cleared entries", LrcReader.ResetDirectoryCache() >= 1);
+        Program.Check("lrc cache: the main sidecar still hits after Reset", LrcReader.FindSidecar(audio) == dupUpper,
             Path.GetFileName(LrcReader.FindSidecar(audio) ?? "(null)"));
 
         // ---- BeginScan（扫描器入口）：本轮**信任**目录 mtime，但侧车**文件**仍逐个 stat ----
@@ -73,7 +73,7 @@ internal static partial class EndToEnd
         File.WriteAllText(scanLrc, "[00:01.00]第一版\n", new UTF8Encoding(false));
         LrcReader.BeginScan();
         var first = LrcReader.Find(scanAudio);
-        Program.Check("lrc 扫描域: 首轮可见", first.Exists && first.Main == scanLrc,
+        Program.Check("lrc scan scope: visible in the first run", first.Exists && first.Main == scanLrc,
             Path.GetFileName(first.Main ?? "(null)"));
 
         // 侧车**内容**改写（同名）：仍必须看到新 mtime/size —— 这是「信任目录 mtime」安全的前提
@@ -81,20 +81,20 @@ internal static partial class EndToEnd
         File.WriteAllText(scanLrc, "[00:01.00]第二版内容更长一点\n", new UTF8Encoding(false));
         File.SetLastWriteTimeUtc(scanLrc, DateTime.UtcNow.AddSeconds(5));
         var rewritten = LrcReader.Find(scanAudio);
-        Program.Check("lrc 扫描域: 同名改写仍逐个 stat（mtime 前进）",
+        Program.Check("lrc scan scope: same-name rewrites still stat each file (the mtime advances)",
             rewritten.Mtime > beforeMtime && rewritten.Size != first.Size,
             $"{rewritten.Mtime}>{beforeMtime} size={rewritten.Size}/{first.Size}");
 
         // 本轮**新增**侧车：信任目录 mtime → 本轮不发现（与 scanner 对媒体文件的语义一致：
         // 扫描中途落盘的由下一轮发现）；下一轮 BeginScan 即可见
         var lateAudio = Path.Combine(scanDir, "late.mp3");
-        Program.Check("lrc 扫描域: 新曲目本轮无侧车", !LrcReader.Find(lateAudio).Exists);
+        Program.Check("lrc scan scope: a new track has no sidecar this run", !LrcReader.Find(lateAudio).Exists);
         var lateLrc = Path.Combine(scanDir, "late.lrc");
         File.WriteAllText(lateLrc, "[00:01.00]迟到\n", new UTF8Encoding(false));
-        Program.Check("lrc 扫描域: 本轮新增侧车不在本轮生效（信任目录语义）",
-            !LrcReader.Find(lateAudio).Exists, "(应在下一轮可见)");
+        Program.Check("lrc scan scope: sidecars added this run do not apply until the next one (trusted directory semantics)",
+            !LrcReader.Find(lateAudio).Exists, "(expected in the next run)");
         LrcReader.BeginScan();
-        Program.Check("lrc 扫描域: 下一轮可见新侧车", LrcReader.Find(lateAudio).Main == lateLrc,
+        Program.Check("lrc scan scope: the next run sees a new sidecar", LrcReader.Find(lateAudio).Main == lateLrc,
             Path.GetFileName(LrcReader.Find(lateAudio).Main ?? "(null)"));
     }
 
@@ -110,10 +110,10 @@ internal static partial class EndToEnd
         var sidecar = Path.Combine(dir, "enc.LRC"); // 大小写不敏感
         File.WriteAllText(sidecar, "[00:01.00]第一行\n[ar:某人]\n\n[00:02.00]第二行\n", new UTF8Encoding(true));
         var read = LrcReader.Read(audio);
-        Program.Check("lrc: 存在", read.Exists);
-        Program.Check("lrc: 大小写不敏感命中", LrcReader.FindSidecar(audio) is not null);
-        Program.Check("lrc: 标签已剥离", read.Text == "第一行\n第二行", read.Text.Replace("\n", "\\n"));
-        Program.Check("lrc: 行数==2", read.LineCount == 2, read.LineCount.ToString());
+        Program.Check("lrc: exists", read.Exists);
+        Program.Check("lrc: matched case-insensitively", LrcReader.FindSidecar(audio) is not null);
+        Program.Check("lrc: tags are stripped", read.Text == "第一行\n第二行", read.Text.Replace("\n", "\\n"));
+        Program.Check("lrc: line count==2", read.LineCount == 2, read.LineCount.ToString());
         Program.Check("lrc: size>0", read.Size > 0, read.Size.ToString());
 
         // UTF-16 LE（BOM）
@@ -121,7 +121,7 @@ internal static partial class EndToEnd
         var sidecar16 = Path.Combine(dir, "u16.lrc");
         File.WriteAllText(sidecar16, "[00:01.00]你好世界\n", new UnicodeEncoding(bigEndian: false, byteOrderMark: true));
         var read16 = LrcReader.Read(audio16);
-        Program.Check("lrc: UTF-16LE 解码", read16.Exists && read16.Text == "你好世界", read16.Text);
+        Program.Check("lrc: UTF-16LE decoding", read16.Exists && read16.Text == "你好世界", read16.Text);
 
         // GBK / GB18030 双字节（无 BOM）：严格 UTF-8 失败 → 表解码。
         var audioGb = Path.Combine(dir, "gbk.mp3");
@@ -134,7 +134,7 @@ internal static partial class EndToEnd
         };
         File.WriteAllBytes(sidecarGb, gbk);
         var readGb = LrcReader.Read(audioGb);
-        Program.Check("lrc: GBK 解码", readGb.Exists && readGb.Text == "你好世界", readGb.Text);
+        Program.Check("lrc: GBK decoding", readGb.Exists && readGb.Text == "你好世界", readGb.Text);
 
         // GBK 混排 ASCII 标签与中文，多行；标签剥离后应得中文文本。
         var audioGb2 = Path.Combine(dir, "gbk2.mp3");
@@ -145,10 +145,10 @@ internal static partial class EndToEnd
         gbk2.Add(0x0A);
         File.WriteAllBytes(sidecarGb2, gbk2.ToArray());
         var readGb2 = LrcReader.Read(audioGb2);
-        Program.Check("lrc: GBK 混排解码", readGb2.Exists && readGb2.Text == "蓝天白云", readGb2.Text);
+        Program.Check("lrc: mixed GBK decoding", readGb2.Exists && readGb2.Text == "蓝天白云", readGb2.Text);
 
         // 无侧车
-        Program.Check("lrc: 无侧车 Exists=false", !LrcReader.Read(Path.Combine(dir, "none.mp3")).Exists);
+        Program.Check("lrc: without a sidecar Exists=false", !LrcReader.Read(Path.Combine(dir, "none.mp3")).Exists);
     }
 
     /* ------------------------------------------------------------------ */
@@ -205,68 +205,68 @@ internal static partial class EndToEnd
         }
 
         var result = RunEngine(db, index, full: true, lrc: true);
-        Program.Check("层拆分: indexed==7", result.Indexed == 7, result.Indexed.ToString());
+        Program.Check("layer split: indexed==7", result.Indexed == 7, result.Indexed.ToString());
 
         // 内嵌与侧车**完全相同** → 只索引一份（真实曲库 126/151 首属这种情形，否则同一段
         // 文本在倒排里存两遍）。判定用 EraStore DocStore 的逐列 token 数：两行除
         // 侧车外完全一致，故去重生效时 12 列长度逐列相同（未去重则歌词 / 拼音列翻倍）。
         var dupSize = DocLengths(index, "tDUP");
         var oneSize = DocLengths(index, "tONE");
-        Program.Check("去重: 内嵌==侧车时逐列 token 数与仅内嵌完全一致",
+        Program.Check("dedup: with an embedded copy equal to the sidecar every column token count matches the embedded-only case",
             dupSize.Length == 12 && dupSize.SequenceEqual(oneSize),
             $"{string.Join(',', dupSize)} vs {string.Join(',', oneSize)}");
 
         // 内嵌双语（同时间戳 3 行）：原文 / 译文 / 音译分别入列，互不掺混。
-        Program.Check("层拆分: 内嵌原文 '我爱你' 命中原文列 tB",
+        Program.Check("layer split: the embedded source 我爱你 hits the source column of tB",
             MatchContainsTrack(index, "{lyrics_tok} : \"我爱 爱你\"", "tB"));
-        Program.Check("层拆分: 内嵌英文译文 'love' 命中译文列 tB",
+        Program.Check("layer split: the embedded English translation love hits the translation column of tB",
             MatchContainsTrack(index, "{lyrics_tr_tok} : \"love\"", "tB"));
-        Program.Check("层拆分: 内嵌罗马音 'wo' 命中音译列 tB",
+        Program.Check("layer split: the embedded romaji wo hits the transliteration column of tB",
             MatchContainsTrack(index, "{lyrics_rom_tok} : \"wo\"", "tB"));
-        Program.Check("层拆分: 原文列不含译文 'love'（不回退）",
+        Program.Check("layer split: the source column excludes the translation love (no fallback)",
             !MatchContainsTrack(index, "{lyrics_tok} : \"love\"", "tB"));
-        Program.Check("层拆分: 译文列不含原文 '我'",
+        Program.Check("layer split: the translation column excludes the source 我",
             MatchCount(index, "{lyrics_tr_tok} : \"我\"") == 0);
 
         // 显式侧车：主 .lrc 原文入原文列；.trans.lrc / .romaji.lrc 各入对应层。
-        Program.Check("侧车: 主 .lrc 原文 '月亮' 命中原文列 tC",
+        Program.Check("sidecar: the main .lrc source 月亮 hits the source column of tC",
             MatchContainsTrack(index, "{lyrics_tok} : \"月亮\"", "tC"));
-        Program.Check("侧车: .trans.lrc 'moon' 命中译文列 tC",
+        Program.Check("sidecar: .trans.lrc moon hits the translation column of tC",
             MatchContainsTrack(index, "{lyrics_tr_tok} : \"moon\"", "tC"));
-        Program.Check("侧车: .romaji.lrc 'yue' 命中音译列 tC",
+        Program.Check("sidecar: .romaji.lrc yue hits the transliteration column of tC",
             MatchContainsTrack(index, "{lyrics_rom_tok} : \"yue\"", "tC"));
 
         // 双语主 .lrc（同时间戳 3 行）：英文译文可被英文查询命中，罗马音命中音译列。
-        Program.Check("双语.lrc: 原文 '你好' 命中原文列 tH",
+        Program.Check("bilingual .lrc: the source 你好 hits the source column of tH",
             MatchContainsTrack(index, "{lyrics_tok} : \"你好\"", "tH"));
-        Program.Check("双语.lrc: 英文译文 'hello' 命中译文列 tH",
+        Program.Check("bilingual .lrc: the English translation hello hits the translation column of tH",
             MatchContainsTrack(index, "{lyrics_tr_tok} : \"hello\"", "tH"));
-        Program.Check("双语.lrc: 罗马音 'hao' 命中音译列 tH",
+        Program.Check("bilingual .lrc: the romaji hao hits the transliteration column of tH",
             MatchContainsTrack(index, "{lyrics_rom_tok} : \"hao\"", "tH"));
 
         // 纯文本：整体入原文列；译文 / 音译层空。
-        Program.Check("纯文本: '只此' 命中原文列 tD",
+        Program.Check("plain text: 只此 hits the source column of tD",
             MatchContainsTrack(index, "{lyrics_tok} : \"只此\"", "tD"));
-        Program.Check("纯文本: 译文列为空",
+        Program.Check("plain text: the translation column is empty",
             MatchCount(index, "{lyrics_tr_tok} : \"只此\"") == 0);
 
         // 无译文：原文命中；译文 / 音译层空。
         // 字面歌词层只入 bigram（T3.7），故表达式用 bigram 短语（不再含单字 unigram）。
-        Program.Check("无译文: '没有翻译' 命中原文列 tE",
+        Program.Check("no translation: 没有翻译 hits the source column of tE",
             MatchContainsTrack(index, "{lyrics_tok} : \"没有 有翻 翻译\"", "tE"));
-        Program.Check("无译文: 译文列空（tE 不命中）",
+        Program.Check("no translation: the translation column is empty and tE does not hit",
             !MatchContainsTrack(index, "{lyrics_tr_tok} : \"没有 有翻 翻译\"", "tE"));
 
         // T1 素材就位（查询侧跨语言候选由 Dart 编译，这里验证索引内容可供召回）：
         // 英文词 love 的候选汉字含「爱」；英文查询经候选「爱」可命中含「爱」的中文内容（tB 原文）。
-        Program.Check("T1 素材: AnalyzeQuery('love') 候选含 爱",
+        Program.Check("T1 material: AnalyzeQuery('love') candidates include 爱",
             Analyzer.AnalyzeQuery("love").CrossLingual.Contains("爱"));
-        Program.Check("T1 素材: 候选 '爱' 命中 tB 原文",
+        Program.Check("T1 material: the candidate 爱 hits the source of tB",
             MatchContainsTrack(index, "{lyrics_tok} : \"爱\"*", "tB"));
         // 反向：汉字「爱」的英文释义词含 love；可命中含 love 的英文层（tB 译文）。
-        Program.Check("T1 素材: AnalyzeQuery('爱') 候选含 love",
+        Program.Check("T1 material: AnalyzeQuery('爱') candidates include love",
             Analyzer.AnalyzeQuery("爱").CrossLingual.Contains("love"));
-        Program.Check("T1 素材: 候选 'love' 命中 tB 译文",
+        Program.Check("T1 material: the candidate love hits the translation of tB",
             MatchContainsTrack(index, "{lyrics_tr_tok} : \"love\"", "tB"));
     }
 
@@ -317,56 +317,56 @@ internal static partial class EndToEnd
             Console.SetError(originalError);
         }
 
-        Program.Check("预处理集成: 5 首全部索引", result.Indexed == 5, result.Indexed.ToString());
+        Program.Check("preprocessing integration: all 5 tracks are indexed", result.Indexed == 5, result.Indexed.ToString());
 
         // ---- 去重：副歌 5 行 → 3 行；3 行共 8 个 bigram（3+3+2）----
         var dupLengths = DocLengths(index, "dup");
-        Program.Check("预处理集成: 重复副歌只索引一次（歌词 token = 8）",
+        Program.Check("preprocessing integration: a repeated chorus is indexed once (lyrics tokens = 8)",
             dupLengths[4] == 8, dupLengths[4].ToString());
-        Program.Check("预处理集成: 去重后行内短语仍连续",
+        Program.Check("preprocessing integration: in-line phrases stay contiguous after deduplication",
             MatchContainsTrack(index, "{lyrics_tok} : \"副歌 歌一 一句\"", "dup"));
-        Program.Check("预处理集成: 首现顺序保留（主歌在重复句前）",
+        Program.Check("preprocessing integration: first-seen order is kept (the verse precedes the repeated line)",
             MatchContainsTrack(index, "{lyrics_tok} : \"主歌 歌一 一句\"", "dup"));
 
         // ---- T3.7：字面歌词列无 unigram；元数据列仍有 ----
-        Program.Check("预处理集成: 歌词列不再有单字 unigram",
+        Program.Check("preprocessing integration: lyrics columns no longer hold single-character unigrams",
             MatchCount(index, "{lyrics_tok} : \"句\"") == 0,
             MatchCount(index, "{lyrics_tok} : \"句\"").ToString());
-        Program.Check("预处理集成: 元数据列仍有 unigram（标题「副」）",
+        Program.Check("preprocessing integration: metadata columns still hold unigrams (the title 副)",
             MatchContainsTrack(index, "{title_tok} : \"副\"", "dup"));
-        Program.Check("预处理集成: 正常歌词 token 不变（晴天 + 雨天 = 2 bigram）",
+        Program.Check("preprocessing integration: ordinary lyrics tokens are unchanged (晴天 plus 雨天 = 2 bigrams)",
             DocLengths(index, "normal")[4] == 2, DocLengths(index, "normal")[4].ToString());
 
         // ---- V6 护栏：逐层截断 + metric + 每曲一次 warn ----
-        Program.Check("预处理集成: metric = (曲目, 层) 4 次",
+        Program.Check("preprocessing integration: the metric is recorded 4 times per track and layer",
             result.LyricsTruncatedLayers == 4, result.LyricsTruncatedLayers.ToString());
-        Program.Check("预处理集成: metric = 受影响曲目 3 首",
+        Program.Check("preprocessing integration: the metric reports 3 affected tracks",
             result.LyricsTruncatedTracks == 3, result.LyricsTruncatedTracks.ToString());
-        Program.Check("预处理集成: 行护栏截到 4096 行（每行字母+数字=2 token）",
+        Program.Check("preprocessing integration: the line guard truncates to 4096 lines (each line of letters and digits gives 2 tokens)",
             DocLengths(index, "guardLines")[4] == 8192,
             DocLengths(index, "guardLines")[4].ToString());
-        Program.Check("预处理集成: 同曲原文 + 译文两层独立截断",
+        Program.Check("preprocessing integration: the source and translation layers of one track truncate independently",
             DocLengths(index, "multi")[4] == 8192 && DocLengths(index, "multi")[5] == 8192,
             $"{DocLengths(index, "multi")[4]}/{DocLengths(index, "multi")[5]}");
 
         var captured = log.ToString();
-        Program.Check("预处理集成: 每曲最多 warn 一次（行护栏）",
+        Program.Check("preprocessing integration: at most one warning per track (line guard)",
             Occurrences(captured, "track=guardLines") == 1,
             Occurrences(captured, "track=guardLines").ToString());
-        Program.Check("预处理集成: 每曲最多 warn 一次（字节护栏）",
+        Program.Check("preprocessing integration: at most one warning per track (byte guard)",
             Occurrences(captured, "track=guardBytes") == 1,
             Occurrences(captured, "track=guardBytes").ToString());
-        Program.Check("预处理集成: 多层超限只 warn 一次（multi）",
+        Program.Check("preprocessing integration: several over-limit layers still warn once (multi)",
             Occurrences(captured, "track=multi") == 1,
             Occurrences(captured, "track=multi").ToString());
-        Program.Check("预处理集成: 正常曲目不 warn",
+        Program.Check("preprocessing integration: healthy tracks never warn",
             Occurrences(captured, "track=dup") == 0
             && Occurrences(captured, "track=normal") == 0,
             captured);
 
         // ---- 结果 JSON：新增字段 additive（不改既有键） ----
         var resultJson = IndexerJson.Result(result);
-        Program.Check("预处理集成: 结果 JSON 含 lyricsTruncatedLayers/Tracks",
+        Program.Check("preprocessing integration: the result JSON contains lyricsTruncatedLayers and lyricsTruncatedTracks",
             resultJson.Contains("\"lyricsTruncatedLayers\":4", StringComparison.Ordinal)
             && resultJson.Contains("\"lyricsTruncatedTracks\":3", StringComparison.Ordinal)
             && resultJson.Contains("\"eraLiveDocs\":5", StringComparison.Ordinal),
@@ -376,7 +376,7 @@ internal static partial class EndToEnd
             LyricsTruncatedLayers = 4,
             LyricsTruncatedTracks = 3,
         });
-        Program.Check("预处理集成: 进度 JSON 含截断计数",
+        Program.Check("preprocessing integration: the progress JSON contains the truncation counts",
             progressJson.Contains("\"lyricsTruncatedLayers\":4", StringComparison.Ordinal)
             && progressJson.Contains("\"lyricsTruncatedTracks\":3", StringComparison.Ordinal),
             progressJson);
@@ -387,7 +387,7 @@ internal static partial class EndToEnd
         {
             cmd.CommandText = "SELECT lyrics FROM tracks WHERE id='dup'";
             var stored = cmd.ExecuteScalar() as string;
-            Program.Check("预处理集成: library.db 原文未被改写",
+            Program.Check("preprocessing integration: library.db source rows are not rewritten",
                 string.Equals(stored, chorusLyrics, StringComparison.Ordinal), stored ?? "(null)");
         }
     }
@@ -436,12 +436,12 @@ internal static partial class EndToEnd
 
         // ---- 默认关：不生成歌词读音 ----
         var off = RunEngine(db, index, full: true, options: new IndexerOptions { IndexLrc = true });
-        Program.Check("歌词罗马音: 默认关 indexed==2", off.Indexed == 2, off.Indexed.ToString());
-        Program.Check("歌词罗马音: 默认关 meta.romaji_lyrics==0",
+        Program.Check("lyrics romaji: disabled by default gives indexed==2", off.Indexed == 2, off.Indexed.ToString());
+        Program.Check("lyrics romaji: disabled by default sets meta.romaji_lyrics==0",
             !ManifestHas(ReadManifest(index), EraStore.ManifestOptionsBits.RomajiLyrics));
-        Program.Check("歌词罗马音: 默认关不生成 tJ 读音 bigram", MatchCount(index, SoraPhrase) == 0,
+        Program.Check("lyrics romaji: disabled by default generates no reading bigrams for tJ", MatchCount(index, SoraPhrase) == 0,
             MatchCount(index, SoraPhrase).ToString());
-        Program.Check("歌词罗马音: 默认关 LRC 音译整词仍在（tK）",
+        Program.Check("lyrics romaji: disabled by default keeps the whole LRC transliteration word (tK)",
             MatchContainsTrack(index, "{lyrics_rom_tok} : \"sora\"", "tK"));
 
         // ---- 开启（增量请求也会因选项变化升级为全量）----
@@ -453,25 +453,25 @@ internal static partial class EndToEnd
                 LyricsPinyin = true,
                 RomajiLyrics = true,
             });
-        Program.Check("歌词罗马音: 开关变化触发全量", on.Full);
-        Program.Check("歌词罗马音: 开启 meta.romaji_lyrics==1",
+        Program.Check("lyrics romaji: toggling the flag triggers a full build", on.Full);
+        Program.Check("lyrics romaji: enabled sets meta.romaji_lyrics==1",
             ManifestHas(ReadManifest(index), EraStore.ManifestOptionsBits.RomajiLyrics));
-        Program.Check("歌词罗马音: tJ 生成读音 bigram 可命中", MatchContainsTrack(index, SoraPhrase, "tJ"));
-        Program.Check("歌词罗马音: 用户音译未被覆盖（tK 整词仍在）",
+        Program.Check("lyrics romaji: the generated reading bigrams of tJ match", MatchContainsTrack(index, SoraPhrase, "tJ"));
+        Program.Check("lyrics romaji: user transliterations are not overwritten (the whole word of tK remains)",
             MatchContainsTrack(index, "{lyrics_rom_tok} : \"sora\"", "tK"));
         var readingExpr = SearchQuery.CompileReading(Analyzer.AnalyzeQuery("sora"), metadata: false);
-        Program.Check("歌词罗马音: 查询侧读音趟命中生成列",
+        Program.Check("lyrics romaji: the query-side reading pass hits the generated column",
             readingExpr is not null && MatchContainsTrack(index, readingExpr, "tJ"), readingExpr ?? "(null)");
 
         // ---- 再关闭：只写偏好，保留现有索引 ----
         var back = RunEngine(db, index, full: false, options: new IndexerOptions { IndexLrc = true });
-        Program.Check("歌词罗马音: 关闭不强制重建", !back.Full, back.Full.ToString());
-        Program.Check("歌词罗马音: 旧索引仍可命中生成列（重建后才会清）",
+        Program.Check("lyrics romaji: disabling does not force a rebuild", !back.Full, back.Full.ToString());
+        Program.Check("lyrics romaji: the old index still hits the generated column (cleared only after a rebuild)",
             MatchContainsTrack(index, SoraPhrase, "tJ"));
 
         // 用户显式全量重建才清理生成内容。
         var drop = RunEngine(db, index, full: true, options: new IndexerOptions { IndexLrc = true });
-        Program.Check("歌词罗马音: 手动全量重建后 bigram 归零", drop.Full
+        Program.Check("lyrics romaji: a manual full rebuild zeroes the bigrams", drop.Full
             && MatchCount(index, SoraPhrase) == 0, MatchCount(index, SoraPhrase).ToString());
     }
 }

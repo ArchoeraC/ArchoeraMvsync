@@ -12,7 +12,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:archoera_mvsync/stores/event_bus.dart';
 
 void main() {
-  test('EventBus 按类型过滤订阅', () async {
+  test('EventBus filters subscriptions by type', () async {
     final bus = EventBus();
     final received = <String>[];
 
@@ -28,7 +28,7 @@ void main() {
     bus.dispose();
   });
 
-  test('EventBus 全量广播', () async {
+  test('EventBus broadcasts to all listeners', () async {
     final bus = EventBus();
     final received = <Object>[];
 

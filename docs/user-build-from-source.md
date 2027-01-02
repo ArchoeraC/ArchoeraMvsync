@@ -22,7 +22,7 @@ UI 用 **Flutter（Dart）**，底层多个**原生模块**经 FFI / 子进程�
 ## 1. 前置环境
 版本要求以 `app/core/build-linux.sh` 头注释与 `.github/workflows/build-all.yml` 为准：**Flutter SDK** `^3.12`（`cat app/pubspec.yaml | grep sdk` 查精确约束）；**Zig 0.17.x**（编译
 EraAudio 内核 `app/core/audio-engine/kernel/`，缺失时脚本告警并回退 FFmpeg/Stable）；**CMake ≥ 3.16 + C 工具链**（GCC/Clang）；**Rust 工具链**（tempo-rs 静态链接、
-downloader / vault-rs / shell / scraper-crypto）；**Go 1.26+**（Songloft）；**.NET SDK 11**（scanner / vault 的 NativeAOT publish）。
+downloader / vault-rs / scraper-crypto）；**Go 1.26+**（Songloft）；**.NET SDK 11**（scanner / vault 的 NativeAOT publish）。
 
 **FFmpeg 开发库**（`libavcodec`/`libavformat`/`libavutil`/`libswresample`）：
 - 本地开发可直接用系统 FFmpeg：Debian/Ubuntu `sudo apt install ffmpeg libavcodec-dev libavformat-dev libavutil-dev libswresample-dev`；Arch `sudo pacman -S ffmpeg`；Fedora

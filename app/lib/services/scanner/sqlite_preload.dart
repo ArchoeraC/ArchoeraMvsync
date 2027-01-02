@@ -98,6 +98,6 @@ void _logBoundSqliteVersion() {
   try {
     Log.i('sqlite', 'dart sqlite3 = ${sqlite.sqlite3.version.libVersion}');
   } catch (err) {
-    Log.w('sqlite', 'dart sqlite3 绑定失败: $err');
+    Log.w('sqlite', 'dart sqlite3 binding failed: $err');
   }
 }

@@ -775,7 +775,7 @@ fn deinitImpl(ctx: *anyopaque) void {
 // 测试
 // ---------------------------------------------------------------------------
 
-test "dsd: DFF-DST seek（帧边界）后再解码" {
+test "dsd: decode after a DFF-DST seek on frame boundaries" {
     var reader = io.Reader.openMem(dst_sample);
     var info: decoder.Info = undefined;
     var dc = try open(std.testing.allocator, &reader, &info);
@@ -802,7 +802,7 @@ test "dsd: DFF-DST seek（帧边界）后再解码" {
     try std.testing.expectEqual(@as(u8, 2), ch);
 }
 
-test "dsd: DSF 集成解码（open + 读取 + 时长）" {
+test "dsd: DSF integration decode (open + read + duration)" {
     const data = @embedFile("dsd_tiny.dsf");
     var reader = io.Reader.openMem(data);
     var info: decoder.Info = undefined;
@@ -831,7 +831,7 @@ const dst_sample = @embedFile("dst/samples/dst-64fs44-2ch.dff");
 /// 即 验收基准 dstdec + dsd.c（fifo 0x69 初值）逐帧译码的 float 结果。
 const dst_golden_f32 = @embedFile("dst/samples/dst-64fs44-2ch.f32");
 
-test "dsd: DFF-DST（FATE dst-64fs44-2ch）open + 全量读取" {
+test "dsd: DFF-DST (FATE dst-64fs44-2ch) open + full read" {
     var reader = io.Reader.openMem(dst_sample);
     var info: decoder.Info = undefined;
     var dc = try open(std.testing.allocator, &reader, &info);
@@ -857,7 +857,7 @@ test "dsd: DFF-DST（FATE dst-64fs44-2ch）open + 全量读取" {
     try std.testing.expectEqual(@as(u8, 2), ch);
 }
 
-test "dsd: DFF-DST → DSD 重建 + dsd2pcm f32 与 验收基准 逐样本一致（全 10 帧）" {
+test "dsd: DFF-DST -> DSD rebuild + dsd2pcm f32 matches baseline sample by sample (all 10 frames)" {
     const reader = io.Reader.openMem(dst_sample);
     var f: Ctx = .{ .allocator = std.testing.allocator, .reader = reader };
     defer f.pcm.deinit(std.testing.allocator);

@@ -8,7 +8,7 @@ import 'package:archoera_mvsync/services/playback/playback_state.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  test('copyWith(source: null) 能显式置空 source（stop 后播放条收缩的前提）', () {
+  test('copyWith(source: null) explicitly clears source (prerequisite for the player bar collapsing after stop)', () {
     const s = PlaybackState(source: 'http://x', sessionId: 's1');
     final cleared = s.copyWith(source: null);
     expect(cleared.source, isNull);
@@ -16,14 +16,14 @@ void main() {
     expect(cleared.sessionId, 's1');
   });
 
-  test('copyWith 不传 source 保留旧值', () {
+  test('copyWith keeps the old value when source is omitted', () {
     const s = PlaybackState(source: 'http://x');
     expect(s.copyWith().source, 'http://x');
     expect(s.copyWith(playing: true).source, 'http://x');
     expect(s.copyWith(source: 'http://y').source, 'http://y');
   });
 
-  test('copyWith(sessionId: null) 能显式置空 sessionId', () {
+  test('copyWith(sessionId: null) explicitly clears sessionId', () {
     const s = PlaybackState(sessionId: 's1');
     expect(s.copyWith(sessionId: null).sessionId, isNull);
     expect(s.copyWith().sessionId, 's1');

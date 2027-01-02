@@ -11,7 +11,6 @@
 #    6. downloader   : cargo build --release (cdylib)
 #    7. songloft     : go c-shared（Songloft 客户端 FFI）
 #    8. platform     : CMake（平台能力桥接 libarchoera_platform，app/native/platform）
-#    9. shell        : cargo staticlib（内嵌原生 CLI archoerashell，链入 Linux runner）
 #
 #  依赖（FFmpeg 开发包 / CMake / Rust / Go / .NET / Clang）由 CI workflow
 #  提前安装或由本地开发环境提供，本脚本只做编译引导（幂等，可重复执行）。
@@ -28,7 +27,7 @@ JOBS="$(nproc)"
 # ── 设置搜索索引：由设置源码生成（声明式，无需手工登记）─────────────
 # 必须在 flutter build / dart analyze 之前生成，否则索引会落后于设置页。
 if command -v dart >/dev/null 2>&1 && [ -f "$ROOT/../tool/gen_settings_search_index.dart" ]; then
-  echo "[build-linux] ===== 生成设置搜索索引 ====="
+  echo "[build-linux] ===== generating settings search index ====="
   (cd "$ROOT/.." && dart run tool/gen_settings_search_index.dart) || exit 1
 fi
 
@@ -39,8 +38,8 @@ if command -v zig >/dev/null 2>&1; then
   # CPU（如 Raptor Lake，无 AVX-512）上直接 SIGILL（非法指令）。
   (cd "$ROOT/audio-engine" && zig build -Doptimize=ReleaseFast -Dcpu=baseline) || exit 1
 else
-  echo "[build-linux] 警告: 未检测到 zig，自研内核(EraAudio)不编译（引擎将以 FFmpeg/Stable 运行）；"
-  echo "          安装 Zig 0.17（https://ziglang.org/download）后重跑可启用 EraAudio。"
+  echo "[build-linux] warn: zig not found, EraAudio kernel skipped (engine will run on FFmpeg/Stable);"
+  echo "          install zig 0.17 (https://ziglang.org/download) and rerun to enable EraAudio."
 fi
 
 # ── FFmpeg：使用自建「最小纯 LGPL·仅音频」版本（与 CI 一致）──────────
@@ -55,12 +54,12 @@ FFMPEG_PREFIX="${FFMPEG_PREFIX:-$HOME/.local/ffmpeg-minimal}"
 FFMPEG_VER="${FFMPEG_VERSION:-$(sed -n 's/^VER="\${FFMPEG_VERSION:-\([0-9.]*\)}".*/\1/p' "$ROOT/build-ffmpeg-minimal.sh" 2>/dev/null)}"
 if [[ ! -f "$FFMPEG_PREFIX/lib/libavformat.so" \
       || "$(cat "$FFMPEG_PREFIX/.mbedtls-system-ca" 2>/dev/null)" != "$FFMPEG_VER" ]]; then
-  echo "[build-linux] ===== 构建最小 FFmpeg（纯 LGPL·仅音频·自包含 TLS + 系统 CA 回退）====="
+  echo "[build-linux] ===== building minimal FFmpeg (LGPL only, audio only, self-contained TLS + system CA fallback) ====="
   bash "$ROOT/build-ffmpeg-minimal.sh"
 fi
 export PKG_CONFIG_PATH="$FFMPEG_PREFIX/lib/pkgconfig${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}"
 export LD_LIBRARY_PATH="$FFMPEG_PREFIX/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
-echo "[build-linux] 使用自建 FFmpeg: $FFMPEG_PREFIX（版本 ${FFMPEG_VER:-?}）"
+echo "[build-linux] using self-built FFmpeg: $FFMPEG_PREFIX (version ${FFMPEG_VER:-?})"
 
 echo "[build-linux] ===== audio-engine ====="
 cmake -S "$ROOT/audio-engine" -B "$ROOT/audio-engine/build" -DCMAKE_BUILD_TYPE=Release
@@ -84,7 +83,7 @@ bash "$ROOT/indexer/build.sh" linux-x64
 # （见 docs/vault-security-notes.md「Linux：静态 Rust 实现」）；Linux 上 crypto 走
 # file 后端、slots 自包含，不依赖 libsecret。macOS/Windows 亦为 vault-rs（DPAPI/Keychain
 # + CIG/ACG，见 build-macos.sh / build_windows.bat），其运行路径待真机/Wine 复验。
-echo "[build-linux] ===== vault (Rust 静态链接, vault-rs) ====="
+echo "[build-linux] ===== vault (Rust static link, vault-rs) ====="
 bash "$ROOT/vault-rs/build.sh"
 
 echo "[build-linux] ===== downloader (Rust cdylib) ====="
@@ -104,9 +103,4 @@ echo "[build-linux] ===== log core (CMake C) ====="
 cmake -S "$ROOT/../native/log" -B "$ROOT/../native/log/build" -DCMAKE_BUILD_TYPE=Release
 cmake --build "$ROOT/../native/log/build" -j"$JOBS"
 
-# 内嵌原生 CLI（archoerashell）：Rust staticlib，由 app/linux/CMakeLists.txt 链入
-# runner；此处预构建一次（幂等），独立跑本脚本时也能得到 libarchoera_shell.a。
-echo "[build-linux] ===== shell (Rust staticlib, archoerashell) ====="
-cargo build --release --manifest-path "$ROOT/shell/Cargo.toml"
-
-echo "[build-linux] 全部模块构建完成"
+echo "[build-linux] all modules built"

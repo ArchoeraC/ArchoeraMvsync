@@ -10,8 +10,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:archoera_mvsync/services/lyrics/profanity.dart';
 
 void main() {
-  group('unmaskProfanity 模式重建', () {
-    test('常见遮盖形态还原为原词', () {
+  group('unmaskProfanity pattern rebuild', () {
+    test('common masking shapes restore the original word', () {
       expect(unmaskProfanity('f**k'), 'fuck');
       expect(unmaskProfanity('s**t'), 'shit');
       expect(unmaskProfanity('sh*t'), 'shit');
@@ -32,30 +32,30 @@ void main() {
       expect(unmaskProfanity('motherf***er'), 'motherfucker');
     });
 
-    test('星号段代表整块内容（变长遮罩）', () {
+    test('an asterisk run covers the whole chunk (variable mask length)', () {
       expect(unmaskProfanity('as**le'), 'asshole');
       expect(unmaskProfanity('a**hole'), 'asshole');
       expect(unmaskProfanity('m*therf*cker'), 'motherfucker');
     });
 
-    test('同一模式多候选时取更常见者', () {
+    test('the more common candidate wins when a pattern has several', () {
       // s??t 同时匹配 shit / slut，词典顺序取 shit。
       expect(unmaskProfanity('s**t'), 'shit');
     });
 
-    test('保留原片段大小写', () {
+    test('keeps the original segment casing', () {
       expect(unmaskProfanity('F**k'), 'Fuck');
       expect(unmaskProfanity('F**K'), 'FUCK');
       expect(unmaskProfanity('S**t happens'), 'Shit happens');
     });
 
-    test('嵌入句子 / 标点 / 逐字片段', () {
+    test('embedded in sentences / punctuation / syllable segments', () {
       expect(unmaskProfanity('What the f**k!'), 'What the fuck!');
       expect(unmaskProfanity('no sh*t, really?'), 'no shit, really?');
       expect(unmaskProfanity('b***h!'), 'bitch!');
     });
 
-    test('歧义或非脏话保持原样', () {
+    test('ambiguous or non-profane text is left as-is', () {
       expect(unmaskProfanity('****'), '****');
       expect(unmaskProfanity('h***o'), 'h***o'); // hello 不在词典
       expect(unmaskProfanity('blah blah'), 'blah blah');
@@ -63,7 +63,7 @@ void main() {
       expect(unmaskProfanity('no stars here'), 'no stars here');
     });
 
-    test('幂等：还原结果再次调用不变', () {
+    test('idempotent: running the restore again changes nothing', () {
       expect(unmaskProfanity('fuck'), 'fuck');
       expect(
         unmaskProfanity(unmaskProfanity('What the f**k')),
@@ -72,8 +72,8 @@ void main() {
     });
   });
 
-  group('unmaskProfanity 增强：遮盖符与词典', () {
-    test('全角 / 异体遮盖符', () {
+  group('unmaskProfanity extensions: mask characters and dictionaries', () {
+    test('full-width / variant mask characters', () {
       expect(unmaskProfanity('f＊＊k'), 'fuck');
       expect(unmaskProfanity('s＊＊t'), 'shit');
       expect(unmaskProfanity('f××k'), 'fuck');
@@ -82,12 +82,12 @@ void main() {
       expect(unmaskProfanity('f✱✱k'), 'fuck'); // U+2731
     });
 
-    test('全角英数字归一化', () {
+    test('full-width alphanumerics are normalized', () {
       expect(unmaskProfanity('ｆ＊ｃｋ'), 'fuck');
       expect(unmaskProfanity('Ｆ＊＊Ｋ'), 'FUCK');
     });
 
-    test('扩充词典', () {
+    test('extended dictionary', () {
       expect(unmaskProfanity('b*llocks'), 'bollocks');
       expect(unmaskProfanity('t*sser'), 'tosser');
       expect(unmaskProfanity('w*nker'), 'wanker');

@@ -19,28 +19,28 @@ import 'package:archoera_mvsync/theme/theme_sources/theme_source_registry.dart';
 import 'package:archoera_mvsync/theme/theme_sources/theme_source_style.dart';
 
 void main() {
-  group('注册表结构', () {
-    test('主题色来源 id 与偏好白名单一致', () {
+  group('registry structure', () {
+    test('theme source ids match the prefs whitelist', () {
       final ids = themeSources.map((source) => source.id).toSet();
       expect(ids, equals(prefs.themeSourceIds));
     });
 
-    test('外观风格 id 与偏好白名单一致', () {
+    test('appearance style ids match the prefs whitelist', () {
       final ids = appearanceStyles.map((style) => style.id).toSet();
       expect(ids, equals(prefs.appearanceStyleIds));
     });
 
-    test('主题色来源 id 唯一', () {
+    test('theme source ids are unique', () {
       final ids = themeSources.map((source) => source.id).toList();
       expect(ids.toSet().length, ids.length);
     });
 
-    test('外观风格 id 唯一', () {
+    test('appearance style ids are unique', () {
       final ids = appearanceStyles.map((style) => style.id).toList();
       expect(ids.toSet().length, ids.length);
     });
 
-    test('未知主题色来源回退 default', () {
+    test('an unknown theme source falls back to default', () {
       expect(themeSourceStyleFor('default').id, 'default');
       expect(themeSourceStyleFor('custom').id, 'custom');
       expect(themeSourceStyleFor('cover').id, 'cover');
@@ -49,7 +49,7 @@ void main() {
       expect(themeSourceStyleFor('').id, 'default');
     });
 
-    test('未知外观风格回退 solid', () {
+    test('an unknown appearance style falls back to solid', () {
       expect(appearanceStyleFor('solid').id, 'solid');
       expect(appearanceStyleFor('image').id, 'image');
       expect(appearanceStyleFor('not-a-style').id, 'solid');
@@ -57,7 +57,7 @@ void main() {
     });
   });
 
-  group('主题色来源映射', () {
+  group('theme source mapping', () {
     const systemAccent = Color(0xFF3366CC);
     const coverAccent = Color(0xFFCC6633);
     const customAccent = Color(0xFF33CC66);
@@ -93,7 +93,7 @@ void main() {
       );
     });
 
-    test('solid → null 且 solid=true', () {
+    test('solid -> null with solid=true', () {
       final solid = themeSourceStyleFor('solid');
       expect(solid.accentSeed(context), isNull);
       expect(solid.solid, isTrue);
@@ -102,7 +102,7 @@ void main() {
       }
     });
 
-    test('设置项显隐标记', () {
+    test('setting visibility flags', () {
       expect(themeSourceStyleFor('custom').allowsCustomAccent, isTrue);
       expect(themeSourceStyleFor('cover').usesCoverAccent, isTrue);
       for (final id in ['default', 'solid']) {
@@ -111,7 +111,7 @@ void main() {
       }
     });
 
-    test('仅 default 订阅系统强调色', () {
+    test('only default subscribes to the system accent color', () {
       expect(themeSourceStyleFor('default').usesSystemAccent, isTrue);
       for (final id in ['custom', 'cover', 'solid']) {
         expect(themeSourceStyleFor(id).usesSystemAccent, isFalse);
@@ -119,13 +119,13 @@ void main() {
     });
   });
 
-  group('外观风格', () {
-    test('image 使用图片背景，solid 不使用', () {
+  group('appearance style', () {
+    test('image uses the image background, solid does not', () {
       expect(appearanceStyleFor('image').usesImageBackground, isTrue);
       expect(appearanceStyleFor('solid').usesImageBackground, isFalse);
     });
 
-    test('无背景图时 effectiveImageBackground=false', () {
+    test('effectiveImageBackground=false without a background image', () {
       final empty = AppPrefs();
       expect(
         appearanceStyleFor('image').effectiveImageBackground(empty),
@@ -150,7 +150,7 @@ void main() {
     });
   });
 
-  group('图片背景偏好', () {
+  group('image background prefs', () {
     AppPrefs base() => AppPrefs(
       initialData: {
         prefs.appearanceStyleKey: 'image',
@@ -161,7 +161,7 @@ void main() {
       },
     );
 
-    test('只调模糊/遮罩/缩放时保留已选背景图', () {
+    test('adjusting blur/mask/scale only keeps the chosen background image', () {
       final blurred = base().copyWithBackground(blur: 30);
       expect(blurred.backgroundImage, '/tmp/bg.png');
       expect(blurred.backgroundBlur, 30);
@@ -186,7 +186,7 @@ void main() {
       expect(untouched.backgroundBlur, 10);
     });
 
-    test('显式清除才移除背景图', () {
+    test('the background image is removed only on an explicit clear', () {
       final cleared = base().copyWithBackground(clearImage: true);
       expect(cleared.backgroundImage, isNull);
       expect(cleared.data.containsKey(prefs.backgroundImageKey), isFalse);
@@ -197,21 +197,21 @@ void main() {
       );
     });
 
-    test('重新选图会替换旧路径', () {
+    test('picking a new image replaces the old path', () {
       final replaced = base().copyWithBackground(image: '/tmp/bg2.png');
       expect(replaced.backgroundImage, '/tmp/bg2.png');
     });
   });
 
-  group('偏好白名单', () {
-    test('非法 themeSource 读取回退 default，且不写入', () {
+  group('prefs whitelist', () {
+    test('an illegal themeSource reads back as default and is not written', () {
       final bad = AppPrefs(initialData: {prefs.themeSourceKey: 'nope'});
       expect(bad.themeSource, 'default');
       expect(bad.copyWithThemeSource('nope').themeSource, 'default');
       expect(bad.copyWithThemeSource('cover').themeSource, 'cover');
     });
 
-    test('非法 appearanceStyle 读取回退 solid，且不写入', () {
+    test('an illegal appearanceStyle reads back as solid and is not written', () {
       final bad = AppPrefs(initialData: {prefs.appearanceStyleKey: 'nope'});
       expect(bad.appearanceStyle, 'solid');
       expect(bad.copyWithAppearanceStyle('nope').appearanceStyle, 'solid');

@@ -98,7 +98,7 @@ impl LockedBuffer {
     /// 分配并清零 [size] 字节（不写入任何敏感内容，故无需加密）。
     pub fn new(size: usize) -> Self {
         let layout =
-            Layout::from_size_align(round_up_to_page(size), page_size()).expect("页对齐布局合法");
+            Layout::from_size_align(round_up_to_page(size), page_size()).expect("page-aligned layout is valid");
         // SAFETY: layout 由合法 size/align 构造；失败即 abort（与 Vec 分配失败一致）。
         let raw = unsafe { alloc_zeroed(layout) };
         let ptr = NonNull::new(raw).unwrap_or_else(|| handle_alloc_error(layout));
@@ -188,7 +188,7 @@ impl LockedBuffer {
             if platform_conceal(self.ptr.as_ptr(), cipher_len(self.len)) {
                 self.concealed = true;
             } else {
-                warn_once("[vault] 敏感缓冲加密失败（CryptProtectMemory）：已降级为「仅 zeroize」");
+                warn_once("[vault] sensitive buffer encrypt failed (CryptProtectMemory): degraded to zeroize only");
             }
         }
     }
@@ -206,7 +206,7 @@ impl LockedBuffer {
             } else {
                 // 解不开时**保持 concealed**（避免后续 conceal 二次加密）；调用方拿到的是
                 // 密文，AEAD 校验会把它变成一次干净的失败，而不是静默给出错误明文。
-                warn_once("[vault] 敏感缓冲解密失败（CryptProtectMemory）：本次读取将不可用");
+                warn_once("[vault] sensitive buffer decrypt failed (CryptProtectMemory): this read is unavailable");
             }
         }
     }
@@ -258,8 +258,8 @@ fn lock_region(addr: *mut u8, len: usize) -> bool {
         true
     } else {
         warn_once(
-            "[vault] 内存锁定失败（RLIMIT_MEMLOCK 限制）：已降级为「仅 zeroize」；\
-             建议提高锁定额度（见 docs/vault-security-notes.md）",
+            "[vault] memory lock failed (RLIMIT_MEMLOCK limit): degraded to zeroize only; \
+             consider raising the lock quota (see docs/vault-security-notes.md)",
         );
         false
     }

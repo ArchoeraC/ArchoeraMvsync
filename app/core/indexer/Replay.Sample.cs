@@ -34,50 +34,50 @@ internal static partial class Replay
             switch (args[i])
             {
                 case "--log":
-                    if (i + 1 >= args.Length) return Fail("--log 缺少路径");
+                    if (i + 1 >= args.Length) return Fail("--log is missing a path");
                     logPath = args[++i];
                     break;
                 case "--library":
-                    if (i + 1 >= args.Length) return Fail("--library 缺少路径");
+                    if (i + 1 >= args.Length) return Fail("--library is missing a path");
                     libraryPath = args[++i];
                     break;
                 case "--with-lyrics": withLyrics = true; break;
                 case "--out":
-                    if (i + 1 >= args.Length) return Fail("--out 缺少路径");
+                    if (i + 1 >= args.Length) return Fail("--out is missing a path");
                     outPath = args[++i];
                     break;
                 case "--replay":
                     if (i + 1 >= args.Length
                         || !int.TryParse(args[++i], NumberStyles.Integer, CultureInfo.InvariantCulture, out var replayValue)
                         || replayValue <= 0)
-                        return Fail("--replay 需正整数");
+                        return Fail("--replay needs a positive integer");
                     replayCount = replayValue;
                     break;
                 case "--limit":
                     if (i + 1 >= args.Length
                         || !int.TryParse(args[++i], NumberStyles.Integer, CultureInfo.InvariantCulture, out var limitValue)
                         || limitValue <= 0)
-                        return Fail("--limit 需正整数");
+                        return Fail("--limit needs a positive integer");
                     limit = limitValue;
                     break;
                 case "--seed":
                     if (i + 1 >= args.Length
                         || !long.TryParse(args[++i], NumberStyles.Integer, CultureInfo.InvariantCulture, out var seedValue))
-                        return Fail("--seed 需整数");
+                        return Fail("--seed needs an integer");
                     seed = seedValue;
                     break;
                 case "-h" or "--help":
                     return PrintHelp();
                 default:
-                    return Fail($"未知参数: {args[i]}");
+                    return Fail($"unknown argument: {args[i]}");
             }
         }
 
-        if (logPath is null) return Fail("缺少 --log <queries-log.jsonl>");
-        if (!File.Exists(logPath)) return Fail($"查询日志不存在: {logPath}");
-        if (outPath is null) return Fail("缺少 --out <queries.jsonl>");
+        if (logPath is null) return Fail("missing --log <queries-log.jsonl>");
+        if (!File.Exists(logPath)) return Fail($"query log not found: {logPath}");
+        if (outPath is null) return Fail("missing --out <queries.jsonl>");
         if (libraryPath is not null && !File.Exists(libraryPath))
-            return Fail($"曲库不存在: {libraryPath}");
+            return Fail($"library not found: {libraryPath}");
 
         SampleInput input;
         try
@@ -86,7 +86,7 @@ internal static partial class Replay
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            return Fail($"读取查询日志失败: {ex.Message}");
+            return Fail($"read query log failed: {ex.Message}");
         }
 
         // 固定条目永远在前，按固定 id（Q0001–Q0014）。
@@ -127,15 +127,15 @@ internal static partial class Replay
             }
             catch (Exception ex) when (ex is SqliteException or IOException or InvalidOperationException)
             {
-                return Fail($"从曲库派生查询失败: {ex.Message}");
+                return Fail($"deriving queries from the library failed: {ex.Message}");
             }
         }
 
         if (pool.Count == 0)
         {
             return Fail(libraryPath is null
-                ? $"查询日志没有有效查询: {logPath}"
-                : $"查询日志与曲库都没有可派生查询: {logPath} / {libraryPath}");
+                ? $"query log has no valid query: {logPath}"
+                : $"neither the query log nor the library yields derivable queries: {logPath} / {libraryPath}");
         }
 
         // Efraimidis–Spirakis 加权无放回抽样：key = -ln(u)/weight，取最小的 n 条。
@@ -180,7 +180,7 @@ internal static partial class Replay
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            return Fail($"写出查询集失败: {ex.Message}");
+            return Fail($"write query set failed: {ex.Message}");
         }
 
         Console.WriteLine(WriteJson(w =>

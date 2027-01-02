@@ -1,22 +1,25 @@
 <#
 .SYNOPSIS
-  ArchoeraMvsync Windows 发布脚本（**Windows 专用，自包含**）。
+  ArchoeraMvsync Windows release script (Windows-only, self-contained).
 
 .DESCRIPTION
-  规则（AGENTS.md「禁止脚本混合」）：
-    - Windows 的装配 / 校验 / 打包只在本文件与 packaging/windows/ 内，
-      不调用其它平台的脚本，也不依赖 app/tool 下的检查脚本；
-    - 只用 Windows 工具：PowerShell / Inno Setup (iscc) / 可选 dumpbin。
+  Rules (AGENTS.md "no script mixing"):
+    - assembling / verifying / packaging for Windows happens only in this file
+      and packaging/windows/, never through another platform's script, and never
+      through a checker script under app/tool;
+    - Windows tools only: PowerShell / Inno Setup (iscc) / optional dumpbin.
 
-  子命令：
-    bundle   检查 Flutter Release 目录并放入防伪公钥 + 重新生成原生完整性清单
-    verify   必需文件齐全（kernel / mediaengine / scraper / scanner / indexer /
-             e_sqlite3 / vault）+ 完整性清单覆盖与摘要校验 + 文件权限守卫（ACL）+
-             可用时用 dumpbin 检查导入表只指向系统 DLL
-    package  便携 zip + Inno Setup 安装器（默认 per-user 免 UAC）
-    all      bundle → verify → package（任一步失败即整体失败）
+  Subcommands:
+    bundle   check the Flutter release directory, add the anti-tamper public key
+             and regenerate the native integrity manifest
+    verify   required files present (kernel / mediaengine / scraper / scanner /
+             indexer / e_sqlite3 / vault) + integrity manifest coverage and digest
+             check + file permission guard (ACL) + dumpbin import check, which
+             must point at system DLLs only, when available
+    package  portable zip + Inno Setup installer (per-user by default, no UAC)
+    all      bundle -> verify -> package (any failing step fails the whole run)
 
-  本脚本不含任何测试：测试全部在本地按 AGENTS.md「提交前必跑」执行。
+  This script contains no tests: run them locally per AGENTS.md.
 
 .EXAMPLE
   pwsh -File packaging/windows/build-release.ps1 all
@@ -37,7 +40,7 @@ $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 
 if (-not $IsWindows -and $env:OS -ne 'Windows_NT') {
-    Write-Error '本脚本只能在 Windows 上运行（需要 Inno Setup / PowerShell）'
+    Write-Error 'this script only runs on Windows (needs Inno Setup / PowerShell)'
     exit 2
 }
 
@@ -58,7 +61,7 @@ $verNum = if ($verParts.Count -ge 2) { "$($verParts[0]).$($verParts[1])" } else 
 
 function Invoke-Bundle {
     if (-not (Test-Path $Release)) {
-        Stop-WithError "找不到 Flutter Release 目录：$Release（先跑 flutter build windows --release）"
+        Stop-WithError "Flutter Release directory not found: $Release (run flutter build windows --release first)"
     }
     # 防伪公钥随包分发（私钥绝不入库/入包）
     Copy-Item 'app\tool\watermark_pub.pem' (Join-Path $Release 'ARCHOERA_PUBKEY.pem') -Force
@@ -76,10 +79,10 @@ function Invoke-Bundle {
     # install 未重跑（清单缺失/过期），发布包会整包退回「开发态跳过校验」。
     # 这里以 Release 目录现状**重算**一遍（覆盖 native\ 全部文件 + exe 根
     # archoera_mvsync.exe / archoera_kernel.dll + data\app.so），与 CMake 口径一致。
-    Write-Log 'bundle: 重新生成原生完整性清单（SEC-08）'
+    Write-Log 'bundle: regenerating native integrity manifest (SEC-08)'
     $nativeDir = Join-Path $Release 'native'
     if (-not (Test-Path $nativeDir)) {
-        Stop-WithError "缺少 native 目录：$nativeDir（CMake install 未产出原生模块）"
+        Stop-WithError "native directory missing: $nativeDir (CMake install did not produce the native modules)"
     }
     $manifestPath = Join-Path $nativeDir 'ARCHOERA-NATIVE-MANIFEST.txt'
     # 旧分离签名绑定旧清单，重生成前先清理（签名由 release 的 sign 阶段在打包前注入）
@@ -104,12 +107,12 @@ function Invoke-Bundle {
         (($sorted -join "`n") + "`n"),
         (New-Object System.Text.UTF8Encoding($false))
     )
-    Write-Log "bundle: 完整性清单 $($sorted.Count) 项"
-    Write-Log 'bundle 完成（native/ 由 CMake install 目标填充）'
+    Write-Log "bundle: integrity manifest has $($sorted.Count) entries"
+    Write-Log 'bundle done (native/ is filled by the CMake install target)'
 }
 
 function Invoke-Verify {
-    if (-not (Test-Path $Release)) { Stop-WithError "找不到 Release 目录：$Release" }
+    if (-not (Test-Path $Release)) { Stop-WithError "Release directory not found: $Release" }
 
     # 名称与 app/windows/CMakeLists.txt 的 install 目标一一对应：
     # archoera_kernel.dll 在 exe 根（Windows 加载器按 exe 目录解析），其余在 native/。
@@ -131,20 +134,20 @@ function Invoke-Verify {
         if (-not (Test-Path $p)) { $missing += $rel }
     }
     if ($missing.Count -gt 0) {
-        Stop-WithError ("缺少发布必需文件：" + ($missing -join ', '))
+        Stop-WithError ("required release files missing: " + ($missing -join ', '))
     }
-    Write-Log "必需文件齐全（$($required.Count) 项）"
+    Write-Log "required files present ($($required.Count) entries)"
 
     # 完整性清单必须覆盖 native/ 下的 DLL（Dart 侧按清单 fail-closed 校验）
     $manifest = Join-Path $Release 'native\ARCHOERA-NATIVE-MANIFEST.txt'
-    if (-not (Test-Path $manifest)) { Stop-WithError '缺少 native\ARCHOERA-NATIVE-MANIFEST.txt' }
+    if (-not (Test-Path $manifest)) { Stop-WithError 'native\ARCHOERA-NATIVE-MANIFEST.txt not found' }
     $manifestText = Get-Content $manifest -Raw
     Get-ChildItem (Join-Path $Release 'native') -Filter *.dll | ForEach-Object {
         if ($manifestText -notmatch [regex]::Escape("  $($_.Name)")) {
-            Stop-WithError "完整性清单缺少 $($_.Name)"
+            Stop-WithError "integrity manifest is missing $($_.Name)"
         }
     }
-    Write-Log '完整性清单覆盖 native/ 全部 DLL'
+    Write-Log 'integrity manifest covers every DLL in native/'
 
     # 完整性清单必须与现状一致（摘要逐项校验）：CMake 清单是 install 阶段
     # 生成的，若之后有文件被改写（如 public 公钥拷贝、DLL 覆盖），清单就过期。
@@ -166,7 +169,7 @@ function Invoke-Verify {
         if ($f.Name -like 'ARCHOERA-NATIVE-MANIFEST.txt.tmp.*') { continue }
         $h = (Get-FileHash -Algorithm SHA256 -Path $f.FullName).Hash.ToLowerInvariant()
         if (-not $manifestEntries.ContainsKey($f.Name)) {
-            Stop-WithError "完整性清单缺 $($f.Name)（清单过期或未覆盖）"
+            Stop-WithError "integrity manifest is missing $($f.Name) (manifest stale or incomplete)"
         }
         if ($manifestEntries[$f.Name] -ne $h) { $badDigest += $f.Name }
         $covered += $f.Name
@@ -175,21 +178,21 @@ function Invoke-Verify {
         $p = Join-Path $Release $name
         if (-not (Test-Path $p -PathType Leaf)) { continue }
         $h = (Get-FileHash -Algorithm SHA256 -Path $p).Hash.ToLowerInvariant()
-        if (-not $manifestEntries.ContainsKey($name)) { Stop-WithError "完整性清单缺 $name" }
+        if (-not $manifestEntries.ContainsKey($name)) { Stop-WithError "integrity manifest is missing $name" }
         if ($manifestEntries[$name] -ne $h) { $badDigest += $name }
         $covered += $name
     }
     $appSo = Join-Path $Release 'data\app.so'
     if (Test-Path $appSo -PathType Leaf) {
         $h = (Get-FileHash -Algorithm SHA256 -Path $appSo).Hash.ToLowerInvariant()
-        if (-not $manifestEntries.ContainsKey('app.so')) { Stop-WithError '完整性清单缺 app.so' }
+        if (-not $manifestEntries.ContainsKey('app.so')) { Stop-WithError 'integrity manifest is missing app.so' }
         if ($manifestEntries['app.so'] -ne $h) { $badDigest += 'app.so' }
         $covered += 'app.so'
     }
     if ($badDigest.Count -gt 0) {
-        Stop-WithError ("完整性清单摘要与现状不符（清单过期）：" + ($badDigest -join ', ') + '；请重跑 bundle 重新生成清单')
+        Stop-WithError ("integrity manifest digests do not match the current files (stale manifest): " + ($badDigest -join ', ') + '; rerun bundle to regenerate the manifest')
     }
-    Write-Log "完整性清单摘要校验通过（覆盖 $($covered.Count) 项）"
+    Write-Log "integrity manifest digest check passed ($($covered.Count) entries covered)"
 
     # 文件权限守卫（最小权限，Windows ACL）：发布目录内不得给 Users /
     # Everyone / Authenticated Users 组显式写权限（否则同机其他用户可替换
@@ -197,7 +200,7 @@ function Invoke-Verify {
     # 只检查非继承的显式 ACE：继承 ACE 由上级目录（%LOCALAPPDATA%\Programs、
     # Program Files 或仓库工作区）决定，不在发布脚本控制范围——工作区里
     # Release 目录常继承到 Users 的写权限，把它当失败会误报。
-    Write-Log '权限守卫（Users/Everyone 组显式写权限）'
+    Write-Log 'permission guard (explicit write permission for Users/Everyone groups)'
     $widePrincipals = @('BUILTIN\Users', 'Everyone', 'NT AUTHORITY\Authenticated Users', 'S-1-5-32-545', 'S-1-1-0', 'S-1-5-11')
     # 写类权限位：写数据 0x2 / 追加 0x4 / 写扩展属性 0x8 / 写属性 0x10 /
     # 删除 0x10000 / 改权限 0x40000 / 改属主 0x80000；GENERIC_WRITE 0x40000000 与
@@ -222,9 +225,9 @@ function Invoke-Verify {
         }
     }
     if ($badPerm.Count -gt 0) {
-        Stop-WithError ("以下发布文件给普通用户组写权限（权限过大）：`n" + (($badPerm | Select-Object -First 20) -join "`n"))
+        Stop-WithError ("these release files grant write permission to normal user groups (permissions too wide):`n" + (($badPerm | Select-Object -First 20) -join "`n"))
     }
-    Write-Log '文件权限守卫通过'
+    Write-Log 'file permission guard passed'
 
     # 导入表检查（dumpbin 可用时）：不得依赖构建机绝对路径的 DLL
     $dumpbin = Get-Command dumpbin.exe -ErrorAction SilentlyContinue
@@ -238,7 +241,7 @@ function Invoke-Verify {
         }
     }
     if ($null -eq $dumpbin) {
-        Write-Log '提示: 未找到 dumpbin，跳过导入表检查'
+        Write-Log 'note: dumpbin not found, skipping the import table check'
         return
     }
 
@@ -254,13 +257,13 @@ function Invoke-Verify {
         }
     }
     if ($bad.Count -gt 0) {
-        Stop-WithError ("存在构建机绝对路径依赖：" + ($bad -join '; '))
+        Stop-WithError ("build-machine absolute path dependencies found: " + ($bad -join '; '))
     }
-    Write-Log 'PE 导入表检查通过'
+    Write-Log 'PE import table check passed'
 }
 
 function Invoke-Package {
-    if (-not (Test-Path $Release)) { Stop-WithError "找不到 Release 目录：$Release" }
+    if (-not (Test-Path $Release)) { Stop-WithError "Release directory not found: $Release" }
     New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
 
     # 便携 zip：Release 目录整体（含 native/、data/、插件 dll）
@@ -280,13 +283,13 @@ function Invoke-Package {
     } else {
         $iscc = $iscc.Source
     }
-    if ($null -eq $iscc) { Stop-WithError '未找到 iscc（Inno Setup 6），无法生成安装器' }
+    if ($null -eq $iscc) { Stop-WithError 'iscc not found (Inno Setup 6), cannot build the installer' }
 
     & $iscc "/DVersion=$Version" "/DVersionNumeric=$verNum" `
         "/DAppDir=$PWD\$Release" "/DOutputDir=$PWD\$OutDir" `
         'packaging\windows\archoera_mvsync.iss'
-    if ($LASTEXITCODE -ne 0) { Stop-WithError "Inno Setup 失败（rc=$LASTEXITCODE）" }
-    Write-Log 'Inno Setup 安装器完成'
+    if ($LASTEXITCODE -ne 0) { Stop-WithError "Inno Setup failed (rc=$LASTEXITCODE)" }
+    Write-Log 'Inno Setup installer done'
 }
 
 switch ($Step) {

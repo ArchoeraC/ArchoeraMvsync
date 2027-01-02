@@ -560,7 +560,7 @@ pub fn writeTestWav(tmp: *testing.TmpDir, io: std.Io, name: []const u8) ![:0]u8 
     return testing.allocator.dupeSentinel(u8, rel, 0);
 }
 
-test "zk: open 成功并填充 ZkInfo" {
+test "zk: open succeeds and fills ZkInfo" {
     var tmp = testing.tmpDir(.{});
     defer tmp.cleanup();
     const io = std.Io.Threaded.global_single_threaded.io();
@@ -587,7 +587,7 @@ test "zk: open 成功并填充 ZkInfo" {
     try testing.expect(info.album == null);
 }
 
-test "zk: open 填充标签元数据（LIST-INFO）" {
+test "zk: open fills tag metadata (LIST-INFO)" {
     var tmp = testing.tmpDir(.{});
     defer tmp.cleanup();
     const io = std.Io.Threaded.global_single_threaded.io();
@@ -634,7 +634,7 @@ test "zk: open 填充标签元数据（LIST-INFO）" {
     try testing.expectEqual(@as(c_longlong, 1_000), info.duration_us); // 解码不受影响
 }
 
-test "zk: read 输出 float32 交错" {
+test "zk: read outputs interleaved float32" {
     var tmp = testing.tmpDir(.{});
     defer tmp.cleanup();
     const io = std.Io.Threaded.global_single_threaded.io();
@@ -659,7 +659,7 @@ test "zk: read 输出 float32 交错" {
     try testing.expectEqual(@as(isize, 0), zkRead(eng, &out, 8, &ch));
 }
 
-test "zk: MLP 24-bit 原生 s24 经 convert 归一化（bits_per_sample=24 契约）" {
+test "zk: native s24 MLP 24-bit is normalized by convert (bits_per_sample=24 contract)" {
     // 解码器输出打包 s24（3 字节/样本，小端），引擎按 info.bits_per_sample=24
     // 取 frame_bytes 并走 pcm/convert 的 24-bit 分支（/2^23）。逐样本对照
     // 独立参考 ref24_stereo.s24（ffmpeg -f s24le），验证整条契约无 16-bit 夹断。
@@ -700,7 +700,7 @@ test "zk: MLP 24-bit 原生 s24 经 convert 归一化（bits_per_sample=24 契�
     try testing.expectEqual(@as(isize, 0), zkRead(eng, &out, 1024, &ch)); // EOF 粘滞
 }
 
-test "zk: openCallback（宿主回调流）read/seek 与文件路径一致" {
+test "zk: openCallback (host callback stream) read and seek match the file path" {
     var tmp = testing.tmpDir(.{});
     defer tmp.cleanup();
     const io_inst = std.Io.Threaded.global_single_threaded.io();
@@ -769,7 +769,7 @@ test "zk: openCallback（宿主回调流）read/seek 与文件路径一致" {
     }
 }
 
-test "zk: seek/position 往返" {
+test "zk: seek and position round trip" {
     var tmp = testing.tmpDir(.{});
     defer tmp.cleanup();
     const io = std.Io.Threaded.global_single_threaded.io();
@@ -799,7 +799,7 @@ test "zk: seek/position 往返" {
     try testing.expectEqual(@as(i64, 1), zkPositionMs(eng)); // 8 帧 / 8kHz = 1ms
 }
 
-test "zk: 不存在的文件 → null + 状态码 open_failed(2)" {
+test "zk: missing file -> null plus status open_failed(2)" {
     var errbuf: [64]u8 = undefined;
     var info: ZkInfo = undefined;
     try testing.expect(zkOpen("/nonexistent/definitely-missing.wav", &info, &errbuf, errbuf.len) == null);
@@ -807,7 +807,7 @@ test "zk: 不存在的文件 → null + 状态码 open_failed(2)" {
     try testing.expectEqual(@as(c_int, @backingInt(err.Status.open_failed)), status);
 }
 
-test "zk: 非 WAV 文件 → null + 状态码 unsupported(1)" {
+test "zk: non-WAV file -> null plus status unsupported(1)" {
     var tmp = testing.tmpDir(.{});
     defer tmp.cleanup();
     const io = std.Io.Threaded.global_single_threaded.io();
@@ -826,7 +826,7 @@ test "zk: 非 WAV 文件 → null + 状态码 unsupported(1)" {
     try testing.expectEqual(@as(c_int, @backingInt(err.Status.unsupported_format)), status);
 }
 
-test "zk: errbuf 尺寸边界（0 / 2 / 4 / 5 字节）" {
+test "zk: errbuf size boundaries (0 / 2 / 4 / 5 bytes)" {
     var info: ZkInfo = undefined;
     var b0: [0]u8 = undefined;
     _ = zkOpen("/nonexistent/x.wav", &info, &b0, 0); // 不应崩溃

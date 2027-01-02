@@ -27,15 +27,15 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   final l10n = lookupAppLocalizations(const Locale('zh'));
 
-  test('已注册平台与未注册回退 NT', () {
+  test('registered platforms and the unregistered NT fallback', () {
     for (final s in const ['netease', 'kugou', 'qqmusic', 'bilibili']) {
-      expect(collectionPlatform(s).source, s, reason: '$s 未注册或错位');
+      expect(collectionPlatform(s).source, s, reason: '$s not registered or misplaced');
     }
     expect(collectionPlatform('streaming').source, 'netease');
     expect(collectionPlatform('subsonic').source, 'netease');
   });
 
-  test('分类 Tab：tabs() 与 tabIds 一致，且含默认项', () {
+  test('category tabs: tabs() matches tabIds and includes the default entry', () {
     expect(collectionPlatform('netease').tabIds, [
       'created',
       'playlist',
@@ -67,14 +67,14 @@ void main() {
     expect(bl.tabKey('created'), 'bilibili.created');
   });
 
-  test('红心键归一（KG 小写 hash / 其余 id）', () {
+  test('liked key normalization (lowercase hash for KG / id otherwise)', () {
     Track t(String source) => Track(id: 'AbC', title: 'x', source: source);
     expect(collectionPlatform('netease').likeKey(t('netease')), 'AbC');
     expect(collectionPlatform('kugou').likeKey(t('kugou')), 'abc');
     expect(collectionPlatform('qqmusic').likeKey(t('qqmusic')), 'AbC');
   });
 
-  test('本机库 / 对账能力位', () {
+  test('local library / reconcile capabilities', () {
     expect(collectionPlatform('qqmusic').localLikedStore, isTrue);
     expect(collectionPlatform('qqmusic').reconcileLiked, isFalse);
     for (final s in const ['netease', 'kugou']) {
@@ -83,7 +83,7 @@ void main() {
     }
   });
 
-  test('能力位：现有音乐源同时提供「我喜欢」与「收藏」', () {
+  test('capabilities: existing music sources expose both liked and favorites', () {
     for (final s in const ['netease', 'kugou', 'qqmusic']) {
       expect(collectionPlatform(s).supportsLiked, isTrue, reason: s);
       expect(collectionPlatform(s).supportsFavorites, isTrue, reason: s);
@@ -94,7 +94,7 @@ void main() {
     expect(bl.supportsFavorites, isTrue);
   });
 
-  test('收藏型基类：关闭我喜欢，收藏页能力保留', () async {
+  test('favorites-only base classes turn liked off and keep the favorites page capabilities', () async {
     final adapter = _FakeFavoritesOnly();
     expect(adapter.supportsLiked, isFalse);
     expect(adapter.supportsFavorites, isTrue);
@@ -117,7 +117,7 @@ void main() {
   // 为 dynamic，`map(...).toList()` 产出 `List<dynamic>`。收藏页此前用「静默
   // 失败」把运行时类型错误当空列表吞掉，掩盖了缺陷；改为错误态后暴露。
   // 这里用假 Provider 真跑一遍 fetchFavorites，锁定返回值为 List<CoverItem>。
-  test('fetchFavorites 返回 List<CoverItem>（防 dynamic 派发回归）', () async {
+  test('fetchFavorites returns List<CoverItem> (guards against dynamic dispatch regressions)', () async {
     final container = ProviderContainer(
       overrides: [
         neteaseApiProvider.overrideWithValue(_FakeNeteaseApi()),

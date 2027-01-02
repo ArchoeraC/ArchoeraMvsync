@@ -38,12 +38,12 @@ internal static class EraStoreMetaHashTests
     {
         var emptyHash = MetaHash.Compute(null, null, null);
         var zero = MetaHash.Compute("", "", "");
-        Program.Check("S6 格式: 当前 DocStore v6 / 六列",
+        Program.Check("S6 format: the current DocStore is v6 with six columns",
             DocStoreWriter.Version == 6 && DocStoreWriter.TextColumns == 6,
             $"{DocStoreWriter.Version}/{DocStoreWriter.TextColumns}");
-        Program.Check("S6 格式: Manifest 元数据锚已升到 v5",
+        Program.Check("S6 format: the manifest metadata anchor is now v5",
             Manifest.CurrentMetaVersion == 5, Manifest.CurrentMetaVersion.ToString());
-        Program.Check("S6 哈希: NULL 与空串同值且非 0",
+        Program.Check("S6 hash: NULL and the empty string hash alike and are non-zero",
             emptyHash == zero && emptyHash != 0, $"{emptyHash}/{zero}");
 
         var docs = new[]
@@ -57,15 +57,15 @@ internal static class EraStoreMetaHashTests
         var body = DocStoreWriter.Write(docs);
         var reader = new DocStoreReader(body);
 
-        Program.Check("S6 格式: 元数据哈希往返",
+        Program.Check("S6 format: metadata hash round trip",
             reader.MetaHash(0) == docs[0].MetaHash
             && reader.MetaHash(1) == 0
             && reader.MetaHash(2) == ulong.MaxValue,
             $"{reader.MetaHash(0)}/{reader.MetaHash(1)}/{reader.MetaHash(2)}");
-        Program.Check("S6 格式: 空元数据 / 零哈希都可读",
+        Program.Check("S6 format: empty metadata and zero hashes are readable",
             reader.Count == 3 && reader.MetaHash(0) != 0,
             reader.Count.ToString());
-        Program.Check("S6 格式: 段尾最后 8B 是最后一 doc 的哈希（无偏移表）",
+        Program.Check("S6 format: the last 8 bytes of a segment are the final doc hash (no offset table)",
             BinaryPrimitives.ReadUInt64LittleEndian(body.AsSpan(body.Length - 8)) == ulong.MaxValue,
             body.Length.ToString());
 
@@ -76,7 +76,7 @@ internal static class EraStoreMetaHashTests
             MakeRecord(2, "", "", "", 2),
             MakeRecord(3, "", "", "", 3),
         };
-        Program.Check("S6 格式: 哈希列不改变段体长度",
+        Program.Check("S6 format: the hash column does not change the segment body length",
             DocStoreWriter.Write(swapped).Length == body.Length,
             $"{DocStoreWriter.Write(swapped).Length}/{body.Length}");
 
@@ -86,8 +86,8 @@ internal static class EraStoreMetaHashTests
             var patched = body.ToArray();
             BinaryPrimitives.WriteUInt16LittleEndian(patched.AsSpan(4), old);
             var message = ThrowsInvalidDataWithMessage(() => new DocStoreReader(patched));
-            Program.Check($"S6 版本: v{old} 段体拒绝且提示全量重建",
-                message is not null && message.Contains("重建", StringComparison.Ordinal),
+            Program.Check($"S6 version: a v{old} segment body is rejected with a full rebuild hint",
+                message is not null && message.Contains("rebuilt", StringComparison.Ordinal),
                 message ?? "(no throw)");
         }
     }
@@ -112,7 +112,7 @@ internal static class EraStoreMetaHashTests
             var result = Merger.Merge(path, new[] { 0, 1 });
             var after = LiveMetaHashes(path);
 
-            Program.Check("S6 合并: 活 doc 数不变", result.LiveDocs == 4 && after.Count == 4,
+            Program.Check("S6 merge: the live doc count is unchanged", result.LiveDocs == 4 && after.Count == 4,
                 $"{result.LiveDocs}/{after.Count}");
 
             var same = before.Count == after.Count;
@@ -120,12 +120,12 @@ internal static class EraStoreMetaHashTests
             {
                 if (!after.TryGetValue(track, out var merged) || merged != hash) same = false;
             }
-            Program.Check("S6 合并: meta_hash 逐字节一致（不重新计算）", same,
+            Program.Check("S6 merge: meta_hash matches byte for byte (never recomputed)", same,
                 string.Join(',', before.Keys));
-            Program.Check("S6 合并: 夹具覆盖 0 / 非 0 哈希",
+            Program.Check("S6 merge: the fixture covers zero and non-zero hashes",
                 before.Values.Any(h => h == 0) && before.Values.Any(h => h != 0),
                 string.Join(',', before.Values));
-            Program.Check("S6 合并: verify 通过", IndexVerifier.Verify(path).Ok,
+            Program.Check("S6 merge: verify passes", IndexVerifier.Verify(path).Ok,
                 string.Join(" | ", IndexVerifier.Verify(path).Errors));
         }
         finally
@@ -165,49 +165,49 @@ internal static class EraStoreMetaHashTests
 
             var options = new IndexerOptions { IndexLrc = false };
             var full = Engine(db, index, full: true, options, out _);
-            Program.Check("S6 脏集: 全量 3 活 doc", full.Indexed == 3 && full.EraLiveDocs == 3,
+            Program.Check("S6 dirty set: the full build gives 3 live docs", full.Indexed == 3 && full.EraLiveDocs == 3,
                 $"{full.Indexed}/{full.EraLiveDocs}");
 
             // 构建侧与共享哈希定义必须一致：哈希原料是**原始 DB 文本**，不是解析后的显示值。
             var expected = MetaHash.Compute("alpha", artists, album);
-            Program.Check("S6 脏集: 索引里的 meta_hash 与共享定义一致",
+            Program.Check("S6 dirty set: the indexed meta_hash matches the shared definition",
                 Snapshot(index, "t1").MetaHash == expected,
                 $"{Snapshot(index, "t1").MetaHash}/{expected}");
 
             // 无变更：0 脏曲、0 内容查询。
             var idle = Engine(db, index, full: false, options, out var idleQueries);
-            Program.Check("S6 脏集: 无变更第二次运行 0 脏曲",
+            Program.Check("S6 dirty set: a second run with no changes reports 0 dirty tracks",
                 idle.Indexed == 0 && !idle.Full && !idle.EraIncremental,
                 $"indexed={idle.Indexed} full={idle.Full}");
-            Program.Check("S6 脏集: 无变更第二次运行 0 内容查询",
+            Program.Check("S6 dirty set: a second run with no changes does 0 content queries",
                 idleQueries == 0, idleQueries.ToString());
 
             // 只改 title，file_mtime 保持 1000。
             Exec(db, "UPDATE tracks SET title='zulu' WHERE id='t1'");
             var titleRun = Engine(db, index, full: false, options, out var titleQueries);
-            Program.Check("S6 脏集: 只改 title 也重索引该曲",
+            Program.Check("S6 dirty set: changing only the title reindexes the track",
                 titleRun.Indexed == 1 && !titleRun.Full && titleQueries == 1,
                 $"indexed={titleRun.Indexed} full={titleRun.Full} q={titleQueries}");
             var titleHash = MetaHash.Compute("zulu", artists, album);
-            Program.Check("S6 脏集: 索引里的 title 是 DB 新值",
+            Program.Check("S6 dirty set: the indexed title is the new DB value",
                 Snapshot(index, "t1").Title == "zulu", Snapshot(index, "t1").Title);
-            Program.Check("S6 脏集: 新 title 的哈希已写入",
+            Program.Check("S6 dirty set: the new title hash is written",
                 Snapshot(index, "t1").MetaHash == titleHash,
                 $"{Snapshot(index, "t1").MetaHash}/{titleHash}");
-            Program.Check("S6 脏集: 查询命中新 title",
+            Program.Check("S6 dirty set: queries hit the new title",
                 QueryHits(index, "zulu", "t1"), string.Join(',', QueryIds(index, "zulu")));
-            Program.Check("S6 脏集: 旧 title 不再命中",
+            Program.Check("S6 dirty set: the old title no longer matches",
                 !QueryHits(index, "alpha", "t1"), "alpha");
 
             // 只改 artists（仍不改 file_mtime）。
             const string newArtists = """[{"name":"新歌手"}]""";
             Exec(db, $"UPDATE tracks SET artists='{newArtists}' WHERE id='t1'");
             var artistRun = Engine(db, index, full: false, options, out _);
-            Program.Check("S6 脏集: 只改 artists 也重索引该曲",
+            Program.Check("S6 dirty set: changing only artists reindexes the track",
                 artistRun.Indexed == 1 && !artistRun.Full, artistRun.Indexed.ToString());
-            Program.Check("S6 脏集: 索引里的歌手显示值已更新",
+            Program.Check("S6 dirty set: the indexed artist display value is updated",
                 Snapshot(index, "t1").Artist == "新歌手", Snapshot(index, "t1").Artist);
-            Program.Check("S6 脏集: artists 哈希用原始 JSON（非解析值）",
+            Program.Check("S6 dirty set: the artists hash uses the raw JSON, not the parsed values",
                 Snapshot(index, "t1").MetaHash == MetaHash.Compute("zulu", newArtists, album),
                 Snapshot(index, "t1").MetaHash.ToString());
 
@@ -215,21 +215,21 @@ internal static class EraStoreMetaHashTests
             const string newAlbum = """{"name":"新专辑"}""";
             Exec(db, $"UPDATE tracks SET album='{newAlbum}' WHERE id='t1'");
             var albumRun = Engine(db, index, full: false, options, out _);
-            Program.Check("S6 脏集: 只改 album 也重索引该曲",
+            Program.Check("S6 dirty set: changing only the album reindexes the track",
                 albumRun.Indexed == 1 && !albumRun.Full, albumRun.Indexed.ToString());
-            Program.Check("S6 脏集: 索引里的专辑显示值已更新",
+            Program.Check("S6 dirty set: the indexed album display value is updated",
                 Snapshot(index, "t1").Album == "新专辑", Snapshot(index, "t1").Album);
-            Program.Check("S6 脏集: album 哈希用原始文本",
+            Program.Check("S6 dirty set: the album hash uses the raw text",
                 Snapshot(index, "t1").MetaHash == MetaHash.Compute("zulu", newArtists, newAlbum),
                 Snapshot(index, "t1").MetaHash.ToString());
 
             // 三次改写之后再跑一次：仍应 0 脏曲（哈希稳定，不产生自激脏）。
             var stable = Engine(db, index, full: false, options, out var stableQueries);
-            Program.Check("S6 脏集: 连续无变更仍 0 脏曲 / 0 内容查询",
+            Program.Check("S6 dirty set: consecutive no-change runs stay at 0 dirty tracks and 0 content queries",
                 stable.Indexed == 0 && stableQueries == 0,
                 $"indexed={stable.Indexed} q={stableQueries}");
 
-            Program.Check("S6 脏集: verify 通过", Verify(index), VerifyDetail(index));
+            Program.Check("S6 dirty set: verify passes", Verify(index), VerifyDetail(index));
         }
         finally
         {
@@ -265,17 +265,17 @@ internal static class EraStoreMetaHashTests
 
             var options = new IndexerOptions { IndexLrc = false };
             var full = Engine(db, index, full: true, options, out _);
-            Program.Check("S6 迁移: 全量夹具 2 活 doc", full.Indexed == 2, full.Indexed.ToString());
+            Program.Check("S6 migration: the full-build fixture has 2 live docs", full.Indexed == 2, full.Indexed.ToString());
 
             // 模拟 Q1 时代的 v5 索引：Manifest metaVersion 仍是 4。
             SetEraMetaVersion(EraFile(index), 4);
             var inc = Engine(db, index, full: false, options, out _);
-            Program.Check("S6 迁移: metaVersion=4 的旧索引强制全量重建",
+            Program.Check("S6 migration: a metaVersion=4 index forces a full rebuild",
                 inc.Full && inc.Indexed == 2, $"full={inc.Full} indexed={inc.Indexed}");
-            Program.Check("S6 迁移: 重建后 metaVersion 回到 CurrentMetaVersion",
+            Program.Check("S6 migration: after the rebuild metaVersion is back to CurrentMetaVersion",
                 EndToEnd.ReadManifest(index).MetaVersion == Manifest.CurrentMetaVersion,
                 EndToEnd.ReadManifest(index).MetaVersion.ToString());
-            Program.Check("S6 迁移: 重建后查询仍可用",
+            Program.Check("S6 migration: queries still work after the rebuild",
                 QueryHits(index, "one", "o1"), string.Join(',', QueryIds(index, "one")));
         }
         finally
@@ -448,7 +448,7 @@ internal static class EraStoreMetaHashTests
     private static void SetEraMetaVersion(string eraPath, int metaVersion)
     {
         using var file = IndexFile.Open(eraPath);
-        var manifest = file.Current ?? throw new InvalidOperationException("EraStore 夹具无有效提交");
+        var manifest = file.Current ?? throw new InvalidOperationException("the EraStore fixture has no valid commit");
         manifest.MetaVersion = metaVersion;
         manifest.Gen = file.Gen + 1;
         IndexBuilder.FillFileBytes(manifest, file.Length);

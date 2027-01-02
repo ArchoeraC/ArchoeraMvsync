@@ -50,6 +50,7 @@
 #include "pcm_uds.h"
 #include "player.h"
 #include "reverb.h"
+#include "cli_progress.h"
 #include "era_log.h"
 
 #include <stdio.h>
@@ -65,8 +66,9 @@
 /* 全局管线指针，供 SIGTERM 处理器优雅关闭 */
 static AudioPipeline *g_pipeline = NULL;
 
-/* SIGTERM 已收到（keep-alive 等待循环据此退出） */
+/* SIGTERM/SIGINT 已收到（keep-alive/播放循环据此退出） */
 static volatile sig_atomic_t g_sigterm_received = 0;
+static volatile sig_atomic_t g_exit_signal = 0;
 /* stdin stop 命令已收到（keep-alive 等待循环据此退出） */
 static volatile sig_atomic_t g_want_exit = 0;
 
@@ -89,12 +91,44 @@ static int g_ctl_fd = -1;
 /* 播放器实例（--player-file 启用；转码 done 后进入播放模式） */
 static PlayerCtx *g_player = NULL;
 
+/* CLI 播放模式终端动态进度（仅 stderr 为 TTY；全局化便于日志钩子擦行） */
+static CliProgress g_cli_progress;
+
 /* 单调时钟（ms，诊断/首包延迟测量） */
 static double now_mono_ms(void)
 {
     struct timespec ts;
     clock_gettime(CLOCK_MONOTONIC, &ts);
     return (double)ts.tv_sec * 1000.0 + (double)ts.tv_nsec / 1000000.0;
+}
+
+/* 本次播放会话总时长（ms）：有效源时长扣除 -o 起始偏移（进度条用） */
+static double cli_session_duration_ms(AudioPipeline *p)
+{
+    double ms = pipeline_get_duration(p) * 1000.0;
+    if (g_offset_ms > 0) {
+        ms -= (double)g_offset_ms;
+        if (ms < 0.0) ms = 0.0;
+    }
+    return ms;
+}
+
+/* 日志落 stderr 前擦除进度行（经 era_log 预钩子），避免日志接在进度条尾部 */
+static void cli_progress_before_log(void *user_data)
+{
+    (void)user_data;
+    cli_progress_clear(&g_cli_progress);
+}
+
+/* CLI 播放模式终端进度（仅 stderr 为 TTY 时启用；彩蛋） */
+static void cli_progress_tick(CliProgress *prog, AudioPipeline *p)
+{
+    if (!prog || !prog->enabled || !g_player) return;
+    int playing = 1;
+    double pos_ms = 0.0;
+    player_get_state(g_player, &playing, &pos_ms, NULL);
+    cli_progress_update(prog, pos_ms, cli_session_duration_ms(p),
+                        playing, now_mono_ms());
 }
 
 /* 流式播放（§B）：CLI player 模式首块 PCM 即出声，解码按设备消费节奏推进 */
@@ -163,7 +197,7 @@ static void on_pcm_out(const float *pcm, int samples, int channels,
 
     if (!first_logged && g_stream_playback) {
         first_logged = 1;
-        ERA_LOGI(NULL, "[audio-engine] 首块 PCM 到达 t=%.0fms（流式出声点）\n",
+        ERA_LOGI(NULL, "[audio-engine] first PCM block at t=%.0fms (streaming audio start)\n",
                 now_mono_ms());
     }
 
@@ -192,17 +226,25 @@ static void on_pcm_out(const float *pcm, int samples, int channels,
     pcm_uds_push(g_pcm_uds, iov, 2);
 }
 
-/* SIGTERM 处理器：优雅关闭管线而非被终止。
+/* SIGTERM/SIGINT 处理器：优雅关闭管线而非被终止（Ctrl+C 也走清理，避免
+ * 进度条残留在终端同一行）。
  * 1. decoder_interrupt() 设置 AVIOInterruptCB 标志 — 若 av_read_frame()
  *    正阻塞在磁盘 I/O，FFmpeg 下次检查时立即返回 AVERROR_EXIT。
  * 2. pipeline_signal_shutdown() 设置管线退出标志 — 主循环检测后退出。 */
 static void handle_sigterm(int sig) {
-    (void)sig;
+    g_exit_signal = sig;
     g_sigterm_received = 1;
     decoder_interrupt();
     if (g_pipeline) {
         pipeline_signal_shutdown(g_pipeline);
     }
+}
+
+static const char *exit_signal_name(void)
+{
+    if (g_exit_signal == SIGINT) return "SIGINT";
+    if (g_exit_signal == SIGTERM) return "SIGTERM";
+    return "SIGTERM";
 }
 
 /* ── 简单 JSON 解析辅助（仅处理我们的控制协议格式） ───────────────── */
@@ -359,59 +401,61 @@ static int parse_eq_gains(const char *str, float gains[EQ_BANDS])
 static void print_usage(const char *prog)
 {
     fprintf(stderr,
-        "用法: %s <输入文件/URL> [选项]\n"
+        "usage: %s <input file/URL> [options]\n"
         "\n"
-        "基本选项:\n"
-        "  -b, --bitrate <bps>     Opus 比特率（默认 128000）\n"
-        "  -f, --frame-size <ms>   Opus 帧时长（默认 20ms）\n"
-        "  -r, --sample-rate <Hz>  输出采样率（默认 48000，Opus 固定）\n"
-        "  -c, --channels <n>      输出声道数（默认 2）\n"
-        "  -o, --offset <ms>       跳过开头的毫秒数（CUE 分轨，默认 0）\n"
+        "basic options:\n"
+        "  -b, --bitrate <bps>     Opus bitrate (default 128000)\n"
+        "  -f, --frame-size <ms>   Opus frame size (default 20ms)\n"
+        "  -r, --sample-rate <Hz>  output sample rate (default 48000, fixed by Opus)\n"
+        "  -c, --channels <n>      output channels (default 2)\n"
+        "  -o, --offset <ms>       leading milliseconds to skip (CUE split, default 0)\n"
         "\n"
-        "Phase 2 音频处理选项:\n"
-        "  --eq <gains>            10 段 EQ 增益（dB），逗号分隔，如 \"0,2,0,-1,0,0,0,0,0,0\"\n"
-        "  --preamp <dB>           前级增益（dB），默认 0\n"
-        "  --normalization         启用响度归一化\n"
-        "  --normalization-gain <dB> 预计算响度增益（dB），默认 0\n"
-        "  --no-limiter            禁用限幅器\n"
-        "  --limiter-threshold <dB> 限幅器阈值（dB），默认 -1.0\n"
+        "phase 2 audio processing options:\n"
+        "  --eq <gains>            10-band EQ gains (dB), comma separated, e.g. \"0,2,0,-1,0,0,0,0,0,0\"\n"
+        "  --preamp <dB>           preamp gain (dB), default 0\n"
+        "  --normalization         enable loudness normalization\n"
+        "  --normalization-gain <dB> precomputed loudness gain (dB), default 0\n"
+        "  --no-limiter            disable limiter\n"
+        "  --limiter-threshold <dB> limiter threshold (dB), default -1.0\n"
         "\n"
-        "Phase 4 变速变调选项:\n"
-        "  --tempo                 启用变速变调\n"
-        "  --tempo-speed <x>       播放速度 [0.5-2.0]，默认 1.0\n"
-        "  --tempo-pitch <semitones> 音调偏移（半音）[-12-12]，默认 0\n"
-        "  --tempo-pitch-sync      保音调模式（默认）\n"
+        "phase 4 tempo/pitch options:\n"
+        "  --tempo                 enable tempo/pitch change\n"
+        "  --tempo-speed <x>       playback speed [0.5-2.0], default 1.0\n"
+        "  --tempo-pitch <semitones> pitch shift in semitones [-12-12], default 0\n"
+        "  --tempo-pitch-sync      preserve pitch (default)\n"
         "\n"
-        "Phase 3 交互模式选项:\n"
-        "  --interactive           启用交互模式（stdin JSON 控制）\n"
-        "  --control-fd <n>        控制协议 fd（默认 3）\n"
-        "  --keep-alive-ms <n>     转码完成后保持进程存活 n 毫秒，等待迟到消费者\n"
-        "                          （默认 0 = 立即退出；仅播放服务显式启用）\n"
+        "phase 3 interactive mode options:\n"
+        "  --interactive           enable interactive mode (stdin JSON control)\n"
+        "  --control-fd <n>        control protocol fd (default 3)\n"
+        "  --keep-alive-ms <n>     keep process alive n ms after transcode for late\n"
+        "                          consumers (default 0 = exit now; playback service only)\n"
         "\n"
-        "流式输出选项（桌面端 Flutter 直连）:\n"
-        "  --stream-uds <path>    OGG 流经 UDS 输出（Flutter 转发桥/libmpv 直连；\n"
-        "                          引擎等待消费者连上后才开始转码，保证流从头完整）\n"
-        "  --pcm-uds <path>       原始 float PCM 经 UDS 流出（块头 [pos_ms|samples|channels]）\n"
-        "  --control-uds <path>   控制事件（ready/status/done/error JSON 行）经 UDS 输出，\n"
-        "                          替代 fd3（Dart Process 无法传额外 fd，桌面端必用）\n"
+        "stream output options (desktop Flutter direct connect):\n"
+        "  --stream-uds <path>    OGG stream over UDS (Flutter relay bridge/libmpv direct;\n"
+        "                          engine starts transcoding only after a consumer connects)\n"
+        "  --pcm-uds <path>       raw float PCM over UDS (block header [pos_ms|samples|channels])\n"
+        "  --control-uds <path>   control events (ready/status/done/error JSON lines) over UDS,\n"
+        "                          replaces fd3 (Dart Process cannot pass extra fds, required on desktop)\n"
         "\n"
-        "自写播放器选项（Phase 4，§10.8 替代 libmpv，需 --interactive）:\n"
-        "  --player-file <path>    转码完成后进入播放模式：PCM 落盘为该 WAV 文件，\n"
-        "                          经 miniaudio 内置 dr_wav 解码播放（零外部依赖）；\n"
-        "                          播放中 stdin 接受 play/pause/seek/set_volume，\n"
-        "                          位置经 control 事件（playing/position/player:ended）推送\n"
+        "built-in player options (phase 4, §10.8 replaces libmpv, needs --interactive):\n"
+        "  --player-file <path>    enter playback after transcode: PCM is persisted to this WAV file\n"
+        "                          and played via miniaudio's built-in dr_wav decoder (zero external deps);\n"
+        "                          during playback stdin accepts play/pause/seek/set_volume,\n"
+        "                          position is pushed via control events (playing/position/player:ended)\n"
+        "                          (a live progress bar shows when stderr is a TTY,\n"
+        "                            ARCHOERA_CLI_PROGRESS=0 disables it)\n"
         "\n"
-        "解码引擎选项（EraAudio 实验性，原生优先）：\n"
-        "  --engine-mode <0|1>     0=Stable(FFmpeg 默认，现状) 1=EraAudio(原生\n"
-        "                          优先，未接管/失败回退 FFmpeg；默认 0）\n"
+        "decode engine options (EraAudio experimental, native first):\n"
+        "  --engine-mode <0|1>     0=Stable(FFmpeg default, current) 1=EraAudio(native\n"
+        "                          first, falls back to FFmpeg when not taken over/failed; default 0)\n"
         "\n"
-        "其他:\n"
-        "  -h, --help              显示帮助\n"
-        "  -v, --version           显示版本\n"
+        "other:\n"
+        "  -h, --help              show this help\n"
+        "  -v, --version           show version\n"
         "\n"
-        "输出:\n"
-        "  stdout: OGG/Opus 音频流\n"
-        "  stderr: 日志信息\n",
+        "output:\n"
+        "  stdout: OGG/Opus audio stream\n"
+        "  stderr: log messages\n",
         prog);
 }
 
@@ -490,7 +534,7 @@ static void handle_command(AudioPipeline *p, const char *line) {
                 pipeline_set_reverb_ir(p, ir);
                 reverb_ir_release(ir);
             } else {
-                fprintf(stderr, "[reverb] IR 导入失败: %s\n", err);
+                fprintf(stderr, "[reverb] IR import failed: %s\n", err);
             }
         } else {
             char preset[64] = {0};
@@ -660,6 +704,9 @@ static int run_interactive(AudioPipeline *p, int keep_alive_ms,
     char stdin_buf[4096];
     int stdin_pos = 0;
 
+    /* CLI 播放模式终端动态进度（仅 stderr 为 TTY 时启用；不影响 UDS/日志管道） */
+    cli_progress_init(&g_cli_progress, STDERR_FILENO);
+
     /* ── 流式播放初始化（--player-file：首块 PCM 即出声，解码按设备消费节奏推进）。
      *    无声/设备不可用时回退旧路径（全速解码 → 文件播放器）。
      *    ARCHOERA_STREAM_DISABLE=1：调试/对拍用，强制走旧路径。 */
@@ -676,7 +723,7 @@ static int run_interactive(AudioPipeline *p, int keep_alive_ms,
             streaming = 1;
             g_stream_playback = 1;
             pipeline_set_playback_streaming(p, true);
-            ERA_LOGI(NULL, "[audio-engine] 流式播放启动（首块 PCM 即出声）\n");
+            ERA_LOGI(NULL, "[audio-engine] streaming playback started (first PCM block goes live)\n");
         } else {
             g_stream_playback = 0;
         }
@@ -692,6 +739,7 @@ static int run_interactive(AudioPipeline *p, int keep_alive_ms,
             snprintf(err_buf, sizeof(err_buf),
                 "{\"type\":\"error\",\"message\":\"pipeline error %zd\"}", (size_t)n);
             control_send_line(err_buf);
+            cli_progress_end(&g_cli_progress);
             return (int)n;
         }
         if (n == 0) break; /* EOF */
@@ -801,18 +849,22 @@ static int run_interactive(AudioPipeline *p, int keep_alive_ms,
                 }
             }
 
+            /* CLI 播放进度（仅 TTY；非播放 keep-alive 自动跳过） */
+            cli_progress_tick(&g_cli_progress, p);
+
             /* 节流轮询（50ms ≈ position 事件 100ms 精度的驱动） */
             struct timespec ts = {0, 50 * 1000000L};
             nanosleep(&ts, NULL);
         }
 
+        cli_progress_end(&g_cli_progress);
         if (g_player) {
             player_stop(g_player);
             g_player = NULL;
         }
-        ERA_LOGI(NULL, "[audio-engine] 转码后阶段结束: %s\n",
-                g_sigterm_received ? "SIGTERM"
-                : (g_want_exit ? "stop/播放结束" : "超时"));
+        ERA_LOGI(NULL, "[audio-engine] post-transcode stage finished: %s\n",
+                g_sigterm_received ? exit_signal_name()
+                : (g_want_exit ? "stop/playback ended" : "timeout"));
     }
 
     return ret;
@@ -830,10 +882,14 @@ static int run_interactive(AudioPipeline *p, int keep_alive_ms,
         const double t_start = now_mono_ms();
 
         while (!g_sigterm_received && !g_want_exit && !ended) {
+            /* CLI 播放进度（仅 TTY；暂停/缓冲停顿也会刷新状态） */
+            cli_progress_tick(&g_cli_progress, p);
+
             /* 待执行 seek：重建管线从目标偏移解码 */
             if (g_stream_seek_rel >= 0.0) {
                 double rel = g_stream_seek_rel;
                 g_stream_seek_rel = -1.0;
+                cli_progress_clear(&g_cli_progress); /* seek 重建会打日志，先让出当前行 */
                 if (cli_stream_rebuild(rel) != 0) {
                     control_send_line(
                         "{\"type\":\"error\",\"message\":\"seek rebuild failed\"}");
@@ -918,8 +974,9 @@ static int run_interactive(AudioPipeline *p, int keep_alive_ms,
                 control_send_line("{\"type\":\"done\"}");
                 if (g_wav_file) wav_finalize();
                 if (g_player) player_stream_end(g_player);
+                cli_progress_clear(&g_cli_progress); /* 日志前擦除进度行，尾段继续重绘 */
                 ERA_LOGI(NULL,
-                    "[audio-engine] 流式解码完成 t=%.0fms（会话开始 %.0fms 后）\n",
+                    "[audio-engine] streaming decode finished at t=%.0fms (%.0fms after session start)\n",
                     now_mono_ms(), now_mono_ms() - t_start);
             }
 
@@ -954,13 +1011,14 @@ static int run_interactive(AudioPipeline *p, int keep_alive_ms,
             }
         }
 
+        cli_progress_end(&g_cli_progress);
         if (g_player) {
             player_stop(g_player);
             g_player = NULL;
         }
         g_stream_playback = 0;
-        ERA_LOGI(NULL, "[audio-engine] 流式会话结束: %s\n",
-                g_sigterm_received ? "SIGTERM" : "播放结束/stop");
+        ERA_LOGI(NULL, "[audio-engine] streaming session ended: %s\n",
+                g_sigterm_received ? exit_signal_name() : "playback ended/stop");
         return result;
     }
 }
@@ -1051,7 +1109,7 @@ int main(int argc, char *argv[])
     }
 
     if (optind >= argc) {
-        ERA_LOGE(NULL, "错误：缺少输入文件\n\n");
+        ERA_LOGE(NULL, "error: missing input file\n\n");
         print_usage(argv[0]);
         return 1;
     }
@@ -1060,16 +1118,21 @@ int main(int argc, char *argv[])
 
     /* engine_mode 合法值 0(Stable)/1(EraAudio)；其它值按 Stable 处理 */
     if (cfg.engine_mode != 0 && cfg.engine_mode != 1) {
-        ERA_LOGW(NULL, "[audio-engine] 警告：非法 engine_mode=%d，已回退 Stable(0)\n",
+        ERA_LOGW(NULL, "[audio-engine] warning: invalid engine_mode=%d, fell back to Stable(0)\n",
                 cfg.engine_mode);
         cfg.engine_mode = 0;
     }
 
-    /* 安装 SIGTERM 处理器：TS 层发送 kill 时优雅关闭，而非被终止 */
+    /* 安装 SIGTERM/SIGINT 处理器：TS 层发送 kill 或终端 Ctrl+C 时优雅关闭，
+     * 清理播放器与终端进度行，而非被直接终止 */
     struct sigaction sa;
     memset(&sa, 0, sizeof(sa));
     sa.sa_handler = handle_sigterm;
     sigaction(SIGTERM, &sa, NULL);
+    sigaction(SIGINT, &sa, NULL);
+
+    /* 日志落 stderr 前先擦除动态进度行（未启用时为空操作） */
+    era_log_set_pre_write(cli_progress_before_log, NULL);
 
     /* 非交互模式关闭 stdin（stdin pipe 对 TS 层无用，提前释放 fd） */
     if (!interactive) {
@@ -1081,20 +1144,20 @@ int main(int argc, char *argv[])
      *   - player 模式（--player-file，miniaudio 播放）保持用户指定值，
      *     未指定时跟随源采样率（原生 Hi-Res 直通，§10.8） */
     if (!player_file && cfg.output_sample_rate != 48000) {
-        ERA_LOGW(NULL, "[audio-engine] 警告：Opus 固定使用 48000Hz，已自动调整\n");
+        ERA_LOGW(NULL, "[audio-engine] warning: Opus is fixed at 48000 Hz, adjusted automatically\n");
         cfg.output_sample_rate = 48000;
     }
 
-    ERA_LOGI(NULL, "[audio-engine] 开始转码: %s\n", source);
+    ERA_LOGI(NULL, "[audio-engine] starting transcode: %s\n", source);
     {
         char out_line[512];
         if (player_file && cfg.output_sample_rate <= 0) {
             snprintf(out_line, sizeof(out_line),
-                    "[audio-engine] 输出: 原生采样率(跟随源) / %dch / %dbps / %dms",
+                    "[audio-engine] output: native sample rate (follow source) / %d ch / %d bps / %d ms",
                     cfg.output_channels, cfg.bitrate, cfg.frame_size_ms);
         } else {
             snprintf(out_line, sizeof(out_line),
-                    "[audio-engine] 输出: %dHz / %dch / %dbps / %dms",
+                    "[audio-engine] output: %d Hz / %d ch / %d bps / %d ms",
                     cfg.output_sample_rate, cfg.output_channels,
                     cfg.bitrate, cfg.frame_size_ms);
         }
@@ -1110,10 +1173,10 @@ int main(int argc, char *argv[])
         }
         ERA_LOGI(NULL, "%s", out_line);
     }
-    ERA_LOGI(NULL, "[audio-engine] 解码引擎: %s\n",
+    ERA_LOGI(NULL, "[audio-engine] decode engine: %s\n",
             cfg.engine_mode == 1
-                ? "EraAudio（原生优先，失败回退 FFmpeg）"
-                : "Stable（FFmpeg）");
+                ? "EraAudio (native first, falls back to FFmpeg on failure)"
+                : "Stable (FFmpeg)");
 
     /* 控制输出目标：interactive 时默认 fd3（Web/Node），--control-uds 时走 UDS（桌面） */
     if (interactive && control_uds_path) {
@@ -1136,8 +1199,8 @@ int main(int argc, char *argv[])
                     "%.1f%s", cfg.eq_gains[i], i < 9 ? "," : "");
         ERA_LOGI(NULL, "%s]", eq_line);
     }
-    if (cfg.normalization) ERA_LOGI(NULL, "[audio-engine] 响度归一化: %.1fdB\n", cfg.normalization_gain);
-    if (cfg.limiter_enabled) ERA_LOGI(NULL, "[audio-engine] 限幅器: %.1fdB\n", cfg.limiter_threshold_db);
+    if (cfg.normalization) ERA_LOGI(NULL, "[audio-engine] loudness normalization: %.1f dB\n", cfg.normalization_gain);
+    if (cfg.limiter_enabled) ERA_LOGI(NULL, "[audio-engine] limiter: %.1f dB\n", cfg.limiter_threshold_db);
 
     /* UDS 服务器统一创建（listen fd 非阻塞，连接惰性 accept）。
      * 桌面端（Flutter 直连）三路：
@@ -1149,19 +1212,19 @@ int main(int argc, char *argv[])
     if (stream_uds_path) {
         g_stream_uds = pcm_uds_create(stream_uds_path);
         if (!g_stream_uds) {
-            ERA_LOGW(NULL, "[audio-engine] 警告: 流 UDS 创建失败，回退 stdout 输出\n");
+            ERA_LOGW(NULL, "[audio-engine] warning: stream UDS create failed, falling back to stdout\n");
         }
     }
     if (control_uds_path) {
         g_ctl_uds = pcm_uds_create(control_uds_path);
         if (!g_ctl_uds) {
-            ERA_LOGW(NULL, "[audio-engine] 警告: 控制 UDS 创建失败，控制事件不可用\n");
+            ERA_LOGW(NULL, "[audio-engine] warning: control UDS create failed, control events unavailable\n");
         }
     }
     if (pcm_uds_path) {
         g_pcm_uds = pcm_uds_create(pcm_uds_path);
         if (!g_pcm_uds) {
-            ERA_LOGW(NULL, "[audio-engine] 警告: PCM UDS 创建失败，继续转码（无频谱流出）\n");
+            ERA_LOGW(NULL, "[audio-engine] warning: PCM UDS create failed, continuing transcode (no spectrum output)\n");
         }
     }
 
@@ -1169,11 +1232,11 @@ int main(int argc, char *argv[])
      * 无消费者/超时则继续转码，数据经 UDS 丢弃——兼容 Web/CLI 场景）。
      * 注意：SIGTERM 期间此处最多阻塞 STREAM_WAIT_MS，Flutter 停止走 SIGKILL 兜底。 */
     if (g_stream_uds) {
-        ERA_LOGI(NULL, "[audio-engine] 等待流消费者连接 %s ...\n", stream_uds_path);
+        ERA_LOGI(NULL, "[audio-engine] waiting for stream consumer to connect %s ...\n", stream_uds_path);
         if (pcm_uds_wait_conn(g_stream_uds, STREAM_WAIT_MS) == 0) {
-            ERA_LOGI(NULL, "[audio-engine] 流消费者已连接，开始转码\n");
+            ERA_LOGI(NULL, "[audio-engine] stream consumer connected, starting transcode\n");
         } else {
-            ERA_LOGW(NULL, "[audio-engine] 等待流消费者超时，继续转码（无消费者则数据丢弃）\n");
+            ERA_LOGW(NULL, "[audio-engine] stream consumer wait timed out, continuing transcode (data dropped without consumer)\n");
         }
     }
 
@@ -1188,7 +1251,7 @@ int main(int argc, char *argv[])
     AudioPipeline *p = pipeline_create(source, &cfg,
         g_stream_uds ? write_to_stream_uds : write_to_stdout, NULL);
     if (!p) {
-        ERA_LOGE(NULL, "[audio-engine] 管线创建失败\n");
+        ERA_LOGE(NULL, "[audio-engine] pipeline create failed\n");
         return 2;
     }
 
@@ -1199,7 +1262,7 @@ int main(int argc, char *argv[])
         /* WAV 头用实际输出采样率/声道（跟随源时即源采样率，原生直通） */
         wav_begin(player_file, pipeline_get_output_sample_rate(p),
                   cfg.output_channels);
-        ERA_LOGI(NULL, "[audio-engine] 播放模式: PCM 落盘 %s (%dHz)\n",
+        ERA_LOGI(NULL, "[audio-engine] playback mode: PCM persisted to %s (%d Hz)\n",
                 player_file, pipeline_get_output_sample_rate(p));
     }
     if (g_pcm_uds || g_wav_file) {
@@ -1209,9 +1272,9 @@ int main(int argc, char *argv[])
     /* 注册全局指针，供 SIGTERM 处理器访问 */
     g_pipeline = p;
 
-    ERA_LOGI(NULL, "[audio-engine] 会话开始 t=%.0fms\n", now_mono_ms());
+    ERA_LOGI(NULL, "[audio-engine] session start t=%.0fms\n", now_mono_ms());
 
-    ERA_LOGI(NULL, "[audio-engine] 源: %dHz / %dch / 时长 %.1fs\n",
+    ERA_LOGI(NULL, "[audio-engine] source: %d Hz / %d ch / duration %.1f s\n",
             pipeline_get_source_sample_rate(p),
             pipeline_get_source_channels(p),
             pipeline_get_duration(p));
@@ -1225,7 +1288,7 @@ int main(int argc, char *argv[])
     }
 
     if (ret < 0) {
-        ERA_LOGE(NULL, "[audio-engine] 转码错误: %d\n", ret);
+        ERA_LOGE(NULL, "[audio-engine] transcode error: %d\n", ret);
         if (g_pcm_uds) { pcm_uds_destroy(g_pcm_uds); g_pcm_uds = NULL; }
         if (g_stream_uds) { pcm_uds_destroy(g_stream_uds); g_stream_uds = NULL; }
         if (g_ctl_uds) { pcm_uds_destroy(g_ctl_uds); g_ctl_uds = NULL; }
@@ -1233,7 +1296,7 @@ int main(int argc, char *argv[])
         return 3;
     }
 
-    ERA_LOGI(NULL, "[audio-engine] 转码完成\n");
+    ERA_LOGI(NULL, "[audio-engine] transcode finished\n");
     if (g_pcm_uds) { pcm_uds_destroy(g_pcm_uds); g_pcm_uds = NULL; }
     if (g_stream_uds) { pcm_uds_destroy(g_stream_uds); g_stream_uds = NULL; }
     if (g_ctl_uds) { pcm_uds_destroy(g_ctl_uds); g_ctl_uds = NULL; }

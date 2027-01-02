@@ -115,14 +115,14 @@ int main(int argc, char **argv)
     int i;
 
     d = decoder_open(path);
-    CHECK(d != NULL, "打开 fixture");
+    CHECK(d != NULL, "fixture opened");
     if (!d) return 2;
     sr = decoder_sample_rate(d);
     ch = decoder_channels(d);
     dur_us = decoder_duration_us(d);
     fprintf(stderr, "        codec=%s sr=%d ch=%d dur=%.1fms\n",
             decoder_codec_name(d), sr, ch, dur_us / 1000.0);
-    CHECK(sr > 0 && ch > 0 && dur_us > 0, "源参数有效");
+    CHECK(sr > 0 && ch > 0 && dur_us > 0, "source parameters valid");
     if (sr <= 0 || ch <= 0) { decoder_close(d); return 2; }
 
     ref_cap = (long long)((double)dur_us * sr / 1000000.0 + sr) * ch;
@@ -130,13 +130,13 @@ int main(int argc, char **argv)
     if (!ref) { decoder_close(d); return 2; }
     ref_len = drain_f32(d, ref, ref_cap, ch, 0, NULL);
     decoder_close(d);
-    CHECK(ref_len > 0, "整曲参考解码产出 PCM");
+    CHECK(ref_len > 0, "reference decode produced full-track PCM");
     /* 参考必须从媒体 0 起（帧数≈容器时长），否则对齐断言无意义 */
     {
         long long dur_frames = (long long)((double)dur_us * sr / 1000000.0);
         long long diff = ref_len / ch - dur_frames;
         if (diff < 0) diff = -diff;
-        CHECK(diff <= sr / 4, "参考从媒体 0 起（帧数≈时长）");
+        CHECK(diff <= sr / 4, "reference starts at media 0 (frame count ~= duration)");
     }
 
     for (i = 0; i < (int)(sizeof(targets_ms) / sizeof(targets_ms[0])); i++) {
@@ -152,18 +152,18 @@ int main(int argc, char **argv)
         if (target_sample + probe_frames >= ref_len / ch) continue; /* 越界跳过 */
 
         d = decoder_open(path);
-        if (!d) { CHECK(0, "seek 用例：打开 fixture"); continue; }
+        if (!d) { CHECK(0, "seek case: fixture opened"); continue; }
         buf = (float *)malloc((size_t)(probe_frames + 8) * ch * sizeof(float));
         if (!buf) { decoder_close(d); continue; }
-        CHECK(decoder_seek_ms(d, targets_ms[i]) == 0, "decoder_seek_ms 返回 0");
+        CHECK(decoder_seek_ms(d, targets_ms[i]) == 0, "decoder_seek_ms returned 0");
         got = drain_f32(d, buf, (probe_frames + 8) * ch, ch, probe_frames, &first_pts);
         decoder_close(d);
-        CHECK(got >= probe_frames * ch, "seek 后取到足够探测样本");
+        CHECK(got >= probe_frames * ch, "enough probe samples after seek");
 
         /* 首帧起点 PTS 必须已在目标处（FLAC 时间基=样本）。 */
         if (first_pts != AV_NOPTS_VALUE) {
             snprintf(msg, sizeof(msg),
-                     "seek %lldms：首帧 PTS=%lld（目标样本 %lld）",
+                     "seek %lld ms: first frame PTS=%lld (target sample %lld)",
                      (long long)targets_ms[i], (long long)first_pts, target_sample);
             CHECK(llabs((long long)first_pts - target_sample) <= 1, msg);
         }
@@ -179,7 +179,7 @@ int main(int argc, char **argv)
             if (dr > md) md = dr;
         }
         snprintf(msg, sizeof(msg),
-                 "seek %lldms：首帧与参考目标样本逐位一致（maxdiff=%.2e）",
+                 "seek %lld ms: first frame bit-identical to reference target sample (maxdiff=%.2e)",
                  (long long)targets_ms[i], md);
         CHECK(md <= 1e-4, msg);
     }

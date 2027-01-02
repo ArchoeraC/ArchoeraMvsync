@@ -431,7 +431,7 @@ pub const SlotTable = struct {
 
 const testing = std.testing;
 
-test "tables: worker 生命周期过渡与聚合（busy/idle/retiring/pinned）" {
+test "tables: worker lifecycle transitions and aggregation (busy/idle/retiring/pinned)" {
     var wt = try WorkerTable.init(testing.allocator, 4);
     defer wt.deinit(testing.allocator);
 
@@ -469,7 +469,7 @@ test "tables: worker 生命周期过渡与聚合（busy/idle/retiring/pinned）"
     try testing.expectEqual(@as(?usize, 3), wt.summarize().oldest_idle);
 }
 
-test "tables: 槽位 acquire/bind/epoch/unbind 与满即拒" {
+test "tables: slot acquire/bind/epoch/unbind and rejection when full" {
     var st = try SlotTable.init(testing.allocator, 3);
     defer st.deinit(testing.allocator);
 
@@ -491,7 +491,7 @@ test "tables: 槽位 acquire/bind/epoch/unbind 与满即拒" {
     _ = st.acquire().?;
 }
 
-test "tables: M2/M5 WorkerControl 撤销不可逆、WorkerSlot 句柄与代际、WorkerMailbox 单槽" {
+test "tables: M2/M5 WorkerControl revocation is irreversible, WorkerSlot handle and generation, WorkerMailbox single slot" {
     var c = WorkerControl{};
     const t = TaskKey{ .pool_epoch = 1, .task_slot = 2, .sequence = 3 };
     c.revoke(t);

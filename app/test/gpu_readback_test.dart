@@ -13,12 +13,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:archoera_mvsync/services/render/gpu_readback.dart';
 
 void main() {
-  test('全 0（含 alpha）判定为读回失败', () {
+  test('all zeros (including alpha) count as a readback failure', () {
     expect(isBlankReadback(Uint8List(64)), isTrue);
     expect(isBlankReadback(Uint8List.fromList(List.filled(16, 0))), isTrue);
   });
 
-  test('纯黑封面（alpha=255）不算失败', () {
+  test('a pure black artwork (alpha=255) is not a failure', () {
     expect(isBlankReadback(Uint8List.fromList([0, 0, 0, 255])), isFalse);
     expect(
       isBlankReadback(Uint8List.fromList([0, 0, 0, 255, 0, 0, 0, 255])),
@@ -26,14 +26,14 @@ void main() {
     );
   });
 
-  test('任一非 0 字节即视为有效', () {
+  test('any non-zero byte counts as valid', () {
     expect(
       isBlankReadback(Uint8List.fromList([0, 0, 0, 0, 1, 0, 0, 0])),
       isFalse,
     );
   });
 
-  test('空数组不判失败（交给调用方的 data == null 分支）', () {
+  test('an empty array is not a failure (left to the caller\'s data == null branch)', () {
     expect(isBlankReadback(Uint8List(0)), isFalse);
   });
 }

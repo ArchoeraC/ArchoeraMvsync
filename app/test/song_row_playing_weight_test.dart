@@ -41,7 +41,7 @@ FontWeight? _titleWeight(WidgetTester tester, String title) {
 }
 
 void main() {
-  testWidgets('正在播放的曲目标题加重字重，其它行保持常规', (tester) async {
+  testWidgets('the playing track title is bolder while other rows stay regular', (tester) async {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [appPrefsProvider.overrideWith(_FakeAppPrefsNotifier.new)],

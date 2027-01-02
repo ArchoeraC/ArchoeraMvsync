@@ -17,8 +17,8 @@ import 'package:archoera_mvsync/services/kugou/kugou_crypto.dart' as svc;
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  group('crypto 与既有实现对齐', () {
-    test('md5 / 设备 MID', () {
+  group('crypto matches the existing implementation', () {
+    test('md5 / device MID', () {
       expect(api.kgMd5('archoera'), svc.kgMd5('archoera'));
       expect(
         api.kgCalcMid('550e8400-e29b-41d4-a716-446655440000'),
@@ -26,7 +26,7 @@ void main() {
       );
     });
 
-    test('android 签名（lite 盐）', () {
+    test('android signature (lite salt)', () {
       final params = <String, dynamic>{
         'dfid': '-',
         'mid': '123',
@@ -40,7 +40,7 @@ void main() {
       );
     });
 
-    test('web 签名 / 参数 key / 取流 key', () {
+    test('web signature / param key / stream key', () {
       final params = <String, dynamic>{'appid': 1001, 'plat': 4, 'qrcode': 'k'};
       expect(api.kgSignatureWebParams(params), svc.kgSignatureWeb(params));
       expect(
@@ -59,7 +59,7 @@ void main() {
       );
     });
 
-    test('AES-128-CBC（设备信封）可逆', () {
+    test('AES-128-CBC (device envelope) round-trips', () {
       const key = 'abc123';
       const plain = '{"brand":"Redmi","imei":"x"}';
       final cipher = api.kgAesEncryptBase64(plain, key);
@@ -67,7 +67,7 @@ void main() {
       expect(cipher, svc.kgAesEncryptBase64(plain, key));
     });
 
-    test('RSA raw / PKCS1 输出 256 位 hex', () {
+    test('RSA raw / PKCS1 outputs 256 hex chars', () {
       final raw = api.kgRsaRawEncryptHex('{"token":"t"}');
       expect(raw.length, 256);
       expect(RegExp(r'^[0-9a-f]+$').hasMatch(raw), isTrue);
@@ -104,7 +104,7 @@ void main() {
       'deprecated': {'pay_type': 1, 'price': 2, 'feetype': 3},
     };
 
-    test('身份 / 时长 / 音质档位', () {
+    test('identity / duration / quality tiers', () {
       final song = kgNormalizeSong(raw());
       expect(song['id'], '3261014');
       expect(song['hash'], 'H128');
@@ -128,7 +128,7 @@ void main() {
       expect((song['pay'] as Map)['feetype'], 3);
     });
 
-    test('展示字段 / 封面填充 / 专辑兜底', () {
+    test('display fields / artwork fill / album fallback', () {
       final song = kgNormalizeSong(raw());
       expect(song['name'], '海阔天空');
       expect(song['artist'], 'BEYOND');
@@ -150,7 +150,7 @@ void main() {
       expect(noAlbum['hashes'], isEmpty);
     });
 
-    test('缺 size 的档位不进入 hashes（避免取链拿到无长度档位）', () {
+    test('tiers without size stay out of hashes (avoids length-less tiers when resolving links)', () {
       final song = kgNormalizeSong({
         'audio_info': {'hash': 'h128', 'filesize': 100, 'hash_320': 'h320'},
       });
@@ -160,7 +160,7 @@ void main() {
   });
 
   group('kgFetchAllPages', () {
-    test('已知总数：并发分页、截断到 total', () async {
+    test('known total: concurrent paging truncated to total', () async {
       const total = 250;
       final requested = <int>[];
       final result = await kgFetchAllPages<int>((page) async {
@@ -177,7 +177,7 @@ void main() {
       expect(requested.toSet(), {1, 2, 3});
     });
 
-    test('未知总数：顺序拉取到短页', () async {
+    test('unknown total: sequential fetch until a short page', () async {
       final requested = <int>[];
       final result = await kgFetchAllPages<int>((page) async {
         requested.add(page);
@@ -193,7 +193,7 @@ void main() {
       expect(result.items.length, 25);
     });
 
-    test('已知总数但数据不足 → 抛错（不静默截断）', () async {
+    test('known total but insufficient data -> throws (no silent truncation)', () async {
       expect(
         () => kgFetchAllPages<int>(
           (page) async => (items: const [1, 2], total: 10),

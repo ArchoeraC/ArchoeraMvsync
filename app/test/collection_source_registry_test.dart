@@ -44,7 +44,7 @@ void main() {
     overrides: [appPrefsProvider.overrideWith(_NoSideEffectsPrefsNotifier.new)],
   );
 
-  test('collectionPlatforms/sourcePlatforms 读取 enabled 不抛（dynamic ref + 扩展 getter）', () {
+  test('collectionPlatforms/sourcePlatforms read enabled without throwing (dynamic ref + extension getter)', () {
     final c = scoped();
     // 修复前：动态读扩展 getter → NoSuchMethodError
     // → collectionPlatforms 抛错 → 我喜欢/收藏页白屏。
@@ -67,7 +67,7 @@ void main() {
     );
   });
 
-  test('liked / favorites 平台列表按能力位过滤', () {
+  test('liked / favorites platform lists filter by capabilities', () {
     final c = scoped();
     final all = collectionPlatforms(c).map((p) => p.source).toList();
     final liked = likedCollectionPlatforms(c).map((p) => p.source).toList();
@@ -84,13 +84,13 @@ void main() {
     expect(favorites, contains('bilibili'));
   });
 
-  test('运行期 URL 过期恢复能力只在会过期直链的源上开启', () {
+  test('runtime URL expiry recovery is enabled only on sources with expiring direct links', () {
     // NT 的 song_url 是带时效签名的 CDN 直链；本地文件不参与。
     expect(sourcePlatform('netease').urlExpiryRecoverable, isTrue);
     expect(sourcePlatform('local').urlExpiryRecoverable, isFalse);
   });
 
-  test('authSignal 以 ProviderListenable 暴露，可被容器 listen', () {
+  test('authSignal is exposed as a ProviderListenable the container can listen to', () {
     final c = scoped();
     for (final p in collectionPlatforms(c)) {
       final signal = p.authSignal;
@@ -102,7 +102,7 @@ void main() {
     }
   });
 
-  test('默认音源偏好作用于收藏 / 搜索默认平台', () {
+  test('the default source pref drives the favorites / search default platforms', () {
     final c = ProviderContainer.test(
       overrides: [
         appPrefsProvider.overrideWith(
@@ -115,7 +115,7 @@ void main() {
     expect(defaultLikedPlatform(c), 'kugou');
   });
 
-  test('默认音源 auto / 未启用源回退到各页历史默认值', () {
+  test('auto default source / disabled sources fall back to each page\'s legacy default', () {
     final auto = ProviderContainer.test(
       overrides: [
         appPrefsProvider.overrideWith(

@@ -77,20 +77,20 @@ int main(int argc, char **argv)
     int i;
 
     if (!native_decoder_available()) {
-        fprintf(stderr, "自研内核未链接 → SKIP（本用例仅验证 EraAudio 路径）\n");
+        fprintf(stderr, "custom kernel not linked -> SKIP (this case only verifies the EraAudio path)\n");
         printf("ALL PASS\n");
         return 0;
     }
 
     d = native_decoder_open(path, NULL, NULL, NULL, 0);
-    CHECK(d != NULL, "打开 fixture（native_decoder_open）");
+    CHECK(d != NULL, "fixture opened (native_decoder_open)");
     if (!d) return 2;
     sr = native_decoder_sample_rate(d);
     ch = native_decoder_channels(d);
     dur_us = native_decoder_duration_us(d);
     fprintf(stderr, "        codec=%s sr=%d ch=%d dur=%.1fms\n",
             native_decoder_codec_name(d), sr, ch, dur_us / 1000.0);
-    CHECK(sr > 0 && ch > 0 && dur_us > 0, "源参数有效");
+    CHECK(sr > 0 && ch > 0 && dur_us > 0, "source parameters valid");
     if (sr <= 0 || ch <= 0) { native_decoder_close(d); return 2; }
 
     ref_cap = (long long)((double)dur_us * sr / 1000000.0 + sr) * ch;
@@ -98,12 +98,12 @@ int main(int argc, char **argv)
     if (!ref) { native_decoder_close(d); return 2; }
     ref_len = drain_frames(d, ref, ref_cap, ch, 0);
     native_decoder_close(d);
-    CHECK(ref_len > 0, "整曲参考解码产出 PCM");
+    CHECK(ref_len > 0, "reference decode produced full-track PCM");
     {
         long long dur_frames = (long long)((double)dur_us * sr / 1000000.0);
         long long diff = ref_len - dur_frames;
         if (diff < 0) diff = -diff;
-        CHECK(diff <= sr / 4, "参考从媒体 0 起（帧数≈时长）");
+        CHECK(diff <= sr / 4, "reference starts at media 0 (frame count ~= duration)");
     }
 
     for (i = 0; i < (int)(sizeof(targets_ms) / sizeof(targets_ms[0])); i++) {
@@ -118,23 +118,23 @@ int main(int argc, char **argv)
         if (target_sample + probe_frames >= ref_len) continue; /* 越界跳过 */
 
         d = native_decoder_open(path, NULL, NULL, NULL, 0);
-        if (!d) { CHECK(0, "seek 用例：打开 fixture"); continue; }
+        if (!d) { CHECK(0, "seek case: fixture opened"); continue; }
         buf = (float *)malloc((size_t)(probe_frames + 8) * ch * sizeof(float));
         if (!buf) { native_decoder_close(d); continue; }
         CHECK(native_decoder_seek_ms(d, targets_ms[i]) == 0,
-              "native_decoder_seek_ms 返回 0");
+              "native_decoder_seek_ms returned 0");
         landing = native_decoder_position_samples(d);
         snprintf(msg, sizeof(msg),
-                 "seek %lldms：样本落点 %lld ≤ 目标 %lld（内核帧边界）",
+                 "seek %lld ms: landing sample %lld <= target %lld (kernel frame boundary)",
                  (long long)targets_ms[i], landing, target_sample);
         CHECK(landing >= 0 && landing <= target_sample, msg);
         /* 落点距目标不应超过一帧（避免退化为整曲重解） */
         CHECK(landing >= 0 && target_sample - landing <= 65536,
-              "seek 落点距目标 ≤ 一帧上界");
+              "seek landing within one frame of target");
 
         got = drain_frames(d, buf, (probe_frames + 8) * ch, ch, probe_frames);
         native_decoder_close(d);
-        CHECK(got >= probe_frames, "seek 后取到足够探测样本");
+        CHECK(got >= probe_frames, "enough probe samples after seek");
 
         /* 逐样本对照参考在目标样本处：裁剪正确 → 完全一致。 */
         for (k = 0; k < probe_frames; k++) {
@@ -146,7 +146,7 @@ int main(int argc, char **argv)
             }
         }
         snprintf(msg, sizeof(msg),
-                 "seek %lldms：首帧与参考目标样本逐位一致（maxdiff=%.2e）",
+                 "seek %lld ms: first frame bit-identical to reference target sample (maxdiff=%.2e)",
                  (long long)targets_ms[i], md);
         CHECK(md <= 1e-4, msg);
     }

@@ -37,7 +37,7 @@ public sealed partial class IndexerEngine
         }
         catch (Exception ex)
         {
-            Log.LogWarn("indexer", $"统计 tracks 失败: {ex.Message}");
+            Log.LogWarn("indexer", $"track stats failed: {ex.Message}");
             return 0;
         }
     }
@@ -228,7 +228,7 @@ public sealed partial class IndexerEngine
         }
         catch (Exception ex)
         {
-            Log.LogWarn("indexer", $"读取 _scanner_meta 失败（按世代 0 处理）: {ex.Message}");
+            Log.LogWarn("indexer", $"read _scanner_meta failed (treated as generation 0): {ex.Message}");
             return 0;
         }
     }

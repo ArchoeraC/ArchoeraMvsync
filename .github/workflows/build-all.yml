@@ -28,9 +28,8 @@
 #  依赖安装与打包由各 job 负责。
 #
 #  macOS/Windows job：工具链 → 一站式原生构建（build-macos.sh / build_windows.bat，
-#  含 archoerashell staticlib + vault-rs 凭据保险库）→ pub get/analyze → flutter
-#  build（经内嵌 cargo/脚本阶段链入 archoerashell；vault 由 bundle 步骤/CMake
-#  install 收入 native/）→ 打包。
+#  含 vault-rs 凭据保险库）→ pub get/analyze → flutter build（vault 由 bundle
+#  步骤/CMake install 收入 native/）→ 打包。
 #
 #  Zig 0.17 安装沿用已修复逻辑（f99266b / 7116dfc）：归档名按 0.15.1+ 新规则
 #  zig-<arch>-<os>；GITHUB_PATH 对当前步骤不生效，同步骤内用绝对路径验证。
@@ -166,10 +165,10 @@ jobs:
           set -euo pipefail
           if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ] || [ "$GITHUB_EVENT_NAME" = "schedule" ]; then
             echo "build_time=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
-            echo "构建时间：$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+            echo "build time: $(date -u +%Y-%m-%dT%H:%M:%SZ)"
           else
             echo "build_time=" >> "$GITHUB_OUTPUT"
-            echo "构建时间：不注入（$GITHUB_EVENT_NAME）"
+            echo "build time: not injected ($GITHUB_EVENT_NAME)"
           fi
       - id: nc
         shell: bash
@@ -192,7 +191,7 @@ jobs:
               prev=$(git ls-remote origin refs/tags/nightly | awk '{print $1}')
               echo "nightly tag: ${prev:-<none>} / HEAD: ${GITHUB_SHA}"
               if [ -n "$prev" ] && [ "$prev" = "$GITHUB_SHA" ]; then
-                echo "自上次 Nightly 以来无新提交，跳过本轮夜间构建"
+                echo "no new commits since last nightly, skip this nightly build"
                 skip=true
               fi
             fi
@@ -220,10 +219,10 @@ jobs:
               done
 
               if [ -z "${prior:-}" ]; then
-                echo "该提交尚无独立的全平台 CI 全绿记录，跳过 Nightly（先跑 tag 发版或全选平台的手动 build-all）"
+                echo "no green all-platform CI record for this commit, skip nightly (run a tag release or all-platform manual build-all first)"
                 skip=true
               else
-                echo "前置全平台 CI 全绿运行: $prior"
+                echo "prior all-platform CI green run: $prior"
               fi
             fi
           fi
@@ -257,7 +256,7 @@ jobs:
               echo "linux_nix=false"; echo "all_selected=false"
               echo 'build_matrix=[{"os":"none","runner":"ubuntu-latest","zig_archive":"","arch":"","rid":"","artifact":""}]'
             } >> "$GITHUB_OUTPUT"
-            echo "── Nightly 去重：跳过全部平台 ──"
+            echo "-- nightly dedupe: skip all platforms --"
             exit 0
           fi
           if [ "$EV" = "push" ] || [ "$EV" = "schedule" ]; then
@@ -314,7 +313,7 @@ jobs:
             echo "all_selected=false" >> "$GITHUB_OUTPUT"
           fi
 
-          echo "── 点菜结果 ── macos=$MACOS windows=$WINDOWS deb=$DEB deepin=$DEEPIN rpm=$RPM arch=$ARCH appimage=$APPIMAGE flatpak=$FLATPAK nix=$NIX"
+          echo "-- selection -- macos=$MACOS windows=$WINDOWS deb=$DEB deepin=$DEEPIN rpm=$RPM arch=$ARCH appimage=$APPIMAGE flatpak=$FLATPAK nix=$NIX"
 
   build:
     name: Build ${{ matrix.os }} (${{ matrix.arch }})
@@ -384,7 +383,7 @@ jobs:
           brew install taglib sqlite nlohmann-json pkg-config dylibbundler opus nasm
 
       # ───────────────────────── Windows（mingw / vcpkg）───────────────
-      - name: Install mingw (cgo C 编译器，go -buildmode=c-shared 需要)
+      - name: Install mingw (cgo C compiler, required by go -buildmode=c-shared)
         if: matrix.os == 'windows'
         shell: pwsh
         # Chocolatey 包依赖 GitHub Release 资产；504 时不要让整个 job 直接失败，
@@ -397,7 +396,7 @@ jobs:
         shell: pwsh
         run: |
           if (Get-Command gcc.exe -ErrorAction SilentlyContinue) {
-            Write-Host "gcc 已在 PATH"; exit 0
+            Write-Host "gcc already on PATH"; exit 0
           }
           $candidates = @(
             "C:\msys64\mingw64\bin",
@@ -408,7 +407,7 @@ jobs:
           foreach ($dir in $candidates) {
             if (Test-Path (Join-Path $dir "gcc.exe")) {
               $dir | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
-              Write-Host "使用已有 mingw: $dir"; exit 0
+              Write-Host "using existing mingw: $dir"; exit 0
             }
           }
 
@@ -427,14 +426,14 @@ jobs:
             try {
               curl.exe -fL --retry 2 --retry-delay 5 -o $archive $u
               if ((Get-Item $archive).Length -gt 10MB) { $ok = $true; break }
-            } catch { Write-Warning "下载失败: $u" }
+            } catch { Write-Warning "download failed: $u" }
           }
-          if (-not $ok) { Write-Error "无法获取 mingw（Chocolatey 与镜像均失败）"; exit 1 }
+          if (-not $ok) { Write-Error "cannot fetch mingw (chocolatey and mirrors both failed)"; exit 1 }
           7z x $archive -o"C:\" -y | Out-Null
           "C:\mingw64\bin" | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
           & "C:\mingw64\bin\gcc.exe" --version | Select-Object -First 1
 
-      - name: Cache vcpkg installed (恢复；ffmpeg/taglib 等预编译跨 run 秒级恢复)
+      - name: Cache vcpkg installed (restore; prebuilt ffmpeg/taglib restore in seconds across runs)
         if: matrix.os == 'windows'
         id: vcpkg-cache
         uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
@@ -456,18 +455,18 @@ jobs:
         continue-on-error: true
         run: |
           $tool = "C:\vcpkg\scripts\cmake\vcpkg_find_acquire_program(PERL).cmake"
-          if (-not (Test-Path $tool)) { Write-Warning "未找到 vcpkg perl 工具定义"; exit 0 }
+          if (-not (Test-Path $tool)) { Write-Warning "vcpkg perl tool definition not found"; exit 0 }
           $c = Get-Content $tool -Raw
           $fn = [regex]::Match($c, 'set\(download_filename "([^"]+)"\)').Groups[1].Value
           $sha = [regex]::Match($c, 'set\(download_sha512 ([0-9a-fA-F]+)\)').Groups[1].Value
           $url = [regex]::Match($c, 'set\(download_urls\s*\n?\s*"([^"]+)"').Groups[1].Value
           if (-not $fn -or -not $sha -or -not $url) {
-            Write-Warning "无法解析 vcpkg perl 工具定义"; exit 0
+            Write-Warning "cannot parse vcpkg perl tool definition"; exit 0
           }
           $zip = Join-Path "C:\vcpkg\downloads" $fn
           if ((Test-Path $zip) -and
               ((Get-FileHash $zip -Algorithm SHA512).Hash.ToLower() -eq $sha.ToLower())) {
-            Write-Host "Strawberry Perl 已在 vcpkg 缓存中"; exit 0
+            Write-Host "Strawberry Perl already in vcpkg cache"; exit 0
           }
           New-Item -ItemType Directory -Force -Path (Split-Path $zip) | Out-Null
           foreach ($u in @(
@@ -482,16 +481,16 @@ jobs:
               curl.exe -fL --retry 2 --retry-delay 5 -o "$zip.part" $u
               if ((Get-FileHash "$zip.part" -Algorithm SHA512).Hash.ToLower() -eq $sha.ToLower()) {
                 Move-Item "$zip.part" $zip -Force
-                Write-Host "已从镜像获取: $u"
+                Write-Host "fetched from mirror: $u"
                 exit 0
               }
-              Write-Warning "SHA512 不匹配: $u"
+              Write-Warning "sha512 mismatch: $u"
             } catch {
-              Write-Warning "下载失败: $u"
+              Write-Warning "download failed: $u"
             }
             Remove-Item "$zip.part" -ErrorAction SilentlyContinue
           }
-          Write-Warning "所有源均失败，交由 vcpkg 直连重试"
+          Write-Warning "all sources failed, falling back to direct vcpkg fetch"
 
       # 为什么需要这步：vcpkg 的 ffmpeg 端口自 9.0.x 起新增 host 工具依赖
       # ffmpeg-bin2c（portfile 用 vcpkg_from_github 拉整个 FFmpeg 源码 tarball 编
@@ -520,7 +519,7 @@ jobs:
             $portJsonText = git -C C:\vcpkg show "${baseline}:ports/$port/vcpkg.json" 2>$null
             $portFileText = git -C C:\vcpkg show "${baseline}:ports/$port/portfile.cmake" 2>$null
             if (-not $portJsonText -or -not $portFileText) {
-              Write-Host "vcpkg 基线无 $port（旧基线），跳过"; continue
+              Write-Host "port $port missing from vcpkg baseline (old baseline), skip"; continue
             }
             $portJsonText = $portJsonText -join "`n"
             $portFileText = $portFileText -join "`n"
@@ -529,7 +528,7 @@ jobs:
             $repo = [regex]::Match($c, 'vcpkg_from_github\([\s\S]{0,200}?REPO\s+([^\s\)]+)').Groups[1].Value
             $sha  = [regex]::Match($c, 'vcpkg_from_github\([\s\S]{0,400}?SHA512\s+([0-9a-fA-F]{128})').Groups[1].Value
             if (-not $repo -or -not $sha -or -not $ver) {
-              Write-Warning "无法解析 $port 的 REPO / SHA512 / version，跳过"; continue
+              Write-Warning "cannot parse REPO / SHA512 / version for $port, skip"; continue
             }
             # portfile 的 REF 是 "n${VERSION}"
             $ref = "n$ver".Replace("/", "_-")
@@ -537,7 +536,7 @@ jobs:
             $dst = Join-Path "C:\vcpkg\downloads" $fn
             if ((Test-Path $dst) -and
                 ((Get-FileHash $dst -Algorithm SHA512).Hash.ToLower() -eq $sha.ToLower())) {
-              Write-Host "[$port] ffmpeg $ref 源码已在 vcpkg 缓存中 ($fn)"; continue
+              Write-Host "[$port] ffmpeg $ref source already in vcpkg cache ($fn)"; continue
             }
             New-Item -ItemType Directory -Force -Path (Split-Path $dst) | Out-Null
             $url  = "https://github.com/$repo/archive/$ref.tar.gz"
@@ -556,21 +555,21 @@ jobs:
                   --connect-timeout 20 -o "$dst.part" $u
                 if ((Get-FileHash "$dst.part" -Algorithm SHA512).Hash.ToLower() -eq $sha.ToLower()) {
                   Move-Item "$dst.part" $dst -Force
-                  Write-Host "[$port] 已获取 ffmpeg $ref 源码：$u"; $done = $true; break
+                  Write-Host "[$port] fetched ffmpeg $ref source: $u"; $done = $true; break
                 }
-                Write-Warning "[$port] SHA512 不匹配: $u"
+                Write-Warning "[$port] sha512 mismatch: $u"
               } catch {
-                Write-Warning "[$port] 下载失败: $u"
+                Write-Warning "[$port] download failed: $u"
               }
               Remove-Item "$dst.part" -ErrorAction SilentlyContinue
             }
-            if (-not $done) { $ok = $false; Write-Warning "[$port] 所有源均失败，交由 vcpkg 直连" }
+            if (-not $done) { $ok = $false; Write-Warning "[$port] all sources failed, falling back to direct vcpkg fetch" }
           }
           # 顺便把镜像基线打出来：以后端口树漂移一眼可见
           git -C C:\vcpkg rev-parse --short HEAD 2>$null | ForEach-Object { Write-Host "vcpkg scripts HEAD: $_" }
           if (-not $ok) { exit 1 }
 
-      - name: Install vcpkg deps (manifest 模式，依赖清单见 app/vcpkg.json)
+      - name: Install vcpkg deps (manifest mode, dependency manifest in app/vcpkg.json)
         if: matrix.os == 'windows'
         shell: bash
         working-directory: app
@@ -586,29 +585,29 @@ jobs:
           # 下载类失败（GitHub 504 / 限流）是瞬时的：重试一次，仍失败才判死。
           for attempt in 1 2; do
             if vcpkg install --triplet x64-windows-release > vcpkg-install.log 2>&1; then
-              echo "vcpkg install 完成"; tail -20 vcpkg-install.log
+              echo "vcpkg install done"; tail -20 vcpkg-install.log
               # 三端 FFmpeg 统一目标 9.1（Linux/macOS 由 build-ffmpeg-minimal.sh 钉定；
               # Windows 由 app/vcpkg.json 的 builtin-baseline 钉定）；解析不一致时告警。
               expected="9.1"
               line="$(vcpkg list ffmpeg 2>/dev/null | grep -m1 '^ffmpeg:' || true)"
-              echo "vcpkg ffmpeg: ${line:-<未解析到>}"
+              echo "vcpkg ffmpeg: ${line:-<not resolved>}"
               ver="$(printf '%s' "$line" | awk '{print $2}' | cut -d'#' -f1)"
               if [ -n "$ver" ] && [ "$ver" != "$expected" ]; then
-                echo "::warning::FFmpeg 解析为 $ver，与三端统一目标 $expected 不一致（runner 镜像端口树漂移）；确认行为差异后同步 build-ffmpeg-minimal.sh 与文档，或给 Windows 钉端口版本。"
+                echo "::warning::FFmpeg resolved to $ver, mismatch with unified target $expected (runner image port tree drift); after confirming the behavior difference, sync build-ffmpeg-minimal.sh and docs, or pin the Windows port version"
               fi
               exit 0
             fi
-            echo "::warning::vcpkg install 第 $attempt 次失败，尾部日志："; tail -60 vcpkg-install.log
+            echo "::warning::vcpkg install attempt $attempt failed, tail log:"; tail -60 vcpkg-install.log
             if [ "$attempt" = "1" ]; then sleep 20; fi
           done
-          echo "::error::vcpkg install 失败（已重试 2 次），尾部日志："; tail -200 vcpkg-install.log; exit 1
+          echo "::error::vcpkg install failed (after 2 retries), tail log:"; tail -200 vcpkg-install.log; exit 1
         env:
           VCPKG_ROOT: C:\vcpkg
 
       # 可选：C++/WinRT 投影头（原生 Toast 用）。失败不致命——build_windows.bat
       # 仅在头存在时才启用 win_toast.cpp；否则 Zig 弱符号兜底走 PowerShell 调 WinRT。
       # classic 模式（从 runner.temp 运行，避免 manifest 模式拒绝单包参数）。
-      - name: Install C++/WinRT headers (Windows, 可选：原生 Toast)
+      - name: Install C++/WinRT headers (Windows, optional native toast)
         if: matrix.os == 'windows'
         shell: bash
         working-directory: ${{ runner.temp }}
@@ -619,7 +618,7 @@ jobs:
 
       # save-always 已弃用（job 失败时不生效），改为显式 save：
       # vcpkg install 成功后立即落缓存，此后任意步骤失败均不影响复用
-      - name: Cache vcpkg installed (保存，供下次 run 秒级恢复)
+      - name: Cache vcpkg installed (save, restore in seconds on next run)
         if: matrix.os == 'windows' && steps.vcpkg-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # v5
         with:
@@ -644,8 +643,8 @@ jobs:
           components: rust-src
       - name: Add macOS Rust targets
         if: matrix.os == 'macos'
-        # 每次构建只产单架构；vault 按 matrix.rid 选一个 target，archoerashell
-        # 的 Xcode 脚本按 ARCHS 取对应 target。两个都装上，便于本地/未来切换。
+        # 每次构建只产单架构；vault 按 matrix.rid 选一个 target。两个都装上，
+        # 便于本地/未来切换。
         run: rustup target add aarch64-apple-darwin x86_64-apple-darwin
       - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6
         with:
@@ -722,7 +721,7 @@ jobs:
           echo "DYLD_FALLBACK_LIBRARY_PATH=$PREFIX/lib" >> "$GITHUB_ENV"
 
       # ──────────────────── 原生模块编译（各自一站式入口）──────────────
-      - name: Build native modules (macOS 一站式脚本)
+      - name: Build native modules (macOS one-stop script)
         if: matrix.os == 'macos'
         # 统一入口 app/core/build-macos.sh，收敛 audio-engine / scraper /
         # scanner / indexer / vault / songloft 全部原生模块编译：
@@ -730,7 +729,7 @@ jobs:
         # 依赖由上方步骤提前安装，脚本只做编译引导；matrix.rid 决定单架构。
         run: bash app/core/build-macos.sh "${{ matrix.rid }}"
 
-      - name: Build native modules (Windows bat 一站式引导)
+      - name: Build native modules (Windows bat one-stop bootstrap)
         if: matrix.os == 'windows'
         shell: cmd
         # 统一入口 app/core/build_windows.bat，在单个 cmd 会话内完成全部模块：
@@ -753,9 +752,9 @@ jobs:
           set RC=%ERRORLEVEL%
           echo "==== build_windows.log (tail 150) ===="
           powershell -NoProfile -Command "Get-Content -Tail 150 build_windows.log"
-          if not "%RC%"=="0" (echo "::error::build_windows.bat 失败 rc=%RC%" & exit /b %RC%)
+          if not "%RC%"=="0" (echo "::error::build_windows.bat failed rc=%RC%" & exit /b %RC%)
 
-      - name: Upload Windows build logs (排查用)
+      - name: Upload Windows build logs (for debugging)
         if: matrix.os == 'windows' && always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
@@ -783,9 +782,9 @@ jobs:
         # 工程 Release 配置已用 ad-hoc 签名（CODE_SIGN_IDENTITY = "-"），CI 无需证书；
         # 现行 Flutter 的 build macos 不再支持 --no-codesign，去掉即可。
         # FLUTTER_XCODE_ARCHS 会被 Flutter 透传为 xcodebuild 的 ARCHS（见
-        # flutter_tools 的 FLUTTER_XCODE_ 前缀约定），从而让主二进制、Flutter
-        # framework 与 archoerashell 都只保留 matrix.arch 一个 slice；否则
-        # Release 默认 universal，会和 native/ 的单架构 FFI 库错配。
+        # flutter_tools 的 FLUTTER_XCODE_ 前缀约定），从而让主二进制与 Flutter
+        # framework 都只保留 matrix.arch 一个 slice；否则 Release 默认
+        # universal，会和 native/ 的单架构 FFI 库错配。
         env:
           FLUTTER_XCODE_ARCHS: ${{ matrix.arch }}
         run: |
@@ -827,7 +826,7 @@ jobs:
       # 片段与 Linux 脚本混在一起、也避免 macOS 自带 bash 3.2 的语法差异。
       #   bundle  : 拷入 native/、dylibbundler 收拢 FFmpeg/TagLib、install_name
       #             归一化、许可文本、公钥、ad-hoc 重签、生成完整性清单
-      #   verify  : Mach-O 依赖守卫 + dyld 实际 dlopen 全部 FFI 库 + archoerashell
+      #   verify  : Mach-O 依赖守卫 + dyld 实际 dlopen 全部 FFI 库
       # package 阶段见 package-macos job（消费已签名 .app）。
       - name: Bundle macOS release
         if: matrix.os == 'macos'
@@ -906,10 +905,10 @@ jobs:
           set -euo pipefail
           mkdir -p work
           tarball="$(find raw -maxdepth 1 -name '*.tar.gz' -print -quit)"
-          [ -n "$tarball" ] || { echo "::error::未找到 raw .app 归档"; exit 1; }
+          [ -n "$tarball" ] || { echo "::error::raw .app archive not found"; exit 1; }
           tar -xzf "$tarball" -C work
           app="$(find work -maxdepth 2 -name '*.app' -type d -print -quit)"
-          [ -n "$app" ] || { echo "::error::未找到 .app 目录"; exit 1; }
+          [ -n "$app" ] || { echo "::error::.app directory not found"; exit 1; }
           echo "APP=$app" >> "$GITHUB_ENV"
       - name: Package macOS release (DMG + zip)
         shell: bash
@@ -1036,7 +1035,7 @@ jobs:
           DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
             libpipewire-0.3-dev || true
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
-      - name: Git safe directory (容器属主)
+      - name: Git safe directory (container ownership)
         run: git config --global --add safe.directory '*'
       - uses: ./.github/actions/build-linux
         with:
@@ -1074,7 +1073,7 @@ jobs:
             rpm-build zstd libarchive
           # 不装系统 FFmpeg 开发包：引擎改用自建最小 FFmpeg（见 build-linux action）
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
-      - name: Git safe directory (容器属主)
+      - name: Git safe directory (container ownership)
         run: git config --global --add safe.directory '*'
       - uses: ./.github/actions/build-linux
         with:
@@ -1109,7 +1108,7 @@ jobs:
             gtk3 dbus libx11 libxi xorg-server-xvfb xorg-xauth mesa
           # 不装系统 ffmpeg：引擎改用自建最小 FFmpeg（见 build-linux action）
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
-      - name: Git safe directory (容器属主)
+      - name: Git safe directory (container ownership)
         run: git config --global --add safe.directory '*'
       - uses: ./.github/actions/build-linux
         with:
@@ -1148,7 +1147,7 @@ jobs:
           cp -a result/. nixos-raw/
           chmod -R u+w nixos-raw
           native="nixos-raw/lib/archoera-mvsync/native"
-          [ -d "$native" ] || { echo "::error::nix 产物缺少 lib/archoera-mvsync/native"; exit 1; }
+          [ -d "$native" ] || { echo "::error::nix artifact missing lib/archoera-mvsync/native"; exit 1; }
           sh app/tool/gen_native_manifest.sh "$native" \
             nixos-raw/lib/archoera-mvsync/archoera_mvsync
           mkdir -p dist/linux
@@ -1196,11 +1195,11 @@ jobs:
         with:
           name: ArchoeraMvsync-linux-x64
           path: bundle
-      - name: Restore executable bits (artifact 上传丢失权限)
+      - name: Restore executable bits (artifact upload loses permissions)
         run: |
           find bundle -type f -exec file {} + \
             | grep -i 'ELF.*executable' | cut -d: -f1 | xargs -r chmod +x
-      - name: Package tar.gz (纯二进制)
+      - name: Package tar.gz (pure binaries)
         run: bash packaging/linux/package.sh tar "$PWD/bundle" "${{ steps.version.outputs.version }}"
         env:
           DISTRO_TAG: linux
@@ -1246,7 +1245,7 @@ jobs:
         with:
           name: ArchoeraMvsync-linux-deepin-raw
           path: bundle
-      - name: Restore executable bits (artifact 上传丢失权限)
+      - name: Restore executable bits (artifact upload loses permissions)
         run: |
           find bundle -type f -exec file {} + \
             | grep -i 'ELF.*executable' | cut -d: -f1 | xargs -r chmod +x
@@ -1254,7 +1253,7 @@ jobs:
         run: bash packaging/linux/package.sh deb "$PWD/bundle" "${{ steps.version.outputs.version }}"
         env:
           DISTRO_TAG: deepin25
-          DISTRO_NOTE: 仅 Deepin 25（glibc 2.38）；其它发行版请安装对应包
+          DISTRO_NOTE: Deepin 25 only (glibc 2.38); install the matching package for other distributions
       - name: Upload packages artifact
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
@@ -1289,7 +1288,7 @@ jobs:
             xorg-x11-server-Xvfb xorg-x11-xauth mesa-dri-drivers dbus-daemon \
             rpm-build zstd libarchive
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
-      - name: Git safe directory (容器属主)
+      - name: Git safe directory (container ownership)
         run: git config --global --add safe.directory '*'
       - name: Resolve version (from pubspec.yaml)
         id: version
@@ -1309,7 +1308,7 @@ jobs:
         with:
           name: ArchoeraMvsync-linux-rpm-raw
           path: bundle
-      - name: Restore executable bits (artifact 上传丢失权限)
+      - name: Restore executable bits (artifact upload loses permissions)
         run: |
           find bundle -type f -exec file {} + \
             | grep -i 'ELF.*executable' | cut -d: -f1 | xargs -r chmod +x
@@ -1348,7 +1347,7 @@ jobs:
             taglib sqlite nlohmann-json opus pipewire \
             gtk3 dbus libx11 libxi xorg-server-xvfb xorg-xauth mesa
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
-      - name: Git safe directory (容器属主)
+      - name: Git safe directory (container ownership)
         run: git config --global --add safe.directory '*'
       - name: Resolve version (from pubspec.yaml)
         id: version
@@ -1368,7 +1367,7 @@ jobs:
         with:
           name: ArchoeraMvsync-linux-arch-raw
           path: bundle
-      - name: Restore executable bits (artifact 上传丢失权限)
+      - name: Restore executable bits (artifact upload loses permissions)
         run: |
           find bundle -type f -exec file {} + \
             | grep -i 'ELF.*executable' | cut -d: -f1 | xargs -r chmod +x
@@ -1394,7 +1393,7 @@ jobs:
 
   # ── AppImage：消费签名后的 Ubuntu bundle，linuxdeploy 收拢依赖后装配 ──
   linux-appimage:
-    name: Linux AppImage (通用)
+    name: Linux AppImage (generic)
     needs: [preflight, linux-deb, sign]
     if: >-
       always() &&
@@ -1460,13 +1459,13 @@ jobs:
           # linuxdeploy：AppImage 装配时收拢 GTK/FFmpeg/TagLib 等动态依赖
           fetch_asset https://github.com/linuxdeploy/linuxdeploy/releases/download/continuous/linuxdeploy-x86_64.AppImage /tmp/linuxdeploy.AppImage
           chmod +x /tmp/linuxdeploy.AppImage
-      - name: Restore executable bits (artifact 上传丢失权限)
+      - name: Restore executable bits (artifact upload loses permissions)
         # upload-artifact@v4 不保留权限（文件统一 644）：解包后按 ELF 可执行文件
         # 恢复 +x，否则产物内主程序 archoera_mvsync 与引擎/保险库子进程无法执行。
         run: |
           find bundle -type f -exec file {} + \
             | grep -i 'ELF.*executable' | cut -d: -f1 | xargs -r chmod +x
-      - name: Package AppImage (通用)
+      - name: Package AppImage (generic)
         run: bash packaging/linux/package.sh appimage "$PWD/bundle" "${{ steps.version.outputs.version }}"
         env:
           DISTRO_TAG: linux
@@ -1479,7 +1478,7 @@ jobs:
         run: |
           set -euo pipefail
           APPIMAGE="$(find dist/linux -maxdepth 1 -type f -name '*.AppImage' -print -quit)"
-          [ -n "$APPIMAGE" ] || { echo "::error::未找到 AppImage 产物"; exit 1; }
+          [ -n "$APPIMAGE" ] || { echo "::error::AppImage artifact not found"; exit 1; }
           # 复用 Linux 平台脚本的启动冒烟逻辑（解包后运行，无需 FUSE）
           bash packaging/linux/build-release.sh smoke-appimage --appimage "$APPIMAGE"
       - name: Upload artifact
@@ -1491,7 +1490,7 @@ jobs:
 
   # ── Flatpak：消费签名后的 Ubuntu bundle（包装预构建方式）──────────────
   linux-flatpak:
-    name: Linux Flatpak (通用)
+    name: Linux Flatpak (generic)
     needs: [preflight, linux-deb, sign]
     if: >-
       always() &&
@@ -1523,13 +1522,13 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y flatpak file
-      - name: Restore executable bits (artifact 上传丢失权限)
+      - name: Restore executable bits (artifact upload loses permissions)
         # upload-artifact@v4 不保留权限（文件统一 644）：解包后按 ELF 可执行文件
         # 恢复 +x，否则 Flatpak 内主程序与引擎子进程无法执行。
         run: |
           find bundle -type f -exec file {} + \
             | grep -i 'ELF.*executable' | cut -d: -f1 | xargs -r chmod +x
-      - name: Package Flatpak (通用)
+      - name: Package Flatpak (generic)
         run: bash packaging/linux/package-flatpak.sh "$PWD/bundle" "${{ steps.version.outputs.version }}"
         env:
           DISTRO_TAG: flatpak
@@ -1604,7 +1603,7 @@ jobs:
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
       # SEC-23：使用 key1 前校验 tag 指向受保护分支（与 release 作业同口径）
-      - name: 校验发版 tag 指向受保护分支（SEC-23）
+      - name: Verify release tag points to protected branch (SEC-23)
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
@@ -1616,18 +1615,18 @@ jobs:
               --jq .status 2>/dev/null || echo error)
             echo "compare ${base}...${GITHUB_SHA} => ${status}"
             case "$status" in
-              behind|identical) echo "OK：tag 指向 ${base} 的祖先提交"; ok=1; break ;;
+              behind|identical) echo "OK: tag points to an ancestor commit of ${base}"; ok=1; break ;;
             esac
           done
           if [ "$ok" != 1 ]; then
-            echo "::error::发版 tag 未指向 main/ArchoeraOS 的已合并提交，拒绝构建/签名（SEC-23）"
+            echo "::error::release tag does not point to a merged commit on main/ArchoeraOS, refusing build/sign (SEC-23)"
             exit 1
           fi
       - name: Download raw build artifacts
         uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
         with:
           path: raw
-      - name: 签名原始产物的原生完整性清单（SEC-08）
+      - name: Sign native manifest of raw artifacts (SEC-08)
         shell: bash
         env:
           ARCHOERA_WM_KEY1_PEM: ${{ secrets.ARCHOERA_WM_KEY1_PEM }}
@@ -1637,12 +1636,12 @@ jobs:
           if [ -n "${ARCHOERA_WM_KEY1_PEM:-}" ]; then
             key_ok=1
           else
-            echo "::warning::未配置 ARCHOERA_WM_KEY1_PEM，跳过原生清单签名（产出将回退 hash-only）"
+            echo "::warning::ARCHOERA_WM_KEY1_PEM not configured, skip native manifest signing (artifacts fall back to hash-only)"
           fi
           sign_bundle() {
             local dir="$1"
             [ -f "$dir/native/ARCHOERA-NATIVE-MANIFEST.txt" ] || {
-              echo "::error::缺少完整性清单：$dir/native/ARCHOERA-NATIVE-MANIFEST.txt"
+              echo "::error::missing integrity manifest: $dir/native/ARCHOERA-NATIVE-MANIFEST.txt"
               exit 1
             }
             if [ "$key_ok" = 1 ]; then
@@ -1655,12 +1654,12 @@ jobs:
             ArchoeraMvsync-linux-rpm-raw \
             ArchoeraMvsync-linux-arch-raw \
             ArchoeraMvsync-windows-x64; do
-            [ -d "raw/$n" ] || { echo "::error::缺少原始产物 raw/$n"; exit 1; }
+            [ -d "raw/$n" ] || { echo "::error::missing raw artifact raw/$n"; exit 1; }
             sign_bundle "raw/$n"
           done
           # NixOS raw archive：解包 → 签 native 清单 → 重打包
           nix_tar="raw/ArchoeraMvsync-linux-nix-raw/nixos-raw.tar.gz"
-          [ -f "$nix_tar" ] || { echo "::error::缺少 NixOS 原始归档 $nix_tar"; exit 1; }
+          [ -f "$nix_tar" ] || { echo "::error::missing NixOS raw archive $nix_tar"; exit 1; }
           tmp="$(mktemp -d)"
           tar -xzf "$nix_tar" -C "$tmp"
           sign_bundle "$tmp/lib/archoera-mvsync"
@@ -1671,17 +1670,17 @@ jobs:
           for a in arm64 x64; do
             art="ArchoeraMvsync-macos-${a}-raw"
             tarball="$(find "raw/$art" -maxdepth 1 -name '*.tar.gz' -print -quit 2>/dev/null || true)"
-            [ -n "$tarball" ] || { echo "::error::缺少 macOS 原始归档 raw/$art/*.tar.gz"; exit 1; }
+            [ -n "$tarball" ] || { echo "::error::missing macOS raw archive raw/$art/*.tar.gz"; exit 1; }
             tmp="$(mktemp -d)"
             tar -xzf "$tarball" -C "$tmp"
             manifest="$(find "$tmp" -name ARCHOERA-NATIVE-MANIFEST.txt -print -quit)"
-            [ -n "$manifest" ] || { echo "::error::macOS 原始产物缺少完整性清单"; exit 1; }
+            [ -n "$manifest" ] || { echo "::error::macOS raw artifact missing integrity manifest"; exit 1; }
             sign_bundle "$(dirname "$manifest")"
             rm -f "$tarball"
             tar -czf "$tarball" -C "$tmp" .
             rm -rf "$tmp"
           done
-          echo "── 原始产物原生清单签名完成 ──"
+          echo "-- raw artifact native manifest signing done --"
       - name: Upload signed Ubuntu bundle
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
@@ -1770,13 +1769,13 @@ jobs:
       id-token: write
       attestations: write
     steps:
-      - name: Checkout (签名工具 + 公钥)
+      - name: Checkout (signing tools + public key)
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
 
       # SEC-23：拒绝「tag 指向未评审提交」。发版 tag 必须指向受保护长分支
       # （main 或 ArchoeraOS）的祖先提交，否则不放行构建/签名。用 gh api compare
       # 判定，无需完整 git 历史（浅克隆即可）。
-      - name: 校验发版 tag 指向受保护分支（SEC-23）
+      - name: Verify release tag points to protected branch (SEC-23)
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
@@ -1788,11 +1787,11 @@ jobs:
               --jq .status 2>/dev/null || echo error)
             echo "compare ${base}...${GITHUB_SHA} => ${status}"
             case "$status" in
-              behind|identical) echo "OK：tag 指向 ${base} 的祖先提交"; ok=1; break ;;
+              behind|identical) echo "OK: tag points to an ancestor commit of ${base}"; ok=1; break ;;
             esac
           done
           if [ "$ok" != 1 ]; then
-            echo "::error::发版 tag 未指向 main/ArchoeraOS 的已合并提交，拒绝构建/签名（SEC-23）"
+            echo "::error::release tag does not point to a merged commit on main/ArchoeraOS, refusing build/sign (SEC-23)"
             exit 1
           fi
 
@@ -1854,7 +1853,7 @@ jobs:
       # 二进制、Go 模块）+ 各生态锁文件（Rust 各 crate Cargo.lock、Dart pubspec.lock、
       # Go go.mod+go.sum、.NET scanner/indexer 的 packages.lock.json）。
       # 只扫产物目录时 syft 读不到锁文件 → Rust / .NET / Dart 覆盖为 0（旧实现）。
-      - name: 安装 syft（SBOM 生成器，pin 版本 + sha256 校验）
+      - name: Install syft (SBOM generator, pinned version + sha256 verify)
         shell: bash
         env:
           SYFT_VERSION: v1.54.1
@@ -1871,7 +1870,7 @@ jobs:
           echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
           "$RUNNER_TEMP/bin/syft" version
 
-      - name: 生成 SBOM（CycloneDX）
+      - name: Generate SBOM (CycloneDX)
         shell: bash
         run: |
           set -euo pipefail
@@ -1880,7 +1879,7 @@ jobs:
 
       # 发布签名 —— CI 用 key1 签 `.sig1`：私钥来自受保护 `release` Environment
       # （需人工批准），Windows runner 不参与。公钥随发布分发。未配置则不签、不阻断。
-      - name: 签名发布资产（key1 → .sig1）
+      - name: Sign release assets (key1 -> .sig1)
         shell: bash
         env:
           ARCHOERA_WM_KEY1_PEM: ${{ secrets.ARCHOERA_WM_KEY1_PEM }}
@@ -1890,7 +1889,7 @@ jobs:
           if [ -n "${ARCHOERA_WM_KEY1_PEM:-}" ]; then
             bash app/tool/sign_release.sh assets
           else
-            echo "未配置 ARCHOERA_WM_KEY1_PEM，跳过签名（不影响出包）"
+            echo "ARCHOERA_WM_KEY1_PEM not configured, skip signing (packaging unaffected)"
           fi
           echo "── final assets ──"
           ls -la assets
@@ -1898,7 +1897,7 @@ jobs:
       # SEC-25：为最终发布字节写入构建溯源 attestation（Sigstore/OIDC）。
       # 注：完整的「每个构建作业自带溯源 + macOS 公证 / Windows Authenticode
       # 代码签名」仍为待办（见 docs/supply-chain.md）。
-      - name: 生成构建溯源 attestation（SEC-25）
+      - name: Generate build provenance attestation (SEC-25)
         uses: actions/attest-build-provenance@977bb373ede98d70efdf65b84cb5f73e068dcc2a # v3
         with:
           subject-path: 'assets/*'
@@ -1926,15 +1925,15 @@ jobs:
           fi
 
           if [ -s "$NOTES" ]; then
-            echo "── Release 正文（来自 CHANGELOG.md，$VER）──"
+            echo "-- release notes (from CHANGELOG.md, $VER) --"
             cat "$NOTES"
           else
-            echo "CHANGELOG.md 未找到 $VER 段落，回退通用文案"
-            printf '三端 matrix 构建产物：Linux 多发行版安装包 / macOS arm64 + x86_64 / Windows x64。\n' > "$NOTES"
+            echo "CHANGELOG.md has no section for $VER, falling back to generic notes"
+            printf 'all-platform matrix build artifacts: Linux multi-distro packages / macOS arm64 + x86_64 / Windows x64.\n' > "$NOTES"
           fi
 
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            echo "Release $TAG 已存在，更新说明 + 补传/覆盖资产（幂等重跑）"
+            echo "Release $TAG already exists, update notes + upload/overwrite assets (idempotent rerun)"
             gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --notes-file "$NOTES"
             gh release upload "$TAG" assets/* --repo "$GITHUB_REPOSITORY" --clobber
           else
@@ -2017,13 +2016,13 @@ jobs:
           set -euo pipefail
           NOTES=nightly-notes.md
           {
-            echo "滚动预览构建（Nightly），可能不稳定；正式使用请下载 v* Release。"
+            echo "Rolling preview build (nightly), may be unstable; for production use download a v* release."
             echo
-            echo "- 通道: Nightly (3)"
-            echo "- 提交: \`${GITHUB_SHA}\`"
-            echo "- 构建: $(date -u +'%Y-%m-%d %H:%M UTC')"
+            echo "- channel: Nightly (3)"
+            echo "- commit: \`${GITHUB_SHA}\`"
+            echo "- built: $(date -u +'%Y-%m-%d %H:%M UTC')"
             echo
-            echo '最近提交:'
+            echo 'recent commits:'
             # git pretty 占位符（%h/%s）与 Markdown 反引号都按字面量写入 release
             # 正文：单引号是刻意为之，shellcheck 会误报「未展开的表达式」。
             # shellcheck disable=SC2016

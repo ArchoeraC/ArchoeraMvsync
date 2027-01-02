@@ -15,7 +15,7 @@ Track _t(String id, [String source = 'netease']) =>
 
 void main() {
   group('SpotlightRng / spotlightSeed', () {
-    test('相同种子序列一致（可复现）', () {
+    test('the same seed gives the same sequence (reproducible)', () {
       final a = SpotlightRng(12345);
       final b = SpotlightRng(12345);
       for (var i = 0; i < 20; i++) {
@@ -23,7 +23,7 @@ void main() {
       }
     });
 
-    test('不同重掷次数得到不同种子；nextInt 落在区间内', () {
+    test('different reroll counts give different seeds; nextInt stays in range', () {
       final s0 = spotlightSeed('2026-09-30', 0);
       final s1 = spotlightSeed('2026-09-30', 1);
       expect(s0, isNot(equals(s1)));
@@ -36,7 +36,7 @@ void main() {
   });
 
   group('rollSpotlight', () {
-    test('空池返回 null；只从非空来源抽取', () {
+    test('an empty pool returns null; draws only from non-empty sources', () {
       expect(rollSpotlight(pools: const {}, rng: SpotlightRng(1)), isNull);
       final pick = rollSpotlight(
         pools: {
@@ -49,7 +49,7 @@ void main() {
       expect(pick.leadIndex, inInclusiveRange(0, 1));
     });
 
-    test('同种子同池结果一致；起始曲在范围内', () {
+    test('the same seed and pool give the same result; the start track is within range', () {
       final pools = {
         SpotlightSource.daily: [_t('1'), _t('2'), _t('3')],
         SpotlightSource.liked: [_t('4'), _t('5')],
@@ -62,7 +62,7 @@ void main() {
       expect(p1.lead, isNotNull);
     });
 
-    test('preview 从起始曲回绕、不超过池子与请求数', () {
+    test('preview wraps from the start track and never exceeds the pool or the request count', () {
       final tracks = [_t('a'), _t('b'), _t('c'), _t('d')];
       final pick = SpotlightPick(
         source: SpotlightSource.local,
@@ -77,7 +77,7 @@ void main() {
   });
 
   group('pushRecentLead', () {
-    test('最新在前、去重、截断到记忆长度', () {
+    test('newest first, deduplicated, truncated to the recall length', () {
       var recent = <String>[];
       for (var i = 0; i < 6; i++) {
         recent = pushRecentLead(recent, _t('$i'));

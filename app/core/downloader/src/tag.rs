@@ -84,7 +84,7 @@ pub fn flac_has_id3v2_prefix(path: &Path) -> bool {
 }
 
 fn strip_flac_id3v2_prefix(path: &Path) -> Result<bool, String> {
-    let data = std::fs::read(path).map_err(|e| format!("读取失败: {e}"))?;
+    let data = std::fs::read(path).map_err(|e| format!("read failed: {e}"))?;
     let Some(offset) = flac_prefix_offset(&data) else {
         return Ok(false);
     };
@@ -94,8 +94,8 @@ fn strip_flac_id3v2_prefix(path: &Path) -> Result<bool, String> {
         .unwrap_or_default();
     tmp_name.push(".tagstrip.tmp");
     let tmp = PathBuf::from(path.with_file_name(tmp_name));
-    std::fs::write(&tmp, &data[offset..]).map_err(|e| format!("写临时文件失败: {e}"))?;
-    std::fs::rename(&tmp, path).map_err(|e| format!("替换原文件失败: {e}"))?;
+    std::fs::write(&tmp, &data[offset..]).map_err(|e| format!("write temp file failed: {e}"))?;
+    std::fs::rename(&tmp, path).map_err(|e| format!("replace original file failed: {e}"))?;
     Ok(true)
 }
 
@@ -115,13 +115,13 @@ pub fn write_tags(path: &Path, content: &TagContent) -> Result<(), String> {
 
     // 先剥离 FLAC 头部的 ID3v2 前缀（见 strip_flac_id3v2_prefix 注释）
     if strip_flac_id3v2_prefix(path)? {
-        log::debug!("已剥离 FLAC 头部 ID3v2 前缀: {}", path.display());
+        log::debug!("stripped ID3v2 prefix from FLAC header: {}", path.display());
     }
 
     let mut tagged = Probe::open(path)
-        .map_err(|e| format!("Probe 打开失败: {e}"))?
+        .map_err(|e| format!("probe open failed: {e}"))?
         .read()
-        .map_err(|e| format!("解析标签失败: {e}"))?;
+        .map_err(|e| format!("parse tags failed: {e}"))?;
 
     // 兜底：剥离未能覆盖的残留 ID3v2（正常情况下剥离后文件已无前缀）
     if tagged.file_type() == FileType::Flac {
@@ -142,7 +142,7 @@ pub fn write_tags(path: &Path, content: &TagContent) -> Result<(), String> {
             tagged.insert_tag(Tag::new(tag_type));
             tagged
                 .first_tag_mut()
-                .ok_or_else(|| "无可用标签槽位".to_string())?
+                .ok_or_else(|| "no available tag slot".to_string())?
         };
 
         if !title.is_empty() {
@@ -194,13 +194,13 @@ pub fn write_tags(path: &Path, content: &TagContent) -> Result<(), String> {
 
     tagged
         .save_to_path(path, WriteOptions::default())
-        .map_err(|e| format!("写标签失败: {e}"))?;
+        .map_err(|e| format!("write tags failed: {e}"))?;
 
     // 复查写入结果：lofty 在个别文件结构上会静默丢标签，读回确认并记录
     match Probe::open(path).map(|p| p.read()) {
         Ok(Ok(tf)) => match tf.primary_tag().or_else(|| tf.first_tag()) {
             Some(t) => log::debug!(
-                "写标签复查: {} title={:?} artist={:?} album={:?} 歌词={} 封面={}",
+                "tag verify: {} title={:?} artist={:?} album={:?} lyrics={} artwork={}",
                 path.display(),
                 t.title(),
                 t.artist(),
@@ -208,10 +208,10 @@ pub fn write_tags(path: &Path, content: &TagContent) -> Result<(), String> {
                 t.get_string(ItemKey::Lyrics).is_some(),
                 t.pictures().len(),
             ),
-            None => log::warn!("写标签复查: 未找到任何标签: {}", path.display()),
+            None => log::warn!("tag verify: no tag found: {}", path.display()),
         },
-        Ok(Err(e)) => log::warn!("写标签复查失败: {} {e}", path.display()),
-        Err(e) => log::warn!("写标签复查失败: {} {e}", path.display()),
+        Ok(Err(e)) => log::warn!("tag verify failed: {} {e}", path.display()),
+        Err(e) => log::warn!("tag verify failed: {} {e}", path.display()),
     }
     Ok(())
 }
@@ -317,7 +317,7 @@ mod tests {
     #[test]
     #[ignore]
     fn e2e_write_tags_on_prefixed_flac() {
-        let src = std::env::var("TAG_TEST_FILE").expect("需要 TAG_TEST_FILE");
+        let src = std::env::var("TAG_TEST_FILE").expect("TAG_TEST_FILE is required");
         let p = PathBuf::from(src);
         let clean = std::fs::read(&p).unwrap();
         // 前置一个合法 ID3v2.4 头 + 空 payload，模拟 Netease 残留
@@ -347,7 +347,7 @@ mod tests {
         assert_eq!(t.artist().as_deref(), Some("端到端歌手"));
         assert_eq!(t.album().as_deref(), Some("端到端专辑"));
         assert!(t.get_string(ItemKey::Lyrics).is_some());
-        eprintln!("端到端写标签成功: {:?}", t.title());
+        eprintln!("end-to-end tag write ok: {:?}", t.title());
         let _ = std::fs::remove_file(&prefixed);
     }
 
@@ -357,7 +357,7 @@ mod tests {
     #[test]
     #[ignore]
     fn e2e_strip_ad_tags_on_real_file() {
-        let src = std::env::var("TAG_TEST_FILE").expect("需要 TAG_TEST_FILE");
+        let src = std::env::var("TAG_TEST_FILE").expect("TAG_TEST_FILE is required");
         let clean = std::fs::read(&src).unwrap();
         let p = write_tmp("e2e_ads.flac", &clean);
 
@@ -382,8 +382,8 @@ mod tests {
             .filter(|s| crate::sanitize::is_ad_text(s))
             .map(str::to_string)
             .collect();
-        eprintln!("剩余广告项: {ads:?}");
-        assert!(ads.is_empty(), "广告标签项未被清除: {ads:?}");
+        eprintln!("remaining ad items: {ads:?}");
+        assert!(ads.is_empty(), "ad tag items not cleared: {ads:?}");
         let _ = std::fs::remove_file(&p);
     }
 
@@ -393,7 +393,7 @@ mod tests {
     #[test]
     #[ignore]
     fn e2e_write_tags_on_real_file() {
-        let src = std::env::var("TAG_TEST_FILE").expect("需要 TAG_TEST_FILE");
+        let src = std::env::var("TAG_TEST_FILE").expect("TAG_TEST_FILE is required");
         let clean = std::fs::read(&src).unwrap();
         let p = write_tmp("e2e_real.flac", &clean);
         // 1x1 红色 PNG
@@ -420,7 +420,7 @@ mod tests {
         let tagged = Probe::open(&p).unwrap().read().unwrap();
         let t = tagged.primary_tag().or_else(|| tagged.first_tag()).unwrap();
         eprintln!(
-            "真实文件复查: title={:?} artist={:?} album={:?} 歌词={} 封面={}",
+            "real file recheck: title={:?} artist={:?} album={:?} lyrics={} artwork={}",
             t.title(),
             t.artist(),
             t.album(),
@@ -429,7 +429,7 @@ mod tests {
         );
         assert_eq!(t.title().as_deref(), Some("真实文件标题"));
         assert!(t.get_string(ItemKey::Lyrics).is_some());
-        assert!(!t.pictures().is_empty(), "封面必须写入");
+        assert!(!t.pictures().is_empty(), "artwork must be written");
         let _ = std::fs::remove_file(&p);
     }
 }

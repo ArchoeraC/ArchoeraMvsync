@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
-# ArchoeraMvsync Flatpak 打包（"包装预构建 bundle"方式，无需 flatpak-builder 从源码构建）。
+# ArchoeraMvsync Flatpak packaging ("wrap a prebuilt bundle"; no flatpak-builder build from source).
 #
-# 用法：
-#   package-flatpak.sh <bundle> <版本>
-# 产物：dist/linux/ArchoeraMvsync-v<版本>-flatpak-x86_64.flatpak
+# usage:
+#   package-flatpak.sh <bundle> <version>
+# artifact: dist/linux/ArchoeraMvsync-v<version>-flatpak-x86_64.flatpak
 #
-# 前置：flatpak 已安装，且已配置 flathub remote（脚本自动安装 Platform 运行时）。
-# 说明：bundle 整体放入 /app（files/），以保留 FFI/引擎子进程的相对路径；
-#       /app/bin/archoera_mvsync 为包装脚本，真正入口是 /app/archoera_mvsync。
+# requires: flatpak installed and the flathub remote configured (the script installs the Platform runtime).
+# note: the whole bundle goes into /app (files/) to keep the relative paths used by FFI and the
+#       engine subprocess; /app/bin/archoera_mvsync is a wrapper, the real entry is /app/archoera_mvsync.
 set -euo pipefail
 
 APP_NAME="ArchoeraMvsync"
@@ -22,7 +22,7 @@ WORK="$HERE/work"
 
 bundle="${1:-}"; version="${2:-}"
 if [[ -z "$bundle" || -z "$version" ]]; then
-  echo "用法: package-flatpak.sh <bundle路径> <版本>" >&2
+  echo "usage: package-flatpak.sh <bundle path> <version>" >&2
   exit 2
 fi
 bundle="$(cd "$bundle" && pwd)"

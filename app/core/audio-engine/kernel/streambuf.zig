@@ -96,7 +96,7 @@ pub fn release(n: usize) void {
 
 const testing = std.testing;
 
-test "streambuf: 默认预算不限 + 16 KiB；acquire/release 记账一致" {
+test "streambuf: default budget unlimited + 16 KiB; acquire/release accounting is consistent" {
     // 默认：预算不限、每路 16 KiB
     try testing.expectEqual(@as(usize, 0), budget());
     try testing.expectEqual(default_peek_bytes, peek());
@@ -116,14 +116,14 @@ test "streambuf: 默认预算不限 + 16 KiB；acquire/release 记账一致" {
     try testing.expectEqual(base, usedBytes());
 }
 
-test "streambuf: 预算为 0 = 不限（大额 acquire 成功）" {
+test "streambuf: budget 0 means unlimited (a large acquire succeeds)" {
     defer setBudget(0);
     setBudget(0);
     try acquire(1 << 20);
     release(1 << 20);
 }
 
-test "streambuf: 超预算 acquire 拒绝并回滚（不虚增已用）" {
+test "streambuf: an over-budget acquire is rejected and rolled back (used is not inflated)" {
     defer setBudget(0);
     setBudget(4096);
     const base = usedBytes();
@@ -140,7 +140,7 @@ test "streambuf: 超预算 acquire 拒绝并回滚（不虚增已用）" {
     try testing.expectEqual(base, usedBytes());
 }
 
-test "streambuf: peek 大小夹取到 [16 KiB, 64 KiB]" {
+test "streambuf: peek size is clamped to [16 KiB, 64 KiB]" {
     defer setPeekBytes(@intCast(default_peek_bytes));
     setPeekBytes(1024); // 低于下限 → 夹到下限
     try testing.expectEqual(min_peek_bytes, peek());

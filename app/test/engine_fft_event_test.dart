@@ -15,7 +15,7 @@ import 'package:archoera_mvsync/services/playback/fft_frame.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  test('fft 事件：完整字段解析为 EngineFft', () async {
+  test('fft event: full fields parse into EngineFft', () async {
     final engine = AudioEngineProcess.testHarness();
     try {
       final l = List<double>.generate(128, (i) => i / 128);
@@ -57,7 +57,7 @@ void main() {
     }
   });
 
-  test('fft 事件：缺失字段使用安全默认值（128 个 0 / 50ms / 40–16kHz / seq 0）', () async {
+  test('fft event: missing fields use safe defaults (128 zeros / 50 ms / 40-16 kHz / seq 0)', () async {
     final engine = AudioEngineProcess.testHarness();
     try {
       final next = engine.events
@@ -84,7 +84,7 @@ void main() {
     }
   });
 
-  test('fft 事件：0..255 整数编码（引擎侧 8-bit 量化）还原为 [0,1]', () async {
+  test('fft event: 0..255 int encoding (8-bit quantization in the engine) maps back to [0,1]', () async {
     final engine = AudioEngineProcess.testHarness();
     try {
       final next = engine.events
@@ -112,7 +112,7 @@ void main() {
     }
   });
 
-  test('fft 事件：短数组补零到 128，非数值项按 0 兜底', () async {
+  test('fft event: short arrays are zero-padded to 128 and non-numeric items fall back to 0', () async {
     final engine = AudioEngineProcess.testHarness();
     try {
       final next = engine.events
@@ -141,7 +141,7 @@ void main() {
     }
   });
 
-  test('FftFrame.withIntervalMs 保留 seq / minHz / maxHz', () {
+  test('FftFrame.withIntervalMs keeps seq / minHz / maxHz', () {
     const frame = FftFrame(
       ldata: [0.1],
       rdata: [0.2],

@@ -305,7 +305,7 @@ class _KgQrLoginDialogState extends ConsumerState<KgQrLoginDialog> {
           setState(() => _status = status);
         }
       } catch (e) {
-        Log.e('kugou', '检查登录异常: $e');
+        Log.e('kugou', 'check login error: $e');
         if (mounted) setState(() => _error = '$e');
       }
     });

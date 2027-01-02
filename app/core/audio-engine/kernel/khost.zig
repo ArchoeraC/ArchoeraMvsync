@@ -344,7 +344,7 @@ const BlockingHolder = struct {
     }
 };
 
-test "khost: cap 满即拒（InstanceLimit），完工自动释放槽后可再提交" {
+test "khost: a full cap rejects (InstanceLimit); the slot frees on completion and submit works again" {
     const h = try Host.init(std.heap.c_allocator, .{ .min_workers = 2, .max_workers = 4, .cap_tasks = 4 });
     var gate = std.atomic.Value(bool).init(false);
     var counter = std.atomic.Value(u32).init(0);
@@ -376,7 +376,7 @@ test "khost: cap 满即拒（InstanceLimit），完工自动释放槽后可再�
     try testing.expectEqual(@as(u32, @intCast(ok + 1)), counter.load(.acquire));
 }
 
-test "khost: 128 任务（cap 128）全部排空；active 回落 0" {
+test "khost: 128 tasks (cap 128) all drain; active falls back to 0" {
     const h = try Host.init(std.heap.c_allocator, .{ .min_workers = 0, .max_workers = 8, .cap_tasks = 128 });
     defer {
         h.shutdown();
@@ -396,7 +396,7 @@ test "khost: 128 任务（cap 128）全部排空；active 回落 0" {
     try testing.expectEqual(@as(u32, 128), counter.load(.acquire));
 }
 
-test "khost: M6 空闲槽栈并发提交/归还——句柄始终在容量内，完成数与接收数守恒" {
+test "khost: M6 idle slot stack concurrent submit and return, handles stay within capacity and completions match receipts" {
     const h = try Host.init(std.heap.c_allocator, .{ .min_workers = 2, .max_workers = 4, .cap_tasks = 4 });
     defer {
         h.shutdown();
@@ -449,7 +449,7 @@ test "khost: M6 空闲槽栈并发提交/归还——句柄始终在容量内，
     try testing.expect(finished.load(.acquire) > 0);
 }
 
-test "khost: AS6 stats 固定容量已知波次后计数精确；流计数并入聚合" {
+test "khost: AS6 stats are exact after known waves at fixed capacity; stream counts fold into the aggregate" {
     const h = try Host.init(std.heap.c_allocator, .{ .min_workers = 2, .max_workers = 2, .cap_tasks = 8 });
     defer {
         h.shutdown();
@@ -484,7 +484,7 @@ test "khost: AS6 stats 固定容量已知波次后计数精确；流计数并入
     try testing.expectEqual(@as(usize, 0), h.stats().stream_count);
 }
 
-test "khost: F9 max_streams 硬计数——超限拒开（streamOpen false），关闭后恢复" {
+test "khost: F9 max_streams hard count, over the limit rejects open (streamOpen false) and recovers after close" {
     const h = try Host.init(std.heap.c_allocator, .{ .min_workers = 1, .max_workers = 2, .cap_tasks = 8, .max_streams = 2 });
     defer {
         h.shutdown();
@@ -513,7 +513,7 @@ test "khost: F9 max_streams 硬计数——超限拒开（streamOpen false），
     try testing.expectEqual(@as(u32, 1), counter.load(.acquire));
 }
 
-test "khost: M7 idleRetainable——空闲健康为真；有流/在途为假；排空后恢复" {
+test "khost: M7 idleRetainable is true when idle and healthy, false with streams or in-flight work, recovers after drain" {
     const h = try Host.init(std.heap.c_allocator, .{ .min_workers = 1, .max_workers = 2, .cap_tasks = 8, .max_streams = 2 });
     defer {
         h.shutdown();
@@ -540,7 +540,7 @@ test "khost: M7 idleRetainable——空闲健康为真；有流/在途为假；�
     try testing.expect(h.idleRetainable());
 }
 
-test "khost: M7 waitIdleRetainable——任务 signal 后等待 worker 尾部簿记收敛；有流立即 false" {
+test "khost: M7 waitIdleRetainable waits for worker tail bookkeeping after a task signal; false at once with streams" {
     const h = try Host.init(std.heap.c_allocator, .{ .min_workers = 1, .max_workers = 2, .cap_tasks = 8, .max_streams = 2 });
     defer {
         h.shutdown();

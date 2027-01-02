@@ -636,7 +636,7 @@ public static class LrcReader
         catch (Exception ex)
         {
             // 枚举失败：告警一次并缓存空清单（旧实现是逐曲重试 + 逐曲告警）
-            Warn?.Invoke($"枚举目录失败 {directory}: {ex.Message}");
+            Warn?.Invoke($"failed to enumerate directory {directory}: {ex.Message}");
         }
         return new SidecarIndex(byName, stamp);
     }
@@ -883,7 +883,7 @@ public static class LrcReader
         try { return Decode(path); }
         catch (Exception ex)
         {
-            Warn?.Invoke($"读取 .lrc 失败 {path}: {ex.Message}");
+            Warn?.Invoke($"failed to read .lrc {path}: {ex.Message}");
             return null;
         }
     }

@@ -76,7 +76,7 @@ bool parseConfig(const char* configJson, ScraperHandle* h) {
     try {
         j = json::parse(configJson);
     } catch (const json::exception& e) {
-        h->errbuf = std::string("config JSON 解析失败: ") + e.what();
+        h->errbuf = std::string("config JSON parse failed: ") + e.what();
         return false;
     }
 

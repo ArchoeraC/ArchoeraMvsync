@@ -159,45 +159,45 @@ int main(int argc, char **argv)
     /* ── A：ARCHOERA_ERA_POOL=1（池路径）── */
     setenv("ARCHOERA_ERA_POOL", "1", 1);
     eA = run_session(path, dirA, errbuf, sizeof(errbuf));
-    CHECK(eA != NULL, "A（池开启）会话可创建");
+    CHECK(eA != NULL, "A (pool on) session created");
     if (eA) {
         had_err = 0;
         got_done = drain_events(eA, &had_err);
-        CHECK(got_done, "A 会话完整解码（含 done 事件）");
-        CHECK(!had_err, "A 会话无 error 事件");
+        CHECK(got_done, "A session decoded fully (done event included)");
+        CHECK(!had_err, "A session has no error event");
         opens_after_a = native_decoder_stream_opens();
         CHECK(opens_after_a > opens_before,
-              "A 走 stream seam：native_decoder_stream_opens 增加（池 gated 路径实际执行）");
+              "A uses stream seam: native_decoder_stream_opens increased (gated pool path actually ran)");
         CHECK(native_decoder_pool_active() == 0,
-              "A 会话收尾已 native_decoder_pool_end（池已停）");
+              "A session teardown called native_decoder_pool_end (pool stopped)");
     } else {
         opens_after_a = native_decoder_stream_opens();
         CHECK(opens_after_a > opens_before,
-              "A 会话创建失败但池 open 已发生（gating 在 create 线程内）");
+              "A session create failed but pool open already happened (gating runs in create thread)");
     }
 
     /* ── B：ARCHOERA_ERA_POOL=0（显式关池，参照 engine_mode=1 默认 zk_decoder）── */
     setenv("ARCHOERA_ERA_POOL", "0", 1);
     eB = run_session(path, dirB, errbuf, sizeof(errbuf));
-    CHECK(eB != NULL, "B（池关闭）会话可创建");
+    CHECK(eB != NULL, "B (pool off) session created");
     if (eB) {
         had_err = 0;
         got_done = drain_events(eB, &had_err);
-        CHECK(got_done, "B 会话完整解码（含 done 事件）");
-        CHECK(!had_err, "B 会话无 error 事件");
+        CHECK(got_done, "B session decoded fully (done event included)");
+        CHECK(!had_err, "B session has no error event");
         opens_after_b = native_decoder_stream_opens();
         CHECK(opens_after_b == opens_after_a,
-              "B 未走 stream seam（env 关闭：opens 计数不变 → 默认路径原样）");
-        CHECK(native_decoder_pool_active() == 0, "B 会话无池（pool_active==0）");
+              "B does not use stream seam (env off: opens count unchanged -> default path intact)");
+        CHECK(native_decoder_pool_active() == 0, "B session has no pool (pool_active==0)");
     }
 
     /* ── A/B 产出的整曲 PCM 逐位对照 ── */
     if (eA && eB) {
         /* 整曲窗口：end 远超曲尾 → 截到末块末尾，frames 含头部前缀补零的完整回放 */
         ok = (probe_eq_whole(eA, eB, 100000, WIN_FULL, lA, rA, lB, rB) == 0);
-        CHECK(ok, "整曲 PCM A==B（memcmp 逐位一致 → sample count 一致）");
+        CHECK(ok, "full-track PCM A==B (memcmp bit-identical -> equal sample count)");
         CHECK(window_nonzero(lA, rA, WIN_FULL),
-              "A 整曲窗口有非静音内容（确实解码出音频）");
+              "A full-track window has non-silent content (audio really decoded)");
 
         /* 多点窗口（中/尾）对照。头部最小可用 end≈首块 pos_ms（~46ms：首块来自
          * 2048 帧原生 chunk）；end 更小无块命中属预期，头部样本已由上面的整曲
@@ -210,15 +210,15 @@ int main(int argc, char **argv)
             for (i = 0; i < sizeof(ends) / sizeof(ends[0]); i++) {
                 int r = probe_eq(eA, eB, ends[i], W, lA, rA, lB, rB);
                 if (r != 0) {
-                    fprintf(stderr, "      窗口 end=%dms 不一致/未命中 (rc=%d)\n",
+                    fprintf(stderr, "      window end=%d ms mismatch/miss (rc=%d)\n",
                             ends[i], r);
                     all = 0;
                 }
             }
-            CHECK(all, "多点 PCM 窗口 A==B（60~595ms 覆盖，头部由整曲窗口覆盖）");
+            CHECK(all, "multi-point PCM windows A==B (60-595 ms covered, head covered by full-track window)");
         }
     } else {
-        CHECK(0, "A 与 B 会话均须可创建以完成对照");
+        CHECK(0, "both A and B sessions must exist for comparison");
     }
 
     /* ── FFmpeg 回退对齐：argv[2] = Zig 未接管格式（如 ALAC .m4a）──
@@ -234,14 +234,14 @@ int main(int argc, char **argv)
         setenv("ARCHOERA_ERA_POOL", "1", 1);
         opens_before = native_decoder_stream_opens();
         eC = run_session(fb_path, dirC, errbuf, sizeof(errbuf));
-        CHECK(eC != NULL, "C（pool on，Zig 未接管）会话可创建");
+        CHECK(eC != NULL, "C (pool on, zig did not take over) session created");
         if (eC) {
             had_err = 0;
             got_done = drain_events(eC, &had_err);
-            CHECK(got_done, "C 完整解码（含 done）＝ FFmpeg 回退生效");
-            CHECK(!had_err, "C 无 error 事件");
+            CHECK(got_done, "C decoded fully (done included) = FFmpeg fallback works");
+            CHECK(!had_err, "C has no error event");
             CHECK(native_decoder_stream_opens() == opens_before,
-                  "C 未走 native stream（Zig 未接管 → 回退 FFmpeg，非池解码）");
+                  "C did not use native stream (zig did not take over -> FFmpeg fallback, not pool decode)");
             archoera_mediaengine_destroy(eC);
         }
         unlink(dirC);

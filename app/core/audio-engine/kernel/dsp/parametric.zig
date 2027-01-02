@@ -259,7 +259,7 @@ fn fillRng(buf: []f32, seed_in: u32) void {
     }
 }
 
-test "era_peq: 禁用 / 无段 / 全零增益为逐位直通" {
+test "era_peq: disabled, no bands or all-zero gain is bit-accurate passthrough" {
     const eq = try era_peq_create(testing.allocator, 48000, 2, 16);
     defer era_peq_destroy(eq);
 
@@ -283,7 +283,7 @@ test "era_peq: 禁用 / 无段 / 全零增益为逐位直通" {
     try testing.expectEqualSlices(f32, &orig, &buf);
 }
 
-test "era_peq: +6dB peak 抬升所在频段能量，远离频段近似不变" {
+test "era_peq: a +6dB peak lifts energy in its band while distant bands stay about the same" {
     const eq = try era_peq_create(testing.allocator, 48000, 1, 16);
     defer era_peq_destroy(eq);
     era_peq_set_band(eq, 0, 0, 1000.0, 1.0, 6.0);
@@ -310,7 +310,7 @@ test "era_peq: +6dB peak 抬升所在频段能量，远离频段近似不变" {
     try testing.expect(rms_far > 0.6 and rms_far < 0.9); // 约 0.707，未明显改变
 }
 
-test "era_peq: low-shelf 抬升低频 / high-shelf 抬升高频" {
+test "era_peq: low-shelf lifts the low end and high-shelf lifts the high end" {
     const eq_l = try era_peq_create(testing.allocator, 48000, 1, 16);
     defer era_peq_destroy(eq_l);
     era_peq_set_band(eq_l, 0, 1, 200.0, 0.7071, 9.0); // low-shelf +9dB
@@ -341,7 +341,7 @@ test "era_peq: low-shelf 抬升低频 / high-shelf 抬升高频" {
     try testing.expect(rh > 0.6 and rh < 0.85); // 高频对低架近似不变
 }
 
-test "era_peq: 非法参数（NaN/越界/非法 kind）不产生 NaN/Inf" {
+test "era_peq: invalid params (NaN, out of range, bad kind) produce no NaN or Inf" {
     const eq = try era_peq_create(testing.allocator, 48000, 2, 16);
     defer era_peq_destroy(eq);
 
@@ -358,7 +358,7 @@ test "era_peq: 非法参数（NaN/越界/非法 kind）不产生 NaN/Inf" {
     }
 }
 
-test "era_peq: clear 复位活动段并直通；stage 派发与直调一致" {
+test "era_peq: clear resets active bands and bypasses; stage dispatch matches direct calls" {
     const a = try era_peq_create(testing.allocator, 48000, 2, 16);
     defer era_peq_destroy(a);
     const b = try era_peq_create(testing.allocator, 48000, 2, 16);
@@ -382,7 +382,7 @@ test "era_peq: clear 复位活动段并直通；stage 派发与直调一致" {
     try testing.expectEqualSlices(f32, &orig, &again);
 }
 
-test "era_peq: create 参数夹取与非法参数" {
+test "era_peq: create clamps parameters and rejects invalid ones" {
     try testing.expectError(error.InvalidArgument, era_peq_create(testing.allocator, 0, 2, 16));
     try testing.expectError(error.InvalidArgument, era_peq_create(testing.allocator, 48000, 0, 16));
     const eq = try era_peq_create(testing.allocator, 48000, 2, 1000);

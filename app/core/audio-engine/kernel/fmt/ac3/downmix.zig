@@ -158,7 +158,7 @@ pub fn ac3UpmixDelay(s: *Ctx) void {
 
 const std = @import("std");
 
-test "setDownmixCoeffs: STEREO 默认系数 = gain_levels 手工值" {
+test "setDownmixCoeffs: STEREO default coefficients = manual gain_levels values" {
     var s: Ctx = .{};
     s.channel_mode = t.AC3_CHMODE_STEREO;
     s.output_mode = t.AC3_CHMODE_STEREO;
@@ -172,7 +172,7 @@ test "setDownmixCoeffs: STEREO 默认系数 = gain_levels 手工值" {
     try std.testing.expectEqual(@as(f32, t.gain_levels[2]), s.downmix_coeffs[1][1]);
 }
 
-test "setDownmixCoeffs: 5.1(3F2R)→stereo 与手工矩阵一致" {
+test "setDownmixCoeffs: 5.1(3F2R)->stereo matches the manual matrix" {
     var s: Ctx = .{};
     s.channel_mode = t.AC3_CHMODE_3F2R;
     s.output_mode = t.AC3_CHMODE_3F2R;
@@ -193,7 +193,7 @@ test "setDownmixCoeffs: 5.1(3F2R)→stereo 与手工矩阵一致" {
     try std.testing.expectApproxEqAbs(0.5 * inv, s.downmix_coeffs[1][4], 1e-6);
 }
 
-test "setDownmixCoeffs: 3F 中置覆盖 + 单声道合并" {
+test "setDownmixCoeffs: 3F centre override + mono merge" {
     var s: Ctx = .{};
     s.channel_mode = t.AC3_CHMODE_3F;
     s.output_mode = t.AC3_CHMODE_MONO;
@@ -215,7 +215,7 @@ test "setDownmixCoeffs: 3F 中置覆盖 + 单声道合并" {
     try std.testing.expectApproxEqAbs(1.0 * n, s.downmix_coeffs[1][2], 1e-6);
 }
 
-test "doRematrixing: 立体声带内 (n0+n1)/(n0-n1)" {
+test "doRematrixing: in-band stereo (n0+n1)/(n0-n1)" {
     var s: Ctx = .{};
     s.channel_mode = t.AC3_CHMODE_STEREO;
     s.end_freq[1] = 70;
@@ -256,7 +256,7 @@ test "doRematrixing: 立体声带内 (n0+n1)/(n0-n1)" {
     }
 }
 
-test "doRematrixing: 非立体声不动作" {
+test "doRematrixing: no-op for non-stereo" {
     var s: Ctx = .{};
     s.channel_mode = t.AC3_CHMODE_3F;
     s.end_freq[1] = 70;
@@ -275,7 +275,7 @@ test "doRematrixing: 非立体声不动作" {
     }
 }
 
-test "ac3UpmixDelay: DUALMONO/STEREO 复制 ch0→ch1" {
+test "ac3UpmixDelay: DUALMONO/STEREO copy ch0->ch1" {
     var s: Ctx = .{};
     s.channel_mode = t.AC3_CHMODE_STEREO;
     fillDelay(&s);
@@ -288,7 +288,7 @@ test "ac3UpmixDelay: DUALMONO/STEREO 复制 ch0→ch1" {
     try std.testing.expectEqual(@as(f32, 301.0), s.delay[3][0]);
 }
 
-test "ac3UpmixDelay: 3F 重建 C 声道" {
+test "ac3UpmixDelay: 3F rebuilds the C channel" {
     var s: Ctx = .{};
     s.channel_mode = t.AC3_CHMODE_3F;
     fillDelay(&s);
@@ -300,7 +300,7 @@ test "ac3UpmixDelay: 3F 重建 C 声道" {
     try std.testing.expectEqual(@as(f32, 301.0), s.delay[3][0]); // 3F 不碰 ch3
 }
 
-test "ac3UpmixDelay: 3F2R 链式 fallthrough" {
+test "ac3UpmixDelay: 3F2R chained fallthrough" {
     var s: Ctx = .{};
     s.channel_mode = t.AC3_CHMODE_3F2R;
     fillDelay(&s);
@@ -313,7 +313,7 @@ test "ac3UpmixDelay: 3F2R 链式 fallthrough" {
     try std.testing.expectEqual(@as(f32, 1.0), s.delay[0][0]); // L 不变
 }
 
-test "ac3UpmixDelay: 2F2R/2F1R/3F1R 清环绕声道" {
+test "ac3UpmixDelay: 2F2R/2F1R/3F1R clear the surround channels" {
     var s: Ctx = .{};
     s.channel_mode = t.AC3_CHMODE_2F2R;
     fillDelay(&s);
@@ -341,7 +341,7 @@ test "ac3UpmixDelay: 2F2R/2F1R/3F1R 清环绕声道" {
     try std.testing.expectEqual(@as(f32, 401.0), s.delay[4][0]); // 3F1R 不碰 ch4
 }
 
-test "ac3UpmixDelay: DUALMONO 同 STEREO" {
+test "ac3UpmixDelay: DUALMONO behaves like STEREO" {
     var s: Ctx = .{};
     s.channel_mode = t.AC3_CHMODE_DUALMONO;
     fillDelay(&s);
@@ -349,7 +349,7 @@ test "ac3UpmixDelay: DUALMONO 同 STEREO" {
     try std.testing.expect(std.mem.eql(f32, &s.delay[1], &s.delay[0]));
 }
 
-test "ac3UpmixDelay: 未覆盖模式不动作（MONO）" {
+test "ac3UpmixDelay: uncovered mode is a no-op (MONO)" {
     var s: Ctx = .{};
     s.channel_mode = t.AC3_CHMODE_MONO;
     fillDelay(&s);

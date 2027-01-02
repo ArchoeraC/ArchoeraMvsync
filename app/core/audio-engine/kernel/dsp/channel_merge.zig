@@ -98,7 +98,7 @@ fn processThunk(ctx: *anyopaque, pcm: []f32, frames: usize) void {
 
 const testing = std.testing;
 
-test "era_channel_merge: 默认禁用为逐位旁通" {
+test "era_channel_merge: disabled by default (bit-accurate bypass)" {
     const cm = try era_channel_merge_create(testing.allocator, 2);
     defer era_channel_merge_destroy(cm);
 
@@ -108,7 +108,7 @@ test "era_channel_merge: 默认禁用为逐位旁通" {
     try testing.expectEqualSlices(f32, &orig, &buf);
 }
 
-test "era_channel_merge: 单声道输入为空操作" {
+test "era_channel_merge: mono input is a no-op" {
     const cm = try era_channel_merge_create(testing.allocator, 1);
     defer era_channel_merge_destroy(cm);
     era_channel_merge_set_enabled(cm, true);
@@ -119,7 +119,7 @@ test "era_channel_merge: 单声道输入为空操作" {
     try testing.expectEqualSlices(f32, &orig, &buf);
 }
 
-test "era_channel_merge: 立体声等功率合并到两侧" {
+test "era_channel_merge: stereo equal-power merge into both sides" {
     const cm = try era_channel_merge_create(testing.allocator, 2);
     defer era_channel_merge_destroy(cm);
     era_channel_merge_set_enabled(cm, true);
@@ -136,7 +136,7 @@ test "era_channel_merge: 立体声等功率合并到两侧" {
     try testing.expectApproxEqAbs(m1, buf[3], 1e-6);
 }
 
-test "era_channel_merge: 多声道按 1/√N 合并" {
+test "era_channel_merge: multi-channel merges by 1/sqrt(N)" {
     const cm = try era_channel_merge_create(testing.allocator, 4);
     defer era_channel_merge_destroy(cm);
     era_channel_merge_set_enabled(cm, true);

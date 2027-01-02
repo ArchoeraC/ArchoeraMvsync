@@ -54,7 +54,7 @@ void main() {
     tmp.deleteSync(recursive: true);
   });
 
-  test('登录态：ensure() 返回当日曲目', () async {
+  test('signed in: ensure() returns the daily tracks', () async {
     final container = ProviderContainer(
       overrides: [
         neteaseAuthProvider.overrideWith(
@@ -71,7 +71,7 @@ void main() {
     expect(got.map((t) => t.id).toList(), ['a', 'b']);
   });
 
-  test('未登录：ensure() 返回空', () async {
+  test('signed out: ensure() returns empty', () async {
     final container = ProviderContainer(
       overrides: [
         neteaseAuthProvider.overrideWith(() => _FakeAuth(null)),
@@ -83,7 +83,7 @@ void main() {
     expect(await container.read(dailyShelfProvider.notifier).ensure(), isEmpty);
   });
 
-  test('refresh() 返回刷新后的曲目', () async {
+  test('refresh() returns the refreshed tracks', () async {
     final container = ProviderContainer(
       overrides: [
         neteaseAuthProvider.overrideWith(

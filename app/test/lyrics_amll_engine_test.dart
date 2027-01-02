@@ -72,14 +72,14 @@ Future<void> settle(WidgetTester tester, {int frames = 90}) async {
 
 void main() {
   group('LyricsClock', () {
-    test('非播放态严格等于锚点位置', () {
+    test('non-playing state equals the anchor position exactly', () {
       final c = LyricsClock()..reset(1000, playing: false);
       c.tick(0.5);
       expect(c.valueMs, 1000);
       expect(c.isRunning, isFalse);
     });
 
-    test('播放态按 tick 外推并受上限钳制', () {
+    test('playing state extrapolates per tick and is clamped to the cap', () {
       final c = LyricsClock()..reset(1000, playing: true);
       c.tick(0.05);
       expect(c.valueMs, 1050);
@@ -88,7 +88,7 @@ void main() {
       expect(c.valueMs, 1000 + kLyricsClockMaxExtrapolateMs);
     });
 
-    test('锚点位置变化重置外推', () {
+    test('anchor position change resets the extrapolation', () {
       final c = LyricsClock()..reset(1000, playing: true);
       c.tick(0.1);
       expect(c.valueMs, greaterThan(1000));
@@ -96,7 +96,7 @@ void main() {
       expect(c.valueMs, 2000);
     });
 
-    test('同一位置重复上报不清空外推（事件停更时停在上限）', () {
+    test('repeated reports at the same position keep the extrapolation (stops at the cap when events stall)', () {
       final c = LyricsClock()..reset(1000, playing: true);
       c.tick(0.1);
       final v = c.valueMs;
@@ -104,7 +104,7 @@ void main() {
       expect(c.valueMs, v);
     });
 
-    test('播放状态变化重置外推', () {
+    test('playback state change resets the extrapolation', () {
       final c = LyricsClock()..reset(1000, playing: true);
       c.tick(0.1);
       expect(c.valueMs, greaterThan(1000));
@@ -114,8 +114,8 @@ void main() {
     });
   });
 
-  group('缓动曲线', () {
-    test('cubicBezier 端点与单调性', () {
+  group('easing curves', () {
+    test('cubicBezier endpoints and monotonicity', () {
       expect(cubicBezier(0, 0.2, 0.4, 0.58, 1), 0);
       expect(cubicBezier(1, 0.2, 0.4, 0.58, 1), 1);
       var last = -1.0;
@@ -126,7 +126,7 @@ void main() {
       }
     });
 
-    test('empathEasing 为 0→1→0 的脉冲（中点为峰值）', () {
+    test('empathEasing is a 0->1->0 pulse (peak at the midpoint)', () {
       expect(empathEasing(0), 0);
       expect(empathEasing(1), closeTo(0, 1e-9));
       expect(empathEasing(0.5), closeTo(1, 1e-6));
@@ -146,8 +146,8 @@ void main() {
     });
   });
 
-  group('逐词动画', () {
-    test('短音只有上浮、无辉光', () {
+  group('per-word animation', () {
+    test('short syllables only float up without glow', () {
       final a = resolveWordAnim(
         text: 'a',
         index: 0,
@@ -164,7 +164,7 @@ void main() {
       expect(a.dy, greaterThan(-1.0));
     });
 
-    test('CJK 长音触发辉光脉冲（中点为峰值、首尾归零）', () {
+    test('a long CJK syllable triggers a glow pulse (peak at midpoint, zero at both ends)', () {
       WordAnim at(int ms) => resolveWordAnim(
         text: '字',
         index: 0,
@@ -181,7 +181,7 @@ void main() {
       expect(mid.scale, greaterThan(1.0));
     });
 
-    test('拉丁长词按字数门槛判定（2~7 触发、超长不触发）', () {
+    test('latin words use a length threshold (2-7 triggers, too long does not)', () {
       WordAnim anim(String text) => resolveWordAnim(
         text: text,
         index: 0,
@@ -196,7 +196,7 @@ void main() {
       expect(anim('abcdefghij').glowAlpha, 0); // >7 字符不触发
     });
 
-    test('末词强调更强', () {
+    test('the last word is emphasized more', () {
       final first = resolveWordAnim(
         text: '字',
         index: 0,
@@ -219,7 +219,7 @@ void main() {
       expect(last.scale, greaterThan(first.scale));
     });
 
-    test('背景人声上浮幅度翻倍', () {
+    test('background vocals float up twice as far', () {
       WordAnim anim({required bool bg}) => resolveWordAnim(
         text: 'a',
         index: 0,
@@ -233,7 +233,7 @@ void main() {
       expect(anim(bg: true).dy, closeTo(anim(bg: false).dy * 2, 1e-9));
     });
 
-    test('未开始（负相对时间）时上浮为 0', () {
+    test('no lift before start (negative relative time)', () {
       final a = resolveWordAnim(
         text: 'a',
         index: 0,
@@ -248,8 +248,8 @@ void main() {
     });
   });
 
-  group('间奏识别', () {
-    test('逐字行真实结束时间与下一行之间 >= 7s → 识别为间奏', () {
+  group('interlude detection', () {
+    test('a gap >= 7s between the real end of a syllable line and the next line -> interlude', () {
       final groups = [
         LyricGroup(
           original: const LyricLine(timeMs: 0, text: '第一句'),
@@ -269,12 +269,12 @@ void main() {
       expect(it.single.anchorIndex, 0);
     });
 
-    test('普通 LRC（endMs 即下一行起始）不产生间奏（对齐 AMLL）', () {
+    test('plain LRC (endMs equals the next line start) produces no interlude (matches AMLL)', () {
       final groups = buildGroups(3);
       expect(computeLyricsInterludes(groups), isEmpty);
     });
 
-    test('间隔不足 7s 不产生间奏', () {
+    test('no interlude when the gap is under 7s', () {
       final groups = [
         LyricGroup(
           original: const LyricLine(timeMs: 0, text: 'A'),
@@ -289,8 +289,8 @@ void main() {
     });
   });
 
-  group('背景人声行解析', () {
-    test('整行圆括号 → isBG 且剥掉括号', () {
+  group('background vocal line parsing', () {
+    test('a fully parenthesized line -> isBG with the parentheses stripped', () {
       final groups = parseLyricGroups(
         content: '[00:00.000]主句\n[00:02.000]（和声句）\n',
         format: 'lrc',
@@ -304,7 +304,7 @@ void main() {
       expect(groups[1].translation, isNull);
     });
 
-    test('半角圆括号同样识别', () {
+    test('half-width parentheses are recognized too', () {
       final groups = parseLyricGroups(
         content: '[00:00.000](backing)\n',
         format: 'lrc',
@@ -313,7 +313,7 @@ void main() {
       expect(groups.single.original.text, 'backing');
     });
 
-    test('逐字行剥掉括号并保留片段时间', () {
+    test('syllable lines strip the parentheses and keep segment timing', () {
       final groups = parseLyricGroups(
         content: '[00:00.000]<0,200>（<200,300>和<500,300>声<800,200>）\n',
         format: 'yrc',
@@ -325,7 +325,7 @@ void main() {
       expect(frags.first.startMs, 200);
     });
 
-    test('普通括号内文本（非整行包裹）不算背景人声', () {
+    test('text in parentheses that does not wrap the whole line is not a background vocal', () {
       final groups = parseLyricGroups(
         content: '[00:00.000]这是（插注）一句话\n',
         format: 'lrc',
@@ -335,8 +335,8 @@ void main() {
     });
   });
 
-  group('QRC（QQ 音乐逐字）解析', () {
-    test('XML 外壳解开 + 绝对字级时间转相对偏移', () {
+  group('QRC (QQ Music syllables) parsing', () {
+    test('unwraps the XML shell and converts absolute word times to relative offsets', () {
       const xml =
           '<?xml version="1.0" encoding="utf-8"?>\n'
           '<QrcInfos>\n<QrcHeadInfo SaveTime="1" Version="100"/>\n'
@@ -360,7 +360,7 @@ void main() {
       expect(groups[1].fragments!.single.startMs, 0);
     });
 
-    test('纯文本 QRC（无 XML）同样解析', () {
+    test('plain-text QRC (no XML) parses too', () {
       final groups = parseLyricGroups(
         content: '[0,1000]看(0,500)清(500,500)\n',
         format: 'qrc',
@@ -369,7 +369,7 @@ void main() {
       expect(groups.single.fragments, hasLength(2));
     });
 
-    test('字级文本里的裸括号按正文保留（仅"("后紧跟数字才算时间）', () {
+    test('bare parentheses in word text stay as body (only "(" followed by a digit counts as timing)', () {
       // 时间标记后的 ")" 是正文；被跳过的裸 "(" 也是正文。
       final a = parseLyricGroups(
         content: '[0,2000]a(0,500))(500,500)b(1000,500)\n',
@@ -384,7 +384,7 @@ void main() {
       expect(b.single.original.text, '(a(b');
     });
 
-    test('非 QRC 内容（format 标错）不会误吞普通 LRC', () {
+    test('non-QRC content (mislabeled format) does not swallow plain LRC', () {
       final groups = parseLyricGroups(
         content: '[00:01.000]Hello\n[00:03.000]World\n',
         format: 'lrc',
@@ -392,7 +392,7 @@ void main() {
       expect(groups.map((g) => g.original.text).toList(), ['Hello', 'World']);
     });
 
-    test('罗马音子行为 QRC XML 时按 romajiFormat 解析', () {
+    test('a romanization sub-line that is QRC XML is parsed by romajiFormat', () {
       const roma =
           '<?xml version="1.0" encoding="utf-8"?>\n'
           '<QrcInfos><LyricInfo><Lyric_1 LyricType="1" '
@@ -409,8 +409,8 @@ void main() {
     });
   });
 
-  group('增强 LRC / ESLRC / 行内和声', () {
-    test('ESLRC：<mm:ss.xxx>字 解析为逐字片段（相对行首）', () {
+  group('enhanced LRC / ESLRC / inline harmony', () {
+    test('ESLRC: <mm:ss.xxx>char parses into per-syllable segments (relative to line start)', () {
       final groups = parseLyricGroups(
         content: '[00:00.00]<00:00.00>A<00:01.00>B<00:02.00>',
         format: 'lrc',
@@ -426,7 +426,7 @@ void main() {
       expect(g.endMs, 2000);
     });
 
-    test('增强 LRC：行内 [mm:ss]字 解析为逐字片段', () {
+    test('enhanced LRC: inline [mm:ss]char parses into per-syllable segments', () {
       final groups = parseLyricGroups(
         content: '[00:01.00]你[00:01.40]好[00:01.80]吗\n[00:03.00]下一句\n',
         format: 'lrc',
@@ -440,7 +440,7 @@ void main() {
       expect(groups[1].fragments, isNull);
     });
 
-    test('纯多时间戳（标签间无文本）仍是重复行', () {
+    test('bare multi-timestamps (no text between tags) still duplicate the line', () {
       final groups = parseLyricGroups(
         content: '[00:01.00][00:03.00]重复行\n[00:02.00]第二行\n',
         format: 'lrc',
@@ -454,7 +454,7 @@ void main() {
       expect(groups.every((g) => g.fragments == null), isTrue);
     });
 
-    test('行内尾随和声（普通行）拆为同时间背景子行', () {
+    test('a trailing inline harmony (plain line) splits into a same-time background sub-line', () {
       final groups = parseLyricGroups(
         content: '[00:10.00]主歌词（和声）\n[00:20.00]下一句\n',
         format: 'lrc',
@@ -471,7 +471,7 @@ void main() {
       expect(groups[2].original.text, '下一句');
     });
 
-    test('行内尾随和声（逐字行）背景子行带相对片段', () {
+    test('a trailing inline harmony (syllable line) yields a background sub-line with relative segments', () {
       final groups = parseLyricGroups(
         content:
             '[00:10.000]<0,500>主<500,500>歌'
@@ -490,7 +490,7 @@ void main() {
       expect(bg.fragments!.map((f) => f.startMs).toList(), [0, 500]);
     });
 
-    test('日文注音（汉字＋假名）不拆为和声', () {
+    test('Japanese furigana (kanji plus kana) is not split into harmony', () {
       final groups = parseLyricGroups(
         content: '[00:10.00]漢字（かんじ）のうた\n',
         format: 'lrc',
@@ -500,8 +500,8 @@ void main() {
     });
   });
 
-  group('逐字渲染几何', () {
-    test('逐字盒按整行居中布局、按文本顺序递增', () {
+  group('per-syllable render geometry', () {
+    test('syllable boxes center on the whole line and increase in text order', () {
       final r = buildLyricsFragmentRender(
         fragments: const [
           LyricFragment(text: '逐', startMs: 0, durationMs: 1000),
@@ -527,7 +527,7 @@ void main() {
       expect(r.height, greaterThan(0));
     });
 
-    test('整行文本与片段拼接不一致 → 返回 null（回退整行绘制）', () {
+    test('inconsistent whole-line text and segment concat -> null (falls back to whole-line drawing)', () {
       final r = buildLyricsFragmentRender(
         fragments: const [LyricFragment(text: '逐', startMs: 0)],
         lineText: '完全不同的文本',
@@ -542,7 +542,7 @@ void main() {
       expect(r, isNull);
     });
 
-    test('空片段列表 → null', () {
+    test('empty segment list -> null', () {
       final r = buildLyricsFragmentRender(
         fragments: const [],
         lineText: '',
@@ -558,11 +558,11 @@ void main() {
     });
   });
 
-  group('行纵向弹簧策略（AMLL getPosYSpringPolicy）', () {
+  group('line vertical spring policy (AMLL getPosYSpringPolicy)', () {
     double zeta(double stiffness, double damping, double mass) =>
         damping / (2 * math.sqrt(stiffness * mass));
 
-    test('Seek / 间奏 / 无间隔 → 慢速；歌末 → 中速', () {
+    test('seek / interlude / no gap -> slow, song end -> medium', () {
       for (final p in [
         resolvePosYSpringPolicy(seeking: true),
         resolvePosYSpringPolicy(interludeActive: true),
@@ -583,7 +583,7 @@ void main() {
       expect(both.stiffness, kSlowSpringStiffness);
     });
 
-    test('正常播放按间隔自适应：间隔越短刚度越高', () {
+    test('normal playback adapts to the gap: a shorter gap means higher stiffness', () {
       final fast = resolvePosYSpringPolicy(intervalMs: 100);
       final mid = resolvePosYSpringPolicy(intervalMs: 400);
       final slow = resolvePosYSpringPolicy(intervalMs: 800);
@@ -599,7 +599,7 @@ void main() {
       );
     });
 
-    test('阻尼 = √刚度 × 2.2，阻尼比 ≈ 1.1（略过阻尼、不过冲）', () {
+    test('damping = sqrt(stiffness) x 2.2, damping ratio ~ 1.1 (slightly overdamped, no overshoot)', () {
       for (final interval in [100, 250, 400, 600, 800]) {
         final p = resolvePosYSpringPolicy(intervalMs: interval);
         expect(
@@ -607,14 +607,14 @@ void main() {
           closeTo(math.sqrt(p.stiffness) * kSpringDampingMultiplier, 1e-9),
         );
         final z = zeta(p.stiffness, p.damping, p.mass);
-        expect(z, greaterThan(1.0), reason: 'interval=$interval ζ=$z 应过阻尼');
+        expect(z, greaterThan(1.0), reason: 'interval=$interval zeta=$z should be overdamped');
         expect(z, lessThan(1.3));
       }
     });
   });
 
-  group('歌词间距（对齐 AMLL CSS 度量）', () {
-    test('间距/行高常量与 AMLL 一致', () {
+  group('lyrics spacing (aligned with AMLL CSS metrics)', () {
+    test('spacing / line height constants match AMLL', () {
       expect(kLyricLineHeightEm, 1.2);
       expect(kLyricLineGapEm, 1.0);
       // AMLL 的主行/译文/音译是 `.lyricLine` 内的块级兄弟，没有 flex gap。
@@ -625,7 +625,7 @@ void main() {
       expect(lyricTranslationFontSize(38), 19);
     });
 
-    test('相邻两行中心距 = 行高 + 1.0em 间距', () {
+    test('center distance of adjacent lines = line height + 1.0em spacing', () {
       const fs = 20.0;
       const h = <double>[fs * kLyricLineHeightEm, fs * kLyricLineHeightEm];
       final centers = computeCenters(h, gapPx: fs * kLyricLineGapEm);
@@ -635,7 +635,7 @@ void main() {
       );
     });
 
-    test('背景人声行不与下一主行重叠（辅词「重字」回归）', () {
+    test('background vocal lines do not overlap the next main line (auxiliary word overlap regression)', () {
       const fs = 20.0;
       const gap = fs * kLyricLineGapEm;
       // 主行 → 和声（0.7 字号）→ 下一主行。
@@ -649,17 +649,17 @@ void main() {
       expect(
         (c[1] - h[1] / 2) - (c[0] + h[0] / 2),
         closeTo(gap * 0.4, 1e-9),
-        reason: '和声紧贴主行（0.4× 行距）',
+        reason: 'harmony hugs the main line (0.4x line spacing)',
       );
       expect(
         (c[2] - h[2] / 2) - (c[1] + h[1] / 2),
         closeTo(gap, 1e-9),
-        reason: '下一主行必须排在和声之后，而不是叠在和声上',
+        reason: 'the next main line must follow the harmony instead of stacking on it',
       );
       expect(c[2] - c[1], greaterThan((h[1] + h[2]) / 2));
     });
 
-    test('音译行计入行高（主行 + 音译 + 译文，顺序与绘制一致）', () {
+    test('romanization counts toward line height (main + romanization + translation, order matches drawing)', () {
       const fs = 20.0;
       final groups = [
         const LyricGroup(
@@ -693,8 +693,8 @@ void main() {
     });
   });
 
-  group('罗马音 + 背景人声共存', () {
-    test('解析：翻译/音译按时间挂到主行，背景人声行不挂', () {
+  group('romaji and background vocals coexist', () {
+    test('parsing: translation / romanization attach to the main line by time while background vocal lines do not', () {
       final groups = parseLyricGroups(
         content: '[00:00.000]主句\n[00:02.000]（和声）\n',
         format: 'lrc',
@@ -710,7 +710,7 @@ void main() {
       expect(groups[1].romaji, isNull);
     });
 
-    test('脏话还原重建 LyricGroup 时保留 romaji 与 isBG', () {
+    test('profanity restore keeps romaji and isBG when rebuilding a LyricGroup', () {
       final groups = [
         const LyricGroup(
           original: LyricLine(timeMs: 0, text: 'f**k'),
@@ -724,15 +724,15 @@ void main() {
       final out = const LyricPipeline([UncensorLyricProcessor()])
           .process(groups, const LyricProcessContext(uncensor: true));
       expect(out, hasLength(1));
-      expect(out.single.isBG, isTrue, reason: 'isBG 必须保留');
-      expect(out.single.romaji, 'f**k ro', reason: 'romaji 必须保留');
-      expect(out.single.isDuet, isTrue, reason: '对唱标记必须保留');
+      expect(out.single.isBG, isTrue, reason: 'isBG must be preserved');
+      expect(out.single.romaji, 'f**k ro', reason: 'romaji must be preserved');
+      expect(out.single.isDuet, isTrue, reason: 'the duet mark must be preserved');
       expect(out.single.endMs, 1000);
     });
   });
 
-  group('歌词墙（AMLL 引擎）', () {
-    testWidgets('playing 时时钟按 vsync 插值推进', (tester) async {
+  group('lyrics wall (AMLL engine)', () {
+    testWidgets('the clock advances by vsync interpolation while playing', (tester) async {
       final groups = buildGroups(50);
       await tester.pumpWidget(buildWall(groups, 5000, playing: true));
       for (var i = 0; i < 6; i++) {
@@ -744,14 +744,14 @@ void main() {
       expect(ms, lessThanOrEqualTo(5000 + kLyricsClockMaxExtrapolateMs));
     });
 
-    testWidgets('暂停时时钟等于权威位置', (tester) async {
+    testWidgets('the clock equals the authoritative position while paused', (tester) async {
       final groups = buildGroups(50);
       await tester.pumpWidget(buildWall(groups, 5000));
       await settle(tester);
       expect(stateOf(tester).debugClockMs(), 5000);
     });
 
-    testWidgets('激活行淡入到 1、其余为 0', (tester) async {
+    testWidgets('the active line fades to 1 and the others to 0', (tester) async {
       final groups = buildGroups(30);
       await tester.pumpWidget(buildWall(groups, 5000));
       await settle(tester);
@@ -761,7 +761,7 @@ void main() {
       expect(fade[6], lessThan(0.05));
     });
 
-    testWidgets('非激活行缩放 0.97、激活行 1.0', (tester) async {
+    testWidgets('inactive lines scale 0.97 and the active line 1.0', (tester) async {
       final groups = buildGroups(30);
       await tester.pumpWidget(buildWall(groups, 5000));
       await settle(tester);
@@ -793,7 +793,7 @@ void main() {
       expect((s.debugScale() as List<double>)[4], closeTo(1.0, 1e-3));
     });
 
-    testWidgets('除高亮行外所有行都失焦（半径 1+距离，上限 5px）', (tester) async {
+    testWidgets('all lines but the highlight are blurred (radius 1 + distance, capped at 5 px)', (tester) async {
       final groups = buildGroups(40);
       await tester.pumpWidget(buildWall(groups, 20000));
       await settle(tester);
@@ -801,17 +801,17 @@ void main() {
       final blur = s.debugBlur() as List<double>;
       final ws = s.debugWindowStart() as int;
       final we = s.debugWindowEnd() as int;
-      expect(we - ws, greaterThan(6), reason: '窗口应覆盖视口附近若干行');
+      expect(we - ws, greaterThan(6), reason: 'the window should cover several rows near the viewport');
       // 窗口内：只有高亮行不模糊，其余按 AMLL `resolveBlurLevel = min(5, 1+距离)`。
       // 窗口外的行不参与渲染（停驻），不在此断言范围。
       for (var i = ws; i < we; i++) {
         final d = (i - 20).abs();
         final expected = d == 0 ? 0.0 : math.min(5.0, 1.0 + d);
-        expect(blur[i], closeTo(expected, 0.1), reason: '第 $i 行（距高亮 $d 行）');
+        expect(blur[i], closeTo(expected, 0.1), reason: 'row $i ($d rows from the highlight)');
       }
     });
 
-    testWidgets('间奏期间不高亮任何行（不再绘制三点）', (tester) async {
+    testWidgets('no line is highlighted during an interlude (no more three dots)', (tester) async {
       final groups = [
         LyricGroup(
           original: const LyricLine(timeMs: 0, text: '第一句'),
@@ -842,7 +842,7 @@ void main() {
       expect(s.debugActive(), 0);
     });
 
-    testWidgets('超长前奏（首行之前）间奏锚点为 0', (tester) async {
+    testWidgets('a very long intro (before the first line) anchors the interlude at 0', (tester) async {
       final groups = [
         LyricGroup(
           original: const LyricLine(timeMs: 20000, text: '第一句'),
@@ -857,7 +857,7 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('逐字扫亮路径不抛异常且逐字缓存有界', (tester) async {
+    testWidgets('the syllable sweep path does not throw and the syllable cache stays bounded', (tester) async {
       final groups = [
         LyricGroup(
           original: const LyricLine(timeMs: 0, text: '逐字高亮'),
@@ -884,7 +884,7 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('羽化扫亮：已唱部分明显亮于未唱部分', (tester) async {
+    testWidgets('feathered sweep: the sung part is clearly brighter than the unsung part', (tester) async {
       tester.view.physicalSize = const Size(420, 200);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
@@ -958,12 +958,12 @@ void main() {
         }
       });
       // 已唱部分 ≈ 播放色全亮；未唱部分 ≈ 播放色 × 0.4。
-      expect(left, greaterThan(150), reason: '已唱部分应明亮 ($left)');
-      expect(right, lessThan(130), reason: '未唱部分应压暗 ($right)');
+      expect(left, greaterThan(150), reason: 'the sung part should be bright ($left)');
+      expect(right, lessThan(130), reason: 'the unsung part should be dimmed ($right)');
       expect(left - right, greaterThan(60));
     });
 
-    testWidgets('翻译逐字：激活行翻译走逐字渲染路径', (tester) async {
+    testWidgets('translation syllables: the active line translation uses the syllable render path', (tester) async {
       final groups = [
         LyricGroup(
           original: const LyricLine(timeMs: 0, text: '主行'),
@@ -984,7 +984,7 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('翻译羽化扫亮：已唱翻译明显亮于未唱', (tester) async {
+    testWidgets('translation feathered sweep: the sung translation is clearly brighter than the unsung one', (tester) async {
       tester.view.physicalSize = const Size(420, 260);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
@@ -1064,12 +1064,12 @@ void main() {
           }
         }
       });
-      expect(left, greaterThan(150), reason: '已唱翻译应明亮 ($left)');
-      expect(right, lessThan(110), reason: '未唱翻译应压暗 ($right)');
+      expect(left, greaterThan(150), reason: 'the sung translation should be bright ($left)');
+      expect(right, lessThan(110), reason: 'the unsung translation should be dimmed ($right)');
       expect(left - right, greaterThan(40));
     });
 
-    testWidgets('主行+译文/音译按整块居中，辅词行不复用上一行子行的空间', (tester) async {
+    testWidgets('main line with translation / romanization is centered as a block and auxiliary rows do not reuse the previous sub-line space', (tester) async {
       tester.view.physicalSize = const Size(420, 320);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
@@ -1119,7 +1119,7 @@ void main() {
       // 上一行整块下边界 → 辅词行上边界之间的纯间距带。
       final from = (y[0] + h[0] / 2 + 1).ceil();
       final to = (y[1] - h[1] / 2 - 1).floor();
-      expect(to, greaterThan(from), reason: '辅词与上一行必须留出间距');
+      expect(to, greaterThan(from), reason: 'auxiliary rows must keep a gap from the previous line');
       final boundary = tester.renderObject<RenderRepaintBoundary>(
         find.byKey(key),
       );
@@ -1139,13 +1139,13 @@ void main() {
         expect(
           maxLum,
           lessThan(60),
-          reason: '间距带内不应出现上一行译文/音译的字形（maxLum=$maxLum）',
+          reason: 'no glyphs of the previous line translation / romanization inside the gap band (maxLum=$maxLum)',
         );
       });
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('音译行计入行高并正常渲染（含译文，来自 main 的罗马音能力）', (tester) async {
+    testWidgets('romanization counts toward line height and renders normally (with translation, using the romaji capability from main)', (tester) async {
       final groups = [
         LyricGroup(
           original: const LyricLine(timeMs: 0, text: '主行'),
@@ -1175,15 +1175,15 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('视口窗口：只动画可见窗口内的行，窗口外停驻且不全量测量', (tester) async {
+    testWidgets('viewport window: only rows inside the visible window animate and rows outside stay parked without full measurement', (tester) async {
       final groups = buildGroups(600);
       await tester.pumpWidget(buildWall(groups, 300 * 1000));
       await settle(tester);
       dynamic s = stateOf(tester);
       final ws = s.debugWindowStart() as int;
       final we = s.debugWindowEnd() as int;
-      expect(ws, greaterThan(0), reason: '长歌应只圈出视口附近，而不是从头开始');
-      expect(we - ws, lessThan(80), reason: '窗口只覆盖视口 ± 余量，不随歌长增长');
+      expect(ws, greaterThan(0), reason: 'a long song should only window the area near the viewport, not start from the beginning');
+      expect(we - ws, lessThan(80), reason: 'the window only covers the viewport +/- margin and does not grow with song length');
       // 按需测量：只为窗口附近的行排版，不整首排版
       expect(s.debugMeasuredCount() as int, lessThan(80));
       // 窗口外的行精确停驻在目标位置（不参与每帧弹簧求解）
@@ -1193,12 +1193,12 @@ void main() {
       double target(int i) => centers[i] - (centers[anchor] - 500 * 0.5);
       for (final i in <int>[0, 1, ws - 1, we, 300, 599]) {
         if (i < 0 || i >= groups.length || (i >= ws && i < we)) continue;
-        expect(y[i], closeTo(target(i), 0.01), reason: '窗口外第 $i 行应停驻在目标');
+        expect(y[i], closeTo(target(i), 0.01), reason: 'row $i outside the window should stay parked at its target');
       }
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('行窗口随视口高度自适应（窗口越大圈越多行）', (tester) async {
+    testWidgets('the row window adapts to viewport height (a taller window covers more rows)', (tester) async {
       final groups = buildGroups(600);
       int windowSize(dynamic s) =>
           (s.debugWindowEnd() as int) - (s.debugWindowStart() as int);
@@ -1208,11 +1208,11 @@ void main() {
       await tester.pumpWidget(buildWall(groups, 300 * 1000, height: 1200));
       await settle(tester);
       final big = windowSize(stateOf(tester));
-      expect(big, greaterThan(small), reason: '余量随视口高度放大：$small → $big');
+      expect(big, greaterThan(small), reason: 'the margin scales with viewport height: $small -> $big');
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('屏幕内的行（含只露出一半的长行）必须都在动画窗口内', (tester) async {
+    testWidgets('on-screen rows (including long rows only half visible) must all be inside the animation window', (tester) async {
       // 长短行混排：长行换行后会很高，用来验证"按行本体判定"。
       final groups = <LyricGroup>[
         for (var i = 0; i < 200; i++)
@@ -1244,14 +1244,14 @@ void main() {
         expect(
           i >= ws && i < we,
           isTrue,
-          reason: '可见行 $i（center=$cy, h=${heights[i]}）必须在窗口 [$ws,$we) 内',
+          reason: 'visible row $i (center=$cy, h=${heights[i]}) must be inside the window [$ws,$we)',
         );
       }
       expect(visibleCount, greaterThan(0));
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('高速换行不硬切（降级为整墙刚性滚动）', (tester) async {
+    testWidgets('fast line wraps are not hard cuts (they degrade to rigid wall scroll)', (tester) async {
       // 间隔 200ms 的密集歌词
       final fast = <LyricGroup>[
         for (var i = 0; i < 60; i++)
@@ -1273,15 +1273,15 @@ void main() {
       final centers = s.debugCenters() as List<double>;
       double target(int i) => centers[i] - (centers[anchor] - 500 * 0.5);
       expect(anchor, anchor0 + 1);
-      expect(s.debugGlide(), isTrue, reason: '高速段应降级为整墙刚性滚动');
+      expect(s.debugGlide(), isTrue, reason: 'a fast section should degrade to rigid wall scroll');
       expect(
         (y[anchor] - target(anchor)).abs(),
         greaterThan(0.5),
-        reason: '高速换行应处于平滑滚动途中，不得硬切吸附',
+        reason: 'a fast wrap should be mid smooth scroll and must not hard cut',
       );
     });
 
-    testWidgets('正常速度换行同样走弹簧', (tester) async {
+    testWidgets('normal speed wraps still use the spring', (tester) async {
       final slow = buildGroups(60); // 每行 1000ms
       await tester.pumpWidget(buildWall(slow, 20 * 1000));
       await settle(tester);
@@ -1298,11 +1298,11 @@ void main() {
       expect(
         (y[anchor] - target(anchor)).abs(),
         greaterThan(0.5),
-        reason: '正常间隔的换行应仍在弹簧途中，不能被吸附吞掉',
+        reason: 'a normal-gap wrap should still be mid spring and must not be swallowed by snapping',
       );
     });
 
-    testWidgets('高速换行降级为整墙刚性滚动（取消级联，行距不抖）', (tester) async {
+    testWidgets('fast wraps degrade to rigid wall scroll (cascade cancelled, spacing stays steady)', (tester) async {
       final fast = <LyricGroup>[
         for (var i = 0; i < 60; i++)
           LyricGroup(
@@ -1318,7 +1318,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 16));
 
       s = stateOf(tester);
-      expect(s.debugGlide(), isTrue, reason: '200ms 间隔应进入整墙刚性滚动');
+      expect(s.debugGlide(), isTrue, reason: 'a 200 ms gap should enter rigid wall scroll');
       final anchor = s.debugAnchor() as int;
       final y0 = s.debugY() as List<double>;
       final centers = s.debugCenters() as List<double>;
@@ -1332,21 +1332,21 @@ void main() {
       await tester.pump(const Duration(milliseconds: 16));
       s = stateOf(tester);
       final y1 = s.debugY() as List<double>;
-      expect(y1[a] - y1[b], closeTo(gap0, 1e-6), reason: '整墙刚性滚动时行距不得变化');
+      expect(y1[a] - y1[b], closeTo(gap0, 1e-6), reason: 'line spacing must not change during rigid wall scroll');
       expect(
         y1[anchor],
         isNot(closeTo(anchorY0, 1e-6)),
-        reason: '应处于连续滚动过程中，而不是瞬移或静止',
+        reason: 'should be in continuous scroll, not teleporting or static',
       );
       final target = centers[anchor] - (centers[anchor] - 500 * 0.5);
       expect(
         (y1[anchor] - target).abs(),
         greaterThan(0.5),
-        reason: '高速段也应平滑滚动到位，不做硬切',
+        reason: 'a fast section should still scroll smoothly into place without a hard cut',
       );
     });
 
-    testWidgets('低速换行不进入刚性滚动', (tester) async {
+    testWidgets('slow wraps do not enter rigid scroll', (tester) async {
       final slow = buildGroups(60); // 每行 1000ms
       await tester.pumpWidget(buildWall(slow, 20 * 1000));
       await settle(tester);
@@ -1355,10 +1355,10 @@ void main() {
       await tester.pumpWidget(buildWall(slow, (anchor0 + 1) * 1000));
       await tester.pump(const Duration(milliseconds: 16));
       s = stateOf(tester);
-      expect(s.debugGlide(), isFalse, reason: '1000ms 间隔应保持逐行弹簧');
+      expect(s.debugGlide(), isFalse, reason: 'a 1000 ms gap should keep the per-line spring');
     });
 
-    testWidgets('300ms 间隔进入刚性滚动（阈值 350ms）', (tester) async {
+    testWidgets('a 300 ms gap enters rigid scroll (threshold 350 ms)', (tester) async {
       final groups = <LyricGroup>[
         for (var i = 0; i < 60; i++)
           LyricGroup(
@@ -1373,10 +1373,10 @@ void main() {
       await tester.pumpWidget(buildWall(groups, (anchor0 + 1) * 300));
       await tester.pump(const Duration(milliseconds: 16));
       s = stateOf(tester);
-      expect(s.debugGlide(), isTrue, reason: '300ms ≤ 350ms 应降级为刚性滚动');
+      expect(s.debugGlide(), isTrue, reason: '300 ms <= 350 ms should degrade to rigid scroll');
     });
 
-    testWidgets('400ms 间隔不进入刚性滚动', (tester) async {
+    testWidgets('a 400 ms gap does not enter rigid scroll', (tester) async {
       final groups = <LyricGroup>[
         for (var i = 0; i < 60; i++)
           LyricGroup(
@@ -1391,10 +1391,10 @@ void main() {
       await tester.pumpWidget(buildWall(groups, (anchor0 + 1) * 400));
       await tester.pump(const Duration(milliseconds: 16));
       s = stateOf(tester);
-      expect(s.debugGlide(), isFalse, reason: '400ms > 350ms 应保持逐行弹簧');
+      expect(s.debugGlide(), isFalse, reason: '400 ms > 350 ms should keep the per-line spring');
     });
 
-    testWidgets('高速段结束后带回差退出刚性滚动', (tester) async {
+    testWidgets('rigid scroll exits with hysteresis after a fast section ends', (tester) async {
       final mixed = <LyricGroup>[
         for (var i = 0; i < 40; i++)
           LyricGroup(
@@ -1426,16 +1426,16 @@ void main() {
       await tester.pump(const Duration(milliseconds: 16));
       await settle(tester, frames: 90);
       s = stateOf(tester);
-      expect(s.debugGlide(), isFalse, reason: '慢歌段应退出刚性滚动，交回逐行弹簧');
+      expect(s.debugGlide(), isFalse, reason: 'a slow section should exit rigid scroll and go back to the per-line spring');
     });
 
-    testWidgets('鼠标悬停时取消失焦（对齐 AMLL :hover filter: unset）', (tester) async {
+    testWidgets('hovering cancels blur (matches AMLL :hover filter: unset)', (tester) async {
       final groups = buildGroups(40);
       await tester.pumpWidget(buildWall(groups, 20000));
       await settle(tester);
       dynamic s = stateOf(tester);
       final before = s.debugBlur() as List<double>;
-      expect(before[19], closeTo(2.0, 0.1), reason: '未悬停时相邻行有失焦');
+      expect(before[19], closeTo(2.0, 0.1), reason: 'neighboring rows are blurred when not hovered');
 
       final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
       await mouse.addPointer(location: Offset.zero);
@@ -1444,7 +1444,7 @@ void main() {
       await settle(tester, frames: 90);
       s = stateOf(tester);
       final hovered = s.debugBlur() as List<double>;
-      expect(hovered[19], 0, reason: '悬停时失焦应被取消');
+      expect(hovered[19], 0, reason: 'blur should be cancelled on hover');
       expect(hovered[18], 0);
 
       // 移出后恢复失焦。
@@ -1453,21 +1453,21 @@ void main() {
       await settle(tester, frames: 90);
       s = stateOf(tester);
       final after = s.debugBlur() as List<double>;
-      expect(after[19], closeTo(2.0, 0.1), reason: '移出后应恢复失焦');
+      expect(after[19], closeTo(2.0, 0.1), reason: 'blur should be restored after leaving');
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('整层失焦为默认档：强度收敛到 1，绘制不抛异常', (tester) async {
+    testWidgets('panel blur is the default tier: intensity converges to 1 and painting does not throw', (tester) async {
       final groups = buildGroups(40);
       await tester.pumpWidget(buildWall(groups, 20000));
       await settle(tester);
       final dynamic s = stateOf(tester);
-      expect(s.debugBlurMode(), LyricsBlurMode.panel, reason: '默认走整层档');
-      expect(s.debugPanelBlur(), closeTo(1.0, 0.05), reason: '整层强度应平滑到 ~1');
+      expect(s.debugBlurMode(), LyricsBlurMode.panel, reason: 'the panel tier is the default');
+      expect(s.debugPanelBlur(), closeTo(1.0, 0.05), reason: 'panel intensity should ease to ~1');
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('整层档：悬停把强度压到 0，移出后恢复', (tester) async {
+    testWidgets('panel tier: hover drops intensity to 0 and it recovers on exit', (tester) async {
       final groups = buildGroups(40);
       await tester.pumpWidget(buildWall(groups, 20000));
       await settle(tester);
@@ -1481,7 +1481,7 @@ void main() {
       expect(
         (stateOf(tester) as dynamic).debugPanelBlur(),
         closeTo(0.0, 0.02),
-        reason: '悬停时整层失焦应归零（对齐 :hover filter: unset）',
+        reason: 'panel blur should drop to zero on hover (matches :hover filter: unset)',
       );
 
       await mouse.moveTo(const Offset(-50, -50));
@@ -1491,7 +1491,7 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('逐行档可强制启用：按距离失焦且绘制不抛异常', (tester) async {
+    testWidgets('the per-line tier can be forced: it blurs by distance and painting does not throw', (tester) async {
       final groups = buildGroups(40);
       await tester.pumpWidget(buildWall(groups, 20000));
       await settle(tester);
@@ -1499,7 +1499,7 @@ void main() {
       await settle(tester, frames: 90);
       final dynamic s = stateOf(tester);
       expect(s.debugBlurMode(), LyricsBlurMode.perLine);
-      expect(s.debugPanelBlur(), closeTo(0.0, 0.05), reason: '逐行档不用整层强度');
+      expect(s.debugPanelBlur(), closeTo(0.0, 0.05), reason: 'the per-line tier does not use panel intensity');
       final blur = s.debugBlur() as List<double>;
       expect(blur[20], closeTo(0.0, 0.05));
       expect(blur[19], closeTo(2.0, 0.1));
@@ -1507,7 +1507,7 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('设置里选「关闭」：整层强度恒为 0', (tester) async {
+    testWidgets('choosing off in settings keeps the panel intensity at 0', (tester) async {
       final groups = buildGroups(40);
       await tester.pumpWidget(
         buildWall(groups, 20000, blurQuality: LyricsBlurQuality.off),
@@ -1519,7 +1519,7 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('连续光栅掉帧 → 自动降级关闭失焦（且只降不升）', (tester) async {
+    testWidgets('consecutive raster drops -> auto downgrade disables blur (down only, never back up)', (tester) async {
       final groups = buildGroups(40);
       // playing=true 让 ticker 常驻（降级只统计歌词墙在动的帧）。
       await tester.pumpWidget(buildWall(groups, 20000, playing: true));
@@ -1532,13 +1532,13 @@ void main() {
       }
       await tester.pump(const Duration(milliseconds: 16));
       final dynamic after = stateOf(tester);
-      expect(after.debugBlurDegraded(), isTrue, reason: '持续光栅超预算应降级');
+      expect(after.debugBlurDegraded(), isTrue, reason: 'sustained raster over budget should downgrade');
       expect(after.debugBlurMode(), LyricsBlurMode.off);
       await settle(tester, frames: 90);
       expect(
         (stateOf(tester) as dynamic).debugPanelBlur(),
         closeTo(0.0, 0.05),
-        reason: '降级后整层强度归零',
+        reason: 'panel intensity drops to zero after downgrading',
       );
       // 后续就算帧时间正常也不会自己升回来（避免画质抖动）。
       for (var i = 0; i < 60; i++) {
@@ -1549,7 +1549,7 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('UI 线程卡顿不触发失焦降级（不是失焦的锅）', (tester) async {
+    testWidgets('UI thread jank does not trigger a blur downgrade (the blur is not at fault)', (tester) async {
       final groups = buildGroups(40);
       await tester.pumpWidget(buildWall(groups, 20000, playing: true));
       await settle(tester, frames: 10);
@@ -1565,7 +1565,7 @@ void main() {
       );
     });
 
-    testWidgets('设置「画质」档：固定逐行，显式选择不吃自动降级', (tester) async {
+    testWidgets('quality tier: pinned to per line and the explicit choice skips auto downgrade', (tester) async {
       final groups = buildGroups(40);
       await tester.pumpWidget(
         buildWall(
@@ -1583,12 +1583,12 @@ void main() {
       }
       await tester.pump(const Duration(milliseconds: 16));
       final dynamic after = stateOf(tester);
-      expect(after.debugBlurDegraded(), isFalse, reason: '显式档位不自动降级');
+      expect(after.debugBlurDegraded(), isFalse, reason: 'an explicit tier does not auto downgrade');
       expect(after.debugBlurMode(), LyricsBlurMode.perLine);
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('设置「轻量」档：零高斯伪散焦，显式选择不吃自动降级', (tester) async {
+    testWidgets('lightweight tier: zero-gaussian pseudo defocus and the explicit choice skips auto downgrade', (tester) async {
       final groups = buildGroups(40);
       await tester.pumpWidget(
         buildWall(
@@ -1601,7 +1601,7 @@ void main() {
       await settle(tester, frames: 90);
       final dynamic s = stateOf(tester);
       expect(s.debugBlurMode(), LyricsBlurMode.lite);
-      expect(s.debugPanelBlur(), closeTo(1.0, 0.05), reason: '伪散焦强度应到位');
+      expect(s.debugPanelBlur(), closeTo(1.0, 0.05), reason: 'pseudo defocus intensity should reach the target');
       // 轻量档不跑高斯：逐行失焦值不参与渲染，但仍同步维护。
       for (var i = 0; i < 60; i++) {
         s.debugNoteFrame(rasterMs: 30.0, uiMs: 3.0);
@@ -1610,10 +1610,10 @@ void main() {
       final dynamic after = stateOf(tester);
       expect(after.debugBlurDegraded(), isFalse);
       expect(after.debugBlurMode(), LyricsBlurMode.lite);
-      expect(tester.takeException(), isNull, reason: '伪散焦路径不应抛异常');
+      expect(tester.takeException(), isNull, reason: 'the pseudo defocus path should not throw');
     });
 
-    testWidgets('设置「流畅」档：固定整层档，显式选择不吃自动降级', (tester) async {
+    testWidgets('smooth tier: pinned to the panel tier and the explicit choice skips auto downgrade', (tester) async {
       final groups = buildGroups(40);
       await tester.pumpWidget(
         buildWall(
@@ -1633,11 +1633,11 @@ void main() {
       final dynamic after = stateOf(tester);
       expect(after.debugBlurDegraded(), isFalse);
       expect(after.debugBlurMode(), LyricsBlurMode.panel);
-      expect(after.debugPanelBlur(), greaterThan(0.5), reason: '整层仍生效');
+      expect(after.debugPanelBlur(), greaterThan(0.5), reason: 'the panel tier still applies');
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('位置连续跳变（拖动进度条）时高亮跟随、整墙平滑滑动', (tester) async {
+    testWidgets('the highlight follows continuous position jumps (progress dragging) while the wall slides smoothly', (tester) async {
       final groups = buildGroups(200); // 每行 1000ms
       await tester.pumpWidget(buildWall(groups, 20 * 1000));
       await settle(tester);
@@ -1657,12 +1657,12 @@ void main() {
       expect(
         (y[anchor] - target(anchor)).abs(),
         greaterThan(1.0),
-        reason: '拖动时应平滑滑动到目标，而不是瞬移',
+        reason: 'dragging should slide smoothly to the target instead of teleporting',
       );
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('倒带后继续播放：先前在下方展示过的行不应叠进当前行', (tester) async {
+    testWidgets('playback after rewinding: rows previously shown below must not stack onto the current line', (tester) async {
       // 回归：视口外的行被 park 停驻后，重新入窗时曾把停驻前的速度注入新运动，
       // 冲过目标、叠到当前行上（表现为「下方展示过的歌词在后方叠层/换行」）。
       final groups = buildGroups(60); // 每行 1000ms
@@ -1696,7 +1696,7 @@ void main() {
             expect(
               y[visible[k]],
               greaterThan(y[visible[k - 1]]),
-              reason: '第 ${visible[k]} 行叠到了第 ${visible[k - 1]} 行后方',
+              reason: 'row ${visible[k]} stacked behind row ${visible[k - 1]}',
             );
           }
         }
@@ -1704,7 +1704,7 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('背景人声行不占独立纵向槽位（与主行间距小于主行间距）', (tester) async {
+    testWidgets('background vocal lines take no separate vertical slot (their gap to the main line is smaller)', (tester) async {
       final groups = [
         LyricGroup(
           original: const LyricLine(timeMs: 0, text: '主句'),
@@ -1742,7 +1742,7 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('同时间行内和声子行不抢主行高亮', (tester) async {
+    testWidgets('a same-time inline harmony sub-line does not steal the main line highlight', (tester) async {
       final groups = [
         LyricGroup(
           original: const LyricLine(timeMs: 0, text: '主歌词'),
@@ -1766,7 +1766,7 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('独立和声段（不与主行重叠）仍可成为激活行', (tester) async {
+    testWidgets('a standalone harmony segment (not overlapping the main line) can still be the active line', (tester) async {
       final groups = [
         LyricGroup(
           original: const LyricLine(timeMs: 0, text: '主句'),

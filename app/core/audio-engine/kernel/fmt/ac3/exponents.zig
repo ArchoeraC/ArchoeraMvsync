@@ -73,7 +73,7 @@ pub fn decodeExponents(s: *Ctx, exponent_strategy: u8, num_groups: i32, exp1: i3
 const BitReader = @import("../aac/bitreader.zig").BitReader;
 const std = @import("std");
 
-test "ac3 exponents: D15 全同值" {
+test "ac3 exponents: D15 all-equal values" {
     t.initStatic();
     // 3 组 × 7 位 = 21 位组码 62（(2,2,2) → delta 0），exp1=5 → 全部 5
     const buf = [_]u8{ 0x7C, 0xF9, 0xF0 };
@@ -86,7 +86,7 @@ test "ac3 exponents: D15 全同值" {
     try std.testing.expectEqual(@as(usize, 21), ctx.gb.bit_pos);
 }
 
-test "ac3 exponents: D25 全同值（每码字展开 2 bin）" {
+test "ac3 exponents: D25 all-equal values (2 bins per codeword)" {
     t.initStatic();
     // 2 组 × 7 位组码 62（delta 0），group_size=2，exp1=7 → 1 + 3×2×2 = 13 个 7
     const buf = [_]u8{ 0x7C, 0xF8 };
@@ -99,7 +99,7 @@ test "ac3 exponents: D25 全同值（每码字展开 2 bin）" {
     try std.testing.expectEqual(@as(usize, 14), ctx.gb.bit_pos);
 }
 
-test "ac3 exponents: D45 全同值（每码字展开 4 bin）" {
+test "ac3 exponents: D45 all-equal values (4 bins per codeword)" {
     t.initStatic();
     // 1 组 × 7 位组码 62（delta 0），group_size=4，exp1=9 → 1 + 3×4 = 13 个 9
     const buf = [_]u8{ 0x7C };
@@ -112,7 +112,7 @@ test "ac3 exponents: D45 全同值（每码字展开 4 bin）" {
     try std.testing.expectEqual(@as(usize, 7), ctx.gb.bit_pos);
 }
 
-test "ac3 exponents: D15 变增量累加" {
+test "ac3 exponents: D15 accumulates delta increments" {
     t.initStatic();
     // 组码 22=(0,4,2) → delta(-2,+2,0)；组码 83=(3,1,3) → delta(+1,-1,+1)；exp1=8
     // 绝对指数：8 → 6 → 8 → 8 → 9 → 8 → 9
@@ -126,7 +126,7 @@ test "ac3 exponents: D15 变增量累加" {
     try std.testing.expectEqual(@as(usize, 14), ctx.gb.bit_pos);
 }
 
-test "ac3 exponents: 组码越界（≥125）→ 错误" {
+test "ac3 exponents: group code out of range (>=125) -> error" {
     t.initStatic();
     // 组码 125 = 0b1111101，越界 → true
     const buf = [_]u8{ 0xFA };
@@ -136,7 +136,7 @@ test "ac3 exponents: 组码越界（≥125）→ 错误" {
     try std.testing.expect(decodeExponents(&ctx, t.EXP_D15, 1, 5, &dexps));
 }
 
-test "ac3 exponents: 绝对指数越上限（>24）→ 错误" {
+test "ac3 exponents: absolute exponent over limit (>24) -> error" {
     t.initStatic();
     // 组码 100=(4,0,0) → delta +2；exp1=24 → 24+2=26 > 24 → true
     const buf = [_]u8{ 0xC8 };
@@ -146,7 +146,7 @@ test "ac3 exponents: 绝对指数越上限（>24）→ 错误" {
     try std.testing.expect(decodeExponents(&ctx, t.EXP_D15, 1, 24, &dexps));
 }
 
-test "ac3 exponents: 位读取越界 → 错误" {
+test "ac3 exponents: bit read out of range -> error" {
     t.initStatic();
     // 声称 3 组但仅 2 字节（16 位），第 3 组 readBits(7) 越界 → true
     const buf = [_]u8{ 0x7C, 0xF3 };

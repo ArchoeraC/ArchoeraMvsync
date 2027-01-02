@@ -314,7 +314,7 @@ const latm_tiny_golden = @embedFile("fmt/latm_tiny_mono.s16");
 
 const mka_flac_tiny = @embedFile("fmt/mka/samples/out_flac.mka");
 
-test "open: .latm 经 probe → 工厂分发（decoder.open 全链路）端到端" {
+test "open: .latm goes through probe -> factory dispatch (decoder.open full path) end to end" {
     // 写临时文件（decoder.open 走文件路径）
     var tmp = testing.tmpDir(.{});
     defer tmp.cleanup();
@@ -367,7 +367,7 @@ test "open: .latm 经 probe → 工厂分发（decoder.open 全链路）端到�
     try testing.expect(100.0 * @as(f64, @floatFromInt(equal)) / @as(f64, @floatFromInt(ns)) > 99.9);
 }
 
-test "open: .mka 经 probe → 工厂分发（decoder.open 全链路）端到端" {
+test "open: .mka goes through probe -> factory dispatch (decoder.open full path) end to end" {
     // 写临时文件（decoder.open 走文件路径）
     var tmp = testing.tmpDir(.{});
     defer tmp.cleanup();
@@ -405,7 +405,7 @@ const mpc_mp8_s16 = @embedFile("fmt/mpc/samples/inside-mp8.s16");
 const mpc_mp7 = @embedFile("fmt/mpc/samples/inside-mp7.mpc");
 const mpc_mp7_first1s = @embedFile("fmt/mpc/samples/inside-mp7.first1s.s16");
 
-test "open: .mpc(SV8) 经 probe → 工厂分发端到端（逐样本对齐 验收基准）" {
+test "open: .mpc (SV8) goes through probe -> factory dispatch end to end (matches baseline samples)" {
     var tmp = testing.tmpDir(.{});
     defer tmp.cleanup();
     const ioinst = std.Io.Threaded.global_single_threaded.io();
@@ -469,7 +469,7 @@ fn e2eDecodeFull(comptime name: []const u8, comptime payload: []const u8) ![]u8 
     return out.toOwnedSlice(testing.allocator);
 }
 
-test "open: .spx(Ogg-Speex NB q6) 经 probe → 工厂分发端到端（逐样本对齐 验收基准）" {
+test "open: .spx (Ogg-Speex NB q6) goes through probe -> factory dispatch end to end (matches baseline samples)" {
     const out = try e2eDecodeFull("t.spx", spx_q6);
     defer testing.allocator.free(out);
     try testing.expectEqual(spx_q6_ref.len, out.len);
@@ -477,7 +477,7 @@ test "open: .spx(Ogg-Speex NB q6) 经 probe → 工厂分发端到端（逐样�
 }
 
 
-test "open: .tak(FATE luckynight) 经 probe → 工厂分发端到端（逐样本对齐 验收基准）" {
+test "open: .tak (FATE luckynight) goes through probe -> factory dispatch end to end (matches baseline samples)" {
     const out = try e2eDecodeFull("t.tak", tak_lucky);
     defer testing.allocator.free(out);
     try testing.expectEqual(tak_lucky_ref.len, out.len);
@@ -485,14 +485,14 @@ test "open: .tak(FATE luckynight) 经 probe → 工厂分发端到端（逐样�
 }
 
 
-test "open: .shn(FATE luckynight) 经 probe → 工厂分发端到端（逐样本对齐 验收基准）" {
+test "open: .shn (FATE luckynight) goes through probe -> factory dispatch end to end (matches baseline samples)" {
     const out = try e2eDecodeFull("t.shn", shn_lucky);
     defer testing.allocator.free(out);
     try testing.expectEqual(shn_lucky_ref.len, out.len);
     try testing.expectEqualSlices(u8, shn_lucky_ref, out);
 }
 
-test "open: .mpc(SV7) 经 probe → 工厂分发端到端（首 1s 逐样本对齐 验收基准）" {
+test "open: .mpc (SV7) goes through probe -> factory dispatch end to end (matches the first second of the baseline samples)" {
     var tmp = testing.tmpDir(.{});
     defer tmp.cleanup();
     const ioinst = std.Io.Threaded.global_single_threaded.io();
@@ -529,7 +529,7 @@ const tta_inside_s16 = @embedFile("fmt/tta/samples/inside.s16");
 const tta_mono = @embedFile("fmt/tta/samples/mono.tta");
 const tta_mono_s16 = @embedFile("fmt/tta/samples/mono.s16");
 
-test "open: .tta(FATE inside) 经 probe → 工厂分发端到端（逐样本对齐 验收基准 s16le）" {
+test "open: .tta (FATE inside) goes through probe -> factory dispatch end to end (matches baseline s16le samples)" {
     var tmp = testing.tmpDir(.{});
     defer tmp.cleanup();
     const ioinst = std.Io.Threaded.global_single_threaded.io();
@@ -561,7 +561,7 @@ test "open: .tta(FATE inside) 经 probe → 工厂分发端到端（逐样本对
     try testing.expectEqualSlices(u8, tta_inside_s16, out.items);
 }
 
-test "open: .tta(mono 44.1k) 经 probe → 工厂分发端到端（逐样本对齐 验收基准 s16le）" {
+test "open: .tta (mono 44.1k) goes through probe -> factory dispatch end to end (matches baseline s16le samples)" {
     var tmp = testing.tmpDir(.{});
     defer tmp.cleanup();
     const ioinst = std.Io.Threaded.global_single_threaded.io();
@@ -593,7 +593,7 @@ test "open: .tta(mono 44.1k) 经 probe → 工厂分发端到端（逐样本对�
     try testing.expectEqualSlices(u8, tta_mono_s16, out.items);
 }
 
-test "AS4 openHinted: 正确提示免 probe 直分派；错误提示回退 probe；均与 sync 逐样本一致" {
+test "AS4 openHinted: a correct hint skips probe and dispatches directly, a wrong hint falls back to probe, both match sync samples" {
     var tmp = testing.tmpDir(.{});
     defer tmp.cleanup();
     const ioinst = std.Io.Threaded.global_single_threaded.io();

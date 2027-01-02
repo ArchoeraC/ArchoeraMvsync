@@ -159,13 +159,13 @@ def main():
     cold = find_bench(build_dir, "bench_coldstart")
     pool = find_bench(build_dir, "bench_era_pool")
     if cold is None or pool is None:
-        print(f"[guard] bench 二进制缺失，尝试构建（{build_dir}）…")
+        print(f"[guard] bench binary missing, trying to build ({build_dir})...")
         rc = try_build(build_dir, ["bench_coldstart", "bench_era_pool"])
         cold = find_bench(build_dir, "bench_coldstart")
         pool = find_bench(build_dir, "bench_era_pool")
         if rc != 0 or cold is None or pool is None:
-            print(f"[guard] SKIP：bench 构建不可用（rc={rc}，"
-                  f"build={build_dir}）。请先 cmake 配置/构建。")
+            print(f"[guard] SKIP: bench build unavailable (rc={rc}, "
+                  f"build={build_dir}), configure and build with cmake first")
             return 0
 
     # ---- 语料可用性（缺失 → 优雅降级，不误报）----
@@ -173,13 +173,13 @@ def main():
     files = [corpus / n for n in args.files.split(",") if n]
     present = [f for f in files if f.is_file()]
     if not present:
-        print(f"[guard] SKIP：语料不可用（{corpus} 下无 {args.files}）。")
-        print("        这是语料/环境问题，非回退；不判失败。")
-        print("        生成语料见 docs/archive/decode-optimization.md §6 / scorecard.py。")
+        print(f"[guard] SKIP: corpus unavailable (no {args.files} under {corpus})")
+        print("        this is a corpus/environment issue, not a regression; not counted as failure")
+        print("        see docs/archive/decode-optimization.md §6 / scorecard.py for corpus generation")
         return 0
     if len(present) < len(files):
         missing = [f.name for f in files if not f.is_file()]
-        print(f"[guard] 注意：语料缺 {missing}，仅测 {[f.name for f in present]}")
+        print(f"[guard] note: corpus missing {missing}, testing only {[f.name for f in present]}")
 
     violations = []
     measured_rss = {}
@@ -187,14 +187,14 @@ def main():
 
     # ---- 1) 冷/热首帧：era(hot) p50 vs Stable p50（同轮、同机）----
     ratios = baseline.get("first_frame_ratio", {})
-    print(f"[guard] 首帧门：era hot p50 ≤ Stable p50 × ratio × (1 + {tol:.0%})，reps={args.reps}")
+    print(f"[guard] first-frame gate: era hot p50 ≤ Stable p50 × ratio × (1 + {tol:.0%}), reps={args.reps}")
     measured_era = {}
     for f in present:
         rc, out, cpk = run_measured([str(cold), str(f), str(args.reps)])
         measured_rss["bench_coldstart"] = max(
             measured_rss.get("bench_coldstart", 0), cpk)
         if rc != 0:
-            violations.append(f"bench_coldstart 失败 rc={rc} file={f.name}")
+            violations.append(f"bench_coldstart failed rc={rc} file={f.name}")
             continue
         era_m = ERA_P50_RE.search(out)
         sta_m = STABLE_P50_RE.search(out)
@@ -206,9 +206,9 @@ def main():
             ref = baseline.get("stable_p50_us", {}).get(f.name)
             if ref:
                 sta = int(ref)
-                print(f"[guard]   {f.name}: 本轮 Stable p50 不可用，用基线 {sta}µs")
+                print(f"[guard]   {f.name}: this round Stable p50 unavailable, using baseline {sta}µs")
         if era <= 0 or sta <= 0:
-            print(f"[guard]   {f.name}: 跳过（era={era}µs stable={sta}µs）")
+            print(f"[guard]   {f.name}: skip (era={era}µs stable={sta}µs)")
             continue
         measured_stable[f.name] = sta
         measured_era[f.name] = era
@@ -220,17 +220,17 @@ def main():
               f"ratio={ratio:.2f} limit={limit:.0f}µs → {status}")
         if era > limit:
             violations.append(
-                f"首帧回退 {f.name}: era p50 {era}µs > stable {sta}µs"
+                f"first-frame regression {f.name}: era p50 {era}µs > stable {sta}µs"
                 f" × {ratio:.2f} × (1+{tol:.0%})")
 
     # ---- 2) 常驻 RSS：bench_coldstart + bench_era_pool 峰值 ----
-    print("[guard] RSS 门：bench 峰值 ≤ 基线 rss_kib")
+    print("[guard] RSS gate: bench peak ≤ baseline rss_kib")
     rc, out, peak = run_measured([str(pool), str(max(1, len(present)))]
                                  + [str(f) for f in present])
     if args.verbose:
         print(out)
     if rc != 0:
-        violations.append(f"bench_era_pool 失败 rc={rc}")
+        violations.append(f"bench_era_pool failed rc={rc}")
     else:
         measured_rss["bench_era_pool"] = peak
 
@@ -241,7 +241,7 @@ def main():
             continue
         ceiling = ceilings.get(name)
         if ceiling is None:
-            print(f"[guard]   {name}: peak={pk}KiB（基线未记录，跳过断言）")
+            print(f"[guard]   {name}: peak={pk}KiB (not in baseline, assertion skipped)")
         else:
             limit = ceiling * (1.0 + rss_tol)
             status = "OK" if pk <= limit else "FAIL"
@@ -249,7 +249,7 @@ def main():
                   f" × (1+{rss_tol:.0%}) = {limit:.0f}KiB → {status}")
             if pk > limit:
                 violations.append(
-                    f"RSS 超基线 {name}: {pk}KiB > {ceiling}KiB × (1+{rss_tol:.0%})")
+                    f"RSS above baseline {name}: {pk}KiB > {ceiling}KiB × (1+{rss_tol:.0%})")
 
     # ---- 3) 记录/重置基线 ----
     if args.update_baseline:
@@ -266,7 +266,7 @@ def main():
             if pk is not None:
                 rss[name] = pk
         save_baseline(baseline)
-        print(f"[guard] 基线已写入 {BASELINE_PATH}")
+        print(f"[guard] baseline written to {BASELINE_PATH}")
         return 0
 
     if violations:

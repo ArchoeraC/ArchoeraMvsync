@@ -1477,7 +1477,7 @@ pub fn decodeG722(st: *G722State, in: []const u8, out: []i16) usize {
 
 const testing = std.testing;
 
-test "adpcm: IMA 单块解码（单声道）" {
+test "adpcm: IMA single block decode (mono)" {
     // 手工构造：predictor=0, step_index=0, 数据 nibble 全部 0 → predictor 保持 0
     var blk = [_]u8{ 0, 0, 0, 0, 0, 0, 0, 0 }; // 4B hdr + 4B data
     var out: [9]i16 = undefined;
@@ -1485,14 +1485,14 @@ test "adpcm: IMA 单块解码（单声道）" {
     for (out) |v| try testing.expectEqual(@as(i16, 0), v);
 }
 
-test "adpcm: IMA 块样本数与公式" {
+test "adpcm: IMA block sample count and formula" {
     // mono block_align=8 → 9 样本；stereo block_align=16 → 9 样本/通道
     try testing.expectEqual(@as(usize, 9), imaSamplesPerBlock(8, 1));
     try testing.expectEqual(@as(usize, 9), imaSamplesPerBlock(16, 2));
     try testing.expectEqual(@as(usize, 41), imaSamplesPerBlock(24, 1)); // 20B 数据 → 40 + 1
 }
 
-test "adpcm: MS 块样本数与公式" {
+test "adpcm: MS block sample count and formula" {
     // mono block_align=7 → 2；block_align=15 → 18（7 hdr + 8B 数据）
     try testing.expectEqual(@as(usize, 2), msSamplesPerBlock(7, 1));
     try testing.expectEqual(@as(usize, 18), msSamplesPerBlock(15, 1));
@@ -1501,7 +1501,7 @@ test "adpcm: MS 块样本数与公式" {
     try testing.expectEqual(@as(usize, 10), msSamplesPerBlock(22, 2));
 }
 
-test "adpcm: MS 简单块（恒定 idelta 递推）" {
+test "adpcm: MS simple block (constant idelta recurrence)" {
     // mono：predictor=0, idelta=16, sample1=0, sample2=0, 4 字节数据 nibble=0
     // 预测=(0*256+0*(-256))/64=0；delta=0*16=0；sample=0；idelta 保持 16
     var blk = [_]u8{ 0, 16, 0, 0, 0, 0, 0, 0, 0, 0, 0 }; // 7B hdr + 4B data
@@ -1510,7 +1510,7 @@ test "adpcm: MS 简单块（恒定 idelta 递推）" {
     for (out) |v| try testing.expectEqual(@as(i16, 0), v);
 }
 
-test "adpcm: MS 非零增量" {
+test "adpcm: MS non-zero delta" {
     // mono：predictor=0, idelta=32, sample1=0, sample2=0；1 字节数据 0x0F
     // 高 4 位=0 → 样本 0（idelta 衰减 230*32>>8=28）；低 4 位=0x0F（-1）→ -1*28
     var blk = [_]u8{ 0, 32, 0, 0, 0, 0, 0, 0x0F }; // 7B hdr + 1B data
@@ -1522,7 +1522,7 @@ test "adpcm: MS 非零增量" {
     try testing.expectEqual(@as(i16, -28), out[3]); // nibble 低 4 位 = 0x0F = -1
 }
 
-test "adpcm: 非法输入" {
+test "adpcm: invalid input" {
     var out: [9]i16 = undefined;
     // 块太短
     try testing.expectError(error.Corrupt, decodeImaWav(&@as([3]u8, @splat(0)), 1, 9, &out));
@@ -1537,7 +1537,7 @@ test "adpcm: 非法输入" {
     try testing.expectError(error.UnsupportedFormat, decodeImaQt(&st, &blk8, 9, &out));
 }
 
-test "adpcm: IMA QT 单声道静音块" {
+test "adpcm: IMA QT mono silence block" {
     var st = ContState{};
     // predictor=0, step_index=0（BE 0x0000）+ 32B 数据全 0 → predictor 保持 0
     var blk: [34]u8 = @splat(0);
@@ -1546,7 +1546,7 @@ test "adpcm: IMA QT 单声道静音块" {
     for (out) |v| try testing.expectEqual(@as(i16, 0), v);
 }
 
-test "adpcm: IMA QT predictor 打包与启发式" {
+test "adpcm: IMA QT predictor packing and heuristics" {
     var st = ContState{};
     // predictor=0x180（高 9 位，BE）= 0x0180 → step_index=0x00, predictor=0x180
     var blk: [68]u8 = @splat(0); // 双声道
@@ -1559,7 +1559,7 @@ test "adpcm: IMA QT predictor 打包与启发式" {
     try testing.expectEqual(@as(i16, 0), out[1]); // ch1 predictor=0
 }
 
-test "adpcm: IMA QT 启发式跨块保持" {
+test "adpcm: IMA QT heuristic persists across blocks" {
     // 块 1 头 predictor=0x180 展开后 step_index 仍为 0、predictor 仍为 0x180；
     // 块 2 头 predictor=0x180（差 0 ≤0x7f 且 step 相同）→ 沿用块 1 展开状态，
     // 首样本应继续从 0x180 起而非强制重设为 0x180（无差异，但验证启发式不重设）。
@@ -1579,7 +1579,7 @@ test "adpcm: IMA QT 启发式跨块保持" {
     try testing.expectEqual(@as(i16, 0x180), out2[63]); // 块 2 尾样本 = 块 1 尾值 0x180
 }
 
-test "adpcm: OKI 连续流递推" {
+test "adpcm: OKI continuous stream recurrence" {
     var st = ContState{};
     var out: [4]i16 = undefined;
     // mono：predictor=0, index=0。字节 0x00 → 高 nibble 0：diff=(1*16)>>3=2 → 2*16=32；
@@ -1591,7 +1591,7 @@ test "adpcm: OKI 连续流递推" {
     try testing.expectEqual(@as(i16, 128), out[3]);
 }
 
-test "adpcm: Yamaha 连续流自初始化" {
+test "adpcm: Yamaha continuous stream self-initialises" {
     var st = ContState{};
     var out: [4]i16 = undefined;
     // mono：step==0 → 首 nibble 初始化 predictor=0, step=127。
@@ -1604,7 +1604,7 @@ test "adpcm: Yamaha 连续流自初始化" {
     try testing.expectEqual(@as(i16, 60), out[3]);
 }
 
-test "adpcm: Creative CT 步长下限 511" {
+test "adpcm: Creative CT step floor of 511" {
     var st = ContState{};
     resetCont(&st, true);
     try testing.expectEqual(@as(i32, 511), st.step[0]);
@@ -1616,7 +1616,7 @@ test "adpcm: Creative CT 步长下限 511" {
     try testing.expectEqual(@as(i16, 125), out[1]);
 }
 
-test "adpcm: IMA WAV 四声道块" {
+test "adpcm: IMA WAV four-channel block" {
     // 4 声道：4B×4 头 + 每轮每通道 4B 数据（2 轮 = 32B）→ 17 样本/通道
     var blk: [48]u8 = @splat(0);
     var out: [68]i16 = undefined;
@@ -1624,7 +1624,7 @@ test "adpcm: IMA WAV 四声道块" {
     for (out) |v| try testing.expectEqual(@as(i16, 0), v);
 }
 
-test "adpcm: MS ADPCM 四声道块" {
+test "adpcm: MS ADPCM four-channel block" {
     // 4 声道：块头 7×4=28B（每通道 pred+idelta+s1+s2）+ 数据每通道 (10-2)/2=4B
     // block_align=44 → spb = (44-28)*2/4+2 = 10
     var blk: [44]u8 = @splat(0);
@@ -1635,7 +1635,7 @@ test "adpcm: MS ADPCM 四声道块" {
     for (out) |v| try testing.expectEqual(@as(i16, 0), v);
 }
 
-test "adpcm: IMA DK4 mono 块解码" {
+test "adpcm: IMA DK4 mono block decode" {
     // 头 predictor=100, step_index=0；数据全 0 nibble → diff=(1*7)>>3=0 → 保持 100
     var blk = [_]u8{ 100, 0, 0, 0, 0, 0 }; // 4B hdr + 2B data
     var out: [5]i16 = undefined;
@@ -1643,7 +1643,7 @@ test "adpcm: IMA DK4 mono 块解码" {
     for (out) |v| try testing.expectEqual(@as(i16, 100), v);
 }
 
-test "adpcm: IMA DK4 stereo 块解码" {
+test "adpcm: IMA DK4 stereo block decode" {
     // ch0: predictor=100/idx=0；ch1: predictor=-100/idx=0；数据 0x00 → 高 4 位 ch0、低 4 位 ch1
     var blk = [_]u8{ 100, 0, 0, 0, 0x9C, 0xFF, 0, 0, 0x00 }; // 4B hdr ×2 + 1B data
     var out: [4]i16 = undefined;
@@ -1654,7 +1654,7 @@ test "adpcm: IMA DK4 stereo 块解码" {
     try testing.expectEqual(@as(i16, -100), out[3]); // ch1 低 nibble 0
 }
 
-test "adpcm: IMA DK4 样本数与非法输入" {
+test "adpcm: IMA DK4 sample count and invalid input" {
     // mono block_align=6 → 5 样本；stereo block_align=16 → 9 样本/通道
     try testing.expectEqual(@as(usize, 5), dk4SamplesPerBlock(6, 1));
     try testing.expectEqual(@as(usize, 9), dk4SamplesPerBlock(8, 1));
@@ -1668,14 +1668,14 @@ test "adpcm: IMA DK4 样本数与非法输入" {
     try testing.expectError(error.UnsupportedFormat, decodeDk4(&blk8, 3, 9, &out));
 }
 
-test "adpcm: DK3 样本数公式" {
+test "adpcm: DK3 sample count formula" {
     // (block_align - 16) * 2 / 3 * 4 / channels（C 左结合）
     try testing.expectEqual(@as(usize, 0), dk3SamplesPerBlock(16, 2));
     try testing.expectEqual(@as(usize, 8), dk3SamplesPerBlock(22, 2)); // N=6 → (12/3)*4/2
     try testing.expectEqual(@as(usize, 26), dk3SamplesPerBlock(36, 2)); // N=20 → (40/3)*4/2
 }
 
-test "adpcm: DK3 单块解码（sum/diff 输出）" {
+test "adpcm: DK3 single block decode (sum/diff output)" {
     // sum=100, diff=50 → L=150, R=50；数据 nibble 全 0（diff=0）→ 保持
     // block_align=18：N=2 → samples_per_ch=2 → 1 迭代消费 2 数据字节
     var blk: [18]u8 = @splat(0);
@@ -1687,7 +1687,7 @@ test "adpcm: DK3 单块解码（sum/diff 输出）" {
     try testing.expectEqualSlices(i16, &expect, &out);
 }
 
-test "adpcm: DK3 零填充越界展开（镜像 bytestream）" {
+test "adpcm: DK3 zero-padded overrun expansion (mirrored bytestream)" {
     // block_align=19：N=3 → samples_per_ch=4 → 2 迭代需 4 字节，实有 3 → 末字节零填充
     var blk: [19]u8 = @splat(0);
     std.mem.writeInt(u16, blk[10..12], 100, .little);
@@ -1698,7 +1698,7 @@ test "adpcm: DK3 零填充越界展开（镜像 bytestream）" {
     try testing.expectEqualSlices(i16, &expect, &out);
 }
 
-test "adpcm: DK3 非零 nibble 递推" {
+test "adpcm: DK3 non-zero nibble recurrence" {
     // sum=100, diff=50, idx 0/0；数据字节 0x07 0x00 → nibble 顺序 低0x07/高0x00/低0x00/高0x00
     // nibble 7（0b0111）：step=7 → diff = ((2*7+1)*7)>>3 = 13（直接乘法，对齐
     //   adpcm_ima_expand_nibble）→ sum = 113，step_index = 0 + index_table[7] = 8
@@ -1717,7 +1717,7 @@ test "adpcm: DK3 非零 nibble 递推" {
     try testing.expectEqualSlices(i16, &expect, &out);
 }
 
-test "adpcm: DK3 非法输入" {
+test "adpcm: DK3 invalid input" {
     // 块头 < 16 → Corrupt
     var blk: [15]u8 = @splat(0);
     var out: [4]i16 = undefined;
@@ -1732,14 +1732,14 @@ test "adpcm: DK3 非法输入" {
     try testing.expectError(error.UnsupportedFormat, decodeDk3(&blk, 1, 2, &out));
 }
 
-test "adpcm: XBOX 样本数公式" {
+test "adpcm: XBOX sample count formula" {
     // (block_align - 4ch)/(4ch)*8（输出数 = 解码数 - 1）
     try testing.expectEqual(@as(usize, 24), xboxSamplesPerBlock(32, 2)); // 3 轮 ×8
     try testing.expectEqual(@as(usize, 0), xboxSamplesPerBlock(4, 1)); // 仅头
     try testing.expectEqual(@as(usize, 40), xboxSamplesPerBlock(48, 2)); // 5 轮
 }
 
-test "adpcm: XBOX 单块解码（末样本丢弃）" {
+test "adpcm: XBOX single block decode (last sample dropped)" {
     // 立体声 block_align=16：头 8B + 数据 8B = 1 轮 → 输出 8 样本/通道（解码 9 丢 1）
     // predictor L=100/R=-50，idx 0/0；数据 nibble 全 0 → 保持
     var blk: [16]u8 = @splat(0);
@@ -1756,7 +1756,7 @@ test "adpcm: XBOX 单块解码（末样本丢弃）" {
     }
 }
 
-test "adpcm: XBOX 非法输入" {
+test "adpcm: XBOX invalid input" {
     // step_index > 88 → Corrupt
     var blk: [16]u8 = @splat(0);
     std.mem.writeInt(u16, blk[0..2], 100, .little);
@@ -1771,14 +1771,14 @@ test "adpcm: XBOX 非法输入" {
     try testing.expectError(error.UnsupportedFormat, decodeXbox(&blk3, 9, 8, &out));
 }
 
-test "adpcm: SANYO 样本数（fmt 扩展区 LE16）" {
+test "adpcm: SANYO sample count (LE16 in the fmt extension)" {
     var e: [2]u8 = undefined;
     std.mem.writeInt(u16, &e, 200, .little);
     try testing.expectEqual(@as(usize, 200), try sanyoSamplesPerBlock(&e));
     try testing.expectError(error.Corrupt, sanyoSamplesPerBlock(&[_]u8{0}));
 }
 
-test "adpcm: SANYO 3-bit 位流解码（LSB 优先）" {
+test "adpcm: SANYO 3-bit stream decode (LSB first)" {
     // mono 3-bit，每块样本数 4。predictor=100, step=100。
     // 数据位（每样本 3 位）：001, 010, 011, 000
     // 样本 0 (001)：delta=1 → add=step=100 → pred 200；step=(4*100-50)>>2=87
@@ -1800,7 +1800,7 @@ test "adpcm: SANYO 3-bit 位流解码（LSB 优先）" {
     try testing.expectEqualSlices(i16, &expect, &out);
 }
 
-test "adpcm: SANYO 立体声位流交错（sample×channel 序）" {
+test "adpcm: SANYO stereo stream interleaving (sample x channel order)" {
     // stereo 4-bit，每块样本数 3。predictor L=0/R=0，step L=100/R=50。
     // 位流序：s0L, s0R, s1L, s1R, s2L, s2R（每样本 4 位）
     // s0L=0（delta 0）：add 0，step L=(3*100)>>2=75
@@ -1824,7 +1824,7 @@ test "adpcm: SANYO 立体声位流交错（sample×channel 序）" {
     try testing.expectEqual(@as(i32, 20), st.step[1]);
 }
 
-test "adpcm: SANYO 非法输入" {
+test "adpcm: SANYO invalid input" {
     var st = ContState{};
     var blk: [8]u8 = @splat(0);
     var out: [6]i16 = undefined;

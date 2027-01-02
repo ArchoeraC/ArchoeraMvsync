@@ -28,7 +28,7 @@ String _url(int id) =>
     'https://upos-sz-test.bilivideo.com/audio-$id.m4s?deadline=1700000000';
 
 void main() {
-  group('Bilibili 音轨选择', () {
+  group('Bilibili track selection', () {
     final aacOnly = {
       'audio': [
         _row(30216, 65_000, 'mp4a.40.2', _url(30216)),
@@ -39,7 +39,7 @@ void main() {
       'dolby': {'type': 0, 'audio': null},
     };
 
-    test('LQ / HQ 选对应 AAC 档', () {
+    test('LQ / HQ pick the matching AAC tier', () {
       final lq = selectBilibiliAudioFromDash(aacOnly, quality: 'lq')!;
       expect(lq.qualityId, 30216);
       expect(lq.codec, 'aac');
@@ -51,7 +51,7 @@ void main() {
       expect(hq.fileSize, 1234);
     });
 
-    test('无无损音轨时 Lossless / Hi-Res 回退到最高 AAC', () {
+    test('Lossless / Hi-Res fall back to the highest AAC without a lossless track', () {
       for (final quality in ['lossless', 'hi-res']) {
         final picked = selectBilibiliAudioFromDash(aacOnly, quality: quality)!;
         expect(picked.qualityId, 30280, reason: quality);
@@ -59,7 +59,7 @@ void main() {
       }
     });
 
-    test('FLAC（对象形式）优先于杜比与 AAC', () {
+    test('FLAC (object form) beats Dolby and AAC', () {
       final dash = {
         'audio': [_row(30280, 192_000, 'mp4a.40.2', _url(30280))],
         'flac': {
@@ -81,7 +81,7 @@ void main() {
       expect(hq.qualityId, 30280);
     });
 
-    test('无 FLAC 时用杜比作为高音质回退', () {
+    test('Dolby is the high quality fallback without FLAC', () {
       final dash = {
         'audio': [_row(30280, 192_000, 'mp4a.40.2', _url(30280))],
         'flac': null,
@@ -96,7 +96,7 @@ void main() {
       expect(picked.isLossless, isFalse);
     });
 
-    test('优先 upos 直连 CDN，备份顺序保留', () {
+    test('prefers the upos direct CDN and keeps the backup order', () {
       const mcdn = 'https://xy1x2x3x4.mcdn.bilivideo.com/audio.m4s';
       final dash = {
         'audio': [
@@ -110,7 +110,7 @@ void main() {
       expect(picked.backups, [mcdn]);
     });
 
-    test('只使用音频字段：dash.video 一律忽略', () {
+    test('audio fields only: dash.video is always ignored', () {
       final dash = {
         'video': [_row(30280, 192_000, 'mp4a.40.2', _url(30280))],
         'audio': null,
@@ -121,7 +121,7 @@ void main() {
       expect(selectBilibiliAudioFromDash(dash, quality: 'lossless'), isNull);
     });
 
-    test('无可用音轨 / 非 DASH 响应返回 null', () {
+    test('returns null when no track is usable / the response is not DASH', () {
       expect(selectBilibiliAudioFromDash(null, quality: 'hq'), isNull);
       expect(selectBilibiliAudioFromDash(const {}, quality: 'hq'), isNull);
       expect(

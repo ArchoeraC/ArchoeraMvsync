@@ -134,7 +134,7 @@ int main(void) {
             zk_engine_shutdown(h); return 1;
         }
     }
-    printf("engine cb accounting (open→used, close→zero) OK\n");
+    printf("engine cb accounting (open->used, close->zero) OK\n");
 
     /* sync 直通 cb 路径（zk_decoder_open_cb）同样计入预算 */
     zk_stream_mem_set_budget(4096);

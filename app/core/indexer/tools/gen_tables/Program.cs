@@ -105,7 +105,7 @@ if (checkOnly)
     Console.WriteLine($"dart constant   : {(dartOk ? "OK" : "STALE")}");
     if (!manifestOk || !dartOk)
     {
-        Console.Error.WriteLine("数据包清单/常量与 data/ 不一致：请运行 `dotnet run --project tools/gen_tables -- --manifest-only`");
+        Console.Error.WriteLine("data pack manifest/constants differ from data/: run `dotnet run --project tools/gen_tables -- --manifest-only`");
         return 1;
     }
     return 0;
@@ -114,7 +114,7 @@ if (checkOnly)
 DataPackGenerator.WriteManifest(manifestOutput, manifest);
 DataPackGenerator.WriteDartConstant(dartPackOutput, packId);
 Console.WriteLine($"data_pack_id    : {packId}");
-Console.WriteLine($"manifest        : {manifestOutput}（{manifest.Files.Count} 个文件）");
+Console.WriteLine($"manifest        : {manifestOutput} ({manifest.Files.Count} files)");
 Console.WriteLine($"dart constant   : {dartPackOutput}");
 return 0;
 
@@ -163,7 +163,7 @@ static List<(int CodePoint, char Base)> BuildAccentRows()
 static List<(int CodePoint, int Target)> BuildVariantRows(string zipPath)
 {
     if (!File.Exists(zipPath))
-        throw new FileNotFoundException($"缺少 Unihan 数据：{Path.GetFullPath(zipPath)}", zipPath);
+        throw new FileNotFoundException($"missing Unihan data: {Path.GetFullPath(zipPath)}", zipPath);
 
     var simplified = new Dictionary<int, int>();
     var japaneseOld = new Dictionary<int, int>();
@@ -171,7 +171,7 @@ static List<(int CodePoint, int Target)> BuildVariantRows(string zipPath)
     using (var zip = ZipFile.OpenRead(zipPath))
     {
         var entry = zip.GetEntry("Unihan_Variants.txt")
-            ?? throw new InvalidDataException("Unihan.zip 缺少 Unihan_Variants.txt");
+            ?? throw new InvalidDataException("Unihan.zip is missing Unihan_Variants.txt");
         using var reader = new StreamReader(entry.Open(), Encoding.UTF8);
         while (reader.ReadLine() is { } line)
         {
@@ -229,7 +229,7 @@ static void WriteAccentTable(string output, List<(int CodePoint, char Base)> row
         builder.AppendLine();
     }
     File.WriteAllText(output, builder.ToString(), new UTF8Encoding(false));
-    Console.WriteLine($"accent_fold.tsv : {rows.Count} 条 -> {output}");
+    Console.WriteLine($"accent_fold.tsv : {rows.Count} rows -> {output}");
 }
 
 static void WriteVariantTable(string output, List<(int CodePoint, int Target)> rows)
@@ -248,7 +248,7 @@ static void WriteVariantTable(string output, List<(int CodePoint, int Target)> r
         builder.AppendLine();
     }
     File.WriteAllText(output, builder.ToString(), new UTF8Encoding(false));
-    Console.WriteLine($"variant_fold.tsv : {rows.Count} 条 -> {output}");
+    Console.WriteLine($"variant_fold.tsv : {rows.Count} rows -> {output}");
 }
 
 static bool TryParseCodePoint(string text, out int codePoint)

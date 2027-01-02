@@ -33,15 +33,15 @@ internal static class EraStoreFuzzTests
         {
             var baselinePath = Path.Combine(dir, "search-1.eraindex");
             var build = BuildBaseline(baselinePath);
-            Program.Check("P10 夹具: 20 doc / 3 段",
+            Program.Check("P10 fixture: 20 docs in 3 segments",
                 build.Manifest.DocCount == DocCount && build.SegmentCount == 3,
                 $"{build.Manifest.DocCount}/{build.SegmentCount}");
 
             var baseline = File.ReadAllBytes(baselinePath);
             var expected = BaselineResults.Compute(baseline, build.Manifest);
-            Program.Check("P10 基线: 3 段可查询", expected.SegmentCount == 3,
+            Program.Check("P10 baseline: 3 segments are queryable", expected.SegmentCount == 3,
                 expected.SegmentCount.ToString());
-            Program.Check("P10 基线: verify Ok", IndexVerifier.Verify(baselinePath).Ok,
+            Program.Check("P10 baseline: verify Ok", IndexVerifier.Verify(baselinePath).Ok,
                 string.Join(" | ", IndexVerifier.Verify(baselinePath).Errors));
 
             FuzzTruncation(dir, baseline, baselinePath, build, expected);
@@ -67,7 +67,7 @@ internal static class EraStoreFuzzTests
     {
         var rng = new Fuzz.Rng(0xC0FFEE_2026UL);
         var lengths = BuildTruncationLengths(baseline, baselinePath, build, rng);
-        Program.Check("模糊截断: 变异数 ≥150", lengths.Count >= MinimumMutations,
+        Program.Check("fuzz truncation: at least 150 mutations", lengths.Count >= MinimumMutations,
             lengths.Count.ToString());
 
         var stats = new MutationStats();
@@ -133,7 +133,7 @@ internal static class EraStoreFuzzTests
     {
         var rng = new Fuzz.Rng(0x5EED_F00D_2026UL);
         var cases = BuildFlipCases(baseline, baselinePath, build, rng);
-        Program.Check("模糊翻转: 变异数 ≥150", cases.Count >= MinimumMutations,
+        Program.Check("fuzz bit flips: at least 150 mutations", cases.Count >= MinimumMutations,
             cases.Count.ToString());
 
         var stats = new MutationStats();
@@ -329,15 +329,15 @@ internal static class EraStoreFuzzTests
 
     private static void Report(string label, MutationStats stats)
     {
-        Program.Check($"{label}: 只允许 InvalidDataException / IOException",
+        Program.Check($"{label}: only InvalidDataException or IOException allowed",
             stats.Failures.Count == 0, First(stats.Failures));
-        Program.Check($"{label}: 至少一次打开成功", stats.Opened > 0, stats.Opened.ToString());
-        Program.Check($"{label}: 至少一次进入提交态（stats/dump/查询）",
+        Program.Check($"{label}: opened successfully at least once", stats.Opened > 0, stats.Opened.ToString());
+        Program.Check($"{label}: reached the committed state at least once (stats, dump, query)",
             stats.Committed > 0, stats.Committed.ToString());
-        Program.Check($"{label}: 已发生降级（verify 失败或未提交）",
+        Program.Check($"{label}: degradation happened (verify failed or nothing was committed)",
             stats.VerifyFailed > 0 || stats.Uncommitted > 0,
             $"verifyFailed={stats.VerifyFailed} uncommitted={stats.Uncommitted}");
-        Program.Check($"{label}: 通过 verify 的变异查询结果与基线一致",
+        Program.Check($"{label}: mutations that pass verify match the baseline query results",
             stats.Verified > 0 && stats.Compared > 0 && stats.Mismatches.Count == 0,
             stats.Mismatches.Count > 0
                 ? First(stats.Mismatches)
@@ -403,10 +403,10 @@ internal static class EraStoreFuzzTests
             file.Commit(manifest);
         }
 
-        CheckCrashSnapshot(stage1, oldGen, newGen, oldGen, "写段后");
-        CheckCrashSnapshot(stage2, oldGen, newGen, oldGen, "写 Manifest 后");
-        CheckCrashSnapshot(stage3, oldGen, newGen, oldGen, "写槽前（撕裂）");
-        CheckCrashSnapshot(committed, oldGen, newGen, newGen, "槽已 fsync");
+        CheckCrashSnapshot(stage1, oldGen, newGen, oldGen, "after writing a segment");
+        CheckCrashSnapshot(stage2, oldGen, newGen, oldGen, "after writing the manifest");
+        CheckCrashSnapshot(stage3, oldGen, newGen, oldGen, "before writing the slot (torn)");
+        CheckCrashSnapshot(committed, oldGen, newGen, newGen, "the slot is fsynced");
     }
 
     private static void CheckCrashSnapshot(
@@ -426,10 +426,10 @@ internal static class EraStoreFuzzTests
             openError = Describe(e);
         }
 
-        Program.Check($"崩溃注入[{label}]: 可打开", openError is null, openError);
-        Program.Check($"崩溃注入[{label}]: gen 只能是旧或新",
+        Program.Check($"crash injection [{label}]: opens", openError is null, openError);
+        Program.Check($"crash injection [{label}]: the gen is either the old or the new one",
             hasCommit && (gen == oldGen || gen == newGen), $"gen={gen} hasCommit={hasCommit}");
-        Program.Check($"崩溃注入[{label}]: gen == {expectedGen}", gen == expectedGen, gen.ToString());
+        Program.Check($"crash injection [{label}]: gen == {expectedGen}", gen == expectedGen, gen.ToString());
 
         VerifyReport? report = null;
         StatsReport? stats = null;
@@ -446,13 +446,13 @@ internal static class EraStoreFuzzTests
             diagError = Describe(e);
         }
 
-        Program.Check($"崩溃注入[{label}]: verify/stats/dump 不崩溃", diagError is null, diagError);
-        Program.Check($"崩溃注入[{label}]: verify Ok 且 gen 正确",
+        Program.Check($"crash injection [{label}]: verify, stats and dump do not crash", diagError is null, diagError);
+        Program.Check($"crash injection [{label}]: verify Ok with the right gen",
             report is { Ok: true } && report.Gen == expectedGen,
-            report is null ? "verify 未执行" : string.Join(" | ", report.Errors));
-        Program.Check($"崩溃注入[{label}]: stats gen 正确",
+            report is null ? "verify did not run" : string.Join(" | ", report.Errors));
+        Program.Check($"crash injection [{label}]: stats report the right gen",
             stats is not null && stats.Gen == expectedGen, stats?.Gen.ToString());
-        Program.Check($"崩溃注入[{label}]: dump 有词条",
+        Program.Check($"crash injection [{label}]: dump has terms",
             dump is { Terms.Count: > 0 }, dump?.Terms.Count.ToString());
     }
 
@@ -487,14 +487,14 @@ internal static class EraStoreFuzzTests
                 openError = Describe(e);
             }
 
-            Program.Check($"槽轮换[提交{gen}]: 快照可打开", openError is null, openError);
-            Program.Check($"槽轮换[提交{gen}]: gen ∈ {{提交前, 提交后}}",
+            Program.Check($"slot rotation [commit {gen}]: the snapshot opens", openError is null, openError);
+            Program.Check($"slot rotation [commit {gen}]: gen is either before or after the commit",
                 seen == before || seen == gen, $"seen={seen} before={before} after={gen}");
-            Program.Check($"槽轮换[提交{gen}]: gen == 提交后", seen == gen,
+            Program.Check($"slot rotation [commit {gen}]: gen == after the commit", seen == gen,
                 $"seen={seen} after={gen}");
 
             var snapshotReport = IndexVerifier.Verify(snapshot);
-            Program.Check($"槽轮换[提交{gen}]: verify Ok", snapshotReport.Ok,
+            Program.Check($"slot rotation [commit {gen}]: verify Ok", snapshotReport.Ok,
                 string.Join(" | ", snapshotReport.Errors));
         }
 
@@ -524,11 +524,11 @@ internal static class EraStoreFuzzTests
             fallbackError = Describe(e);
         }
 
-        Program.Check("槽轮换: 最新 Manifest 破坏后回退上一代",
+        Program.Check("slot rotation: a corrupted latest manifest falls back to the previous generation",
             fallback == previous, fallbackError ?? $"fallback={fallback} previous={previous}");
 
         var fallbackReport = IndexVerifier.Verify(corrupt);
-        Program.Check("槽轮换: 回退后 Verify Ok 且指向上代",
+        Program.Check("slot rotation: after the fallback verify is Ok and points at the previous generation",
             fallbackReport.Ok && fallbackReport.Gen == previous,
             string.Join(" | ", fallbackReport.Errors));
     }
@@ -537,7 +537,7 @@ internal static class EraStoreFuzzTests
     private static ulong CommitNext(string path)
     {
         using var file = IndexFile.Open(path);
-        var current = file.Current ?? throw new InvalidDataException("缺少当前提交");
+        var current = file.Current ?? throw new InvalidDataException("the current commit is missing");
         var next = current.Gen + 1;
         var manifest = CloneManifest(current, next);
         IndexBuilder.FillFileBytes(manifest, file.Length);
@@ -560,29 +560,29 @@ internal static class EraStoreFuzzTests
             // "临时文件已写、尚未替换"：新内容只在 .CURRENT.<guid>.tmp 里。
             var temp = Path.Combine(dir, $".{CurrentPointer.FileName}.deadbeef.tmp");
             File.WriteAllText(temp, "search-2.eraindex\n");
-            Program.Check("CURRENT: 未替换的临时文件被忽略",
+            Program.Check("CURRENT: an unreplaced temp file is ignored",
                 CurrentPointer.Read(dir) == "search-1.eraindex",
                 CurrentPointer.Read(dir) ?? "null");
-            Program.Check("CURRENT: 未替换时目录解析仍指旧文件",
+            Program.Check("CURRENT: before replacement the directory still resolves to the old file",
                 Path.GetFileName(IndexPaths.Resolve(dir)) == "search-1.eraindex",
                 Path.GetFileName(IndexPaths.Resolve(dir)));
 
             // 旧内容（与旧世代一致）→ 旧文件。
             File.WriteAllText(Path.Combine(dir, CurrentPointer.FileName), "search-1.eraindex\n");
-            Program.Check("CURRENT: 旧内容解析为旧文件且可校验",
+            Program.Check("CURRENT: old content resolves to the old file and verifies",
                 Path.GetFileName(IndexPaths.Resolve(dir)) == "search-1.eraindex"
                 && IndexVerifier.Verify(dir).Ok);
 
             // 非法内容 → 只允许抛 InvalidDataException。
             File.WriteAllText(Path.Combine(dir, CurrentPointer.FileName), "not-a-generation\n");
-            Program.Check("CURRENT: 非法内容 Read 返回 null",
+            Program.Check("CURRENT: invalid content makes Read return null",
                 CurrentPointer.Read(dir) is null, CurrentPointer.Read(dir) ?? "null");
-            Program.Check("CURRENT: 非法内容目录解析抛 InvalidDataException",
+            Program.Check("CURRENT: invalid content makes directory resolution throw InvalidDataException",
                 ThrowsInvalidData(() => IndexPaths.Resolve(dir)));
 
             // 路径分隔符（目录穿越）同样视为非法。
             File.WriteAllText(Path.Combine(dir, CurrentPointer.FileName), "../search-1.eraindex\n");
-            Program.Check("CURRENT: 含路径分隔符视为非法",
+            Program.Check("CURRENT: a path separator makes it invalid",
                 CurrentPointer.Read(dir) is null && ThrowsInvalidData(() => IndexPaths.Resolve(dir)));
         }
         finally

@@ -33,9 +33,9 @@ void applyWindowMaterial(String id) {
     final window = PlatformCapabilities.instance().window;
     final material = windowMaterialFromId(id);
     if (!window.setMaterial(material)) {
-      Log.d('window', '窗口材质未生效（桥接/平台不支持）: $id');
+      Log.d('window', 'window material did not take effect (bridge/platform unsupported): $id');
     }
   } catch (e) {
-    Log.w('window', '应用窗口材质失败（$id）: $e');
+    Log.w('window', 'apply window material failed ($id): $e');
   }
 }

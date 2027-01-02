@@ -21,7 +21,7 @@ internal static partial class EraStoreBitsetEquivalenceTests
         {
             var full = EraQueryPlan.Execute(reader, expr, 0);
             var reference = ReferenceExecute(reader, expr, 0);
-            CheckSameSequence($"Bitset {label} 全量 vs 参考: {name}", full, reference);
+            CheckSameSequence($"Bitset {label} full scan vs reference: {name}", full, reference);
             if (full.Count == 0) continue;
             nonEmpty++;
 
@@ -30,15 +30,15 @@ internal static partial class EraStoreBitsetEquivalenceTests
                 var actual = EraQueryPlan.Execute(reader, expr, take);
                 var expected = take >= full.Count ? full : FullSortTake(full, take);
                 CheckSameSequence(
-                    $"Bitset {label} top-k({take}) vs 全排序: {name}", actual, expected);
+                    $"Bitset {label} top-k({take}) vs a full sort: {name}", actual, expected);
                 topKCases++;
             }
         }
 
         // 防假绿：矩阵里大部分表达式必须有真实命中。
-        Program.Check($"Bitset {label}: 非空表达式 ≥18（{nonEmpty}/{Expressions.Length}）",
+        Program.Check($"Bitset {label}: at least 18 non-empty expressions ({nonEmpty}/{Expressions.Length})",
             nonEmpty >= 18, $"{nonEmpty}/{Expressions.Length}");
-        Program.Check($"Bitset {label}: top-k 用例覆盖 ≥80", topKCases >= 80,
+        Program.Check($"Bitset {label}: top-k cases cover at least 80", topKCases >= 80,
             topKCases.ToString());
     }
 
@@ -74,7 +74,7 @@ internal static partial class EraStoreBitsetEquivalenceTests
     {
         // 作用域只影响 atom 的 Fields：artist 限定不会命中只有 title 有该词的 doc。
         var artistOnly = EraQueryPlan.Execute(reader, "{artist_tok} : \"moonstone\"", 0);
-        Program.Check("Bitset 列作用域: 只命中 artist 列",
+        Program.Check("Bitset column scope: only the artist column matches",
             artistOnly.Count == 1 && artistOnly[0].TrackIdHex == Track(docs[8]),
             string.Join(',', artistOnly.Select(c => c.TrackIdHex)));
 
@@ -82,22 +82,22 @@ internal static partial class EraStoreBitsetEquivalenceTests
         var titleOnly = EraQueryPlan.Execute(reader, "{title_tok} : \"moonstone\"", 0);
         var nested = EraQueryPlan.Execute(
             reader, "{title_tok artist_tok} : {title_tok} : \"moonstone\"", 0);
-        CheckSameSequence("Bitset 嵌套作用域: 交集等价于内层", nested, titleOnly);
+        CheckSameSequence("Bitset nested scope: the intersection equals the inner scope", nested, titleOnly);
 
         // 作用域优先级：只绑定紧随 primary；doc1 的 beta 在 artist。
         var precedence = EraQueryPlan.Execute(
             reader, "{title_tok} : \"alpha\" AND \"beta\"", 0);
         var grouped = EraQueryPlan.Execute(
             reader, "{title_tok} : (\"alpha\" AND \"beta\")", 0);
-        Program.Check("Bitset 作用域优先级: 未加括号时 beta 不限列（doc1 命中）",
+        Program.Check("Bitset scope precedence: without parentheses beta is not column bound (doc1 matches)",
             ContainsTrack(precedence, Track(docs[1])), precedence.Count.ToString());
-        Program.Check("Bitset 作用域优先级: 括号限定整体（doc1 不命中）",
+        Program.Check("Bitset scope precedence: parentheses cover the whole group (doc1 does not match)",
             !ContainsTrack(grouped, Track(docs[1])), grouped.Count.ToString());
 
         // 前缀 atom 的 Fields 同样生效：title 前缀不含只在 artist 命中的人。
         var titlePrefix = EraQueryPlan.Execute(reader, "{title_tok} : \"moon\"*", 0);
         var artistPrefix = EraQueryPlan.Execute(reader, "{artist_tok} : \"moon\"*", 0);
-        Program.Check("Bitset 前缀作用域: doc4 只在 artist 有 moonlight",
+        Program.Check("Bitset prefix scope: doc4 only has moonlight in artist",
             !ContainsTrack(titlePrefix, Track(docs[4]))
                 && ContainsTrack(artistPrefix, Track(docs[4])),
             $"{titlePrefix.Count}/{artistPrefix.Count}");
@@ -105,7 +105,7 @@ internal static partial class EraStoreBitsetEquivalenceTests
         // 精确词 vs 前缀并集：精确 "moon" 只是前缀展开里的一个词条。
         var exact = EraQueryPlan.Execute(reader, "\"moon\"", 0);
         var prefix = EraQueryPlan.Execute(reader, "\"moon\"*", 0);
-        Program.Check("Bitset 前缀: 精确词严格包含于前缀并集",
+        Program.Check("Bitset prefix: exact terms are strictly contained in the prefix union",
             exact.Count > 0 && prefix.Count > exact.Count
                 && exact.All(e => ContainsTrack(prefix, e.TrackIdHex)),
             $"{exact.Count}/{prefix.Count}");
@@ -114,19 +114,19 @@ internal static partial class EraStoreBitsetEquivalenceTests
         var phraseTitle = EraQueryPlan.Execute(reader, "{title_tok} : \"night sky\"", 0);
         var phraseTwo = EraQueryPlan.Execute(
             reader, "{title_tok artist_tok} : \"night sky\"", 0);
-        Program.Check("Bitset 短语作用域: 多列并集包含只在 artist 相邻的 doc4",
+        Program.Check("Bitset phrase scope: the multi-column union includes doc4 whose terms are adjacent only in artist",
             !ContainsTrack(phraseTitle, Track(docs[4]))
                 && ContainsTrack(phraseTwo, Track(docs[4])),
             $"{phraseTitle.Count}/{phraseTwo.Count}");
 
         // 短语自身仍然校验顺序：sky night 不是 night sky。
         var reversed = EraQueryPlan.Execute(reader, "\"sky night\"", 0);
-        Program.Check("Bitset 短语: 逆序不命中", reversed.Count == 0,
+        Program.Check("Bitset phrase: a reversed phrase does not match", reversed.Count == 0,
             reversed.Count.ToString());
 
         // 重复词短语按位置枚举；doc8 的 echo 不相邻。
         var repeated = EraQueryPlan.Execute(reader, "\"echo echo\"", 0);
-        Program.Check("Bitset 短语: 重复词枚举相邻起点",
+        Program.Check("Bitset phrase: repeated terms enumerate adjacent starts",
             ContainsTrack(repeated, Track(docs[7]))
                 && ContainsTrack(repeated, Track(docs[19]))
                 && !ContainsTrack(repeated, Track(docs[8])),
@@ -134,16 +134,16 @@ internal static partial class EraStoreBitsetEquivalenceTests
 
         // 末词前缀短语：night star / stone / sky 都是 night s*。
         var prefixLast = EraQueryPlan.Execute(reader, "\"night s\"*", 0);
-        Program.Check("Bitset 短语: 末词前缀展开", ContainsTrack(prefixLast, Track(docs[14])),
+        Program.Check("Bitset phrase: the last term expands as a prefix", ContainsTrack(prefixLast, Track(docs[14])),
             prefixLast.Count.ToString());
 
         // 空作用域列 / 未满足 AND / 未登录词都不产生候选。
         var unknown = EraQueryPlan.Execute(reader, "{nope_tok} : \"alpha\"", 0);
         var andMiss = EraQueryPlan.Execute(reader, "\"alpha\" AND \"nosuchterm\"", 0);
         var oov = EraQueryPlan.Execute(reader, "\"nosuchterm\"", 0);
-        Program.Check("Bitset 空作用域列返回空", unknown.Count == 0, unknown.Count.ToString());
-        Program.Check("Bitset 未满足 AND 返回空", andMiss.Count == 0, andMiss.Count.ToString());
-        Program.Check("Bitset 未登录词返回空", oov.Count == 0, oov.Count.ToString());
+        Program.Check("Bitset: an empty scope column returns nothing", unknown.Count == 0, unknown.Count.ToString());
+        Program.Check("Bitset: an unsatisfied AND returns nothing", andMiss.Count == 0, andMiss.Count.ToString());
+        Program.Check("Bitset: an unknown word returns nothing", oov.Count == 0, oov.Count.ToString());
     }
 
     /* ------------------------------------------------------------------ */
@@ -156,14 +156,14 @@ internal static partial class EraStoreBitsetEquivalenceTests
         var exact = EraQueryPlan.Execute(reader, "\"moonstone\"", 0);
         var exactExpected = ManualScore(docs, reader, 9, "moonstone", prefix: false);
         var exactActual = ScoreOf(exact, Track(docs[9]));
-        Program.Check("Bitset 手工分数: 多字段精确词 = Σ tf×weight", exactActual is { } e
+        Program.Check("Bitset manual scoring: an exact term in several fields = the sum of tf x weight", exactActual is { } e
             && Close(e, exactExpected), $"{exactActual}/{exactExpected}");
 
         // 前缀展开跨字段累加：doc9 的 moon* 在 title（moonstone）与 artist（moonstone）各 1 次。
         var prefix = EraQueryPlan.Execute(reader, "\"moon\"*", 0);
         var prefixExpected = ManualScore(docs, reader, 9, "moon", prefix: true);
         var prefixActual = ScoreOf(prefix, Track(docs[9]));
-        Program.Check("Bitset 手工分数: 前缀多词条 / 多字段 tf 与 df 一致",
+        Program.Check("Bitset manual scoring: prefix terms across fields keep tf and df consistent",
             prefixActual is { } p && Close(p, prefixExpected),
             $"{prefixActual}/{prefixExpected}");
 
@@ -174,7 +174,7 @@ internal static partial class EraStoreBitsetEquivalenceTests
                 || HasField(doc, FieldId.Artist, "moonstone", prefix: false)
                 || HasField(doc, FieldId.Album, "moonstone", prefix: false))
                 df++;
-        Program.Check("Bitset df: 多字段命中同一 doc 只计一次（df=3）", df == 3, df.ToString());
+        Program.Check("Bitset df: a doc hit in several fields counts once (df=3)", df == 3, df.ToString());
     }
 
     /// <summary>按 bm25 文档公式复算 doc 的单 atom 分数（所有列作用域 = AllFields）。</summary>

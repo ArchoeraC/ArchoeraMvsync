@@ -47,27 +47,27 @@ internal static class SearchApiTests
     private static unsafe void OptionsJson()
     {
         var defaults = ParseOptions("{}");
-        Program.Check("options: 缺省派生列全关",
+        Program.Check("options: derived columns are all off by default",
             defaults is { InitialsLyrics: false, Pinyin: false, LyricsPinyin: false },
             DescribeOptions(defaults));
-        Program.Check("options: 缺键 → initialsLyrics=false（向后兼容）",
+        Program.Check("options: a missing key -> initialsLyrics=false (backwards compatible)",
             ParseOptions("""{"index_lrc":true,"pinyin":false}""") is
                 { InitialsLyrics: false, IndexLrc: true, Pinyin: false });
-        Program.Check("options: initialsLyrics=true 生效",
+        Program.Check("options: initialsLyrics=true takes effect",
             ParseOptions("""{"initialsLyrics":true}""") is { InitialsLyrics: true });
-        Program.Check("options: initialsLyrics=false 生效",
+        Program.Check("options: initialsLyrics=false takes effect",
             ParseOptions("""{"initialsLyrics":false}""") is { InitialsLyrics: false });
-        Program.Check("options: initials_lyrics 兼容写法",
+        Program.Check("options: the initials_lyrics alias works",
             ParseOptions("""{"initials_lyrics":true}""") is { InitialsLyrics: true });
-        Program.Check("options: lyrics_pinyin=true 生效",
+        Program.Check("options: lyrics_pinyin=true takes effect",
             ParseOptions("""{"lyrics_pinyin":true}""") is { LyricsPinyin: true });
-        Program.Check("options: lyricsPinyin 兼容写法",
+        Program.Check("options: the lyricsPinyin alias works",
             ParseOptions("""{"lyricsPinyin":true}""") is { LyricsPinyin: true });
-        Program.Check("options: 非布尔 lyrics_pinyin 忽略（保持缺省）",
+        Program.Check("options: a non-boolean lyrics_pinyin is ignored and defaults are kept",
             ParseOptions("""{"lyrics_pinyin":"yes"}""") is { LyricsPinyin: false });
-        Program.Check("options: 非布尔 initialsLyrics 忽略（保持缺省）",
+        Program.Check("options: a non-boolean initialsLyrics is ignored and defaults are kept",
             ParseOptions("""{"initialsLyrics":"yes"}""") is { InitialsLyrics: false });
-        Program.Check("options: 非法 JSON → 解析失败", ParseOptions("{not json") is null);
+        Program.Check("options: invalid JSON -> the parse fails", ParseOptions("{not json") is null);
 
         static string DescribeOptions(IndexerOptions? options)
             => options is null
@@ -91,68 +91,68 @@ internal static class SearchApiTests
     private static void RequestParsing()
     {
         var (request, error) = Parse("""{"query":"爱"}""");
-        Program.Check("请求: api 缺失 → 码 1", request is null && error?.Code == 1,
+        Program.Check("request: a missing api -> code 1", request is null && error?.Code == 1,
             error?.Message ?? "(no error)");
-        Program.Check("请求: api 缺失 detail.reason==unsupported_api",
+        Program.Check("request: a missing api sets detail.reason==unsupported_api",
             error?.Reason == "unsupported_api" && error.Field == "api",
             error?.Reason ?? "(null)");
 
         (request, error) = Parse("""{"api":1,"query":"爱"}""");
-        Program.Check("请求: api=1 → 码 1（不做 api:1 兼容）",
+        Program.Check("request: api=1 -> code 1 (no api:1 compatibility)",
             request is null && error?.Code == 1 && error.Reason == "unsupported_api",
             error?.Message ?? "(no error)");
 
         (request, error) = Parse("""{"api":2,"query":"  晴天  "}""");
-        Program.Check("请求: 最小合法请求（query 去空白）",
+        Program.Check("request: the smallest valid request (query trimmed)",
             error is null && request?.Request.Query == "晴天", error?.Message ?? "(no error)");
-        Program.Check("请求: 缺省 limit==20 / offset==0",
+        Program.Check("request: defaults are limit==20 and offset==0",
             request?.Request.Limit == 20 && request.Request.Offset == 0,
             $"{request?.Request.Limit}/{request?.Request.Offset}");
-        Program.Check("请求: S1 默认 Fuzzy=true / MinExact=1",
+        Program.Check("request: the S1 defaults are Fuzzy=true and MinExact=1",
             request?.Request.Fuzzy == true && request.Request.MinExact == 1,
             $"{request?.Request.Fuzzy}/{request?.Request.MinExact}");
-        Program.Check("请求: CandidateCap 取默认（S1 不暴露）",
+        Program.Check("request: CandidateCap takes its default (S1 does not expose it)",
             request?.Request.CandidateCap == SearchRequest.DefaultCandidateCap,
             request?.Request.CandidateCap.ToString());
-        Program.Check("请求: scheme 缺省 = default@1",
+        Program.Check("request: the scheme defaults to default@1",
             request?.SchemeRequested == SearchPolicy.SchemeId && request.Scheme == SearchPolicy.SchemeId,
             request?.SchemeRequested ?? "(null)");
-        Program.Check("请求: 未给 filter 时 FilterTrackIds==null", request?.FilterTrackIds is null);
+        Program.Check("request: FilterTrackIds==null without a filter", request?.FilterTrackIds is null);
 
         (request, error) = Parse("""{"api":2,"query":"爱","scope":"lyric"}""");
-        Program.Check("请求: 非法 scope → 码 1",
+        Program.Check("request: an invalid scope -> code 1",
             request is null && error?.Code == 1 && error.Field == "scope",
             error?.Message ?? "(no error)");
 
         (request, error) = Parse("""{"api":2,"query":"爱","limit":0}""");
-        Program.Check("请求: limit=0 → 20", request?.Request.Limit == 20, request?.Request.Limit.ToString());
+        Program.Check("request: limit=0 -> 20", request?.Request.Limit == 20, request?.Request.Limit.ToString());
 
         (request, error) = Parse("""{"api":2,"query":"爱","limit":20000}""");
-        Program.Check("请求: limit=20000 → 10000 + clamped",
+        Program.Check("request: limit=20000 -> 10000 with clamped set",
             request?.Request.Limit == SearchApiRequest.MaxLimit && request.Clamped == true,
             $"{request?.Request.Limit}/{request?.Clamped}");
 
         (request, error) = Parse("""{"api":2,"query":"爱","limit":50}""");
-        Program.Check("请求: limit=50 不置 clamped", request?.Clamped == false && request.Request.Limit == 50);
+        Program.Check("request: limit=50 leaves clamped clear", request?.Clamped == false && request.Request.Limit == 50);
 
         // 超长查询按**码点**截断（不是 UTF-16 code unit）。
         var longCjk = new string('爱', SearchApiRequest.MaxQueryCodePoints + 50);
         (request, error) = Parse($$"""{"api":2,"query":"{{longCjk}}"}""");
-        Program.Check("请求: 250 字截断到 200 码点 + queryTruncated",
+        Program.Check("request: 250 characters truncate to 200 code points with queryTruncated",
             request?.Request.Query.Length == SearchApiRequest.MaxQueryCodePoints && request.QueryTruncated,
             $"{request?.Request.Query.Length}/{request?.QueryTruncated}");
 
         var emoji = string.Concat(Enumerable.Repeat("🎵", SearchApiRequest.MaxQueryCodePoints + 50));
         (request, error) = Parse($$"""{"api":2,"query":"{{emoji}}"}""");
-        Program.Check("请求: 截断不切代理对（250 emoji → 200 码点 / 400 code unit）",
+        Program.Check("request: truncation never splits a surrogate pair (250 emoji -> 200 code points, 400 code units)",
             request?.Request.Query.Length == SearchApiRequest.MaxQueryCodePoints * 2
             && !char.IsHighSurrogate(request.Request.Query[^1]),
             $"{request?.Request.Query.Length}");
 
         (request, error) = Parse("""{"api":2,"query":"爱","limit":0,"offset":5}""");
-        Program.Check("请求: 合法 offset 透传", request?.Request.Offset == 5, request?.Request.Offset.ToString());
+        Program.Check("request: a valid offset passes through", request?.Request.Offset == 5, request?.Request.Offset.ToString());
         (request, error) = Parse("""{"api":2,"query":"爱","offset":-1}""");
-        Program.Check("请求: 负 offset → 码 1", request is null && error?.Code == 1, error?.Message);
+        Program.Check("request: a negative offset -> code 1", request is null && error?.Code == 1, error?.Message);
 
         // 旧字段：5 个逐个拒绝（含值为 null 也算「出现」）。
         foreach (var field in new[] { "minExact", "candidateCap", "fuzzy", "ranking", "engine" })
@@ -162,7 +162,7 @@ internal static class SearchApiTests
                 && error.Code == 1 && error.Reason == "deprecated_field" && error.Field == field;
             var detail = Root(SearchApiJson.Error(error ?? SearchApiError.Internal("(missing)")))
                 .GetProperty("error").GetProperty("detail");
-            Program.Check($"请求: 旧字段 {field} → 码 1 + detail.field",
+            Program.Check($"request: the legacy field {field} -> code 1 with detail.field",
                 rejected && Str(detail, "reason") == "deprecated_field" && Str(detail, "field") == field,
                 error?.Message ?? "(no error)");
         }
@@ -171,17 +171,17 @@ internal static class SearchApiTests
         const string validId = "0123456789abcdef0123456789abcdef";
         (request, error) = Parse(
             "{\"api\":2,\"query\":\"爱\",\"filter\":{\"trackIds\":[\"" + validId + "\"]}}");
-        Program.Check("请求: 合法 filter.trackIds 透传",
+        Program.Check("request: valid filter.trackIds pass through",
             error is null && request?.FilterTrackIds is { Count: 1 } ids && ids[0] == validId,
             error?.Message ?? "(no error)");
 
         (request, error) = Parse("""{"api":2,"query":"爱","filter":{"trackIds":["zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz"]}}""");
-        Program.Check("请求: filter 非 32hex → 码 1",
+        Program.Check("request: a filter entry that is not 32 hex characters -> code 1",
             request is null && error?.Code == 1 && error.Reason == "invalid_filter",
             error?.Message ?? "(no error)");
 
         (request, error) = Parse("""{"api":2,"query":"爱","filter":{"trackIds":["abc"]}}""");
-        Program.Check("请求: filter 长度不足 32 → 码 1", request is null && error?.Code == 1);
+        Program.Check("request: a filter entry shorter than 32 -> code 1", request is null && error?.Code == 1);
 
         // 手工拼 50001 项（每项 32 hex）：只测上限拒绝，不构造 50k 个不同 id。
         var oversized = new StringBuilder("""{"api":2,"query":"爱","filter":{"trackIds":""");
@@ -193,45 +193,45 @@ internal static class SearchApiTests
         }
         oversized.Append("]}}");
         (request, error) = Parse(oversized.ToString());
-        Program.Check("请求: filter 超过 50k → 码 1",
+        Program.Check("request: more than 50k filter entries -> code 1",
             request is null && error?.Code == 1 && error.Reason == "invalid_filter",
             error?.Message ?? "(no error)");
 
         (request, error) = Parse("""{"api":2,"query":"爱","cursor":"abc"}""");
-        Program.Check("请求: 非空 cursor → 码 1",
+        Program.Check("request: a non-empty cursor -> code 1",
             request is null && error?.Code == 1 && error.Field == "cursor", error?.Message);
 
         (request, error) = Parse("""{"api":2,"query":"爱","cursor":null}""");
-        Program.Check("请求: cursor=null 允许", error is null && request is not null, error?.Message);
+        Program.Check("request: cursor=null is allowed", error is null && request is not null, error?.Message);
 
         (request, error) = Parse("""{"api":2,"query":"爱","total":"capped"}""");
-        Program.Check("请求: total=capped 允许并透传（T2.10）",
+        Program.Check("request: total=capped is allowed and passed through (T2.10)",
             error is null && request?.Request.TotalMode == SearchTotalMode.Capped, error?.Message);
 
         (request, error) = Parse("""{"api":2,"query":"爱","total":"none"}""");
-        Program.Check("请求: total=none 允许", error is null && request is not null, error?.Message);
+        Program.Check("request: total=none is allowed", error is null && request is not null, error?.Message);
 
         (request, error) = Parse("""{"api":2,"query":"爱","scheme":"bogus@9"}""");
-        Program.Check("请求: 未知 scheme 原样回显、执行仍用 default@1",
+        Program.Check("request: an unknown scheme is echoed back and execution still uses default@1",
             request?.SchemeRequested == "bogus@9" && request.Scheme == SearchPolicy.SchemeId,
             request?.SchemeRequested ?? "(null)");
 
         (request, error) = Parse("""{"api":2,"query":"爱","explain":true,"highlight":true,"snippet":true}""");
-        Program.Check("请求: explain/highlight/snippet 解析并透传执行层",
+        Program.Check("request: explain, highlight and snippet are parsed and passed to the execution layer",
             error is null
             && request is { Explain: true, Highlight: true, Snippet: true }
             && request.Request is { Explain: true, Highlight: true, Snippet: true },
             error?.Message ?? "(no error)");
 
         (request, error) = Parse("""{"api":2,"query":"爱","unknownField":1}""");
-        Program.Check("请求: 未知键忽略", error is null && request is not null, error?.Message);
+        Program.Check("request: unknown keys are ignored", error is null && request is not null, error?.Message);
 
         (request, error) = Parse("not json");
-        Program.Check("请求: 非法 JSON → 码 1",
+        Program.Check("request: invalid JSON -> code 1",
             request is null && error?.Code == 1 && error.Reason == "invalid_json", error?.Message);
 
         (request, error) = Parse("[1,2]");
-        Program.Check("请求: 非对象 → 码 1", request is null && error?.Code == 1, error?.Message);
+        Program.Check("request: a non-object payload -> code 1", request is null && error?.Code == 1, error?.Message);
     }
 
     /* ------------------------------------------------------------------ */
@@ -251,12 +251,12 @@ internal static class SearchApiTests
             error?.Message ?? "(no error)");
 
         (request, error) = Parse("""{"api":2,"query":"爱","scope":"all"}""");
-        Program.Check("scope: all → 两者皆 false",
+        Program.Check("scope: all sets both to false",
             error is null && request?.Request.Metadata == false && request.Request.Lyrics == false,
             error?.Message ?? "(no error)");
 
         (request, error) = Parse("""{"api":2,"query":"爱"}""");
-        Program.Check("scope: 缺省等同 all",
+        Program.Check("scope: the default equals all",
             error is null && request?.Request.Metadata == false && request.Request.Lyrics == false,
             error?.Message ?? "(no error)");
     }
@@ -285,39 +285,39 @@ internal static class SearchApiTests
             result.Items, result.Passes, gen: 12, SearchPolicy.SchemeId, "default@1",
             clamped: false, queryTruncated: true,
             sink: span => sunk = span.ToArray());
-        Program.Check("响应: sink 直写与 string 字节一致",
+        Program.Check("response: the sink write matches the string bytes",
             direct.Length == 0 && sunk is not null
             && Encoding.UTF8.GetString(sunk) == json,
             $"{sunk?.Length}/{Encoding.UTF8.GetByteCount(json)}");
 
-        Program.Check("响应: api==2", Int(root, "api") == 2, json);
-        Program.Check("响应: gen 来自句柄 meta", Int(root, "gen") == 12, json);
-        Program.Check("响应: scheme / schemeRequested",
+        Program.Check("response: api==2", Int(root, "api") == 2, json);
+        Program.Check("response: gen comes from the handle meta", Int(root, "gen") == 12, json);
+        Program.Check("response: scheme and schemeRequested",
             Str(root, "scheme") == SearchPolicy.SchemeId && Str(root, "schemeRequested") == "default@1", json);
 
         var items = root.GetProperty("items");
-        Program.Check("响应: items 条数与顺序", items.GetArrayLength() == 2
+        Program.Check("response: item count and order", items.GetArrayLength() == 2
             && Str(items[0], "trackId") == "0123456789abcdef0123456789abcdef"
             && Str(items[1], "trackId") == "fedcba9876543210fedcba9876543210", json);
-        Program.Check("响应: item.score 原样浮点",
+        Program.Check("response: item.score keeps the raw float",
             items[0].GetProperty("score").GetDouble() == -1.2
             && items[1].GetProperty("score").GetDouble() == -0.5, json);
-        Program.Check("响应: item.pass 保留归因",
+        Program.Check("response: item.pass keeps its attribution",
             Str(items[0], "pass") == SearchPassNames.Lexical
             && Str(items[1], "pass") == SearchPassNames.PinyinLoose, json);
 
         var passes = root.GetProperty("passes");
-        Program.Check("响应: passes 六个过渡诊断计数",
+        Program.Check("response: passes carries the six transition diagnostics",
             Int(passes, "dropTokens") == 1 && Int(passes, "pinyinLoose") == 1
             && Int(passes, "reading") == 0 && Int(passes, "crossLingual") == 0
             && Int(passes, "fuzzy") == 0 && Int(passes, "cjkFuzzy") == 0, json);
 
-        Program.Check("响应: total=-1 / totalExact=false",
+        Program.Check("response: total=-1 and totalExact=false",
             Int(root, "total") == -1 && Bool(root, "totalExact") == false, json);
-        Program.Check("响应: partial / clamped / queryTruncated",
+        Program.Check("response: partial, clamped and queryTruncated",
             Bool(root, "partial") == false && Bool(root, "clamped") == false
             && Bool(root, "queryTruncated") == true, json);
-        Program.Check("响应: restart=false / next=null / trace=null",
+        Program.Check("response: restart=false, next=null and trace=null",
             Bool(root, "restart") == false
             && root.GetProperty("next").ValueKind == JsonValueKind.Null
             && root.GetProperty("trace").ValueKind == JsonValueKind.Null, json);
@@ -340,13 +340,13 @@ internal static class SearchApiTests
         var snippetItems = withSnippet.GetProperty("items");
         var itemSnippet = snippetItems[0].GetProperty("snippet");
         var range = itemSnippet.GetProperty("ranges")[0];
-        Program.Check("响应: snippet 形状 field/text/ranges/truncated",
+        Program.Check("response: the snippet shape field/text/ranges/truncated",
             Str(itemSnippet, "field") == "lyrics"
             && Str(itemSnippet, "text") == "…今天晴天…"
             && Int(range, "start") == 3 && Int(range, "end") == 5
             && Bool(itemSnippet, "truncated") == false,
             withSnippet.ToString());
-        Program.Check("响应: 无片段条目不构造 snippet",
+        Program.Check("response: entries without a snippet build none",
             !snippetItems[1].TryGetProperty("snippet", out _), withSnippet.ToString());
 
         // T2.7：highlight 只写在有区间的条目上，元素为 field/start/end/mode。
@@ -368,7 +368,7 @@ internal static class SearchApiTests
             explanations: null, trace: null, snippets: null, highlights: highlights));
         var highlightItems = withHighlight.GetProperty("items");
         var highlight = highlightItems[0].GetProperty("highlight");
-        Program.Check("响应: highlight 形状 field/start/end/mode + truncated",
+        Program.Check("response: the highlight shape field/start/end/mode plus truncated",
             highlight.GetArrayLength() == 2
             && Str(highlight[0], "field") == "title"
             && Int(highlight[0], "start") == 0 && Int(highlight[0], "end") == 2
@@ -377,7 +377,7 @@ internal static class SearchApiTests
             && Str(highlight[1], "mode") == "reading"
             && Bool(highlightItems[0], "highlightTruncated") == true,
             withHighlight.ToString());
-        Program.Check("响应: 无高亮条目不构造 highlight",
+        Program.Check("response: entries without a highlight build none",
             !highlightItems[1].TryGetProperty("highlight", out _)
             && !highlightItems[1].TryGetProperty("highlightTruncated", out _),
             withHighlight.ToString());
@@ -389,12 +389,12 @@ internal static class SearchApiTests
         var root = Root(json);
         var error = root.GetProperty("error");
 
-        Program.Check("错误: api==2 + code==1", Int(root, "api") == 2 && Int(error, "code") == 1, json);
-        Program.Check("错误: message 非空", Str(error, "message").Length > 0, json);
-        Program.Check("错误: code 1 不可重试", Bool(error, "retryable") == false, json);
+        Program.Check("error: api==2 with code==1", Int(root, "api") == 2 && Int(error, "code") == 1, json);
+        Program.Check("error: message is non-empty", Str(error, "message").Length > 0, json);
+        Program.Check("error: code 1 is not retryable", Bool(error, "retryable") == false, json);
 
         var detail = error.GetProperty("detail");
-        Program.Check("错误: detail.reason + detail.field",
+        Program.Check("error: detail.reason plus detail.field",
             Str(detail, "reason") == "deprecated_field" && Str(detail, "field") == "minExact", json);
 
         // D.4 错误码 → retryable 映射（2/4/6/8 为 true）。
@@ -419,10 +419,10 @@ internal static class SearchApiTests
             mappingOk &= ok;
             if (!ok) detailText.Append(code).Append(' ');
         }
-        Program.Check("错误: 错误码 → retryable 映射（1/2/3/4/5/6/7/8）", mappingOk, detailText.ToString());
+        Program.Check("error: the error code to retryable mapping (1/2/3/4/5/6/7/8)", mappingOk, detailText.ToString());
 
         // 错误 JSON 里 detail 不夹带路径 / 用户输入原文。
-        Program.Check("错误: detail 不含路径",
+        Program.Check("error: detail contains no path",
             !json.Contains(Path.GetTempPath(), StringComparison.Ordinal), json);
     }
 
@@ -465,58 +465,58 @@ internal static class SearchApiTests
             var emptyDir = Path.Combine(root, "no-index");
             Directory.CreateDirectory(emptyDir);
             var code = Open(Path.Combine(emptyDir, "search.db"), out var handle);
-            Program.Check("句柄: 缺失索引 Open→2 且 out=NULL", code == 2 && handle == null, code.ToString());
+            Program.Check("handle: a missing index makes Open return 2 with out=NULL", code == 2 && handle == null, code.ToString());
 
             var badOptions = Open(index, out var badHandle, "{not json");
-            Program.Check("句柄: 非法 options_json → 1 且 out=NULL",
+            Program.Check("handle: invalid options_json returns 1 with out=NULL",
                 badOptions == 1 && badHandle == null, badOptions.ToString());
 
             var unknownOptions = Open(index, out var unknownHandle,
                 """{"scheme":"x","cache_capacity":0,"whatever":1}""");
-            Program.Check("句柄: 未知 options 键忽略 → 0",
+            Program.Check("handle: an unknown options key is ignored and returns 0",
                 unknownOptions == 0 && unknownHandle != null, unknownOptions.ToString());
             IndexerFfi.Close(unknownHandle);
 
             var nullOptions = Open(index, out var nullOptionsHandle, "null");
-            Program.Check("句柄: options_json=null 视为缺省 → 0",
+            Program.Check("handle: options_json=null counts as defaults and returns 0",
                 nullOptions == 0 && nullOptionsHandle != null, nullOptions.ToString());
             IndexerFfi.Close(nullOptionsHandle);
 
             // ---- 健康检查 ----
             var (missingHealthCode, missingHealthJson) = Health(Path.Combine(emptyDir, "search.db"));
             var missingHealth = Root(missingHealthJson);
-            Program.Check("健康: 缺失索引 → 码 2 + ready=false",
+            Program.Check("health: a missing index -> code 2 with ready=false",
                 missingHealthCode == 2 && Int(missingHealth, "api") == 2 && Bool(missingHealth, "ready") == false,
                 missingHealthJson);
 
             var (healthCode, healthJson) = Health(index);
             var health = Root(healthJson);
-            Program.Check("健康: 就绪 → api/gen/schemaVersion/analyzerVersion",
+            Program.Check("health: ready reports api, gen, schemaVersion and analyzerVersion",
                 healthCode == 0 && Int(health, "api") == 2 && Bool(health, "ready")
                 && Int(health, "gen") == expectedGen && Int(health, "schemaVersion") == EraStore.Manifest.CurrentMetaVersion
                 && Int(health, "analyzerVersion") == Analyzer.AnalyzerVersion, healthJson);
-            Program.Check("健康: 不泄露绝对路径",
+            Program.Check("health: no absolute path leaks",
                 !healthJson.Contains(root, StringComparison.Ordinal), healthJson);
 
             // ---- 打开 + 查询 ----
             var openCode = Open(index, out var opened);
-            Program.Check("句柄: Open→0 且 out 非空", openCode == 0 && opened != null, openCode.ToString());
+            Program.Check("handle: Open returns 0 with a non-null out", openCode == 0 && opened != null, openCode.ToString());
 
             var (runCode, runJson) = RunSearch(opened, """{"api":2,"query":"爱","scope":"all","limit":10}""");
             var run = Root(runJson);
             var items = run.GetProperty("items");
-            Program.Check("查询: Run→0", runCode == 0, runJson);
-            Program.Check("查询: 「爱」命中 2 条", items.GetArrayLength() == 2, runJson);
-            Program.Check("查询: api / gen / scheme 来自句柄",
+            Program.Check("query: Run returns 0", runCode == 0, runJson);
+            Program.Check("query: 爱 gives 2 hits", items.GetArrayLength() == 2, runJson);
+            Program.Check("query: api, gen and scheme come from the handle",
                 Int(run, "api") == 2 && Int(run, "gen") == expectedGen
                 && Str(run, "scheme") == SearchPolicy.SchemeId
                 && Str(run, "schemeRequested") == SearchPolicy.SchemeId, runJson);
-            Program.Check("查询: 命中 trackId 与顺序无关地属于集合",
+            Program.Check("query: the hit trackIds belong to the set regardless of order",
                 items.EnumerateArray().All(item => Str(item, "trackId") is idA or idB), runJson);
-            Program.Check("查询: item 带 score / pass",
+            Program.Check("query: items carry score and pass",
                 items[0].GetProperty("score").ValueKind == JsonValueKind.Number
                 && Str(items[0], "pass").Length > 0, runJson);
-            Program.Check("查询: passes 是 S1 过渡字段",
+            Program.Check("query: passes is an S1 transition field",
                 run.GetProperty("passes").TryGetProperty("dropTokens", out _)
                 && run.GetProperty("passes").TryGetProperty("cjkFuzzy", out _), runJson);
 
@@ -524,13 +524,13 @@ internal static class SearchApiTests
             var (filterCode, filterJson) = RunSearch(opened,
                 "{\"api\":2,\"query\":\"爱\",\"filter\":{\"trackIds\":[\"" + idA + "\"]}}");
             var filterItems = Root(filterJson).GetProperty("items");
-            Program.Check("查询: filter 只留命中集合内的 trackId",
+            Program.Check("query: the filter keeps only trackIds from the hit set",
                 filterCode == 0 && filterItems.GetArrayLength() == 1
                 && Str(filterItems[0], "trackId") == idA, filterJson);
 
             var (emptyFilterCode, emptyFilterJson) = RunSearch(opened,
                 """{"api":2,"query":"爱","filter":{"trackIds":[]}}""");
-            Program.Check("查询: 空 filter 集合 → 零命中（不置 partial）",
+            Program.Check("query: an empty filter set -> zero hits with partial clear",
                 emptyFilterCode == 0
                 && Root(emptyFilterJson).GetProperty("items").GetArrayLength() == 0
                 && Bool(Root(emptyFilterJson), "partial") == false, emptyFilterJson);
@@ -538,42 +538,42 @@ internal static class SearchApiTests
             // ---- 失败路径：旧字段 / 空句柄 ----
             var (legacyCode, legacyJson) = RunSearch(opened, """{"api":2,"query":"爱","minExact":1}""");
             var legacyDetail = Root(legacyJson).GetProperty("error").GetProperty("detail");
-            Program.Check("查询: 旧字段 → 码 1 且 out_json 非 NULL（错误 JSON）",
+            Program.Check("query: a legacy field -> code 1 with a non-null out_json (error JSON)",
                 legacyCode == 1 && legacyJson.Length > 0
                 && Str(legacyDetail, "reason") == "deprecated_field"
                 && Str(legacyDetail, "field") == "minExact", legacyJson);
 
             var (nullCode, nullJson) = RunSearch(null, """{"api":2,"query":"爱"}""");
-            Program.Check("查询: 空句柄 → 码 1 + 错误 JSON",
+            Program.Check("query: a null handle -> code 1 with error JSON",
                 nullCode == 1 && Root(nullJson).GetProperty("error").GetProperty("detail")
                     .GetProperty("reason").GetString() == "invalid_handle", nullJson);
 
             var (emptyRequestCode, emptyRequestJson) = RunSearch(opened, "");
-            Program.Check("查询: 空 request_json → 码 1",
+            Program.Check("query: empty request_json -> code 1",
                 emptyRequestCode == 1 && emptyRequestJson.Length > 0, emptyRequestJson);
 
             var (emptyQueryCode, emptyQueryJson) = RunSearch(opened, """{"api":2,"query":"   "}""");
-            Program.Check("查询: 空 query 返回空结果（不报错）",
+            Program.Check("query: an empty query returns no results without an error",
                 emptyQueryCode == 0
                 && Root(emptyQueryJson).GetProperty("items").GetArrayLength() == 0, emptyQueryJson);
 
             var (deadIndexCode, _) = RunSearch(opened, """{"api":2,"query":"爱","scope":"lyrics"}""");
-            Program.Check("查询: scope=lyrics 可执行", deadIndexCode == 0, deadIndexCode.ToString());
+            Program.Check("query: scope=lyrics runs", deadIndexCode == 0, deadIndexCode.ToString());
 
             // ---- close：幂等 / 空句柄安全 ----
             IndexerFfi.Close(opened);
             IndexerFfi.Close(opened);
             IndexerFfi.Close(null);
-            Program.Check("句柄: close 幂等 / 空句柄安全", true);
+            Program.Check("handle: close is idempotent and a null handle is safe", true);
 
             var (closedCode, closedJson) = RunSearch(opened, """{"api":2,"query":"爱"}""");
-            Program.Check("查询: 关闭后的句柄 → 码 1",
+            Program.Check("query: a closed handle -> code 1",
                 closedCode == 1 && closedJson.Length > 0
                 && Root(closedJson).GetProperty("error").GetProperty("detail")
                     .GetProperty("reason").GetString() == "invalid_handle", closedJson);
 
             // ---- T3.13：不写 v7 的 search.db，查询 / 健康检查只依赖 EraStore ----
-            Program.Check("索引: 不写 v7 search.db + EraStore CURRENT 存在",
+            Program.Check("index: no v7 search.db is written and EraStore CURRENT exists",
                 !File.Exists(index) && EraStore.CurrentPointer.Read(eraDir) is not null,
                 $"search.db={File.Exists(index)} current={EraStore.CurrentPointer.Read(eraDir) ?? "(null)"}");
 
@@ -581,15 +581,15 @@ internal static class SearchApiTests
             var eraPath = Path.Combine(eraDir, eraName);
             SetEraMetaVersion(eraPath, 0);
             var oldMetaCode = Open(index, out var oldMetaHandle);
-            Program.Check("句柄: Manifest metaVersion=0 → Open→3 且 out=NULL",
+            Program.Check("handle: a manifest with metaVersion=0 makes Open return 3 with out=NULL",
                 oldMetaCode == 3 && oldMetaHandle == null, oldMetaCode.ToString());
             var (oldMetaHealthCode, oldMetaHealthJson) = Health(index);
-            Program.Check("健康: Manifest metaVersion=0 → 码 3 + ready=false",
+            Program.Check("health: a manifest with metaVersion=0 -> code 3 with ready=false",
                 oldMetaHealthCode == 3 && Bool(Root(oldMetaHealthJson), "ready") == false, oldMetaHealthJson);
 
             SetEraMetaVersion(eraPath, EraStore.Manifest.CurrentMetaVersion);
             var restoredCode = Open(index, out var restoredHandle);
-            Program.Check("句柄: metaVersion 还原后 Open→0", restoredCode == 0 && restoredHandle != null,
+            Program.Check("handle: after restoring metaVersion Open returns 0", restoredCode == 0 && restoredHandle != null,
                 restoredCode.ToString());
             IndexerFfi.Close(restoredHandle);
         }
@@ -667,7 +667,7 @@ internal static class SearchApiTests
     private static void SetEraMetaVersion(string eraPath, int metaVersion)
     {
         using var file = EraStore.IndexFile.Open(eraPath);
-        var manifest = file.Current ?? throw new InvalidOperationException("EraStore 夹具无有效提交");
+        var manifest = file.Current ?? throw new InvalidOperationException("the EraStore fixture has no valid commit");
         manifest.MetaVersion = metaVersion;
         manifest.Gen = file.Gen + 1;
         EraStore.IndexBuilder.FillFileBytes(manifest, file.Length);

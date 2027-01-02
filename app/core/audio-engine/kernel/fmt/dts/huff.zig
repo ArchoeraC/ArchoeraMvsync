@@ -174,7 +174,7 @@ pub const bitalloc_tables: [5]Huff = .{ mk(&hft.bitalloc_0_sym, &hft.bitalloc_0_
 pub const scalef_tables: [5]Huff = .{ mk(&hft.scalef_0_sym, &hft.scalef_0_len, -64), mk(&hft.scalef_1_sym, &hft.scalef_1_len, -64), mk(&hft.scalef_2_sym, &hft.scalef_2_len, -64), mk(&hft.scalef_3_sym, &hft.scalef_3_len, -64), mk(&hft.scalef_4_sym, &hft.scalef_4_len, -64) };
 pub const tmode_tables: [4]Huff = .{ mk(&hft.tmode_0_sym, &hft.tmode_0_len, 0), mk(&hft.tmode_1_sym, &hft.tmode_1_len, 0), mk(&hft.tmode_2_sym, &hft.tmode_2_len, 0), mk(&hft.tmode_3_sym, &hft.tmode_3_len, 0) };
 
-test "dts huff: 码书派生一致性（前缀无冲突/码长正）" {
+test "dts huff: derived codebook is consistent (no prefix conflict, positive code lengths)" {
     // 逐表：较短的码不得是较长码的前缀（前缀码性质）
     for (&quant_tables) |*book| {
         for (book) |*tbl| {
@@ -196,7 +196,7 @@ test "dts huff: 码书派生一致性（前缀无冲突/码长正）" {
     for (tmode_tables) |t| try std.testing.expectEqual(@as(u16, 4), t.size);
 }
 
-test "dts huff: 逐符号编解码往返" {
+test "dts huff: per-symbol encode/decode round trip" {
     // 对每个表每一条：把 len 位码字写入字节流并回读
     const tables = [_][]const Huff{
         &.{quant_tables[0][0]},

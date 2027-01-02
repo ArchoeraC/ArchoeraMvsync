@@ -49,15 +49,15 @@ LyricGroup mixedLine() => const LyricGroup(
 );
 
 void main() {
-  group('LyricsDuetPlan（多 agent 声部分栏）', () {
-    test('没有任何对唱行时不启用，保持布局默认对齐', () {
+  group('LyricsDuetPlan (multi-agent vocal columns)', () {
+    test('not enabled without any duet line, layout keeps the default alignment', () {
       expect(LyricsDuetPlan.fromGroups([]).isActive, isFalse);
       final plan = LyricsDuetPlan.fromGroups([line('a', 0), line('b', 1000)]);
       expect(plan.isActive, isFalse);
       expect(plan.resolve(line('a', 0), TextAlign.center), TextAlign.center);
     });
 
-    test('出现对唱行即启用：主声部靠左、对唱靠右，不再居中', () {
+    test('enabled as soon as a duet line appears: lead on the left, duet on the right, no longer centered', () {
       final plan = LyricsDuetPlan.fromGroups([
         line('主唱', 0),
         line('对唱', 1000, duet: true),
@@ -72,11 +72,11 @@ void main() {
       expect(
         plan.resolve(line('合', 2000), TextAlign.center),
         TextAlign.left,
-        reason: '齐唱/无标记归入主声部一侧',
+        reason: 'unison / unmarked lines belong to the lead side',
       );
     });
 
-    test('分栏对侧缩进：常规 15%，窄屏（≤600）8%，背景行不减宽', () {
+    test('opposite column inset: 15% normally, 8% on narrow screens (<=600), background rows are not narrowed', () {
       final plan = LyricsDuetPlan.fromGroups([
         line('主', 0),
         line('对', 1000, duet: true),
@@ -125,7 +125,7 @@ void main() {
       );
     });
 
-    test('多 agent：左侧 / 右侧 / 居中三轨，group 合唱居中且不减宽', () {
+    test('multi-agent: left / right / center tracks, group chorus stays centered and is not narrowed', () {
       final left = line('甲', 0);
       final right = line('乙', 1000, duet: true);
       final center = LyricGroup(
@@ -152,7 +152,7 @@ void main() {
       );
     });
 
-    test('词级混排：单行按左右列分组，槽位等分，plan 保持整行宽且居中', () {
+    test('word-level mixing: a line is split into left and right columns with equal slots, the plan keeps full width and stays centered', () {
       final mixed = LyricGroup(
         original: const LyricLine(timeMs: 0, text: '左 右'),
         endMs: 2000,
@@ -203,7 +203,7 @@ void main() {
       expect(offPlan.resolve(mixed, TextAlign.center), TextAlign.center);
     });
 
-    test('WallGeometry 实测使用分栏后的行宽', () {
+    test('WallGeometry measures with the column-narrowed line width', () {
       // 40 个全角字：整行宽 376 时两行，分栏宽 ~346 时三行。
       final longText = '字' * 40;
       final groups = [line(longText, 0), line('对', 1000, duet: true)];
@@ -225,11 +225,11 @@ void main() {
       expect(
         duet.heights[0],
         greaterThan(plain.heights[0]),
-        reason: '分栏缩窄后长行应更早换行（实测行高更大）',
+        reason: 'a narrower column should wrap a long line earlier (measured height is larger)',
       );
     });
 
-    test('WallGeometry：词级混排按列宽测量行高（长列会换行）', () {
+    test('WallGeometry: word-level mixing measures line height per column width (long columns wrap)', () {
       final short = LyricGroup(
         original: const LyricLine(timeMs: 0, text: '甲乙'),
         fragments: const [
@@ -277,7 +277,7 @@ void main() {
       expect(longG.heights[0], greaterThan(shortG.heights[0]));
     });
 
-    test('缩放水平锚点：左 / 右 / 居中', () {
+    test('scale horizontal anchor: left / right / center', () {
       expect(
         lyricsScaleAnchorX(align: TextAlign.left, width: 500, contentInset: 24),
         closeTo(12, 1e-9),
@@ -301,7 +301,7 @@ void main() {
     });
   });
 
-  group('说话人标记按 TTML 真实声部归属', () {
+  group('speaker markers follow the real TTML vocal side', () {
     String ttml(String ps) =>
         '<tt xmlns="http://www.w3.org/ns/ttml" '
         'xmlns:ttm="http://www.w3.org/ns/ttml#metadata">'
@@ -310,7 +310,7 @@ void main() {
         '<ttm:agent type="other" xml:id="v2"/>'
         '</metadata></head><body><div>$ps</div></body></tt>';
 
-    test('TTML 行对齐：标记行移除、背景继承、平台翻译保留', () {
+    test('TTML line alignment: marker rows removed, background inherits, platform translation kept', () {
       const content =
           '[00:00.000]<0,100>词<100,100>曲：某人\n'
           '[00:01.000]<0,100>牧<100,100>言<200,100>：\n'
@@ -345,19 +345,19 @@ void main() {
       expect(
         [for (final g in groups) g.original.text],
         ['词曲：某人', '主唱', '对唱', '和声', '又一句', '回到主唱'],
-        reason: '说话人标记行不进入可见歌词',
+        reason: 'speaker marker rows never enter the visible lyrics',
       );
       expect(
         [for (final g in groups) g.isDuet],
         [false, false, true, true, true, false],
-        reason: '声部由 TTML 行对齐获得，背景人声跟随当前说话人',
+        reason: 'the vocal side comes from TTML line alignment and background vocals follow the current speaker',
       );
       expect(groups[3].isBG, isTrue);
       expect(groups[1].translation, 'Main');
       expect(groups[2].translation, 'Duet line');
     });
 
-    test('多人合唱不按名字猜：Jcool/Vai/留/Garyu 同为主声部，欧阳为对唱', () {
+    test('multi-singer chorus is not guessed by name: Jcool/Vai/Liu/Garyu are lead, Ouyang is duet', () {
       const content =
           '[00:10.000]Jcool：\n'
           '[00:11.000]Jcool line\n'
@@ -398,11 +398,11 @@ void main() {
       expect(
         [for (final g in groups) g.isDuet],
         [false, false, true, false, false, true],
-        reason: '同一声部成员共享一侧，不能把除首名外的所有名字都判成对唱',
+        reason: 'members of the same side share it, not every name after the first is a duet',
       );
     });
 
-    test('无 TTML：仅两名说话人做二元兜底；三人以上不推断', () {
+    test('no TTML: binary fallback only for two speakers, no inference with three or more', () {
       final two = parseLyricGroups(
         content:
             '[00:01.000]牧言：\n'
@@ -430,11 +430,11 @@ void main() {
       expect(
         threeOut.every((g) => !g.isDuet),
         isTrue,
-        reason: '三人以上且无 TTML 声部时不做名字推断',
+        reason: 'no name inference with three or more singers and no TTML vocal side',
       );
     });
 
-    test('多 agent 声部对齐保留 agentId / agentType 与居中轨道', () {
+    test('multi-agent alignment keeps agentId / agentType and the center track', () {
       const content =
           '[00:01.000]甲：\n'
           '[00:02.000]甲句\n'
@@ -486,7 +486,7 @@ void main() {
       );
     });
 
-    test('只有一种说话人 / 单个标记不处理', () {
+    test('a single speaker / a single marker is left untouched', () {
       final one = parseLyricGroups(
         content: '[00:01.000]牧言：\n[00:02.000]只有主唱\n',
         format: 'lrc',
@@ -496,7 +496,7 @@ void main() {
     });
   });
 
-  group('两个墙体渲染对唱左右分栏', () {
+  group('both walls render duet lines in left and right columns', () {
     const boundaryKey = ValueKey('duet-boundary');
     const bg = Color(0xFF101018);
     final groups = [line('AAAA', 0), line('BBBB', 1000, duet: true)];
@@ -539,7 +539,7 @@ void main() {
       return bounds;
     }
 
-    testWidgets('AMLL 墙：主唱靠左、对唱靠右', (tester) async {
+    testWidgets('AMLL wall: lead on the left, duet on the right', (tester) async {
       tester.view.physicalSize = const Size(420, 220);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
@@ -576,12 +576,12 @@ void main() {
       final centers = [110.0, 110 + h + 28];
       final ink = await captureInk(tester, centers);
       expect(ink[0].$1, greaterThanOrEqualTo(0));
-      expect(ink[0].$2, lessThan(200), reason: '主唱应靠左 (${ink[0]})');
-      expect(ink[1].$1, greaterThan(220), reason: '对唱应靠右 (${ink[1]})');
+      expect(ink[0].$2, lessThan(200), reason: 'lead should sit on the left (${ink[0]})');
+      expect(ink[1].$1, greaterThan(220), reason: 'duet should sit on the right (${ink[1]})');
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('新歌词墙：主唱靠左、对唱靠右', (tester) async {
+    testWidgets('new lyrics wall: lead on the left, duet on the right', (tester) async {
       tester.view.physicalSize = const Size(420, 220);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
@@ -618,12 +618,12 @@ void main() {
       expect(y.length, 2);
       final ink = await captureInk(tester, [y[0], y[1]]);
       expect(ink[0].$1, greaterThanOrEqualTo(0));
-      expect(ink[0].$2, lessThan(200), reason: '主唱应靠左 (${ink[0]})');
-      expect(ink[1].$1, greaterThan(220), reason: '对唱应靠右 (${ink[1]})');
+      expect(ink[0].$2, lessThan(200), reason: 'lead should sit on the left (${ink[0]})');
+      expect(ink[1].$1, greaterThan(220), reason: 'duet should sit on the right (${ink[1]})');
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('AMLL 墙：词级混排单行内左右并排', (tester) async {
+    testWidgets('AMLL wall: word-level mixing puts left and right side by side in one line', (tester) async {
       tester.view.physicalSize = const Size(420, 220);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
@@ -656,12 +656,12 @@ void main() {
         await tester.pump(const Duration(milliseconds: 16));
       }
       final ink = await captureInk(tester, [110.0]);
-      expect(ink[0].$1, lessThan(120), reason: '左列应贴左 (${ink[0]})');
-      expect(ink[0].$2, greaterThan(300), reason: '右列应贴右 (${ink[0]})');
+      expect(ink[0].$1, lessThan(120), reason: 'left column should hug the left (${ink[0]})');
+      expect(ink[0].$2, greaterThan(300), reason: 'right column should hug the right (${ink[0]})');
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('新歌词墙：词级混排单行内左右并排', (tester) async {
+    testWidgets('new lyrics wall: word-level mixing puts left and right side by side in one line', (tester) async {
       tester.view.physicalSize = const Size(420, 220);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
@@ -697,12 +697,12 @@ void main() {
       final y = state.debugY();
       expect(y.length, 1);
       final ink = await captureInk(tester, [y[0]]);
-      expect(ink[0].$1, lessThan(120), reason: '左列应贴左 (${ink[0]})');
-      expect(ink[0].$2, greaterThan(300), reason: '右列应贴右 (${ink[0]})');
+      expect(ink[0].$1, lessThan(120), reason: 'left column should hug the left (${ink[0]})');
+      expect(ink[0].$2, greaterThan(300), reason: 'right column should hug the right (${ink[0]})');
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('AMLL 墙：关闭词级混排后回落为整行居中', (tester) async {
+    testWidgets('AMLL wall: falls back to a centered full line when word-level mixing is off', (tester) async {
       tester.view.physicalSize = const Size(420, 220);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
@@ -736,12 +736,12 @@ void main() {
         await tester.pump(const Duration(milliseconds: 16));
       }
       final ink = await captureInk(tester, [110.0]);
-      expect(ink[0].$1, greaterThan(120), reason: '整行应居中 (${ink[0]})');
-      expect(ink[0].$2, lessThan(300), reason: '不应左右分列 (${ink[0]})');
+      expect(ink[0].$1, greaterThan(120), reason: 'the whole line should be centered (${ink[0]})');
+      expect(ink[0].$2, lessThan(300), reason: 'should not split into left and right columns (${ink[0]})');
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('新歌词墙：关闭词级混排后回落为整行居中', (tester) async {
+    testWidgets('new lyrics wall: falls back to a centered full line when word-level mixing is off', (tester) async {
       tester.view.physicalSize = const Size(420, 220);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
@@ -777,8 +777,8 @@ void main() {
       final state = tester.state<LyricsWallState>(find.byType(LyricsWall));
       final y = state.debugY();
       final ink = await captureInk(tester, [y[0]]);
-      expect(ink[0].$1, greaterThan(120), reason: '整行应居中 (${ink[0]})');
-      expect(ink[0].$2, lessThan(300), reason: '不应左右分列 (${ink[0]})');
+      expect(ink[0].$1, greaterThan(120), reason: 'the whole line should be centered (${ink[0]})');
+      expect(ink[0].$2, lessThan(300), reason: 'should not split into left and right columns (${ink[0]})');
       expect(tester.takeException(), isNull);
     });
   });

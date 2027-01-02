@@ -4,7 +4,7 @@
 本服务**默认关闭**，不改变「单进程、无侧车」的既有形态；它是一个**事件驱动**的本地 HTTP 监听（`dart:io` 事件循环，无轮询、无定时拉取），默认仅绑定 `127.0.0.1`，普通用户即可运行（非特权端口，无需管理员权限）。代码位置：`app/lib/services/mcp/`（协议/动作/传输），偏好 `app/lib/stores/prefs_mcp.dart`，设置页 `settings_sections_mcp.dart`。
 
 ## 1. 开启与配置
-设置 → **MCP 接入**：**启用 MCP 控制**（总开关，默认关；关闭即停止监听）；**监听端口**（1024~65535，默认 `14559`，修改后自动重启监听）；**访问密钥**（128-bit 十六进制，首次开启自动生成，可复制 / 重新生成）；**允许免密钥访问**（默认关，开启后本机任意程序可直接访问，不推荐）；**允许局域网访问**（默认关，开启绑定 `0.0.0.0`，需弹窗确认，局域网内其它设备可连接但仍要求密钥）；**命令行 shell**（默认可用，关闭后 `archoerashell` 子命令直接报错退出，不影响 GUI 与其它协议）；**能力开关**（11 组能力独立控制，**默认全关**，未开启的能力不出现在工具列表 / 路由中）。
+设置 → **MCP 接入**：**启用 MCP 控制**（总开关，默认关；关闭即停止监听）；**监听端口**（1024~65535，默认 `14559`，修改后自动重启监听）；**访问密钥**（128-bit 十六进制，首次开启自动生成，可复制 / 重新生成）；**允许免密钥访问**（默认关，开启后本机任意程序可直接访问，不推荐）；**允许局域网访问**（默认关，开启绑定 `0.0.0.0`，需弹窗确认，局域网内其它设备可连接但仍要求密钥）；**能力开关**（11 组能力独立控制，**默认全关**，未开启的能力不出现在工具列表 / 路由中）。
 
 > 变更端口 / 密钥 / 局域网 / 能力组会即时重启监听（幂等）。
 
@@ -64,52 +64,11 @@
 
 ## 5. 安全
 - 默认仅绑定回环 `127.0.0.1`；局域网访问默认关，开启需弹窗确认且仍要求密钥。默认要求访问密钥；密钥恒定时间比较。**SEC-10**：密钥权威存储改为**凭据保险库**（vault，uid `mcp:accessKey`，AES 加密落盘），`prefs.json` 不再写明文（旧值一次性迁移并清除）。
-- **信任边界（SEC-10）**：访问密钥用于**隔离浏览器 / 跨源与无凭据调用方**——局域网模式下传输为**明文 HTTP（无 TLS）**，密钥 / 搜索词 / 播放内容可被同网段嗅探；密钥虽已加密落盘，但 **crypto 模式的主密钥存于 OS 安全存储 / file 后端**（同用户进程可读），故**同用户的恶意本地进程在 crypto 模式下仍可能取得密钥**。随附 CLI `archoerashell` 为**独立进程**、无法读取 GUI 的 vault 会话，自动鉴权经 `ARCHOERA_MCP_KEY` 环境变量或 `-k/--key` 提供（历史 `prefs.json` 明文仅作向后兼容兜底）。故本服务定位是「本机可信环境下的可选控制接口」，不构成对同机恶意进程或嗅探的防护。
+- **信任边界（SEC-10）**：访问密钥用于**隔离浏览器 / 跨源与无凭据调用方**——局域网模式下传输为**明文 HTTP（无 TLS）**，密钥 / 搜索词 / 播放内容可被同网段嗅探；密钥虽已加密落盘，但 **crypto 模式的主密钥存于 OS 安全存储 / file 后端**（同用户进程可读），故**同用户的恶意本地进程在 crypto 模式下仍可能取得密钥**。故本服务定位是「本机可信环境下的可选控制接口」，不构成对同机恶意进程或嗅探的防护。
 - `Origin` 校验（缺省允许 = 原生客户端；存在时仅允许 localhost/127.0.0.1/::1）；能力组默认全关；关闭总开关即停止监听；偏好只读接口剔除敏感键（含 key/secret/token/password/cookie/credential）；不写系统目录、不注册服务、不请求提权。
 
 > 与 `docs/architecture.md` §9「桌面端零 TCP 端口」的关系：本服务是对该原则的**显式可选例外**——默认不监听，只有用户主动开启后才有回环监听（可选手动放开到局域网），且不改变播放链路的进程内 FFI 直连形态。
 
-## 6. 命令行 `archoerashell`
-随桌面端二进制内置一个命令行客户端，采用类 Unix 语法：
-
-```bash
-archoera_mvsync archoerashell [全局选项] <命令> [参数...]   # Linux / macOS；Windows 转发到伴生程序
-archoerashell.exe [全局选项] <命令> [参数...]             # Windows（控制台伴生程序，推荐）
-```
-
-它**不启动 GUI**：主 GUI 程序在 Flutter 初始化前拦截 `archoerashell` 子命令，**完全不加载 Flutter 引擎 / Dart**，命令行调用即时返回：
-
-- **Linux**：`app/linux/runner/main.cc` 检测子命令后调用 `archoera_shell_main`；由 `app/linux/CMakeLists.txt` 的内嵌 cargo 目标编译 `libarchoera_shell.a` 链入。
-- **Windows**：Rust CLI **只**编进控制台伴生程序 `archoerashell.exe`（`app/windows/runner/shell_main.cpp`，控制台子系统）——cmd/PowerShell 会等待其退出且独占控制台输入，REPL 与脚本都稳。`archoera_mvsync.exe archoerashell …` 仍保留兼容：`main.cpp` 检测到子命令后**转发**给同目录的 `archoerashell.exe`（继承标准输入/输出与退出码），因此 GUI 主程序不再静态链入 Rust std（避免引入 `WS2_32`/控制台/`dbghelp` 等导入、被 AV 误判）。
-- **macOS**：`app/macos/Runner/main.swift` 在 `NSApplicationMain` 之前检测子命令；`Runner.xcodeproj` 的 “Build archoerashell (cargo)” 阶段按 `$ARCHS` 逐架构编译；Release 为单架构时直接复制，多架构时 `lipo` 成 `target/universal/release/libarchoera_shell.a` 链入（`-liconv` 为 Rust std 的系统依赖）。
-
-实现自包含：参数解析、回环 REST（`std::net`）、TUI 渲染；帮助文案由 `build.rs` 从 Flutter 的 ARB（`mcpShell*`）生成，与 Dart 端同源。
-
-> **提权拦截**：三端入口在进入 CLI 前都做只读提权探测（POSIX `geteuid() == 0`、Windows 令牌 `TokenElevation`）。命中后直接拒绝并以 **77** 退出（stderr 说明原因），与 GUI 启动门（`app/lib/app/elevation_gate.dart`）同一策略。容器 / CI 确需提权时用 `ARCHOERA_ALLOW_ELEVATED=1` 显式放行。
-
-三端都通过本机 MCP 服务的 REST 接口与**运行中的实例**通信——目标端口取自应用设置（`prefs.json`）；**密钥**优先取 `ARCHOERA_MCP_KEY` 环境变量，其次回退历史 `prefs.json` 明文，均可被全局选项 `-k/--key` 覆盖。`stdout` 被重定向/管道时输出自动回退纯文本。
-
-**交互式终端（REPL）**：`archoerashell` 后**不带命令**时，若 `stdin` 为交互式终端则进入提示符模式（`exit`/`quit`/`Ctrl-D` 退出，空行忽略）；被管道/重定向则按行批处理（每行一条命令，`#` 开头为注释）。REPL 自带行编辑器（原始模式，三端一致）：方向键/Home/End（`Ctrl-A`/`Ctrl-E`）移动光标，↑/↓ 翻**本次会话**历史，`Ctrl-U`/`Ctrl-K`/`Ctrl-W`/`Delete` 删字符，`Ctrl-L` 清屏，`Ctrl-C` 放弃当前行，长行横向滚动且 CJK 按显示列对齐。
-
-```
-全局选项:  -h/--help  -V/--version  -j/--json  -q/--quiet
-           --host <host>  -p/--port <port>  -k/--key <key>
-命令:      status / now-playing / play|pause|toggle|stop|next|prev
-           seek <ms> / volume <0..1> / repeat <off|list|one> / shuffle <on|off>
-           quality <lq|sq|hq|lossless|hi-res> / play-track <ref>
-           queue [list|play <i>|add <ref>...|rm <i>|move <a> <b>|clear]
-           search <source> <关键词> [-n 条数] [-p 页码] / search-all <关键词> [-n 每源条数]
-           library [关键词] [-n 条数] [--offset n] / library-random / library-stats
-           like|unlike|like-status <ref> / list-liked <source> [-n 条数]
-           history [-n] / history-clear / lyrics
-           theme <light|dark|system> / sleep <分钟>|--end / sleep-cancel
-           prefs [键...] / tools / info / call <工具> [--json '<参数对象>']
-```
-
-- 默认输出人类可读文本；`--json` 输出原始 JSON（便于脚本 `jq` 处理）。**输出风格自动探测**：`stdout` 为交互式终端且支持 ANSI 时启用 TUI 渲染（配色、圆角面板、进度条、对齐表格）；被管道/重定向时回退纯文本。退出码：`0` 成功 / `1` 运行期错误 / `2` 用法错误。需要应用正在运行且已启用 MCP 服务；否则提示先开启。
-- 示例：`archoerashell status`、`archoerashell search netease 周杰伦 -n 10`、`archoerashell play-track netease:186016`、`archoerashell --json library 周杰伦 | jq '.tracks[].title'`。
-- **macOS**：独立 CLI 位于 app bundle 内（`/Applications/ArchoeraMvsync.app/Contents/MacOS/archoerashell`），未加入 `PATH`；可直接调用或自行软链到 `~/.local/bin/`。
-
-## 7. 实现说明
+## 6. 实现说明
 - 纯 Dart（`dart:io` `HttpServer` / `WebSocketTransformer`），无新增依赖，三平台一致；不调用任何平台 API，符合「系统调用统一走 C++ 桥接器」边界。动作层 `McpActions` 是唯一事实源：MCP / REST / WebSocket 三入口共用同一工具目录与处理函数，避免协议实现漂移；有界曲目缓存（默认 500 条，LRU）供跨请求的 `ref` 引用。
-- 单测：`app/test/mcp_protocol_test.dart`（配置值语义、恒定时间比较、缓存、MCP 握手/会话/工具列举与调用、工具目录完整性）、`app/test/mcp_http_test.dart`（真实回环 HTTP：鉴权 / Origin / REST / MCP 往返）。CLI 实现（原生，三端）：`app/core/shell/`（Rust `staticlib`，`cargo test` 自测；`width.rs` 显示宽度、`render/` TUI、`http.rs` 回环 HTTP、`cli/` 解析/分派/REPL、`lineedit/` 行编辑、`console.rs` Windows 控制台引导、`build.rs` 从 ARB 生成帮助文案），在 Flutter 初始化前分派（Linux `app/linux/runner/main.cc`、macOS `app/macos/Runner/main.swift`、Windows `app/windows/runner/main.cpp`）。**实现唯一**：Dart 版 CLI（`app/lib/cli/`）已删除。
+- 单测：`app/test/mcp_protocol_test.dart`（配置值语义、恒定时间比较、缓存、MCP 握手/会话/工具列举与调用、工具目录完整性）、`app/test/mcp_http_test.dart`（真实回环 HTTP：鉴权 / Origin / REST / MCP 往返）。

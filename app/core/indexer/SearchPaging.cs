@@ -171,7 +171,7 @@ internal static class SearchPaging
         {
             var legal = (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z')
                 || (c >= '0' && c <= '9') || c == '-' || c == '_';
-            if (!legal) throw new FormatException("cursor 不是 base64url");
+            if (!legal) throw new FormatException("cursor is not base64url");
         }
         var padded = text.Replace('-', '+').Replace('_', '/');
         padded += (padded.Length % 4) switch
@@ -179,7 +179,7 @@ internal static class SearchPaging
             2 => "==",
             3 => "=",
             0 => "",
-            _ => throw new FormatException("cursor 长度非法"),
+            _ => throw new FormatException("invalid cursor length"),
         };
         return Convert.FromBase64String(padded);
     }

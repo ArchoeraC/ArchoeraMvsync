@@ -71,7 +71,7 @@ Future<void> _pump(WidgetTester tester, {required bool showTimes}) async {
 }
 
 void main() {
-  testWidgets('悬停进度条：时间提示旁显示对应歌词行', (tester) async {
+  testWidgets('hovering the progress bar: the matching lyric line shows next to the time tooltip', (tester) async {
     await _pump(tester, showTimes: false);
     // 未悬停：不渲染提示（时间与歌词都不显示）。
     expect(find.text('第二行'), findsNothing);
@@ -91,7 +91,7 @@ void main() {
     await mouse.removePointer();
   });
 
-  testWidgets('悬停时间气泡跟随指针、不铺满进度条', (tester) async {
+  testWidgets('the hover time bubble follows the pointer instead of filling the progress bar', (tester) async {
     await _pump(tester, showTimes: false);
     final slider = tester.getRect(find.byType(PlaybackSlider));
     final target = Offset(slider.left + slider.width * 0.6, slider.center.dy);
@@ -116,7 +116,7 @@ void main() {
     await mouse.removePointer();
   });
 
-  testWidgets('播放条：悬停气泡渲染在容器之上，且不撑高播放条', (tester) async {
+  testWidgets('player bar: the hover bubble paints above the container without stretching the bar', (tester) async {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
@@ -146,7 +146,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
 
     final bar = tester.getRect(find.byType(PlayerBar));
-    expect(bar.height, 82, reason: '气泡在 Overlay 中，不应撑高播放条容器');
+    expect(bar.height, 82, reason: 'the bubble lives in the Overlay and should not stretch the player bar container');
 
     final slider = tester.getRect(find.byType(PlaybackSlider));
     final target = Offset(slider.left + slider.width * 0.5, slider.center.dy);
@@ -158,11 +158,11 @@ void main() {
 
     // 指针在中部（≈10s）→ 显示 2s 起的「第二行」（当前播放位置 0s）。
     final bubble = tester.getRect(find.text('第二行'));
-    expect(bubble.bottom, lessThan(bar.top), reason: '气泡应渲染在播放条容器之上');
+    expect(bubble.bottom, lessThan(bar.top), reason: 'the bubble should paint above the player bar container');
     await mouse.removePointer();
   });
 
-  testWidgets('showTimes：时间标签与滑块之间留出间距', (tester) async {
+  testWidgets('showTimes: leaves a gap between the time label and the slider', (tester) async {
     await _pump(tester, showTimes: true);
     final left = tester.getRect(find.text('00:00'));
     final slider = tester.getRect(find.byType(PlaybackSlider));

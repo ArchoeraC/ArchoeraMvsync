@@ -79,7 +79,7 @@ const log_add_ext_len: usize = blk: {
         v = nv;
     }
     // 不动点必须在一个块的最大 bin 数内收敛，否则下标上界不成立
-    if (!converged) @compileError("log_add_ext_len: 积分不动点未在 AC3_MAX_COEFS 步内收敛");
+    if (!converged) @compileError("log_add_ext_len: integral fixed point did not converge within AC3_MAX_COEFS steps");
     break :blk @intCast(((v - psd_min) >> 1) + 1);
 };
 
@@ -323,7 +323,7 @@ pub fn bitAllocCalcBap(mask: *const [t.AC3_CRITICAL_BANDS]i16, psd: *const [t.AC
 // ---------------------------------------------------------------------------
 const std = @import("std");
 
-test "psd 映射：exp→psd = 3072 - exp<<7" {
+test "psd mapping: exp->psd = 3072 - exp<<7" {
     t.initStatic();
     var exp: [t.AC3_MAX_COEFS]i8 = @splat(0);
     exp[0] = 0;
@@ -337,14 +337,14 @@ test "psd 映射：exp→psd = 3072 - exp<<7" {
     try std.testing.expectEqual(@as(i16, 3072 - 24 * 128), psd[2]);
 }
 
-test "psd_val_tab：与 3072 - exp<<7 逐值一致" {
+test "psd_val_tab: matches 3072 - exp<<7 per value" {
     for (0..256) |i| {
         const e: i32 = @as(i8, @bitCast(@as(u8, @intCast(i))));
         try std.testing.expectEqual(@as(i16, @intCast(3072 - (e << 7))), psd_val_tab[i]);
     }
 }
 
-test "log_add_ext：与 log_add_tab[min(adr,255)] 逐值一致，且覆盖推导出的索引上界" {
+test "log_add_ext: matches log_add_tab[min(adr,255)] per value and covers the derived index upper bound" {
     // 扩表长度必须覆盖「可达最大索引」：psd ∈ [-13184, 19456]，
     // 积分不动点 v_max 满足 (v_max - psd_min) >> 1 <= 16449（见 log_add_ext_len 推导）。
     try std.testing.expect(log_add_ext_len > 16449);
@@ -355,7 +355,7 @@ test "log_add_ext：与 log_add_tab[min(adr,255)] 逐值一致，且覆盖推导
     try std.testing.expectEqual(t.log_add_tab[255], log_add_ext[log_add_ext_len - 1]);
 }
 
-test "bap 展开查表：与逐 bin 钳位后查表逐值一致（含可证范围边界）" {
+test "bap expansion table: matches per-bin clamped lookup (including provable range boundary)" {
     t.initStatic();
     var a: i32 = bap_lut_low;
     while (a < bap_lut_low + @as(i32, @intCast(bap_lut_len))) : (a += 1) {
@@ -366,7 +366,7 @@ test "bap 展开查表：与逐 bin 钳位后查表逐值一致（含可证范�
     }
 }
 
-test "bap：强信号高 bap，弱信号低 bap" {
+test "bap: strong signal yields high bap, weak signal low bap" {
     t.initStatic();
     var mask: [t.AC3_CRITICAL_BANDS]i16 = @splat(0);
     var psd: [t.AC3_MAX_COEFS]i16 = @splat(0);

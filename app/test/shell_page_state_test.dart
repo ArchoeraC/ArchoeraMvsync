@@ -64,7 +64,7 @@ Widget _host(Animation<double> animation) {
 
 void main() {
   group('ShellPageSelection', () {
-    test('默认未选择；set 写值、相同值去重', () {
+    test('unselected by default; set writes the value and dedupes identical ones', () {
       final container = ProviderContainer();
       addTearDown(container.dispose);
 
@@ -85,8 +85,8 @@ void main() {
     });
   });
 
-  group('壳内容展开/收起', () {
-    testWidgets('保留平台与 Tab 选择（不回到默认 NT / 首个 Tab）', (tester) async {
+  group('shell content expands/collapses', () {
+    testWidgets('keeps the platform and tab selection (does not reset to default NT / first tab)', (tester) async {
       final c = AnimationController(
         vsync: const TestVSync(),
         duration: const Duration(milliseconds: 100),

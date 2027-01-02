@@ -20,9 +20,9 @@ cd "$(dirname "$0")"
 PROD=0
 [ "${1:-}" = "--prod" ] && PROD=1
 
-skip() { echo "[cross-macos] 跳过：$*" >&2; exit 0; }
-command -v clang >/dev/null 2>&1 || skip "未检测到 clang"
-command -v rustup >/dev/null 2>&1 || skip "未检测到 rustup"
+skip() { echo "[cross-macos] skip: $*" >&2; exit 0; }
+command -v clang >/dev/null 2>&1 || skip "clang not found"
+command -v rustup >/dev/null 2>&1 || skip "rustup not found"
 
 SDK="${MACOS_SDK:-}"
 if [ -z "$SDK" ]; then
@@ -35,12 +35,12 @@ fi
 if [ -z "$SDK" ] && command -v xcrun >/dev/null 2>&1; then
   SDK="$(xcrun --show-sdk-path 2>/dev/null || true)"
 fi
-[ -n "$SDK" ] && [ -d "$SDK" ] || skip "未找到 macOS SDK（用 MACOS_SDK 指定）"
+[ -n "$SDK" ] && [ -d "$SDK" ] || skip "macOS SDK not found (set MACOS_SDK)"
 case "$SDK" in */) SDK="${SDK%/}";; esac
 
 for t in aarch64-apple-darwin x86_64-apple-darwin; do
   rustup target add "$t" >/dev/null 2>&1 || true
-  rustup target list --installed | grep -qx "$t" || skip "缺少 rust target $t"
+  rustup target list --installed | grep -qx "$t" || skip "missing rust target $t"
 done
 
 # 链接驱动：clang 需显式 --target / -isysroot（rustc 不会代为传递）；
@@ -70,7 +70,7 @@ else
   OUT="build/archoera-vault-macos-test"
 fi
 
-echo "[cross-macos] SDK=$SDK min=$MACOSX_DEPLOYMENT_TARGET 构建双架构…"
+echo "[cross-macos] SDK=$SDK min=$MACOSX_DEPLOYMENT_TARGET building both architectures..."
 for t in aarch64-apple-darwin x86_64-apple-darwin; do
   cargo build --release --target "$t" "${FEATURES[@]}"
 done
@@ -80,7 +80,7 @@ if command -v llvm-lipo >/dev/null 2>&1; then
   llvm-lipo -create -output "$OUT" \
     target/aarch64-apple-darwin/release/archoera-vault \
     target/x86_64-apple-darwin/release/archoera-vault
-  echo "[cross-macos] universal 产物（llvm-lipo）："
+  echo "[cross-macos] universal artifact (llvm-lipo):"
   file "$OUT"
   llvm-lipo -info "$OUT"
 elif command -v lipo >/dev/null 2>&1; then
@@ -101,9 +101,9 @@ if [ -n "$OUT" ] && command -v llvm-otool >/dev/null 2>&1; then
   LIBS="$(llvm-otool -L "$OUT" | tail -n +2 | awk '{print $1}')"
   echo "[cross-macos] minos=$MINOS"
   echo "$LIBS" | sed 's/^/  link: /'
-  [ "$MINOS" = "$MACOSX_DEPLOYMENT_TARGET" ] || { echo "✗ minos($MINOS) ≠ 部署目标($MACOSX_DEPLOYMENT_TARGET)" >&2; exit 1; }
-  case "$LIBS" in *Security.framework*) : ;; *) echo "✗ 未链接 Security.framework（Keychain 后端缺失）" >&2; exit 1;; esac
+  [ "$MINOS" = "$MACOSX_DEPLOYMENT_TARGET" ] || { echo "✗ minos($MINOS) != deployment target($MACOSX_DEPLOYMENT_TARGET)" >&2; exit 1; }
+  case "$LIBS" in *Security.framework*) : ;; *) echo "✗ Security.framework not linked (Keychain backend missing)" >&2; exit 1;; esac
 fi
 
-echo "[cross-macos] 交叉编译检查通过 ✔（运行期行为仍须 macOS 真机）"
+echo "[cross-macos] cross-compile check ok ✔ (runtime behavior still needs a real macOS machine)"
 if [ -n "$OUT" ]; then ls -lh "$OUT"; else ls -lh target/*-apple-darwin/release/archoera-vault; fi

@@ -51,7 +51,7 @@ mixin _SearchQuery on _SearchServiceCore, _SearchBuild {
       }
       return hits;
     } catch (err) {
-      Log.w('search', '本地索引搜索失败，回退 LIKE: $err');
+      Log.w('search', 'local index search failed, falling back to LIKE: $err');
       _status = LocalSearchStatus.error('$err');
       return null;
     }
@@ -81,14 +81,14 @@ mixin _SearchQuery on _SearchServiceCore, _SearchBuild {
       final request = fallbackSearchRequestJson(query: keyword, limit: limit);
       final (code, text) = lib.fallbackSearch(libraryDb, request);
       if (code != 0) {
-        Log.w('search', '降级检索失败（code=$code），回退 Dart LIKE: $text');
+        Log.w('search', 'fallback search failed (code=$code), falling back to Dart LIKE: $text');
         return null;
       }
       final root = decodeIndexerJson(text);
       if (!isCurrentApiVersion(root['api'])) return null;
       return parseSearchHits(root['items']);
     } catch (err) {
-      Log.w('search', '降级检索异常，回退 Dart LIKE: $err');
+      Log.w('search', 'fallback search error, falling back to Dart LIKE: $err');
       return null;
     }
   }
@@ -129,7 +129,7 @@ mixin _SearchQuery on _SearchServiceCore, _SearchBuild {
         ),
       );
     } catch (err) {
-      Log.d('search', '查询日志写入失败（已忽略）: $err');
+      Log.d('search', 'query log write failed (ignored): $err');
     }
   }
 
@@ -155,7 +155,7 @@ mixin _SearchQuery on _SearchServiceCore, _SearchBuild {
       );
       final (code, text) = lib.decorateSearch(libraryDb, request);
       if (code != 0) {
-        Log.w('search', '结果装饰失败（code=$code），保持无高亮: $text');
+        Log.w('search', 'result decoration failed (code=$code), keeping no highlight: $text');
         return null;
       }
       final root = decodeIndexerJson(text);
@@ -187,7 +187,7 @@ mixin _SearchQuery on _SearchServiceCore, _SearchBuild {
       }
       return SearchDecorations(highlights: highlights, snippets: snippets);
     } catch (err) {
-      Log.w('search', '结果装饰异常，保持无高亮: $err');
+      Log.w('search', 'result decoration error, keeping no highlight: $err');
       return null;
     }
   }

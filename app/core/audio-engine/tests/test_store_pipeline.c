@@ -69,18 +69,18 @@ int main(int argc, char **argv)
     const char *file = argv[1];
 
     FILE *f = fopen(file, "rb");
-    CHECK(f != NULL, "fopen（可读）");
+    CHECK(f != NULL, "fopen (readable)");
     if (!f) return 1;
 
     fseek(f, 0, SEEK_END);
     long flen = ftell(f);
     fseek(f, 0, SEEK_SET);
-    CHECK(flen > 0, "文件非空");
+    CHECK(flen > 0, "file not empty");
     if (flen <= 0) { fclose(f); return 1; }
 
     unsigned char *bytes = (unsigned char *)malloc((size_t)flen);
     if (!bytes || fread(bytes, 1, (size_t)flen, f) != (size_t)flen) {
-        CHECK(bytes && 0, "fread 读入完整");
+        CHECK(bytes && 0, "fread read fully");
         fclose(f);
         free(bytes);
         return 1;
@@ -90,7 +90,7 @@ int main(int argc, char **argv)
     SegStore *st = segstore_new((uint64_t)flen, 0, 0);
     CHECK(st != NULL, "segstore_new");
     if (!st || segstore_fill(st, 0, bytes, (size_t)flen) != 0) {
-        CHECK(0, "segstore_fill（整曲预填）");
+        CHECK(0, "segstore_fill (full-track prefill)");
         free(bytes);
         if (st) segstore_destroy(st);
         return 1;
@@ -107,38 +107,38 @@ int main(int argc, char **argv)
     EngineConfig bad = cfg;
     bad.output_channels = 0;
     AudioPipeline *pb = pipeline_create(file, &bad, dummy_output, NULL);
-    CHECK(pb == NULL, "非法声道数 0 被拒绝");
+    CHECK(pb == NULL, "invalid channel count 0 rejected");
     if (pb) pipeline_destroy(pb);
     bad.output_channels = 9;
     pb = pipeline_create(file, &bad, dummy_output, NULL);
-    CHECK(pb == NULL, "非法声道数 9 被拒绝");
+    CHECK(pb == NULL, "invalid channel count 9 rejected");
     if (pb) pipeline_destroy(pb);
 
     AudioPipeline *pd = pipeline_create(file, &cfg, dummy_output, NULL);
-    CHECK(pd != NULL, "pipeline_create（磁盘路径）打开");
+    CHECK(pd != NULL, "pipeline_create (disk path) opened");
     AudioPipeline *ps = pipeline_create_store(st, &cfg, dummy_output, NULL);
-    CHECK(ps != NULL, "pipeline_create_store（SegStore 源）打开");
+    CHECK(ps != NULL, "pipeline_create_store (SegStore source) opened");
 
     if (pd && ps) {
-        CHECK(pipeline_get_source_sample_rate(pd) > 0, "磁盘源采样率可读");
+        CHECK(pipeline_get_source_sample_rate(pd) > 0, "disk source sample rate readable");
         CHECK(pipeline_get_source_sample_rate(pd) ==
-              pipeline_get_source_sample_rate(ps), "两路源采样率一致");
+              pipeline_get_source_sample_rate(ps), "both sources share sample rate");
         CHECK(pipeline_get_source_channels(pd) ==
-              pipeline_get_source_channels(ps), "两路源声道一致");
+              pipeline_get_source_channels(ps), "both sources share channels");
         CHECK(pipeline_get_output_sample_rate(pd) > 0 &&
               pipeline_get_output_sample_rate(pd) ==
-              pipeline_get_output_sample_rate(ps), "两路输出采样率一致");
+              pipeline_get_output_sample_rate(ps), "both outputs share sample rate");
         CHECK(pipeline_get_output_channels(pd) == 2 &&
               pipeline_get_output_channels(pd) ==
-              pipeline_get_output_channels(ps), "两路输出声道一致(2)");
+              pipeline_get_output_channels(ps), "both outputs have 2 channels");
 
         long disk = run_pipeline(pd);
         long mem  = run_pipeline(ps);
         fprintf(stderr, "      disk pcm frames=%ld / store pcm frames=%ld\n",
                 disk, mem);
-        CHECK(disk > 0, "磁盘路径 pcm 流出帧数 > 0");
-        CHECK(mem > 0,  "store 内存源 pcm 流出帧数 > 0");
-        CHECK(disk == mem, "磁盘与 store 两路 pcm 帧数一致");
+        CHECK(disk > 0, "disk path pcm frames > 0");
+        CHECK(mem > 0,  "store in-memory source pcm frames > 0");
+        CHECK(disk == mem, "disk and store pcm frame counts match");
     }
 
     if (pd) pipeline_destroy(pd);
@@ -146,7 +146,7 @@ int main(int argc, char **argv)
     segstore_destroy(st);
 
     if (g_fail) {
-        fprintf(stderr, "test_store_pipeline: FAILED（累计失败 %d）\n", g_fail);
+        fprintf(stderr, "test_store_pipeline: FAILED (%d total failures)\n", g_fail);
         return 1;
     }
     fprintf(stderr, "test_store_pipeline: ALL PASS\n");

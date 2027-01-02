@@ -45,7 +45,7 @@ func newSession(t *testing.T, srv *httptest.Server, cacheDir string) (*Session, 
 		case raw := <-s.Events():
 			var ev map[string]any
 			if err := json.Unmarshal(raw, &ev); err != nil {
-				t.Fatalf("事件不是 JSON: %s", raw)
+				t.Fatalf("event is not json: %s", raw)
 			}
 			events = append(events, ev)
 			if ev["type"] == "ready" || ev["type"] == "error" {
@@ -54,7 +54,7 @@ func newSession(t *testing.T, srv *httptest.Server, cacheDir string) (*Session, 
 		case <-time.After(50 * time.Millisecond):
 		}
 	}
-	t.Fatal("等待 ready / error 超时")
+	t.Fatal("timeout waiting for ready / error")
 	return nil, nil
 }
 
@@ -66,7 +66,7 @@ func waitResult(t *testing.T, s *Session, id string) map[string]any {
 		case raw := <-s.Events():
 			var ev map[string]any
 			if err := json.Unmarshal(raw, &ev); err != nil {
-				t.Fatalf("事件不是 JSON: %s", raw)
+				t.Fatalf("event is not json: %s", raw)
 			}
 			if ev["type"] == "result" && ev["id"] == id {
 				return ev
@@ -74,7 +74,7 @@ func waitResult(t *testing.T, s *Session, id string) map[string]any {
 		case <-time.After(50 * time.Millisecond):
 		}
 	}
-	t.Fatalf("等待 result %s 超时", id)
+	t.Fatalf("timeout waiting for result %s", id)
 	return nil
 }
 
@@ -96,7 +96,7 @@ func TestOpenLoginAndListSongs(t *testing.T) {
 			sawToken.Store(true)
 			q := r.URL.Query()
 			if q.Get("limit") != "500" || q.Get("sort") != "added_at" {
-				t.Errorf("分页/排序参数丢失: %s", r.URL.RawQuery)
+				t.Errorf("paging/sort params lost: %s", r.URL.RawQuery)
 			}
 			_, _ = w.Write([]byte(`{"songs":[{"id":7,"title":"晴天","artist":"周杰伦","album":"叶惠美","duration":269.5,"file_size":123,"format":"flac","bit_rate":900,"sample_rate":44100}],"total":1,"limit":500,"offset":0}`))
 		default:
@@ -107,22 +107,22 @@ func TestOpenLoginAndListSongs(t *testing.T) {
 
 	s, events := newSession(t, srv, t.TempDir())
 	if (*events)[len(*events)-1]["type"] != "ready" {
-		t.Fatalf("未 ready: %v", *events)
+		t.Fatalf("not ready: %v", *events)
 	}
 	for _, ev := range *events {
 		if ev["type"] == "token" && (ev["accessToken"] != "t1" || ev["refreshToken"] != "r1") {
-			t.Fatalf("token 事件错误: %v", ev)
+			t.Fatalf("unexpected token event: %v", ev)
 		}
 	}
 	if loginCalls.Load() != 1 {
-		t.Fatalf("login 次数 = %d, want 1", loginCalls.Load())
+		t.Fatalf("login calls = %d, want 1", loginCalls.Load())
 	}
 	if err := s.Call("1", "listSongs", json.RawMessage(`{"limit":500,"sort":"added_at","order":"desc"}`)); err != nil {
 		t.Fatal(err)
 	}
 	ev := waitResult(t, s, "1")
 	if ev["ok"] != true {
-		t.Fatalf("listSongs 失败: %v", ev)
+		t.Fatalf("listSongs failed: %v", ev)
 	}
 	data := ev["data"].(map[string]any)
 	if data["total"].(float64) != 1 {
@@ -134,7 +134,7 @@ func TestOpenLoginAndListSongs(t *testing.T) {
 		t.Fatalf("song = %v", first)
 	}
 	if !sawToken.Load() {
-		t.Fatal("songs 未带 Bearer token")
+		t.Fatal("songs request missing bearer token")
 	}
 }
 
@@ -173,7 +173,7 @@ func TestRefreshOn401(t *testing.T) {
 	}
 	ev := waitResult(t, s, "a")
 	if ev["ok"] != true {
-		t.Fatalf("listAlbums 失败: %v", ev)
+		t.Fatalf("listAlbums failed: %v", ev)
 	}
 	if refreshCalls.Load() != 1 || songsCalls.Load() != 2 {
 		t.Fatalf("refresh=%d calls=%d", refreshCalls.Load(), songsCalls.Load())
@@ -211,7 +211,7 @@ func TestLyrics404AndCoverCache(t *testing.T) {
 	}
 	ev := waitResult(t, s, "l")
 	if ev["ok"] != true {
-		t.Fatalf("歌词 404 应返回空结果: %v", ev)
+		t.Fatalf("lyrics 404 should return an empty result: %v", ev)
 	}
 
 	if err := s.Call("c", "getCover", json.RawMessage(`{"kind":"song","id":1}`)); err != nil {
@@ -219,25 +219,25 @@ func TestLyrics404AndCoverCache(t *testing.T) {
 	}
 	cov := waitResult(t, s, "c")
 	if cov["ok"] != true {
-		t.Fatalf("getCover 失败: %v", cov)
+		t.Fatalf("getCover failed: %v", cov)
 	}
 	path := cov["data"].(map[string]any)["path"].(string)
 	if filepath.Dir(path) != filepath.Join(cache, "srv-1") {
-		t.Fatalf("封面路径 = %s", path)
+		t.Fatalf("artwork path = %s", path)
 	}
 	b, err := os.ReadFile(path)
 	if err != nil || string(b) != "PNGDATA" {
-		t.Fatalf("封面内容 = %q, err=%v", b, err)
+		t.Fatalf("artwork body = %q, err=%v", b, err)
 	}
 	// 第二次命中缓存，不再请求服务端。
 	if err := s.Call("c2", "getCover", json.RawMessage(`{"kind":"song","id":1}`)); err != nil {
 		t.Fatal(err)
 	}
 	if ev := waitResult(t, s, "c2"); ev["data"].(map[string]any)["cached"] != true {
-		t.Fatalf("第二次未命中缓存: %v", ev)
+		t.Fatalf("second call did not hit cache: %v", ev)
 	}
 	if coverHits.Load() != 1 {
-		t.Fatalf("cover 请求次数 = %d, want 1", coverHits.Load())
+		t.Fatalf("cover requests = %d, want 1", coverHits.Load())
 	}
 }
 
@@ -260,12 +260,12 @@ func TestStreamURLQuality(t *testing.T) {
 	}
 	ev := waitResult(t, s, "u")
 	if ev["ok"] != true {
-		t.Fatalf("getStreamUrl 失败: %v", ev)
+		t.Fatalf("getStreamUrl failed: %v", ev)
 	}
 	u := ev["data"].(map[string]any)["url"].(string)
 	for _, want := range []string{"/api/v1/songs/5/play", "format=mp3", "quality=320", "access_token=tok"} {
 		if !strings.Contains(u, want) {
-			t.Fatalf("url %q 缺少 %q", u, want)
+			t.Fatalf("url %q missing %q", u, want)
 		}
 	}
 }

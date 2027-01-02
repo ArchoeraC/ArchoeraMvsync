@@ -28,7 +28,7 @@ void main() {
   void write(String name, String content) =>
       f(name).writeAsStringSync(content, flush: true);
 
-  test('capture 移走容器文件（含 .tmp*），不动无关文件', () {
+  test('capture moves the container files (including .tmp*) and leaves unrelated files alone', () {
     write('credentials.vault', 'V1');
     write('credentials.vault.bak', 'V0');
     write('device.key', 'DEV');
@@ -45,13 +45,13 @@ void main() {
       'vault.auth',
       'credentials.vault.tmp.123',
     ]) {
-      expect(f(name).existsSync(), isFalse, reason: '$name 应已移入备份');
+      expect(f(name).existsSync(), isFalse, reason: '$name should have been moved into the backup');
     }
-    expect(f('library.db').readAsStringSync(), 'NOT-VAULT', reason: '无关文件不动');
+    expect(f('library.db').readAsStringSync(), 'NOT-VAULT', reason: 'unrelated files untouched');
     expect(snap.capturedFiles, contains('credentials.vault'));
   });
 
-  test('restore 回滚：删除 init 半成品并把原容器移回', () {
+  test('restore rolls back: deletes the half-finished init and moves the original container back', () {
     write('credentials.vault', 'OLD');
     write('device.key', 'OLD-DEV');
     final snap = VaultSwitchSnapshot.capture(dataDir.path);
@@ -65,15 +65,15 @@ void main() {
 
     expect(f('credentials.vault').readAsStringSync(), 'OLD');
     expect(f('device.key').readAsStringSync(), 'OLD-DEV');
-    expect(f('sshare.bin').existsSync(), isFalse, reason: '半成品应被清掉');
+    expect(f('sshare.bin').existsSync(), isFalse, reason: 'the half-finished output is removed');
     expect(
       VaultSwitchSnapshot.backupDirFor(dataDir.path).existsSync(),
       isFalse,
-      reason: '回滚后不留备份目录',
+      reason: 'no backup directory is left after rollback',
     );
   });
 
-  test('discard：切换成功即丢弃备份（旧容器作废）', () {
+  test('discard: the backup is dropped once the switch succeeds (old container invalidated)', () {
     write('credentials.vault', 'OLD');
     final snap = VaultSwitchSnapshot.capture(dataDir.path);
     write('credentials.vault', 'NEW'); // 新方案已建成
@@ -87,7 +87,7 @@ void main() {
     expect(f('device.key').existsSync(), isFalse);
   });
 
-  test('崩溃恢复：无容器时自动移回上次中断的备份', () {
+  test('crash recovery: without a container the interrupted backup is moved back', () {
     // 上次切换中断：备份里躺着旧容器，数据目录里没有容器
     final backup = VaultSwitchSnapshot.backupDirFor(dataDir.path)
       ..createSync(recursive: true);
@@ -108,7 +108,7 @@ void main() {
     expect(f('credentials.vault').readAsStringSync(), 'INTERRUPTED');
   });
 
-  test('崩溃恢复：已有容器时清除陈旧备份（那是作废的旧密钥材料）', () {
+  test('crash recovery: stale backups are removed when a container exists (that is invalidated key material)', () {
     final backup = VaultSwitchSnapshot.backupDirFor(dataDir.path)
       ..createSync(recursive: true);
     File('${backup.path}/credentials.vault')

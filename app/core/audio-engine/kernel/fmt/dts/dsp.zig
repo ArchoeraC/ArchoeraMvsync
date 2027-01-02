@@ -588,7 +588,7 @@ pub fn lfeX96Fixed(dst: []i32, src: []const i32, hist: *i32, len: usize) void {
     hist.* = prev;
 }
 
-test "dsp: imdctHalf32 输出有界" {
+test "dsp: imdctHalf32 output stays bounded" {
     var in: [32]i32 = @splat(1000);
     var out: [32]i32 = undefined;
     imdctHalf32(&out, &in);

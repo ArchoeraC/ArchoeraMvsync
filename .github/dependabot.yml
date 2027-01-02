@@ -31,13 +31,7 @@ updates:
       - dependencies
       - ci
 
-  # ── Rust（archoerashell / tempo-rs / vault-rs）──
-  - package-ecosystem: cargo
-    directory: /app/core/shell
-    schedule:
-      interval: weekly
-    open-pull-requests-limit: 0 # 停用版本更新（见文件头）
-    labels: [dependencies, rust]
+  # ── Rust（tempo-rs / vault-rs）──
   - package-ecosystem: cargo
     directory: /app/core/audio-engine/tempo-rs
     schedule:

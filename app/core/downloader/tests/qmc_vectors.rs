@@ -91,5 +91,5 @@ fn musicex_needs_external_key() {
     let parsed = parse_musicex_tag(&file).unwrap();
     assert_eq!(parsed.media_file_name, name);
     let err = qmc_decrypt(&file, &HashMap::new()).unwrap_err().to_string();
-    assert_eq!(err, "执行部分操作时发生错误");
+    assert_eq!(err, "error occurred while performing part of the operation");
 }

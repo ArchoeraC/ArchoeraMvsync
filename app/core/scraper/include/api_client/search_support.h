@@ -64,7 +64,7 @@ inline bool httpGetText(HttpClient& http, const ScraperConfig& cfg, const std::s
     std::string err;
     const bool ok = http.perform("GET", url, cfg.userAgent,
                                  cfg.requestTimeoutMs, {}, nullptr, body, code, err);
-    if (!ok) lastError = "GET 失败: " + err;
+    if (!ok) lastError = "GET failed: " + err;
     return ok;
 }
 
@@ -77,7 +77,7 @@ inline bool httpGetBinary(HttpClient& http, const ScraperConfig& cfg, const std:
     const bool ok = http.perform("GET", url, cfg.userAgent,
                                  cfg.requestTimeoutMs, {}, nullptr, text, code, err);
     if (!ok) {
-        lastError = "GET 失败: " + err;
+        lastError = "GET failed: " + err;
         return false;
     }
     data.assign(text.begin(), text.end());
@@ -95,11 +95,11 @@ inline bool downloadCover(HttpClient& http, const ScraperConfig& cfg, const char
     if (httpGetBinary(http, cfg, coverUrl, data, &code, lastError) && code == 200 && !data.empty()) {
         result.coverData = std::move(data);
         result.coverMime = detectImageMime(result.coverData);
-        SCRAPER_LOGI(NULL, "[scraper]   %s 封面下载成功: %zu bytes, mime=%s",
+        SCRAPER_LOGI(NULL, "[scraper]   %s cover download ok: %zu bytes, mime=%s",
                      source, result.coverData.size(), result.coverMime.c_str());
         return true;
     }
-    SCRAPER_LOGE(NULL, "[scraper]   %s 封面下载失败: HTTP %ld, 数据大小=%zu",
+    SCRAPER_LOGE(NULL, "[scraper]   %s cover download failed: HTTP %ld, size=%zu bytes",
                  source, code, data.size());
     return false;
 }

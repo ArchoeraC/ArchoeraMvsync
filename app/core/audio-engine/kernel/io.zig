@@ -518,7 +518,7 @@ pub const Reader = struct {
 
 const testing = std.testing;
 
-test "openMem: read 前进 / peek 不消耗" {
+test "openMem: read advances, peek does not consume" {
     var r = Reader.openMem("ABCDEFGH");
     var buf: [4]u8 = undefined;
     try testing.expectEqual(@as(usize, 4), try r.read(&buf));
@@ -532,7 +532,7 @@ test "openMem: read 前进 / peek 不消耗" {
     try testing.expectEqual(@as(usize, 0), try r.read(&buf));
 }
 
-test "openMem: seek 三种 origin" {
+test "openMem: seek with three origins" {
     var r = Reader.openMem("0123456789");
     var buf: [2]u8 = undefined;
     try r.seek(5, .start);
@@ -550,7 +550,7 @@ test "openMem: seek 三种 origin" {
     try testing.expectError(error.SeekFailed, r.seek(-1, .start));
 }
 
-test "readAt: memory 绝对偏移读取，不改 pos" {
+test "readAt: memory absolute offset read without changing pos" {
     var r = Reader.openMem("0123456789");
     var buf: [4]u8 = undefined;
     try testing.expectEqual(@as(usize, 4), try r.readAt(&buf, 3));
@@ -560,7 +560,7 @@ test "readAt: memory 绝对偏移读取，不改 pos" {
     try testing.expectEqual(@as(usize, 0), try r.readAt(&buf, 999));
 }
 
-test "readAt: file 绝对偏移读取，不改 pos；与 read 交错一致" {
+test "readAt: file absolute offset read without changing pos, consistent when interleaved with read" {
     var tmp = testing.tmpDir(.{});
     defer tmp.cleanup();
     const io = std.Io.Threaded.global_single_threaded.io();
@@ -586,7 +586,7 @@ test "readAt: file 绝对偏移读取，不改 pos；与 read 交错一致" {
     try testing.expectEqualStrings("ijklmnop", &big);
 }
 
-test "openMem: abort 后 read/peek/seek 返回 Aborted" {
+test "openMem: read, peek and seek return Aborted after abort" {
     var r = Reader.openMem("hello");
     r.abort();
     var buf: [4]u8 = undefined;
@@ -595,7 +595,7 @@ test "openMem: abort 后 read/peek/seek 返回 Aborted" {
     try testing.expectError(error.Aborted, r.seek(0, .start));
 }
 
-test "openPath: 文件 read/peek/seek/size" {
+test "openPath: file read, peek, seek and size" {
     var tmp = testing.tmpDir(.{});
     defer tmp.cleanup();
     const data = "file-content-1234567890";
@@ -643,11 +643,11 @@ test "openPath: 文件 read/peek/seek/size" {
     try testing.expectError(error.SeekFailed, r.seek(-1, .start));
 }
 
-test "openPath: 不存在的文件返回 OpenFailed" {
+test "openPath: missing file returns OpenFailed" {
     try testing.expectError(error.OpenFailed, Reader.openPath("/nonexistent/definitely-missing.bin"));
 }
 
-test "openPath: 区间内 seek 保留前瞻缓存（IO-01），区间外作废" {
+test "openPath: a seek inside the range keeps the lookahead cache (IO-01), outside it is invalidated" {
     var tmp = testing.tmpDir(.{});
     defer tmp.cleanup();
     const io = std.Io.Threaded.global_single_threaded.io();
@@ -727,7 +727,7 @@ test "openPath: 区间内 seek 保留前瞻缓存（IO-01），区间外作废" 
     try testing.expectEqualSlices(u8, data[len - 8 ..], cross[0..8]);
 }
 
-test "openSource: file:// URI 与裸路径等价（含百分号解码）" {
+test "openSource: a file:// URI equals a bare path (including percent decoding)" {
     var tmp = testing.tmpDir(.{});
     defer tmp.cleanup();
     const io = std.Io.Threaded.global_single_threaded.io();
@@ -765,7 +765,7 @@ test "openSource: file:// URI 与裸路径等价（含百分号解码）" {
     try testing.expectEqual(@as(u64, data.len), try r2.size());
 }
 
-test "callback 形态: 基本读取" {
+test "callback form: basic read" {
     const Ctx = struct {
         data: []const u8,
         pos: usize = 0,
@@ -798,7 +798,7 @@ test "callback 形态: 基本读取" {
     try testing.expectEqualStrings(ctx.data, buf[0..ctx.data.len]);
 }
 
-test "openCallback: read/peek/seek 与底层流位置一致" {
+test "openCallback: read, peek and seek match the underlying stream position" {
     const Ctx = struct {
         data: []const u8,
         pos: usize = 0,
@@ -872,7 +872,7 @@ test "openCallback: read/peek/seek 与底层流位置一致" {
     try testing.expectError(error.SeekFailed, r.seek(-1, .start));
 }
 
-test "openCallback: 大请求先交还已预读字节（不丢数据）" {
+test "openCallback: a large request returns prefetched bytes first (no data loss)" {
     const Ctx = struct {
         data: []const u8,
         pos: usize = 0,
@@ -969,7 +969,7 @@ fn cbReader(h: *CbHarness, peek_buf: []u8) Reader {
     }, peek_buf);
 }
 
-test "openCallback: EOF 后 seek 回起点逐字节一致" {
+test "openCallback: seek back to the start after EOF is byte identical" {
     const payload = "0123456789abcdefghij"; // 20 字节
     var h = CbHarness{ .data = payload };
     const peek_buf = try testing.allocator.alloc(u8, peek_buffer_size);
@@ -997,7 +997,7 @@ test "openCallback: EOF 后 seek 回起点逐字节一致" {
     try testing.expectEqualStrings("789a", &one);
 }
 
-test "openCallback: 缓冲窗口内 start/end/current 定位不触碰宿主" {
+test "openCallback: start, end and current inside the buffer window never touch the host" {
     const payload = "0123456789abcdefghij"; // 20 字节
     // 分块 5：peek 10 只把 [0,10) 读进缓冲（宿主 pos=10），窗口之外才会碰宿主。
     var h = CbHarness{ .data = payload, .max_read = 5 };
@@ -1037,7 +1037,7 @@ test "openCallback: 缓冲窗口内 start/end/current 定位不触碰宿主" {
     try testing.expectEqual(@as(u8, 'f'), (try r.readByte()).?);
 }
 
-test "openCallback: 宿主 seek 失败时保留预读与游标（不跳字节）" {
+test "openCallback: a failed host seek keeps the prefetch and cursor (no skipped bytes)" {
     const payload = "0123456789"; // 10 字节
     // 分块 5：peek 5 只驻留 [0,5)，窗口外的目标（7）必然委托宿主。
     var h = CbHarness{ .data = payload, .max_read = 5 };
@@ -1069,7 +1069,7 @@ test "openCallback: 宿主 seek 失败时保留预读与游标（不跳字节）
     try testing.expectEqual(@as(u8, '7'), (try r.readByte()).?);
 }
 
-test "openCallback: current 负向 seek 跨缓冲由宿主回退且位置正确" {
+test "openCallback: a negative current seek across the buffer falls back to the host with the correct position" {
     const payload = "0123456789abcdefghijklmnopqrstuvwxyzABCD"; // 40 字节
     // 分块 8：读 20 字节后缓冲窗口 base=16（[16,24)），回退到 12 必须委托宿主。
     var h = CbHarness{ .data = payload, .max_read = 8 };

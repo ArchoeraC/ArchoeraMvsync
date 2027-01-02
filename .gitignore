@@ -89,7 +89,6 @@ app/core/scanner/scanner-ffi/obj/
 # 6. Rust（cdylib / staticlib / CLI）
 # ============================================================================
 app/core/downloader/target/
-app/core/shell/target/
 app/core/vault-rs/target/
 app/core/audio-engine/tempo-rs/target/
 app/core/vault-rs/build/

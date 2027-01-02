@@ -135,7 +135,7 @@ def full_round(cli: str, library: str, work: str, label: str, index: str,
                extra: list[str], rnd: int) -> dict:
     """跑一轮 `--full`，并补齐 EraStore 的 file/live 字节、段数与 docs。"""
     cmd = full_build_cmd(cli, library, index, extra)
-    print(f"-- 全量 {label} 轮 {rnd}: {' '.join(x for x in cmd[3:])}")
+    print(f"-- full {label} round {rnd}: {' '.join(x for x in cmd[3:])}")
     r = run_measured(cmd, f"full_{label}_r{rnd}", work)
     r["round"] = rnd
     st = era_stats(cli, index)
@@ -160,12 +160,12 @@ def query_run(qb: str, work: str, index: str, label: str, pinyin_on: bool,
     if os.path.exists(out):
         os.remove(out)
     cmd = query_cmd(qb, index, label, pinyin_on, repeats, warmup, limit, out)
-    print(f"-- 查询延迟 {label} limit={limit} (pinyin={'on' if pinyin_on else 'off'}) …")
+    print(f"-- query latency {label} limit={limit} (pinyin={'on' if pinyin_on else 'off'}) ...")
     r = run_measured(cmd, f"qbench_{label}_{limit}", work)
     if r["rc"] != 0 or not os.path.exists(out):
         raise SystemExit(
-            f"qbench 失败（rc={r['rc']}，无输出 JSON）："
-            f"见 {work}/qbench_{label}_{limit}.stderr")
+            f"qbench failed (rc={r['rc']}, no output JSON): "
+            f"see {work}/qbench_{label}_{limit}.stderr")
     with open(out, encoding="utf-8") as f:
         data = json.load(f)
     p = data["pooled"]
@@ -179,11 +179,11 @@ def quality_run(qb: str, work: str, library: str, index: str, label: str) -> dic
     if os.path.exists(out):
         os.remove(out)
     cmd = quality_cmd(qb, library, index, out)
-    print(f"-- 召回 / 排序质量 {label} …")
+    print(f"-- recall / ranking quality {label} ...")
     r = run_measured(cmd, f"qeval_{label}", work)
     if r["rc"] != 0 or not os.path.exists(out):
         raise SystemExit(
-            f"qbench eval 失败（rc={r['rc']}，无输出 JSON）：见 {work}/qeval_{label}.stderr")
+            f"qbench eval failed (rc={r['rc']}, no output JSON): see {work}/qeval_{label}.stderr")
     with open(out, encoding="utf-8") as f:
         data = json.load(f)
     agg = data["aggregate"]["all"]
@@ -198,7 +198,7 @@ def incremental(cli: str, library: str, work: str, label: str, index: str,
                 extra: list[str], k: int = 0) -> dict:
     """跑一次增量（`k` 只用于结果标注，应为本次已 bump 的脏曲数）。"""
     cmd = incremental_cmd(cli, library, index, extra)
-    print(f"-- 增量 {label} …")
+    print(f"-- incremental {label} ...")
     r = run_measured(cmd, f"inc_{label}", work)
     d = r["result"] or {}
     print(f"   wall={r['wall_ms']:.0f}ms durationMs={d.get('durationMs')} "

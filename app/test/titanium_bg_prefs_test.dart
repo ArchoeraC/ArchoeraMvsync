@@ -10,8 +10,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:archoera_mvsync/stores/app_prefs.dart';
 
 void main() {
-  group('流沙背景偏好', () {
-    test('默认值对齐上游 TitaniumRendererOptions', () {
+  group('quicksand background prefs', () {
+    test('defaults align with upstream TitaniumRendererOptions', () {
       final prefs = AppPrefs();
       expect(prefs.playerBgTitaniumPaletteAlgorithm, 'auto');
       expect(prefs.playerBgTitaniumGrain, 0.7);
@@ -22,12 +22,12 @@ void main() {
       expect(prefs.playerBgTitaniumDithering, isTrue);
     });
 
-    test('titanium 类型被接受', () {
+    test('the titanium type is accepted', () {
       final prefs = AppPrefs().copyWithPlayerBackground(type: 'titanium');
       expect(prefs.playerBgType, 'titanium');
     });
 
-    test('copyWithPlayerBackground 读写流沙参数', () {
+    test('copyWithPlayerBackground reads and writes quicksand params', () {
       final prefs = AppPrefs().copyWithPlayerBackground(
         type: 'titanium',
         titaniumPaletteAlgorithm: 'octtree',
@@ -47,7 +47,7 @@ void main() {
       expect(prefs.playerBgTitaniumDithering, isFalse);
     });
 
-    test('流沙参数越界收敛与非法算法回退', () {
+    test('quicksand params converge in range and illegal algorithms fall back', () {
       final high = AppPrefs().copyWithPlayerBackground(
         titaniumGrain: 9,
         titaniumSparkle: -2,

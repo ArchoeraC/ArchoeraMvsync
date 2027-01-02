@@ -548,7 +548,7 @@ fn qmUpdateC(q: i32, x: i32, e: i32) i32 {
     return q;
 }
 
-test "tta 纯函数: dx 尾抽头符号重建 == C 的 ((d>>30)|K) & ~(K-1)" {
+test "tta pure fn: dx tail-tap sign rebuild == C ((d>>30)|K) & ~(K-1)" {
     // d >> 30 在 |d| < 2^31 下只取 -2/-1/0/1 四个象限；逐个象限取代表值 + 两端极值。
     const q30: i32 = 1 << 30;
     const v = [_]i32{
@@ -570,7 +570,7 @@ test "tta 纯函数: dx 尾抽头符号重建 == C 的 ((d>>30)|K) & ~(K-1)" {
     }
 }
 
-test "tta 纯函数: qm 符号掩码更新 == C 三分支（含 minInt(i32) 边界）" {
+test "tta pure fn: qm sign mask update == the three C branches (including the minInt(i32) boundary)" {
     const es = [_]i32{
         std.math.minInt(i32), // 关键：不能靠 `0 -% e` 判号（会自我回绕成负数）
         -2, -1, 0, 1, 2, std.math.maxInt(i32),

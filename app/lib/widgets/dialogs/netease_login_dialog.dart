@@ -167,7 +167,7 @@ class _NeteaseLoginDialogState extends ConsumerState<_NeteaseLoginDialog> {
         });
       }
     } catch (e) {
-      Log.e('netease', '检查登录异常: $e');
+      Log.e('netease', 'check login error: $e');
       if (mounted) setState(() => _status = '${context.l10n.loginFailed}: $e');
     } finally {
       _checking = false;

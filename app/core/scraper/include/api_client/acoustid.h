@@ -157,7 +157,7 @@ public:
         std::string body;
         long code = 0;
         if (!httpPost(url, postData, "application/x-www-form-urlencoded", body, &code) || code != 200) {
-            lastError_ = "AcoustID 查询失败: HTTP " + std::to_string(code);
+            lastError_ = "AcoustID lookup failed: HTTP " + std::to_string(code);
             return results;
         }
 
@@ -192,7 +192,7 @@ public:
                           return a.score > b.score;
                       });
         } catch (const json::exception& e) {
-            lastError_ = std::string("AcoustID JSON 解析失败: ") + e.what();
+            lastError_ = std::string("AcoustID JSON parse failed: ") + e.what();
         }
 
         return results;
@@ -217,7 +217,7 @@ private:
         std::string err;
         const bool ok = http_.perform("POST", url, cfg_.userAgent, cfg_.requestTimeoutMs,
                                       {{"Content-Type", contentType}}, &data, body, code, err);
-        if (!ok) lastError_ = "POST 失败: " + err;
+        if (!ok) lastError_ = "POST failed: " + err;
         return ok;
     }
 

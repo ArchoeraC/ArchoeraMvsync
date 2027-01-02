@@ -33,7 +33,7 @@ String _fieldText(WidgetTester tester) =>
     tester.widget<TextField>(find.byType(TextField)).controller!.text;
 
 void main() {
-  testWidgets('壳内容卸载重建后：顶栏搜索框按 provider 回填（查询不丢）', (tester) async {
+  testWidgets('shell content rebuild after unmount: the top search field refills from the provider (query not lost)', (tester) async {
     // 模拟壳内容卸载/重挂载：顶栏整棵子树被移出树（ProviderScope 常驻，
     // provider 状态因此保留——正是真实场景：壳内容卸载，应用级 provider 还在）。
     final mounted = ValueNotifier(true);
@@ -68,7 +68,7 @@ void main() {
     );
 
     await pump();
-    expect(_fieldText(tester), isEmpty, reason: '初始为空');
+    expect(_fieldText(tester), isEmpty, reason: 'empty initially');
 
     // 输入查询（写入 provider）
     await tester.enterText(find.byType(TextField), '晴天');
@@ -85,10 +85,10 @@ void main() {
     // 而 `/search` 页仍按路由 q 展示结果 → 用户可见的不一致）
     mounted.value = true;
     await tester.pump();
-    expect(_fieldText(tester), '晴天', reason: '重建后不得清空（搜索页仍按该查询展示）');
+    expect(_fieldText(tester), '晴天', reason: 'must not be cleared after rebuild (the search page still shows that query)');
   });
 
-  testWidgets('清空搜索框：provider 一并清空（不留旧查询）', (tester) async {
+  testWidgets('clearing the search field clears the provider too (no stale query)', (tester) async {
     final container = ProviderContainer();
     addTearDown(container.dispose);
 

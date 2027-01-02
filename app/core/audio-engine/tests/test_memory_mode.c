@@ -286,7 +286,7 @@ static ArchoeraMediaEngine *run_store_session(const char *path, const char *sdir
 
     st = segstore_new((uint64_t)flen, 0, 0);
     if (!st || segstore_fill(st, 0, bytes, (size_t)flen) != 0) {
-        fprintf(stderr, "store 整曲预填失败\n");
+        fprintf(stderr, "store full-track prefill failed\n");
         if (st) segstore_destroy(st);
         free(bytes);
         return NULL;
@@ -310,7 +310,7 @@ static ArchoeraMediaEngine *run_store_session(const char *path, const char *sdir
         waited += 5;
     }
     if (waited >= 20000) {
-        fprintf(stderr, "store 引擎 not done within 20s\n");
+        fprintf(stderr, "store engine not done within 20 s\n");
         g_fail = 1;
     }
     return e;
@@ -359,7 +359,7 @@ int main(void)
     mkdir(dir_vol, 0700);
 
     sr = write_sine_wav(wav_path, dur_sec);
-    CHECK(sr == 44100, "生成确定性 44.1k 立体声测试源");
+    CHECK(sr == 44100, "generated deterministic 44.1 kHz stereo test source");
     if (sr != 44100) return 2;
     total_ms = (long)(dur_sec * 1000.0);
 
@@ -374,7 +374,7 @@ int main(void)
     /* 0) 参考解码：同一 pipeline + 同构捕获（窗口真值） */
     rcfg.skip_encoder = true;
     rp = pipeline_create(wav_path, &rcfg, dummy_output, NULL);
-    CHECK(rp != NULL, "参考 pipeline_create");
+    CHECK(rp != NULL, "reference pipeline_create succeeded");
     if (rp) {
         ssize_t n;
         pipeline_set_pcm_out_cb(rp, ref_capture, NULL);
@@ -382,16 +382,16 @@ int main(void)
         pipeline_run(rp);
         pipeline_destroy(rp);
     }
-    CHECK(g_block_count > 0, "参考解码产出 PCM 块");
-    fprintf(stderr, "        参考块数=%d\n", g_block_count);
+    CHECK(g_block_count > 0, "reference decode produced PCM blocks");
+    fprintf(stderr, "        reference block count=%d\n", g_block_count);
 
     /* 1) 无上限会话：整曲可回访 + 窗口与参考一致 + 不落盘 */
     efull = run_mem_session(wav_path, dir_full, -1, 1.0f, errbuf, sizeof(errbuf));
-    CHECK(efull != NULL, "内存模式（无上限）会话可创建");
+    CHECK(efull != NULL, "in-memory mode (no cap) session created");
     if (efull) {
         const long probes[4] = { 200, 1500, 5000, total_ms - 60 };
         ok = 1;
-        CHECK(era_mediaengine_mem_epoch(efull) >= 0, "mem_epoch 可用（>=0）");
+        CHECK(era_mediaengine_mem_epoch(efull) >= 0, "mem_epoch available (>=0)");
         for (int i = 0; i < 4; i++) {
             double md;
             if (era_mediaengine_read_window(efull, (int)probes[i], frames,
@@ -405,13 +405,13 @@ int main(void)
             max_diff(r, r2, frames, &md);
             if (md > 1e-4) ok = 0;
         }
-        CHECK(ok, "无上限会话取窗与参考一致（4 处，≤1e-4）");
+        CHECK(ok, "uncapped session windows match reference (4 probes, <=1e-4)");
         CHECK(!dir_has_stream_files(dir_full),
-              "无上限会话不落盘（无 stream.wav/.pcm）");
+              "uncapped session writes no disk files (no stream.wav/.pcm)");
         CHECK(era_mediaengine_read_window(efull, 1500, 0, l, r) == -2,
-              "frames<=0 → -2");
+              "frames<=0 -> -2");
         CHECK(era_mediaengine_read_window(NULL, 1500, frames, l, r) == -2,
-              "NULL 句柄 → -2");
+              "NULL handle -> -2");
         /* 保存尾部窗口，供小 cap 会话对比（淘汰后近尾仍一致） */
         era_mediaengine_read_window(efull, (int)(total_ms - 60), frames,
                                         l2, r2);
@@ -419,20 +419,20 @@ int main(void)
 
     /* 2) 用户上限会话（1 MiB，远小于整曲 ~2.8MB f32）：滚动淘汰生效 */
     eev = run_mem_session(wav_path, dir_ev, 1024, 1.0f, errbuf, sizeof(errbuf));
-    CHECK(eev != NULL, "内存模式（cap=1MiB）会话可创建");
+    CHECK(eev != NULL, "in-memory mode (cap=1 MiB) session created");
     if (eev) {
         CHECK(!dir_has_stream_files(dir_ev),
-              "cap 会话同样不落盘（无 stream.wav/.pcm）");
+              "capped session writes no disk files (no stream.wav/.pcm)");
         CHECK(era_mediaengine_read_window(eev, (int)(total_ms - 60), frames,
                                               l, r) == 0,
-              "cap 会话近尾窗口可命中（保留尾部）");
+              "capped session near-tail window hits (tail retained)");
         CHECK(era_mediaengine_read_window(eev, 200, frames, l, r) == -1,
-              "cap 会话早期窗口 -1（已滚动淘汰）");
+              "capped session early window returns -1 (rolled out)");
         if (efull) {
             double md;
             max_diff(l, l2, frames, &md);
             CHECK(md <= 1e-4,
-                  "cap 会话近尾窗口与无上限会话一致（淘汰不篡改数据）");
+                  "capped near-tail window matches uncapped session (eviction does not alter data)");
         }
     }
 
@@ -440,12 +440,12 @@ int main(void)
        → AVIO-mem 解码，headless）：ready/done 解码产出与参考一致 + 不落盘；
        destroy 引擎后再 segstore_destroy（store 归调用方，引擎不释放）。 */
     est = run_store_session(wav_path, dir_st, -1, &st, errbuf, sizeof(errbuf));
-    CHECK(est != NULL, "store 内存源会话可创建");
+    CHECK(est != NULL, "store in-memory source session created");
     if (est) {
         ok = 1;
         const long probes[4] = { 200, 1500, 5000, total_ms - 60 };
         CHECK(!dir_has_stream_files(dir_st),
-              "store 会话不落盘（无 stream.wav/.pcm）");
+              "store session writes no disk files (no stream.wav/.pcm)");
         for (int i = 0; i < 4; i++) {
             double md;
             if (era_mediaengine_read_window(est, (int)probes[i], frames,
@@ -459,8 +459,8 @@ int main(void)
             max_diff(r, r2, frames, &md);
             if (md > 1e-4) ok = 0;
         }
-        CHECK(ok, "store 会话取窗与参考一致（4 处，≤1e-4）");
-        CHECK(era_mediaengine_mem_epoch(est) >= 0, "store 会话 mem_epoch 可用");
+        CHECK(ok, "store session windows match reference (4 probes, <=1e-4)");
+        CHECK(era_mediaengine_mem_epoch(est) >= 0, "store session mem_epoch available");
     }
 
     /* 4) 播放会话的 initial_volume **不得**落到管线：pipeline_set_volume 的实现
@@ -469,7 +469,7 @@ int main(void)
        小声一档，表现为「拖进度条后音量突然变大，与起播不一致」。本用例以 0.4
        初始音量建会话，解码 PCM 必须与音量 1.0 的参考完全一致。 */
     evol = run_mem_session(wav_path, dir_vol, -1, 0.4f, errbuf, sizeof(errbuf));
-    CHECK(evol != NULL, "内存模式（initial_volume=0.4）会话可创建");
+    CHECK(evol != NULL, "in-memory mode (initial_volume=0.4) session created");
     if (evol) {
         double md = 0.0;
         ok = era_mediaengine_read_window(evol, 1500, frames, l, r) == 0 &&
@@ -480,7 +480,7 @@ int main(void)
             max_diff(r, r2, frames, &md);
             if (md > 1e-4) ok = 0;
         }
-        CHECK(ok, "播放会话 PCM 不受 initial_volume 影响（限幅阈值不充当音量）");
+        CHECK(ok, "playback session PCM unaffected by initial_volume (limiter threshold is not a volume knob)");
     }
 
     if (efull) archoera_mediaengine_destroy(efull);

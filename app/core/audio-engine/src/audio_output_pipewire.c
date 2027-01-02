@@ -308,12 +308,12 @@ static int ao_pw_api_load(void)
         }
         g_pw_state = 1;
         loaded = 1;
-        ERA_LOGI(NULL, "[audio-output] PipeWire 客户端库: %s\n", candidates[i]);
+        ERA_LOGI(NULL, "[audio-output] PipeWire client library: %s\n", candidates[i]);
         break;
     }
     if (!loaded) {
         g_pw_state = -1;
-        ERA_LOGD(NULL, "[audio-output] 未发现可用的 libpipewire（回退 PulseAudio/ALSA）\n");
+        ERA_LOGD(NULL, "[audio-output] no usable libpipewire found (falling back to PulseAudio/ALSA)\n");
     }
     pthread_mutex_unlock(&g_pw_lock);
     return loaded;
@@ -870,12 +870,12 @@ static ma_result ao_pw_ctx_init(ma_context *ma_ctx,
 
     c->tl = g_pw.thread_loop_new("archoera-pw", NULL);
     if (!c->tl) {
-        ERA_LOGI(NULL, "[audio-output] PipeWire 初始化失败: thread_loop_new\n");
+        ERA_LOGI(NULL, "[audio-output] PipeWire init failed: thread_loop_new\n");
         free(c);
         return MA_NO_BACKEND;
     }
     if (g_pw.thread_loop_start(c->tl) < 0) {
-        ERA_LOGI(NULL, "[audio-output] PipeWire 初始化失败: thread_loop_start\n");
+        ERA_LOGI(NULL, "[audio-output] PipeWire init failed: thread_loop_start\n");
         g_pw.thread_loop_destroy(c->tl);
         free(c);
         return MA_NO_BACKEND;
@@ -884,7 +884,7 @@ static ma_result ao_pw_ctx_init(ma_context *ma_ctx,
     g_pw.thread_loop_lock(c->tl);
     c->pwc = g_pw.context_new(g_pw.thread_loop_get_loop(c->tl), NULL, 0);
     if (!c->pwc) {
-        ERA_LOGI(NULL, "[audio-output] PipeWire 初始化失败: context_new\n");
+        ERA_LOGI(NULL, "[audio-output] PipeWire init failed: context_new\n");
         g_pw.thread_loop_unlock(c->tl);
         g_pw.thread_loop_stop(c->tl);
         g_pw.thread_loop_destroy(c->tl);
@@ -898,7 +898,7 @@ static ma_result ao_pw_ctx_init(ma_context *ma_ctx,
         NULL);
     c->core = g_pw.context_connect(c->pwc, props, 0);
     if (!c->core) {
-        ERA_LOGI(NULL, "[audio-output] PipeWire 初始化失败: context_connect\n");
+        ERA_LOGI(NULL, "[audio-output] PipeWire init failed: context_connect\n");
         ao_pw_destroy_ctx_locked(c);
         g_pw.thread_loop_unlock(c->tl);
         g_pw.thread_loop_stop(c->tl);
@@ -909,7 +909,7 @@ static ma_result ao_pw_ctx_init(ma_context *ma_ctx,
     pw_core_add_listener(c->core, &c->core_hook, &kCoreEvents, c);
     c->registry = pw_core_get_registry(c->core, PW_VERSION_REGISTRY, 0);
     if (!c->registry) {
-        ERA_LOGI(NULL, "[audio-output] PipeWire 初始化失败: get_registry\n");
+        ERA_LOGI(NULL, "[audio-output] PipeWire init failed: get_registry\n");
         ao_pw_destroy_ctx_locked(c);
         g_pw.thread_loop_unlock(c->tl);
         g_pw.thread_loop_stop(c->tl);
@@ -925,7 +925,7 @@ static ma_result ao_pw_ctx_init(ma_context *ma_ctx,
     if (ao_pw_roundtrip(c, 1500) != 0 ||
         ao_pw_roundtrip(c, 1500) != 0 ||
         ao_pw_roundtrip(c, 800) != 0) {
-        ERA_LOGI(NULL, "[audio-output] PipeWire 初始化失败: roundtrip (fatal=%d)\n",
+        ERA_LOGI(NULL, "[audio-output] PipeWire init failed: roundtrip (fatal=%d)\n",
                  c->fatal_error);
         ao_pw_destroy_ctx_locked(c);
         g_pw.thread_loop_unlock(c->tl);
@@ -1228,8 +1228,8 @@ static ma_result ao_pw_dev_init(ma_device *dev, const ma_device_config *cfg,
     if (r < 0 ||
         ao_pw_wait_ready(c, 2000, ao_pw_ready_stream, d) != 0 ||
         d->state == PW_STREAM_STATE_ERROR || d->errored) {
-        ERA_LOGW(NULL, "[audio-output] PipeWire stream %s 初始化失败"
-                       "（sink=%s device=%s）\n",
+        ERA_LOGW(NULL, "[audio-output] PipeWire stream %s init failed"
+                       " (sink=%s device=%s)\n",
                  r < 0 ? "connect" : (d->error[0] ? d->error : "timeout"),
                  target[0] ? target : "<default>",
                  sink ? sink->id : "<default>");

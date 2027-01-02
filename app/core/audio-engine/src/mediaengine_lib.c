@@ -1287,7 +1287,7 @@ static int mediaengine_reverb_ensure_ir_locked(ArchoeraMediaEngine *e, AudioPipe
             ir = reverb_ir_import_file_ex(e->reverb_ir_path, sr, ch,
                                           e->reverb_quality, err, sizeof(err));
             if (!ir) {
-                ERA_LOGW(NULL, "[mediaengine] 重载用户 IR 失败（%s），回退内置预设\n",
+                ERA_LOGW(NULL, "[mediaengine] reload user IR failed (%s), fall back to builtin preset\n",
                          err[0] ? err : "unknown");
             }
         }
@@ -1740,7 +1740,7 @@ static void handle_commit_source(ArchoeraMediaEngine *e)
                            / (double)rate * e->stage_tempo_speed;
         snprintf(msg, sizeof(msg),
                  "staged source misaligned (cursor=%.0fms origin=%.0fms "
-                 "staged=%.0fms)：新源 seek 落点不覆盖旧解码游标，已放弃切换",
+                 "staged=%.0fms): new source seek does not cover old decode cursor, switch abandoned",
                  old_ms, origin_ms, staged_ms);
         json_escape_str(msg, esc, sizeof(esc));
         snprintf(buf, sizeof(buf),
@@ -1897,9 +1897,9 @@ static int mediaengine_switch_sink(ArchoeraMediaEngine *e,
         if (rc < 0) {
             if (errbuf && errcap > 0) {
                 snprintf(errbuf, errcap,
-                    "流式切换到 sink '%s' 失败（设备消失/不支持），"
-                    "当前无输出设备，请重试或重启会话",
-                    e->sink_id[0] ? e->sink_id : "(系统默认)");
+                    "stream switch to sink '%s' failed (device gone/unsupported),"
+                    " no output device now, retry or restart the session",
+                    e->sink_id[0] ? e->sink_id : "(system default)");
             }
             return -1;
         }
@@ -1917,7 +1917,7 @@ static int mediaengine_switch_sink(ArchoeraMediaEngine *e,
             double abs_ms = (double)e->session_offset_ms + pos_ms;
             if (dur_ms > 0 && abs_ms > dur_ms) abs_ms = dur_ms;
             if (mediaengine_stream_rebuild(e, (int64_t)abs_ms, pos_ms) != 0) {
-                ERA_LOGW(NULL, "[mediaengine] 切 sink 后重建管线失败\n");
+                ERA_LOGW(NULL, "[mediaengine] rebuild pipeline after sink switch failed\n");
                 return -1;
             }
         }
@@ -1937,8 +1937,8 @@ static int mediaengine_switch_sink(ArchoeraMediaEngine *e,
     if (!np) {
         if (errbuf && errcap > 0) {
             snprintf(errbuf, errcap,
-                "切换到 sink '%s' 的播放器启动失败（设备消失/不支持），"
-                "沿用原设备", e->sink_id[0] ? e->sink_id : "(系统默认)");
+                "player start on sink '%s' failed (device gone/unsupported),"
+                " keep original device", e->sink_id[0] ? e->sink_id : "(system default)");
         }
         return -1;
     }
@@ -2170,7 +2170,7 @@ static void handle_command(ArchoeraMediaEngine *e, const char *line)
         int ir_changed = 0;
         if (!quality_valid) {
             ok = 0;
-            snprintf(err, sizeof(err), "未知混响质量档位");
+            snprintf(err, sizeof(err), "unknown reverb quality tier");
         }
         pthread_mutex_lock(&e->reverb_lock);
         int quality_changed = quality_valid && new_quality != e->reverb_quality;
@@ -2203,9 +2203,9 @@ static void handle_command(ArchoeraMediaEngine *e, const char *line)
                     ir = reverb_ir_import_file_ex(path, sr, ch, e->reverb_quality,
                                                   err, sizeof(err));
                 } else if (sr <= 0 || ch <= 0) {
-                    snprintf(err, sizeof(err), "管线输出格式未知");
+                    snprintf(err, sizeof(err), "pipeline output format unknown");
                 } else {
-                    snprintf(err, sizeof(err), "引擎会话未就绪");
+                    snprintf(err, sizeof(err), "engine session not ready");
                 }
                 if (ir) {
                     char *new_path = strdup(path);
@@ -2220,7 +2220,7 @@ static void handle_command(ArchoeraMediaEngine *e, const char *line)
                     ir_changed = 1;
                 } else {
                     ok = 0;
-                    if (err[0] == 0) snprintf(err, sizeof(err), "IR 导入失败");
+                    if (err[0] == 0) snprintf(err, sizeof(err), "IR import failed");
                 }
             }
         } else if (ok && have_path && path[0] == 0) {
@@ -2244,7 +2244,7 @@ static void handle_command(ArchoeraMediaEngine *e, const char *line)
                 /* 保持当前用户 IR（若有） */
             } else if (!(have_path && path[0] && e->reverb_ir)) {
                 ok = 0;
-                snprintf(err, sizeof(err), "未知混响预设");
+                snprintf(err, sizeof(err), "unknown reverb preset");
             }
         }
 
@@ -2253,7 +2253,7 @@ static void handle_command(ArchoeraMediaEngine *e, const char *line)
                 if (pipeline_reverb_available(e->p) &&
                     mediaengine_reverb_ensure_ir_locked(e, e->p) != 0) {
                     ok = 0;
-                    snprintf(err, sizeof(err), "混响 IR 绑定失败");
+                    snprintf(err, sizeof(err), "reverb IR bind failed");
                 }
             }
             /* 失败不改当前 IR/播放；仍应用非 IR 参数（滑杆即时生效） */
@@ -2602,7 +2602,7 @@ static int mediaengine_spectrum_start(ArchoeraMediaEngine *e)
         cfg.ctx = e;
         e->spectrum = era_spectrum_service_create(&cfg);
         if (!e->spectrum) {
-            ERA_LOGW(NULL, "[mediaengine] 频谱服务创建失败（分析器不可用/OOM）\n");
+            ERA_LOGW(NULL, "[mediaengine] spectrum service create failed (analyzer unavailable/OOM)\n");
             return -1;
         }
     }
@@ -2659,7 +2659,7 @@ static int mediaengine_stream_begin(ArchoeraMediaEngine *e)
     double v = (double)e->last_volume;
     player_command(e->player, "set_volume", NULL, &v);
     ERA_LOGI(NULL,
-        "[mediaengine] 流式播放启动（首块 PCM 即出声，解码按设备消费节奏推进）\n");
+        "[mediaengine] streaming playback started (first PCM block is audible, decode paced by device consumption)\n");
     return 1;
 }
 
@@ -2674,7 +2674,7 @@ static void mediaengine_stream_seek(ArchoeraMediaEngine *e, double rel_ms)
     abs_ms = (double)e->session_offset_ms + rel_ms;
     if (dur_ms > 0 && abs_ms > dur_ms) abs_ms = dur_ms;
     if (mediaengine_stream_rebuild(e, (int64_t)abs_ms, rel_ms) != 0) {
-        ev_enqueue(e, "{\"type\":\"error\",\"message\":\"seek 重建会话失败，沿用当前播放\"}");
+        ev_enqueue(e, "{\"type\":\"error\",\"message\":\"seek rebuild session failed, keep current playback\"}");
         return;
     }
     /* 立即确认位置（UI 立即回填；随后按设备消费继续推 position） */
@@ -2691,7 +2691,7 @@ static int stream_output_ready(ArchoeraMediaEngine *e)
 {
     int state = player_stream_check_output(e->player);
     if (state <= 0) return state == 0;
-    ERA_LOGW(NULL, "[mediaengine] 输出中断，重开当前设备\n");
+    ERA_LOGW(NULL, "[mediaengine] output interrupted, reopening current device\n");
     if (mediaengine_switch_sink(e, NULL, 0) == 0 &&
         player_stream_check_output(e->player) == 0) return 1;
     player_stream_retry_later(e->player);
@@ -2869,10 +2869,10 @@ static void *engine_thread(void *arg)
             if (native_decoder_pool_begin(1, 2, 16) == 0) {
                 pool_on = 1;
                 ERA_LOGI(NULL,
-                    "[mediaengine] EraAudio 常驻内核池已启用 (ARCHOERA_ERA_POOL)\n");
+                    "[mediaengine] EraAudio resident kernel pool enabled (ARCHOERA_ERA_POOL)\n");
             } else {
                 ERA_LOGE(NULL,
-                    "[mediaengine] EraAudio 常驻内核池启用失败 → 沿用旧 zk_decoder 路径\n");
+                    "[mediaengine] EraAudio resident kernel pool enable failed -> keep old zk_decoder path\n");
             }
         }
     }
@@ -2983,7 +2983,7 @@ static void *engine_thread(void *arg)
            - 否则先尝试 raw 设备流；失败直接 error（不做文件回退）。 */
         if (getenv("ARCHOERA_MEMORY_HEADLESS")) {
             ERA_LOGI(NULL,
-                "[mediaengine] 内存播放模式 headless（无设备，解码入内存块列表）\n");
+                "[mediaengine] memory playback mode headless (no device, decode into memory block list)\n");
             for (;;) {
                 if (QA_LOAD_ACQ(&e->stop_requested)) break;
                 if (e->carry_pending) mediaengine_flush_carry(e);
@@ -3018,7 +3018,7 @@ static void *engine_thread(void *arg)
             streaming = mediaengine_stream_begin(e);
             if (!streaming) {
                 ev_enqueue(e,
-                    "{\"type\":\"error\",\"message\":\"内存播放模式无可用输出设备\"}");
+                    "{\"type\":\"error\",\"message\":\"memory playback mode has no available output device\"}");
                 code = -1;
             } else {
                 code = mediaengine_stream_run(e);
@@ -3072,9 +3072,9 @@ static void *engine_thread(void *arg)
             if (e->wav) wav_finalize(e); /* 转码完成，WAV 头回填后供播放器加载 */
             if (e->pcm) fflush(e->pcm);  /* 频谱读取器需看到完整 stream.pcm */
             if (e->player_file && !QA_LOAD_ACQ(&e->stop_requested)) {
-                ERA_LOGI(NULL, "[mediaengine] 播放器启动 sink=\"%s\" (env/上次选择；"
-                        "播放原生适配见 [player] 日志)\n",
-                        e->sink_id && e->sink_id[0] ? e->sink_id : "(系统默认)");
+                ERA_LOGI(NULL, "[mediaengine] player start sink=\"%s\" (env/last choice;"
+                        " native adaptation in [player] log)\n",
+                        e->sink_id && e->sink_id[0] ? e->sink_id : "(system default)");
                 player_start_options popts = PLAYER_START_OPTIONS_DEFAULT;
                 popts.volume = e->last_volume; /* 与流式路径一致：按会话音量起播 */
                 e->player = player_start_opts(e->wav_file, e->sink_id,
@@ -3193,7 +3193,7 @@ static ArchoeraMediaEngine *mediaengine_create_impl(const char *source,
         e->mem_mode = 1;
         e->mem_cap_bytes = mem_resolve_cap(e);
         ERA_LOGI(NULL,
-                "[mediaengine] 内存播放模式（不落盘）：cap=%lld bytes (cfg=%lld KB)\n",
+                "[mediaengine] memory playback mode (no disk): cap=%lld bytes (cfg=%lld KB)\n",
                 (long long)e->mem_cap_bytes,
                 (long long)e->cfg.pcm_mem_cap_kb);
     }
@@ -3238,10 +3238,10 @@ static ArchoeraMediaEngine *mediaengine_create_impl(const char *source,
         e->chorus_enabled = 0;
         e->chorus_voices = 4;
         e->chorus_step_ms = 20.0;
-        ERA_LOGI(NULL, "[mediaengine] 初始 sink=%s (%s) volume=%.2f\n",
-                e->sink_id && e->sink_id[0] ? e->sink_id : "(系统默认)",
-                from_env ? "env 显式指定"
-                         : (init_id ? "上次选择" : "系统默认"),
+        ERA_LOGI(NULL, "[mediaengine] initial sink=%s (%s) volume=%.2f\n",
+                e->sink_id && e->sink_id[0] ? e->sink_id : "(system default)",
+                from_env ? "set by env"
+                         : (init_id ? "last choice" : "system default"),
                 e->last_volume);
     }
 

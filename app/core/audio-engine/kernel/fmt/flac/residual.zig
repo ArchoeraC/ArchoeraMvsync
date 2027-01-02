@@ -216,7 +216,7 @@ fn decodeResidualsBytes(bytes: []const u8, pred_order: usize, blocksize: usize) 
     return out;
 }
 
-test "residual: k=0 基本解码与符号折叠" {
+test "residual: k=0 basic decode and sign folding" {
     // 残差 [0,1,-1,2,-2,3,-3,0] → u=[0,2,1,4,3,6,5,0]（k=0：q=u，无尾部）
     var w = TestBits.init();
     defer w.deinit();
@@ -232,7 +232,7 @@ test "residual: k=0 基本解码与符号折叠" {
     try testing.expectEqualSlices(i32, &.{ 0, 1, -1, 2, -2, 3, -3, 0 }, out);
 }
 
-test "residual: k=1 带尾部解码" {
+test "residual: k=1 decode with tail bits" {
     // 残差 [0,1,-1,2] → u=[0,2,1,4]（k=1：q=u>>1）
     var w = TestBits.init();
     defer w.deinit();
@@ -248,7 +248,7 @@ test "residual: k=1 带尾部解码" {
     try testing.expectEqualSlices(i32, &.{ 0, 1, -1, 2 }, out);
 }
 
-test "residual: 多分区（rice_order=1，两分区各 samples）" {
+test "residual: multiple partitions (rice_order=1, one partition per sample group)" {
     // blocksize=8，rice_order=1 → 2 分区 × 4 样本
     var w = TestBits.init();
     defer w.deinit();
@@ -266,7 +266,7 @@ test "residual: 多分区（rice_order=1，两分区各 samples）" {
     try testing.expectEqualSlices(i32, &.{ 0, 1, -1, 2, 3, -3, 4, -4 }, out);
 }
 
-test "residual: 第一分区跳过 pred_order 个 warm-up" {
+test "residual: first partition skips pred_order warm-up samples" {
     // blocksize=8，pred_order=2：warm-up 占 out[0..2)，
     // 分区 0 写 out[2..4)（samples-pred_order=2），分区 1 写 out[4..8)
     var w = TestBits.init();
@@ -291,7 +291,7 @@ test "residual: 第一分区跳过 pred_order 个 warm-up" {
     try testing.expectEqualSlices(i32, &.{ 5, 6, 10, 11, 1, 2, 3, 4 }, out);
 }
 
-test "residual: escape 编码（原始有符号位宽）" {
+test "residual: escape encoding (raw signed bit width)" {
     // method 0, order 0, k=rice_esc=15，raw_bits=4，4 个 4 位有符号值
     var w = TestBits.init();
     defer w.deinit();
@@ -308,7 +308,7 @@ test "residual: escape 编码（原始有符号位宽）" {
     try testing.expectEqualSlices(i32, &.{ -8, 7, -1, 0 }, out);
 }
 
-test "residual: 非法输入 → Corrupt" {
+test "residual: invalid input -> Corrupt" {
     // method_type = 3
     var w1 = TestBits.init();
     defer w1.deinit();

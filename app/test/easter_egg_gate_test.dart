@@ -73,7 +73,7 @@ class _FakeRandom implements math.Random {
 }
 
 void main() {
-  test('pickEasterEgg：概率命中 + 按权重加权抽取', () {
+  test('pickEasterEgg: probability hit plus a weighted draw', () {
     expect(kEasterEggEffects, hasLength(10));
     // 权重：致命 #1/#5=1、烦人 #2/#9=2、其余=3 → 合计 24。
     expect(kEasterEggEffects.fold<int>(0, (s, e) => s + e.weight), 24);
@@ -106,10 +106,10 @@ void main() {
     for (var i = 0; i < 500; i++) {
       seen.add(pickEasterEgg(chance: 1, random: rng)!.id);
     }
-    expect(seen.length, kEasterEggEffects.length, reason: '应能覆盖全部彩蛋');
+    expect(seen.length, kEasterEggEffects.length, reason: 'must cover every easter egg');
   });
 
-  testWidgets('警告门：三个「确定」按钮，点击任一都执行同一彩蛋', (tester) async {
+  testWidgets('warning gate: three "OK" buttons and any of them triggers the same easter egg', (tester) async {
     var runs = 0;
     final effect = EasterEggEffect(
       id: 'test',

@@ -36,7 +36,7 @@ pub const Plan = struct {
     pub const sample_exact_gate = false;
 };
 
-test "tempo placeholder: 参数域与 C 头一致" {
+test "tempo placeholder: the parameter domain matches the C header" {
     try std.testing.expectEqual(@as(f64, 0.5), Plan.speed_min);
     try std.testing.expectEqual(@as(f64, 2.0), Plan.speed_max);
     try std.testing.expect(!Plan.sample_exact_gate);

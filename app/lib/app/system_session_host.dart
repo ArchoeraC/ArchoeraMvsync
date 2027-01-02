@@ -55,13 +55,13 @@ class _SystemSessionHostState extends ConsumerState<SystemSessionHost> {
   Future<void> _onSessionEnd() async {
     if (_quitting) return;
     _quitting = true;
-    Log.i('lifecycle', '收到系统关机/注销信号，保存状态后主动退出');
+    Log.i('lifecycle', 'received system shutdown/logout signal, saving state then quitting');
     try {
-      await quitApplication(ref, reason: '系统关机/注销');
+      await quitApplication(ref, reason: 'system shutdown/logout');
     } catch (e, st) {
       // 落盘/桥接收尾失败也不能把进程留在关机流程里：系统随后会 SIGKILL，
       // 这里主动结束，至少保证不再弹窗阻塞关机。
-      Log.e('lifecycle', '会话结束退出失败，强制结束：$e\n$st');
+      Log.e('lifecycle', 'session end quit failed, forcing exit: $e\n$st');
       exit(0);
     }
   }

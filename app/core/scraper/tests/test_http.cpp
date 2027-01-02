@@ -160,12 +160,12 @@ int main() {
     if (onlineEnabled()) {
         testOnline();
     } else {
-        std::printf("[skip] 网络用例：设置 ARCHOERA_ONLINE_TEST=1 启用\n");
+        std::printf("[skip] network tests: set ARCHOERA_ONLINE_TEST=1 to enable\n");
     }
     if (failures != 0) {
-        std::fprintf(stderr, "test_http: %d 项失败\n", failures);
+        std::fprintf(stderr, "test_http: %d checks failed\n", failures);
         return 1;
     }
-    std::printf("test_http: 全部通过\n");
+    std::printf("test_http: all passed\n");
     return 0;
 }

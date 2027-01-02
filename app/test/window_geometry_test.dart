@@ -14,7 +14,7 @@ void main() {
   const size = WindowSize(1280, 720);
   const pos = (x: 120, y: 90);
 
-  test('普通窗口：尺寸 + 位置都写', () {
+  test('normal window: both size and position are written', () {
     expect(
       windowGeometryToPersist(
         size: size,
@@ -26,7 +26,7 @@ void main() {
     );
   });
 
-  test('无位置（Wayland / 查询失败）：只写尺寸', () {
+  test('no position (Wayland / query failed): size only', () {
     expect(
       windowGeometryToPersist(
         size: size,
@@ -38,7 +38,7 @@ void main() {
     );
   });
 
-  test('最大化 / 全屏不写（避免下次启动先撑满再跳回）', () {
+  test('maximized / fullscreen states are not written (avoids starting huge then shrinking)', () {
     for (final flags in [(true, false), (false, true), (true, true)]) {
       expect(
         windowGeometryToPersist(
@@ -53,7 +53,7 @@ void main() {
     }
   });
 
-  test('尺寸缺失 / 非正数不写', () {
+  test('missing / non-positive sizes are not written', () {
     expect(
       windowGeometryToPersist(
         size: null,

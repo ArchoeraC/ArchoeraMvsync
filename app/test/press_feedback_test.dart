@@ -37,7 +37,7 @@ Widget _host(Widget child, {bool disableAnimations = false}) => MaterialApp(
 );
 
 void main() {
-  testWidgets('SStateLayer：悬停 5%、按下 8%、松开恢复', (tester) async {
+  testWidgets('SStateLayer: hover 5%, pressed 8%, restored on release', (tester) async {
     var taps = 0;
     await tester.pumpWidget(
       _host(
@@ -61,7 +61,7 @@ void main() {
     expect(
       _overlayColor(tester, layer).a,
       closeTo(kStateHoverAlpha, 0.005),
-      reason: '悬停应显示 5% 状态层',
+      reason: 'hover should show a 5% state layer',
     );
 
     final gesture = await tester.startGesture(
@@ -72,14 +72,14 @@ void main() {
     expect(
       _overlayColor(tester, layer).a,
       closeTo(kStatePressedAlpha, 0.005),
-      reason: '按下应显示 8% 状态层',
+      reason: 'pressed should show an 8% state layer',
     );
     await gesture.up();
     await tester.pumpAndSettle();
     expect(taps, 1);
   });
 
-  testWidgets('SStateLayer：禁用/无回调时不显示任何状态反馈', (tester) async {
+  testWidgets('SStateLayer: no state feedback while disabled or without a callback', (tester) async {
     await tester.pumpWidget(
       _host(
         const SizedBox(
@@ -96,7 +96,7 @@ void main() {
     await gesture.up();
   });
 
-  testWidgets('性能模式（disableAnimations）仍保留静态按下反馈', (tester) async {
+  testWidgets('performance mode (disableAnimations) keeps the static pressed feedback', (tester) async {
     var taps = 0;
     await tester.pumpWidget(
       _host(
@@ -117,7 +117,7 @@ void main() {
     expect(
       _overlayColor(tester, layer).a,
       closeTo(kStatePressedAlpha, 0.005),
-      reason: '性能模式不能把按下反馈一并去掉',
+      reason: 'performance mode must not remove the pressed feedback as well',
     );
     await gesture.up();
     await tester.pump();
@@ -125,7 +125,7 @@ void main() {
     expect(taps, 1);
   });
 
-  testWidgets('SStateLayer：键盘聚焦 10% 且 Enter/Space 可激活', (tester) async {
+  testWidgets('SStateLayer: keyboard focus 10% with Enter / Space activation', (tester) async {
     var taps = 0;
     final node = FocusNode();
     addTearDown(node.dispose);
@@ -148,15 +148,15 @@ void main() {
     expect(
       _overlayColor(tester, layer).a,
       closeTo(kStateFocusAlpha, 0.005),
-      reason: '聚焦应显示 10% 状态层',
+      reason: 'focus should show a 10% state layer',
     );
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await tester.sendKeyEvent(LogicalKeyboardKey.space);
     await tester.pumpAndSettle();
-    expect(taps, 2, reason: 'Enter/Space 都应触发激活');
+    expect(taps, 2, reason: 'both Enter and Space should activate');
   });
 
-  testWidgets('嵌套状态层：点行内按钮只压亮子控件，不压暗整行', (tester) async {
+  testWidgets('nested state layers: tapping an inline button lights the child only, not the whole row', (tester) async {
     await tester.pumpWidget(
       _host(
         SizedBox(
@@ -181,13 +181,13 @@ void main() {
     expect(
       _overlayColor(tester, layers.last).a,
       closeTo(kStatePressedAlpha, 0.005),
-      reason: '子控件按下应有反馈',
+      reason: 'the child should give feedback when pressed',
     );
-    expect(_overlayColor(tester, layers.first).a, 0, reason: '点行内按钮不应把整行也压暗');
+    expect(_overlayColor(tester, layers.first).a, 0, reason: 'tapping an inline button should not dim the whole row');
     await gesture.up();
   });
 
-  testWidgets('SButton 按下有可见状态层，禁用时无反馈', (tester) async {
+  testWidgets('SButton shows a visible state layer when pressed and none while disabled', (tester) async {
     var taps = 0;
     await tester.pumpWidget(
       _host(SButton(label: '确定', onPressed: () => taps++)),
@@ -198,7 +198,7 @@ void main() {
     expect(
       _overlayColor(tester, button).a,
       greaterThan(0),
-      reason: '按钮按下应有覆盖层反馈（不被底色遮挡）',
+      reason: 'a pressed button should show the overlay feedback (not hidden by the base color)',
     );
     await gesture.up();
     await tester.pumpAndSettle();
@@ -212,7 +212,7 @@ void main() {
     await g2.up();
   });
 
-  testWidgets('SSegmented 选项按下有状态层', (tester) async {
+  testWidgets('SSegmented options show a state layer when pressed', (tester) async {
     var selected = 'a';
     await tester.pumpWidget(
       _host(
@@ -237,7 +237,7 @@ void main() {
     expect(selected, 'b');
   });
 
-  test('主题：性能模式保留静态按下色，仅去掉水波纹', () {
+  test('theme: performance mode keeps the static pressed color and only drops the ripple', () {
     final normal = buildAppTheme(AppPalette.dark, Brightness.dark);
     final perf = buildAppTheme(
       AppPalette.dark,
@@ -246,7 +246,7 @@ void main() {
     );
     expect(normal.highlightColor.a, closeTo(kStatePressedAlpha, 0.005));
     expect(perf.highlightColor.a, closeTo(kStatePressedAlpha, 0.005));
-    expect(perf.highlightColor.a, isNot(0), reason: '性能模式不能把按下色设透明');
+    expect(perf.highlightColor.a, isNot(0), reason: 'performance mode must not make the pressed color transparent');
     expect(perf.splashColor.a, 0);
     expect(perf.splashFactory, NoSplash.splashFactory);
     expect(normal.hoverColor.a, closeTo(kStateHoverAlpha, 0.005));

@@ -39,7 +39,7 @@ internal static class EraStoreMixedPositionsTests
             for (var i = 1; i <= 23; i++)
                 oldDocs.Add(RomanDoc(i));
             IndexBuilder.Build(path, oldDocs, Options(docsPerSegment: 1, gen: 1, noPositions: false));
-            Program.Check("混合位置: 旧索引 23 段全部带位置",
+            Program.Check("mixed positions: the old index has positions in all 23 segments",
                 IndexStats.Collect(path).Segments == 23,
                 IndexStats.Collect(path).Segments.ToString());
 
@@ -55,10 +55,10 @@ internal static class EraStoreMixedPositionsTests
                     NoPositionFields = BuildDefaults.CreateNoPositionFields(),
                 });
 
-            Program.Check("混合位置: 增量后触发合并且收敛到 1 段",
+            Program.Check("mixed positions: an incremental run triggers a merge and converges to 1 segment",
                 result.Merged && result.SegmentCount == 1,
                 $"merged={result.Merged} segs={result.SegmentCount}");
-            Program.Check("混合位置: 合并后 verify 通过",
+            Program.Check("mixed positions: verify passes after merging",
                 IndexVerifier.Verify(path).Ok,
                 string.Join(" | ", IndexVerifier.Verify(path).Errors));
 
@@ -76,20 +76,20 @@ internal static class EraStoreMixedPositionsTests
 
                 if (!seg.Dict.TryFind(FieldId.LyricsRomanization, "qing", out var info)) continue;
                 found = true;
-                Program.Check("混合位置: 合并后词条 dict flag bit0=0",
+                Program.Check("mixed positions: after merging the term dict flag bit0=0",
                     !info.HasPositions, $"flags=0x{info.Flags:X2}");
                 var cursor = seg.Postings.Open(info.PostOffset, info.Df);
-                Program.Check("混合位置: 合并后游标 HasPositions=false",
+                Program.Check("mixed positions: after merging the cursor has HasPositions=false",
                     cursor.Next() && !cursor.HasPositions,
                     $"hasPos={cursor.HasPositions} tf={cursor.CurrentTf}");
             }
-            Program.Check("混合位置: 合并后能找到 LyricsRomanization 词条", found);
-            Program.Check("混合位置: 同段 Title 词条仍保留位置（仅该词条降级）",
+            Program.Check("mixed positions: LyricsRomanization terms are found after merging", found);
+            Program.Check("mixed positions: Title terms in the same segment keep positions (only that term degrades)",
                 titleStillPositioned, titleStillPositioned.ToString());
 
             var phrase = EraQueryPlan.ExecuteDetailed(
                 reader, "{lyrics_rom_tok} : \"qing tian\"", -1);
-            Program.Check("混合位置: 短语降级为 AND（24 首全部召回 / Positioned=false）",
+            Program.Check("mixed positions: phrases degrade to AND (all 24 tracks recalled, Positioned=false)",
                 phrase.Candidates.Count == 24 && phrase.AnyPhraseDowngraded,
                 $"{phrase.Candidates.Count}/{phrase.AnyPhraseDowngraded}");
         }
@@ -109,22 +109,22 @@ internal static class EraStoreMixedPositionsTests
             IndexBuilder.Build(path, TwoRomanDocs(), Options(docsPerSegment: 1, gen: 1, noPositions: false));
 
             var result = Merger.Merge(path, new[] { 0, 1 });
-            Program.Check("全有位置: 合并 2 段", result.LiveDocs == 2, result.LiveDocs.ToString());
-            Program.Check("全有位置: verify 通过", IndexVerifier.Verify(path).Ok,
+            Program.Check("all positioned: merges 2 segments", result.LiveDocs == 2, result.LiveDocs.ToString());
+            Program.Check("all positioned: verify passes", IndexVerifier.Verify(path).Ok,
                 string.Join(" | ", IndexVerifier.Verify(path).Errors));
 
             using var reader = new StoreReader(path);
             var seg = reader.OpenPerSegment()[0];
-            Program.Check("全有位置: 词条 dict flag bit0=1",
+            Program.Check("all positioned: the term dict flag bit0=1",
                 seg.Dict.TryFind(FieldId.LyricsRomanization, "qing", out var info) && info.HasPositions,
                 "missing");
             var cursor = seg.Postings.Open(info.PostOffset, info.Df);
-            Program.Check("全有位置: 游标 HasPositions=true",
+            Program.Check("all positioned: the cursor has HasPositions=true",
                 cursor.Next() && cursor.HasPositions, $"hasPos={cursor.HasPositions}");
 
             var phrase = EraQueryPlan.ExecuteDetailed(
                 reader, "{lyrics_rom_tok} : \"qing tian\"", -1);
-            Program.Check("全有位置: 短语仍校验相邻（只命中 doc0 / 未降级）",
+            Program.Check("all positioned: phrases still check adjacency (only doc0 matches, no degradation)",
                 phrase.Candidates.Count == 1 && !phrase.AnyPhraseDowngraded,
                 $"{phrase.Candidates.Count}/{phrase.AnyPhraseDowngraded}");
         }
@@ -149,26 +149,26 @@ internal static class EraStoreMixedPositionsTests
                 Options(docsPerSegment: 1, gen: 1, noPositions: true));
 
             var result = Merger.Merge(path, new[] { 0, 1 });
-            Program.Check("全无位置: 合并 2 段", result.LiveDocs == 2, result.LiveDocs.ToString());
-            Program.Check("全无位置: verify 通过", IndexVerifier.Verify(path).Ok,
+            Program.Check("no positions at all: merges 2 segments", result.LiveDocs == 2, result.LiveDocs.ToString());
+            Program.Check("no positions at all: verify passes", IndexVerifier.Verify(path).Ok,
                 string.Join(" | ", IndexVerifier.Verify(path).Errors));
 
             using var reader = new StoreReader(path);
             var seg = reader.OpenPerSegment()[0];
-            Program.Check("全无位置: 整段没有 Positions section",
+            Program.Check("no positions at all: the segment has no Positions section",
                 !reader.TryGetSectionBody(SectionKind.Positions, seg.SegmentId, out var positions)
                     && positions.IsEmpty,
                 "unexpected positions section");
-            Program.Check("全无位置: 词条 dict flag bit0=0",
+            Program.Check("no positions at all: the term dict flag bit0=0",
                 seg.Dict.TryFind(FieldId.LyricsRomanization, "qing", out var info) && !info.HasPositions,
                 "missing");
             var cursor = seg.Postings.Open(info.PostOffset, info.Df);
-            Program.Check("全无位置: 游标 HasPositions=false",
+            Program.Check("no positions at all: the cursor has HasPositions=false",
                 cursor.Next() && !cursor.HasPositions, $"hasPos={cursor.HasPositions}");
 
             var phrase = EraQueryPlan.ExecuteDetailed(
                 reader, "{lyrics_rom_tok} : \"qing tian\"", -1);
-            Program.Check("全无位置: 短语按 AND（2 首 / Positioned=false）",
+            Program.Check("no positions at all: phrases use AND (2 tracks, Positioned=false)",
                 phrase.Candidates.Count == 2 && phrase.AnyPhraseDowngraded,
                 $"{phrase.Candidates.Count}/{phrase.AnyPhraseDowngraded}");
         }

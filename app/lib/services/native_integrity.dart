@@ -273,12 +273,12 @@ class NativeIntegrity {
     if (_isPackagedLayout()) {
       Log.e(
         'ffi',
-        '发布包缺少 $manifestName（native/ 目录存在但清单缺失），'
-        '已跳过原生库完整性校验（SEC-08）——请重新打包',
+        'release build is missing $manifestName (native/ exists but manifest is absent), '
+        'native library integrity check skipped (SEC-08); please repackage',
       );
       return;
     }
-    Log.w('ffi', '未找到 $manifestName，开发态跳过原生库完整性校验（SEC-08）');
+    Log.w('ffi', '$manifestName not found, integrity check skipped in dev mode (SEC-08)');
   }
 
   /// 是否处于打包布局：可执行文件祖先链里存在 `native/` 目录（但清单缺失）。
@@ -298,6 +298,6 @@ class NativeIntegrity {
   static void _warnUnsignedOnce() {
     if (_warnedUnsigned) return;
     _warnedUnsigned = true;
-    Log.w('ffi', '完整性清单缺少 $manifestSignatureName 签名，回退为仅摘要校验（SEC-08）');
+    Log.w('ffi', 'integrity manifest has no $manifestSignatureName signature, falling back to digest-only check (SEC-08)');
   }
 }

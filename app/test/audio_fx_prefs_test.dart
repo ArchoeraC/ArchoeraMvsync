@@ -10,12 +10,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:archoera_mvsync/stores/app_prefs.dart';
 
 void main() {
-  group('变调偏好', () {
-    test('默认原调（0 半音）', () {
+  group('pitch shift prefs', () {
+    test('defaults to the original key (0 semitones)', () {
       expect(AppPrefs().pitchSemitones, 0.0);
     });
 
-    test('copyWithPitch 读写并夹取到 [-12, 12]', () {
+    test('copyWithPitch round-trips and clamps to [-12, 12]', () {
       expect(AppPrefs().copyWithPitch(3.5).pitchSemitones, 3.5);
       expect(AppPrefs().copyWithPitch(-8).pitchSemitones, -8.0);
       expect(AppPrefs().copyWithPitch(99).pitchSemitones, pitchMaxSemitones);
@@ -23,14 +23,14 @@ void main() {
     });
   });
 
-  group('响度归一化偏好', () {
-    test('默认关闭 / track 口径', () {
+  group('loudness normalization prefs', () {
+    test('off by default / track mode', () {
       final prefs = AppPrefs();
       expect(prefs.normalizationEnabled, isFalse);
       expect(prefs.normalizationAlbum, isFalse);
     });
 
-    test('copyWithNormalization 写开关与 album 口径', () {
+    test('copyWithNormalization writes the toggle and the album mode', () {
       final prefs = AppPrefs().copyWithNormalization(true, album: true);
       expect(prefs.normalizationEnabled, isTrue);
       expect(prefs.normalizationAlbum, isTrue);
@@ -39,12 +39,12 @@ void main() {
     });
   });
 
-  group('多声道合并偏好', () {
-    test('默认关闭（逐位旁通）', () {
+  group('multichannel merge prefs', () {
+    test('off by default (bit-exact bypass)', () {
       expect(AppPrefs().channelMergeEnabled, isFalse);
     });
 
-    test('copyWithChannelMerge 读写开关', () {
+    test('copyWithChannelMerge round-trips the toggle', () {
       expect(AppPrefs().copyWithChannelMerge(true).channelMergeEnabled, isTrue);
       expect(
         AppPrefs()
@@ -56,15 +56,15 @@ void main() {
     });
   });
 
-  group('多重奏偏好', () {
-    test('默认关闭 / 4 份 / 20ms', () {
+  group('chorus prefs', () {
+    test('off by default / 4 copies / 20 ms', () {
       final prefs = AppPrefs();
       expect(prefs.chorusEnabled, isFalse);
       expect(prefs.chorusVoices, chorusDefaultVoices);
       expect(prefs.chorusStepMs, chorusDefaultStepMs);
     });
 
-    test('copyWithChorus 读写并夹取到合法范围', () {
+    test('copyWithChorus round-trips and clamps to the legal range', () {
       final prefs = AppPrefs().copyWithChorus(
         enabled: true,
         voices: 16,
@@ -93,7 +93,7 @@ void main() {
       expect(AppPrefs().copyWithChorus(stepMs: 3000).chorusStepMs, 3000.0);
     });
 
-    test('总跨度上限：份数越多，可用错开越小', () {
+    test('total span cap: more copies mean a smaller usable offset', () {
       expect(chorusMaxStepMsFor(1), chorusStepMaxMs);
       expect(chorusMaxStepMsFor(4), chorusStepMaxMs);
       expect(chorusMaxStepMsFor(21), 3000.0);
@@ -117,8 +117,8 @@ void main() {
     });
   });
 
-  group('卷积混响偏好', () {
-    test('默认关闭 / hall / 湿比 0.25 / 预延迟 20ms', () {
+  group('convolution reverb prefs', () {
+    test('off by default / hall / wet 0.25 / pre-delay 20 ms', () {
       final prefs = AppPrefs();
       expect(prefs.reverbEnabled, isFalse);
       expect(prefs.reverbPreset, 'hall');
@@ -128,7 +128,7 @@ void main() {
       expect(prefs.reverbIrPath, isEmpty);
     });
 
-    test('copyWithReverb 读写并夹取范围 / 非法值回退', () {
+    test('copyWithReverb round-trips and clamps / illegal values fall back', () {
       final prefs = AppPrefs().copyWithReverb(
         enabled: true,
         preset: 'plate',
@@ -183,7 +183,7 @@ void main() {
       );
     });
 
-    test('内置预设清空用户 IR 路径；custom 保留/写入路径', () {
+    test('built-in presets clear the user IR path; custom keeps/writes the path', () {
       final custom = AppPrefs().copyWithReverb(
         preset: 'custom',
         irPath: '/tmp/my_ir.wav',
@@ -204,35 +204,35 @@ void main() {
     });
   });
 
-  group('归一化兜底增益', () {
-    test('无分析结果 / 非有限值 → 0', () {
+  group('normalization fallback gain', () {
+    test('no analysis result / non-finite -> 0', () {
       expect(normalizationGainDb(), 0.0);
       expect(normalizationGainDb(lufs: double.nan), 0.0);
       expect(normalizationGainDb(lufs: double.infinity), 0.0);
     });
 
-    test('达到目标响度 → 0；低于目标 → 正增益', () {
+    test('at the target loudness -> 0; below the target -> positive gain', () {
       expect(normalizationGainDb(lufs: normalizationTargetLufs), 0.0);
       expect(normalizationGainDb(lufs: -23), 5.0);
       expect(normalizationGainDb(lufs: -13), -5.0);
     });
 
-    test('峰值削波保护：峰值 0.5 → 增益不超过 +6.02dB', () {
+    test('peak clipping guard: peak 0.5 -> gain at most +6.02 dB', () {
       // 目标 -18、曲目 -30 名义增益 +12；峰值 0.5 限制到 ~+6.02dB。
       final gain = normalizationGainDb(lufs: -30, peak: 0.5);
       expect(gain, closeTo(6.0206, 1e-3));
     });
 
-    test('峰值有余量时名义增益不被限制', () {
+    test('the nominal gain is not limited when the peak has headroom', () {
       // 峰值 0.2 → 峰限 ~+13.98dB，名义 +5dB 生效。
       expect(normalizationGainDb(lufs: -23, peak: 0.2), 5.0);
     });
 
-    test('峰值满刻度：任何正增益都被限制为 0', () {
+    test('peak at full scale: any positive gain is limited to 0', () {
       expect(normalizationGainDb(lufs: -23, peak: 1.0), 0.0);
     });
 
-    test('病态值收敛到 [-60, +24]', () {
+    test('pathological values clamp to [-60, +24]', () {
       expect(normalizationGainDb(lufs: 100), -60.0);
       expect(normalizationGainDb(lufs: -120), 24.0);
     });

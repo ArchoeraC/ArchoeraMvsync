@@ -97,7 +97,7 @@ def normalize(raw_path: str, out_path: str, version: str) -> None:
         family = purl.split("/", 1)[0].removeprefix("pkg:") if purl else "unknown"
         families[family] = families.get(family, 0) + 1
     summary = " ".join(f"{k}={v}" for k, v in sorted(families.items()))
-    print(f"[sbom] 组件 {len(kept)}（{summary}）；依赖边 {len(dependencies)}")
+    print(f"[sbom] components {len(kept)} ({summary}); dependency edges {len(dependencies)}")
 
 
 def main(argv: list[str]) -> int:

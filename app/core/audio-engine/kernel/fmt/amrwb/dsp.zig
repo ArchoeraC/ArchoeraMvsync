@@ -338,7 +338,7 @@ pub fn hbFirFilter(out: []f32, fir_coef: []const f32, mem: []f32, in: []const f3
     @memcpy(mem, data[in_len .. in_len + T.HB_FIR_SIZE]);
 }
 
-test "amr_set_fixed_gain 形状" {
+test "amr_set_fixed_gain shape" {
     var pe: [4]f32 = .{ -14.0, -14.0, -14.0, -14.0 };
     const pred = [4]f32{ 0.2, 0.3, 0.4, 0.5 };
     const g = amrSetFixedGain(1.0, 0.0, &pe, 30.0, &pred);
@@ -346,13 +346,13 @@ test "amr_set_fixed_gain 形状" {
     try std.testing.expect(std.math.isFinite(g));
 }
 
-test "Lfg: 确定性初值" {
+test "Lfg: deterministic seed" {
     var a = Lfg.initSeed(1);
     var b = Lfg.initSeed(1);
     for (0..100) |_| try std.testing.expectEqual(a.get(), b.get());
 }
 
-test "lsp 往返：单位激励合成不致发散" {
+test "lsp round trip: unit impulse synthesis does not diverge" {
     // 平凡用例：全 0.25 附近 ISF → LPC 有界
     var isf: [16]f32 = undefined;
     for (0..16) |i| isf[i] = @floatCast(0.02 + @as(f32, @floatFromInt(i)) * 0.03);

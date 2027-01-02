@@ -32,7 +32,7 @@ fn main() {
     let data = match std::fs::read(input) {
         Ok(d) => d,
         Err(e) => {
-            eprintln!("读取失败 {input}: {e}");
+            eprintln!("read failed {input}: {e}");
             exit(1);
         }
     };
@@ -44,13 +44,13 @@ fn main() {
                 if let Some(k) = &qmc_ekey {
                     keys.insert(tag.media_file_name.clone(), k.clone());
                 } else {
-                    eprintln!("执行部分操作时发生错误");
+                    eprintln!("error occurred while performing part of the operation");
                     exit(1);
                 }
                 archoera_downloader::qmc::qmc_decrypt(&data, &keys)
             }
             Err(_) => {
-                eprintln!("无法解析的头文件或行为");
+                eprintln!("unrecognized container header or behavior");
                 exit(1);
             }
         }
@@ -72,13 +72,13 @@ fn main() {
                     .into_owned()
             };
             if let Err(e) = std::fs::write(&out, &plain) {
-                eprintln!("写出失败 {out}: {e}");
+                eprintln!("write failed {out}: {e}");
                 exit(1);
             }
-            println!("解密完成: {out} ({} 字节, ext={ext})", plain.len());
+            println!("decrypt done: {out} ({} bytes, ext={ext})", plain.len());
         }
         Err(e) => {
-            eprintln!("解密失败: {e}");
+            eprintln!("decrypt failed: {e}");
             exit(1);
         }
     }

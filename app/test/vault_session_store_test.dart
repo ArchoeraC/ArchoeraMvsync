@@ -43,13 +43,13 @@ void main() {
     return tmp;
   }
 
-  test('save/clear 持久化 + 重建回读一致', () async {
+  test('save/clear persist + read back consistently after rebuild', () async {
     final tmp = await makeTmp('vault_store_test');
 
     final store = VaultSessionStore(dataDir: tmp.path);
     await store.initialize();
     if (!store.vaultAvailable) {
-      markTestSkipped('vault 不可用（缺二进制或 OS 安全存储），跳过持久化断言');
+      markTestSkipped('vault unavailable (missing binary or OS secure storage), skipping persistence assertion');
       return;
     }
 
@@ -68,8 +68,8 @@ void main() {
     for (final f in files) {
       final bytes = f.readAsBytesSync();
       final text = utf8.decode(bytes, allowMalformed: true);
-      expect(text.contains('tok-1'), isFalse, reason: '${f.path} 不应含明文');
-      expect(text.contains('cookie-x'), isFalse, reason: '${f.path} 不应含明文');
+      expect(text.contains('tok-1'), isFalse, reason: '${f.path} must not contain plaintext');
+      expect(text.contains('cookie-x'), isFalse, reason: '${f.path} must not contain plaintext');
     }
 
     // clear → 条目删除
@@ -81,17 +81,17 @@ void main() {
     expect(reloaded2.get('netease'), {'MUSIC_U': 'cookie-x'});
   });
 
-  test('crypto 方案（LEGACY）：默认惰性 init-crypto → 模式 crypto + 往返回读 + 无明文', () async {
+  test('crypto scheme (LEGACY): lazy init-crypto by default -> crypto mode + read-back round trip + no plaintext', () async {
     final tmp = await makeTmp('vault_crypto_store');
 
     // 默认 defaultScheme='crypto'（推荐稳定）：未初始化库惰性走 init-crypto
     final store = VaultSessionStore(dataDir: tmp.path);
     await store.initialize();
     if (!store.vaultAvailable) {
-      markTestSkipped('vault 不可用，跳过持久化断言');
+      markTestSkipped('vault unavailable, skipping persistence assertion');
       return;
     }
-    expect(store.mode, 'crypto', reason: '默认偏好应初始化 LEGACY crypto 方案');
+    expect(store.mode, 'crypto', reason: 'the default prefs initialize the LEGACY crypto scheme');
 
     store.save('kugou', {'token': 'crypto-tok'});
     store.save('netease', {'MUSIC_U': 'crypto-cookie'});
@@ -107,34 +107,34 @@ void main() {
     // 磁盘无明文（vault 文件与份额文件均不含明文串）
     for (final f in tmp.listSync(recursive: true).whereType<File>()) {
       final text = utf8.decode(f.readAsBytesSync(), allowMalformed: true);
-      expect(text.contains('crypto-tok'), isFalse, reason: '${f.path} 不应含明文');
+      expect(text.contains('crypto-tok'), isFalse, reason: '${f.path} must not contain plaintext');
       expect(
         text.contains('crypto-cookie'),
         isFalse,
-        reason: '${f.path} 不应含明文',
+        reason: '${f.path} must not contain plaintext',
       );
     }
   });
 
-  test('m2a 方案 + 库缺失：不静默降级为 crypto，等待显式初始化', () async {
+  test('m2a scheme + missing library: no silent downgrade to crypto, waits for explicit init', () async {
     final tmp = await makeTmp('vault_m2a_missing');
     final store = VaultSessionStore(dataDir: tmp.path, defaultScheme: 'm2a');
     await store.initialize();
     if (!store.vaultAvailable) {
-      markTestSkipped('vault 不可用，跳过');
+      markTestSkipped('vault unavailable, skipping');
       return;
     }
     // 关键：绝不 auto-init 成单因子 crypto（安全降级 + pref/容器不一致）
     expect(
       File('${tmp.path}/credentials.vault').existsSync(),
       isFalse,
-      reason: 'm2a 需要用户因子，库缺失时不得自动初始化任何容器',
+      reason: 'm2a needs a user factor, so no container may be auto-initialized when the library is missing',
     );
-    expect(store.mode, isNull, reason: '应保持未初始化，交由 UI 初始化门');
-    expect(store.needsPassword, isTrue, reason: '应提示需要口令（用户显式初始化/解锁），而非静默建库');
+    expect(store.mode, isNull, reason: 'stays uninitialized and leaves it to the UI init gate');
+    expect(store.needsPassword, isTrue, reason: 'should prompt for a passphrase (explicit user init/unlock) instead of silently creating a vault');
   }, skip: skipNoVault);
 
-  test('m2a 锁定态：save() 不写库、不标失败（2026-10-14 实录：启动期"必然失败"被误读）', () async {
+  test('m2a locked: save() does not write and is not marked failed (2026-10-14 incident: the startup failure was misread)', () async {
     final tmp = await makeTmp('vault_locked_write');
     await VaultProcess.initM2a(
       tmp.path,
@@ -147,7 +147,7 @@ void main() {
     // 新会话（未解锁）：m2a → needsPassword
     final store = VaultSessionStore(dataDir: tmp.path, defaultScheme: 'm2a');
     await store.initialize();
-    expect(store.needsPassword, isTrue, reason: 'm2a 本会话未解锁');
+    expect(store.needsPassword, isTrue, reason: 'm2a not unlocked in this session');
 
     store.save('netease', {'MUSIC_U': 'locked-write-should-not-persist'});
     await store.flush();
@@ -156,14 +156,14 @@ void main() {
     expect(
       await VaultProcess.get(tmp.path, 'session:netease', password: 'pw-123'),
       isNull,
-      reason: '锁定态写入必须被静默跳过（不得落盘）',
+      reason: 'locked-state writes must be skipped silently (nothing persisted)',
     );
     // ② 状态未被污染：仍需解锁、未标为可用
     expect(store.needsPassword, isTrue);
-    expect(store.vaultAvailable, isFalse, reason: '锁定态的"必然失败"不得把库标记为已破坏/不可用');
+    expect(store.vaultAvailable, isFalse, reason: 'the locked-state failure must not mark the vault broken/unusable');
   }, skip: skipNoVault);
 
-  test('m2a 方案 + 库缺失：写入路径不得静默建 crypto 库（安全降级 + pref/容器不一致）', () async {
+  test('m2a scheme + missing library: the write path must not silently create a crypto vault (safe downgrade + pref/container mismatch)', () async {
     final tmp = await makeTmp('vault_missing_write');
     final store = VaultSessionStore(dataDir: tmp.path, defaultScheme: 'm2a');
     await store.initialize();
@@ -172,26 +172,26 @@ void main() {
     expect(
       File('${tmp.path}/credentials.vault').existsSync(),
       isFalse,
-      reason: '需要用户因子的方案：库缺失时不得由写入路径惰性建 crypto 库',
+      reason: 'schemes needing a user factor: the write path must not lazily create a crypto vault when the library is missing',
     );
   }, skip: skipNoVault);
 
   test(
-    'file 方案：defaultScheme=file 惰性 init-file → mode crypto + backend file + 往返',
+    'file scheme: defaultScheme=file lazily init-file -> crypto mode + backend file + round trip',
     () async {
       final tmp = await makeTmp('vault_file_store');
 
       final store = VaultSessionStore(dataDir: tmp.path, defaultScheme: 'file');
       await store.initialize();
       if (!store.vaultAvailable) {
-        markTestSkipped('vault 不可用，跳过持久化断言');
+        markTestSkipped('vault unavailable, skipping persistence assertion');
         return;
       }
       expect(store.mode, 'crypto');
       expect(
         await VaultProcess.backend(tmp.path),
         'file',
-        reason: 'file 方案后端指纹应为 file',
+        reason: 'the file scheme backend fingerprint should be file',
       );
 
       store.save('kugou', {'token': 'file-tok'});
@@ -205,7 +205,7 @@ void main() {
     },
   );
 
-  test('旧明文 netease_session.json 首启迁移并删除', () async {
+  test('the legacy plaintext netease_session.json migrates on first launch and is deleted', () async {
     final tmp = await makeTmp('vault_migrate_test');
 
     // 预置旧明文文件（旧 FileSessionStore 格式：platform → cookies）
@@ -220,14 +220,14 @@ void main() {
     final store = VaultSessionStore(dataDir: tmp.path);
     await store.initialize();
     if (!store.vaultAvailable) {
-      markTestSkipped('vault 不可用，跳过迁移断言');
+      markTestSkipped('vault unavailable, skipping migration assertion');
       return;
     }
 
     // 迁移后：内存可见 + 明文文件已删 + 重建仍可回读（已入 vault）
     expect(store.get('kugou'), {'token': 'legacy-token', 'userid': '7'});
     expect(store.get('netease'), {'MUSIC_U': 'legacy-cookie'});
-    expect(legacy.existsSync(), isFalse, reason: '迁移成功应删除旧明文文件');
+    expect(legacy.existsSync(), isFalse, reason: 'a successful migration deletes the legacy plaintext file');
 
     final reloaded = VaultSessionStore(dataDir: tmp.path);
     await reloaded.initialize();
@@ -235,13 +235,13 @@ void main() {
     expect(reloaded.get('netease'), {'MUSIC_U': 'legacy-cookie'});
   });
 
-  test('destroy 后 vault 文件消失（密文不可恢复）', () async {
+  test('vault files are gone after destroy (ciphertext unrecoverable)', () async {
     final tmp = await makeTmp('vault_destroy_test');
 
     final store = VaultSessionStore(dataDir: tmp.path);
     await store.initialize();
     if (!store.vaultAvailable) {
-      markTestSkipped('vault 不可用，跳过销毁断言');
+      markTestSkipped('vault unavailable, skipping destroy assertion');
       return;
     }
     store.save('kugou', {'token': 't', 'userid': '1'});
@@ -251,7 +251,7 @@ void main() {
 
     // 全量销毁（安全设置页「清除会话」同一链路：删授权侧份额 + vault 文件）
     await VaultProcess.destroy(tmp.path);
-    expect(vaultFile.existsSync(), isFalse, reason: 'destroy 应删除 vault 文件');
+    expect(vaultFile.existsSync(), isFalse, reason: 'destroy deletes the vault files');
 
     // destroy 后重建 store：无会话可加载
     final reloaded = VaultSessionStore(dataDir: tmp.path);
@@ -259,10 +259,10 @@ void main() {
     expect(reloaded.get('kugou'), isEmpty);
   });
 
-  test('slots m1：initM1 + 口令解锁 + 回读 + 错误口令被拒', () async {
+  test('slots m1: initM1 + passphrase unlock + read back + wrong passphrase rejected', () async {
     final tmp = await makeTmp('vault_m1_store');
     if (!VaultProcess.available) {
-      markTestSkipped('vault 不可用（缺二进制），跳过 m1 断言');
+      markTestSkipped('vault unavailable (missing binary), skipping m1 assertion');
       return;
     }
 
@@ -280,7 +280,7 @@ void main() {
     final store = VaultSessionStore(dataDir: tmp.path);
     await store.initialize();
     expect(store.mode, 'm1');
-    expect(store.needsPassword, isTrue, reason: 'm1 未解锁应置 needsPassword');
+    expect(store.needsPassword, isTrue, reason: 'm1 locked state sets needsPassword');
     expect(store.vaultAvailable, isFalse);
     expect(store.get('kugou'), isEmpty);
 
@@ -304,10 +304,10 @@ void main() {
     expect(reloaded.needsPassword, isTrue);
   });
 
-  test('slots m2a：口令解锁 + device.key 丢失后恢复码解锁 + 恢复后持久化', () async {
+  test('slots m2a: passphrase unlock + recovery code unlock after device.key loss + persistence after recovery', () async {
     final tmp = await makeTmp('vault_m2a_store');
     if (!VaultProcess.available) {
-      markTestSkipped('vault 不可用（缺二进制），跳过 m2a 断言');
+      markTestSkipped('vault unavailable (missing binary), skipping m2a assertion');
       return;
     }
 
@@ -337,7 +337,7 @@ void main() {
     expect(
       broken.needsRecovery,
       isTrue,
-      reason: 'device.key 丢失应置 needsRecovery',
+      reason: 'a missing device.key sets needsRecovery',
     );
 
     // 恢复码解锁 → 数据回读；恢复后持久化随恢复码落库
@@ -353,10 +353,10 @@ void main() {
     expect(re.get('kugou'), {'token': 'tok-m2a-2'});
   });
 
-  test('slots m2b：initM2b 本机免密加载 + 持久化往返', () async {
+  test('slots m2b: initM2b machine-bound passwordless load + persistence round trip', () async {
     final tmp = await makeTmp('vault_m2b_store');
     if (!VaultProcess.available) {
-      markTestSkipped('vault 不可用（缺二进制），跳过 m2b 断言');
+      markTestSkipped('vault unavailable (missing binary), skipping m2b assertion');
       return;
     }
 
@@ -381,12 +381,12 @@ void main() {
     expect(reloaded.get('netease'), {'MUSIC_U': 'm2b-cookie'});
   });
 
-  test('StreamingStore m1：preload 置 needsPassword，解锁后凭据回读', () async {
+  test('StreamingStore m1: preload sets needsPassword, credentials readable after unlock', () async {
     final tmp = await makeTmp('vault_ss_m1');
     addTearDown(StreamingStore.resetForTest);
 
     if (!VaultProcess.available) {
-      markTestSkipped('vault 不可用（缺二进制），跳过流媒体 m1 断言');
+      markTestSkipped('vault unavailable (missing binary), skipping streaming m1 assertion');
       return;
     }
 
@@ -417,7 +417,7 @@ void main() {
     expect(
       StreamingStore.needsPassword,
       isTrue,
-      reason: 'm1 未解锁 preload 应置 needsPassword',
+      reason: 'm1 locked preload sets needsPassword',
     );
 
     // 正确口令解锁：解锁本身不批量解密（SEC-03），凭据经 loadSecret 惰性回读
@@ -426,7 +426,7 @@ void main() {
     expect(
       StreamingStore.load().servers.first.password,
       isEmpty,
-      reason: 'unlock 不得批量解密',
+      reason: 'unlock must not decrypt in bulk',
     );
     await StreamingStore.loadSecret('srv1');
     final loaded = StreamingStore.load().servers.first;
@@ -439,15 +439,15 @@ void main() {
     expect(
       await StreamingStore.unlockWithPassword('wrong'),
       isFalse,
-      reason: '错误口令不得误报解锁成功',
+      reason: 'a wrong passphrase must not report a successful unlock',
     );
     expect(StreamingStore.needsPassword, isTrue);
   });
 
-  test('未初始化：mode() 返回 null（方案由 prefs 兜底，默认 crypto）', () async {
+  test('uninitialized: mode() returns null (prefs provide the fallback, crypto by default)', () async {
     final tmp = await makeTmp('vault_mode_uninit');
     if (!VaultProcess.available) {
-      markTestSkipped('vault 不可用（缺二进制），跳过未初始化断言');
+      markTestSkipped('vault unavailable (missing binary), skipping uninitialized assertion');
       return;
     }
     expect(await VaultProcess.isInitialized(tmp.path), isFalse);
@@ -456,15 +456,15 @@ void main() {
     expect(await VaultProcess.mode(tmp.path), isNull);
   });
 
-  test('plain 方案：惰性初始化明文库 → 模式 plain + 往返 + 磁盘可读明文', () async {
+  test('plain scheme: lazily initializes the plaintext vault -> plain mode + round trip + plaintext readable on disk', () async {
     final tmp = await makeTmp('vault_plain_store');
     final store = VaultSessionStore(dataDir: tmp.path, defaultScheme: 'plain');
     await store.initialize();
     if (!store.vaultAvailable) {
-      markTestSkipped('vault 不可用（缺二进制），跳过 plain 断言');
+      markTestSkipped('vault unavailable (missing binary), skipping plain assertion');
       return;
     }
-    expect(store.mode, 'plain', reason: 'defaultScheme=plain 应惰性初始化明文库');
+    expect(store.mode, 'plain', reason: 'defaultScheme=plain lazily initializes the plaintext vault');
 
     store.save('kugou', {'token': 'plain-tok', 'userid': '7'});
     await store.flush();
@@ -486,9 +486,9 @@ void main() {
     expect(raw, contains('userid'));
   });
 
-  test('测试二进制标记校验：TEST 标记且非 PROD（条件编译与生产校验语义）', () async {
+  test('test binary marker check: marked TEST and not PROD (conditional compilation and production check semantics)', () async {
     if (!VaultProcess.available) {
-      markTestSkipped('vault 不可用（缺二进制），跳过');
+      markTestSkipped('vault unavailable (missing binary), skipping');
       return;
     }
     final bin = VaultProcess.binary; // ARCHOERA_VAULT_BIN 指向测试二进制

@@ -809,7 +809,7 @@ NativeDecoder *native_decoder_open_url(const char *url, const char *headers, Nat
             return NULL;
         }
         QA_FETCH_ADD_RELAXED(&g_stream_opens, 1);
-        ERA_LOGD(NULL, "%s 原生 URL 经常驻池 seam 打开: %s\n", LOG_TAG, url);
+        ERA_LOGD(NULL, "%s native url opened via resident pool seam: %s\n", LOG_TAG, url);
     } else {
         zk = (headers && headers[0])
                  ? zk_decoder_open_url_headers(url, headers, &zinfo, eb, (int)sizeof(eb))
@@ -818,7 +818,7 @@ NativeDecoder *native_decoder_open_url(const char *url, const char *headers, Nat
             report_open_failure(eb, status_out, errbuf, errbuf_size);
             return NULL;
         }
-        ERA_LOGD(NULL, "%s 原生 URL 直连 decoder 打开: %s\n", LOG_TAG, url);
+        ERA_LOGD(NULL, "%s native url opened via direct decoder: %s\n", LOG_TAG, url);
     }
     pool_release(pool);
 
@@ -1083,7 +1083,7 @@ NativeDecoder *native_decoder_open(const char *path, NativeInfo *info,
     (void)path; (void)info;
     if (status_out) *status_out = 1; /* ZK_UNSUPPORTED */
     if (errbuf && errbuf_size > 0) {
-        snprintf(errbuf, errbuf_size, "archoera_kernel 未链接（构建时无 zig）");
+        snprintf(errbuf, errbuf_size, "archoera_kernel not linked (built without zig)");
     }
     return NULL;
 }
@@ -1103,7 +1103,7 @@ NativeDecoder *native_decoder_open_mem(const void *data, size_t len, NativeInfo 
     (void)data; (void)len; (void)info;
     if (status_out) *status_out = 1; /* ZK_UNSUPPORTED */
     if (errbuf && errbuf_size > 0) {
-        snprintf(errbuf, errbuf_size, "archoera_kernel 未链接（构建时无 zig）");
+        snprintf(errbuf, errbuf_size, "archoera_kernel not linked (built without zig)");
     }
     return NULL;
 }
@@ -1144,7 +1144,7 @@ NativeDecoder *native_decoder_open_cb(void *ctx,
     (void)ctx; (void)on_read; (void)on_seek; (void)size_hint; (void)info;
     if (status_out) *status_out = 1; /* ZK_UNSUPPORTED */
     if (errbuf && errbuf_size > 0) {
-        snprintf(errbuf, errbuf_size, "archoera_kernel 未链接（构建时无 zig）");
+        snprintf(errbuf, errbuf_size, "archoera_kernel not linked (built without zig)");
     }
     return NULL;
 }
@@ -1156,7 +1156,7 @@ NativeDecoder *native_decoder_open_url(const char *url, const char *headers, Nat
     (void)url; (void)info; (void)headers;
     if (status_out) *status_out = 1; /* ZK_UNSUPPORTED */
     if (errbuf && errbuf_size > 0) {
-        snprintf(errbuf, errbuf_size, "archoera_kernel 未链接（构建时无 zig）");
+        snprintf(errbuf, errbuf_size, "archoera_kernel not linked (built without zig)");
     }
     return NULL;
 }

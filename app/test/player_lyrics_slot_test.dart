@@ -32,7 +32,7 @@ void main() {
     ),
   );
 
-  testWidgets('打开：自下而上滑入并最终归位', (tester) async {
+  testWidgets('open: slides in from below and finally settles', (tester) async {
     await tester.pumpWidget(host(visible: false));
     await tester.pump();
     expect(find.byKey(key), findsNothing);
@@ -41,7 +41,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 200));
     expect(find.byKey(key), findsOneWidget);
     final mid = tester.getTopLeft(find.byKey(key)).dy;
-    expect(mid, greaterThan(1), reason: '进场应从下方滑入（尚未归位）');
+    expect(mid, greaterThan(1), reason: 'entering should slide in from below (not yet settled)');
 
     await tester.pumpAndSettle();
     expect(
@@ -50,7 +50,7 @@ void main() {
     );
   });
 
-  testWidgets('关闭：向下滑出，动画结束后卸载', (tester) async {
+  testWidgets('close: slides downward and unmounts when the animation ends', (tester) async {
     await tester.pumpWidget(host(visible: true));
     await tester.pumpAndSettle();
     expect(
@@ -60,18 +60,18 @@ void main() {
 
     await tester.pumpWidget(host(visible: false));
     await tester.pump(const Duration(milliseconds: 200));
-    expect(find.byKey(key), findsOneWidget, reason: '滑出过程仍可见');
+    expect(find.byKey(key), findsOneWidget, reason: 'still visible while sliding out');
     expect(
       tester.getTopLeft(find.byKey(key)).dy,
       greaterThan(1),
-      reason: '关闭应向下滑动（而非仅淡出/瞬隐）',
+      reason: 'closing should slide downward instead of only fading out or vanishing',
     );
 
     await tester.pumpAndSettle();
-    expect(find.byKey(key), findsNothing, reason: '关闭后应卸载歌词组件');
+    expect(find.byKey(key), findsNothing, reason: 'the lyrics widget should unmount after closing');
   });
 
-  testWidgets('隐藏时不构建歌词（builder 不被调用）', (tester) async {
+  testWidgets('lyrics are not built while hidden (the builder is never called)', (tester) async {
     var built = 0;
     await tester.pumpWidget(
       MaterialApp(
@@ -92,7 +92,7 @@ void main() {
     expect(built, 0);
   });
 
-  testWidgets('enabled=false 立即隐藏（无歌词/未挂载）', (tester) async {
+  testWidgets('enabled=false hides immediately (no lyrics / not mounted)', (tester) async {
     await tester.pumpWidget(host(visible: true, enabled: false));
     await tester.pumpAndSettle();
     expect(find.byKey(key), findsNothing);

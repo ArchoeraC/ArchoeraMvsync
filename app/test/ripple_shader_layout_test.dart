@@ -26,7 +26,7 @@ const Map<String, int> _typeFloats = {
 };
 
 void main() {
-  test('ripple.frag 的浮点 uniform 偏移与 RippleUniforms 一致', () {
+  test('the float uniform offsets in ripple.frag match RippleUniforms', () {
     final src = File('shaders/ripple.frag').readAsStringSync();
     final re = RegExp(r'uniform\s+(\w+)\s+(\w+)\s*(?:\[(\d+)\])?\s*;');
 

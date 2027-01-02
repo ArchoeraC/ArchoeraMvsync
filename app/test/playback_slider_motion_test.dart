@@ -73,7 +73,7 @@ double _thumbDiameter(WidgetTester tester) {
 }
 
 void main() {
-  testWidgets('拖动时轨道平滑加粗、松手平滑缩回（非硬切）', (tester) async {
+  testWidgets('the track thickens smoothly while dragging and eases back on release (no hard cut)', (tester) async {
     await _pump(tester);
     final rest = _trackHeight(tester);
     expect(rest, closeTo(4, 0.01));
@@ -103,7 +103,7 @@ void main() {
     expect(_trackHeight(tester), closeTo(rest, 0.01));
   });
 
-  testWidgets('悬停离开收缩时圆点只缩不涨（不超过展开态）', (tester) async {
+  testWidgets('the dot only shrinks while collapsing after hover leaves (never larger than the expanded state)', (tester) async {
     await _pump(tester, showThumb: true);
     final target = tester.getCenter(find.byType(PlaybackSlider));
     final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
@@ -125,7 +125,7 @@ void main() {
       expect(
         d,
         lessThanOrEqualTo(expanded + 0.01),
-        reason: '收缩第 $i 帧圆点不应大于展开态（当前 $d > $expanded）',
+        reason: 'the dot must not exceed the expanded state on shrink frame $i (current $d > $expanded)',
       );
     }
     await tester.pumpAndSettle();

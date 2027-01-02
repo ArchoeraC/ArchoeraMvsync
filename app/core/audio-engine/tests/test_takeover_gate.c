@@ -71,45 +71,45 @@ static void check_bitmap_and_format(void)
         int f = zk_takeover_of_format(i);
         unsigned long long bit = (bm >> i) & 1ULL;
         if (f != (int)bit) {
-            fprintf(stderr, "FAIL %s:%d  bitmap/format 不一致 i=%d bit=%llu f=%d\n",
+            fprintf(stderr, "FAIL %s:%d  bitmap/format mismatch i=%d bit=%llu f=%d\n",
                     __FILE__, __LINE__, i, bit, f);
             g_fail = 1;
         }
     }
-    CHECK(zk_takeover_of_format(FMT_UNKNOWN) == 0, "unknown 恒未接管");
-    CHECK(zk_takeover_of_format(-1) == 0, "format 越界(-1) → 0");
-    CHECK(zk_takeover_of_format(FMT_COUNT) == 0, "format 越界(count) → 0");
-    fprintf(stderr, "ok   bitmap 与 of_format 全 %d 索引一致 (bitmap=0x%llx)\n",
+    CHECK(zk_takeover_of_format(FMT_UNKNOWN) == 0, "unknown is never taken over");
+    CHECK(zk_takeover_of_format(-1) == 0, "format out of range (-1) -> 0");
+    CHECK(zk_takeover_of_format(FMT_COUNT) == 0, "format out of range (count) -> 0");
+    fprintf(stderr, "ok   bitmap and of_format agree on all %d indices (bitmap=0x%llx)\n",
             FMT_COUNT, bm);
 }
 
 static void check_ext(void)
 {
-    CHECK(zk_takeover_of_ext(".flac") == 1, ".flac → 1（已接管）");
-    CHECK(zk_takeover_of_ext("flac") == 1, "flac 无前导点 → 1");
-    CHECK(zk_takeover_of_ext(".FLAC") == 1, "扩展名大小写不敏感");
-    CHECK(zk_takeover_of_ext(".m4a") == zk_takeover_of_format(7), ".m4a 随开关");
-    CHECK(zk_takeover_of_ext(".dts") == zk_takeover_of_format(FMT_DTS), ".dts 随开关");
-    CHECK(zk_takeover_of_ext(".ac3") == zk_takeover_of_format(FMT_AC3), ".ac3 随开关");
-    CHECK(zk_takeover_of_ext(".xyz") == -1, "未知扩展名 → -1");
-    CHECK(zk_takeover_of_ext("") == -1, "空扩展名 → -1");
-    CHECK(zk_takeover_of_ext(".ogg") == -1, "容器歧义(.ogg) → -1（保留 try）");
+    CHECK(zk_takeover_of_ext(".flac") == 1, ".flac -> 1 (taken over)");
+    CHECK(zk_takeover_of_ext("flac") == 1, "flac without leading dot -> 1");
+    CHECK(zk_takeover_of_ext(".FLAC") == 1, "extension case insensitive");
+    CHECK(zk_takeover_of_ext(".m4a") == zk_takeover_of_format(7), ".m4a follows the switch");
+    CHECK(zk_takeover_of_ext(".dts") == zk_takeover_of_format(FMT_DTS), ".dts follows the switch");
+    CHECK(zk_takeover_of_ext(".ac3") == zk_takeover_of_format(FMT_AC3), ".ac3 follows the switch");
+    CHECK(zk_takeover_of_ext(".xyz") == -1, "unknown extension -> -1");
+    CHECK(zk_takeover_of_ext("") == -1, "empty extension -> -1");
+    CHECK(zk_takeover_of_ext(".ogg") == -1, "ambiguous container (.ogg) -> -1 (keeps try)");
 }
 
 static void check_c_gate(const char *mov)
 {
-    CHECK(native_decoder_taken_over_by_ext("/music/a.flac") == 1, "路径 .flac → 1");
-    CHECK(native_decoder_taken_over_by_ext("/music/a.FLAC") == 1, "路径大小写 → 1");
-    CHECK(native_decoder_taken_over_by_ext("http://h/a.flac") == 1, "URL .flac → 1");
+    CHECK(native_decoder_taken_over_by_ext("/music/a.flac") == 1, "path .flac -> 1");
+    CHECK(native_decoder_taken_over_by_ext("/music/a.FLAC") == 1, "path with uppercase ext -> 1");
+    CHECK(native_decoder_taken_over_by_ext("http://h/a.flac") == 1, "URL .flac -> 1");
     CHECK(native_decoder_taken_over_by_ext("http://h/a.dtshd?x=1") == -1,
-          "URL 含查询串 → -1（保守）");
-    CHECK(native_decoder_taken_over_by_ext("/music/noext") == -1, "无扩展名 → -1");
-    CHECK(native_decoder_taken_over_by_ext(NULL) == -1, "NULL → -1");
+          "URL with query string -> -1 (conservative)");
+    CHECK(native_decoder_taken_over_by_ext("/music/noext") == -1, "no extension -> -1");
+    CHECK(native_decoder_taken_over_by_ext(NULL) == -1, "NULL -> -1");
     if (mov) {
         /* mov 不在 ext→Format 表：unknown（保留 try-then-fallback），
          * native 仍会尝试并失败 → backend 回退 ffmpeg（见 check_backend）。 */
         int v = native_decoder_taken_over_by_ext(mov);
-        CHECK(v == -1, "表外容器(.mov) → -1（unknown，保留 try）");
+        CHECK(v == -1, "container not in table (.mov) -> -1 (unknown, keeps try)");
     }
 }
 
@@ -124,16 +124,16 @@ static void check_counters(const char *flac, const char *mov)
         char eb[256];
         NativeDecoder *d = native_decoder_open(flac, &ni, &st, eb, sizeof(eb));
         if (!d) {
-            fprintf(stderr, "FAIL native_decoder_open(flac) 失败 st=%d %s\n", st, eb);
+            fprintf(stderr, "FAIL native_decoder_open(flac) failed st=%d %s\n", st, eb);
             g_fail = 1;
         } else {
             native_decoder_close(d);
         }
     }
     native_decoder_stats(&a1, &h1, &u1);
-    CHECK(a1 == a0 + 1, "命中：attempts +1");
-    CHECK(h1 == h0 + 1, "命中：hits +1");
-    CHECK(u1 == u0, "命中：misses 不变");
+    CHECK(a1 == a0 + 1, "hit: attempts +1");
+    CHECK(h1 == h0 + 1, "hit: hits +1");
+    CHECK(u1 == u0, "hit: misses unchanged");
 
     native_decoder_stats(&a0, &h0, &u0);
     {
@@ -141,22 +141,22 @@ static void check_counters(const char *flac, const char *mov)
         int st = -1;
         char eb[256];
         NativeDecoder *d = native_decoder_open(mov, &ni, &st, eb, sizeof(eb));
-        CHECK(d == NULL && st == 1, "未接管文件 open → NULL + ZK_UNSUPPORTED");
+        CHECK(d == NULL && st == 1, "open on non-taken-over file -> NULL + ZK_UNSUPPORTED");
         if (d) native_decoder_close(d);
     }
     native_decoder_stats(&a1, &h1, &u1);
-    CHECK(a1 == a0 + 1, "未命中：attempts +1");
-    CHECK(h1 == h0, "未命中：hits 不变");
-    CHECK(u1 == u0 + 1, "未命中：misses +1");
+    CHECK(a1 == a0 + 1, "miss: attempts +1");
+    CHECK(h1 == h0, "miss: hits unchanged");
+    CHECK(u1 == u0 + 1, "miss: misses +1");
 }
 
 static void check_backend(const char *flac, const char *mov)
 {
     char b[32];
     backend_of(flac, b, sizeof(b));
-    CHECK(strcmp(b, "zig") == 0, "已接管 flac → backend=zig");
+    CHECK(strcmp(b, "zig") == 0, "taken-over flac -> backend=zig");
     backend_of(mov, b, sizeof(b));
-    CHECK(strcmp(b, "ffmpeg") == 0, "未接管 mov → backend=ffmpeg");
+    CHECK(strcmp(b, "ffmpeg") == 0, "not taken-over mov -> backend=ffmpeg");
 }
 
 int main(int argc, char **argv)
@@ -171,7 +171,7 @@ int main(int argc, char **argv)
         check_counters(flac, mov);
         check_backend(flac, mov);
     } else {
-        fprintf(stderr, "skip 计数器/backend：未提供 flac+mov fixture\n");
+        fprintf(stderr, "skip counters/backend: flac+mov fixtures not provided\n");
     }
 
     if (g_fail) {

@@ -602,7 +602,7 @@ pub const Runtime = struct {
             if (old_handle) |o| o.join();
             self.respawnInto(rid, true) catch {
                 _ = self.spawn_failed_count.fetchAdd(1, .monotonic);
-                era_log.emit(2, "kernel:runtime", "worker respawn failed (OOM/线程配额/cap)", .{});
+                era_log.emit(2, "kernel:runtime", "worker respawn failed (oom/thread quota/cap)", .{});
             };
             id += 1;
         }
@@ -1210,7 +1210,7 @@ pub const Runtime = struct {
                     },
                     else => {
                         _ = self.spawn_failed_count.fetchAdd(1, .monotonic);
-                        era_log.emit(2, "kernel:runtime", "worker spawn failed (OOM/线程配额)", .{});
+                        era_log.emit(2, "kernel:runtime", "worker spawn failed (oom/thread quota)", .{});
                         spawn_failed = true;
                     },
                 }
@@ -1911,7 +1911,7 @@ pub const Runtime = struct {
 // 测试（拆分至 runtime_tests.zig；此处仅纳入测试发现）
 // ---------------------------------------------------------------------------
 
-test "runtime: 领取前的全局积压和解绑残留任务都禁止重绑" {
+test "runtime: a global backlog before pickup and unbound residual tasks both refuse rebinding" {
     const rt = try Runtime.init(std.testing.allocator, .{ .min_workers = 2, .max_workers = 4 });
     defer {
         rt.shutdown();

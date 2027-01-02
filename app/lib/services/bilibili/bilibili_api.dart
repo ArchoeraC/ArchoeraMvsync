@@ -61,10 +61,10 @@ class BilibiliApi extends ChangeNotifier {
         _profile = null;
         notifyListeners();
       } else {
-        Log.w('bilibili', '启动恢复账号失败（保留会话）: $e');
+        Log.w('bilibili', 'startup account restore failed (session kept): $e');
       }
     } catch (e) {
-      Log.w('bilibili', '启动恢复账号异常（保留会话）: $e');
+      Log.w('bilibili', 'startup account restore error (session kept): $e');
     } finally {
       _profileLoading = false;
     }

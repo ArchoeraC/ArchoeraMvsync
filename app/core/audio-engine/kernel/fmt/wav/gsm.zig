@@ -360,7 +360,7 @@ pub fn decodeGsm(ctx: *Context, in: []const u8, out: []i16) Error!void {
 
 const testing = std.testing;
 
-test "gsm: 位读取器 LSB/MSB 位序" {
+test "gsm: bit reader LSB and MSB bit order" {
     // 0x8C = 1000 1100（bit7..0 = 1,0,0,0,1,1,0,0）：
     //   MSB（get_bits）：首读 bit 为结果最高位 → bit7..4 = 1000 = 8；bit3..0 = 1100 = 12；
     //   LSB（get_bits_le）：首读 bit 为结果最低位 → bit0..3 = 0,0,1,1 → 1<<2|1<<3 = 12；
@@ -376,7 +376,7 @@ test "gsm: 位读取器 LSB/MSB 位序" {
     try testing.expectError(error.Corrupt, short.read(9));
 }
 
-test "gsm: GSM_MS 单块解码对照黄金" {
+test "gsm: GSM_MS single block decode against the golden" {
     const blk = [_]u8{
         0x88, 0xDD, 0xE1, 0x1A, 0x85, 0xC2, 0xF3, 0x16, 0x40, 0x9B, 0xD2, 0x8A,
         0x02, 0xEB, 0x1C, 0xDB, 0x69, 0x24, 0x57, 0xA5, 0x64, 0x44, 0xFA, 0x2F,
@@ -450,7 +450,7 @@ test "gsm: GSM_MS 单块解码对照黄金" {
     try testing.expectEqualSlices(u8, expect[0..640], std.mem.sliceAsBytes(out[0..ms_frame_size]));
 }
 
-test "gsm: GSM_MS 多块连续解码（上下文跨块）" {
+test "gsm: GSM_MS consecutive multi-block decode (context across blocks)" {
     // 3 块（65B × 3），期望与 libgsm_ms 编码 → 验收基准 原生解码输出逐字节一致
     const blocks = [_][65]u8{
         .{
@@ -651,7 +651,7 @@ test "gsm: GSM_MS 多块连续解码（上下文跨块）" {
     try testing.expectEqualSlices(u8, &expect, std.mem.sliceAsBytes(out[0..pos]));
 }
 
-test "gsm: 纯 GSM 逐帧解码与 GSM_MS 输出一致（同源音频两种位序）" {
+test "gsm: plain GSM per-frame decode matches GSM_MS output (same audio, two bit orders)" {
     // 纯 GSM（198B = 6 帧 × 33B，MSB 位序）与 GSM_MS（195B = 3 块 × 65B，LSB 位序）
     // 为同一段音频（440Hz 正弦 960 样本）的两种封装；验收基准 原生解码两者输出逐字节
     // 一致（/tmp/gsm_pure_expected.raw == /tmp/gsm_expected.raw，cmp 已验证）。
@@ -712,7 +712,7 @@ test "gsm: 纯 GSM 逐帧解码与 GSM_MS 输出一致（同源音频两种位�
     try testing.expectEqualSlices(i16, &ms_out, &gsm_out);
 }
 
-test "gsm: 非法块长 / 短块报错" {
+test "gsm: invalid or short block length errors" {
     var ctx = Context{};
     var out: [ms_frame_size]i16 = undefined;
     // GSM_MS 块长须 41..65 且 (len-41) % 3 == 0

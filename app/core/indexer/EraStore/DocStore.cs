@@ -184,7 +184,7 @@ internal static class DocStoreWriter
             if (digests is { Length: > 0 })
             {
                 if (!LyricDigest.IsSortedUnique(digests))
-                    throw new ArgumentException("lyrics_digest 必须严格递增去重", nameof(docs));
+                    throw new ArgumentException("lyrics_digest must be strictly increasing and unique", nameof(docs));
             }
             offsets[i + 1] = offsets[i]
                 + (digests is null ? 0u : checked((uint)digests.Length * 8u));
@@ -201,11 +201,11 @@ internal static class DocStoreWriter
     private static void Validate(DocRecord d)
     {
         if (d.Track.Length != EraFormat.TrackIdBytes)
-            throw new ArgumentException($"track 必须是 {EraFormat.TrackIdBytes} 字节", nameof(d));
+            throw new ArgumentException($"track must be {EraFormat.TrackIdBytes} bytes", nameof(d));
         if (d.Rev.Length != EraFormat.TrackIdBytes)
-            throw new ArgumentException($"rev 必须是 {EraFormat.TrackIdBytes} 字节", nameof(d));
+            throw new ArgumentException($"rev must be {EraFormat.TrackIdBytes} bytes", nameof(d));
         if (d.DocLen.Length != 12)
-            throw new ArgumentException("doc_len 必须覆盖 12 个字段", nameof(d));
+            throw new ArgumentException("doc_len must cover 12 fields", nameof(d));
     }
 }
 
@@ -257,25 +257,25 @@ internal sealed class DocStoreReader
 
     public DocStoreReader(ReadOnlyMemory<byte> body)
     {
-        if (body.Length < 8) throw new InvalidDataException("DocStore 段过短");
+        if (body.Length < 8) throw new InvalidDataException("DocStore segment too short");
         _body = body;
         var span = body.Span;
 
         var count = BinaryPrimitives.ReadUInt32LittleEndian(span);
-        if (count > EraFormat.MaxDocCount) throw new InvalidDataException("DocStore doc_count 超限");
+        if (count > EraFormat.MaxDocCount) throw new InvalidDataException("DocStore doc_count out of range");
         var version = BinaryPrimitives.ReadUInt16LittleEndian(span[4..]);
         var textColumns = BinaryPrimitives.ReadUInt16LittleEndian(span[6..]);
         if (version != DocStoreWriter.Version)
             throw new InvalidDataException(
-                $"DocStore 版本 {version} 不支持（当前 {DocStoreWriter.Version}）；"
-                + "旧 v1/v2/v3/v4/v5 索引必须全量重建");
+                $"DocStore version {version} unsupported (current {DocStoreWriter.Version}); "
+                + "old v1/v2/v3/v4/v5 indexes must be rebuilt fully");
         if (textColumns != DocStoreWriter.TextColumns)
             throw new InvalidDataException(
-                $"DocStore 文本列数 {textColumns} 不支持（当前 {DocStoreWriter.TextColumns}）；旧索引必须全量重建");
+                $"DocStore text column count {textColumns} unsupported (current {DocStoreWriter.TextColumns}); old indexes must be rebuilt fully");
 
         _count = checked((int)count);
         // 每 doc 至少 16+16+2+1+24 字节；先挡掉会让偏移算术溢出的恶意计数。
-        if ((long)_count * 32 > body.Length) throw new InvalidDataException("DocStore doc_count 与段长不符");
+        if ((long)_count * 32 > body.Length) throw new InvalidDataException("DocStore doc_count does not match segment length");
         var stateBytes = (long)_count * 24; // mtime + lrc_mtime + lrc_size
         var need = 8L
             + (long)_count * EraFormat.TrackIdBytes * 2
@@ -287,7 +287,7 @@ internal sealed class DocStoreReader
             + (long)_count * 4 * DocStoreWriter.TextColumns // 每列 N+1 个偏移（末项由 blob 长度校验）
             + (long)_count * 4 // v5 lyrics_digest 偏移表（哈希 blob 由末项校验）
             + (long)_count * 8; // v6 meta_hash 定长列
-        if (need > body.Length) throw new InvalidDataException("DocStore 段长不足");
+        if (need > body.Length) throw new InvalidDataException("DocStore segment length too small");
 
         _trackOff = 8;
         _revOff = _trackOff + _count * EraFormat.TrackIdBytes;
@@ -309,7 +309,7 @@ internal sealed class DocStoreReader
         var digestEnd = ReadBinaryColumnEnd(_lyricsDigestOff, _count, "lyrics_digest");
         _metaHashOff = digestEnd;
         if ((long)_metaHashOff + (long)_count * 8 != body.Length)
-            throw new InvalidDataException("DocStore 段长与内容不符");
+            throw new InvalidDataException("DocStore segment length does not match content");
     }
 
     /// <summary>文档数。</summary>
@@ -491,7 +491,7 @@ internal sealed class DocStoreReader
         var start = BinaryPrimitives.ReadUInt32LittleEndian(offs[(doc * 4)..]);
         var end = BinaryPrimitives.ReadUInt32LittleEndian(offs[((doc + 1) * 4)..]);
         if (end < start || (start & 7) != 0 || (end & 7) != 0)
-            throw new InvalidDataException("DocStore lyrics_digest 偏移非法");
+            throw new InvalidDataException("invalid DocStore lyrics_digest offset");
 
         var blobStart = _lyricsDigestOff + (_count + 1) * 4;
         return Slice(blobStart + (int)start, checked((int)(end - start)));
@@ -507,7 +507,7 @@ internal sealed class DocStoreReader
         var offs = span.Slice(columnOff, (_count + 1) * 4);
         var start = BinaryPrimitives.ReadUInt32LittleEndian(offs[(doc * 4)..]);
         var end = BinaryPrimitives.ReadUInt32LittleEndian(offs[((doc + 1) * 4)..]);
-        if (end < start) throw new InvalidDataException("DocStore 文本偏移非法");
+        if (end < start) throw new InvalidDataException("invalid DocStore text offset");
 
         var blobStart = columnOff + (_count + 1) * 4;
         return Slice(blobStart + (int)start, checked((int)(end - start)));
@@ -518,10 +518,10 @@ internal sealed class DocStoreReader
     {
         var offsLen = (count + 1) * 4;
         if ((long)columnOff + offsLen > _body.Length)
-            throw new InvalidDataException($"DocStore {name} 偏移表越界");
+            throw new InvalidDataException($"DocStore {name} offset table out of range");
         var blobLen = ReadColumnBlobLength(columnOff, count);
         if ((long)columnOff + offsLen + blobLen > _body.Length)
-            throw new InvalidDataException($"DocStore {name} blob 越界");
+            throw new InvalidDataException($"DocStore {name} blob out of range");
         return columnOff + offsLen + blobLen;
     }
 
@@ -530,12 +530,12 @@ internal sealed class DocStoreReader
     {
         var offsLen = (count + 1) * 4;
         if ((long)columnOff + offsLen > _body.Length)
-            throw new InvalidDataException($"DocStore {name} 偏移表越界");
+            throw new InvalidDataException($"DocStore {name} offset table out of range");
         var blobLen = ReadColumnBlobLength(columnOff, count);
         if ((blobLen & 7) != 0)
-            throw new InvalidDataException($"DocStore {name} blob 长度不是 8 的倍数");
+            throw new InvalidDataException($"DocStore {name} blob length is not a multiple of 8");
         if ((long)columnOff + offsLen + blobLen > _body.Length)
-            throw new InvalidDataException($"DocStore {name} blob 越界");
+            throw new InvalidDataException($"DocStore {name} blob out of range");
         return columnOff + offsLen + blobLen;
     }
 
@@ -543,14 +543,14 @@ internal sealed class DocStoreReader
     {
         var span = _body.Span;
         var last = BinaryPrimitives.ReadUInt32LittleEndian(span[(columnOff + count * 4)..]);
-        if (last > int.MaxValue) throw new InvalidDataException("DocStore blob 超长");
+        if (last > int.MaxValue) throw new InvalidDataException("DocStore blob too long");
         return (int)last;
     }
 
     private ReadOnlySpan<byte> Slice(int offset, int length)
     {
         if (offset < 0 || length < 0 || (long)offset + length > _body.Length)
-            throw new InvalidDataException("DocStore 读取越界");
+            throw new InvalidDataException("DocStore read out of range");
         return _body.Span.Slice(offset, length);
     }
 

@@ -110,7 +110,7 @@ fn processThunk(ctx: *anyopaque, pcm: []f32, frames: usize) void {
 
 const testing = std.testing;
 
-test "era_limiter: 默认阈值 -1dB，阈值以下逐位不变" {
+test "era_limiter: default threshold -1dB, below the threshold samples are unchanged" {
     const lim = try era_limiter_create(testing.allocator, 48000, 2);
     defer era_limiter_destroy(lim);
     try testing.expectApproxEqAbs(@as(f32, -1.0), era_limiter_get_threshold(lim), 1e-6);
@@ -121,7 +121,7 @@ test "era_limiter: 默认阈值 -1dB，阈值以下逐位不变" {
     try testing.expectEqualSlices(f32, &orig, &pcm);
 }
 
-test "era_limiter: 超阈值按 4:1 软膝压缩且不超 1.0" {
+test "era_limiter: above the threshold applies 4:1 soft-knee compression without exceeding 1.0" {
     const lim = try era_limiter_create(testing.allocator, 48000, 1);
     defer era_limiter_destroy(lim);
 
@@ -135,7 +135,7 @@ test "era_limiter: 超阈值按 4:1 软膝压缩且不超 1.0" {
     try testing.expectApproxEqAbs(-expect_pos, pcm[1], 1e-6);
 }
 
-test "era_limiter: 禁用时逐位直通；重设阈值生效" {
+test "era_limiter: bit-accurate passthrough when disabled; resetting the threshold takes effect" {
     const lim = try era_limiter_create(testing.allocator, 48000, 1);
     defer era_limiter_destroy(lim);
 
@@ -153,7 +153,7 @@ test "era_limiter: 禁用时逐位直通；重设阈值生效" {
     try testing.expectApproxEqAbs(@as(f32, 0.3), hc[1], 1e-6);
 }
 
-test "era_limiter: stage 统一接口派发与直调一致" {
+test "era_limiter: stage dispatch through the common interface matches direct calls" {
     const a = try era_limiter_create(testing.allocator, 48000, 2);
     defer era_limiter_destroy(a);
     const b = try era_limiter_create(testing.allocator, 48000, 2);

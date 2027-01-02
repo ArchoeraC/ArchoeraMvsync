@@ -36,7 +36,7 @@ Widget _app(Widget child) => MaterialApp(
 );
 
 void main() {
-  testWidgets('ghost 圆形按钮保持透明底色', (tester) async {
+  testWidgets('the ghost round button keeps a transparent background', (tester) async {
     await tester.pumpWidget(
       _app(
         Center(
@@ -58,10 +58,10 @@ void main() {
       ),
     );
     final decoration = container.decoration! as BoxDecoration;
-    expect(decoration.color?.a, 0, reason: '幽灵按钮不应带任何不透明底色');
+    expect(decoration.color?.a, 0, reason: 'the ghost button carries no opaque background');
   });
 
-  testWidgets('无边框自动隐藏：热区唤出、移出收回，隐藏态不接收点击', (tester) async {
+  testWidgets('borderless auto hide: hot zones reveal and hide the buttons on leave; the hidden state ignores clicks', (tester) async {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
@@ -116,7 +116,7 @@ void main() {
     expect(controlsHitTest().ignoring, isTrue);
   });
 
-  testWidgets('右上角下滑手势也能唤出按钮，并保留操作时间', (tester) async {
+  testWidgets('a swipe down from the top right also reveals the buttons and keeps the action time', (tester) async {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
@@ -163,7 +163,7 @@ void main() {
     expect(controlsOpacity().opacity, 0);
   });
 
-  testWidgets('自动隐藏窗口按钮时天气组件随头像/菜单一起右移', (tester) async {
+  testWidgets('with window buttons auto-hidden the weather widget shifts right along with the avatar/menu', (tester) async {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
@@ -185,7 +185,7 @@ void main() {
       of: find.byType(NavHeader),
       matching: find.byIcon(EtaIcons.cloudOutline),
     );
-    expect(weatherIcon, findsOneWidget, reason: '天气组件应已渲染');
+    expect(weatherIcon, findsOneWidget, reason: 'the weather widget should be rendered');
 
     // 隐藏态：整组右移；显示态：归位。两者差值应正好是按钮占位宽度。
     final hiddenRight = tester.getTopRight(weatherIcon).dx;
@@ -200,11 +200,11 @@ void main() {
     expect(
       hiddenRight - shownRight,
       closeTo(125, 0.5),
-      reason: '天气组件必须和头像/菜单一起移动，否则右侧会留下空洞',
+      reason: 'the weather widget must move with the avatar/menu or a gap is left on the right',
     );
   });
 
-  testWidgets('未开启自动隐藏时按钮始终可见、可点击', (tester) async {
+  testWidgets('without auto hide the buttons are always visible and clickable', (tester) async {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
@@ -246,7 +246,7 @@ void main() {
   });
 
   // 单测环境恒无桥接窗口控制（见 `windowControlAvailable`），正好覆盖降级路径。
-  testWidgets('无窗口控制能力：只保留关闭按钮，最小化/最大化不渲染', (tester) async {
+  testWidgets('no window control support: only the close button remains, minimize/maximize not rendered', (tester) async {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
@@ -259,12 +259,12 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(windowControlAvailable, isFalse, reason: 'FLUTTER_TEST 下恒为降级态');
+    expect(windowControlAvailable, isFalse, reason: 'always degraded under FLUTTER_TEST');
     final buttons = find.descendant(
       of: find.byType(WindowControls),
       matching: find.byType(SButton),
     );
-    expect(buttons, findsOneWidget, reason: '只剩关闭按钮');
+    expect(buttons, findsOneWidget, reason: 'only the close button remains');
     expect(
       find.descendant(
         of: find.byType(WindowControls),
@@ -278,11 +278,11 @@ void main() {
         matching: find.byIcon(Icons.remove),
       ),
       findsNothing,
-      reason: '最小化纯原生操作，能力缺失时不应提供死按钮',
+      reason: 'minimize is native only, and no dead button is offered without the capability',
     );
   });
 
-  testWidgets('无窗口控制能力：边缘缩放热区整块不渲染（不吞点击）', (tester) async {
+  testWidgets('no window control support: the resize hot zones are not rendered at all (no click swallowing)', (tester) async {
     var tapped = 0;
     await tester.pumpWidget(
       _app(
@@ -303,7 +303,7 @@ void main() {
         matching: find.byType(MouseRegion),
       ),
       findsNothing,
-      reason: '热区缺失时不应留下可命中的 MouseRegion/GestureDetector',
+      reason: 'no hit-testable MouseRegion/GestureDetector is left when the hot zone is missing',
     );
     // 左上角（原本的热区位置）点击必须穿透到内容。
     await tester.tapAt(const Offset(2, 2));

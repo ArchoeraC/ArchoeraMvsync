@@ -248,7 +248,7 @@ class DownloaderEngine {
         _eventController.add(json);
       }
     } catch (e, st) {
-      Log.e('downloader', 'DownloaderEngine 事件解析失败: $e\n$st');
+      Log.e('downloader', 'DownloaderEngine event parse failed: $e\n$st');
     }
   }
 

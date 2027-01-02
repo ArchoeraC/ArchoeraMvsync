@@ -126,8 +126,8 @@ public sealed partial class ScannerEngine
         // 算出的并行度下发给自研内核（metadata 池/限流参考）。内核不可用时静默跳过。
         KernelMetadata.SetConcurrency(_maxParallelism);
         LogInfo(KernelMetadata.Available
-            ? $"内核元数据直桥: 可用（结构化 ABI，无 JSON），协商并发={_maxParallelism}"
-            : "内核元数据直桥: 不可用，元数据回退 TagLibSharp");
+            ? $"kernel metadata direct bridge: available (structured ABI, no JSON), negotiated concurrency={_maxParallelism}"
+            : "kernel metadata direct bridge: unavailable, metadata falls back to TagLibSharp");
     }
 
     /// <summary>
@@ -149,7 +149,7 @@ public sealed partial class ScannerEngine
         var counters = new ScanCounters();
 
         // 1. 收集文件（自动去重，防止重叠目录导致同一文件被处理两次）
-        LogInfo($"开始扫描 (incremental={_incremental}, parallelism={_maxParallelism}): {string.Join(", ", dirs)}");
+        LogInfo($"start scan (incremental={_incremental}, parallelism={_maxParallelism}): {string.Join(", ", dirs)}");
 
         // .lrc 侧车目录清单：缓存只在**本轮扫描内**有效（开跑前清空，长驻 FFI 进程不持有陈旧清单）；
         // 告警走本模块日志。清单每目录建一次 + 本轮信任目录 mtime → 每曲探测 0 次 stat
@@ -160,12 +160,12 @@ public sealed partial class ScannerEngine
         var files = CollectFiles(dirs, progress, ct);
         if (files.Count > _maxScanFiles)
         {
-            LogWarn($"文件数量 {files.Count} 超过上限 {_maxScanFiles}，将截断处理");
+            LogWarn($"file count {files.Count} exceeds limit {_maxScanFiles}, truncating");
             files = files.Take(_maxScanFiles).ToList();
         }
         progress.Total = files.Count;
         EmitProgress(progress);
-        LogInfo($"发现 {files.Count} 个音频文件");
+        LogInfo($"found {files.Count} audio files");
 
         // 2. 全量扫描模式：清空所有曲目记录 + 错误记录
         //    增量扫描模式：加载 tracks 快照到内存做比对（无需 _scanner_blueprint 表）
@@ -195,7 +195,7 @@ public sealed partial class ScannerEngine
             }
             catch (Exception ex)
             {
-                LogError($"合并 staging 曲目失败: {ex.Message}");
+                LogError($"merge staging tracks failed: {ex.Message}");
                 Interlocked.Increment(ref counters.Errors);
             }
         }
@@ -210,32 +210,32 @@ public sealed partial class ScannerEngine
                 if (deleted > 0)
                 {
                     result.Deleted = deleted;
-                    LogInfo($"清理 {deleted} 条失效记录");
+                    LogInfo($"cleared {deleted} stale records");
                 }
             }
             catch (Exception ex)
             {
-                LogError($"清理失效记录失败: {ex.Message}");
+                LogError($"clear stale records failed: {ex.Message}");
             }
         }
 
         // 5. 排空写队列，确保所有 trained 标记和错误记录已持久化
         try { _db.FlushAsync(ct).GetAwaiter().GetResult(); }
-        catch (Exception ex) { LogWarn($"drain 写队列失败: {ex.Message}"); }
+        catch (Exception ex) { LogWarn($"drain write queue failed: {ex.Message}"); }
 
         // 6. 统一处理隔离文件：移入 quarantine 目录并清理数据库记录
         if (!ct.IsCancellationRequested)
         {
             try { QuarantineTrainedFiles(ct); }
-            catch (Exception ex) { LogError($"隔离处理异常: {ex.Message}"); }
+            catch (Exception ex) { LogError($"quarantine handling failed: {ex.Message}"); }
         }
 
         result.Total = files.Count;
         result.Canceled = ct.IsCancellationRequested;
         sw.Stop();
         var lrcBackfilled = Volatile.Read(ref counters.LrcBackfilled);
-        var lrcNote = lrcBackfilled > 0 ? $", 侧车首次探测={lrcBackfilled}" : "";
-        LogInfo($"扫描完成: {result.Scanned}/{result.Total}（upsert={result.Upserted}, delete={result.Deleted}, trained={result.Trained}, errors={result.Errors}{lrcNote}, {sw.ElapsedMilliseconds}ms）");
+        var lrcNote = lrcBackfilled > 0 ? $", sidecar first probe={lrcBackfilled}" : "";
+        LogInfo($"scan done: {result.Scanned}/{result.Total} (upsert={result.Upserted}, delete={result.Deleted}, trained={result.Trained}, errors={result.Errors}{lrcNote}, {sw.ElapsedMilliseconds}ms)");
         return result;
     }
 }

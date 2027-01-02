@@ -96,16 +96,16 @@ int main(void)
     }
 
     /* 1. 非法参数 */
-    check(era_fft_spectrum_create(0, 128, 40.0f, 16000.0f) == NULL, "sample_rate=0 拒绝");
-    check(era_fft_spectrum_create(48000, 0, 40.0f, 16000.0f) == NULL, "bins=0 拒绝");
+    check(era_fft_spectrum_create(0, 128, 40.0f, 16000.0f) == NULL, "sample_rate=0 rejected");
+    check(era_fft_spectrum_create(48000, 0, 40.0f, 16000.0f) == NULL, "bins=0 rejected");
     check(era_fft_spectrum_create(48000, 128, 40.0f, 24000.0f) == NULL,
-          "max_hz 达 Nyquist 拒绝");
+          "max_hz at Nyquist rejected");
     check(era_fft_spectrum_create(48000, 128, 400.0f, 40.0f) == NULL,
-          "min_hz>max_hz 拒绝");
+          "min_hz>max_hz rejected");
 
     EraFftSpectrum *s = era_fft_spectrum_create(TEST_SR, TEST_BINS,
                                                 TEST_MIN_HZ, TEST_MAX_HZ);
-    check(s != NULL, "创建分析器");
+    check(s != NULL, "analyzer created");
     if (!s) return 1;
 
     /* 2. 正弦落带：60Hz / 1kHz / 12kHz */
@@ -119,8 +119,8 @@ int main(void)
             era_fft_spectrum_reset(s);
             process(s, mono, mono, out_l, out_r);
             got = peak_band(out_l, TEST_BINS);
-            check(abs(got - want) <= 2, "正弦峰值落在期望带 ±2");
-            check(all_finite_nonneg(out_l, TEST_BINS), "输出有限且 [0,1]");
+            check(abs(got - want) <= 2, "sine peak within expected band +-2");
+            check(all_finite_nonneg(out_l, TEST_BINS), "output finite and within [0,1]");
         }
     }
 
@@ -132,7 +132,7 @@ int main(void)
         for (int i = 0; i < TEST_BINS; i++) {
             if (out_l[i] != 0.0f || out_r[i] != 0.0f) zero = 0;
         }
-        check(zero, "静音全 0");
+        check(zero, "silence gives all zeros");
     }
 
     /* 4. 白噪声：有限、非负、不全 0 */
@@ -142,8 +142,8 @@ int main(void)
         mono[i] = (float)((rand() / (double)RAND_MAX) * 2.0 - 1.0) * 0.2f;
     }
     process(s, mono, mono, out_l, out_r);
-    check(all_finite_nonneg(out_l, TEST_BINS), "白噪声输出合法");
-    check(peak_band(out_l, TEST_BINS) >= 0, "白噪声有能量");
+    check(all_finite_nonneg(out_l, TEST_BINS), "white noise output valid");
+    check(peak_band(out_l, TEST_BINS) >= 0, "white noise has energy");
 
     /* 5. 左右分离：仅 L 有信号 → R 全 0 */
     fill_sine(mono, TEST_FRAMES, 1000.0, 0.8);
@@ -154,8 +154,8 @@ int main(void)
         for (int i = 0; i < TEST_BINS; i++) {
             if (out_r[i] != 0.0f) r_zero = 0;
         }
-        check(r_zero, "仅 L 有信号 → R 全 0");
-        check(peak_band(out_l, TEST_BINS) >= 0, "L 有能量");
+        check(r_zero, "only left has signal -> right all zeros");
+        check(peak_band(out_l, TEST_BINS) >= 0, "left has energy");
     }
 
     /* 6. 0dBFS 校准：在带中心附近，显示值约 0.7–0.9 */
@@ -165,8 +165,8 @@ int main(void)
     {
         const int b = peak_band(out_l, TEST_BINS);
         check(b == expected_band(1000.0, TEST_MIN_HZ, TEST_MAX_HZ, TEST_BINS),
-              "1kHz 峰值带");
-        check(out_l[b] > 0.60f && out_l[b] < 0.92f, "0dBFS 正弦校准 ≈ 0.7–0.9");
+              "1 kHz peak band");
+        check(out_l[b] > 0.60f && out_l[b] < 0.92f, "0 dBFS sine calibration ~ 0.7-0.9");
     }
 
     /* 7. 峰值保持：静音后保持并衰减，关闭后清零 */
@@ -177,12 +177,12 @@ int main(void)
     era_fft_spectrum_peaks(s, peak_l, peak_r);
     {
         const int b = peak_band(out_l, TEST_BINS);
-        check(peak_l[b] >= out_l[b], "峰值 ≥ 当前值");
+        check(peak_l[b] >= out_l[b], "peak >= current value");
         for (int k = 0; k < 60; k++) {
             process(s, silence, silence, out_l, out_r);
         }
         era_fft_spectrum_peaks(s, peak_l, peak_r);
-        check(peak_l[b] < 1e-6f, "静音 60 帧后峰值衰减到 0");
+        check(peak_l[b] < 1e-6f, "peak decays to 0 after 60 silent frames");
     }
     era_fft_spectrum_set_peak_hold(s, 0);
     era_fft_spectrum_peaks(s, peak_l, peak_r);
@@ -191,7 +191,7 @@ int main(void)
         for (int i = 0; i < TEST_BINS; i++) {
             if (peak_l[i] != 0.0f || peak_r[i] != 0.0f) zero = 0;
         }
-        check(zero, "关闭峰值保持后清零");
+        check(zero, "peak hold off clears peaks");
     }
 
     /* 8. γ / 倾斜 / AGC 运行时方向 */
@@ -204,19 +204,19 @@ int main(void)
         era_fft_spectrum_set_gamma(s, 2.0f);
         era_fft_spectrum_reset(s);
         process(s, mono, mono, out_l, out_r);
-        check(out_l[b] <= base + 1e-3f, "γ>1 压暗小信号");
+        check(out_l[b] <= base + 1e-3f, "gamma>1 darkens small signals");
 
         era_fft_spectrum_set_gamma(s, 1.0f);
         era_fft_spectrum_set_tilt(s, 6.0f);
         era_fft_spectrum_reset(s);
         process(s, mono, mono, out_l, out_r);
-        check(all_finite_nonneg(out_l, TEST_BINS), "倾斜后输出合法");
+        check(all_finite_nonneg(out_l, TEST_BINS), "tilt output valid");
 
         era_fft_spectrum_set_tilt(s, 0.0f);
         era_fft_spectrum_set_agc(s, 1);
         era_fft_spectrum_reset(s);
         process(s, mono, mono, out_l, out_r);
-        check(all_finite_nonneg(out_l, TEST_BINS), "AGC 输出合法");
+        check(all_finite_nonneg(out_l, TEST_BINS), "AGC output valid");
         era_fft_spectrum_set_agc(s, 0);
     }
 
@@ -224,7 +224,7 @@ int main(void)
     era_fft_spectrum_reset(s);
     (void)era_fft_spectrum_process_centered(s, mono, mono, TEST_FRAMES, 0,
                                             out_l, out_r);
-    check(all_finite_nonneg(out_l, TEST_BINS), "因果窗口输出合法");
+    check(all_finite_nonneg(out_l, TEST_BINS), "causal window output valid");
 
     /* 10. reset / destroy 幂等 */
     era_fft_spectrum_reset(s);

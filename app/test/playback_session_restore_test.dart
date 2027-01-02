@@ -30,7 +30,7 @@ final String? _dataDir = Platform.environment['ARCHOERA_DATA_DIR'];
 
 Directory _setupDataDir() {
   final env = _dataDir;
-  if (env == null) throw StateError('未设置 ARCHOERA_DATA_DIR，无法隔离测试数据');
+  if (env == null) throw StateError('ARCHOERA_DATA_DIR not set, cannot isolate test data');
   final dir = Directory(env);
   if (!dir.existsSync()) dir.createSync(recursive: true);
   return dir;
@@ -58,11 +58,11 @@ Track _localTrack(String id, String path, {int duration = 0}) => Track(
 
 void main() {
   final skipReason = _dataDir == null
-      ? '需设置 ARCHOERA_DATA_DIR 隔离测试数据目录'
+      ? 'set ARCHOERA_DATA_DIR to isolate the test data directory'
       : false;
 
   test(
-    '自动续播失败不得把磁盘快照降级为 paused（下次冷启动仍自动续播）',
+    'a failed auto resume must not downgrade the on-disk snapshot to paused (the next cold start still auto resumes)',
     () async {
       final dir = _setupDataDir();
       _writePrefs(dir);
@@ -95,7 +95,9 @@ void main() {
         final s = container.read(playbackProvider);
         final logs = s.logs;
         if (s.source == null ||
-            logs.any((l) => l.contains('引擎错误') || l.contains('引擎退出'))) {
+            logs.any(
+              (l) => l.contains('engine error') || l.contains('engine exited'),
+            )) {
           break;
         }
         await Future<void>.delayed(const Duration(milliseconds: 200));
@@ -105,9 +107,9 @@ void main() {
       expect(
         snap!.playing,
         isTrue,
-        reason: '自动续播失败不应把落盘快照降级为 paused（否则以后冷启动永不自动续播）',
+        reason: 'a failed auto resume should not downgrade the persisted snapshot to paused (otherwise cold starts never auto resume again)',
       );
-      expect(snap.positionMs, posMs, reason: '恢复点不应被改写');
+      expect(snap.positionMs, posMs, reason: 'the restore point should not be rewritten');
 
       await notifier.stop();
       await Future<void>.delayed(const Duration(milliseconds: 200));
@@ -117,7 +119,7 @@ void main() {
   );
 
   test(
-    '源解析失败（无引擎路径）同样不降级可续播快照',
+    'a source resolution failure (no engine path) also leaves the resumable snapshot untouched',
     () async {
       final dir = _setupDataDir();
       _writePrefs(dir);
@@ -146,10 +148,10 @@ void main() {
       await notifier.restore();
       await Future<void>.delayed(const Duration(milliseconds: 200));
       final s = container.read(playbackProvider);
-      expect(s.source, isNull, reason: '解析失败不应建立会话');
+      expect(s.source, isNull, reason: 'a resolution failure should not create a session');
       final snap = const PlaybackSessionStore().load();
       expect(snap, isNotNull);
-      expect(snap!.playing, isTrue, reason: '源解析失败的自动续播同样不得降级快照');
+      expect(snap!.playing, isTrue, reason: 'an auto resume that failed source resolution must also leave the snapshot untouched');
       expect(snap.positionMs, posMs);
 
       await notifier.stop();
@@ -160,7 +162,7 @@ void main() {
   );
 
   test(
-    '暂停恢复（autoPlay 关）按现场落盘 paused（快照保护不介入）',
+    'paused restore (autoPlay off) persists paused as-is (snapshot protection does not interfere)',
     () async {
       final dir = _setupDataDir();
       _writePrefs(dir, autoPlay: false); // 暂停恢复（无自动续播），保护不介入
@@ -185,7 +187,7 @@ void main() {
       await notifier.restore();
       final snap = const PlaybackSessionStore().load();
       expect(snap, isNotNull);
-      expect(snap!.playing, isFalse, reason: '暂停恢复按现场落盘 paused');
+      expect(snap!.playing, isFalse, reason: 'paused restore persists paused as-is');
       await notifier.stop();
       await Future<void>.delayed(const Duration(milliseconds: 200));
     },
@@ -194,7 +196,7 @@ void main() {
   );
 
   test(
-    '尾部记忆边界：保存位置已到/越过曲尾（带完整时长）→ 按从头恢复',
+    'tail memory boundary: a saved position at or past the track end (with full duration) -> restore from the beginning',
     () async {
       final dir = _setupDataDir();
       _writePrefs(dir, autoPlay: false);
@@ -222,7 +224,7 @@ void main() {
       expect(
         s.position,
         Duration.zero,
-        reason: '停点已到曲尾应视为从头（避免从 duration 起播立即 EOF）',
+        reason: 'a stop point at the track end should count as the beginning (avoids an immediate EOF when starting at duration)',
       );
 
       // 位置在曲尾之前则保留。
@@ -246,7 +248,7 @@ void main() {
       expect(
         s2.position,
         const Duration(milliseconds: 65000),
-        reason: '位置早于曲尾应保留恢复点',
+        reason: 'a position before the track end should keep the restore point',
       );
       await notifier.stop();
       await Future<void>.delayed(const Duration(milliseconds: 200));

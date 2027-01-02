@@ -145,7 +145,7 @@ internal static class SearchHighlight
         }
         catch (Exception ex) when (ex is SqliteException or IOException or UnauthorizedAccessException)
         {
-            Log.LogWarn("indexer", $"结果高亮跳过（library.db 不可读）: {ex.Message}");
+            Log.LogWarn("indexer", $"result highlight skipped (library.db unreadable): {ex.Message}");
             return Empty;
         }
     }

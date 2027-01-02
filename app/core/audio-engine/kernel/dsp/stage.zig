@@ -50,7 +50,7 @@ pub const Passthrough = struct {
     }
 };
 
-test "stage: 统一接口可经 vtable 派发" {
+test "stage: the common interface dispatches through the vtable" {
     var p = Passthrough{ .channels = 2 };
     const s = p.stage();
     var buf = [_]f32{ 1.0, -1.0, 0.5, -0.5 };

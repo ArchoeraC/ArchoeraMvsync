@@ -31,7 +31,7 @@ class _NoSavePrefs extends AppPrefsNotifier {
 }
 
 void main() {
-  testWidgets('搜索命中：切分类 → 滚动到目标行 → 闪高亮', (tester) async {
+  testWidgets('search hit: switching category -> scrolls to the row -> flashes the highlight', (tester) async {
     _ignoreTestFontOverflow();
     tester.view.physicalSize = const Size(1200, 900);
     tester.view.devicePixelRatio = 1.0;
@@ -89,7 +89,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('切换分类回到顶部（不继承上一个分类的滚动位置）', (tester) async {
+  testWidgets('switching category returns to the top (does not inherit the previous scroll offset)', (tester) async {
     _ignoreTestFontOverflow();
     tester.view.physicalSize = const Size(1200, 900);
     tester.view.devicePixelRatio = 1.0;
@@ -139,7 +139,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('彩蛋入口默认不可见，搜索暗号后才浮现（仅本次弹窗）', (tester) async {
+  testWidgets('the easter egg entry is hidden by default and appears only after the secret is searched (this dialog only)', (tester) async {
     _ignoreTestFontOverflow();
     tester.view.physicalSize = const Size(1200, 900);
     tester.view.devicePixelRatio = 1.0;
@@ -192,7 +192,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('搜索索引覆盖动态标题与自定义卡片', (tester) async {
+  testWidgets('the search index covers dynamic titles and custom cards', (tester) async {
     _ignoreTestFontOverflow();
     tester.view.physicalSize = const Size(1200, 900);
     tester.view.devicePixelRatio = 1.0;

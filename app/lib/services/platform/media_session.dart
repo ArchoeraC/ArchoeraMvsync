@@ -64,7 +64,7 @@ class _MediaSessionHostState extends ConsumerState<MediaSessionHost> {
           type: ToastType.warning,
         );
       } else if (!f.lost) {
-        Log.e('media', '平台能力失败: $f');
+        Log.e('media', 'platform capability failed: $f');
       }
     });
     // 初始同步（应用启动即恢复的播放状态）

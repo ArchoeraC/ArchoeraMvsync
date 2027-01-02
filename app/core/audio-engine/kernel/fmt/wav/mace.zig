@@ -230,7 +230,7 @@ pub const golden_m6s_expect = [_]i16{ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 
 pub const golden_m3s = [_]u8{ 0x78, 0x9B, 0x34, 0xCA, 0xF5, 0x4F, 0x2E, 0x22, 0x0A, 0xCD, 0x94, 0x1E, 0x71, 0xB8, 0x8D, 0x58, 0x36, 0x86, 0x6D, 0x0D };
 pub const golden_m3s_expect = [_]i16{ 0, -258, -1, -515, 257, -258, 771, 257, 514, 771, -515, 257, -1543, -1, -2571, 514, -2571, 1285, -2571, 2313, -515, 2313, 1285, 2827, 3341, 514, 5654, -1543, 5654, -5912, 1799, -7711, 5140, -8225, 1799, -6426, 4112, -8996, -515, -4113, 8224, -11566, 8738, -8482, 5140, -9767, -1800, -2314, -5655, -8739, -12080, 0, -5655, 15420, -9510, -2571, -5912, 15420, -15164, 17476 };
 
-test "mace: MAC6 单声道黄金（20B → 120 样本）" {
+test "mace: MAC6 mono golden (20B -> 120 samples)" {
     var ctx = Context{};
     var out: [120]i16 = undefined;
     const n = try decode(&ctx, &golden_m6m, 1, false, &out);
@@ -238,7 +238,7 @@ test "mace: MAC6 单声道黄金（20B → 120 样本）" {
     try testing.expectEqualSlices(i16, &golden_m6m_expect, &out);
 }
 
-test "mace: MAC3 单声道黄金（20B → 60 样本）" {
+test "mace: MAC3 mono golden (20B -> 60 samples)" {
     var ctx = Context{};
     var out: [60]i16 = undefined;
     const n = try decode(&ctx, &golden_m3m, 1, true, &out);
@@ -246,7 +246,7 @@ test "mace: MAC3 单声道黄金（20B → 60 样本）" {
     try testing.expectEqualSlices(i16, &golden_m3m_expect, &out);
 }
 
-test "mace: MAC6 立体声黄金（20B → 120 交错样本）" {
+test "mace: MAC6 stereo golden (20B -> 120 interleaved samples)" {
     var ctx = Context{};
     var out: [120]i16 = undefined;
     const n = try decode(&ctx, &golden_m6s, 2, false, &out);
@@ -254,7 +254,7 @@ test "mace: MAC6 立体声黄金（20B → 120 交错样本）" {
     try testing.expectEqualSlices(i16, &golden_m6s_expect, &out);
 }
 
-test "mace: MAC3 立体声黄金（20B → 60 交错样本）" {
+test "mace: MAC3 stereo golden (20B -> 60 interleaved samples)" {
     var ctx = Context{};
     var out: [60]i16 = undefined;
     const n = try decode(&ctx, &golden_m3s, 2, true, &out);
@@ -262,7 +262,7 @@ test "mace: MAC3 立体声黄金（20B → 60 交错样本）" {
     try testing.expectEqualSlices(i16, &golden_m3s_expect, &out);
 }
 
-test "mace: 流式状态跨块保持（两块连续 ≠ 两块独立）" {
+test "mace: streaming state persists across blocks (two consecutive != two independent)" {
     // 连续解码两遍同一块：第二次因状态延续输出不同，证明状态跨调用保持
     var a = Context{};
     var b = Context{};
@@ -275,7 +275,7 @@ test "mace: 流式状态跨块保持（两块连续 ≠ 两块独立）" {
     try testing.expect(!std.mem.eql(i16, &out_a1, &out_a2)); // 第二遍输出不同
 }
 
-test "mace: 全 0 输入 MAC6 单声道静音（状态累积）" {
+test "mace: all-zero input keeps MAC6 mono silent (state accumulation)" {
     var ctx = Context{};
     var out: [6]i16 = undefined;
     const n = try decode(&ctx, &[_]u8{0}, 1, false, &out);
@@ -283,7 +283,7 @@ test "mace: 全 0 输入 MAC6 单声道静音（状态累积）" {
     try testing.expectEqualSlices(i16, &[_]i16{ 0, 0, 0, 0, 0, 0 }, &out);
 }
 
-test "mace: 非法输入拒绝（0 声道 / 缓冲不足）" {
+test "mace: invalid input rejected (0 channels or short buffer)" {
     var ctx = Context{};
     var out: [6]i16 = undefined;
     try testing.expectError(error.Corrupt, decode(&ctx, &[_]u8{0}, 0, false, &out));

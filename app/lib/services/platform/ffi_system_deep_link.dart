@@ -58,7 +58,7 @@ class FfiSystemDeepLink implements SystemDeepLink {
       if (uri == null) continue;
       Log.i(
         'deeplink',
-        '桥接取到 URI pid=$pid scheme=${uri.scheme} host=${uri.host} '
+        'bridge returned URI pid=$pid scheme=${uri.scheme} host=${uri.host} '
             'path=${uri.path} handoff=${uri.queryParameters.containsKey('handoff')}',
       );
       if (_ctrl.hasListener) {

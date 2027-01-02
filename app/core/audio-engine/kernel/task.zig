@@ -169,7 +169,7 @@ fn bridge(ctx: *anyopaque) void {
 
 const testing = std.testing;
 
-test "task: 体函数完工（默认 done）→ wait 读到 done" {
+test "task: the body completes (done by default) -> wait reads done" {
     var rt = try runtime.Runtime.init(std.heap.c_allocator, .{ .min_workers = 2 });
     defer {
         rt.shutdown();
@@ -186,7 +186,7 @@ test "task: 体函数完工（默认 done）→ wait 读到 done" {
     try testing.expectEqual(Outcome.done, task.outcome);
 }
 
-test "task: 带超时等待被保证（已 set → true；永未 set → false）" {
+test "task: timed waiting is guaranteed (already set -> true; never set -> false)" {
     const io = std.Io.Threaded.global_single_threaded.io();
     // 已 set → 立即 true（确定性；不依赖线程调度/自旋计时）
     var ev = std.Io.Event.unset;
@@ -198,7 +198,7 @@ test "task: 带超时等待被保证（已 set → true；永未 set → false�
     try testing.expect(!waitEventTimeout(&never, io, 20 * std.time.ns_per_ms));
 }
 
-test "task: waitTimeout 完工任务返回 true" {
+test "task: waitTimeout returns true for a completed task" {
     var rt = try runtime.Runtime.init(std.heap.c_allocator, .{ .min_workers = 1 });
     defer {
         rt.shutdown();
@@ -215,7 +215,7 @@ test "task: waitTimeout 完工任务返回 true" {
     try testing.expectEqual(Outcome.done, task.outcome);
 }
 
-test "task: 体函数报 error / fatal → wait 读到对应 outcome" {
+test "task: the body reports error or fatal -> wait reads the matching outcome" {
     var rt = try runtime.Runtime.init(std.heap.c_allocator, .{ .min_workers = 2 });
     defer {
         rt.shutdown();
@@ -242,7 +242,7 @@ test "task: 体函数报 error / fatal → wait 读到对应 outcome" {
     try testing.expectEqual(Outcome.fatal, t_fatal.outcome);
 }
 
-test "AS5 task: cancel 置位；体在开工前观察到 → fail(Aborted)" {
+test "AS5 task: cancel sets the flag and the body observes it before starting -> fail(Aborted)" {
     var rt = try runtime.Runtime.init(std.heap.c_allocator, .{ .min_workers = 1 });
     defer {
         rt.shutdown();

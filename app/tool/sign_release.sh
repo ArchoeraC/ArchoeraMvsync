@@ -27,11 +27,11 @@ if [ -n "${ARCHOERA_WM_KEY1_PEM:-}" ]; then
 fi
 
 [ -f "$K1" ] || {
-  echo "缺少私钥（设置 ARCHOERA_WM_KEY1_PEM，或放置 ${K1}）" >&2
+  echo "missing private key (set ARCHOERA_WM_KEY1_PEM or place ${K1})" >&2
   exit 1
 }
 DIST="${1:-dist/linux}"
-[ -d "$DIST" ] || { echo "产物目录不存在: $DIST" >&2; exit 1; }
+[ -d "$DIST" ] || { echo "artifact directory not found: $DIST" >&2; exit 1; }
 
 # 汇总校验和（便于人工核对）：覆盖**全部**发布资产（含 SBOM；分发公钥也入清单）。
 # 排除：既有 `.sig1` 与清单自身（`SHA256SUMS` 由其 `.sig1` 签名保护）。
@@ -52,4 +52,4 @@ for f in "$DIST"/*; do
   openssl dgst -sha256 -sign "$K1" -out "$f.sig1" "$f"
   echo "→ $f.sig1"
 done
-echo "[sign_release] 完成（公钥：app/tool/watermark_pub.pem）"
+echo "[sign_release] done (public key: app/tool/watermark_pub.pem)"

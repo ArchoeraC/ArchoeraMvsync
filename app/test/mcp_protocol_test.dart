@@ -39,7 +39,7 @@ Map<String, dynamic> _body(McpHttpResult result) =>
 
 void main() {
   group('McpConfig', () {
-    test('按值相等（含能力集合）', () {
+    test('value equality (including the capability set)', () {
       const a = McpConfig(
         enabled: true,
         port: 1234,
@@ -76,7 +76,7 @@ void main() {
     });
   });
 
-  group('mcpConfigOf 能力门槛', () {
+  group('mcpConfigOf capability gate', () {
     AppPrefs prefs({bool dev = false, bool module = false, bool cap = true}) =>
         AppPrefs(
           initialData: {
@@ -87,7 +87,7 @@ void main() {
           },
         );
 
-    test('download 能力需开发者模式 + 下载模块', () {
+    test('the download capability needs developer mode and the download module', () {
       // 勾选了下载能力，但未开开发者模式 → 不暴露。
       expect(mcpConfigOf(prefs()).has(McpCapability.download), isFalse);
       // 仅开发者模式、未开下载模块 → 不暴露。
@@ -108,7 +108,7 @@ void main() {
       );
     });
 
-    test('其它能力组不受下载门槛影响', () {
+    test('other capability groups are not affected by the download gate', () {
       final p = AppPrefs(
         initialData: {mcpEnabledKey: true, '${mcpCapabilityPrefix}read': true},
       );
@@ -117,7 +117,7 @@ void main() {
   });
 
   group('constantTimeEquals', () {
-    test('相等 / 不等 / 长度差 / null', () {
+    test('equal / unequal / length mismatch / null', () {
       expect(constantTimeEquals('abc', 'abc'), isTrue);
       expect(constantTimeEquals('abc', 'abd'), isFalse);
       expect(constantTimeEquals('abc', 'abcd'), isFalse);
@@ -128,7 +128,7 @@ void main() {
   });
 
   group('McpTrackCache', () {
-    test('ref 与 LRU 淘汰', () {
+    test('ref and LRU eviction', () {
       final cache = McpTrackCache(maxEntries: 2);
       const t1 = Track(id: '1', title: 'a', source: 'netease');
       const t2 = Track(id: '2', title: 'b', source: 'kugou');
@@ -201,7 +201,7 @@ void main() {
       return sessionId!;
     }
 
-    test('initialize 协商版本并颁发会话', () async {
+    test('initialize negotiates the version and issues a session', () async {
       final result = await handler.handleMessage({
         'jsonrpc': '2.0',
         'id': 1,
@@ -213,7 +213,7 @@ void main() {
       expect(res['protocolVersion'], kMcpPreferredVersion);
     });
 
-    test('缺少会话的请求返回 400', () async {
+    test('a request without a session returns 400', () async {
       final result = await handler.handleMessage({
         'jsonrpc': '2.0',
         'id': 2,
@@ -222,7 +222,7 @@ void main() {
       expect(result.status, 400);
     });
 
-    test('未知会话返回 404', () async {
+    test('an unknown session returns 404', () async {
       final result = await handler.handleMessage({
         'jsonrpc': '2.0',
         'id': 3,
@@ -231,7 +231,7 @@ void main() {
       expect(result.status, 404);
     });
 
-    test('tools/list 只暴露已启用能力组', () async {
+    test('tools/list only exposes enabled capability groups', () async {
       final sessionId = await initialize();
       final result = await handler.handleMessage({
         'jsonrpc': '2.0',
@@ -246,7 +246,7 @@ void main() {
       );
     });
 
-    test('能力组关闭后工具不可见', () async {
+    test('tools are invisible once their capability group is disabled', () async {
       config = config.copyWith(capabilities: {McpCapability.playback});
       final sessionId = await initialize();
       final result = await handler.handleMessage({
@@ -260,7 +260,7 @@ void main() {
       expect(names, isNot(contains('echo')));
     });
 
-    test('tools/call 成功返回结构化内容', () async {
+    test('tools/call returns structured content on success', () async {
       final sessionId = await initialize();
       final result = await handler.handleMessage({
         'jsonrpc': '2.0',
@@ -276,7 +276,7 @@ void main() {
       expect((res['structuredContent'] as Map)['echo'], 'hi');
     });
 
-    test('动作异常以 isError 返回而非协议错误', () async {
+    test('action failures come back as isError instead of protocol errors', () async {
       final sessionId = await initialize();
       final result = await handler.handleMessage({
         'jsonrpc': '2.0',
@@ -288,7 +288,7 @@ void main() {
       expect(res['isError'], isTrue);
     });
 
-    test('调用未启用 / 未知工具返回 -32602', () async {
+    test('calling a disabled / unknown tool returns -32602', () async {
       config = config.copyWith(capabilities: {McpCapability.queue});
       final sessionId = await initialize();
       final result = await handler.handleMessage({
@@ -301,7 +301,7 @@ void main() {
       expect(error['code'], -32602);
     });
 
-    test('未实现方法返回 -32601', () async {
+    test('an unimplemented method returns -32601', () async {
       final sessionId = await initialize();
       final result = await handler.handleMessage({
         'jsonrpc': '2.0',
@@ -312,7 +312,7 @@ void main() {
       expect(error['code'], -32601);
     });
 
-    test('通知返回 202，GET 返回 405，DELETE 关闭会话', () async {
+    test('notifications return 202, GET returns 405 and DELETE closes the session', () async {
       final sessionId = await initialize();
       final notification = await handler.handleMessage({
         'jsonrpc': '2.0',
@@ -330,8 +330,8 @@ void main() {
     });
   });
 
-  group('工具目录', () {
-    test('名称唯一且每个能力组都有工具', () {
+  group('tool catalog', () {
+    test('names are unique and every capability group has a tool', () {
       final container = ProviderContainer();
       addTearDown(container.dispose);
       final apiProvider = Provider<McpActions>(
@@ -339,19 +339,19 @@ void main() {
       );
       final tools = buildMcpTools(container.read(apiProvider));
       final names = tools.map((t) => t.name).toList();
-      expect(names.toSet().length, names.length, reason: '工具名必须唯一');
+      expect(names.toSet().length, names.length, reason: 'tool names must be unique');
       for (final capability in McpCapability.values) {
         expect(
           tools.any((t) => t.capability == capability),
           isTrue,
-          reason: '能力组 ${capability.id} 无对应工具',
+          reason: 'capability group ${capability.id} has no matching tool',
         );
       }
     });
   });
 
-  group('曲目引用解析', () {
-    test('未缓存 ref 拆分为 source:id', () {
+  group('track reference resolution', () {
+    test('an uncached ref splits into source:id', () {
       final container = ProviderContainer();
       addTearDown(container.dispose);
       final api = container.read(
@@ -362,7 +362,7 @@ void main() {
       expect(track.id, '42');
     });
 
-    test('source+id 直接用；缺参报错', () {
+    test('source+id is used directly and a missing arg errors', () {
       final container = ProviderContainer();
       addTearDown(container.dispose);
       final api = container.read(

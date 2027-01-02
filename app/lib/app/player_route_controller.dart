@@ -103,11 +103,11 @@ class PlayerRouteController extends ChangeNotifier {
     switch (_phase) {
       case PlayerRoutePhase.opening:
       case PlayerRoutePhase.open:
-        _logIgnored('open', '已在 $phase 阶段');
+        _logIgnored('open', 'already in $phase phase');
         return;
       case PlayerRoutePhase.closing:
         _pendingOpen = true;
-        _logIgnored('open', '收起中，已排队');
+        _logIgnored('open', 'closing, already queued');
         return;
       case PlayerRoutePhase.closed:
         break;
@@ -134,7 +134,7 @@ class PlayerRouteController extends ChangeNotifier {
     try {
       unawaited(router.push(kPlayerRoutePath));
     } catch (err, stack) {
-      Log.e('player', 'open: push 失败：$err\n$stack');
+      Log.e('player', 'open: push failed: $err\n$stack');
       _finishClosed();
       return;
     }
@@ -144,19 +144,19 @@ class PlayerRouteController extends ChangeNotifier {
   /// 关闭事件（幂等）。
   void close(GoRouter router) {
     if (_phase != PlayerRoutePhase.opening && _phase != PlayerRoutePhase.open) {
-      _logIgnored('close', '不在 opening/open（$phase）');
+      _logIgnored('close', 'not in opening/open ($phase)');
       return;
     }
     // 播放页不是栈顶（顶上有弹窗 / 对话框）：这次关闭不处理，避免 pop 掉别的页面。
     final route = _route;
     if (route != null && !route.isCurrent) {
-      Log.w('player', 'close: 播放页不是栈顶（存在弹窗？），忽略本次关闭');
+      Log.w('player', 'close: player page is not on top (dialog open?), ignoring this close');
       return;
     }
     // 状态说开着、栈上却没有（被整栈替换吞掉 / push 从未真正进栈）：
     // 直接收敛为 closed，绝不让「closing 永不结束」把后续打开请求全部吞掉。
     if (!hasPlayerRouteMatch(router)) {
-      Log.w('player', 'close: 栈上没有播放页，状态复位为 closed');
+      Log.w('player', 'close: no player page on stack, resetting state to closed');
       _finishClosed();
       return;
     }
@@ -194,7 +194,7 @@ class PlayerRouteController extends ChangeNotifier {
     if (_phase == PlayerRoutePhase.closed) {
       // 路由不是经 open() 进来的（启动时深链恢复 / 路由状态还原 /
       // 收起途中的外部导航）：以页面上报为准进入 opening，壳层才能收起。
-      _setPhase(PlayerRoutePhase.opening, 'attach（非 open 入口）');
+      _setPhase(PlayerRoutePhase.opening, 'attach (not via open)');
       _pendingOpen = false;
     }
     // closing 时保持 closing：这次挂上来的就是正在收起的那一页（push 与 pop
@@ -237,13 +237,13 @@ class PlayerRouteController extends ChangeNotifier {
   void _setPhase(PlayerRoutePhase next, String reason) {
     if (_phase == next) return;
     if (kDebugMode) {
-      Log.i('player-route', '${_phase.name} → ${next.name}（$reason）');
+      Log.i('player-route', '${_phase.name} -> ${next.name} ($reason)');
     }
     _phase = next;
   }
 
   void _logIgnored(String event, String reason) {
-    if (kDebugMode) Log.i('player-route', '忽略 $event：$reason');
+    if (kDebugMode) Log.i('player-route', 'ignoring $event: $reason');
   }
 
   void _notify() {
@@ -285,7 +285,7 @@ class PlayerRouteController extends ChangeNotifier {
           _pendingOpen = true;
           _flushPendingOpen(attempt + 1);
         } else {
-          Log.w('player', 'open: 挂起的打开请求连续 $_maxFlushFrames 帧未补发，已丢弃');
+          Log.w('player', 'open: pending open request not flushed for $_maxFlushFrames frames, dropped');
         }
         return;
       }
@@ -318,7 +318,7 @@ class PlayerRouteController extends ChangeNotifier {
         } else {
           Log.w(
             'player',
-            'open: 播放页 $_maxPushVerifyFrames 帧内没有挂载，状态复位为 closed',
+            'open: player page not mounted within $_maxPushVerifyFrames frames, resetting state to closed',
           );
           _finishClosed();
         }
@@ -329,7 +329,7 @@ class PlayerRouteController extends ChangeNotifier {
         _verifyPushed(router, epoch, attempt + 1);
         return;
       }
-      Log.w('player', 'open: 播放页没有进栈，状态复位为 closed（下次点击重试）');
+      Log.w('player', 'open: player page never entered stack, resetting state to closed (retry on next tap)');
       _finishClosed();
     });
     // 帧末核对必须真的有一帧可跑：push 若被吞掉，本轮可能不会再有人申请帧。
@@ -340,7 +340,7 @@ class PlayerRouteController extends ChangeNotifier {
     try {
       router.pop();
     } catch (err, stack) {
-      Log.e('player', 'close: pop 失败：$err\n$stack');
+      Log.e('player', 'close: pop failed: $err\n$stack');
       _finishClosed();
     }
   }
@@ -372,7 +372,7 @@ class PlayerRouteController extends ChangeNotifier {
         return;
       }
       if (attempt >= _maxPopRetries) {
-        Log.w('player', 'close: pop 连续 $attempt 次未生效，状态复位为 closed');
+        Log.w('player', 'close: pop did not take effect after $attempt attempts, resetting state to closed');
         _finishClosed();
         return;
       }

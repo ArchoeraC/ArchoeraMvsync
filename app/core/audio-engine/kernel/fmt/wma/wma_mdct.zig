@@ -346,7 +346,7 @@ fn checkFull(comptime L: usize) !void {
     try testing.expectEqual(@as(usize, 0), mismatches);
 }
 
-test "WMA FULL_IMDCT 2048 与 验收基准 av_tx 验收基准向量逐样本一致" {
+test "WMA FULL_IMDCT 2048 matches the baseline av_tx vectors sample by sample" {
     try checkFull(2048);
 }
 
@@ -365,10 +365,10 @@ fn checkMath(comptime L: usize) !void {
     try testing.expect(max_err < 1e-6);
 }
 
-test "WMA FULL_IMDCT 1024 math 与 av_tx 黄金一致（舍入误差内）" {
+test "WMA FULL_IMDCT 1024 math matches the av_tx golden (within rounding error)" {
     try checkMath(1024);
 }
 
-test "WMA FULL_IMDCT 512 math 与 av_tx 黄金一致（舍入误差内）" {
+test "WMA FULL_IMDCT 512 math matches the av_tx golden (within rounding error)" {
     try checkMath(512);
 }

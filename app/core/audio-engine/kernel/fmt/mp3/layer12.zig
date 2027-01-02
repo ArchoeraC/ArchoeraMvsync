@@ -347,7 +347,7 @@ fn expectModTable(comptime mod: u32) !void {
     }
 }
 
-test "ba=17/18/19 三元组码本与逐样本整除运算一致" {
+test "ba=17/18/19 triple codebook matches per-sample division" {
     try expectModTable(3);
     try expectModTable(5);
     try expectModTable(9);
@@ -358,7 +358,7 @@ fn refFields(bs: *br.BitReader, ba: u8) [3]u32 {
     return .{ bs.getBits(ba), bs.getBits(ba), bs.getBits(ba) };
 }
 
-test "8 字节窗口批量取位与 getBits 逐位一致（含 limit / buf 尾部回退）" {
+test "8-byte window batch bit reads match getBits bit for bit (including limit and buffer tail fallback)" {
     var prng = std.Random.DefaultPrng.init(0x5eed_1212);
     const rnd = prng.random();
     var data: [24]u8 = undefined;

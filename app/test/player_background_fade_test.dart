@@ -26,7 +26,7 @@ class _StubPrefs extends AppPrefsNotifier {
 }
 
 void main() {
-  testWidgets('切换背景样式时新旧两层同时挂载并交叉淡化', (tester) async {
+  testWidgets('both the old and the new background layer mount and cross-fade when the style changes', (tester) async {
     final stub = _StubPrefs(AppPrefs(initialData: {playerBgTypeKey: 'solid'}));
     final container = ProviderContainer(
       overrides: [appPrefsProvider.overrideWith(() => stub)],

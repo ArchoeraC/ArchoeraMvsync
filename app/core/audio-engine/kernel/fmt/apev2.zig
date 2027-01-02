@@ -134,7 +134,7 @@ pub fn parse(allocator: std.mem.Allocator, reader: *io.Reader, file_size: u64) E
 
 const testing = std.testing;
 
-test "apev2: 解析尾部标签（文本项映射标准字段 + 全量 tags）" {
+test "apev2: parse the trailing tag (text items mapped to standard fields + all tags)" {
     var buf: [512]u8 = undefined;
     var n: usize = 0;
     const items = [_]struct { k: []const u8, v: []const u8 }{
@@ -183,7 +183,7 @@ test "apev2: 解析尾部标签（文本项映射标准字段 + 全量 tags）" 
     try testing.expectEqualStrings("Hello", tags.tags[0].value);
 }
 
-test "apev2: 非 APE 尾返回空（非错误）" {
+test "apev2: non-APE tail returns empty (not an error)" {
     var buf: [64]u8 = @splat(0);
     var reader = io.Reader.openMem(&buf);
     var tags = try parse(testing.allocator, &reader, buf.len);

@@ -79,7 +79,7 @@ Future<void> _pumpBar(
 }
 
 void main() {
-  testWidgets('关闭播放条歌词/频谱后，时间下移到主体行居中（占位收起）', (tester) async {
+  testWidgets('the time drops to the body row center once the player bar lyrics / spectrum are off (the placeholder collapses)', (tester) async {
     // 迷你频谱开启：时间被下方 12px+4px 迷你区顶高。
     await _pumpBar(tester, {
       'player.barLyrics': false,
@@ -92,7 +92,7 @@ void main() {
     expect(
       withInfo.center.dy,
       lessThan(mainRowCenter - 4),
-      reason: '有迷你区时时间应被顶到主体行中线之上',
+      reason: 'with a mini area the time should be pushed above the body row center line',
     );
 
     // 关闭迷你频谱：迷你区收起，时间应回到主体行中线。
@@ -106,19 +106,19 @@ void main() {
     expect(
       withoutInfo.center.dy,
       closeTo(mainRowCenter, 2),
-      reason: '迷你区收起后时间应垂直居中',
+      reason: 'the time should be vertically centered once the mini area collapses',
     );
     expect(
       withoutInfo.center.dy,
       greaterThan(withInfo.center.dy + 4),
-      reason: '收起后时间应相对下移',
+      reason: 'the time should move down after collapsing',
     );
 
     await tester.pumpWidget(const SizedBox.shrink());
     tester.takeException();
   });
 
-  testWidgets('播放条不渲染封面环绕类频谱（ring）', (tester) async {
+  testWidgets('the player bar does not render cover-ring spectrum styles (ring)', (tester) async {
     await _pumpBar(tester, {
       'player.barLyrics': false,
       'player.barSpectrum': true,
@@ -135,7 +135,7 @@ void main() {
     tester.takeException();
   });
 
-  testWidgets('窄窗下播放条收起迷你信息块且不溢出', (tester) async {
+  testWidgets('the player bar drops the mini info block in narrow windows without overflowing', (tester) async {
     await tester.binding.setSurfaceSize(const Size(640, 400));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await _pumpBar(tester, {

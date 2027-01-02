@@ -84,7 +84,7 @@ mixin _SearchBuild on _SearchServiceCore {
     try {
       await ensureIndex();
     } catch (err) {
-      Log.w('search', '启动预构建索引失败（静默降级）: $err');
+      Log.w('search', 'startup prebuild index failed (degrading silently): $err');
     }
   }
 
@@ -186,7 +186,7 @@ mixin _SearchBuild on _SearchServiceCore {
     if (dataPackProblem != null) {
       index.close();
       _status = LocalSearchStatus.error(dataPackProblem);
-      Log.w('search', '数据包校验失败，索引停用: $dataPackProblem');
+      Log.w('search', 'data pack check failed, index disabled: $dataPackProblem');
       return null;
     }
     _index = index;
@@ -213,13 +213,13 @@ mixin _SearchBuild on _SearchServiceCore {
       // 打开 / 校验即缓存健康快照，UI 只读缓存（不在设置页做 IO）。
       _healthSnapshot = health;
       if (health == null) {
-        Log.w('search', 'era_search_health 无可用载荷：跳过数据包校验');
+        Log.w('search', 'era_search_health returned no payload: skipping data pack check');
         return null;
       }
       return checkDataPackHealth(health);
     } catch (err) {
       _healthSnapshot = null;
-      Log.w('search', '数据包校验异常（已忽略）: $err');
+      Log.w('search', 'data pack check error (ignored): $err');
       return null;
     }
   }
@@ -273,14 +273,14 @@ mixin _SearchBuild on _SearchServiceCore {
           text,
           currentL10n().searchIndexRunExit(code: code),
         );
-        Log.w('search', '索引构建失败（exit=$code）: $text');
+        Log.w('search', 'index build failed (exit=$code): $text');
         return false;
       }
       lastResult = IndexerRunResult.fromJson(decodeIndexerJson(text));
       return true;
     } catch (err) {
       _buildFailure = '$err';
-      Log.w('search', '索引构建异常: $err');
+      Log.w('search', 'index build error: $err');
       return false;
     } finally {
       callable.close();

@@ -103,12 +103,12 @@ public static class Program
         dbPath ??= Environment.GetEnvironmentVariable("ARCHOERA_DB_PATH");
         if (string.IsNullOrEmpty(dbPath))
         {
-            Log.LogError("indexer", "缺少源曲库路径：请设置 ARCHOERA_DB_PATH 或使用 --db <library.db>。");
+            Log.LogError("indexer", "missing source library path: set ARCHOERA_DB_PATH or use --db <library.db>");
             return 1;
         }
         if (!File.Exists(dbPath))
         {
-            Log.LogError("indexer", $"源曲库不存在: {dbPath}");
+            Log.LogError("indexer", $"source library not found: {dbPath}");
             return 1;
         }
         indexPath ??= Path.Combine(Path.GetDirectoryName(Path.GetFullPath(dbPath)) ?? ".", "search.db");
@@ -128,7 +128,7 @@ public static class Program
         }
         catch (OperationCanceledException)
         {
-            Log.LogWarn("indexer", "已取消");
+            Log.LogWarn("indexer", "canceled");
             return 2;
         }
         catch (Exception ex)
@@ -147,7 +147,7 @@ public static class Program
         if (args.Length == 0 || args[0].StartsWith('-'))
         {
             Console.Error.WriteLine(
-                "用法: indexer query <text> [--index <search.db>] [--library <library.db>] [--limit <n>] [--raw] [--session] [--scheme <id>] [--explain] [--snippet] [--highlight|--no-highlight] [--cursor <next>] [--total none|capped|exact]");
+                "usage: indexer query <text> [--index <search.db>] [--library <library.db>] [--limit <n>] [--raw] [--session] [--scheme <id>] [--explain] [--snippet] [--highlight|--no-highlight] [--cursor <next>] [--total none|capped|exact]");
             return 1;
         }
 
@@ -184,7 +184,7 @@ public static class Program
                     {
                         if (!SearchPaging.TryParseTotalMode(args[++i], out totalMode))
                         {
-                            Console.Error.WriteLine("--total 只能是 none / capped / exact");
+                            Console.Error.WriteLine("--total must be none / capped / exact");
                             return 1;
                         }
                         session = true;
@@ -201,7 +201,7 @@ public static class Program
         var eraDir = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(indexPath)) ?? ".", IndexerEngine.EraStoreDirName);
         if (!File.Exists(indexPath) && EraStore.CurrentPointer.Read(eraDir) is null)
         {
-            Log.LogError("indexer", $"索引不存在: {indexPath}");
+            Log.LogError("indexer", $"index not found: {indexPath}");
             return 1;
         }
 
@@ -219,7 +219,7 @@ public static class Program
         {
             if (raw)
             {
-                Console.Error.WriteLine("--session 与 --raw 互斥（--session 自己编译表达式）。");
+                Console.Error.WriteLine("--session and --raw are mutually exclusive (--session compiles the expression itself)");
                 return 1;
             }
             SearchCursor? cursor = null;
@@ -227,7 +227,7 @@ public static class Program
             {
                 if (!SearchPaging.TryDecode(cursorRaw, out var decodedCursor))
                 {
-                    Console.Error.WriteLine("--cursor 非法（不是 v1 的 32 字节游标）");
+                    Console.Error.WriteLine("invalid --cursor (not a v1 32-byte cursor)");
                     return 1;
                 }
                 cursor = decodedCursor;
@@ -259,7 +259,7 @@ public static class Program
         var eraName = EraStore.CurrentPointer.Read(eraDir);
         if (eraName is null)
         {
-            Log.LogError("indexer", "EraStore CURRENT 缺失（索引未就绪）");
+            Log.LogError("indexer", "EraStore CURRENT missing (index not ready)");
             return 1;
         }
 
@@ -316,8 +316,8 @@ public static class Program
                         && double.TryParse(args[++i], System.Globalization.CultureInfo.InvariantCulture, out var b) && b > 0)
                         budget = b; break;
                 case "--help": case "-h":
-                    Console.Error.WriteLine("用法: indexer compact --index <search.db|目录> [--max-docs 4000] [--budget-seconds 2]");
-                    Console.Error.WriteLine("  （压缩后若留下 >64 KiB 未引用字节，会再整理一次文件）");
+                    Console.Error.WriteLine("usage: indexer compact --index <search.db|dir> [--max-docs 4000] [--budget-seconds 2]");
+                    Console.Error.WriteLine("  (if more than 64 KiB unreferenced bytes remain, the file is compacted once more)");
                     return 0;
             }
         }
@@ -327,7 +327,7 @@ public static class Program
         var name = EraStore.CurrentPointer.Read(eraDir);
         if (name is null)
         {
-            Log.LogError("indexer", "EraStore CURRENT 缺失");
+            Log.LogError("indexer", "EraStore CURRENT missing");
             return 1;
         }
         var eraPath = Path.Combine(eraDir, name);
@@ -356,7 +356,7 @@ public static class Program
             }
             catch (Exception ex)
             {
-                Log.LogWarn("indexer", $"压缩后去碎片失败（索引仍可用）: {ex.Message}");
+                Log.LogWarn("indexer", $"defrag after compaction failed (index still usable): {ex.Message}");
             }
 
             Console.WriteLine(
@@ -371,7 +371,7 @@ public static class Program
         }
         catch (Exception ex)
         {
-            Log.LogError("indexer", $"压缩失败: {ex.Message}");
+            Log.LogError("indexer", $"compaction failed: {ex.Message}");
             return 1;
         }
     }
@@ -393,7 +393,7 @@ public static class Program
             {
                 case "--index": if (i + 1 < args.Length) indexPath = args[++i]; break;
                 case "--help": case "-h":
-                    Console.Error.WriteLine("用法: indexer defrag --index <search.db|目录>");
+                    Console.Error.WriteLine("usage: indexer defrag --index <search.db|dir>");
                     return 0;
             }
         }
@@ -403,7 +403,7 @@ public static class Program
         var name = EraStore.CurrentPointer.Read(eraDir);
         if (name is null)
         {
-            Log.LogError("indexer", "EraStore CURRENT 缺失");
+            Log.LogError("indexer", "EraStore CURRENT missing");
             return 1;
         }
         var eraPath = Path.Combine(eraDir, name);
@@ -423,7 +423,7 @@ public static class Program
         }
         catch (Exception ex)
         {
-            Log.LogError("indexer", $"去碎片失败: {ex.Message}");
+            Log.LogError("indexer", $"defrag failed: {ex.Message}");
             return 1;
         }
     }
@@ -436,12 +436,12 @@ public static class Program
     {
         if (args.Length < 2)
         {
-            Console.Error.WriteLine("用法: indexer analyze <field> <text>");
+            Console.Error.WriteLine("usage: indexer analyze <field> <text>");
             return 1;
         }
         if (!TryParseField(args[0], out _))
         {
-            Console.Error.WriteLine($"未知字段: {args[0]}（可用: title/artist/album/lyrics/lyrics_tr/lyrics_rom/filename 或 0..6）");
+            Console.Error.WriteLine($"unknown field: {args[0]} (valid: title/artist/album/lyrics/lyrics_tr/lyrics_rom/filename or 0..6)");
             return 1;
         }
 
@@ -470,7 +470,7 @@ public static class Program
             if (args[i] == "--data-dir") dataDir = args[i + 1];
 
         if (indexPath is null && !verifyData)
-            return WriteError("缺少 --index <目录或.eraindex>（或使用 --data 校验数据包）");
+            return WriteError("missing --index <dir or .eraindex> (or use --data to verify the data pack)");
 
         try
         {
@@ -479,7 +479,7 @@ public static class Program
                 var dir = dataDir ?? DataPack.FindDirectory();
                 if (dir is null)
                     throw new InvalidDataException(
-                        "找不到数据包目录（data/manifest.json）：请用 --data-dir <目录> 指定");
+                        "data pack directory not found (data/manifest.json): pass --data-dir <dir>");
                 var packOnly = IndexVerifier.VerifyDataPack(DataPack.FromDirectory(dir));
                 WriteJson(packOnly.ToJson());
                 return packOnly.Ok ? 0 : 1;
@@ -491,7 +491,7 @@ public static class Program
                 var dir = dataDir ?? DataPack.FindDirectory();
                 if (dir is null)
                     throw new InvalidDataException(
-                        "找不到数据包目录（data/manifest.json）：请用 --data-dir <目录> 指定");
+                        "data pack directory not found (data/manifest.json): pass --data-dir <dir>");
                 packReport = DataPack.FromDirectory(dir).VerifyAll(validateTables: true);
             }
 
@@ -509,7 +509,7 @@ public static class Program
     {
         if (HasHelp(args)) return PrintUsage();
         var indexPath = ReadIndexArg(args);
-        if (indexPath is null) return WriteError("缺少 --index <目录或.eraindex>");
+        if (indexPath is null) return WriteError("missing --index <dir or .eraindex>");
 
         try
         {
@@ -530,7 +530,7 @@ public static class Program
     {
         if (HasHelp(args)) return PrintUsage();
         var indexPath = ReadIndexArg(args);
-        if (indexPath is null) return WriteError("缺少 --index <目录或.eraindex>");
+        if (indexPath is null) return WriteError("missing --index <dir or .eraindex>");
         var checkLicense = Array.IndexOf(args, "--check-license") >= 0;
 
         try
@@ -568,18 +568,18 @@ public static class Program
                     break;
                 case "--limit":
                     if (i + 1 >= args.Length || !int.TryParse(args[++i], out limit) || limit <= 0)
-                        return WriteError("--limit 需要正整数");
+                        return WriteError("--limit needs a positive integer");
                     break;
                 case "--field":
-                    if (i + 1 >= args.Length) return WriteError("--field 需要字段编号");
+                    if (i + 1 >= args.Length) return WriteError("--field needs a field id");
                     if (!TryParseFieldId(args[++i], out var parsed))
-                        return WriteError($"--field 非法: {args[i]}（1..12 或 0x01..0x0c）");
+                        return WriteError($"invalid --field: {args[i]} (1..12 or 0x01..0x0c)");
                     field = parsed;
                     break;
             }
         }
 
-        if (indexPath is null) return WriteError("缺少 --index <目录或.eraindex>");
+        if (indexPath is null) return WriteError("missing --index <dir or .eraindex>");
 
         try
         {
@@ -647,65 +647,65 @@ public static class Program
     private static int PrintUsage()
     {
         Console.Error.WriteLine("""
-            Archoera 本地曲库搜索索引器
+            Archoera local library search indexer
 
-            用法:
+            usage:
               archoera-indexer build [--full] [--index-lrc] [--no-pinyin] [--romaji-lyrics]
                                      [--initials-lyrics]
                                      [--db <library.db>] [--index <search.db>] [--batch <n>]
-                  构建 / 增量更新搜索索引（默认增量）。stdout 输出 JSON 进度与结果。
-                  --initials-lyrics 额外为歌词生成首字母列（默认关；开启后索引变大）。
+                  build / incrementally update the search index (incremental by default). stdout gets JSON progress and result.
+                  --initials-lyrics additionally generates an initials column for lyrics (off by default; larger index).
               archoera-indexer query <text> [--index <search.db>] [--library <library.db>]
                                      [--limit <n>] [--raw] [--session] [--scheme <id>] [--explain]
-                  调试查询（bm25 排序）。默认经分析器归一；--raw 传入 EraStore 支持的 MATCH 子集。
-                  --session 走生产查询路径（六趟渐进），每条命中附 pass 归因；
-                  --library 指定源曲库，过滤已删除曲目（T2.9）；
-                  --scheme 指定方案（fast@1 / default@1 / recall@1 / minimal@1）；
-                  --explain 输出前 50 条 explain（kind / field / coverage / 来源）与 trace。
-                  排障「这首歌为什么被搜出来」用这个。
+                  debug query (bm25 ranking). normalized by the analyzer by default; --raw passes a MATCH subset supported by EraStore.
+                  --session uses the production query path (six progressive passes), every hit carries pass attribution;
+                  --library sets the source library to filter deleted tracks (T2.9);
+                  --scheme picks a scheme (fast@1 / default@1 / recall@1 / minimal@1);
+                  --explain prints explain for the first 50 hits (kind / field / coverage / source) plus trace.
+                  use this to troubleshoot "why was this song returned".
               archoera-indexer analyze <field> <text>
-                  分析文本，stdout 输出 {"tokens":"...","pinyin":"...","initials":"..."}
-              archoera-indexer dump --index <目录或.eraindex> [--field <1..12|0x01>]
-                                    [--prefix <文本>] [--limit <n>]
-                  导出 EraStore 词典词条（stdout 单行 JSON）。默认最多 1000 条（上限 100000）。
-              archoera-indexer verify --index <目录或.eraindex> [--data [--data-dir <目录>]]
-                  全量校验 Header / 提交槽 / Manifest / 段体 CRC 与段结构；
-                  --data 额外逐文件校验搜索数据包（sha256 + TSV 结构 + id 一致性）；
-                  通过退出码 0，发现问题退出码 1（stdout JSON 列出 errors / dataPack）。
-                  --data 可单独使用（不带 --index）只校验数据包。
-              archoera-indexer stats --index <目录或.eraindex>
-                  只读元信息统计（段数 / 文档数 / 活数据 / 文件体积 / 各段字节）。
-              archoera-indexer header --index <目录或.eraindex> [--check-license]
-                  只读展示 EraStore Header（format / flags / uuid / 来源许可标识 / CRC）。
-                  默认静默跳过标识；仅 --check-license 时检查并警告，不拒绝读取、退出码仍为 0。
-              archoera-indexer compact --index <search.db|目录> [--max-docs 4000] [--budget-seconds 2]
-                  有界分层压缩；合并后若留下 >64 KiB 未引用字节会再整理一次文件。
-              archoera-indexer defrag --index <search.db|目录>
-                  把 CURRENT 世代重写为只含活段体的新文件（崩溃安全、原子切换 CURRENT）。
+                  analyze text, stdout gets {"tokens":"...","pinyin":"...","initials":"..."}
+              archoera-indexer dump --index <dir or .eraindex> [--field <1..12|0x01>]
+                                    [--prefix <text>] [--limit <n>]
+                  dump EraStore dictionary terms (single-line JSON on stdout). 1000 entries by default (max 100000).
+              archoera-indexer verify --index <dir or .eraindex> [--data [--data-dir <dir>]]
+                  fully verify header / commit slots / manifest / segment body CRC and segment structure;
+                  --data additionally verifies the search data pack file by file (sha256 + TSV structure + id consistency);
+                  exit code 0 when ok, 1 when problems are found (stdout JSON lists errors / dataPack).
+                  --data can be used alone (without --index) to verify the data pack only.
+              archoera-indexer stats --index <dir or .eraindex>
+                  read-only metadata statistics (segment count / doc count / live data / file size / bytes per segment).
+              archoera-indexer header --index <dir or .eraindex> [--check-license]
+                  read-only EraStore header display (format / flags / uuid / origin license marker / CRC).
+                  identity markers are skipped by default; only --check-license checks and warns, never rejecting the read, exit code stays 0.
+              archoera-indexer compact --index <search.db|dir> [--max-docs 4000] [--budget-seconds 2]
+                  bounded tiered compaction; if more than 64 KiB unreferenced bytes remain, the file is compacted once more.
+              archoera-indexer defrag --index <search.db|dir>
+                  rewrite the CURRENT generation into a new file holding only live segment bodies (crash safe, atomic CURRENT switch).
               archoera-indexer replay run --index <search.db> --queries <queries.jsonl> --out <run.json>
                                           [--limit <n>] [--repeats <n>] [--commit <sha>] [--corpus-hash <hex>]
-                  回放查询集，输出 §6.7.4 基线 JSON（每条留前 100 个 trackId，耗时取中位数）。
+                  replay a query set and emit §6.7.4 baseline JSON (first 100 trackIds per query, median latency).
               archoera-indexer replay corpus --library <library.db> --tracks <n> --out <subset.db>
-                  按 sha256(track_id) 升序取前 n 首，生成可复现子集库与 <out>.corpus.json。
-              archoera-indexer replay sample --log <查询日志.jsonl> --out <queries.jsonl>
+                  take the first n tracks by sha256(track_id) ascending, produce a reproducible subset library and <out>.corpus.json.
+              archoera-indexer replay sample --log <query log.jsonl> --out <queries.jsonl>
                                           [--library <library.db> [--with-lyrics]]
                                           [--replay <n>] [--seed <int>] [--limit <n>]
-                  把桌面端查询日志抽样成 §6.7.1 查询集（固定 14 条 + 加权回放，默认 200）；
-                  日志不足时可从 library.db 按 sha256(track_id) 派生查询补齐。
+                  sample the desktop query log into a §6.7.1 query set (fixed 14 + weighted replay, 200 by default);
+                  when the log is short, derive queries from library.db by sha256(track_id).
               archoera-indexer replay compare --baseline <baseline.json> --run <run.json>
                                              [--out <diff.json>] [--allow-subset]
-                  逐条比较两份 §6.7.4 基线；ids 顺序 / 空态完全一致退出 0，否则退出 1。
+                  compare two §6.7.4 baselines one by one; exit 0 when ids order / empty state match fully, else 1.
               archoera-indexer lyrics stats --library <library.db> [--out <json>] [--no-lrc]
-                  统计歌词三层行数分位 / 去重率 / 护栏触发（V6 阈值校准，只读 library.db）。
+                  count lyric three-layer row percentiles / dedup rate / guardrail triggers (V6 threshold calibration, read-only on library.db).
               archoera-indexer version
-                  输出版本锚点 {"analyzerVersion":1}
+                  print the version anchor {"analyzerVersion":1}
               archoera-indexer -h | --help
-                  打印本用法
+                  print this usage
 
-            环境变量:
-              ARCHOERA_DB_PATH  源曲库路径（build 的默认 --db）
+            environment:
+              ARCHOERA_DB_PATH  source library path (default --db for build)
 
-            字段（<field>，大小写不敏感，或 0..6）:
+            fields (<field>, case insensitive, or 0..6):
               title | artist | album | lyrics | lyrics_tr | lyrics_rom | filename
             """);
         return 0;
@@ -713,7 +713,7 @@ public static class Program
 
     private static int UnknownCommand(string command)
     {
-        Console.Error.WriteLine($"未知命令: {command}");
+        Console.Error.WriteLine($"unknown command: {command}");
         PrintUsage();
         return 1;
     }

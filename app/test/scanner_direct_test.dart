@@ -48,12 +48,12 @@ void main() {
   // 定位共享库：dev 兜底 cwd=app/ → app/core/scanner/build/scanner-ffi.so
   final soPath = ScannerLibrary.resolveSoPath();
 
-  test('scanner-ffi 库可加载', () {
+  test('the scanner-ffi library loads', () {
     final lib = ScannerLibrary.load(soPath: soPath);
     expect(lib, isNotNull);
   });
 
-  test('FFI 扫描写入 DB + TracksDb 读取', () async {
+  test('FFI scan writes to the DB and TracksDb reads it back', () async {
     final tmp = await Directory.systemTemp.createTemp('scanner_test');
     addTearDown(() => tmp.deleteSync(recursive: true));
 
@@ -96,7 +96,7 @@ void main() {
     expect(result2.upserted, 0);
   });
 
-  test('曲目 id = md5(utf8(绝对路径))（托管 MD5 与既有曲库一致）', () async {
+  test('track id = md5(utf8(absolute path)) (the managed MD5 matches the existing library)', () async {
     // scanner 不再用 System.Security.Cryptography（Linux/macOS 会 dlopen 系统
     // libssl）；这里用 Dart crypto 对 AOT 产物里的纯托管 MD5 做多长度 / 非 ASCII
     // 路径对照，防止填充边界或编码差异悄悄改变曲库 id。
@@ -131,7 +131,7 @@ void main() {
       expect(
         t.id,
         crypto.md5.convert(utf8.encode(t.path)).toString(),
-        reason: '曲目 id 必须是 md5(utf8(path))：${t.path}',
+        reason: 'track id must be md5(utf8(path)): ${t.path}',
       );
     }
 
@@ -140,16 +140,16 @@ void main() {
     // 本测试进程不做网络请求，Flutter 引擎自带 BoringSSL，不应出现它们。
     if (Platform.isLinux) {
       final maps = File('/proc/self/maps').readAsStringSync();
-      expect(maps.contains('/libssl.so'), isFalse, reason: '扫描不应加载系统 libssl');
+      expect(maps.contains('/libssl.so'), isFalse, reason: 'scanning must not load the system libssl');
       expect(
         maps.contains('/libcrypto.so'),
         isFalse,
-        reason: '扫描不应加载系统 libcrypto',
+        reason: 'scanning must not load the system libcrypto',
       );
     }
   });
 
-  test('伪造/空壳音频（有体积但无实际内容）被拒绝入库', () async {
+  test('forged/empty audio (has size but no real content) is rejected', () async {
     final tmp = await Directory.systemTemp.createTemp('scanner_fake');
     addTearDown(() => tmp.deleteSync(recursive: true));
 
@@ -167,20 +167,20 @@ void main() {
     addTearDown(scanner.dispose);
 
     final result = await scanner.scan([musicDir], dbPath: dbPath);
-    expect(result.total, 3, reason: '三个 .wav/.mp3 均被发现');
-    expect(result.upserted, 1, reason: '仅合法样本入库');
+    expect(result.total, 3, reason: 'all three .wav/.mp3 files are discovered');
+    expect(result.upserted, 1, reason: 'only valid samples are stored');
     expect(
       result.errors,
       2,
-      reason: '伪造/空壳文件按解析失败拒绝（empty_audio/taglib_error）',
+      reason: 'forged/empty files are rejected as parse failures (empty_audio/taglib_error)',
     );
 
     final db = TracksDb.open(dbPath);
     addTearDown(db.close);
-    expect(db.count(), 1, reason: '曲库不含伪造内容');
+    expect(db.count(), 1, reason: 'the library contains no forged content');
   });
 
-  test('侧车歌词：GBK / GB18030(四字节) / UTF-16LE 解码入 DB（AOT 回归）', () async {
+  test('sidecar lyrics: GBK / GB18030 (four byte) / UTF-16LE decode into the DB (AOT regression)', () async {
     // 回归点：`.lrc` 解码走「BOM → 严格 UTF-8 → **GB18030**（框架 CodePages）→ UTF-8 替换」，
     // 而 GB18030 是**动态字符串取编码 + 进程级 RegisterProvider**，NativeAOT 裁剪下最容易被
     // 悄悄弄坏（编码表被裁掉后只会在运行时抛/退化成乱码）。本用例跑在 **AOT 产物**
@@ -260,7 +260,7 @@ void main() {
     final scanner = LibraryScanner(soPath: soPath);
     addTearDown(scanner.dispose);
     final result = await scanner.scan([musicDir], dbPath: dbPath);
-    expect(result.errors, 0, reason: '侧车编码差异不应导致解析失败');
+    expect(result.errors, 0, reason: 'sidecar encoding differences must not break parsing');
     expect(result.upserted, 4);
 
     final db = TracksDb.open(dbPath);
@@ -268,12 +268,12 @@ void main() {
     expect(
       db.lyricsByPath('$musicDir/gbk.wav'),
       '[00:01.00]月亮代表我的心\n',
-      reason: 'GBK 双字节（框架 CodePages）在 AOT 产物里必须仍然可用',
+      reason: 'GBK double byte (framework CodePages) must still work in the AOT build',
     );
     expect(
       db.lyricsByPath('$musicDir/gb18030.wav'),
       '[00:01.00]\u{20000}\n',
-      reason: 'GB18030 四字节序列',
+      reason: 'GB18030 four-byte sequence',
     );
     expect(
       db.lyricsByPath('$musicDir/utf16.wav'),
@@ -283,11 +283,11 @@ void main() {
     expect(
       db.lyricsByPath('$musicDir/utf8.wav'),
       '[00:01.00]你好世界\n',
-      reason: '严格 UTF-8 试解码路径',
+      reason: 'strict UTF-8 trial decode path',
     );
   });
 
-  test('DB 不存在时打开抛错', () {
+  test('opening throws when the DB does not exist', () {
     final tmp = Directory.systemTemp.createTempSync('scanner_test_nodb');
     final dbPath = '${tmp.path}/missing/library.db';
     expect(() => TracksDb.open(dbPath), throwsA(anything));

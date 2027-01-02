@@ -71,7 +71,7 @@ internal static class EraStoreQueryCoverageTests
         var corpus = BuildCorpus(new Rng(0x7C0F_2026u));
         var path = Path.Combine(dir, "search-1.eraindex");
         var result = IndexBuilder.Build(path, corpus.Docs, Options());
-        Program.Check("T2.14 语料: 400 doc / 4 段 / 12 字段族",
+        Program.Check("T2.14 corpus: 400 docs in 4 segments across 12 field families",
             corpus.Docs.Count == DocCount
                 && result.SegmentCount == DocCount / SegmentDocs
                 && corpus.SeenFields.Count == AllFields.Length,
@@ -84,11 +84,11 @@ internal static class EraStoreQueryCoverageTests
             segs[s] = SegmentReaders.Open(raw, sections, (ushort)s);
 
         var counts = segs.Select(x => x.Docs.Count).ToArray();
-        Program.Check("T2.14 段: 每段 DocStore 计数 100",
+        Program.Check("T2.14 segments: each DocStore segment counts 100 docs",
             counts.Length == 4 && counts.All(c => c == SegmentDocs), string.Join(',', counts));
 
         var naive = new NaiveIndex(corpus.Segments);
-        Program.Check("T2.14 段: 朴素索引段数与引擎一致", naive.SegmentCount == segs.Length,
+        Program.Check("T2.14 segments: the naive index has the same segment count as the engine", naive.SegmentCount == segs.Length,
             $"{naive.SegmentCount}/{segs.Length}");
 
         var rng = new Rng(0x51D3_2026u);
@@ -128,21 +128,21 @@ internal static class EraStoreQueryCoverageTests
 
                 bad++;
                 if (detail.Length == 0)
-                    detail = $"q#{q} seg{s} 引擎[{Show(engine, TopK)}] "
-                        + $"朴素[{Show(expected, TopK)}] {query}";
+                    detail = $"q#{q} seg{s} engine[{Show(engine, TopK)}] "
+                        + $"naive[{Show(expected, TopK)}] {query}";
             }
             if (hit) nonEmpty++;
         }
 
-        Program.Check($"{name}: 引擎与朴素完整序列一致（{queries.Count} 查询 × {segs.Length} 段）",
+        Program.Check($"{name}: engine and naive agree on the full sequence ({queries.Count} queries x {segs.Length} segments)",
             bad == 0, Truncate(detail, 500));
         // 防假绿：全部空集时两边也会「一致」，非空比例必须够高。
-        Program.Check($"{name}: 非空覆盖率 ≥10%（{nonEmpty}/{queries.Count}）",
+        Program.Check($"{name}: non-empty coverage is at least 10% ({nonEmpty}/{queries.Count})",
             queries.Count == 0 || nonEmpty * 10 >= queries.Count,
             $"{nonEmpty}/{queries.Count}");
 
         var percent = queries.Count == 0 ? 0 : nonEmpty * 100 / queries.Count;
-        Console.WriteLine($"T2.14 {name}: {queries.Count} 查询，非空 {nonEmpty}（{percent}%）");
+        Console.WriteLine($"T2.14 {name}: {queries.Count} queries, {nonEmpty} non-empty ({percent}%)");
     }
 
     /// <summary><c>MaxExpansions = 0</c> 的截断查询必须恒为空（两侧都不允许召回）。</summary>
@@ -161,8 +161,8 @@ internal static class EraStoreQueryCoverageTests
             }
         }
 
-        Program.Check($"truncated: MaxExpansions=0 恒为空（{cases} 查询 × {segs.Length} 段）",
-            engineNonEmpty == 0, $"非空 {engineNonEmpty}");
+        Program.Check($"truncated: MaxExpansions=0 is always empty ({cases} queries x {segs.Length} segments)",
+            engineNonEmpty == 0, $"non-empty {engineNonEmpty}");
     }
 
     /* ------------------------------------------------------------------ */

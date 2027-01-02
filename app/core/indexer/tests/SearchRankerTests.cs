@@ -41,21 +41,21 @@ internal static class SearchRankerTests
         // 同档同覆盖同字段时：bm25 小者在前，bm25 相同用 docId 兜底。
         var lowBm25 = Make("a", 5, MatchKind.Exact, FieldKind.Title, 1.0, bm25: -3);
         var highBm25 = Make("b", 1, MatchKind.Exact, FieldKind.Title, 1.0, bm25: 1);
-        Program.Check("rank bm25 优先于 docId", SearchRanker.Compare(lowBm25, highBm25) < 0);
+        Program.Check("rank: bm25 outranks docId", SearchRanker.Compare(lowBm25, highBm25) < 0);
 
         var docA = Make("a", 2, MatchKind.Exact, FieldKind.Title, 1.0, bm25: 0);
         var docB = Make("b", 7, MatchKind.Exact, FieldKind.Title, 1.0, bm25: 0);
-        Program.Check("rank docId 最终稳定键", SearchRanker.Compare(docA, docB) < 0);
+        Program.Check("rank: docId is the final tie breaker", SearchRanker.Compare(docA, docB) < 0);
 
         // kind 优先于 bm25：高档即使 bm25 更差也排在前面。
         var exact = Make("a", 1, MatchKind.Exact, FieldKind.Lyrics, 1.0, bm25: 10);
         var typo = Make("b", 2, MatchKind.Typo, FieldKind.Title, 1.0, bm25: -10);
-        Program.Check("rank kind 优先于 bm25", SearchRanker.Compare(exact, typo) < 0);
+        Program.Check("rank: kind outranks bm25", SearchRanker.Compare(exact, typo) < 0);
 
         // coverage 优先于 field 与 bm25。
         var full = Make("a", 1, MatchKind.Phrase, FieldKind.Lyrics, 1.0, bm25: 5);
         var half = Make("b", 2, MatchKind.Phrase, FieldKind.Title, 0.5, bm25: -5);
-        Program.Check("rank coverage 优先于 field/bm25", SearchRanker.Compare(full, half) < 0);
+        Program.Check("rank: coverage outranks field and bm25", SearchRanker.Compare(full, half) < 0);
 
         // 确定性：同一集合排序 10 次顺序一致。
         var list = new List<Candidate>
@@ -73,14 +73,14 @@ internal static class SearchRankerTests
             stable &= string.Equals(first, string.Join(',', list.Select(c => c.TrackId)),
                 StringComparison.Ordinal);
         }
-        Program.Check("rank 排序确定性", stable, first);
+        Program.Check("rank: the order is deterministic", stable, first);
 
         // T3.11：exactness 压过 bm25（同 kind / coverage / field）。
         var equalField = Make("a", 9, MatchKind.Exact, FieldKind.Title, 1.0,
             bm25: 10, exactness: SearchExactness.Equal);
         var approximate = Make("b", 1, MatchKind.Exact, FieldKind.Title, 1.0,
             bm25: -10, exactness: SearchExactness.None);
-        Program.Check("rank exactness 优先于 bm25",
+        Program.Check("rank: exactness outranks bm25",
             SearchRanker.Compare(equalField, approximate) < 0,
             $"{Bucket(equalField)} vs {Bucket(approximate)}");
 
@@ -89,7 +89,7 @@ internal static class SearchRankerTests
             bm25: 10, exactness: SearchExactness.Contains, proximity: 1);
         var far = Make("b", 1, MatchKind.Exact, FieldKind.Title, 1.0,
             bm25: -10, exactness: SearchExactness.Contains, proximity: 4);
-        Program.Check("rank proximity 仅破 exactness 平局", SearchRanker.Compare(near, far) < 0,
+        Program.Check("rank: proximity only breaks exactness ties", SearchRanker.Compare(near, far) < 0,
             $"{Bucket(near)} vs {Bucket(far)}");
 
         // exactness 不同时 proximity 不能反转结论。
@@ -97,7 +97,7 @@ internal static class SearchRankerTests
             bm25: 10, exactness: SearchExactness.StartsWith, proximity: 4);
         var approxNear = Make("b", 1, MatchKind.Exact, FieldKind.Title, 1.0,
             bm25: -10, exactness: SearchExactness.None, proximity: 0);
-        Program.Check("rank exactness 优先于 proximity",
+        Program.Check("rank: exactness outranks proximity",
             SearchRanker.Compare(containsFar, approxNear) < 0,
             $"{Bucket(containsFar)} vs {Bucket(approxNear)}");
 
@@ -106,7 +106,7 @@ internal static class SearchRankerTests
             bm25: 10, exactness: SearchExactness.None);
         var artistEqual = Make("b", 1, MatchKind.Exact, FieldKind.Artist, 1.0,
             bm25: -10, exactness: SearchExactness.Equal);
-        Program.Check("rank field 优先于 exactness",
+        Program.Check("rank: field outranks exactness",
             SearchRanker.Compare(titleApprox, artistEqual) < 0,
             $"{Bucket(titleApprox)} vs {Bucket(artistEqual)}");
     }
@@ -121,16 +121,16 @@ internal static class SearchRankerTests
         var target = Make("t", 9, MatchKind.Typo, FieldKind.Lyrics, 1.0, bm25: 0, pass: "fuzzy");
         var incoming = Make("t", 3, MatchKind.Exact, FieldKind.Title, 1.0, bm25: -2, pass: "lexical");
         SearchRanker.Merge(target, incoming);
-        Program.Check("merge 高 kind 覆盖", target.Evidence.Kind == MatchKind.Exact,
+        Program.Check("merge: a higher kind wins", target.Evidence.Kind == MatchKind.Exact,
             target.Evidence.Kind.ToString());
-        Program.Check("merge pass 跟随证据", target.Pass == "lexical", target.Pass);
-        Program.Check("merge bm25 取最小", target.Bm25 == -2, target.Bm25.ToString());
-        Program.Check("merge docId 取最小", target.DocId == 3, target.DocId.ToString());
+        Program.Check("merge: pass follows the evidence", target.Pass == "lexical", target.Pass);
+        Program.Check("merge: bm25 takes the minimum", target.Bm25 == -2, target.Bm25.ToString());
+        Program.Check("merge: docId takes the minimum", target.DocId == 3, target.DocId.ToString());
 
         // 低 kind 不得覆盖高 kind。
         var exact = Make("t", 1, MatchKind.Exact, FieldKind.Title, 1.0, bm25: 0, pass: "lexical");
         SearchRanker.Merge(exact, Make("t", 2, MatchKind.Typo, FieldKind.Title, 1.0, bm25: -5));
-        Program.Check("merge 低 kind 不覆盖", exact.Evidence.Kind == MatchKind.Exact
+        Program.Check("merge: a lower kind does not win", exact.Evidence.Kind == MatchKind.Exact
             && exact.Pass == "lexical", $"{exact.Evidence.Kind}/{exact.Pass}");
 
         // 同 kind：coverage 取大、field 取小、exactness 取小。
@@ -138,27 +138,27 @@ internal static class SearchRankerTests
             pass: "first");
         SearchRanker.Merge(sameKind,
             Make("t", 2, MatchKind.Prefix, FieldKind.Title, 1.0, exactness: 1, pass: "second"));
-        Program.Check("merge 同 kind coverage 取大", sameKind.Evidence.Coverage == 1.0,
+        Program.Check("merge: for the same kind coverage takes the larger value", sameKind.Evidence.Coverage == 1.0,
             sameKind.Evidence.Coverage.ToString());
-        Program.Check("merge 同 kind field 取小", sameKind.Evidence.Field == FieldKind.Title,
+        Program.Check("merge: for the same kind field takes the smaller value", sameKind.Evidence.Field == FieldKind.Title,
             sameKind.Evidence.Field.ToString());
-        Program.Check("merge 同 kind exactness 取小", sameKind.Evidence.Exactness == 1,
+        Program.Check("merge: for the same kind exactness takes the smaller value", sameKind.Evidence.Exactness == 1,
             sameKind.Evidence.Exactness.ToString());
-        Program.Check("merge 同 kind pass 跟随更优证据", sameKind.Pass == "second", sameKind.Pass);
+        Program.Check("merge: for the same kind pass follows the better evidence", sameKind.Pass == "second", sameKind.Pass);
 
         // Positioned：只保留两段证据都成立的结论。
         var positioned = Make("t", 1, MatchKind.Phrase, FieldKind.Lyrics, 1.0, positioned: true);
         SearchRanker.Merge(positioned,
             Make("t", 1, MatchKind.Phrase, FieldKind.Lyrics, 1.0, positioned: false));
-        Program.Check("merge positioned 取 AND", !positioned.Evidence.Positioned,
+        Program.Check("merge: positioned combines with AND", !positioned.Evidence.Positioned,
             positioned.Evidence.Positioned.ToString());
 
         // 同 kind：proximity 取更小（更近）。
         var near = Make("t", 1, MatchKind.Prefix, FieldKind.Title, 1.0, proximity: 1);
         SearchRanker.Merge(near, Make("t", 2, MatchKind.Prefix, FieldKind.Title, 1.0, proximity: 4));
-        Program.Check("merge 同 kind proximity 取更小", near.Evidence.Proximity == 1,
+        Program.Check("merge: for the same kind proximity takes the smaller value", near.Evidence.Proximity == 1,
             near.Evidence.Proximity.ToString());
-        Program.Check("merge 同 kind pass 跟随更近来源", near.Pass == "test", near.Pass);
+        Program.Check("merge: for the same kind pass follows the closer source", near.Pass == "test", near.Pass);
 
         // T3.11 第二步：真实字段（Title/Artist/Album）参与同 kind 合并时仍取 FieldRank 更小者，
         // 并把 exactness / ExactChecked 一起带过来（演唱者相等不得被歌词档的 none 盖掉）。
@@ -166,7 +166,7 @@ internal static class SearchRankerTests
             exactness: SearchExactness.Equal, pass: "lexical", exactChecked: true);
         SearchRanker.Merge(artistHit, Make("t", 2, MatchKind.Exact, FieldKind.Lyrics, 1.0,
             exactness: SearchExactness.None, pass: "lyrics", exactChecked: true));
-        Program.Check("merge 真实字段取 FieldRank 更小（Artist 胜过 Lyrics）",
+        Program.Check("merge: the real field picks the smaller FieldRank (artist beats lyrics)",
             artistHit.Evidence.Field == FieldKind.Artist
             && artistHit.Evidence.Exactness == SearchExactness.Equal
             && artistHit.Evidence.ExactChecked,
@@ -176,12 +176,12 @@ internal static class SearchRankerTests
             exactness: SearchExactness.None, pass: "lyrics", exactChecked: true);
         SearchRanker.Merge(lyricsFirst, Make("t", 2, MatchKind.Exact, FieldKind.Artist, 1.0,
             exactness: SearchExactness.Equal, pass: "lexical", exactChecked: true));
-        Program.Check("merge 真实字段与顺序无关（Lyrics → Artist）",
+        Program.Check("merge: the real field is order independent (lyrics -> artist)",
             lyricsFirst.Evidence.Field == FieldKind.Artist
             && lyricsFirst.Evidence.Exactness == SearchExactness.Equal
             && lyricsFirst.Evidence.ExactChecked,
             $"{lyricsFirst.Evidence.Field}/{lyricsFirst.Evidence.Exactness}");
-        Program.Check("merge 未复核 + 复核：标志取 OR（explain 不再探测）",
+        Program.Check("merge: unrechecked plus rechecked ORs the flags (explain stops probing)",
             MergeFlag(), "false");
     }
 
@@ -211,19 +211,19 @@ internal static class SearchRankerTests
             evidence.Field.ToString());
         // T3.11 / T2.5：positioned 的事实来自引擎（短语 atom 被降级到纯交集时为 false），
         // 形状层不再推断，默认 true；SearchSession 用 EraQueryHits.AnyPhraseDowngraded 覆盖。
-        Program.Check("evidence positioned 默认 true（引擎覆盖）", evidence.Positioned,
+        Program.Check("evidence: positioned defaults to true (the engine overrides it)", evidence.Positioned,
             evidence.Positioned.ToString());
-        Program.Check("evidence 未复核 exactness=none",
+        Program.Check("evidence: unrechecked gives exactness=none",
             evidence.Exactness == SearchExactness.None, evidence.Exactness.ToString());
 
         var clamp = SearchRanker.FromStep(step, termCount: 1);
-        Program.Check("evidence coverage 上限 1.0", clamp.Coverage == 1.0, clamp.Coverage.ToString());
+        Program.Check("evidence: coverage is capped at 1.0", clamp.Coverage == 1.0, clamp.Coverage.ToString());
         var zero = SearchRanker.FromStep(step, termCount: 0);
         Program.Check("evidence termCount=0 → coverage 0", zero.Coverage == 0, zero.Coverage.ToString());
 
         Program.Check("field Lyrics → Lyrics", SearchRanker.FieldOf(FieldFamily.Lyrics) == FieldKind.Lyrics);
-        Program.Check("field Mixed 按歌词保守", SearchRanker.FieldOf(FieldFamily.Mixed) == FieldKind.Lyrics);
-        Program.Check("field Reading 按歌词保守", SearchRanker.FieldOf(FieldFamily.Reading) == FieldKind.Lyrics);
+        Program.Check("field: Mixed falls back to lyrics conservatively", SearchRanker.FieldOf(FieldFamily.Mixed) == FieldKind.Lyrics);
+        Program.Check("field: Reading falls back to lyrics conservatively", SearchRanker.FieldOf(FieldFamily.Reading) == FieldKind.Lyrics);
 
         Program.Check("reading prefix → exactness 1", SearchRanker.ReadingExactness(ReadingRanker.PrefixTier) == 1);
         Program.Check("reading contains → exactness 2", SearchRanker.ReadingExactness(ReadingRanker.ContainsTier) == 2);
@@ -239,7 +239,7 @@ internal static class SearchRankerTests
         var dir = ResolveRankDir();
         if (dir is null)
         {
-            Program.Check("rank vectors 目录存在", false, "找不到 tests/vectors/rank");
+            Program.Check("the rank vectors directory exists", false, "tests/vectors/rank not found");
             return;
         }
 
@@ -247,7 +247,7 @@ internal static class SearchRankerTests
         Array.Sort(files, StringComparer.Ordinal);
         if (files.Length == 0)
         {
-            Program.Check("rank vectors 非空", false, dir);
+            Program.Check("rank vectors are non-empty", false, dir);
             return;
         }
 
@@ -277,7 +277,7 @@ internal static class SearchRankerTests
         }
 
         if (cases == 0)
-            Program.Check("rank vectors 含用例", false, dir);
+            Program.Check("rank vectors contain cases", false, dir);
         else
             Console.WriteLine($"rank vectors: {cases} cases / {files.Length} file(s)");
     }
@@ -320,7 +320,7 @@ internal static class SearchRankerTests
 
         SearchRanker.Sort(candidates);
         var actual = candidates.Select(c => c.TrackId).ToArray();
-        Program.Check($"{id} 顺序", actual.SequenceEqual(expect, StringComparer.Ordinal),
+        Program.Check($"{id} order", actual.SequenceEqual(expect, StringComparer.Ordinal),
             $"expected [{string.Join(',', expect)}] / actual [{string.Join(',', actual)}]");
     }
 

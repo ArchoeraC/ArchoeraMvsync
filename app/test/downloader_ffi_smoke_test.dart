@@ -16,12 +16,12 @@ import 'package:archoera_mvsync/services/downloader/downloader_ffi.dart';
 void main() {
   final soPath = DownloaderLibrary.resolveSoPath();
 
-  test('downloader .so 可加载（全部导出符号解析）', () {
+  test('the downloader .so loads (all exported symbols resolve)', () {
     final lib = DownloaderLibrary.load(soPath: soPath);
     expect(lib, isNotNull);
   });
 
-  test('init → enqueue → cancel → destroy 生命周期', () async {
+  test('init -> enqueue -> cancel -> destroy lifecycle', () async {
     final tmp = await Directory.systemTemp.createTemp('downloader_smoke');
     addTearDown(() => tmp.deleteSync(recursive: true));
 
@@ -40,7 +40,7 @@ void main() {
       eventCb: eventCallable.nativeFunction.cast<Void>(),
       freeFn: null,
     );
-    expect(code, 0, reason: 'init 应返回 0');
+    expect(code, 0, reason: 'init must return 0');
 
     // enqueue：只传 Track 基本信息，URL 解析全在 Rust 内部完成。
     final (enqCode, taskId) = lib.enqueue({
@@ -51,23 +51,23 @@ void main() {
       'title': 'Smoke',
       'artist': 'Tester',
     });
-    expect(enqCode, 0, reason: 'enqueue 应返回 0');
+    expect(enqCode, 0, reason: 'enqueue must return 0');
     expect(taskId, isNotEmpty);
     expect(
       RegExp(
         r'^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$',
       ).hasMatch(taskId),
       isTrue,
-      reason: 'taskId 应为 UUID v4，实际: $taskId',
+      reason: 'taskId must be a UUID v4, actual: $taskId',
     );
 
     final cancelCode = lib.cancel(taskId);
-    expect(cancelCode, 0, reason: 'cancel 应返回 0');
+    expect(cancelCode, 0, reason: 'cancel must return 0');
 
     lib.destroy();
   });
 
-  test('retryWithUrl 导出符号可解析（未知 taskId 返回负值）', () {
+  test('the retryWithUrl export resolves (an unknown taskId returns a negative value)', () {
     final lib = DownloaderLibrary.load(soPath: soPath);
     // 不存在的 taskId：Rust 返回 -20（任务不存在），证明新 ABI 已导出且可调用。
     final code = lib.retryWithUrl('no-such-task-id', {

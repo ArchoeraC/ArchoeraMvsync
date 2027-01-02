@@ -224,7 +224,7 @@ pub fn openFromAsf(allocator: std.mem.Allocator, file_data: []u8, hdr: *const as
 
 const sample_beethoven = @embedFile("sample_beethoven.wma");
 
-test "wmapro 配置: Beethoven 2ch extradata/帧长推导" {
+test "wmapro config: Beethoven 2ch extradata and frame length derivation" {
     var d: core.Dec = undefined;
     try d.init(.{
         .sample_rate = 48000,
@@ -244,7 +244,7 @@ test "wmapro 配置: Beethoven 2ch extradata/帧长推导" {
     try std.testing.expect(d.dynamic_range_compression);
 }
 
-test "wmapro 配置: latin 5.1 channel_mask/LFE 推导" {
+test "wmapro config: latin 5.1 channel_mask and LFE derivation" {
     var d: core.Dec = undefined;
     try d.init(.{
         .sample_rate = 48000,
@@ -259,7 +259,7 @@ test "wmapro 配置: latin 5.1 channel_mask/LFE 推导" {
     try std.testing.expectEqual(@as(i32, 3), d.lfe_channel);
 }
 
-test "wmapro e2e: Beethoven 2ch == 验收基准" {
+test "wmapro e2e: Beethoven 2ch == baseline" {
     const r = try runE2e(sample_beethoven, @embedFile("golden_beethoven.s16"));
     try std.testing.expectEqual(@as(u32, 48000), r.sr);
     try std.testing.expectEqual(@as(u8, 2), r.ch);
@@ -269,7 +269,7 @@ test "wmapro e2e: Beethoven 2ch == 验收基准" {
 
 const sample_latin51 = @embedFile("sample_latin51.wma");
 
-test "wmapro e2e: latin 5.1 6ch == 验收基准" {
+test "wmapro e2e: latin 5.1 6ch == baseline" {
     const r = try runE2e(sample_latin51, @embedFile("golden_latin51.s16"));
     try std.testing.expectEqual(@as(u32, 48000), r.sr);
     try std.testing.expectEqual(@as(u8, 6), r.ch);

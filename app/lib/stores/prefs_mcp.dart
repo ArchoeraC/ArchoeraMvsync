@@ -11,7 +11,6 @@ const mcpPortKey = 'mcp.port';
 const mcpAccessKeyKey = 'mcp.accessKey';
 const mcpAllowKeylessKey = 'mcp.allowKeyless';
 const mcpAllowLanKey = 'mcp.allowLan';
-const mcpShellEnabledKey = 'mcp.shellEnabled';
 const mcpCapabilityPrefix = 'mcp.cap.';
 
 /// 总开关默认关：本地控制服务需用户在设置中显式开启后才监听端口。
@@ -30,10 +29,6 @@ const bool defaultMcpAllowKeyless = false;
 
 /// 局域网暴露默认关：开启后绑定 `0.0.0.0`，需用户显式确认。
 const bool defaultMcpAllowLan = false;
-
-/// 命令行 shell 默认可用：`<exe> archoerashell …` 在终端操作（不打开 GUI）。
-/// 关闭后带该子命令启动将直接报错退出。
-const bool defaultMcpShellEnabled = true;
 
 /// 各能力组独立开关默认关（「默认全部关闭」：仅总开关不会暴露任何能力）。
 const bool defaultMcpCapability = false;
@@ -79,10 +74,6 @@ extension McpPrefs on AppPrefs {
   /// 是否允许局域网访问（默认关；开启后绑定 0.0.0.0，仍要求密钥）。
   bool get mcpAllowLan => data[mcpAllowLanKey] as bool? ?? defaultMcpAllowLan;
 
-  /// 命令行 shell 是否可用（默认可用）。
-  bool get mcpShellEnabled =>
-      data[mcpShellEnabledKey] as bool? ?? defaultMcpShellEnabled;
-
   /// 能力组 [id] 是否启用（默认关）。
   bool mcpCapabilityEnabled(String id) =>
       data['$mcpCapabilityPrefix$id'] as bool? ?? defaultMcpCapability;
@@ -107,9 +98,6 @@ extension McpPrefs on AppPrefs {
 
   AppPrefs copyWithMcpAllowLan(bool value) =>
       AppPrefs(initialData: {...data, mcpAllowLanKey: value});
-
-  AppPrefs copyWithMcpShellEnabled(bool value) =>
-      AppPrefs(initialData: {...data, mcpShellEnabledKey: value});
 
   AppPrefs copyWithMcpCapability(String id, bool value) =>
       AppPrefs(initialData: {...data, '$mcpCapabilityPrefix$id': value});
