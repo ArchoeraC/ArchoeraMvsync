@@ -408,7 +408,14 @@ extension _PlaybackVisualSections on _PlaybackSectionState {
           SettingTile(
             icon: EtaIcons.paletteOutline,
             title: l10n.settingsPlayerBgFluidRenderer,
-            subtitle: l10n.settingsPlayerBgFluidRendererIsolation,
+            subtitle: switch (prefs.playerBgFluidRenderer) {
+              'isolation' => l10n.settingsPlayerBgFluidRendererIsolation,
+              'twist' => l10n.settingsPlayerBgFluidRendererTwist,
+              'aurora' => l10n.settingsPlayerBgFluidRendererAurora,
+              'metaball' => l10n.settingsPlayerBgFluidRendererMetaball,
+              'marbling' => l10n.settingsPlayerBgFluidRendererMarbling,
+              _ => l10n.settingsPlayerBgFluidRendererMesh,
+            },
             trailing: DropdownButton<String>(
               value: prefs.playerBgFluidRenderer,
               isDense: true,
@@ -433,6 +440,22 @@ extension _PlaybackVisualSections on _PlaybackSectionState {
                 DropdownMenuItem(
                   value: 'isolation',
                   child: Text(l10n.settingsPlayerBgFluidRendererIsolation),
+                ),
+                DropdownMenuItem(
+                  value: 'twist',
+                  child: Text(l10n.settingsPlayerBgFluidRendererTwist),
+                ),
+                DropdownMenuItem(
+                  value: 'aurora',
+                  child: Text(l10n.settingsPlayerBgFluidRendererAurora),
+                ),
+                DropdownMenuItem(
+                  value: 'metaball',
+                  child: Text(l10n.settingsPlayerBgFluidRendererMetaball),
+                ),
+                DropdownMenuItem(
+                  value: 'marbling',
+                  child: Text(l10n.settingsPlayerBgFluidRendererMarbling),
                 ),
               ],
             ),

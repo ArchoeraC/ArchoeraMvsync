@@ -15,6 +15,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:archoera_mvsync/widgets/player/background/fluid_background.dart';
+import 'package:archoera_mvsync/widgets/player/background/palette_fluid_background.dart';
 
 Future<String> _writeTempCover() async {
   final recorder = ui.PictureRecorder();
@@ -105,5 +106,26 @@ void main() {
       await tester.pump(const Duration(milliseconds: 16));
     }
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('palette fluid renderers build and report ready under the shader fallback', (tester) async {
+    for (final id in const ['twist', 'aurora', 'metaball', 'marbling']) {
+      var ready = false;
+      await tester.pumpWidget(
+        _wrap(
+          PaletteFluidBackground(
+            key: ValueKey(id),
+            renderer: id,
+            onReady: () => ready = true,
+          ),
+        ),
+      );
+      for (var i = 0; i < 5; i++) {
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      expect(tester.takeException(), isNull, reason: id);
+      expect(find.byType(PaletteFluidBackground), findsOneWidget, reason: id);
+      expect(ready, isTrue, reason: id);
+    }
   });
 }

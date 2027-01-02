@@ -875,6 +875,30 @@ abstract class AppLocalizations {
   /// **'直接退出'**
   String get settingsCloseBehaviorQuit;
 
+  /// No description provided for @settingsShutdownNotice.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'关机 / 注销提示'**
+  String get settingsShutdownNotice;
+
+  /// No description provided for @settingsShutdownNoticeDesc.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'系统关机或注销时，先显示倒计时再退出（0 = 保存后立即退出，不提示）'**
+  String get settingsShutdownNoticeDesc;
+
+  /// No description provided for @settingsShutdownNoticeValue.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'{seconds} 秒'**
+  String settingsShutdownNoticeValue({required Object seconds});
+
+  /// No description provided for @shutdownNoticeCountdown.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'系统会话即将结束，应用将在 {seconds} 秒后退出'**
+  String shutdownNoticeCountdown({required Object seconds});
+
   /// No description provided for @commonCloseConfirmTitle.
   ///
   /// In zh_CN, this message translates to:
@@ -11715,6 +11739,30 @@ abstract class AppLocalizations {
   /// In zh_CN, this message translates to:
   /// **'Isolation 四色渐变'**
   String get settingsPlayerBgFluidRendererIsolation;
+
+  /// No description provided for @settingsPlayerBgFluidRendererTwist.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'Twist 涡旋'**
+  String get settingsPlayerBgFluidRendererTwist;
+
+  /// No description provided for @settingsPlayerBgFluidRendererAurora.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'Aurora 极光带'**
+  String get settingsPlayerBgFluidRendererAurora;
+
+  /// No description provided for @settingsPlayerBgFluidRendererMetaball.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'Metaball 液态球'**
+  String get settingsPlayerBgFluidRendererMetaball;
+
+  /// No description provided for @settingsPlayerBgFluidRendererMarbling.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'Marbling 墨流'**
+  String get settingsPlayerBgFluidRendererMarbling;
 
   /// No description provided for @settingsPlayerBgHybridEffectTitanium.
   ///

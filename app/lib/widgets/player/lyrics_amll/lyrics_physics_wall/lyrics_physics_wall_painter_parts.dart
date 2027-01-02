@@ -34,7 +34,7 @@ extension _PainterLayerParts on _Painter {
           i,
           c.y[i],
           fades[i]!,
-          edge: _edgeAlphaAt(c.y[i]),
+          edge: _edgeAlphaAt(i, c.y[i]),
         );
       }
     }
@@ -64,7 +64,7 @@ extension _PainterLayerParts on _Painter {
         );
         continue;
       }
-      final alpha = (_alphaFor(i) * _edgeAlphaAt(c.y[i])).clamp(0.0, 1.0);
+      final alpha = (_alphaFor(i) * _edgeAlphaAt(i, c.y[i])).clamp(0.0, 1.0);
       paintLyricsBakedLine(canvas, line, cy: c.y[i], width: c.w, alpha: alpha);
     }
     // 预取：每帧最多烘一张（视口上下各 2 行），把烘焙成本摊到稳态帧。
@@ -95,7 +95,7 @@ extension _PainterLayerParts on _Painter {
       }
       // 基座 = 烘焙图 × 实际 alpha ×（1 − fade）：与 _drawBase 的
       // 交叉淡化同语义（高斯/透明度对 alpha 线性）。
-      final baseAlpha = _alphaFor(i) * (1 - fade) * _edgeAlphaAt(c.y[i]);
+      final baseAlpha = _alphaFor(i) * (1 - fade) * _edgeAlphaAt(i, c.y[i]);
       if (baseAlpha > 0.004) {
         canvas.drawImageRect(
           line.image,
@@ -117,7 +117,7 @@ extension _PainterLayerParts on _Painter {
                 .withValues(alpha: baseAlpha.clamp(0.0, 1.0)),
         );
       }
-      _drawActiveLayer(canvas, i, c.y[i], fade, edge: _edgeAlphaAt(c.y[i]));
+      _drawActiveLayer(canvas, i, c.y[i], fade, edge: _edgeAlphaAt(i, c.y[i]));
     }
   }
 
@@ -183,8 +183,15 @@ extension _PainterLayerParts on _Painter {
   /// 逐行模式把外层 `ShaderMask` 的面积级离屏层换成「绘制时乘 alpha」：
   /// 零离屏层、零额外纹理，代价是阶梯式淡出（行中心取样）。与
   /// [lyricsEdgeFadeAt] 同一曲线，保证两种实现的观感可比。
-  double _edgeAlphaAt(double cy) =>
-      lyricsRowEdgeAlpha(centerY: cy, viewHeight: c.h, edgeFade: c.edgeFade);
+  double _edgeAlphaAt(int index, double cy) {
+    final half = _lineHeightAt(index) / 2;
+    return lyricsRowEdgeAlpha(
+      top: cy - half,
+      bottom: cy + half,
+      viewHeight: c.h,
+      edgeFade: c.edgeFade,
+    );
+  }
 
   /// 离屏层范围：以 [cy] 为行块中心（主行 + 译文/音译同属一个行块），
   /// 上下各取半个完整行高，避免子行底部被裁掉。
@@ -234,8 +241,8 @@ extension _PainterLayerParts on _Painter {
         Paint()..imageFilter = ui.ImageFilter.blur(sigmaX: blur, sigmaY: blur),
       );
     }
-    _drawBase(canvas, index, cy, fade, edge: _edgeAlphaAt(cy));
-    _drawActiveLayer(canvas, index, cy, fade, edge: _edgeAlphaAt(cy));
+    _drawBase(canvas, index, cy, fade, edge: _edgeAlphaAt(index, cy));
+    _drawActiveLayer(canvas, index, cy, fade, edge: _edgeAlphaAt(index, cy));
     if (blurLayer) canvas.restore();
   }
 

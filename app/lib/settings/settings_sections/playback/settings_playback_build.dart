@@ -218,6 +218,21 @@ extension _PlaybackBuildSections on _PlaybackSectionState {
             ],
           ),
         ),
+        SettingSliderTile(
+          icon: EtaIcons.stopwatchOutline,
+          title: l10n.settingsShutdownNotice,
+          subtitle: l10n.settingsShutdownNoticeDesc,
+          value: prefs.shutdownNoticeSeconds.toDouble(),
+          min: kShutdownNoticeMin.toDouble(),
+          max: kShutdownNoticeMax.toDouble(),
+          divisions: kShutdownNoticeMax - kShutdownNoticeMin,
+          label: l10n.settingsShutdownNoticeValue(
+            seconds: prefs.shutdownNoticeSeconds,
+          ),
+          onChanged: (v) => ref
+              .read(appPrefsProvider.notifier)
+              .setShutdownNoticeSeconds(v.round()),
+        ),
       ],
     );
   }

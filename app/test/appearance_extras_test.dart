@@ -59,6 +59,18 @@ void main() {
     expect(transitionStyles, containsAll(['zoom', 'blur']));
   });
 
+  test('palette fluid renderers round-trip and unknown ids fall back', () {
+    for (final id in const ['twist', 'aurora', 'metaball', 'marbling']) {
+      final p = AppPrefs().copyWithPlayerBackground(fluidRenderer: id);
+      expect(p.playerBgFluidRenderer, id);
+    }
+    expect(
+      AppPrefs().copyWithPlayerBackground(fluidRenderer: 'bogus')
+          .playerBgFluidRenderer,
+      'mesh',
+    );
+  });
+
   test('OLED/high contrast/density/rounded corners/window material prefs round-trip', () {
     final p = AppPrefs().copyWithThemeExtras(
       oledBlack: true,

@@ -176,8 +176,9 @@ void main() {
     expect(view.unplayedColor, const Color(_unplayed));
     expect(view.textAlign, TextAlign.left);
     expect(view.inactiveScale, 0.95);
-    // 渐隐由共享歌词区遮罩承担（SPlayer 的 10%/25% 非线性 mask）。
-    expect(find.byType(LyricsEdgeFade), findsOneWidget);
+    // 默认逐行渐隐（零离屏层）：legacy 也由列表自身乘行透明度，不再套 ShaderMask。
+    expect(view.fadeEdges, isTrue);
+    expect(find.byType(LyricsEdgeFade), findsNothing);
     expect(view.currentFontSize, view.fontSize);
 
     // 播放键：暂停态插槽随形状收成方形宽（两侧控件跟随收紧）。

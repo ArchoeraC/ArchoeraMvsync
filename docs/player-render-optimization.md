@@ -188,7 +188,7 @@ ARCHOERA_LYRICS_FADE=off      # 不渐隐（仅诊断，会露硬边）
 ARCHOERA_COVER_MASK=off       # 跳过全屏封面右缘渗入遮罩（仅诊断，会露硬边）
 ```
 
-- `wall` 由 `AmllPhysicsWall.edgeFade` 驱动：每行按**行中心**取 `lyricsEdgeFadeAt(y/h)` 乘进基础层/激活层透明度（贴图路径乘 `Paint.color` alpha，与位置无关缓存天然兼容）；曲线与 `LyricsEdgeFade` 的停点逐段一致（`test/lyrics_edge_fade_test.dart` 断言停点、夹紧、中段恒 1）。**legacy 引擎已接入逐行模式**，不再回退 `shader`。
+- `wall` 由两种墙体（`AmllPhysicsWall.edgeFade` / `LyricsWall.edgeFade`）与 `LyricsLegacy.fadeEdges` 驱动：每行按**行块外缘**（`lyricsRowEdgeAlpha(top, bottom)`，取上下缘曲线较小值）乘进基础层/激活层透明度（贴图路径乘 `Paint.color` alpha，与位置无关缓存天然兼容）；**部分越出视口的行直接隐藏**（alpha=0）——被视口裁掉一半的行不再以非零 alpha 露出被硬切一半的字形，完整进入视口后再从 0 平滑淡入。曲线与 `LyricsEdgeFade` 的停点逐段一致（`test/lyrics_edge_fade_test.dart` 断言停点、夹紧、中段恒 1、越界行隐藏）。`legacy` 默认也走逐行（`ListenableBuilder` 监听滚动重建可见行），不再套外层 `ShaderMask`。
 
 **成本模型（为什么全屏才严重）**：
 

@@ -410,6 +410,23 @@ class AppLocalizationsJa extends AppLocalizations {
   String get settingsCloseBehaviorQuit => 'すぐに終了';
 
   @override
+  String get settingsShutdownNotice => 'シャットダウン / ログアウト時の通知';
+
+  @override
+  String get settingsShutdownNoticeDesc =>
+      'システムのシャットダウンやログアウト時に、終了までのカウントダウンを表示します（0 = 保存後すぐに終了）';
+
+  @override
+  String settingsShutdownNoticeValue({required Object seconds}) {
+    return '$seconds 秒';
+  }
+
+  @override
+  String shutdownNoticeCountdown({required Object seconds}) {
+    return 'セッションが終了します。アプリは $seconds 秒後に終了します';
+  }
+
+  @override
   String get commonCloseConfirmTitle => 'アプリを終了';
 
   @override
@@ -6413,6 +6430,18 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get settingsPlayerBgFluidRendererIsolation => 'Isolation Gradient';
+
+  @override
+  String get settingsPlayerBgFluidRendererTwist => 'Twist Swirl';
+
+  @override
+  String get settingsPlayerBgFluidRendererAurora => 'Aurora Bands';
+
+  @override
+  String get settingsPlayerBgFluidRendererMetaball => 'Metaball Liquid';
+
+  @override
+  String get settingsPlayerBgFluidRendererMarbling => 'Marbling Ink';
 
   @override
   String get settingsPlayerBgHybridEffectTitanium => 'Titanium Sand';

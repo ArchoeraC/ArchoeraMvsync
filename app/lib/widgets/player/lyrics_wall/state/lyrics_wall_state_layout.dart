@@ -24,13 +24,14 @@ extension _WallLayoutParts on LyricsWallState {
       groups: widget.groups,
       style: WallGeometryStyle(
         fontSize: widget.fontSize,
-        maxWidth: math.max(40.0, _width - 24),
+        maxWidth: math.max(kWallMinContentWidth, _width - kWallContentInset),
         fontFamily: widget.fontFamily,
         fontWeight: widget.fontWeight,
         showTranslation: widget.showTranslation,
         showRomanization: widget.showRomanization,
         duet: _f.duet,
         viewportWidth: _width,
+        maxLineScale: kWallMaxLineScale,
       ),
     );
     _f.timeline = _timeline;

@@ -123,6 +123,10 @@ flutter:
   shaders:
     - shaders/ripple.frag
     - shaders/fluid.frag
+    - shaders/fluid_twist.frag
+    - shaders/fluid_aurora.frag
+    - shaders/fluid_metaball.frag
+    - shaders/fluid_marbling.frag
     - shaders/titanium.frag
     - shaders/isolation.frag
 

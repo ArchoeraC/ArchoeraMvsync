@@ -147,6 +147,20 @@ WallSpringPreset wallSpringPresetFrom(String raw) {
 /// 激活行放大比例。
 const double kWallActiveScaleBoost = 0.06;
 
+/// 单行绘制时的最大放大倍数（聚焦/激活峰值，始终生效）。
+///
+/// 排版宽度需按该倍数预留：激活行会整行放大，若仍按未缩放宽度排版，
+/// 原本刚好放下的长行会在聚焦时横向溢出被裁切。
+const double kWallMaxLineScale = 1 + kWallActiveScaleBoost;
+
+/// 歌词墙内容区左右总留白（逻辑像素）。
+///
+/// 几何测量、绘制与缩放锚点共用同一口径，避免多处各自写死。
+const double kWallContentInset = 24;
+
+/// 内容区最小可用宽度（逻辑像素）。
+const double kWallMinContentWidth = 40;
+
 /// 行缩放（未激活 0.97 ↔ 激活 1.0）的水平锚点。
 ///
 /// 歌词样式是声明式的：左对齐固定内容区左边、右对齐固定右边、居中固定

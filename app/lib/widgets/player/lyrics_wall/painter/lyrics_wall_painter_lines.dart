@@ -23,7 +23,7 @@ extension _WallLineParts on LyricsWallPainter {
         Paint()..imageFilter = ui.ImageFilter.blur(sigmaX: blur, sigmaY: blur),
       );
     }
-    final edge = _edgeAlphaAt(cy);
+    final edge = _edgeAlphaAt(index, cy);
     _drawBase(canvas, index, cy, fade, edge: edge);
     _drawActiveLayer(canvas, index, cy, fade, edge: edge);
     if (blurLayer) canvas.restore();
@@ -169,7 +169,7 @@ extension _WallLineParts on LyricsWallPainter {
   double _scaleAnchorX(int index) => lyricsScaleAnchorX(
     align: _alignFor(index),
     width: f.width,
-    contentInset: LyricsWallPainter._widthPad,
+    contentInset: kWallContentInset,
   );
 
   void _scaleAbout(

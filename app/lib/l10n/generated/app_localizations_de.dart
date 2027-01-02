@@ -422,6 +422,23 @@ class AppLocalizationsDe extends AppLocalizations {
   String get settingsCloseBehaviorQuit => 'Direkt beenden';
 
   @override
+  String get settingsShutdownNotice => 'Hinweis beim Herunterfahren / Abmelden';
+
+  @override
+  String get settingsShutdownNoticeDesc =>
+      'Beim Herunterfahren oder Abmelden des Systems vor dem Beenden einen Countdown anzeigen (0 = sofort nach dem Speichern beenden)';
+
+  @override
+  String settingsShutdownNoticeValue({required Object seconds}) {
+    return '$seconds s';
+  }
+
+  @override
+  String shutdownNoticeCountdown({required Object seconds}) {
+    return 'Die Sitzung wird beendet; die App beendet sich in $seconds s';
+  }
+
+  @override
   String get commonCloseConfirmTitle => 'App beenden';
 
   @override
@@ -6691,6 +6708,18 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get settingsPlayerBgFluidRendererIsolation => 'Isolation Gradient';
+
+  @override
+  String get settingsPlayerBgFluidRendererTwist => 'Twist Swirl';
+
+  @override
+  String get settingsPlayerBgFluidRendererAurora => 'Aurora Bands';
+
+  @override
+  String get settingsPlayerBgFluidRendererMetaball => 'Metaball Liquid';
+
+  @override
+  String get settingsPlayerBgFluidRendererMarbling => 'Marbling Ink';
 
   @override
   String get settingsPlayerBgHybridEffectTitanium => 'Titanium Sand';

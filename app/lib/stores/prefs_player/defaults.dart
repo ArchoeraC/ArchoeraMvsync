@@ -285,9 +285,17 @@ const Set<String> playerBgFadeCurves = {
   'easeInOut',
 };
 
-/// 流体渲染器（'mesh' 网格渐变 / 'isolation' 隔离渐变）。
+/// 流体渲染器（'mesh' 网格渐变 / 'isolation' 隔离渐变 / 'twist' 涡旋 /
+/// 'aurora' 极光带 / 'metaball' 液态球 / 'marbling' 墨流）。
 const String defaultPlayerBgFluidRenderer = 'mesh';
-const Set<String> playerBgFluidRenderers = {'mesh', 'isolation'};
+const Set<String> playerBgFluidRenderers = {
+  'mesh',
+  'isolation',
+  'twist',
+  'aurora',
+  'metaball',
+  'marbling',
+};
 
 /// 播放页遮罩预设（'auto' / 'none' / 'subtle' / 'strong'）。
 const String defaultPlayerScrimPreset = 'auto';

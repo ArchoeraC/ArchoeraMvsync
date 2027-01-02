@@ -10,6 +10,8 @@ import 'package:material_ui/material_ui.dart';
 import '../blurred_cover.dart';
 import '../fluid_background.dart';
 import '../isolation_background.dart';
+import '../palette_fluid_background.dart';
+import '../palette_fluid_shader.dart' show kPaletteFluidRendererIds;
 import '../player_background_style.dart';
 import '../ripple_background.dart';
 import '../titanium_background.dart';
@@ -31,29 +33,44 @@ class HybridBackgroundStyle extends PlayerBackgroundStyle {
     final Widget effect;
     switch (c.hybridEffect) {
       case 'fluid':
-        effect = f.renderer == 'isolation'
-            ? IsolationBackground(
-                cover: c.cover,
-                playing: c.playing,
-                animate: f.animate,
-                flowSpeed: f.flowSpeed,
-                renderScale: f.renderScale,
-                fps: f.fps,
-                freezeOnPause: f.freezeOnPause,
-                paletteAlgorithm: f.paletteAlgorithm,
-                onReady: c.onReady,
-              )
-            : FluidBackground(
-                cover: c.cover,
-                playing: c.playing,
-                animate: f.animate,
-                flowSpeed: f.flowSpeed,
-                renderScale: f.renderScale,
-                fps: f.fps,
-                freezeOnPause: f.freezeOnPause,
-                beat: f.beat,
-                onReady: c.onReady,
-              );
+        if (f.renderer == 'isolation') {
+          effect = IsolationBackground(
+            cover: c.cover,
+            playing: c.playing,
+            animate: f.animate,
+            flowSpeed: f.flowSpeed,
+            renderScale: f.renderScale,
+            fps: f.fps,
+            freezeOnPause: f.freezeOnPause,
+            paletteAlgorithm: f.paletteAlgorithm,
+            onReady: c.onReady,
+          );
+        } else if (kPaletteFluidRendererIds.contains(f.renderer)) {
+          effect = PaletteFluidBackground(
+            renderer: f.renderer,
+            cover: c.cover,
+            playing: c.playing,
+            animate: f.animate,
+            flowSpeed: f.flowSpeed,
+            renderScale: f.renderScale,
+            fps: f.fps,
+            freezeOnPause: f.freezeOnPause,
+            paletteAlgorithm: f.paletteAlgorithm,
+            onReady: c.onReady,
+          );
+        } else {
+          effect = FluidBackground(
+            cover: c.cover,
+            playing: c.playing,
+            animate: f.animate,
+            flowSpeed: f.flowSpeed,
+            renderScale: f.renderScale,
+            fps: f.fps,
+            freezeOnPause: f.freezeOnPause,
+            beat: f.beat,
+            onReady: c.onReady,
+          );
+        }
       case 'ripple':
         effect = RippleBackground(
           cover: c.cover,

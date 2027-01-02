@@ -13,6 +13,10 @@ const int _menuQuit = 5;
 
 extension _TrayIntegrationLogic on _TrayIntegrationState {
   Future<void> _setup() async {
+    // 关闭拦截与托盘**互不依赖**：桥接只要订阅了窗口事件就拦截系统关闭请求
+    // （delete-event 返回 TRUE 阻止销毁），此时若没有消费方，窗口会变成
+    // 「点关闭毫无反应」。因此先装关闭订阅，再初始化托盘。
+    await _setupWindowClose();
     try {
       await _initTray();
       _trayReady = true;
@@ -20,11 +24,14 @@ extension _TrayIntegrationLogic on _TrayIntegrationState {
       Log.w('tray', 'init failed, degrading to normal close and exit: $e');
       _trayReady = false;
       _disposeTray();
-      return;
     }
-    // 关闭拦截是托盘常驻的附加能力：窗口关闭请求经原生桥接上报（桥接已
-    // 拦截系统关闭，不会自行退出），失败只降级为直接关闭，不影响托盘本身
-    // （例如无窗口环境 / 原生库不可用）。
+  }
+
+  /// 订阅桥接上报的关闭请求（系统关闭按钮 / Alt+F4）。
+  ///
+  /// 与托盘成败无关：无 StatusNotifier 面板的桌面托盘会初始化失败，但关闭
+  /// 按钮必须照常可用（失败时按「直接退出」降级，见 [_handleWindowClose]）。
+  Future<void> _setupWindowClose() async {
     try {
       final window = ref.read(platformCapabilitiesProvider).window;
       _window = window;
@@ -175,6 +182,13 @@ extension _TrayIntegrationLogic on _TrayIntegrationState {
   }
 
   Future<void> _handleWindowClose() async {
+    // 托盘不可用（无 StatusNotifier 面板 / 创建失败）：隐藏到托盘会把窗口藏到
+    // 找不回的地方，也没有托盘菜单可退出，直接走退出（与托盘初始化失败时
+    // 「降级为正常关闭退出」的既有语义一致）。
+    if (!_trayReady) {
+      await _quit();
+      return;
+    }
     final behavior = ref.read(appPrefsProvider).closeBehavior;
     switch (behavior) {
       case 'quit':

@@ -7,11 +7,11 @@
 ## 1. 硬性结论
 
 1. **设计原型只有一个**：[`ArchoeraC/ArchoeraMusic-UI`](https://github.com/ArchoeraC/ArchoeraMusic-UI)（Agent Skill 名 `archoera-music-ui`）。新页面、改版、视觉评审、样式重构都以它的 `SKILL.md` / `references/` / `assets/tokens.json` 为依据。
-2. **禁止把本仓库整套应用代码当 UI 原型**：不照抄 / 反推 `app/lib/**` 现有页面、组件、主题常量与动效参数来"设计"新界面；仓库根 `screenshot.png`、`site/` 宣传页与历史 `docs/architecture.md` §10.7 的 Web/Vue 迁移记录同样只是**现状与沿革**，不是规格。
+2. **本仓库内部新界面按规格设计，不反推现有实现**：新页面 / 改版不照抄或反推 `app/lib/**` 现有页面、组件、主题常量与动效参数来"设计"界面；仓库根 `screenshot.png`、`site/` 宣传页与历史 `docs/architecture.md` §10.7 的 Web/Vue 迁移记录同样只是**现状与沿革**，不是本仓库的新设计规格。这是仓库内部的设计流程约定，**不限制**任何第三方依 AGPL-3.0-or-later 使用、复制、修改或分发本仓库现有 UI 实现、样式与截图。
 3. **现有实现只提供行为契约**：数据来源、路由、状态管理、事件总线、FFI 接口按本仓库架构走；**视觉 token、尺寸、圆角、间距、层级、动效参数**按 skill 走，两者不混用。
 4. **只转译规格，不搬运行时**：落地用 Flutter 原生组件实现；skill 的 HTML / CSS / JS 是规格与预览载体，不是产品组件。确实复制其文本 / 代码 / 资源时按 MIT 保留声明即可（§3），不需要额外授权。
 
-> **适用范围**：本文只约束本仓库（ArchoeraMvsync）的界面工作，**不构成**对任何第三方产品、fork 或已分离仓库的授权、背书或合规认定；其他项目不得援引本文主张与本项目的关系。
+> **适用范围与第三方复用**：本文只约束本仓库（ArchoeraMvsync）内部的新界面设计流程，不代表对任何第三方产品、fork 或已分离仓库的官方背书或合作关系；本文**不附加**根 `LICENSE`（AGPL-3.0-or-later）之外的限制。第三方在履行 AGPL 义务（保留声明、标注修改、提供对应源码等）的前提下，可自由使用、复制、修改与分发本仓库的 UI 代码、样式与截图，无需另行取得本文或维护者授权。
 
 ## 2. 使用方式
 
@@ -34,7 +34,7 @@
 2. **仅参考不产生署名义务**：只读规格、在 Flutter 里独立实现配色 / 尺寸 / 布局，未复制受版权保护的表达时不需要履行 MIT 的声明义务；在 [acknowledgements.md](acknowledgements.md) 致谢是项目惯例，不是许可前提。
 3. **登记是溯源惯例，不是许可条件**：实际 vendored 了 skill 的文件时，建议在对应模块 `THIRD-PARTY-LICENSES.md` 登记来源与版本；漏登记属流程问题，不构成 MIT 违规（声明本身仍须随副本保留）。
 4. **反向不"洗许可"**：把本仓库 AGPL 代码放进 ArchoeraMusic-UI（MIT）不会让这些代码变成 MIT；含 AGPL 代码的分发整体仍须满足 AGPL（提供对应源码等）。要保持该仓库纯 MIT，就不要混入本仓库源码。版权持有者对自己拥有的代码可以另行授权，但贡献者代码按[贡献者授权](licensing.md#21-贡献者授权contributor-license-grant)仅授予 AGPL 再许可。
-5. **不扩权**：skill 的 MIT 只覆盖该仓库自身的内容，不改变 ArchoeraMvsync 应用源码、项目名与 logo、EtaMark、封面美术、字体文件的许可状态——这些仍按各自条款。
+5. **范围边界**：skill 的 MIT 只覆盖该仓库自身的内容。ArchoeraMvsync 应用源码（含 UI 实现）整体按 AGPL-3.0-or-later 分发，第三方可依 AGPL 自由使用、修改与分发；项目名、logo、EtaMark 等品牌标识不因 AGPL 获得商标授权，封面美术与字体文件按各自条款处理。
 6. **资源按各自许可**：MiSans 不得单独再分发字体文件；图标继续走本仓库 `EtaIcons` 流程；封面 / logo / 品牌标识不在 skill 授权范围。`assets/preview-*.png` 是 skill 自身 HTML 的渲染图（MIT，可用于文档 / 测试），但不要当作本应用的官方截图对外宣传。
 7. **外部仓库改动**：需要修改 skill 时去其仓库按当地规范提交；本仓库 PR 不夹带外部仓库改动。
 

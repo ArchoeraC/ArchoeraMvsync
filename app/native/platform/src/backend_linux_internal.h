@@ -137,8 +137,9 @@ extern std::atomic<bool> g_theme_valid;
 // OpenUri，保证次实例转发的 archoera:// 总能成功送达。
 extern std::atomic<bool> g_deeplink_events;
 
-// 系统会话结束（关机/重启/注销）：SIGTERM 由 systemd/logind 终止用户会话时
-// 投递。**休眠/待机不会发送 SIGTERM**，因此不会误判为结束会话。
+// 系统会话结束（关机/重启/注销/终端会话结束）：SIGTERM（logind 终止用户会话）、
+// SIGHUP（会话首进程/终端关闭）、SIGINT（Ctrl+C）任一到达即按会话结束处理。
+// **休眠/待机/锁屏不会投递这些信号**，因此不会误判为结束会话。
 // 信号处理器只允许 async-signal-safe 操作 → 仅置原子位，实际事件由泵线程派发。
 extern std::atomic<bool> g_session_end_requested;
 

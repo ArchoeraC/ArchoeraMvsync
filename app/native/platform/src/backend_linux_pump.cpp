@@ -20,11 +20,19 @@ namespace archoera {
 ARCHOERA_LINUX_HIDDEN_BEGIN
 namespace linux_backend {
 
-// 系统会话结束（关机/重启/注销）：SIGTERM 由 systemd/logind 终止用户会话时
-// 投递。**休眠/待机不会发送 SIGTERM**，因此不会误判为结束会话。
+// 系统会话结束（关机/重启/注销/终端会话结束）。信号来源并不统一：
+// - SIGTERM：systemd/logind 终止用户会话、`systemctl poweroff`、`kill`；
+// - SIGHUP：会话首进程/终端关闭（注销、关闭启动它的终端）；
+// - SIGINT：终端 Ctrl+C（开发/前台运行场景）。
+// 三者都意味着「本会话即将消失」，统一按会话结束处理，否则进程会被直接杀掉，
+// 播放现场来不及落盘。**休眠/待机/锁屏不投递这些信号**，因此不会误判。
 // 信号处理器只允许 async-signal-safe 操作 → 仅置原子位，实际事件由泵线程派发。
 bool g_sigterm_installed = false;
-struct sigaction g_prev_sigterm {};
+constexpr int kSessionEndSignals[] = {SIGTERM, SIGHUP, SIGINT};
+constexpr size_t kSessionEndSignalCount =
+    sizeof(kSessionEndSignals) / sizeof(kSessionEndSignals[0]);
+struct sigaction g_prev_session_end[kSessionEndSignalCount] {};
+bool g_session_end_ok[kSessionEndSignalCount] = {};
 
 void onSessionEndSignal(int) {
     g_session_end_requested.store(true, std::memory_order_release);
@@ -36,14 +44,22 @@ void installSessionEndSignal() {
     sa.sa_handler = onSessionEndSignal;
     sigemptyset(&sa.sa_mask);
     sa.sa_flags = SA_RESTART;  // 不打断 D-Bus 读等系统调用
-    if (::sigaction(SIGTERM, &sa, &g_prev_sigterm) == 0) {
-        g_sigterm_installed = true;
+    for (size_t i = 0; i < kSessionEndSignalCount; i++) {
+        g_session_end_ok[i] =
+            ::sigaction(kSessionEndSignals[i], &sa, &g_prev_session_end[i]) == 0;
     }
+    // SIGTERM 是主要路径（logind/关机）；其余信号失败（被忽略/受限）不影响它。
+    if (g_session_end_ok[0]) g_sigterm_installed = true;
 }
 
 void restoreSessionEndSignal() {
     if (!g_sigterm_installed) return;
-    ::sigaction(SIGTERM, &g_prev_sigterm, nullptr);
+    for (size_t i = 0; i < kSessionEndSignalCount; i++) {
+        if (g_session_end_ok[i]) {
+            ::sigaction(kSessionEndSignals[i], &g_prev_session_end[i], nullptr);
+            g_session_end_ok[i] = false;
+        }
+    }
     g_sigterm_installed = false;
 }
 // ── 连接管理 ──────────────────────────────────────────────────────
@@ -225,12 +241,14 @@ void pumpLoop() {
     ShutdownWatch shutdown;
     bool ending = false;
     while (g_running.load(std::memory_order_acquire)) {
-        // 会话结束（SIGTERM，见 onSessionEndSignal）：信号处理器只置位，这里
-        // 负责派发到 Dart。只发一次，避免重复触发退出流程。
+        // 会话结束（SIGTERM/SIGHUP/SIGINT，见 onSessionEndSignal）：信号处理器
+        // 只置位，这里负责派发到 Dart。只发一次，避免重复触发退出流程。
         const bool term = g_session_end_requested.exchange(false, std::memory_order_acq_rel);
         if (!ending && (term || shutdown.requested())) {
             ending = true;
-            log(1, "platform", term ? "SIGTERM" : "logind PrepareForShutdown");
+            log(1, "platform",
+                term ? "session end signal (TERM/HUP/INT)"
+                     : "logind PrepareForShutdown");
             dispatch(makeSessionEnd());
         }
         DBusConnection* c = nullptr;

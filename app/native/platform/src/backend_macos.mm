@@ -114,14 +114,42 @@ NSString* g_tray_tooltip = nil;     // 最近提示文本（重建时复用）
 int32_t g_tray_trigger = 1;         // 0=左键唤出菜单；1=右键唤出菜单（默认）
 bool g_tray_visible = true;         // 状态项可见性
 
+// 窗口类通知是否来自本应用主窗口。AppKit 的 NSWindow 通知以 object:nil 观察，
+// 会对**所有** NSWindow 投递（原生打开/保存面板、抽屉、状态项菜单窗口等），
+// 不过滤就会用别的窗口状态覆盖主窗口快照（例如面板最小化被判成主窗口最小化，
+// 直接停帧）。优先用订阅时解析出的主窗口，其次 mainWindow/keyWindow。
+bool isOwnWindow(NSNotification* note) {
+    id object = note.object;
+    if (![object isKindOfClass:[NSWindow class]]) return false;
+    NSWindow* window = (NSWindow*)object;
+    NSWindow* target = g_event_window;
+    if (target == nil) target = [NSApp mainWindow];
+    if (target == nil) target = [NSApp keyWindow];
+    return target != nil && window == target;
+}
+
+// 已推送状态位（bit0 minimized / bit1 focused / bit2 maximized / bit3 fullscreen /
+// bit4 hidden）：拖动缩放会连发大量几何通知，状态没变就不再重复推送（与
+// Windows/Linux 同一口径）。0xFFFFFFFF = 尚未推送（重新订阅时复位）。
+std::atomic<uint32_t> g_emitted_flags{0xFFFFFFFFu};
+
 void emitWindow() {
     if (!g_window_events.load(std::memory_order_acquire)) return;
-    dispatch(makeWindowState(
-        g_minimized.load(std::memory_order_acquire),
-        g_focused.load(std::memory_order_acquire),
-        g_maximized.load(std::memory_order_acquire),
-        g_fullscreen.load(std::memory_order_acquire),
-        g_hidden.load(std::memory_order_acquire)));
+    const bool minimized = g_minimized.load(std::memory_order_acquire);
+    const bool focused = g_focused.load(std::memory_order_acquire);
+    const bool maximized = g_maximized.load(std::memory_order_acquire);
+    const bool fullscreen = g_fullscreen.load(std::memory_order_acquire);
+    const bool hidden = g_hidden.load(std::memory_order_acquire);
+    uint32_t flags = 0;
+    if (minimized) flags |= 1u << 0;
+    if (focused) flags |= 1u << 1;
+    if (maximized) flags |= 1u << 2;
+    if (fullscreen) flags |= 1u << 3;
+    if (hidden) flags |= 1u << 4;
+    if (g_emitted_flags.exchange(flags, std::memory_order_acq_rel) == flags) {
+        return;  // 快照未变化：不重复推送
+    }
+    dispatch(makeWindowState(minimized, focused, maximized, fullscreen, hidden));
 }
 
 }  // namespace
@@ -216,26 +244,48 @@ static void popUpTrayMenu(NSStatusItem* item, NSMenu* menu) {
 }
 
 - (void)onMiniaturize:(NSNotification*)note {
-    (void)note;
+    if (!archoera::isOwnWindow(note)) return;
     archoera::g_minimized.store(true, std::memory_order_release);
     archoera::emitWindow();
 }
 
 - (void)onDeminiaturize:(NSNotification*)note {
-    (void)note;
+    if (!archoera::isOwnWindow(note)) return;
     archoera::g_minimized.store(false, std::memory_order_release);
     archoera::emitWindow();
 }
 
-- (void)onBecomeKey:(NSNotification*)note {
+/// 前台判定按**应用级**活动状态：`NSApplicationDidBecomeActive/ResignActive`
+/// （官方定义：应用获得/让出 active 状态给其它应用）。不用 NSWindow 的
+/// becomeKey/resignKey——主窗口在应用**仍在前台**时也会因为打开原生面板、
+/// 抽屉、弹窗而 resignKey，用它判定会把前台误判成失焦（UI 降到 1 FPS）。
+- (void)onAppBecomeActive:(NSNotification*)note {
     (void)note;
     archoera::g_focused.store(true, std::memory_order_release);
     archoera::emitWindow();
 }
 
-- (void)onResignKey:(NSNotification*)note {
+- (void)onAppResignActive:(NSNotification*)note {
     (void)note;
     archoera::g_focused.store(false, std::memory_order_release);
+    archoera::emitWindow();
+}
+
+/// ⌘H「隐藏应用」：窗口仍在 isVisible 语义下存在，遮挡状态变化也不保证上报，
+/// 必须经应用级 hide/unhide 通知才能把后台档正确置位（否则隐藏后仍满帧渲染）。
+- (void)onAppHide:(NSNotification*)note {
+    (void)note;
+    archoera::g_hidden.store(true, std::memory_order_release);
+    archoera::emitWindow();
+}
+
+- (void)onAppUnhide:(NSNotification*)note {
+    (void)note;
+    // 取消隐藏后窗口可能本来就被托盘 orderOut 过：按窗口实际可见性回写，
+    // 否则会把「托盘隐藏」误当成回到前台。
+    NSWindow* w = archoera::g_event_window;
+    const bool stillHidden = w != nil && w.isVisible == NO;
+    archoera::g_hidden.store(stillHidden, std::memory_order_release);
     archoera::emitWindow();
 }
 
@@ -243,14 +293,8 @@ static void popUpTrayMenu(NSStatusItem* item, NSMenu* menu) {
 /// 通知在 AppKit 主线程派发，故这里可以安全读取 NSWindow 属性；Dart 线程只
 /// 读原子快照（emitWindow 不做任何 AppKit 调用）。
 - (void)onWindowStateChanged:(NSNotification*)note {
-    id object = note.object;
-    if (![object isKindOfClass:[NSWindow class]]) return;
-    NSWindow* window = (NSWindow*)object;
-    // 观察者注册在 object:nil 上（AppKit 没有按窗口订阅的公开 API），必须过滤
-    // 自有主窗口：原生文件对话框 / 菜单窗口的 resize/order 通知不得覆盖主窗口状态。
-    NSWindow* main = [NSApp mainWindow];
-    if (main == nil) main = [NSApp keyWindow];
-    if (main != nil && window != main) return;
+    if (!archoera::isOwnWindow(note)) return;
+    NSWindow* window = (NSWindow*)note.object;
     const bool hidden = window.isVisible == NO;
     const bool minimized = window.isMiniaturized;
     const bool maximized = window.isZoomed;
@@ -463,21 +507,31 @@ CGFloat primaryScreenHeight() {
 }
 
 // 挂载 delegate 代理（必须在主线程改 NSWindow.delegate；原 delegate 可能为 nil）。
+// 顺带在主线程上把窗口快照同步成真值：Dart 侧订阅时 AppKit 属性只能在主线程读，
+// 而 g_focused 的默认值 true 在「后台启动」时会撒谎（会让后台窗口满帧渲染）。
 void installCloseInterception() {
     dispatch_async(dispatch_get_main_queue(), ^{
       NSWindow* w = mainWindow();
       if (w == nil) return;
+      g_event_window = w;
+      // 快照同步成主线程上的真值（emitWindow 自带「未变化不推送」，不会与
+      // windowSetEvents 的初值重复推送）。
+      g_focused.store([NSApp isActive] != NO, std::memory_order_release);
+      g_hidden.store(w.isVisible == NO, std::memory_order_release);
+      g_minimized.store(w.isMiniaturized, std::memory_order_release);
+      g_maximized.store(w.isZoomed, std::memory_order_release);
+      g_fullscreen.store((w.styleMask & NSWindowStyleMaskFullScreen) != 0,
+                         std::memory_order_release);
+      emitWindow();
       id current = w.delegate;
       if (g_window_close_delegate == nil) {
           g_window_close_delegate =
               [[ArchoeraWindowCloseDelegate alloc] init];
       }
       if (current == (id)g_window_close_delegate) {
-          g_event_window = w;  // 已挂载（重复订阅）：只更新窗口引用
-          return;
+          return;  // 已挂载（重复订阅）：窗口引用与快照已更新
       }
       g_original_window_delegate = current;
-      g_event_window = w;
       w.delegate = g_window_close_delegate;
     });
 }
@@ -676,8 +730,17 @@ int32_t windowSetEvents(int32_t on) {
                 @selector(onMiniaturize:));
         observe(nc, NSWindowDidDeminiaturizeNotification,
                 @selector(onDeminiaturize:));
-        observe(nc, NSWindowDidBecomeKeyNotification, @selector(onBecomeKey:));
-        observe(nc, NSWindowDidResignKeyNotification, @selector(onResignKey:));
+        // 前台/失焦按**应用级**活动状态判定（官方语义：应用获得/让出 active）。
+        // 不用 NSWindow 的 becomeKey/resignKey：主窗口在应用仍在前台时也会因为
+        // 打开原生面板 / 抽屉 / 弹窗而 resignKey，用它判定会把前台误判成失焦。
+        observe(nc, NSApplicationDidBecomeActiveNotification,
+                @selector(onAppBecomeActive:));
+        observe(nc, NSApplicationDidResignActiveNotification,
+                @selector(onAppResignActive:));
+        // ⌘H 隐藏 / 取消隐藏：窗口 isVisible 语义不保证变化、遮挡通知也不保证
+        // 上报，必须用应用级 hide/unhide 通知才能把后台档置位。
+        observe(nc, NSApplicationDidHideNotification, @selector(onAppHide:));
+        observe(nc, NSApplicationDidUnhideNotification, @selector(onAppUnhide:));
         // 最大化 / 全屏 / 显示隐藏全部由 AppKit 通知驱动（不轮询）：
         // resize 覆盖 zoom 与全屏的几何变化，order on/off 覆盖托盘隐藏。
         observe(nc, NSWindowDidResizeNotification,
@@ -693,6 +756,7 @@ int32_t windowSetEvents(int32_t on) {
         // 关闭请求：delegate 代理（windowShouldClose:）+ ⌘Q/terminate: 钩子。
         installCloseInterception();
         installTerminateHook();
+        g_emitted_flags.store(0xFFFFFFFFu, std::memory_order_release);
         g_window_events.store(true, std::memory_order_release);
         emitWindow();  // 初值（原子快照；AppKit 属性只在通知回调里读）
     } else {
@@ -704,8 +768,10 @@ int32_t windowSetEvents(int32_t on) {
         removeTerminateHook();
         unobserve(nc, NSWindowDidMiniaturizeNotification);
         unobserve(nc, NSWindowDidDeminiaturizeNotification);
-        unobserve(nc, NSWindowDidBecomeKeyNotification);
-        unobserve(nc, NSWindowDidResignKeyNotification);
+        unobserve(nc, NSApplicationDidBecomeActiveNotification);
+        unobserve(nc, NSApplicationDidResignActiveNotification);
+        unobserve(nc, NSApplicationDidHideNotification);
+        unobserve(nc, NSApplicationDidUnhideNotification);
         unobserve(nc, NSWindowDidResizeNotification);
         unobserve(nc, NSWindowDidEnterFullScreenNotification);
         unobserve(nc, NSWindowDidExitFullScreenNotification);

@@ -14,7 +14,7 @@
 
 part of '../settings_dialog.dart';
 
-/// 由设置源码生成的搜索索引（324 条）。
+/// 由设置源码生成的搜索索引（325 条）。
 List<_SearchEntry> _generatedSettingsSearchIndex(AppLocalizations l10n) => [
   // 设置行与小节标题（按分类顺序）。
   _SearchEntry(
@@ -301,6 +301,12 @@ List<_SearchEntry> _generatedSettingsSearchIndex(AppLocalizations l10n) => [
   ),
   _SearchEntry(
     SettingsCategory.playback,
+    l10n.settingsShutdownNotice,
+    l10n.settingsShutdownNoticeDesc,
+    SettingsCategory.playback.icon,
+  ),
+  _SearchEntry(
+    SettingsCategory.playback,
     l10n.settingsSectionSleepTimer,
     '',
     SettingsCategory.playback.icon,
@@ -524,7 +530,7 @@ List<_SearchEntry> _generatedSettingsSearchIndex(AppLocalizations l10n) => [
   _SearchEntry(
     SettingsCategory.playback,
     l10n.settingsPlayerBgFluidRenderer,
-    l10n.settingsPlayerBgFluidRendererIsolation,
+    '',
     SettingsCategory.playback.icon,
   ),
   _SearchEntry(

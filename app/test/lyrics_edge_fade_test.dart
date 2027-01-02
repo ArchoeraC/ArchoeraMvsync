@@ -18,6 +18,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:archoera_mvsync/services/lyrics/lyric_line.dart';
 import 'package:archoera_mvsync/widgets/player/lyrics_edge_fade.dart';
 import 'package:archoera_mvsync/widgets/player/lyrics_amll/lyrics_physics_wall.dart';
+import 'package:archoera_mvsync/widgets/player/lyrics_shared/lyrics_row_visual.dart';
 
 const _boundaryKey = ValueKey('edge_fade_boundary');
 
@@ -83,6 +84,35 @@ Future<List<int>> captureRgba(WidgetTester tester) async {
 }
 
 void main() {
+  group('lyricsRowEdgeAlpha', () {
+    test('a row partially outside the viewport is hidden instead of hard-clipped', () {
+      // 行块越出顶部 / 底部：整行暂隐，避免在裁切处露出半个字形。
+      expect(lyricsRowEdgeAlpha(top: -10, bottom: 30, viewHeight: 500, edgeFade: true), 0.0);
+      expect(lyricsRowEdgeAlpha(top: 480, bottom: 520, viewHeight: 500, edgeFade: true), 0.0);
+    });
+
+    test('a fully visible row uses its outer edges, not its center', () {
+      // 完全在视口内的行：取上下缘曲线的较小值。
+      final topRow = lyricsRowEdgeAlpha(top: 0, bottom: 40, viewHeight: 500, edgeFade: true);
+      // 上缘落在 0（曲线为 0），故整行按较暗的下缘取 0。
+      expect(topRow, closeTo(lyricsEdgeFadeAt(0), 1e-9));
+      final upper = lyricsRowEdgeAlpha(top: 20, bottom: 60, viewHeight: 500, edgeFade: true);
+      expect(upper, closeTo(lyricsEdgeFadeAt(20 / 500), 1e-9));
+      final mid = lyricsRowEdgeAlpha(top: 200, bottom: 240, viewHeight: 500, edgeFade: true);
+      expect(mid, 1.0);
+      // 下缘贴到视口底（曲线为 0）同样整行取 0；不贴边的行按外缘取较暗一侧。
+      final bottomRow = lyricsRowEdgeAlpha(top: 450, bottom: 500, viewHeight: 500, edgeFade: true);
+      expect(bottomRow, closeTo(lyricsEdgeFadeAt(1.0), 1e-9));
+      final lower = lyricsRowEdgeAlpha(top: 400, bottom: 440, viewHeight: 500, edgeFade: true);
+      expect(lower, closeTo(lyricsEdgeFadeAt(440 / 500), 1e-9));
+    });
+
+    test('disabled fade returns 1 and zero height is safe', () {
+      expect(lyricsRowEdgeAlpha(top: 10, bottom: 40, viewHeight: 500, edgeFade: false), 1.0);
+      expect(lyricsRowEdgeAlpha(top: 10, bottom: 40, viewHeight: 0, edgeFade: true), 1.0);
+    });
+  });
+
   group('lyricsEdgeFadeAt', () {
     test('stops match the LyricsEdgeFade gradient', () {
       // stops [0, .05, .10, .75, .85, 1.0] / alphas [0, .6, 1, 1, .6, 0]

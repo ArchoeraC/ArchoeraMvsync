@@ -113,9 +113,9 @@ cargo test --release --manifest-path app/core/downloader/Cargo.toml
 ## 5. UI 设计基准（硬性）
 
 - **唯一设计原型**：`ArchoeraC/ArchoeraMusic-UI`（skill `archoera-music-ui`，现行 MIT）。新页面、改版、视觉评审先读其 `SKILL.md`（按需读 `references/`、`assets/tokens.json`），并在提交说明中注明依据的 commit / tag。
-- **禁止把本仓库整套代码当 UI 原型**：不照抄/反推 `app/lib/**` 现有页面、组件、主题常量、动效参数；`screenshot.png`、`site/`、`docs/architecture.md` §10.7 的历史 Web/Vue 记录只是现状与沿革，不是规格。现有实现只提供行为/数据契约。
+- **本仓库内部新界面按规格设计，不反推现有实现**：新页面、改版不照抄/反推 `app/lib/**` 现有页面、组件、主题常量、动效参数；`screenshot.png`、`site/`、`docs/architecture.md` §10.7 的历史 Web/Vue 记录只是现状与沿革，不是本仓库的新设计规格。现有实现只提供行为/数据契约。该约定仅约束本仓库内部设计流程，**不限制**第三方依 AGPL-3.0-or-later 使用、复制、修改或分发本仓库现有 UI 实现、样式与截图。
 - **只转译规格**：落地用 Flutter 原生组件实现；skill 的 HTML/CSS/JS 是规格与预览载体，不是产品组件。复制其文本/代码/资源时保留 MIT 版权与许可声明即可；登记 `docs/acknowledgements.md` 属溯源惯例，不是许可前提。
-- **许可边界（按 MIT / AGPL 原文，不额外加码）**：本仓库整体按 AGPL-3.0-or-later 分发，MIT → AGPL 兼容；反向把本仓库 AGPL 代码放进 MIT 仓库不会让它变成 MIT——含 AGPL 代码的分发须整体满足 AGPL，要保持该仓库纯 MIT 就不要混入。字体/图标/封面/品牌按各自条款，不随 skill 授权。
+- **许可边界（按 MIT / AGPL 原文，不额外加码）**：本仓库应用源码（含 UI 实现）整体按 AGPL-3.0-or-later 分发，第三方在履行 AGPL 义务的前提下可自由使用、修改与分发本仓库 UI；MIT → AGPL 兼容；反向把本仓库 AGPL 代码放进 MIT 仓库不会让它变成 MIT——含 AGPL 代码的分发须整体满足 AGPL，要保持该仓库纯 MIT 就不要混入。字体/图标/封面/品牌按各自条款，不随 skill 授权。
 - 规格升级单独开 PR，不在功能 PR 里顺手换基准；细则与自查清单见 `docs/ui-design-baseline.md`。
 
 ## 6. 架构约定（摘要，完整规则见 `CONTRIBUTING.md` §4）

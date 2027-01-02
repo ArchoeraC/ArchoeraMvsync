@@ -132,7 +132,7 @@ cd app && flutter run -d linux      # 本地调试
 | 10 | **FFI 契约零回归** | `engine_bindings` / `scanner-ffi` 等符号与行为是契约；变更须向后兼容（或两侧 + 文档 + 测试同步），行为零回归 |
 | 11 | **禁大子进程 / 非 FFI 运行时** | 见 §2.2；Node 侧车已废弃不可逆，子进程仅限 `archoera-vault`，新语言栈先走 §13 |
 | 12 | **多端一等公民** | 三端能力对齐；平台差异收敛到平台能力层（[docs/platform-native-bridge.md](docs/platform-native-bridge.md)）+ 每平台 adapter，能力缺失静默降级；**禁止「只在一端悄悄可用」**；平台相关改动三端审视（Windows 侧注意 ANSI 代码页 / 窄路径等编码边界），未验证的端在 PR 显式说明；合并口径见 §2.2 |
-| 13 | **UI 规格单一来源** | 以 [`ArchoeraC/ArchoeraMusic-UI`](https://github.com/ArchoeraC/ArchoeraMusic-UI)（skill `archoera-music-ui`）为唯一设计原型；**禁止**以本仓库现有 UI 源码 / 截图或历史 Web 版反推规格；落地用 Flutter 原生实现，复制其文本 / 资源时按 MIT 保留声明；AGPL 边界见 [docs/ui-design-baseline.md](docs/ui-design-baseline.md) |
+| 13 | **UI 规格单一来源** | 以 [`ArchoeraC/ArchoeraMusic-UI`](https://github.com/ArchoeraC/ArchoeraMusic-UI)（skill `archoera-music-ui`）为唯一设计原型；本仓库内部新页面不以现有 UI 源码 / 截图或历史 Web 版反推规格（此约定仅约束本仓库内部设计流程，不限制第三方依 AGPL-3.0-or-later 使用、复制、修改或分发本仓库 UI 实现、样式与截图）；落地用 Flutter 原生实现，复制其文本 / 资源时按 MIT 保留声明；AGPL 边界见 [docs/ui-design-baseline.md](docs/ui-design-baseline.md) |
 
 ## 5. 代码规范（分语言）
 
@@ -156,7 +156,7 @@ cd app && flutter run -d linux      # 本地调试
   - 访问方式：Widget 层 `context.l10n`，非 Widget 层 `l10nProvider`；不要直调 `AppLocalizations.of(context)`，不要用单字母别名。
   - 删除功能时同步从所有 `app_*.arb` 移除不再引用的 key（含 `@key` 元数据）。
 - **图标**：统一用自建 `EtaIcons`（必要时 `EtaMark`），不混用 Material 字形；新字形按 `app/eta-tools/eta_icons/` 流程生成登记，不手写字体。
-- **UI 设计来源**：只取自 `archoera-music-ui` skill（含 `references/`、`assets/tokens.json`），提交说明注明依据的 commit / tag；skill 覆盖不到的先用最接近的 token 组合并记录缺口（§4 #13）。
+- **UI 设计来源**：本仓库内部新界面只取自 `archoera-music-ui` skill（含 `references/`、`assets/tokens.json`），提交说明注明依据的 commit / tag；skill 覆盖不到的先用最接近的 token 组合并记录缺口（§4 #13）。该内部流程不限制第三方依 AGPL-3.0-or-later 使用、复制、修改或分发本仓库现有 UI。
 - **注释**：公共 API（service / binding / store）给 dartdoc；协议与坑点（如 SQLite 双库并发、`source: process` 预加载）写清「为什么」。
 - **日志**：不用 `print` / `debugPrint` 直出敏感信息（cookie / 密钥 / vault 内容）；含凭据的路径与 URL 先脱敏。
 
@@ -279,7 +279,7 @@ PR 描述须包含：
 - **功能红线依赖（§2.1 / §2.2）**：广告 SDK、埋点 / 统计、付费墙 / 内购组件、内网穿透库、非 FFI 运行时绑定——许可再宽松也禁止。
 - **供应链（§2.2）**：不引入整套第三方实现 / 预编译产物；依赖须来源可溯 + 许可登记 + **公开可获取**（禁私有 git / 私有 registry）；锁定文件（`app/pubspec.lock`、各模块 `Cargo.lock` / `go.sum`）随仓库提交，升级须在 PR 说明动机与 diff 审查结论；构建期不得联网拉取未登记产物。
 - **登记义务**：每个直接与间接第三方依赖须在对应模块 `THIRD-PARTY-LICENSES.md` 列明上游来源、许可证、版权、涉及文件范围。
-- **UI 设计规格（ArchoeraMusic-UI）**：skill 仓库现行 **MIT**（早期版本为 AGPL-3.0-or-later，按所钉 commit 的 `LICENSE` 为准），可与本仓库 AGPL 自由组合；复制其文本 / token / 预览代码 / 图片只需保留版权与许可声明，登记到 [docs/acknowledgements.md](docs/acknowledgements.md) 属溯源惯例而非许可条件。反向把本仓库 AGPL 源码放进 MIT 仓库不改变其许可：含 AGPL 代码的分发须整体满足 AGPL。详见 [docs/ui-design-baseline.md](docs/ui-design-baseline.md)。
+- **UI 设计规格（ArchoeraMusic-UI）**：skill 仓库现行 **MIT**（早期版本为 AGPL-3.0-or-later，按所钉 commit 的 `LICENSE` 为准），可与本仓库 AGPL 自由组合；复制其文本 / token / 预览代码 / 图片只需保留版权与许可声明，登记到 [docs/acknowledgements.md](docs/acknowledgements.md) 属溯源惯例而非许可条件。本仓库 UI 实现随应用源码整体按 AGPL-3.0-or-later 分发，第三方可依 AGPL 自由使用、复制、修改与分发。反向把本仓库 AGPL 源码放进 MIT 仓库不改变其许可：含 AGPL 代码的分发须整体满足 AGPL。详见 [docs/ui-design-baseline.md](docs/ui-design-baseline.md)。
 - **字体 / 图标资源**同样受管：新字形来源与改作说明进 `app/eta-tools/` 对应 README 与 [docs/acknowledgements.md](docs/acknowledgements.md)；非 OFL 字体（MiSans / HarmonyOS Sans）不得二次分发源文件或改编。
 - **品牌与 fork（品牌未授权）**：AGPL 授予代码自由，不含品牌——项目名、logo、EtaMark、官方渠道与签名不得被 fork 用于暗示官方背书。fork 再分发须更换名称与品牌标识、使用自有更新渠道、完整履行 AGPL 义务；官方产物仅以本仓库 GitHub Releases 为准，非官方渠道产物不背书、不提供支持。
 - `pubspec.yaml` 的 `dependency_overrides` 属实验性区，增删需附验证结论注释。

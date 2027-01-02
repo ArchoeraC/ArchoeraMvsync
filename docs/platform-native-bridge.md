@@ -192,8 +192,8 @@ int32_t apl_power_set_screen_events(int32_t on);
 ### 3.4 SystemWindow（窗口状态与控制）
 ```c
 /* 订阅窗口最小化/失焦事件（见 3.6 APL_EVENT_WINDOW_STATE）。
-   Windows = 子类化 Flutter 顶层 WndProc（WM_SIZE/WM_ACTIVATE）
-   macOS = NSWindow DidMiniaturize/DidBecomeKey/DidResignKey 通知（主线程）
+   Windows = 子类化 Flutter 顶层 WndProc（WM_SIZE/WM_ACTIVATE/WM_SHOWWINDOW）
+   macOS = NSApplication 活动/隐藏通知 + NSWindow 几何通知（主线程）
    Linux = GTK/GDK 统一模式（会话检测 + dlopen libgtk-3，覆盖 X11/Wayland） */
 int32_t apl_window_set_events(int32_t on);
 ```
@@ -287,13 +287,15 @@ Dart 映射（`platform_bindings.dart`）：`MediaCommandEvent` / `MediaSeekEven
 
 | 平台 | 触发源 | 说明 |
 | --- | --- | --- |
-| Linux | logind `PrepareForShutdown(true)` / `SIGTERM` | 总线提前通知关机或重启，申请有时限的 shutdown delay 锁、收尾时释放；注销或总线不可用时 SIGTERM 兜底 |
-| Windows | `WM_QUERYENDSESSION` / `WM_ENDSESSION` | `WM_QUERYENDSESSION` 返回 `TRUE` 允许关机 |
+| Linux | logind `PrepareForShutdown(true)` / `SIGTERM`·`SIGHUP`·`SIGINT` | 总线提前通知关机或重启，申请有时限的 shutdown delay 锁、收尾时释放；注销（会话首进程/终端关闭走 `SIGHUP`）、终端 `Ctrl+C`（`SIGINT`）与总线不可用时按进程信号兜底 |
+| Windows | `WM_ENDSESSION(wParam=TRUE)` | `WM_QUERYENDSESSION` 只立即回 `TRUE` 允许结束；清理与退出必须等到 `WM_ENDSESSION`（官方契约），避免会话被取消时误退出 |
 | macOS | `NSWorkspaceWillPowerOffNotification` | 关机 / 重启 / 注销 |
 
 **明确排除休眠 / 待机 / 锁屏 / 熄屏**：Windows `WM_POWERBROADCAST`（`PBT_APMSUSPEND`）、macOS `NSWorkspaceWillSleep` / `ScreensDidSleep`、Linux D-Bus `PrepareForSleep` 都
 **不产生**本事件，进程必须继续存活（只按节能档位降频）。Dart 的 `SystemSessionHost`（`app/lib/app/system_session_host.dart`）收到后统一退出（保存播放现场 → flush
-凭据队列 → 桥接收尾 → `exit(0)`），**不弹**确认框；与用户点关闭（`WindowCloseRequestedEvent`）是两条独立路径。
+凭据队列 → 桥接收尾 → 倒计时提示 → `exit(0)`）：退出前按设置「关机 / 注销提示」（0~5 秒，默认 3，0 = 不提示）
+浮一条 `ShutdownCountdownBanner` 告知用户即将退出（纯提示、不可取消，`IgnorePointer` 不抢交互），提示排在落盘之后，等待不影响数据完整性。
+**不弹**关闭确认框；与用户点关闭（`WindowCloseRequestedEvent`）是两条独立路径。
 ### 3.7 SystemAccent（系统主题色）
 ```c
 /* 读取 DE 主题色：0=成功并写 *r/*g/*b(0-255)；<0=不可得。
@@ -317,22 +319,28 @@ int32_t apl_system_accent_set_events(int32_t on);
   `Seeked` 随 Seek/SetPosition 发出，`CanGoNext/CanSeek` 首期恒真。**抑制**：`ScreenSaver.Inhibit("ArchoeraMvsync", reason)` + cookie 供 UnInhibit。
 - **窗口**：dlopen libgtk-3/libgdk-3/libglib-2.0 取自身 GtkWindow，`g_main_context_invoke` 汇入 GTK 主线程 + GTK 信号（`focus-in/out-event`、`window-state-event`、
   `configure-event`、`show/hide`），gobject 缺失退回 500ms 轮询；改 UI 一律经 `g_idle_add` 编组；最小尺寸 `gtk_window_set_geometry_hints` + `GDK_HINT_MIN_SIZE`；
+  状态类信号统一 `G_CONNECT_AFTER` 连接（这些信号的默认处理器负责刷新 `is-active`/`is-maximized`，普通位置读到的是上一状态；聚焦判定另与 GDK
+  `GDK_WINDOW_STATE_FOCUSED` 取并，兼容个别合成器不更新 `is-active`）；
   `delete-event` 投递关闭并返回 `TRUE`；拖拽/缩放用 `button-press-event` 的同一事件时间（Wayland 需按下 serial）。GDK 已抽象 X11/Wayland → 两会话均覆盖；
   `gtk_widget_set_visible` → `gtk_window_*` → `gtk_widget_*` 回落（`gtk_window_show/hide` 属 GTK4；`gtk_window_iconify` 是 GTK3 真符号）。
 ### 4.2 Windows（MSVC C++/WinRT）
 - **抑制/熄屏**：专用常驻线程 `SetThreadExecutionState(ES_CONTINUOUS | ES_SYSTEM_REQUIRED)`（按线程生效）；
   `PowerSettingRegisterNotification(GUID_CONSOLE_DISPLAY_STATE, DEVICE_NOTIFY_THREAD)`（0=关屏 1=开屏）→ `APL_EVENT_SCREEN_STATE`，注册失败返回 `APL_ERR_BACKEND`
-  （Dart toast）。**HWND**：`windows/runner/main.cpp` 导出 `int64_t get_flutter_window()`（<5 行），兜底 `GetForegroundWindow()`。
+  （Dart toast）。**HWND**：按窗口类名 `FLUTTER_RUNNER_WIN32_WINDOW` + 自身 PID 校验发现（`FindWindowW`），不依赖 runner 额外导出。
 - **SMTC**：IO 线程 `RoInitialize(MTA)` → `RoGetActivationFactory(SystemMediaTransportControls)` → `ISystemMediaTransportControlsInterop::GetForWindow(hwnd)`；
   `SystemMediaTransportControlsDisplayUpdater` 元数据、`UpdateTimelineProperties` 进度、`ButtonPressed` 按钮；封面 `RandomAccessStreamReference.CreateFromUri`（http URL 或
   本地 `StorageFile.GetFileFromPathAsync`）+ `put_PlaybackRate`，解析在后台线程，路径经 `OutputDebugStringA`（`apl/smtc: ...`）。
 - **窗口**：`SetWindowLongPtrW(GWLP_WNDPROC)` 子类化顶层窗口，消息只作触发、状态由 `IsIconic`/`IsWindowVisible`/`IsZoomed`/`GetWindowRect` 现场查询，折算后**必调原 WndProc**；
+  焦点以「前台窗口属本进程」为准，并补上 `WM_ACTIVATE`/`WM_ACTIVATEAPP` 的**消息语义**（`GetForegroundWindow` 在激活消息到达时可能尚未切换，只靠查询会漏报聚焦）；
+  状态位未变化时不重复推送（拖动缩放会连发大量 `WM_SIZE`）；
   `GetDpiForWindow` 做 DIP ↔ 物理像素换算、`WM_GETMINMAXINFO` 应用最小尺寸；全屏先快照样式 + `WINDOWPLACEMENT`；拖拽/缩放走 `ReleaseCapture()` + `WM_NCLBUTTONDOWN`
   （`HTCAPTION` / 8 个 `HT*` 命中码）；订阅期间拦截 `WM_CLOSE` 返回 0。
 ### 4.3 macOS（ObjC++）
 - **抑制/熄屏**：`beginActivityWithOptions:`（`NSActivityIdleSleepDisabled`）→ 保存 token，off 时 `endActivity`；`screensaverDidStart` / `screensDidSleep`（`NSWorkspaceDidWake`
-  复位）→ 主线程观察者 → `APL_EVENT_SCREEN_STATE`。**窗口状态**：主 `NSWindow` 的 `DidMiniaturize`/`DidBecomeKey`/`DidResignKey`/`DidResize`/`DidEnter|ExitFullScreen`/
-  `DidChangeOcclusionState` → 事件；状态只在 AppKit 主线程回调里读，Dart 只读原子快照。
+  复位）→ 主线程观察者 → `APL_EVENT_SCREEN_STATE`。**窗口状态**：前台取 `NSApplicationDidBecomeActive/ResignActive`（应用级 active 语义；不用
+  `NSWindow` 的 `becomeKey`/`resignKey`——主窗口在应用仍在前台时也会因原生面板/抽屉让出 key，用它判定会把前台误判成失焦），隐藏取
+  `NSApplicationDidHide/DidUnhide`（⌘H 不一定改变 `isVisible`），几何/层叠取主窗口的 `DidMiniaturize`/`DidResize`/`DidEnter|ExitFullScreen`/`DidChangeOcclusionState`
+  （窗口类通知以 `object:nil` 观察，回调内按主窗口句柄过滤，面板/菜单窗口的通知不得覆盖主窗口快照）→ 事件；状态只在 AppKit 主线程回调里读，Dart 只读原子快照。
 - **窗口控制**：主窗口上 `dispatch_async` 到主线程；size 用 `setContentSize`，另有 center/orderOut/miniaturize/zoom/toggleFullScreen/`level`/`setStyleMask`；位置按 `frame.origin`
   与主屏高度换算（AppKit 左下 ↔ Dart 左上）；拖拽用 `performWindowDragWithEvent:`，缩放用 `NSEvent addLocalMonitorForEventsMatchingMask` 自绘热区（按 `APL_WINDOW_EDGE_*`
   算新 frame、`contentMinSize` 夹紧、全屏不接管）；关闭拦截安装 `NSWindowDelegate` 只覆写 `windowShouldClose:`（返回 NO），其余选择器经 `forwardingTargetForSelector:`
@@ -340,7 +348,8 @@ int32_t apl_system_accent_set_events(int32_t on);
 - **媒体会话**：`MPNowPlayingInfoCenter`（含 artwork，经 `NSImage` + `MPMediaItemArtwork`）+ `MPRemoteCommandCenter`（play/pause/toggle/next/prev/stop/changePlaybackPosition，
   seek 读 `positionTime`）；ObjC 调用统一经 `dispatch_async(main_queue)` 汇入主线程。
 
-> Windows/macOS 的 `HWND` / `NSWindow*` 句柄统一经 runner 导出 `get_flutter_window()` 获取（Dart 传入 `apl_media_set_window`）。
+> Windows 的 `HWND` 由桥接按窗口类名 `FLUTTER_RUNNER_WIN32_WINDOW` + 自身 PID 校验发现（`FindWindowW`），macOS 的 `NSWindow*` 由
+> `mainWindow` → `keyWindow` → 首个可见窗口解析；Dart 侧无需传句柄（`apl_media_set_window` 保留 ABI 槽位，当前实现忽略入参）。
 ## 5. 线程模型
 | 线程 | 归属 | 职责 |
 |---|---|---|

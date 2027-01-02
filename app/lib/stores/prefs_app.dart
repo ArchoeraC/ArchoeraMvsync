@@ -21,6 +21,15 @@ const devDownloadModuleKey = 'app.devDownloadModule';
 /// 关闭应用时行为（ask=每次询问 / background=后台播放 / quit=直接退出）。
 const String defaultCloseBehavior = 'ask';
 
+/// 系统关机/注销时的「即将退出」提示秒数（0~5，默认 3）。
+///
+/// **只影响系统结束会话**（关机 / 重启 / 注销）：此时用户并非主动关闭应用，
+/// 直接消失会显得莫名其妙，故先按本值显示倒计时提示再退出。0 = 不提示。
+const shutdownNoticeSecondsKey = 'app.shutdownNoticeSeconds';
+const int kShutdownNoticeMin = 0;
+const int kShutdownNoticeMax = 5;
+const int kShutdownNoticeDefault = 3;
+
 /// 应用级偏好：关闭行为与开发者模式。
 extension AppLevelPrefs on AppPrefs {
   /// 关闭应用时行为（非法值回退默认）。
@@ -39,6 +48,22 @@ extension AppLevelPrefs on AppPrefs {
   /// 设置「关闭应用时」行为（ask/background/quit）。
   AppPrefs copyWithCloseBehavior(String value) =>
       AppPrefs(initialData: {...data, closeBehaviorKey: value});
+
+  /// 系统关机/注销时的「即将退出」提示秒数（0~5，默认 3；越界收敛）。
+  int get shutdownNoticeSeconds =>
+      ((data[shutdownNoticeSecondsKey] as num?)?.toInt() ??
+              kShutdownNoticeDefault)
+          .clamp(kShutdownNoticeMin, kShutdownNoticeMax);
+
+  AppPrefs copyWithShutdownNoticeSeconds(int seconds) => AppPrefs(
+    initialData: {
+      ...data,
+      shutdownNoticeSecondsKey: seconds.clamp(
+        kShutdownNoticeMin,
+        kShutdownNoticeMax,
+      ),
+    },
+  );
 
   AppPrefs copyWithDeveloperMode(bool value) =>
       AppPrefs(initialData: {...data, developerModeKey: value});

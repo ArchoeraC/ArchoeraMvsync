@@ -20,6 +20,13 @@ namespace linux_backend {
 namespace gtkwin {
 
 constexpr int kGdkStateIconified = 1 << 1;
+constexpr int kGdkStateFocused = 1 << 7;
+
+// GConnectFlags：G_CONNECT_AFTER。GTK 文档明确「focus-in-event / focus-out-event /
+// window-state-event 的**默认处理器**在 g_signal_connect 的普通处理器之后才跑」，
+// 也就是 is-active / is-maximized / window state 这些属性在普通处理器里仍是旧值。
+// 状态查询统一挂 AFTER，保证 poll 读到的是本次事件之后的值。
+constexpr int kSignalConnectAfter = 1;
 
 void* g_gtk = nullptr;
 void* g_gdk = nullptr;
@@ -396,9 +403,18 @@ void emit() {
 // 从 GTK/GDK 读取完整窗口状态；信号回调与轮询兜底共用。
 int poll(void*) {
     if (g_win == nullptr) return 1;  // G_SOURCE_CONTINUE
-    const bool active = gtk_window_is_active(g_win) != 0;
-    bool minimized = false;
     void* gdkwin = gtk_widget_get_window(g_win);
+    // 焦点判定：**不能只看 gtk_window_is_active()**。GTK 的 focus-in/out-event
+    // 默认处理器（真正更新 is-active 属性）排在同信号的普通处理器之后，因此在
+    // 回调里查询会读到上一次的值——实测「窗口刚获得焦点」仍读到 0、「刚失去
+    // 焦点」仍读到 1，于是聚焦态被判成未聚焦（UI 降到 1 FPS）且失焦不上报。
+    // 这里与 GDK 的 FOCUSED 状态位取并：GDK 在派发事件前就已更新该位（实测
+    // 普通处理器里已正确），既修正时序又兼容个别合成器 is_active 不更新的情况。
+    bool active = gtk_window_is_active(g_win) != 0;
+    if (gdkwin != nullptr && (gdk_window_get_state(gdkwin) & kGdkStateFocused) != 0) {
+        active = true;
+    }
+    bool minimized = false;
     if (gdkwin != nullptr) {
         minimized = (gdk_window_get_state(gdkwin) & kGdkStateIconified) != 0;
     }
@@ -474,21 +490,27 @@ void connectSignals() {
         g_signal_handler_disconnect == nullptr || g_handler_count > 0) {
         return;
     }
-    auto add = [](const char* name, void* handler) {
+    auto add = [](const char* name, void* handler, int flags) {
         if (g_handler_count >= 10) return;
         g_handlers[g_handler_count++] = g_signal_connect_data(
-            g_win, name, handler, nullptr, nullptr, 0);
+            g_win, name, handler, nullptr, nullptr, flags);
     };
     // 事件驱动的焦点 / 状态变化（最大化 / 全屏 / 图标化都走 window-state-event）。
-    add("focus-in-event", reinterpret_cast<void*>(&onStateSignal));
-    add("focus-out-event", reinterpret_cast<void*>(&onStateSignal));
-    add("window-state-event", reinterpret_cast<void*>(&onStateSignal));
-    add("configure-event", reinterpret_cast<void*>(&onStateSignal));
+    // 全部 AFTER：这些信号的默认处理器负责刷新 is-active / is-maximized 等属性，
+    // 普通位置查询到的是旧值（见 kSignalConnectAfter 处说明）。
+    add("focus-in-event", reinterpret_cast<void*>(&onStateSignal),
+        kSignalConnectAfter);
+    add("focus-out-event", reinterpret_cast<void*>(&onStateSignal),
+        kSignalConnectAfter);
+    add("window-state-event", reinterpret_cast<void*>(&onStateSignal),
+        kSignalConnectAfter);
+    add("configure-event", reinterpret_cast<void*>(&onStateSignal),
+        kSignalConnectAfter);
     // 显示 / 隐藏（托盘隐藏、最小化到托盘）：GTK show/hide 信号无事件参数。
-    add("show", reinterpret_cast<void*>(&onVisibilitySignal));
-    add("hide", reinterpret_cast<void*>(&onVisibilitySignal));
+    add("show", reinterpret_cast<void*>(&onVisibilitySignal), kSignalConnectAfter);
+    add("hide", reinterpret_cast<void*>(&onVisibilitySignal), kSignalConnectAfter);
     // 鼠标按下时间（拖拽/缩放的 Wayland serial；不吞事件）。
-    add("button-press-event", reinterpret_cast<void*>(&onButtonPress));
+    add("button-press-event", reinterpret_cast<void*>(&onButtonPress), 0);
     // 关闭请求：拦截 delete-event（返回 TRUE），由 Dart 决定隐藏 / 退出。
     // Flutter 3.50 Linux embedder 在 FlView realize 时已先连了一个
     // delete-event 处理器（返回 TRUE 并触发引擎退出），会截断后连的处理器；
@@ -506,7 +528,7 @@ void connectSignals() {
             g_win, kSignalMatchId, static_cast<unsigned>(g_delete_event_sid), 0,
             nullptr, nullptr, nullptr);
     }
-    add("delete-event", reinterpret_cast<void*>(&onDeleteEvent));
+    add("delete-event", reinterpret_cast<void*>(&onDeleteEvent), 0);
 }
 
 void disconnectSignals() {

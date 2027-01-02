@@ -407,6 +407,23 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsCloseBehaviorQuit => '直接退出';
 
   @override
+  String get settingsShutdownNotice => '关机 / 注销提示';
+
+  @override
+  String get settingsShutdownNoticeDesc =>
+      '系统关机或注销时，先显示倒计时再退出（0 = 保存后立即退出，不提示）';
+
+  @override
+  String settingsShutdownNoticeValue({required Object seconds}) {
+    return '$seconds 秒';
+  }
+
+  @override
+  String shutdownNoticeCountdown({required Object seconds}) {
+    return '系统会话即将结束，应用将在 $seconds 秒后退出';
+  }
+
+  @override
   String get commonCloseConfirmTitle => '退出应用';
 
   @override
@@ -6307,6 +6324,18 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsPlayerBgFluidRendererIsolation => 'Isolation 四色渐变';
 
   @override
+  String get settingsPlayerBgFluidRendererTwist => 'Twist 涡旋';
+
+  @override
+  String get settingsPlayerBgFluidRendererAurora => 'Aurora 极光带';
+
+  @override
+  String get settingsPlayerBgFluidRendererMetaball => 'Metaball 液态球';
+
+  @override
+  String get settingsPlayerBgFluidRendererMarbling => 'Marbling 墨流';
+
+  @override
   String get settingsPlayerBgHybridEffectTitanium => '流沙';
 
   @override
@@ -7537,6 +7566,23 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
 
   @override
   String get settingsCloseBehaviorQuit => '直接退出';
+
+  @override
+  String get settingsShutdownNotice => '关机 / 注销提示';
+
+  @override
+  String get settingsShutdownNoticeDesc =>
+      '系统关机或注销时，先显示倒计时再退出（0 = 保存后立即退出，不提示）';
+
+  @override
+  String settingsShutdownNoticeValue({required Object seconds}) {
+    return '$seconds 秒';
+  }
+
+  @override
+  String shutdownNoticeCountdown({required Object seconds}) {
+    return '系统会话即将结束，应用将在 $seconds 秒后退出';
+  }
 
   @override
   String get commonCloseConfirmTitle => '退出应用';
@@ -13439,6 +13485,18 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String get settingsPlayerBgFluidRendererIsolation => 'Isolation 四色渐变';
 
   @override
+  String get settingsPlayerBgFluidRendererTwist => 'Twist 涡旋';
+
+  @override
+  String get settingsPlayerBgFluidRendererAurora => 'Aurora 极光带';
+
+  @override
+  String get settingsPlayerBgFluidRendererMetaball => 'Metaball 液态球';
+
+  @override
+  String get settingsPlayerBgFluidRendererMarbling => 'Marbling 墨流';
+
+  @override
   String get settingsPlayerBgHybridEffectTitanium => '流沙';
 
   @override
@@ -14669,6 +14727,22 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get settingsCloseBehaviorQuit => '直接結束';
+
+  @override
+  String get settingsShutdownNotice => '關機 / 登出提示';
+
+  @override
+  String get settingsShutdownNoticeDesc => '系統關機或登出時，先顯示倒數再結束（0 = 儲存後立即結束，不提示）';
+
+  @override
+  String settingsShutdownNoticeValue({required Object seconds}) {
+    return '$seconds 秒';
+  }
+
+  @override
+  String shutdownNoticeCountdown({required Object seconds}) {
+    return '系統工作階段即將結束，應用將在 $seconds 秒後結束';
+  }
 
   @override
   String get commonCloseConfirmTitle => '結束應用程式';
@@ -20563,6 +20637,18 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get settingsPlayerBgFluidRendererIsolation => 'Isolation 四色渐变';
+
+  @override
+  String get settingsPlayerBgFluidRendererTwist => 'Twist 渦旋';
+
+  @override
+  String get settingsPlayerBgFluidRendererAurora => 'Aurora 極光帶';
+
+  @override
+  String get settingsPlayerBgFluidRendererMetaball => 'Metaball 液態球';
+
+  @override
+  String get settingsPlayerBgFluidRendererMarbling => 'Marbling 墨流';
 
   @override
   String get settingsPlayerBgHybridEffectTitanium => '流沙';

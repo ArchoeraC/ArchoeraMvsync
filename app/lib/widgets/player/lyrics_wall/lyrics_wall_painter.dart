@@ -44,7 +44,6 @@ class LyricsWallPainter extends CustomPainter {
 
   final WallFrame f;
 
-  static const double _widthPad = 24;
   static const double _liteGhostScale = 1.04;
   static const double _liteGhostAlpha = 0.35;
 
@@ -53,25 +52,32 @@ class LyricsWallPainter extends CustomPainter {
       ? f.duet.resolve(f.groups[index], f.textAlign)
       : f.textAlign;
 
-  /// 该行可用排版宽度（对唱分栏时对侧缩进）。
+  /// 单行最大放大倍数（聚焦/激活峰值）。
+  double get _maxLineScale => kWallMaxLineScale;
+
+  /// 该行可用排版宽度（对唱分栏时对侧缩进，并按聚焦放大倍数预留宽度）。
   double _maxWidthFor(int index) {
-    final base = math.max(40.0, f.width - _widthPad);
-    if (index < 0 || index >= f.groups.length) return base;
-    return f.duet.lineWidth(f.groups[index], base, f.width);
+    final base = math.max(kWallMinContentWidth, f.width - kWallContentInset);
+    final width = index < 0 || index >= f.groups.length
+        ? base
+        : f.duet.lineWidth(f.groups[index], base, f.width);
+    final scale = _maxLineScale;
+    return scale == 1.0 ? width : width / scale;
   }
 
-  /// 该行排版盒左缘（视口坐标），与 [_maxWidthFor] 的分栏一致。
+  /// 该行排版盒左缘（视口坐标）。
+  ///
+  /// 按对齐方式贴内容区左/右缘或视口中心：缩放锚点就在同一侧/中心，
+  /// 预留过缩放的排版盒放大后正好落在原始内容区内。
   double _lineLeft(int index, double paragraphWidth) {
-    final base = math.max(40.0, f.width - _widthPad);
-    if (index < 0 || index >= f.groups.length) {
-      return f.width / 2 - paragraphWidth / 2;
-    }
-    return f.duet.lineLeft(
-      g: f.groups[index],
-      viewportWidth: f.width,
-      maxWidth: base,
-      paragraphWidth: paragraphWidth,
-    );
+    final base = math.max(kWallMinContentWidth, f.width - kWallContentInset);
+    final contentLeft = (f.width - base) / 2;
+    final align = _alignFor(index);
+    return switch (align) {
+      TextAlign.left || TextAlign.start || TextAlign.justify => contentLeft,
+      TextAlign.right || TextAlign.end => contentLeft + base - paragraphWidth,
+      _ => f.width / 2 - paragraphWidth / 2,
+    };
   }
 
   /// 行中心 y：只使用整墙运动层的位置，不额外推开相邻行。

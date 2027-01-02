@@ -17,12 +17,38 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:archoera_mvsync/services/lyrics/lyric_line.dart';
+import 'package:archoera_mvsync/widgets/player/lyrics_shared/lyrics_layout.dart';
 import 'package:archoera_mvsync/widgets/player/lyrics_amll/lyrics_physics_wall.dart';
 import 'package:archoera_mvsync/widgets/player/lyrics_wall/lyrics_wall.dart';
 import 'package:archoera_mvsync/widgets/player/lyrics_wall/wall_geometry.dart';
 import 'package:archoera_mvsync/widgets/player/lyrics_wall/wall_motion.dart';
 import 'package:archoera_mvsync/widgets/player/lyrics_wall/wall_timeline.dart';
 import 'package:archoera_mvsync/widgets/player/lyrics_wall/wall_tuning.dart';
+
+
+/// 用与歌词墙相同的文本样式实测一行文本的自然宽度（不依赖测试字体的
+/// 固定字宽假设）。
+double measureTextWidth(
+  String text, {
+  required double fontSize,
+  FontWeight fontWeight = FontWeight.w600,
+}) {
+  final painter = TextPainter(
+    text: TextSpan(
+      text: text,
+      style: TextStyle(
+        fontSize: fontSize,
+        fontWeight: fontWeight,
+        height: kLyricLineHeightEm,
+      ),
+    ),
+    textDirection: TextDirection.ltr,
+    textScaler: TextScaler.noScaling,
+  )..layout();
+  final width = painter.width;
+  painter.dispose();
+  return width;
+}
 
 List<LyricGroup> buildGroups(
   int count, {
@@ -161,6 +187,41 @@ void main() {
         g.centers[1],
         closeTo(g.centers[0] + g.heights[0] / 2 + gap + g.heights[1] / 2, 0.01),
       );
+    });
+
+    test('maxLineScale reserves room for the focused scale so a near-full line wraps', () {
+      const text = "When you hold me when I'm crashing hard";
+      const fontSize = 16.0;
+      final intrinsic = measureTextWidth(text, fontSize: fontSize);
+      // 原始宽度只留 1% 余量：未聚焦能放下，聚焦放大 1.06 倍后必然溢出。
+      final maxWidth = intrinsic * 1.01;
+      final group = LyricGroup(
+        original: const LyricLine(timeMs: 0, text: text),
+        endMs: 5000,
+      );
+      final plain = WallGeometry(
+        groups: [group],
+        style: WallGeometryStyle(
+          fontSize: fontSize,
+          maxWidth: maxWidth,
+          maxLineScale: 1.0,
+        ),
+      );
+      final focused = WallGeometry(
+        groups: [group],
+        style: WallGeometryStyle(
+          fontSize: fontSize,
+          maxWidth: maxWidth,
+          maxLineScale: kWallMaxLineScale,
+        ),
+      );
+      plain.measureRange(0, 1);
+      focused.measureRange(0, 1);
+      expect(
+        focused.style.lineMaxWidth(group),
+        closeTo(maxWidth / kWallMaxLineScale, 1e-6),
+      );
+      expect(focused.heights[0], greaterThan(plain.heights[0]));
     });
 
     test('the visible window covers the area around the anchor', () {
@@ -331,6 +392,95 @@ void main() {
       expect(state.debugOffset(), closeTo(target, 1.5));
       // painter 必须读同一个滚动偏移，否则换行后整墙按旧偏移绘制（空白）。
       expect(state.debugFrameOffset(), closeTo(state.debugOffset(), 1e-6));
+    });
+
+    testWidgets('a focused line wraps before its active scale can clip at the viewport edge', (tester) async {
+      const text = "When you hold me when I'm crashing hard";
+      const fontSize = 16.0;
+      final intrinsic = measureTextWidth(text, fontSize: fontSize);
+      // 让原始内容宽度仅比整行文本宽 1%：未预留缩放宽度时激活行会被视口裁切。
+      final viewWidth = (intrinsic * 1.01 + kWallContentInset).ceilToDouble();
+      final viewHeight = (fontSize * 8).ceilToDouble();
+      tester.view.physicalSize = Size(viewWidth, viewHeight);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final key = GlobalKey();
+      final group = LyricGroup(
+        original: const LyricLine(timeMs: 0, text: text),
+        endMs: 5000,
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          home: RepaintBoundary(
+            key: key,
+            child: Container(
+              color: const Color(0xFF000000),
+              child: SizedBox(
+                width: viewWidth,
+                height: viewHeight,
+                child: LyricsWall(
+                  groups: [group],
+                  positionMs: 100,
+                  onSeek: (_) {},
+                  fontSize: fontSize,
+                  playedColor: const Color(0xFFFFFFFF),
+                  unplayedColor: const Color(0xFFFFFFFF),
+                  showTranslation: false,
+                  wordSweep: false,
+                  blurQuality: WallBlurQuality.off,
+                  enableScale: true,
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await settle(tester);
+      final state = tester.state<LyricsWallState>(find.byType(LyricsWall));
+      final singleLineHeight = fontSize * kLyricLineHeightEm;
+      expect(
+        state.debugHeights()[0],
+        greaterThan(singleLineHeight),
+        reason: 'the line should wrap after reserving the focus scale',
+      );
+      final boundary =
+          key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+      late List<int> bounds;
+      late int imageWidth;
+      await tester.runAsync(() async {
+        final image = await boundary.toImage(pixelRatio: 1);
+        final raw = await image.toByteData(format: ui.ImageByteFormat.rawRgba);
+        final bytes = raw!.buffer.asUint8List();
+        var minX = image.width;
+        var maxX = -1;
+        for (var y = 0; y < image.height; y++) {
+          for (var x = 0; x < image.width; x++) {
+            final i = (y * image.width + x) * 4;
+            if (bytes[i] == 0 && bytes[i + 1] == 0 && bytes[i + 2] == 0) {
+              continue;
+            }
+            if (x < minX) minX = x;
+            if (x > maxX) maxX = x;
+          }
+        }
+        bounds = [minX, maxX];
+        imageWidth = image.width;
+        image.dispose();
+      });
+      // 预留缩放后，缩放后的行宽最多等于内容区宽度；居中时左右至少各留
+      // 半个内容区留白。裁切会让墨迹顶到视口边缘。
+      final minMargin = (kWallContentInset / 2).floor() - 1;
+      expect(
+        bounds[0],
+        greaterThanOrEqualTo(minMargin),
+        reason: 'ink clipped at the left edge: $bounds',
+      );
+      expect(
+        bounds[1],
+        lessThanOrEqualTo(imageWidth - 1 - minMargin),
+        reason: 'ink clipped at the right edge: $bounds',
+      );
+      expect(tester.takeException(), isNull);
     });
 
     testWidgets('lyrics remain after a line wrap (the painter uses the live scroll offset)', (tester) async {

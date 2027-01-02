@@ -15,6 +15,9 @@
 /// 实现有两种（[LyricsEdgeFadeMode]，环境变量 `ARCHOERA_LYRICS_FADE` 选择）：
 /// 物理墙逐行 alpha（默认，零离屏层）或外层 [ShaderMask]（dstIn，回退对比用）。
 ///
+/// 逐行 alpha 按**行块外缘**取样，并且**部分越出视口的行直接不画**：
+/// 视口裁切处因此不会露出被硬切一半的字形（见 [lyricsRowEdgeAlpha]）。
+///
 /// ⚠ 不要再用「RepaintBoundary + dstOut 叠加」：2026-11-03 曾尝试免每帧
 /// 离屏层（软件光栅下逐像素等价、测试通过），但真机上 dstOut 未被边界隔离，
 /// 把歌词列下层的页面背景擦成了深色块——已回退。
@@ -34,8 +37,8 @@ enum LyricsEdgeFadeMode {
   ///
   /// 逐行取「行中心」处的渐隐值，因此是阶梯式淡出（不是逐像素渐变）；
   /// 与 `ShaderMask` 逐像素实测最大差 9/255（`test/lyrics_edge_fade_test.dart`），
-  /// 观感差异集中在最上/最下 1~2 行且不可辨。仅物理歌词墙支持
-  /// （`AmllPhysicsWall.edgeFade`）。
+  /// 观感差异集中在最上/最下 1~2 行且不可辨。legacy 列表与两种歌词墙
+  /// 都支持（legacy 用 `LyricsLegacy.fadeEdges`，墙体用 `edgeFade`）。
   wall,
 
   /// 不做渐隐（诊断用，观感会露出硬边）。

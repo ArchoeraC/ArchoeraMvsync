@@ -284,9 +284,9 @@ scroll-preroll / split-words）**Dart 全量移植** → Apple Music 风格逐�
 Flutter 经 Dart 配置层直读写；schema 变更走本地迁移。
 
 ### 10.7 UI 适配（Web/Vue → Flutter）
-> **设计基准已变更（2026-11-21）**：本节是 2026-08 的历史迁移记录，仅用于追溯实现沿革与行为映射。**新页面 / 改版的视觉规格
+> **设计基准已变更（2026-11-21）**：本节是 2026-08 的历史迁移记录，仅用于追溯实现沿革与行为映射。**本仓库内部新页面 / 改版的视觉规格
 > 一律以 [ArchoeraMusic-UI skill](https://github.com/ArchoeraC/ArchoeraMusic-UI) 为准**（[ui-design-baseline.md](ui-design-baseline.md)），
-> 不得以本仓库现有 UI 源码、截图或历史 Web 版本反推设计。
+> 内部设计不以本仓库现有 UI 源码、截图或历史 Web 版本反推；该内部流程约定不限制第三方依 AGPL-3.0-or-later 使用、复制、修改或分发本仓库现有 UI。
 
 **结论**：信息架构与交互模型保留，组件全部用 Flutter 原生重写（S* 组件 → Material / 自绘 + `showDialog` + SnackBar 队列）；首期按自用子集
 裁剪（Home / Search / 歌单 / FullPlayer / 队列），Phase 3 补 History / Daily / Cloud / Library / Artist；Onboarding（并入设置页）、Admin、
@@ -374,4 +374,4 @@ ArchoeraMvsync/
 20. **MCP 控制服务（2026-10-07，可选）**：默认关闭；开启后默认仅绑定 `127.0.0.1`（非特权端口），可手动开「允许局域网访问」绑 `0.0.0.0`（默认关、需确认 + 仍要密钥）。以 MCP Streamable HTTP / REST / WebSocket（JSON-RPC 2.0 / HTTP+JSON）暴露播放/队列/搜索/曲库/偏好只读/外观/收藏/历史/歌词能力；默认要求访问密钥、能力组默认全关。纯 Dart（`dart:io`，无轮询），不参与播放链路，是「零 TCP 端口」的显式可选例外。详见 `docs/mcp.md`。
 21. **图片背景可读性下限（2026-11-09）**：图片外观强制暗色主题后正文恒为 `#ECECEC`，用户遮罩（0.3~0.9）在亮图上仍可能不可读 → 选图/启动时把图片解码成 32×32、取不透明像素相对亮度的 **90 分位**，反解出让正文达 4.5:1 的最小黑色遮罩，作为滑块**下限**（封顶 0.75）；生效值 = max(用户值, 下限)，`appearance.backgroundDim` 仍存用户意图；下限缓存 `appearance.backgroundLuminance` 保证重启首帧正确并后台重采样；widget 测试环境跳过采样。
 22. **渲染帧数上限（2026-11-09）**：设置「性能 / 渲染」新增 30~165 FPS 全局上限（默认 60；>60 转黄、>100 转红），经 `PowerSavingFrameBinding.scheduleFrame` 合并帧请求实现（Flutter 无公开帧率 API）：目标帧率不低于显示器刷新率时不节流，否则按 `1/fps` 提前 4% 合并；与节能档位取更严格者（失焦/熄屏 1 FPS，最小化停帧）；它只是上限。
-23. **UI 设计基准单一来源（2026-11-21）**：唯一原型为 [`ArchoeraC/ArchoeraMusic-UI`](https://github.com/ArchoeraC/ArchoeraMusic-UI)（skill `archoera-music-ui`），**禁止**以本仓库应用代码 / 现有 UI 源码 / 截图或 §10.7 历史 Web/Vue 版本反推规格；落地用 Flutter 原生实现，复制 skill 文本/代码/资源按 MIT 保留声明。许可：skill 现行 MIT、早期 AGPL-3.0-or-later，可与本仓库 AGPL-3.0-or-later 自由组合；反向把本仓库 AGPL 源码放进 MIT 仓库不改变其许可。细则见 `docs/ui-design-baseline.md`。
+23. **UI 设计基准单一来源（2026-11-21）**：本仓库内部新界面以 [`ArchoeraC/ArchoeraMusic-UI`](https://github.com/ArchoeraC/ArchoeraMusic-UI)（skill `archoera-music-ui`）为唯一原型，不以本仓库应用代码 / 现有 UI 源码 / 截图或 §10.7 历史 Web/Vue 版本反推规格；该约定仅约束仓库内部设计流程，不限制第三方依 AGPL-3.0-or-later 使用、复制、修改或分发本仓库 UI 实现、样式与截图。落地用 Flutter 原生实现，复制 skill 文本/代码/资源按 MIT 保留声明。许可：skill 现行 MIT、早期 AGPL-3.0-or-later，可与本仓库 AGPL-3.0-or-later 自由组合；反向把本仓库 AGPL 源码放进 MIT 仓库不改变其许可。细则见 `docs/ui-design-baseline.md`。

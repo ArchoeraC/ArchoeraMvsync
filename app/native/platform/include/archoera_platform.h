@@ -323,8 +323,8 @@ typedef enum {
     APL_EVENT_TRAY_RIGHT_CLICK  = 11, /* 托盘右键（u.tray=1） */
     APL_EVENT_TRAY_MENU_COMMAND = 12, /* 菜单项点击（u.tray_command.id） */
     /* 系统即将结束当前会话（关机 / 重启 / 注销）：
-     *   Linux   = logind PrepareForShutdown(true) / SIGTERM
-     *   Windows = WM_QUERYENDSESSION / WM_ENDSESSION
+     *   Linux   = logind PrepareForShutdown(true) / SIGTERM·SIGHUP·SIGINT
+     *   Windows = WM_ENDSESSION(wParam=TRUE)（查询阶段只回 TRUE，不在此上报）
      *   macOS   = NSWorkspaceWillPowerOffNotification
      * **明确不包含**休眠 / 待机 / 锁屏 / 熄屏——这些状态必须保持进程存活，
      * 收到事件后的唯一动作是「保存状态并主动退出」，不得弹确认框。 */

@@ -419,6 +419,23 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsCloseBehaviorQuit => 'Quit directly';
 
   @override
+  String get settingsShutdownNotice => 'Shutdown / logout notice';
+
+  @override
+  String get settingsShutdownNoticeDesc =>
+      'When the system shuts down or logs out, show a countdown before quitting (0 = quit right after saving, no notice)';
+
+  @override
+  String settingsShutdownNoticeValue({required Object seconds}) {
+    return '${seconds}s';
+  }
+
+  @override
+  String shutdownNoticeCountdown({required Object seconds}) {
+    return 'The session is ending; the app will quit in ${seconds}s';
+  }
+
+  @override
   String get commonCloseConfirmTitle => 'Quit app';
 
   @override
@@ -6608,6 +6625,18 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsPlayerBgFluidRendererIsolation => 'Isolation Gradient';
+
+  @override
+  String get settingsPlayerBgFluidRendererTwist => 'Twist Swirl';
+
+  @override
+  String get settingsPlayerBgFluidRendererAurora => 'Aurora Bands';
+
+  @override
+  String get settingsPlayerBgFluidRendererMetaball => 'Metaball Liquid';
+
+  @override
+  String get settingsPlayerBgFluidRendererMarbling => 'Marbling Ink';
 
   @override
   String get settingsPlayerBgHybridEffectTitanium => 'Titanium Sand';

@@ -32,7 +32,7 @@ extension _WallPanelParts on LyricsWallPainter {
           _drawLine(canvas, i, cy, 0, blur: sigma);
           continue;
         }
-        final alpha = (_alphaFor(i) * _edgeAlphaAt(cy)).clamp(0.0, 1.0);
+        final alpha = (_alphaFor(i) * _edgeAlphaAt(i, cy)).clamp(0.0, 1.0);
         if (alpha > 0.002) _drawBaked(canvas, line, cy, alpha);
       }
       _drawActiveOverlay(canvas, visible, fades, g);
@@ -61,12 +61,10 @@ extension _WallPanelParts on LyricsWallPainter {
           _drawLine(canvas, i, cy, fade, blur: i == f.active ? 0 : sigma);
           continue;
         }
-        final baseAlpha = (_alphaFor(i) * (1 - fade) * _edgeAlphaAt(cy)).clamp(
-          0.0,
-          1.0,
-        );
+        final baseAlpha = (_alphaFor(i) * (1 - fade) * _edgeAlphaAt(i, cy))
+            .clamp(0.0, 1.0);
         if (baseAlpha > 0.004) _drawBaked(canvas, line, cy, baseAlpha);
-        _drawActiveLayer(canvas, i, cy, fade, edge: _edgeAlphaAt(cy));
+        _drawActiveLayer(canvas, i, cy, fade, edge: _edgeAlphaAt(i, cy));
       }
     }
     f.lastFrameBaked = baked;
@@ -80,7 +78,7 @@ extension _WallPanelParts on LyricsWallPainter {
   ) {
     for (final i in visible) {
       final cy = _lineY(i);
-      _drawActiveLayer(canvas, i, cy, fades[i] ?? 0, edge: _edgeAlphaAt(cy));
+      _drawActiveLayer(canvas, i, cy, fades[i] ?? 0, edge: _edgeAlphaAt(i, cy));
     }
   }
 
@@ -120,11 +118,15 @@ extension _WallPanelParts on LyricsWallPainter {
     );
   }
 
-  double _edgeAlphaAt(double cy) => lyricsRowEdgeAlpha(
-    centerY: cy,
-    viewHeight: f.height,
-    edgeFade: f.edgeFade,
-  );
+  double _edgeAlphaAt(int index, double cy) {
+    final half = _lineHeightAt(index) / 2;
+    return lyricsRowEdgeAlpha(
+      top: cy - half,
+      bottom: cy + half,
+      viewHeight: f.height,
+      edgeFade: f.edgeFade,
+    );
+  }
 
   double _lineHeightAt(int index) =>
       index < f.geometry!.heights.length ? f.geometry!.heights[index] : 40.0;

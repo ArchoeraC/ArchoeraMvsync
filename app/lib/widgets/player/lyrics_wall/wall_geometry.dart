@@ -17,6 +17,7 @@ import 'package:flutter/painting.dart';
 import '../../../services/lyrics/lyric_line.dart';
 import '../lyrics_shared/lyrics_duet.dart';
 import '../lyrics_shared/lyrics_layout.dart';
+import 'wall_tuning.dart';
 
 /// 几何层配置。
 class WallGeometryStyle {
@@ -29,6 +30,7 @@ class WallGeometryStyle {
     this.showRomanization = false,
     this.duet = LyricsDuetPlan.none,
     this.viewportWidth,
+    this.maxLineScale = 1.0,
   });
 
   final double fontSize;
@@ -41,14 +43,26 @@ class WallGeometryStyle {
   /// 对唱分栏计划（affects line maxWidth via opposite-side indent）。
   final LyricsDuetPlan duet;
 
-  /// 容器宽度（用于窄屏 8% 缩进判定；缺省按 content + 24 估算）。
+  /// 容器宽度（用于窄屏 8% 缩进判定；缺省按 content + 留白估算）。
   final double? viewportWidth;
+
+  /// 单行绘制时的最大放大倍数（聚焦/激活峰值，见 [kWallMaxLineScale]）。
+  ///
+  /// 排版宽度会除以该倍数，确保放大后仍落在原始可用宽度内。
+  final double maxLineScale;
 
   double get gapPx => fontSize * kLyricLineGapEm;
 
   /// 该行实际可用排版宽度（与绘制端共用 `LyricsDuetPlan.lineWidth`）。
-  double lineMaxWidth(LyricGroup g) =>
-      duet.lineWidth(g, maxWidth, viewportWidth ?? maxWidth + 24);
+  double lineMaxWidth(LyricGroup g) {
+    final width = duet.lineWidth(
+      g,
+      maxWidth,
+      viewportWidth ?? maxWidth + kWallContentInset,
+    );
+    final scale = math.max(1.0, maxLineScale);
+    return scale == 1.0 ? width : width / scale;
+  }
 }
 
 /// 一组歌词的几何信息。

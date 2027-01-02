@@ -150,31 +150,12 @@ extension _QueuePanelView on QueuePanel {
     if (queue.isEmpty) {
       return _QueuePanelEmpty(theme: theme, scheme: scheme, l10n: l10n);
     }
-    return SmoothWheelScrollScope(
-      builder: (context, controller) => ReorderableListView.builder(
-        scrollController: controller,
-        padding: const EdgeInsets.symmetric(vertical: 4),
-        buildDefaultDragHandles: false,
-        shrinkWrap: style != QueuePanelStyle.slide,
-        proxyDecorator: (child, index, animation) =>
-            Material(color: Colors.transparent, child: child),
-        itemCount: queue.length,
-        onReorderItem: (oldIndex, newIndex) =>
-            notifier.moveInQueue(oldIndex, newIndex),
-        itemBuilder: (context, index) {
-          final track = queue[index];
-          final current = index == queueIndex;
-          return _QueueTile(
-            key: ValueKey('${track.source}:${track.id}:$index'),
-            track: track,
-            index: index,
-            current: current,
-            playing: current && playing,
-            onTap: () => notifier.playAtIndex(index),
-            onRemove: () => notifier.removeFromQueue(index),
-          );
-        },
-      ),
+    return _QueueList(
+      queue: queue,
+      queueIndex: queueIndex,
+      playing: playing,
+      notifier: notifier,
+      shrinkWrap: style != QueuePanelStyle.slide,
     );
   }
 
@@ -200,6 +181,225 @@ extension _QueuePanelView on QueuePanel {
           child: Material(type: MaterialType.transparency, child: child),
         ),
       ),
+    );
+  }
+}
+
+/// 播放队列的可滚动列表。
+///
+/// 首次打开时把正在播放的曲目滚到视野中部（而不是永远从队首开始）；
+/// 之后队列/索引变化不再抢滚动位置，避免打断用户浏览。
+class _QueueList extends StatefulWidget {
+  const _QueueList({
+    required this.queue,
+    required this.queueIndex,
+    required this.playing,
+    required this.notifier,
+    required this.shrinkWrap,
+  });
+
+  final List<Track> queue;
+  final int queueIndex;
+  final bool playing;
+  final PlaybackNotifier notifier;
+  final bool shrinkWrap;
+
+  @override
+  State<_QueueList> createState() => _QueueListState();
+}
+
+class _QueueListState extends State<_QueueList> {
+  /// 列表上下留白（估算行位置时要扣掉）。
+  static const EdgeInsets _listPadding = EdgeInsets.symmetric(vertical: 4);
+
+  /// 原型项：取真实 `_QueueTile` 的布局（带副标题）量出行高。
+  ///
+  /// 必须给 `ReorderableListView` 固定行高（`prototypeItem` / `itemExtent`）：
+  /// 否则底层变高 `SliverList` 在跳到队列中段时会把**队首到目标项之间的所有项**
+  /// 都构建一遍（上万首队列直接卡死一帧）；有固定行高后只构建可见项。
+  static const Track _prototypeTrack = Track(
+    id: '_queue_panel_prototype_',
+    title: 'prototype',
+    source: 'local',
+    artists: [TrackArtist(name: 'artist')],
+  );
+
+  static void _noop() {}
+
+  static final Widget _prototypeItem = _QueueTile(
+    track: _prototypeTrack,
+    index: 0,
+    current: false,
+    playing: false,
+    onTap: _noop,
+    onRemove: _noop,
+  );
+
+  /// 离屏原型行的 key：首帧只渲染它来量真实行高（不构建任何列表项）。
+  final GlobalKey _prototypeKey = GlobalKey();
+
+  SmoothWheelScrollController? _controller;
+
+  /// 实测的原型行高（null = 尚未测量）。
+  ///
+  /// 由 `_prototypeItem` 在真实主题/密度/字号下由框架布局量得，不手算像素；
+  /// `prototypeItem` 与列表项同高，所以这个值同时也是列表的精确行高。
+  double? _tileExtent;
+
+  bool _revealDone = false;
+  int _revealAttempts = 0;
+  int _measureAttempts = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _measurePrototype());
+  }
+
+  @override
+  void dispose() {
+    _controller?.dispose();
+    super.dispose();
+  }
+
+  /// 首帧布局后用离屏原型行量出行高，再进入列表构建。
+  ///
+  /// 这样列表第一次布局就用精确行高做初始偏移，既不会先构建队首再跳走，
+  /// 也不依赖任何像素公式（密度 / 字号 / 字体变化都由框架实测）。
+  void _measurePrototype() {
+    if (!mounted || _tileExtent != null) return;
+    final renderObject = _prototypeKey.currentContext?.findRenderObject();
+    final height = renderObject is RenderBox && renderObject.hasSize
+        ? renderObject.size.height
+        : 0.0;
+    if (height <= 0) {
+      if (_measureAttempts++ < 3) {
+        WidgetsBinding.instance.addPostFrameCallback(
+          (_) => _measurePrototype(),
+        );
+      } else {
+        // 测量失败也继续建列表，下面的首帧校正会按实际布局纠正位置。
+        setState(() => _tileExtent = 0);
+      }
+      return;
+    }
+    setState(() => _tileExtent = height);
+    WidgetsBinding.instance.addPostFrameCallback(_revealCurrentOnce);
+  }
+
+  /// 列表第一次布局的初始滚动偏移：直接把当前曲目放在视野中部。
+  ///
+  /// 行高来自 [prototypeItem] 的实测值，列表项等高；不依赖估算。
+  double _initialScrollOffset(BoxConstraints constraints) {
+    final index = widget.queueIndex;
+    final count = widget.queue.length;
+    final extent = _tileExtent ?? 0;
+    if (count == 0 || index < 0 || index >= count || extent <= 0) return 0;
+    final viewport = constraints.hasBoundedHeight
+        ? constraints.maxHeight
+        : MediaQuery.sizeOf(context).height;
+    if (viewport <= 0) return 0;
+    final contentExtent = _listPadding.vertical + count * extent;
+    if (contentExtent <= viewport) return 0;
+    final maxOffset = contentExtent - viewport;
+    final target = _listPadding.top + (index + 0.5) * extent - viewport / 2;
+    return target.clamp(0.0, maxOffset).toDouble();
+  }
+
+  /// 首帧布局后按实际行高校正一次位置（估算偏差兜底）。
+  ///
+  /// 有 `prototypeItem` 后所有项等高，`maxScrollExtent` 直接给出精确行高，
+  /// 这里的校正跳转也只构建可见项，不会扫过中间项。
+  void _revealCurrentOnce(Duration _) {
+    if (_revealDone || !mounted) return;
+    final controller = _controller;
+    final index = widget.queueIndex;
+    if (controller == null || !controller.hasClients) {
+      // 首帧还没挂上列表（面板动画/重建期间）：下一帧再试，次数有上限。
+      if (_revealAttempts++ < 3) {
+        WidgetsBinding.instance.addPostFrameCallback(_revealCurrentOnce);
+      } else {
+        _revealDone = true;
+      }
+      return;
+    }
+    if (index < 0 || index >= widget.queue.length) {
+      _revealDone = true;
+      return;
+    }
+    final position = controller.position;
+    if (!position.hasContentDimensions || position.maxScrollExtent <= 0) {
+      // 内容未超出一屏：所有项（含当前项）已在视野里，无需滚动。
+      _revealDone = true;
+      return;
+    }
+    final count = widget.queue.length;
+    final contentExtent =
+        position.maxScrollExtent + position.viewportDimension;
+    final avgTileExtent = (contentExtent - _listPadding.vertical) / count;
+    final itemCenter = _listPadding.top + (index + 0.5) * avgTileExtent;
+    final target = (itemCenter - position.viewportDimension / 2)
+        .clamp(0.0, position.maxScrollExtent)
+        .toDouble();
+    if ((target - position.pixels).abs() > 0.5) {
+      controller.jumpTo(target);
+    }
+    _revealDone = true;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (_tileExtent == null) {
+          // 先离屏量原型行高：这一帧不构建任何队列项（避免先建队首页再跳走）。
+          final width = constraints.hasBoundedWidth
+              ? constraints.maxWidth
+              : MediaQuery.sizeOf(context).width;
+          return Offstage(
+            child: Align(
+              alignment: Alignment.topLeft,
+              child: SizedBox(
+                key: _prototypeKey,
+                width: width,
+                child: _prototypeItem,
+              ),
+            ),
+          );
+        }
+        final queue = widget.queue;
+        final queueIndex = widget.queueIndex;
+        final playing = widget.playing;
+        final notifier = widget.notifier;
+        final controller = _controller ??= SmoothWheelScrollController(
+          initialScrollOffset: _initialScrollOffset(constraints),
+        );
+        return ReorderableListView.builder(
+          scrollController: controller,
+          prototypeItem: _prototypeItem,
+          padding: _listPadding,
+          buildDefaultDragHandles: false,
+          shrinkWrap: widget.shrinkWrap,
+          proxyDecorator: (child, index, animation) =>
+              Material(color: Colors.transparent, child: child),
+          itemCount: queue.length,
+          onReorderItem: (oldIndex, newIndex) =>
+              notifier.moveInQueue(oldIndex, newIndex),
+          itemBuilder: (context, index) {
+            final track = queue[index];
+            final current = index == queueIndex;
+            return _QueueTile(
+              key: ValueKey('${track.source}:${track.id}:$index'),
+              track: track,
+              index: index,
+              current: current,
+              playing: current && playing,
+              onTap: () => notifier.playAtIndex(index),
+              onRemove: () => notifier.removeFromQueue(index),
+            );
+          },
+        );
+      },
     );
   }
 }

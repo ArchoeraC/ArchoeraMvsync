@@ -86,6 +86,12 @@ mixin _AppPrefsMiscActions on Notifier<AppPrefs> {
     state.save();
   }
 
+  /// 设置系统关机/注销时的「即将退出」提示秒数（0~5；0 = 不提示）。
+  void setShutdownNoticeSeconds(int seconds) {
+    state = state.copyWithShutdownNoticeSeconds(seconds);
+    state.save();
+  }
+
   /// 设置「我喜欢 / 收藏 / 搜索」等页面的默认音源（`auto` = 自动）。
   void setDefaultSource(String value) {
     state = state.copyWithDefaultSource(value);
