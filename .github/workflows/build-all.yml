@@ -878,7 +878,6 @@ jobs:
     if: >-
       always() &&
       needs.preflight.outputs.macos == 'true' &&
-      needs.build.result == 'success' &&
       (needs.sign.result == 'success' || needs.sign.result == 'skipped')
     strategy:
       fail-fast: false
@@ -930,7 +929,6 @@ jobs:
     if: >-
       always() &&
       needs.preflight.outputs.windows == 'true' &&
-      needs.build.result == 'success' &&
       (needs.sign.result == 'success' || needs.sign.result == 'skipped')
     runs-on: windows-latest
     steps:
@@ -1277,10 +1275,19 @@ jobs:
     env:
       BUILD_BASE: fedora
     steps:
-      - name: Install packaging tools
+      - name: Install packaging tools + runtime deps
         run: |
+          # 依赖守卫（guard）会按 ldd 解析 ELF 的系统库引用（GTK3/DBus/Wayland 等）：
+          # 打包机必须与构建机具备同一套运行时库，否则会误报「依赖无法解析」。
           dnf install -y --setopt=install_weak_deps=False \
-            git tar gzip file binutils rpm-build findutils glibc-common coreutils
+            git curl wget tar xz which findutils gzip unzip zip jq file \
+            gcc gcc-c++ clang cmake ninja-build pkgconf-pkg-config make \
+            patchelf nasm \
+            taglib-devel sqlite-devel \
+            json-devel gtk3-devel dbus-devel libstdc++-devel libicu \
+            opus-devel libX11-devel libXi-devel pipewire-devel \
+            xorg-x11-server-Xvfb xorg-x11-xauth mesa-dri-drivers dbus-daemon \
+            rpm-build zstd libarchive
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
       - name: Git safe directory (容器属主)
         run: git config --global --add safe.directory '*'
@@ -1330,11 +1337,16 @@ jobs:
     env:
       BUILD_BASE: archlinux
     steps:
-      - name: Install packaging tools
+      - name: Install packaging tools + runtime deps
         run: |
+          # 依赖守卫（guard）会按 ldd 解析 ELF 的系统库引用（GTK3/DBus/Wayland 等）：
+          # 打包机必须与构建机具备同一套运行时库，否则会误报「依赖无法解析」。
           pacman -Sy --noconfirm --needed \
             base-devel fakeroot debugedit bzip2 gettext gnupg ncurses \
-            git tar zstd which findutils file libarchive shadow
+            git curl wget tar xz which findutils unzip zip jq file zstd libarchive shadow \
+            cmake ninja clang pkgconf patchelf nasm \
+            taglib sqlite nlohmann-json opus pipewire \
+            gtk3 dbus libx11 libxi xorg-server-xvfb xorg-xauth mesa
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
       - name: Git safe directory (容器属主)
         run: git config --global --add safe.directory '*'
