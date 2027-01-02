@@ -73,7 +73,7 @@ final class EngineConfigC extends Struct {
   external bool tempoPitchSync;
 
   @Int32()
-  external int engineMode; // 0=Stable(FFmpeg 默认) 1=EraAudio(自研内核,实验性)
+  external int engineMode; // 0=FFmpeg(默认) 1=EraAudio(自研内核,Beta)
 
   @Int32()
   external int noDiskCache; // 1 = 内存播放模式（不写 stream.wav/.pcm）

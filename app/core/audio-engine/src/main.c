@@ -445,8 +445,8 @@ static void print_usage(const char *prog)
         "                          (a live progress bar shows when stderr is a TTY,\n"
         "                            ARCHOERA_CLI_PROGRESS=0 disables it)\n"
         "\n"
-        "decode engine options (EraAudio experimental, native first):\n"
-        "  --engine-mode <0|1>     0=Stable(FFmpeg default, current) 1=EraAudio(native\n"
+        "decode engine options (EraAudio beta, native first):\n"
+        "  --engine-mode <0|1>     0=FFmpeg (default, current) 1=EraAudio (native\n"
         "                          first, falls back to FFmpeg when not taken over/failed; default 0)\n"
         "\n"
         "other:\n"
@@ -1116,9 +1116,9 @@ int main(int argc, char *argv[])
 
     const char *source = argv[optind];
 
-    /* engine_mode 合法值 0(Stable)/1(EraAudio)；其它值按 Stable 处理 */
+    /* engine_mode 合法值 0(FFmpeg)/1(EraAudio)；其它值按 FFmpeg 处理 */
     if (cfg.engine_mode != 0 && cfg.engine_mode != 1) {
-        ERA_LOGW(NULL, "[audio-engine] warning: invalid engine_mode=%d, fell back to Stable(0)\n",
+        ERA_LOGW(NULL, "[audio-engine] warning: invalid engine_mode=%d, fell back to FFmpeg(0)\n",
                 cfg.engine_mode);
         cfg.engine_mode = 0;
     }
@@ -1176,7 +1176,7 @@ int main(int argc, char *argv[])
     ERA_LOGI(NULL, "[audio-engine] decode engine: %s\n",
             cfg.engine_mode == 1
                 ? "EraAudio (native first, falls back to FFmpeg on failure)"
-                : "Stable (FFmpeg)");
+                : "FFmpeg");
 
     /* 控制输出目标：interactive 时默认 fd3（Web/Node），--control-uds 时走 UDS（桌面） */
     if (interactive && control_uds_path) {

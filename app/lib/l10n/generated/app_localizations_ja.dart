@@ -2132,18 +2132,18 @@ class AppLocalizationsJa extends AppLocalizations {
       'デコードエンジンはアプリ起動時に読み込まれるため、変更はコールド再起動後に反映されます。';
 
   @override
-  String get settingsEngineStableDesc => 'FFmpeg デコードカーネル。実績があり既定です。';
+  String get settingsEngineFfmpegDesc => 'FFmpeg デコードカーネル。実績があり既定です。';
 
   @override
   String get settingsEngineEraAudioDesc =>
       '自社開発のデコードカーネル。新しく、性能・メモリはベンチマーク中です。';
 
   @override
-  String get settingsEngineExperimental => '実験的';
+  String get settingsEngineBeta => 'Beta';
 
   @override
   String get settingsEngineEraAudioNote =>
-      '実験的カーネル：性能とメモリ使用量はまだベンチマーク中で、一部のフォーマット・端末で問題が起きる可能性があります。問題があればこの設定から Stable に戻せます。';
+      'Beta カーネル：性能とメモリ使用量はまだベンチマーク中で、一部のフォーマット・端末で問題が起きる可能性があります。問題があればこの設定から FFmpeg に戻せます。';
 
   @override
   String get settingsEngineRestartTitle => '再起動が必要です';

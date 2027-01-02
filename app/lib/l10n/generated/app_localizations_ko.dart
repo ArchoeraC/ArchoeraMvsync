@@ -2133,18 +2133,18 @@ class AppLocalizationsKo extends AppLocalizations {
       '디코딩 엔진은 앱 시작 시 로드되므로 변경 사항은 콜드 재시작 후에 적용됩니다.';
 
   @override
-  String get settingsEngineStableDesc => 'FFmpeg 디코딩 커널. 검증되었으며 기본값입니다.';
+  String get settingsEngineFfmpegDesc => 'FFmpeg 디코딩 커널. 검증되었으며 기본값입니다.';
 
   @override
   String get settingsEngineEraAudioDesc =>
       '자체 개발 디코딩 커널. 신규이며 성능·메모리는 벤치마크 중입니다.';
 
   @override
-  String get settingsEngineExperimental => '실험적';
+  String get settingsEngineBeta => 'Beta';
 
   @override
   String get settingsEngineEraAudioNote =>
-      '실험적 커널: 성능과 메모리 사용량은 아직 벤치마크 중이며 일부 포맷·기기에서 문제가 발생할 수 있습니다. 문제가 있으면 이 설정에서 Stable로 되돌릴 수 있습니다.';
+      'Beta 커널: 성능과 메모리 사용량은 아직 벤치마크 중이며 일부 포맷·기기에서 문제가 발생할 수 있습니다. 문제가 있으면 이 설정에서 FFmpeg로 되돌릴 수 있습니다.';
 
   @override
   String get settingsEngineRestartTitle => '재시작 필요';

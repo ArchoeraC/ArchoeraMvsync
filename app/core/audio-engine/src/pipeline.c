@@ -52,7 +52,7 @@
 
 /* engine_mode 取值（audio_engine.h EngineConfig.engine_mode） */
 #define ENGINE_MODE_STABLE   0 /* FFmpeg（默认，现状行为） */
-#define ENGINE_MODE_ERAUDIO  1 /* 自研内核优先，失败回退 FFmpeg（实验性） */
+#define ENGINE_MODE_ERAUDIO  1 /* 自研内核优先，失败回退 FFmpeg（Beta） */
 
 /* 原生路径单次读取帧数（读入 float 交错 chunk 后整体重采样） */
 #define NATIVE_CHUNK_FRAMES 2048
@@ -563,7 +563,7 @@ static AudioPipeline* pipeline_create_impl(const char *source,
             }
         }
     } else {
-        ERA_LOGI(NULL, "%s engine_mode=%d (Stable=FFmpeg default path)\n",
+        ERA_LOGI(NULL, "%s engine_mode=%d (FFmpeg default path)\n",
                 LOG_TAG, cfg->engine_mode);
     }
 

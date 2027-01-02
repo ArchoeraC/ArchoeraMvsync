@@ -3958,11 +3958,11 @@ abstract class AppLocalizations {
   /// **'解码引擎在应用启动时加载；此处切换需冷启动后生效。'**
   String get settingsEngineNote;
 
-  /// No description provided for @settingsEngineStableDesc.
+  /// No description provided for @settingsEngineFfmpegDesc.
   ///
   /// In zh_CN, this message translates to:
   /// **'FFmpeg 解码内核，久经验证，默认推荐。'**
-  String get settingsEngineStableDesc;
+  String get settingsEngineFfmpegDesc;
 
   /// No description provided for @settingsEngineEraAudioDesc.
   ///
@@ -3970,16 +3970,16 @@ abstract class AppLocalizations {
   /// **'自研解码内核，新一代；性能与内存仍在基准测试中。'**
   String get settingsEngineEraAudioDesc;
 
-  /// No description provided for @settingsEngineExperimental.
+  /// No description provided for @settingsEngineBeta.
   ///
   /// In zh_CN, this message translates to:
-  /// **'实验性'**
-  String get settingsEngineExperimental;
+  /// **'Beta'**
+  String get settingsEngineBeta;
 
   /// No description provided for @settingsEngineEraAudioNote.
   ///
   /// In zh_CN, this message translates to:
-  /// **'实验性内核：性能与内存占用仍在基准中，个别格式或设备可能出现异常；如遇问题可在本设置切回 Stable。'**
+  /// **'Beta 内核：性能与内存占用仍在基准中，个别格式或设备可能出现异常；如遇问题可在本设置切回 FFmpeg。'**
   String get settingsEngineEraAudioNote;
 
   /// No description provided for @settingsEngineRestartTitle.

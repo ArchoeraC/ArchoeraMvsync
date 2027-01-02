@@ -2189,7 +2189,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'The decode engine is loaded when the app starts; changes only apply after a cold restart.';
 
   @override
-  String get settingsEngineStableDesc =>
+  String get settingsEngineFfmpegDesc =>
       'FFmpeg decode kernel. Well-tested and the default.';
 
   @override
@@ -2197,11 +2197,11 @@ class AppLocalizationsEn extends AppLocalizations {
       'In-house decode kernel. Newer; performance and memory are still being benchmarked.';
 
   @override
-  String get settingsEngineExperimental => 'Experimental';
+  String get settingsEngineBeta => 'Beta';
 
   @override
   String get settingsEngineEraAudioNote =>
-      'Experimental kernel: performance and memory are still under benchmark, and some formats or devices may misbehave. If you run into issues, switch back to Stable.';
+      'Beta kernel: performance and memory are still under benchmark, and some formats or devices may misbehave. If you run into issues, switch back to FFmpeg.';
 
   @override
   String get settingsEngineRestartTitle => 'Restart required';

@@ -2112,17 +2112,17 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsEngineNote => '解码引擎在应用启动时加载；此处切换需冷启动后生效。';
 
   @override
-  String get settingsEngineStableDesc => 'FFmpeg 解码内核，久经验证，默认推荐。';
+  String get settingsEngineFfmpegDesc => 'FFmpeg 解码内核，久经验证，默认推荐。';
 
   @override
   String get settingsEngineEraAudioDesc => '自研解码内核，新一代；性能与内存仍在基准测试中。';
 
   @override
-  String get settingsEngineExperimental => '实验性';
+  String get settingsEngineBeta => 'Beta';
 
   @override
   String get settingsEngineEraAudioNote =>
-      '实验性内核：性能与内存占用仍在基准中，个别格式或设备可能出现异常；如遇问题可在本设置切回 Stable。';
+      'Beta 内核：性能与内存占用仍在基准中，个别格式或设备可能出现异常；如遇问题可在本设置切回 FFmpeg。';
 
   @override
   String get settingsEngineRestartTitle => '需要重启应用';
@@ -9244,17 +9244,17 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String get settingsEngineNote => '解码引擎在应用启动时加载；此处切换需冷启动后生效。';
 
   @override
-  String get settingsEngineStableDesc => 'FFmpeg 解码内核，久经验证，默认推荐。';
+  String get settingsEngineFfmpegDesc => 'FFmpeg 解码内核，久经验证，默认推荐。';
 
   @override
   String get settingsEngineEraAudioDesc => '自研解码内核，新一代；性能与内存仍在基准测试中。';
 
   @override
-  String get settingsEngineExperimental => '实验性';
+  String get settingsEngineBeta => 'Beta';
 
   @override
   String get settingsEngineEraAudioNote =>
-      '实验性内核：性能与内存占用仍在基准中，个别格式或设备可能出现异常；如遇问题可在本设置切回 Stable。';
+      'Beta 内核：性能与内存占用仍在基准中，个别格式或设备可能出现异常；如遇问题可在本设置切回 FFmpeg。';
 
   @override
   String get settingsEngineRestartTitle => '需要重启应用';
@@ -16376,17 +16376,17 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get settingsEngineNote => '解碼引擎在應用程式啟動時載入；在此切換需冷啟動後生效。';
 
   @override
-  String get settingsEngineStableDesc => 'FFmpeg 解碼核心，久經驗證，預設推薦。';
+  String get settingsEngineFfmpegDesc => 'FFmpeg 解碼核心，久經驗證，預設推薦。';
 
   @override
   String get settingsEngineEraAudioDesc => '自研解碼核心，新一代；效能與記憶體仍在基準測試中。';
 
   @override
-  String get settingsEngineExperimental => '實驗性';
+  String get settingsEngineBeta => 'Beta';
 
   @override
   String get settingsEngineEraAudioNote =>
-      '實驗性核心：效能與記憶體佔用仍在基準中，部分格式或裝置可能出現異常；如遇問題可在本設定切回 Stable。';
+      'Beta 核心：效能與記憶體佔用仍在基準中，部分格式或裝置可能出現異常；如遇問題可在本設定切回 FFmpeg。';
 
   @override
   String get settingsEngineRestartTitle => '需要重新啟動應用程式';

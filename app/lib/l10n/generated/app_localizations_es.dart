@@ -2222,7 +2222,7 @@ class AppLocalizationsEs extends AppLocalizations {
       'El motor de decodificación se carga al iniciar la app; el cambio solo se aplica tras un reinicio en frío.';
 
   @override
-  String get settingsEngineStableDesc =>
+  String get settingsEngineFfmpegDesc =>
       'Núcleo de decodificación FFmpeg. Probado y el predeterminado.';
 
   @override
@@ -2230,11 +2230,11 @@ class AppLocalizationsEs extends AppLocalizations {
       'Núcleo de decodificación propio. Más nuevo; el rendimiento y la memoria aún se están evaluando.';
 
   @override
-  String get settingsEngineExperimental => 'Experimental';
+  String get settingsEngineBeta => 'Beta';
 
   @override
   String get settingsEngineEraAudioNote =>
-      'Núcleo experimental: el rendimiento y el uso de memoria aún se están evaluando y algunos formatos o dispositivos pueden dar problemas. Si encuentras fallos, vuelve a Stable desde este ajuste.';
+      'Núcleo Beta: el rendimiento y el uso de memoria aún se están evaluando y algunos formatos o dispositivos pueden dar problemas. Si encuentras fallos, vuelve a FFmpeg desde este ajuste.';
 
   @override
   String get settingsEngineRestartTitle => 'Se requiere reiniciar';

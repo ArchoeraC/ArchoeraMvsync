@@ -11,7 +11,7 @@ mixin _AppPrefsPlaybackActions on Notifier<AppPrefs> {
     state.save();
   }
 
-  /// 设置解码引擎（'stable' = FFmpeg 稳定默认 / 'eraudio' = 自研实验性）。
+  /// 设置解码引擎（'stable' = FFmpeg 默认 / 'eraudio' = 自研 Beta）。
   ///
   /// 只持久化偏好，**不热替换引擎**——引擎在应用启动时加载，需冷启动后
   /// 由引擎会话创建处（[AudioEngineProcess.start]）读取本偏好生效。

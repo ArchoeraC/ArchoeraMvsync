@@ -102,7 +102,7 @@ const showRomanizationKey = 'lyrics.showRomanization';
 /// 默认）；关 = 统一 48kHz 转码管线（与 Web/批量行为一致）。
 const bool defaultPassthrough = true;
 
-/// 解码引擎（'stable' = FFmpeg 稳定默认 / 'eraudio' = 自研实验性内核）。
+/// 解码引擎（'stable' = FFmpeg 默认 / 'eraudio' = 自研 Beta 内核）。
 /// 引擎在应用启动时加载，切换仅持久化偏好，需冷启动后由引擎会话读取生效。
 const String defaultEngine = 'stable';
 const Set<String> engineModes = {'stable', 'eraudio'};

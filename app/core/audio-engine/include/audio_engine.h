@@ -63,7 +63,7 @@ typedef struct {
     float tempo_pitch;        /**< 音调偏移（半音）[-12, 12], 默认 0 */
     bool  tempo_pitch_sync;   /**< 保音调模式，默认 true */
 
-    int   engine_mode;        /**< 0=Stable(FFmpeg 默认) 1=EraAudio(自研内核,实验性) */
+    int   engine_mode;        /**< 0=FFmpeg(默认) 1=EraAudio(自研内核,Beta) */
     int   no_disk_cache;      /**< 1 = 内存播放模式（不写 stream.wav/.pcm）；
                                    默认由 Dart「内存播放」开关注入（0 = 文件模式） */
     int64_t pcm_mem_cap_kb;   /**< 解码 PCM 内存保留上限（KB）：

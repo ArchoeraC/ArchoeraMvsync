@@ -244,7 +244,7 @@ mixin _PlaybackNotifierLoading
   /// `ARCHOERA_STREAM_DIRECT` 取值（**默认不设 = 保持现状，零行为变化**）：
   ///   - 未设 / `0` / `false`：现状（在线源由 [engineMemoryPlay] 决定是否整首 SegStore）；
   ///   - `1` / `true` / `yes` / `all`：所有在线 http(s) 源跳过整首预下载，直接交引擎
-  ///     流式（EraAudio 下经宿主 AVIO 回调路径；Stable 下 FFmpeg 直连）；
+  ///     流式（EraAudio 下经宿主 AVIO 回调路径；FFmpeg 下直连）；
   ///   - 逗号分隔 source 列表（如 `netease,kugou`）：仅这些源直连。
   static bool _preferStreamDirect(String? source) {
     final raw = Platform.environment['ARCHOERA_STREAM_DIRECT'];

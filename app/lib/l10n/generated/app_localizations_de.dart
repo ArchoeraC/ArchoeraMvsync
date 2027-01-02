@@ -2216,7 +2216,7 @@ class AppLocalizationsDe extends AppLocalizations {
       'Die Audio-Decode-Engine wird beim App-Start geladen; Änderungen greifen erst nach einem Kaltstart.';
 
   @override
-  String get settingsEngineStableDesc =>
+  String get settingsEngineFfmpegDesc =>
       'FFmpeg-Dekodierungskern. Ausgereift und die Standardwahl.';
 
   @override
@@ -2224,11 +2224,11 @@ class AppLocalizationsDe extends AppLocalizations {
       'Eigener Dekodierungskern. Neu; Leistung und Speicher werden noch benchmarkt.';
 
   @override
-  String get settingsEngineExperimental => 'Experimentell';
+  String get settingsEngineBeta => 'Beta';
 
   @override
   String get settingsEngineEraAudioNote =>
-      'Experimenteller Kern: Leistung und Speicherbedarf werden noch gemessen; einzelne Formate oder Geräte können Probleme bereiten. Bei Problemen hier zurück auf Stable wechseln.';
+      'Beta-Kernel: Leistung und Speicherbedarf werden noch gemessen; einzelne Formate oder Geräte können Probleme bereiten. Bei Problemen hier zurück auf FFmpeg wechseln.';
 
   @override
   String get settingsEngineRestartTitle => 'Neustart erforderlich';

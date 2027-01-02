@@ -2218,7 +2218,7 @@ class AppLocalizationsFr extends AppLocalizations {
       'Le moteur de décodage est chargé au démarrage de l\'app ; les changements ne s\'appliquent qu\'après un redémarrage à froid.';
 
   @override
-  String get settingsEngineStableDesc =>
+  String get settingsEngineFfmpegDesc =>
       'Noyau de décodage FFmpeg. Éprouvé et par défaut.';
 
   @override
@@ -2226,11 +2226,11 @@ class AppLocalizationsFr extends AppLocalizations {
       'Noyau de décodage maison. Plus récent ; performances et mémoire encore en cours d\'évaluation.';
 
   @override
-  String get settingsEngineExperimental => 'Expérimental';
+  String get settingsEngineBeta => 'Beta';
 
   @override
   String get settingsEngineEraAudioNote =>
-      'Noyau expérimental : performances et usage mémoire encore en cours de benchmark, certains formats ou appareils peuvent mal se comporter. En cas de souci, revenez à Stable depuis ce réglage.';
+      'Noyau bêta : performances et usage mémoire encore en cours de benchmark, certains formats ou appareils peuvent mal se comporter. En cas de souci, revenez à FFmpeg depuis ce réglage.';
 
   @override
   String get settingsEngineRestartTitle => 'Redémarrage requis';
