@@ -45,14 +45,14 @@ Widget _wrap({double blur = 12, double scale = 1.2, double dim = 0.4}) =>
     );
 
 void main() {
-  testWidgets('软渲染回退渲染无异常', (tester) async {
+  testWidgets('the software rendering fallback renders without exceptions', (tester) async {
     await tester.pumpWidget(_wrap());
     await tester.pump();
     expect(tester.takeException(), isNull);
     expect(find.byType(BakedImageBackground), findsOneWidget);
   });
 
-  testWidgets('参数变更（模糊/缩放/压暗）不抛异常', (tester) async {
+  testWidgets('parameter changes (blur/scale/dim) do not throw', (tester) async {
     await tester.pumpWidget(_wrap());
     await tester.pump();
     await tester.pumpWidget(_wrap(blur: 0, scale: 1.0, dim: 0.6));
@@ -60,7 +60,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('背景图按长边等比解码，不随窗口比例拉伸', (tester) async {
+  testWidgets('the background decodes proportionally by its long edge and is not stretched by the window ratio', (tester) async {
     Widget? background;
     await tester.pumpWidget(
       MaterialApp(
@@ -81,7 +81,7 @@ void main() {
       find.byType(BakedImageBackground),
     );
     final resize = baked.provider as ResizeImage;
-    expect(resize.policy, ResizeImagePolicy.fit, reason: '必须等比缩放，不能用 fill 拉伸');
+    expect(resize.policy, ResizeImagePolicy.fit, reason: 'must scale proportionally, not stretch with fill');
     expect(resize.width, resize.height);
     expect(resize.allowUpscaling, isFalse);
   });

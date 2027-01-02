@@ -86,7 +86,7 @@ impl ShareBundle {
     /// 编码份额 + 退避状态。
     pub fn encode(share: &[u8], failures: i32, until: i64) -> Result<Vec<u8>> {
         if share.len() != KEY_SIZE {
-            return Err(VaultError::argument(format!("份额须为 {KEY_SIZE} 字节")));
+            return Err(VaultError::argument(format!("share must be {KEY_SIZE} bytes")));
         }
         let mut buf = vec![0u8; Self::SIZE];
         buf[0..4].copy_from_slice(&Self::MAGIC);
@@ -188,7 +188,7 @@ impl LibsecretStore {
             .unwrap_or(true)
         {
             return Err(VaultError::SecretStoreUnavailable(
-                "Linux Secret Service 不可用（无 D-Bus session bus）：凭据持久化需降级为口令派生或禁用"
+                "Linux Secret Service unavailable (no D-Bus session bus): persistence must fall back to passphrase derivation or be disabled"
                     .to_string(),
             ));
         }
@@ -342,7 +342,7 @@ mod dpapi {
             )
             .map_err(|e| {
                 VaultError::invalid_operation(format!(
-                    "CryptProtectData 失败（Win32={}）",
+                    "CryptProtectData failed (Win32={})",
                     e.code().0
                 ))
             })?;
@@ -366,7 +366,7 @@ mod dpapi {
             )
             .map_err(|e| {
                 VaultError::invalid_operation(format!(
-                    "CryptUnprotectData 失败（Win32={}）",
+                    "CryptUnprotectData failed (Win32={})",
                     e.code().0
                 ))
             })?;
@@ -409,7 +409,7 @@ impl KeychainStore {
             Ok(v) => Ok(Some(v)),
             Err(e) if e.code() == Self::ERR_SEC_ITEM_NOT_FOUND => Ok(None),
             Err(e) => Err(VaultError::SecretStoreUnavailable(format!(
-                "Keychain 读取失败（status={}）",
+                "keychain read failed (status={})",
                 e.code()
             ))),
         }
@@ -419,7 +419,7 @@ impl KeychainStore {
         use security_framework::passwords::set_generic_password;
         // set_generic_password 对同 service+account 为 upsert（等价 C# 先删后加）。
         set_generic_password(Self::SERVICE, account, value).map_err(|e| {
-            VaultError::SecretStoreUnavailable(format!("Keychain 写入失败（status={}）", e.code()))
+            VaultError::SecretStoreUnavailable(format!("keychain write failed (status={})", e.code()))
         })
     }
 
@@ -491,7 +491,7 @@ pub fn secret_store_factory(data_dir: &str) -> Result<Box<dyn SecretStore>> {
     #[cfg(not(any(unix, windows)))]
     {
         Err(VaultError::SecretStoreUnavailable(
-            "不支持的平台：无可用 OS 安全存储".to_string(),
+            "unsupported platform: no OS secure storage available".to_string(),
         ))
     }
 }

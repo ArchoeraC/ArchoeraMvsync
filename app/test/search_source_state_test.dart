@@ -14,8 +14,8 @@ SearchResult<String> _ok(List<String> items) =>
     SearchResult(items: items, total: items.length, hasMore: false);
 
 void main() {
-  group('fetchSourcesIndependently 各源独立', () {
-    test('一源失败不阻断其它源；错误带 source 与原因', () async {
+  group('fetchSourcesIndependently keeps sources independent', () {
+    test('one failing source does not block the others; errors carry source and cause', () async {
       final attempts = await fetchSourcesIndependently<String>(
         const ['netease', 'kugou', 'qqmusic'],
         (source) async {
@@ -35,7 +35,7 @@ void main() {
       }
     });
 
-    test('全部失败也各自成条目而非整体抛错', () async {
+    test('total failure still yields per-item entries instead of throwing', () async {
       final attempts = await fetchSourcesIndependently<String>(const [
         'netease',
         'qqmusic',
@@ -43,7 +43,7 @@ void main() {
       expect(attempts.every((a) => !a.ok && a.source.isNotEmpty), isTrue);
     });
 
-    test('全部成功则都 ok', () async {
+    test('all ok when everything succeeds', () async {
       final attempts = await fetchSourcesIndependently<String>(const [
         'netease',
         'kugou',
@@ -52,8 +52,8 @@ void main() {
     });
   });
 
-  group('interleaveSources 轮转交错', () {
-    test('各源按名次轮转，长度不齐时末尾续接', () {
+  group('interleaveSources interleaves round-robin', () {
+    test('sources rotate by rank, shorter ones continue at the tail', () {
       final out = interleaveSources<String>([
         ['n1', 'n2', 'n3'],
         ['k1', 'k2'],
@@ -62,7 +62,7 @@ void main() {
       expect(out, ['n1', 'k1', 'q1', 'n2', 'k2', 'n3']);
     });
 
-    test('空分组与单源', () {
+    test('empty groups and a single source', () {
       expect(interleaveSources<String>([]), isEmpty);
       expect(
         interleaveSources<String>([
@@ -80,13 +80,13 @@ void main() {
     });
   });
 
-  group('SearchSourceCooldown 失败退避', () {
+  group('SearchSourceCooldown failure backoff', () {
     final t0 = DateTime(2026, 1, 1, 12, 0, 0);
     final cooldown = SearchSourceCooldown(
       cooldown: const Duration(seconds: 20),
     );
 
-    test('失败后冷却期内禁止重试，超时后放行', () {
+    test('retries are blocked during the cooldown after a failure and allowed once it expires', () {
       cooldown.markFailed('qqmusic', now: t0);
       expect(cooldown.cooling('qqmusic', now: t0), isTrue);
       expect(
@@ -104,7 +104,7 @@ void main() {
       );
     });
 
-    test('clear 后立即可重试；未失败来源不受冷却影响', () {
+    test('retry is possible right after clear; sources without failures are not cooled down', () {
       expect(cooldown.cooling('netease', now: t0), isFalse);
       cooldown.markFailed('qqmusic', now: t0);
       cooldown.clear('qqmusic');

@@ -52,7 +52,7 @@ class IsolationShaderLoader {
     try {
       _program = await ui.FragmentProgram.fromAsset(kIsolationShaderAsset);
     } catch (e) {
-      Log.w('isolation', 'GLSL 着色器不可用，回退主题渐变: $e');
+      Log.w('isolation', 'GLSL shader unavailable, falling back to theme gradient: $e');
       _program = null;
     }
     return _program;

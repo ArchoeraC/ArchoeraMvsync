@@ -172,7 +172,7 @@ int era_spectrum_service_start(EraSpectrumService *s)
         s->spectrum = era_dsp_spectrum_create(
             s->cfg.sample_rate, s->bins, s->cfg.min_hz, s->cfg.max_hz);
         if (!s->spectrum) {
-            ERA_LOGE(NULL, "%s 分析器创建失败（rate=%d bins=%d %.0f–%.0fHz）\n",
+            ERA_LOGE(NULL, "%s analyzer create failed (rate=%d bins=%d %.0f-%.0f Hz)\n",
                      LOG_TAG, s->cfg.sample_rate, s->bins,
                      (double)s->cfg.min_hz, (double)s->cfg.max_hz);
             return -1;
@@ -182,11 +182,11 @@ int era_spectrum_service_start(EraSpectrumService *s)
     QA_STORE_REL(&s->stop, 0);
     if (pthread_create(&s->thread, NULL, era_spectrum_thread, s) != 0) {
         QA_STORE_REL(&s->stop, 1);
-        ERA_LOGE(NULL, "%s 线程创建失败\n", LOG_TAG);
+        ERA_LOGE(NULL, "%s thread create failed\n", LOG_TAG);
         return -1;
     }
     s->running = 1;
-    ERA_LOGI(NULL, "%s 已启动：%dHz / %d bins / %dms / %d 样本窗 / %s\n",
+    ERA_LOGI(NULL, "%s started: %d Hz / %d bins / %d ms / %d sample window / %s\n",
              LOG_TAG, s->cfg.sample_rate, s->bins, s->interval_ms, s->frames,
              era_dsp_spectrum_backend());
     return 0;

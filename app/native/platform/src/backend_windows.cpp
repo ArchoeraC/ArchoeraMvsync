@@ -424,6 +424,23 @@ constexpr LONG_PTR kFrameStyleBits =
 //   仍算「应用在前台」，不应降频；
 // - 最小化 / 隐藏（含系统还原路径未按预期派发消息的情况）一律以
 //   IsIconic / IsWindowVisible 为准，避免残留后台态把前台窗口降到 1 FPS。
+// 激活状态（消息语义）。**不能只靠 GetForegroundWindow 查询**：WM_ACTIVATE
+// 到达时前台窗口不一定已经切换完成（与 GTK is-active 的时序问题同类），
+// 只查系统会让「刚被激活」判成未激活、UI 停在 1 FPS；反过来去激活时查询也
+// 可能仍指向本进程，导致失焦漏报（满帧浪费）。
+// - g_window_activated：本条窗口最近一次 WM_ACTIVATE 是否 WA_ACTIVE/CLICKACTIVE；
+// - g_app_activated：WM_ACTIVATEAPP 语义（同进程其它窗口在前台也算前台）；
+// - g_activation_known：是否已收到过激活消息。此前（订阅早于首次激活）只能用查询。
+std::atomic<bool> g_window_activated{false};
+std::atomic<bool> g_app_activated{false};
+std::atomic<bool> g_activation_known{false};
+
+// 已推送给 Dart 的状态位（bit0 minimized / bit1 focused / bit2 maximized /
+// bit3 fullscreen / bit4 hidden）。鼠标拖动缩放会连发大量 WM_SIZE，逐条推送
+// 只会让 Dart 侧反复重算帧率档位；与 Linux poll() 一样「状态真变化才推送」。
+// 0xFFFFFFFF = 尚未推送（重新订阅时复位，保证首帧必发）。
+std::atomic<uint32_t> g_emitted_flags{0xFFFFFFFFu};
+
 void emitWindow() {
     if (!g_window_events.load(std::memory_order_acquire)) return;
     const HWND hwnd = g_hwnd;
@@ -458,8 +475,27 @@ void emitWindow() {
             if (foreground != nullptr) {
                 ::GetWindowThreadProcessId(foreground, &pid);
             }
-            focused = foreground != nullptr && pid == ::GetCurrentProcessId();
+            const bool foregroundOurs =
+                foreground != nullptr && pid == ::GetCurrentProcessId();
+            if (g_activation_known.load(std::memory_order_acquire)) {
+                // 激活消息语义权威：比查询及时，且 WM_ACTIVATEAPP 覆盖「同进程
+                // 其它窗口（原生对话框/托盘菜单）在前台」的情形。
+                focused = g_window_activated.load(std::memory_order_acquire) ||
+                          g_app_activated.load(std::memory_order_acquire);
+            } else {
+                // 尚未收到任何激活消息（订阅早于首次激活）：退回系统查询。
+                focused = foregroundOurs;
+            }
         }
+    }
+    uint32_t flags = 0;
+    if (minimized) flags |= 1u << 0;
+    if (focused) flags |= 1u << 1;
+    if (maximized) flags |= 1u << 2;
+    if (fullscreen) flags |= 1u << 3;
+    if (hidden) flags |= 1u << 4;
+    if (g_emitted_flags.exchange(flags, std::memory_order_acq_rel) == flags) {
+        return;  // 快照未变化：不重复推送
     }
     dispatch(makeWindowState(minimized, focused, maximized, fullscreen, hidden));
 }
@@ -531,7 +567,21 @@ LRESULT CALLBACK wndProc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
             emitWindow();
             break;
         case WM_ACTIVATE:
+            // 低位：WA_ACTIVE/WA_CLICKACTIVE=被激活，WA_INACTIVE=被去激活。
+            g_activation_known.store(true, std::memory_order_release);
+            g_window_activated.store(LOWORD(wparam) != WA_INACTIVE,
+                                     std::memory_order_release);
+            emitWindow();
+            break;
         case WM_ACTIVATEAPP:
+            // 其它应用被激活（FALSE）时一并清位：保证消息语义不会残留为「仍在前台」。
+            g_activation_known.store(true, std::memory_order_release);
+            if (wparam == 0) {
+                g_app_activated.store(false, std::memory_order_release);
+                g_window_activated.store(false, std::memory_order_release);
+            } else {
+                g_app_activated.store(true, std::memory_order_release);
+            }
             emitWindow();
             break;
         case WM_SHOWWINDOW:
@@ -545,13 +595,16 @@ LRESULT CALLBACK wndProc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
         case WM_APPCOMMAND:
             if (dispatchAppCommand(lparam)) return 1;  // 已消费，不再下传
             break;
-        // 系统关机 / 重启 / 注销：允许结束会话（TRUE），并上报 Dart 走统一
-        // 退出（保存播放现场 / flush 凭据队列）。**休眠/待机不会走这里**——
-        // 它走 WM_POWERBROADCAST(PBT_APMSUSPEND)，必须保持进程存活。
+        // 系统关机 / 重启 / 注销。按官方契约：WM_QUERYENDSESSION 只**立即**回复
+        // 是否允许结束会话（TRUE），清理与退出必须留到 WM_ENDSESSION——若在查询
+        // 阶段就上报退出，一旦其它应用返回 FALSE（或用户取消关机），本进程会
+        // 在会话实际没有结束的情况下误退出，播放现场也被白写一次。
+        // **休眠/待机不会走这里**——它走 WM_POWERBROADCAST(PBT_APMSUSPEND)。
         case WM_QUERYENDSESSION:
-            dispatch(makeSessionEnd());
             return TRUE;
         case WM_ENDSESSION:
+            // wParam=TRUE：会话确实要结束（关机/重启/注销），此时才上报；
+            // FALSE：查询阶段的关机/注销被取消，进程必须继续存活。
             if (wparam != 0) dispatch(makeSessionEnd());
             break;
         case WM_POWERBROADCAST:
@@ -1763,6 +1816,11 @@ int32_t windowSetEvents(int32_t on) {
     if (on != 0) {
         const int32_t rc = subclassWindow();
         if (rc != OK) return rc;
+        // 重新订阅：状态位与激活语义都回到「未知」，由首帧查询给出初值。
+        g_emitted_flags.store(0xFFFFFFFFu, std::memory_order_release);
+        g_activation_known.store(false, std::memory_order_release);
+        g_window_activated.store(false, std::memory_order_release);
+        g_app_activated.store(false, std::memory_order_release);
         g_window_events.store(true, std::memory_order_release);
         emitWindow();  // 立即给初值
     } else {

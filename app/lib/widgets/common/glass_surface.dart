@@ -41,17 +41,37 @@ class GlassDialogSurface extends ConsumerWidget {
     // 非图片风格：实底面板 + 圆角裁剪（变暗由弹窗外 barrier 承担，
     // 弹窗本体保持与图片风格一致的实底可读性；圆角由本容器裁剪，
     // Dialog 侧配合 clipBehavior 保证画布也被裁剪，不出现直角溢出）。
+    //
+    // 内层再垫一层透明 Material：Dialog 自带的 Material 在 GlassDialogSurface
+    // 之下，其 ink（IconButton / InkWell / ListTile 的 hover/pressed）会被
+    // 这里的实底 ColoredBox 完全盖住 → 弹窗内控件点击毫无反馈。把透明
+    // Material 放到实底之上、内容之下，ink 才会画在面板底色上方。
+    // textStyle 透传以保留外层 DefaultTextStyle 继承。
     if (!imageStyle) {
       return ClipRRect(
         borderRadius: radius,
-        child: ColoredBox(color: color, child: child),
+        child: ColoredBox(
+          color: color,
+          child: Material(
+            type: MaterialType.transparency,
+            textStyle: DefaultTextStyle.of(context).style,
+            child: child,
+          ),
+        ),
       );
     }
     return ClipRRect(
       borderRadius: radius,
       child: GlassBlur(
         sigma: 16,
-        child: ColoredBox(color: color, child: child),
+        child: ColoredBox(
+          color: color,
+          child: Material(
+            type: MaterialType.transparency,
+            textStyle: DefaultTextStyle.of(context).style,
+            child: child,
+          ),
+        ),
       ),
     );
   }

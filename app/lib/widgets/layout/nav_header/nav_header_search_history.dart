@@ -44,9 +44,11 @@ class _SearchHistorySection extends StatelessWidget {
                   ),
                 ),
               ),
-              InkWell(
+              SStateLayer(
                 onTap: onClear,
                 borderRadius: BorderRadius.circular(6),
+                stateColor: scheme.primary,
+                excludeFromSemantics: true,
                 child: Padding(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 8,
@@ -108,17 +110,18 @@ class _HistoryChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return Container(
-      decoration: BoxDecoration(
-        color: scheme.onSurface.withValues(alpha: 0.06),
-        borderRadius: BorderRadius.circular(14),
-      ),
+    return Material(
+      color: scheme.onSurface.withValues(alpha: 0.06),
+      borderRadius: BorderRadius.circular(14),
+      clipBehavior: Clip.antiAlias,
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          InkWell(
+          SStateLayer(
             onTap: () => onSearch(word),
             borderRadius: BorderRadius.circular(14),
+            stateColor: scheme.onSurface,
+            excludeFromSemantics: true,
             child: Padding(
               padding: const EdgeInsets.only(left: 10, top: 5, bottom: 5),
               child: ConstrainedBox(
@@ -132,9 +135,11 @@ class _HistoryChip extends StatelessWidget {
               ),
             ),
           ),
-          InkWell(
+          SStateLayer(
             onTap: () => onRemove(word),
             borderRadius: BorderRadius.circular(14),
+            stateColor: scheme.onSurfaceVariant,
+            excludeFromSemantics: true,
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 5),
               child: Icon(

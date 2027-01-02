@@ -12,8 +12,8 @@ import 'package:archoera_mvsync/services/netease/track.dart';
 import 'package:archoera_mvsync/stores/providers.dart';
 
 void main() {
-  group('LikeController 源守卫', () {
-    test('B 站 / 本地曲目：isLiked=false，toggle 直接失败且不污染任何分桶', () async {
+  group('LikeController source guard', () {
+    test('bilibili / local track: isLiked=false, toggle fails directly and pollutes no bucket', () async {
       final container = ProviderContainer();
       addTearDown(container.dispose);
       final ctrl = container.read(likeControllerProvider);

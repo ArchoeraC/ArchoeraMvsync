@@ -27,7 +27,7 @@ internal static class Tombstones
         var sorted = new List<int>(deadDocIds.Count);
         foreach (var id in deadDocIds)
         {
-            if (id < 0) throw new ArgumentOutOfRangeException(nameof(deadDocIds), "doc_id 必须非负");
+            if (id < 0) throw new ArgumentOutOfRangeException(nameof(deadDocIds), "doc_id must be non-negative");
             sorted.Add(id);
         }
         sorted.Sort();
@@ -55,11 +55,11 @@ internal static class Tombstones
     {
         if (liveDocCount < 0) throw new ArgumentOutOfRangeException(nameof(liveDocCount));
         var span = body.Span;
-        if (span.Length < 4) throw new InvalidDataException("Tombs 段过短");
+        if (span.Length < 4) throw new InvalidDataException("Tombs segment too short");
 
         var count = BinaryPrimitives.ReadUInt32LittleEndian(span);
         if (count > (uint)liveDocCount)
-            throw new InvalidDataException($"Tombs 死行数 {count} 超过 DocStore 文档数 {liveDocCount}");
+            throw new InvalidDataException($"Tombs dead row count {count} exceeds DocStore doc count {liveDocCount}");
 
         var reader = new ByteReader(span, 4);
         var result = new List<int>((int)count);
@@ -68,15 +68,15 @@ internal static class Tombstones
         {
             var delta = reader.ReadVarint();
             if (i > 0 && delta == 0)
-                throw new InvalidDataException("Tombs doc_id 未严格递增");
+                throw new InvalidDataException("Tombs doc_id not strictly increasing");
             var id = (ulong)prev + delta;
             if (id > int.MaxValue || id >= (ulong)liveDocCount)
-                throw new InvalidDataException($"Tombs doc_id {id} 越界");
+                throw new InvalidDataException($"Tombs doc_id {id} out of range");
             prev = (int)id;
             result.Add(prev);
         }
         if (reader.Remaining != 0)
-            throw new InvalidDataException("Tombs 段存在尾随字节");
+            throw new InvalidDataException("Tombs segment has trailing bytes");
         return result;
     }
 }

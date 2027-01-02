@@ -14,12 +14,12 @@ import 'package:archoera_mvsync/licenses/bundled_third_party_licenses.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  test('第三方依赖清单完整且元数据非空', () {
+  test('the third-party manifest is complete with non-empty metadata', () {
     expect(bundledThirdPartyLicenses, isNotEmpty);
     for (final license in bundledThirdPartyLicenses) {
-      expect(license.name.trim(), isNotEmpty, reason: '组件名不应为空');
-      expect(license.licenseId.trim(), isNotEmpty, reason: '许可标识不应为空');
-      expect(license.homeUrl.trim(), isNotEmpty, reason: '上游链接不应为空');
+      expect(license.name.trim(), isNotEmpty, reason: 'the component name must not be empty');
+      expect(license.licenseId.trim(), isNotEmpty, reason: 'the license id must not be empty');
+      expect(license.homeUrl.trim(), isNotEmpty, reason: 'the upstream url must not be empty');
     }
     // 覆盖随包原生 / 托管依赖的关键组件。
     final names = bundledThirdPartyLicenses.map((l) => l.name).toList();
@@ -49,41 +49,37 @@ void main() {
     );
     expect(names, contains('SQLite3'));
     expect(names, contains('nlohmann_json'));
-    // subsonic / transcoder
-    expect(names, contains('symphonia'));
-    expect(names, contains('mp3lame-encoder / mp3lame-sys'));
-    // shell / subsonic（Go）分组条目
-    expect(names.any((n) => n.startsWith('shell —')), isTrue);
-    expect(names.any((n) => n.startsWith('subsonic（Go）')), isTrue);
+    // songloft（Go 运行时）分组条目
+    expect(names.any((n) => n.startsWith('songloft —')), isTrue);
     expect(names, contains('memchr'));
     expect(names, contains('ncm-api-rs'));
   });
 
-  test('assetPath 非空者对应资源随包可得且正文非空', () async {
+  test('entries with a non-empty assetPath have bundled assets with non-empty bodies', () async {
     for (final license in bundledThirdPartyLicenses) {
       final path = license.assetPath;
       expect(
         path,
         anyOf(isNull, startsWith('assets/licenses/')),
-        reason: '${license.name} 的许可正文须位于 assets/licenses/',
+        reason: 'the ${license.name} license body must live under assets/licenses/',
       );
       if (path == null) continue;
       final body = await rootBundle.loadString(path);
-      expect(body.trim(), isNotEmpty, reason: '「$path」正文不应为空');
+      expect(body.trim(), isNotEmpty, reason: '"$path" body must not be empty');
     }
   });
 
-  test('通用许可正文清单（bundledLicenseTextAssets）全部随包可得', () async {
+  test('the generic license text list (bundledLicenseTextAssets) is fully bundled', () async {
     // 13 类随包许可正文（含本程序第一方 AGPL-3.0；字体 / 图标正文由「字体署名」弹窗负责，不在此列）。
     expect(bundledLicenseTextAssets, hasLength(13));
     for (final path in bundledLicenseTextAssets) {
       expect(path, startsWith('assets/licenses/'));
       final body = await rootBundle.loadString(path);
-      expect(body.trim(), isNotEmpty, reason: '「$path」正文不应为空');
+      expect(body.trim(), isNotEmpty, reason: '"$path" body must not be empty');
     }
   });
 
-  test('原生依赖分组：按许可正文合并、正文以换行起始', () async {
+  test('native dependency groups: merged by license body with the body starting with a newline', () async {
     final sections = await loadBundledThirdPartyLicenseSections();
     expect(sections, isNotEmpty);
 
@@ -110,12 +106,12 @@ void main() {
 
     for (final (title, body) in sections) {
       expect(title.trim(), isNotEmpty);
-      expect(body.trim(), isNotEmpty, reason: '「$title」正文不应为空');
-      expect(body.startsWith('\n\n'), isTrue, reason: '正文须以换行起始（与标题分段渲染）');
+      expect(body.trim(), isNotEmpty, reason: '"$title" body must not be empty');
+      expect(body.startsWith('\n\n'), isTrue, reason: 'the body must start with a newline (sectioned rendering with the title)');
     }
   });
 
-  test('空 assetPath 条目归入「公有领域 / 无随包正文」说明且不崩', () async {
+  test('empty assetPath entries land in the "public domain / no bundled text" note without crashing', () async {
     final noText = bundledThirdPartyLicenses
         .where((l) => l.assetPath == null)
         .toList();
@@ -129,19 +125,19 @@ void main() {
       (t) => t.startsWith('公有领域 / 无随包正文'),
       orElse: () => '',
     );
-    expect(noteTitle, isNotEmpty, reason: '空 assetPath 条目须归入说明段');
+    expect(noteTitle, isNotEmpty, reason: 'empty assetPath entries must land in the note section');
 
     final note = sections.firstWhere((s) => s.$1 == noteTitle).$2;
     for (final license in noText) {
       expect(
         note,
         contains(license.name),
-        reason: '「${license.name}」应出现在无正文说明中',
+        reason: '"${license.name}" must appear in the note for entries without a body',
       );
     }
   });
 
-  test('13 类随包许可正文：要么被组件引用、要么弹窗末尾兜底列出', () async {
+  test('13 bundled license texts: either referenced by a component or listed as a fallback at the dialog end', () async {
     final sections = await loadBundledThirdPartyLicenseSections();
     final titles = sections.map((s) => s.$1).toList();
 
@@ -155,15 +151,15 @@ void main() {
         expect(
           titles,
           contains('其他随包许可正文 — $name'),
-          reason: '未被引用的「$path」应在弹窗末尾兜底列出',
+          reason: 'an unreferenced "$path" must be listed at the end of the dialog',
         );
       }
     }
     // ISC 当前未被任何随包原生组件直接引用 → 走兜底分支。
-    expect(titles, contains('其他随包许可正文 — ISC'), reason: 'ISC 正文应被兜底列出');
+    expect(titles, contains('其他随包许可正文 — ISC'), reason: 'the ISC body must be listed as a fallback');
   });
 
-  test('Dart/Flutter 包分组：可解析（测试环境可能为空）', () async {
+  test('Dart/Flutter package groups are parseable (may be empty under test)', () async {
     // LicenseRegistry 在测试环境通常无登记；此调用不得抛异常。
     final sections = await loadFlutterPackageLicenseSections();
     for (final (title, body) in sections) {

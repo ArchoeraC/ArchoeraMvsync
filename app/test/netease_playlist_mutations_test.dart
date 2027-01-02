@@ -38,7 +38,7 @@ void main() {
     api = NeteaseApi(caller);
   });
 
-  test('收藏 / 取消收藏：playlist_subscribe 的 t = 1 / 2', () async {
+  test('like / unlike: playlist_subscribe with t = 1 / 2', () async {
     await api.subscribePlaylist('p1', subscribe: true);
     expect(caller.names.last, 'playlist_subscribe');
     expect(caller.last, {'id': 'p1', 't': 1});
@@ -48,7 +48,7 @@ void main() {
     expect(caller.last, {'id': 'p1', 't': 2});
   });
 
-  test('新建歌单：playlist_create + 解析新 id', () async {
+  test('create playlist: playlist_create plus parsing the new id', () async {
     caller.response = const {
       'code': 200,
       'id': 987,
@@ -60,13 +60,13 @@ void main() {
     expect(caller.last, {'name': '我的新歌单', 'privacy': 10});
   });
 
-  test('删除歌单：playlist_delete', () async {
+  test('delete playlist: playlist_delete', () async {
     await api.deletePlaylist('p2');
     expect(caller.names.last, 'playlist_delete');
     expect(caller.last, {'id': 'p2'});
   });
 
-  test('重命名 / 简介：playlist_name_update + playlist_desc_update', () async {
+  test('rename / description: playlist_name_update + playlist_desc_update', () async {
     await api.updatePlaylistName('p3', '新名字');
     expect(caller.names.last, 'playlist_name_update');
     expect(caller.last, {'id': 'p3', 'name': '新名字'});
@@ -76,7 +76,7 @@ void main() {
     expect(caller.last, {'id': 'p3', 'desc': '简介'});
   });
 
-  test('增 / 删歌曲：playlist_tracks 的 op=add / del，返回服务端 count', () async {
+  test('add / remove tracks: playlist_tracks op=add / del returning the server count', () async {
     caller.response = const {'code': 200, 'count': 2};
     final added = await api.playlistAddTracks('p4', ['a', 'b']);
     expect(added, 2);
@@ -89,13 +89,13 @@ void main() {
     expect(caller.last, {'op': 'del', 'pid': 'p4', 'tracks': 'a,b'});
   });
 
-  test('空 id 列表不请求（add / del 早退）', () async {
+  test('an empty id list sends no request (add / del early return)', () async {
     expect(await api.playlistAddTracks('p5', const []), 0);
     await api.playlistRemoveTracks('p5', const []);
     expect(caller.names, isEmpty);
   });
 
-  test('非 200 code 抛 NeteaseApiError', () async {
+  test('a non-200 code throws NeteaseApiError', () async {
     caller.response = const {'code': 400};
     expect(
       () => api.subscribePlaylist('p6', subscribe: true),

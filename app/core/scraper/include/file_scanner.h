@@ -95,15 +95,15 @@ public:
         for (const auto& dir : dirs) {
             const auto dirPath = utf8ToPath(dir);
             if (!std::filesystem::exists(dirPath)) {
-                SCRAPER_LOGW(NULL, "[scanner] 目录不存在: %s", dir.c_str());
+                SCRAPER_LOGW(NULL, "[scanner] directory not found: %s", dir.c_str());
                 continue;
             }
             if (!std::filesystem::is_directory(dirPath)) {
-                SCRAPER_LOGW(NULL, "[scanner] 不是目录: %s", dir.c_str());
+                SCRAPER_LOGW(NULL, "[scanner] not a directory: %s", dir.c_str());
                 continue;
             }
 
-            SCRAPER_LOGI(NULL, "[scanner] 扫描目录: %s", dir.c_str());
+            SCRAPER_LOGI(NULL, "[scanner] scanning directory: %s", dir.c_str());
 
             try {
                 if (recursive) {
@@ -140,13 +140,13 @@ public:
                     }
                 }
             } catch (const std::filesystem::filesystem_error& e) {
-                SCRAPER_LOGE(NULL, "[scanner] 扫描失败 %s: %s", dir.c_str(), e.what());
+                SCRAPER_LOGE(NULL, "[scanner] scan failed %s: %s", dir.c_str(), e.what());
             } catch (const std::exception& e) {
-                SCRAPER_LOGE(NULL, "[scanner] 扫描异常 %s: %s", dir.c_str(), e.what());
+                SCRAPER_LOGE(NULL, "[scanner] scan exception %s: %s", dir.c_str(), e.what());
             }
         }
 
-        SCRAPER_LOGI(NULL, "[scanner] 扫描完成: %d 个文件, %d 个跳过", scanned, skipped);
+        SCRAPER_LOGI(NULL, "[scanner] scan done: %d files, %d skipped", scanned, skipped);
         return results;
     }
 
@@ -157,20 +157,20 @@ public:
         try {
             // 预检：文件大小/可访问性
             if (!isFileProcessable(filePath, cfg_.maxFileSizeMb)) {
-                lastError_ = "文件无法处理（过大/为空/不可访问）: " + filePath;
+                lastError_ = "file not processable (too large/empty/unreadable): " + filePath;
                 return std::nullopt;
             }
 
             const auto taglibPath = utf8ToPath(filePath);
             TagLib::FileRef f(taglibPath.c_str());
             if (f.isNull() || !f.file()) {
-                lastError_ = "无法打开文件: " + filePath;
+                lastError_ = "cannot open file: " + filePath;
                 return std::nullopt;
             }
 
             TagLib::Tag* tag = f.tag();
             if (!tag) {
-                lastError_ = "文件不支持标签: " + filePath;
+                lastError_ = "format does not support tags: " + filePath;
                 return std::nullopt;
             }
 
@@ -207,7 +207,7 @@ public:
 
             return info;
         } catch (const std::exception& e) {
-            lastError_ = std::string("读取标签异常: ") + e.what();
+            lastError_ = std::string("read tags exception: ") + e.what();
             return std::nullopt;
         }
     }

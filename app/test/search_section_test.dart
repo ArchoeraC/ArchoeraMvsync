@@ -70,7 +70,7 @@ void main() {
     SearchService.instance.debugReindexOverride = null;
   });
 
-  testWidgets('总开关默认关：全部子开关禁用且默认关', (tester) async {
+  testWidgets('master switch off by default: all sub-switches disabled and off by default', (tester) async {
     await tester.pumpWidget(_wrap(AppPrefs()));
     await tester.pumpAndSettle();
 
@@ -78,19 +78,19 @@ void main() {
     expect(
       switches,
       hasLength(6),
-      reason: '总开关 + .lrc + 元数据拼音 + 歌词拼音 + 歌词首字母 + 歌词罗马音',
+      reason: 'master switch + .lrc + metadata pinyin + lyrics pinyin + lyrics initials + lyrics romaji',
     );
-    expect(switches[0].value, isFalse, reason: '总开关默认关');
+    expect(switches[0].value, isFalse, reason: 'the master switch is off by default');
     expect(switches[0].onChanged, isNotNull);
     for (var i = 1; i < switches.length; i++) {
-      expect(switches[i].value, isFalse, reason: '子开关默认关（index=$i）');
-      expect(switches[i].onChanged, isNull, reason: '总开关关闭时子开关不可用（index=$i）');
+      expect(switches[i].value, isFalse, reason: 'the sub-switch is off by default (index=$i)');
+      expect(switches[i].onChanged, isNull, reason: 'sub-switches are disabled when the master switch is off (index=$i)');
     }
     expect(find.text('Rebuild index'), findsOneWidget);
     expect(find.text('Delete index'), findsOneWidget);
   });
 
-  testWidgets('总开关开启：全部子开关可用', (tester) async {
+  testWidgets('master switch on: all sub-switches usable', (tester) async {
     await tester.pumpWidget(
       _wrap(AppPrefs().copyWithSearchIndex(enabled: true)),
     );
@@ -103,7 +103,7 @@ void main() {
     }
   });
 
-  testWidgets('切换 .lrc → 只写偏好，不自动重建', (tester) async {
+  testWidgets('toggling .lrc -> writes the pref only, no automatic rebuild', (tester) async {
     final prefs = _Prefs(AppPrefs().copyWithSearchIndex(enabled: true));
     var reindexCalls = 0;
     SearchService.instance.debugReindexOverride = () async {
@@ -128,10 +128,10 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(prefs.lastIndexLrc, isTrue);
-    expect(reindexCalls, 0, reason: '子开关不自动重建，保留现有索引');
+    expect(reindexCalls, 0, reason: 'the sub-switch does not rebuild automatically and keeps the existing index');
   });
 
-  testWidgets('切换元数据 / 歌词拼音 → 分别写偏好', (tester) async {
+  testWidgets('toggling metadata / lyrics pinyin -> each writes its own pref', (tester) async {
     final prefs = _Prefs(AppPrefs().copyWithSearchIndex(enabled: true));
     await tester.pumpWidget(
       ProviderScope(
@@ -156,7 +156,7 @@ void main() {
     expect(prefs.lastLyricsPinyin, isTrue);
   });
 
-  testWidgets('切换歌词首字母 / 罗马音 → 分别写偏好', (tester) async {
+  testWidgets('toggling lyrics initials / romaji -> each writes its own pref', (tester) async {
     final prefs = _Prefs(AppPrefs().copyWithSearchIndex(enabled: true));
     await tester.pumpWidget(
       ProviderScope(

@@ -15,7 +15,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  test('macOS Info.plist 显式启用 Impeller（Metal）', () {
+  test('macOS Info.plist enables Impeller explicitly (Metal)', () {
     final plist = File('macos/Runner/Info.plist').readAsStringSync();
     final enabled = RegExp(
       r'<key>\s*FLTEnableImpeller\s*</key>\s*<true\s*/>',
@@ -24,11 +24,11 @@ void main() {
     expect(
       enabled,
       isTrue,
-      reason: 'macOS Runner 必须显式 FLTEnableImpeller=true，禁止悄悄回退软件渲染',
+      reason: 'the macOS runner must set FLTEnableImpeller=true explicitly and never silently fall back to software rendering',
     );
   });
 
-  test('Info.plist 不把 app 钉死在独显（交给设置项 / 系统决定）', () {
+  test('Info.plist does not pin the app to the discrete GPU (the setting / system decides)', () {
     final plist = File('macos/Runner/Info.plist').readAsStringSync();
     final pinned = RegExp(
       r'<key>\s*NSSupportsAutomaticGraphicsSwitching\s*</key>\s*<false\s*/>',
@@ -38,49 +38,49 @@ void main() {
       pinned,
       isFalse,
       reason:
-          'false 会让「独立显卡加速」关闭后系统仍保留独显驱动屏幕，'
-          '省电形同虚设；设备选择交给 GPUSelection.m 的 interpose + 设置项',
+          'false keeps the discrete GPU driving the screen after discrete acceleration is turned off,'
+          'making power saving a no-op; device choice belongs to the GPUSelection.m interpose plus the setting',
     );
   });
 
-  test('macOS Runner 使用 Metal API 探测 GPU 设备', () {
+  test('macOS runner probes GPU devices through the Metal API', () {
     final runner = File('macos/Runner/MainFlutterWindow.swift')
         .readAsStringSync();
     expect(runner, contains('import Metal'));
     expect(runner, contains('MTLCreateSystemDefaultDevice'));
     expect(runner, contains('MTLCopyAllDevices'));
     expect(runner, contains('recommendedMaxWorkingSetSize'));
-    expect(runner, contains('isLowPower'), reason: '必须能区分「默认设备是集显」与「默认设备是独显」');
+    expect(runner, contains('isLowPower'), reason: 'must tell apart a default integrated device and a default discrete device');
     expect(
       runner,
       contains('ArchoeraMacOSGPUModeDescription'),
-      reason: '日志要带上「设置项是否开启」，否则无法判断 interpose 有没有生效',
+      reason: 'the log must record whether the setting is on, otherwise the interpose cannot be verified',
     );
   });
 
-  test('Runner 监听屏幕 / GPU 切换，运行期也能留下记录', () {
+  test('runner observes screen / GPU switches and logs them at runtime too', () {
     final runner = File('macos/Runner/MainFlutterWindow.swift')
         .readAsStringSync();
     expect(
       runner,
       contains('didChangeScreenParametersNotification'),
-      reason: '插拔外接屏会改变驱动屏幕的 GPU，需要重新记录',
+      reason: 'plugging or unplugging an external screen changes the GPU driving the screen and must be re-logged',
     );
     expect(
       runner,
       contains('didChangeScreenNotification'),
-      reason: '窗口被移到另一块屏幕时也应重新记录',
+      reason: 'moving the window to another screen should also re-log',
     );
   });
 
-  test('引擎硬编码「优先集显」→ Runner 用 dyld interpose 改回高性能独显', () {
+  test('the engine hardcodes integrated-first -> the runner switches back to the high performance GPU via dyld interpose', () {
     final selection = File('macos/Runner/GPUSelection.m');
     expect(
       selection.existsSync(),
       isTrue,
       reason:
-          'Flutter 的 SelectMetalDevice()（flutter#164569）固定挑 hasUnifiedMemory '
-          '设备，双显卡 Intel Mac 上就是核显；必须有进程内替换才能拿到独显',
+          'Flutter SelectMetalDevice() (flutter#164569) always picks hasUnifiedMemory '
+          'devices, which is the integrated GPU on dual-GPU Intel Macs, so an in-process replacement is required to reach the discrete GPU',
     );
     final source = selection.readAsStringSync();
     expect(source, contains('__DATA,__interpose'));
@@ -89,35 +89,35 @@ void main() {
     expect(
       source,
       contains('ARCHOERA_MACOS_GPU'),
-      reason: '必须留一个现场 A/B 用的环境变量逃生口',
+      reason: 'an env var escape hatch must be kept for on-site A/B',
     );
     expect(
       source,
       contains('isRemovable'),
-      reason: 'eGPU 不参与强制选择（避免复现 flutter#163218 拔插崩溃）',
+      reason: 'eGPUs are excluded from forced selection (avoids reproducing the flutter#163218 hotplug crash)',
     );
     expect(
       source,
       contains('GPU interpose active'),
-      reason: '启动日志必须能证明 interpose 真的被 dyld 应用（否则等于没修）',
+      reason: 'the startup log must prove dyld really applied the interpose (otherwise the fix is meaningless)',
     );
     expect(source, contains('supportsFamily'));
     expect(
       source,
       contains('MTLGPUFamilyMac2'),
-      reason: '只强选满足 Impeller 依赖 family 的设备，不假设「独显 ⊇ 集显」',
+      reason: 'only force devices whose family set satisfies Impeller, do not assume the discrete GPU covers every integrated family',
     );
     expect(
       source,
       contains('ArchoeraDescribeCapabilities'),
-      reason: '首次选设备时要落 family / 缓冲区上限 / 读写纹理 tier 日志',
+      reason: 'the first device selection must log family / buffer limit / read-write texture tier',
     );
     expect(source, contains('readWriteTextureSupport'));
     expect(source, contains('maxBufferLength'));
     expect(
       source,
       contains('ArchoeraSupportsAllFamilies'),
-      reason: 'auto 档要求独显具备集显的全部 family，避免 Metal 3 → Metal 2 降级',
+      reason: 'the auto tier requires the discrete GPU to cover every integrated family, avoiding a Metal 3 -> Metal 2 downgrade',
     );
     expect(source, contains('ArchoeraGPUModeAuto'));
 
@@ -126,22 +126,22 @@ void main() {
     expect(
       pbxproj,
       contains('GPUSelection.m in Sources'),
-      reason: '新增的 .m 必须加入 Runner target 的 Sources 阶段，否则不会编译',
+      reason: 'a new .m file must be added to the Runner target Sources phase or it will not compile',
     );
   });
 
-  test('设置项与原生侧共用同一个偏好键', () {
+  test('the setting and the native side share one preference key', () {
     final prefs = File('lib/stores/prefs_render.dart').readAsStringSync();
     expect(
       prefs,
       contains("'render.macos_gpu'"),
-      reason: 'Dart 侧的键必须与 GPUSelection.m 读取的 JSON 键完全一致',
+      reason: 'Dart side keys must match the JSON keys read by GPUSelection.m exactly',
     );
     expect(prefs, contains('defaultMacosGPU'));
     expect(
       prefs,
       contains('legacyMacosDiscreteGPUKey'),
-      reason: '早期预览版的布尔键要能迁移到三档',
+      reason: 'the early preview boolean key must migrate to the three tiers',
     );
 
     final native = File('macos/Runner/GPUSelection.m').readAsStringSync();
@@ -149,12 +149,12 @@ void main() {
     expect(
       native,
       contains('render.macos_discrete_gpu'),
-      reason: '旧布尔键要能被原生侧迁移读取',
+      reason: 'the legacy boolean key must be readable for the native-side migration',
     );
     expect(
       native,
       contains('prefs.json'),
-      reason: '原生侧在 Flutter 初始化前就读偏好，只能直接读 prefs.json',
+      reason: 'the native side reads preferences before Flutter init, so it can only read prefs.json directly',
     );
 
     final bridging = File('macos/Runner/Runner-Bridging-Header.h')
@@ -164,8 +164,8 @@ void main() {
       bridging,
       contains('const char *'),
       reason:
-          '桥接头会被 Swift 预编译，不能依赖 Foundation'
-          '（否则 `unknown type name NSString`，CI 已踩过）',
+          'the bridging header is precompiled by Swift and cannot depend on Foundation'
+          '(otherwise `unknown type name NSString`, already hit in CI)',
     );
 
     final runner = File('macos/Runner/MainFlutterWindow.swift')
@@ -176,12 +176,12 @@ void main() {
     );
   });
 
-  test('独显读回全 0（AMD 已知问题）有三处兜底', () {
+  test('the known AMD all-zero readback on discrete GPUs has three fallbacks', () {
     final helper = File('lib/services/render/gpu_readback.dart');
     expect(
       helper.existsSync(),
       isTrue,
-      reason: '需要与设备无关的「全 0 读回」判定，不能把纯黑封面一起误杀',
+      reason: 'an all-zero readback verdict must be device independent and must not kill a pure black cover as well',
     );
     expect(helper.readAsStringSync(), contains('isBlankReadback'));
 
@@ -193,7 +193,7 @@ void main() {
       expect(
         File(path).readAsStringSync(),
         contains('isBlankReadback'),
-        reason: '$path 必须对独显全 0 读回做兜底（flutter#196265 / #195402）',
+        reason: '$path must fall back for the discrete GPU all-zero readback (flutter#196265 / #195402)',
       );
     }
   });

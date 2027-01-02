@@ -28,7 +28,7 @@ BalancedLyric balance(LyricGroup group) => balanceLyricLine(
 );
 
 void main() {
-  test('末行过短时重新分配断点，且行数不变', () {
+  test('reallocates break points for a too-short last line without changing the line count', () {
     // 12 字 / 每行 10 字：自然折行是 10 + 2，平衡后应为 6 + 6。
     final group = groupOf('一二三四五六七八九十一二');
     final result = balance(group);
@@ -40,14 +40,14 @@ void main() {
     expect(lines.every((e) => e.length <= 10), isTrue);
   });
 
-  test('末行 3 字但平均行宽较大时也不重排', () {
+  test('no rebalance when the last line has 3 characters but the average line width is large', () {
     // 13 字：自然折行 10 + 3，末行 3 / 平均 6.5 ≈ 46%，高于 35% 阈值。
     final group = groupOf('一二三四五六七八九十一二三');
     final result = balance(group);
     expect(result.balanced, isFalse);
   });
 
-  test('末行不算太短时保持自然折行', () {
+  test('natural wrapping is kept when the last line is not too short', () {
     // 14 字：自然折行 10 + 4，末行已超过平均行宽的一半，不再重排。
     final group = groupOf('一二三四五六七八九十一二三四');
     final result = balance(group);
@@ -55,14 +55,14 @@ void main() {
     expect(result.text, group.original.text);
   });
 
-  test('本来就放得下一行时不改动', () {
+  test('no change when the text already fits on one line', () {
     final group = groupOf('一二三四五');
     final result = balance(group);
     expect(result.balanced, isFalse);
     expect(result.text, '一二三四五');
   });
 
-  test('拉丁按词切分，不在单词内部断行', () {
+  test('latin text splits on words, never inside a word', () {
     // 自然折行末行只有一个 "f"，触发平衡；断点只能落在空格处。
     final group = groupOf('aaaa bbbb ccccc ddddd eeee f');
     final result = balance(group);
@@ -77,7 +77,7 @@ void main() {
     }
   });
 
-  test('逐字行只在片段之间插入换行，不丢时间轴', () {
+  test('syllable line only breaks between segments and keeps the timeline', () {
     final fragments = <LyricFragment>[
       for (var i = 0; i < 12; i++)
         LyricFragment(
@@ -105,7 +105,7 @@ void main() {
     expect(result.text.split('\n').map((e) => e.length), [6, 6]);
   });
 
-  test('断点与自然折行一致时不插入无意义的硬换行', () {
+  test('no pointless hard break when break points match natural wrapping', () {
     // 9 字长单词放不进一行，平衡也无法重新分配，只能选回原断点。
     final group = groupOf('aaaaaaaaa bbbbbbbbb ccccccccc d');
     final result = balance(group);
@@ -113,7 +113,7 @@ void main() {
     expect(result.text, group.original.text);
   });
 
-  test('显式换行的歌词不参与平衡', () {
+  test('lyrics with explicit breaks skip balancing', () {
     final group = groupOf('一二三四五六七八九十\n二三四五');
     final result = balance(group);
     expect(result.balanced, isFalse);

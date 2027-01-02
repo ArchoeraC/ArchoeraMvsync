@@ -27,17 +27,17 @@ internal static class SchemeRegistryTests
 
     private static void RegistryShape()
     {
-        Program.Check("scheme: 内置 4 个方案", SchemeRegistry.All.Count == 4,
+        Program.Check("scheme: 4 built-in schemes", SchemeRegistry.All.Count == 4,
             SchemeRegistry.All.Count.ToString());
-        Program.Check("scheme: 全部使用 bucket@1",
+        Program.Check("scheme: all schemes use bucket@1",
             SchemeRegistry.All.All(s => s.Ranker == SchemeRegistry.BucketRanker));
-        Program.Check("scheme: default 存在",
+        Program.Check("scheme: default exists",
             SchemeRegistry.TryGet(SchemeIds.Default, out var def) && def.Id == SchemeIds.Default);
-        Program.Check("scheme: fast 存在",
+        Program.Check("scheme: fast exists",
             SchemeRegistry.TryGet(SchemeIds.Fast, out var fast) && fast.Id == SchemeIds.Fast);
-        Program.Check("scheme: recall 存在",
+        Program.Check("scheme: recall exists",
             SchemeRegistry.TryGet(SchemeIds.Recall, out var recall) && recall.Id == SchemeIds.Recall);
-        Program.Check("scheme: minimal 存在",
+        Program.Check("scheme: minimal exists",
             SchemeRegistry.TryGet(SchemeIds.Minimal, out var minimal) && minimal.Id == SchemeIds.Minimal);
 
         Program.Check("scheme: fast = exact + prefix",
@@ -47,23 +47,23 @@ internal static class SchemeRegistryTests
         Program.Check("scheme: minimal = exact only",
             minimal.Matchers.Count == 1 && minimal.Matchers[0] == SchemeMatchers.Exact,
             string.Join(',', minimal.Matchers));
-        Program.Check("scheme: default 无 typo2 / phonetic-lyrics",
+        Program.Check("scheme: default has no typo2 or phonetic lyrics",
             !def.Allows(SchemeMatchers.Typo2) && !def.Allows(SchemeMatchers.PhoneticLyrics));
-        Program.Check("scheme: recall 含 typo2 / phonetic-lyrics",
+        Program.Check("scheme: recall includes typo2 and phonetic lyrics",
             recall.Allows(SchemeMatchers.Typo2) && recall.Allows(SchemeMatchers.PhoneticLyrics));
 
         // Q4：只有 default@1 / fast@1 启用「短路要求强证据」（5k eval 实测指标不变）。
-        Program.Check("scheme: default@1 启用强证据短路",
+        Program.Check("scheme: default@1 enables the strong-evidence short-circuit",
             def.Policy.RequireStrongKindForShortCircuit == true);
-        Program.Check("scheme: fast@1 启用强证据短路",
+        Program.Check("scheme: fast@1 enables the strong-evidence short-circuit",
             fast.Policy.RequireStrongKindForShortCircuit == true);
-        Program.Check("scheme: recall@1 / minimal@1 保持默认短路",
+        Program.Check("scheme: recall@1 and minimal@1 keep the default short-circuit",
             !recall.Policy.RequireStrongKindForShortCircuit
             && !minimal.Policy.RequireStrongKindForShortCircuit);
 
-        Program.Check("scheme: 未知 id 回退 default 且报告 false",
+        Program.Check("scheme: an unknown id falls back to default and reports false",
             !SchemeRegistry.TryGet("bogus@9", out var fallback) && fallback.Id == SchemeIds.Default);
-        Program.Check("scheme: s1-compat@1 已退役",
+        Program.Check("scheme: s1-compat@1 is retired",
             !SchemeRegistry.TryGet(SchemeIds.S1Compat, out _));
     }
 
@@ -78,21 +78,21 @@ internal static class SchemeRegistryTests
             IndexCapabilities.TypoVocab, IndexCapabilities.HighlightOffsets,
         };
 
-        Program.Check("scheme: 未知 id 解析为 default",
+        Program.Check("scheme: an unknown id resolves to default",
             SchemeRegistry.Resolve("bogus@9", full).Scheme.Id == SchemeIds.Default);
-        Program.Check("scheme: 缺省解析为 default",
+        Program.Check("scheme: the default resolves to default",
             SchemeRegistry.Resolve(null, full).Scheme.Id == SchemeIds.Default);
-        Program.Check("scheme: recall 不缺能力时原样返回",
+        Program.Check("scheme: recall is returned unchanged when no capability is missing",
             SchemeRegistry.Resolve(SchemeIds.Recall, full).Scheme.Id == SchemeIds.Recall);
 
         var surfaceOnly = new HashSet<string>(StringComparer.Ordinal) { IndexCapabilities.SurfaceText };
-        Program.Check("scheme: default 缺 typo_vocab 降级到 fast",
+        Program.Check("scheme: default without typo_vocab degrades to fast",
             SchemeRegistry.Resolve(SchemeIds.Default, surfaceOnly).Scheme.Id == SchemeIds.Fast);
 
         var empty = new HashSet<string>(StringComparer.Ordinal);
         var (minimal, missing) = SchemeRegistry.Resolve(SchemeIds.Default, empty);
-        Program.Check("scheme: 全缺能力落到 minimal", minimal.Id == SchemeIds.Minimal, minimal.Id);
-        Program.Check("scheme: 全缺能力报告 all",
+        Program.Check("scheme: missing everything lands on minimal", minimal.Id == SchemeIds.Minimal, minimal.Id);
+        Program.Check("scheme: missing everything reports all",
             missing.Count == 1 && missing[0] == "all", string.Join(',', missing));
 
         // v7 能力推导：按 StoreMeta 的构建开关 / 语言画像 / 分析器版本。
@@ -107,10 +107,10 @@ internal static class SchemeRegistryTests
             HasLatin = true,
         };
         var caps = IndexCapabilities.FromMeta(meta);
-        Program.Check("scheme: meta 推导 literal_lyrics", caps.Contains(IndexCapabilities.LiteralLyrics));
-        Program.Check("scheme: meta 推导 phonetic_meta", caps.Contains(IndexCapabilities.PhoneticMeta));
-        Program.Check("scheme: meta 推导 readings", caps.Contains(IndexCapabilities.Readings));
-        Program.Check("scheme: meta 推导 initials_bigram", caps.Contains(IndexCapabilities.InitialsBigram));
+        Program.Check("scheme: meta derives literal_lyrics", caps.Contains(IndexCapabilities.LiteralLyrics));
+        Program.Check("scheme: meta derives phonetic_meta", caps.Contains(IndexCapabilities.PhoneticMeta));
+        Program.Check("scheme: meta derives readings", caps.Contains(IndexCapabilities.Readings));
+        Program.Check("scheme: meta derives initials_bigram", caps.Contains(IndexCapabilities.InitialsBigram));
         // T3.9：旧分析器（v14 首字母是整段 token）不得声明 bigram 能力。
         var legacy = new StoreMeta
         {
@@ -119,9 +119,9 @@ internal static class SchemeRegistryTests
             HasHan = true,
             HasLatin = true,
         };
-        Program.Check("scheme: v14 索引不宣称 initials_bigram",
+        Program.Check("scheme: a v14 index does not advertise initials_bigram",
             !IndexCapabilities.FromMeta(legacy).Contains(IndexCapabilities.InitialsBigram));
-        Program.Check("scheme: 歌词首字母关闭不宣称 initials_lyrics",
+        Program.Check("scheme: lyrics initials off does not advertise initials_lyrics",
             !caps.Contains(IndexCapabilities.InitialsLyrics));
         var withLyricsInitials = new StoreMeta
         {
@@ -131,9 +131,9 @@ internal static class SchemeRegistryTests
             HasHan = true,
             HasLatin = true,
         };
-        Program.Check("scheme: 歌词首字母开启宣称 initials_lyrics",
+        Program.Check("scheme: lyrics initials on advertises initials_lyrics",
             IndexCapabilities.FromMeta(withLyricsInitials).Contains(IndexCapabilities.InitialsLyrics));
-        Program.Check("scheme: meta 不声明 df_snapshot",
+        Program.Check("scheme: meta does not declare df_snapshot",
             !caps.Contains("df_snapshot"));
     }
 
@@ -156,20 +156,20 @@ internal static class SchemeRegistryTests
         var def = SearchPlanCompiler.Compile(request, tokens, meta, Get(SchemeIds.Default));
         var recall = SearchPlanCompiler.Compile(request, tokens, meta, Get(SchemeIds.Recall));
 
-        Program.Check("scheme: fast 计划只有 lexical",
+        Program.Check("scheme: the fast plan only has lexical",
             fast.Steps.Count > 0 && fast.Steps.All(s => s.Pass == SearchPassNames.Lexical),
             string.Join(',', fast.Steps.Select(s => s.Pass)));
-        Program.Check("scheme: minimal 计划只有 lexical",
+        Program.Check("scheme: the minimal plan only has lexical",
             minimal.Steps.Count > 0 && minimal.Steps.All(s => s.Pass == SearchPassNames.Lexical),
             string.Join(',', minimal.Steps.Select(s => s.Pass)));
-        Program.Check("scheme: default 含拼音兜底",
+        Program.Check("scheme: default includes the pinyin fallback",
             def.Steps.Any(s => s.Pass == SearchPassNames.PinyinLoose),
             string.Join(',', def.Steps.Select(s => s.Pass)));
 
         var jaRequest = new SearchRequest { Query = "yoru", Fuzzy = true };
         var jaPlan = SearchPlanCompiler.Compile(
             jaRequest, Analyzer.AnalyzeQuery(jaRequest.Query), meta, Get(SchemeIds.Default));
-        Program.Check("scheme: default 含读音趟（日文画像）",
+        Program.Check("scheme: default includes the reading pass (Japanese profile)",
             jaPlan.Steps.Any(s => s.Pass == SearchPassNames.Reading),
             string.Join(',', jaPlan.Steps.Select(s => s.Pass)));
 
@@ -178,10 +178,10 @@ internal static class SchemeRegistryTests
         var typoTokens = Analyzer.AnalyzeQuery(typoRequest.Query);
         var defTypo = SearchPlanCompiler.Compile(typoRequest, typoTokens, meta, Get(SchemeIds.Default));
         var recallTypo = SearchPlanCompiler.Compile(typoRequest, typoTokens, meta, Get(SchemeIds.Recall));
-        Program.Check("scheme: default 不生成 typo2",
+        Program.Check("scheme: default generates no typo2",
             defTypo.Steps.All(s => s.Pass != SearchPassNames.Typo2),
             string.Join(',', defTypo.Steps.Select(s => s.Pass)));
-        Program.Check("scheme: recall 生成 typo2",
+        Program.Check("scheme: recall generates typo2",
             recallTypo.Steps.Any(s => s.Pass == SearchPassNames.Typo2),
             string.Join(',', recallTypo.Steps.Select(s => s.Pass)));
 
@@ -193,7 +193,7 @@ internal static class SchemeRegistryTests
         Program.Check("scheme: default ⊆ recall",
             defPasses.IsSubsetOf(recallPasses), string.Join(',', recallPasses));
 
-        Program.Check("scheme: plan.schemeId 随方案变化",
+        Program.Check("scheme: plan.schemeId follows the scheme",
             fast.SchemeId == SchemeIds.Fast && def.SchemeId == SchemeIds.Default
             && recall.SchemeId == SchemeIds.Recall && minimal.SchemeId == SchemeIds.Minimal,
             $"{fast.SchemeId}/{def.SchemeId}/{recall.SchemeId}/{minimal.SchemeId}");
@@ -202,7 +202,7 @@ internal static class SchemeRegistryTests
         foreach (var plan in new[] { fast, def, recall, minimal })
         {
             var ids = plan.Steps.Select(s => s.Id).ToArray();
-            Program.Check($"scheme: {plan.SchemeId} 步骤 id 唯一",
+            Program.Check($"scheme: {plan.SchemeId} step ids are unique",
                 ids.Distinct(StringComparer.Ordinal).Count() == ids.Length,
                 string.Join(',', ids));
         }
@@ -233,12 +233,12 @@ internal static class SchemeRegistryTests
                 .Where(step => step.Expression?.Contains('*') == true)
                 .Select(step => step.Id)
                 .ToArray();
-            Program.Check($"Q5: minimal@1「{query}」无前缀",
+            Program.Check($"Q5: minimal@1 {query} has no prefix",
                 minimalStars.Length == 0, string.Join(',', minimalStars));
-            Program.Check($"Q5: minimal@1「{query}」不含 Prefix 形状",
+            Program.Check($"Q5: minimal@1 {query} has no Prefix shape",
                 minimal.Steps.All(step => step.Kind != MatchKind.Prefix),
                 string.Join(',', minimal.Steps.Select(step => step.Kind)));
-            Program.Check($"Q5: minimal@1「{query}」计划标记 IncludePrefix=false",
+            Program.Check($"Q5: minimal@1 {query} sets IncludePrefix=false",
                 !minimal.IncludePrefix);
         }
 
@@ -247,10 +247,10 @@ internal static class SchemeRegistryTests
             new SearchRequest { Query = "爱" }, Analyzer.AnalyzeQuery("爱"), meta,
             Get(SchemeIds.Minimal));
         var singleExpression = single.Steps[0].Expression ?? "";
-        Program.Check("Q5: minimal@1 单字不做 字* 改写",
+        Program.Check("Q5: minimal@1 does not rewrite single characters as 字*",
             singleExpression.Contains("\"爱\"", StringComparison.Ordinal)
             && !singleExpression.Contains('*'), singleExpression);
-        Program.Check("Q5: minimal@1 单字 kind=Exact",
+        Program.Check("Q5: minimal@1 single characters are kind=Exact",
             single.Steps[0].Kind == MatchKind.Exact, single.Steps[0].Kind.ToString());
 
         // fast / default / recall 仍允许前缀（与改前逐字节一致）——「我爱你」的末词与单字都带 *。
@@ -259,9 +259,9 @@ internal static class SchemeRegistryTests
             var plan = SearchPlanCompiler.Compile(
                 new SearchRequest { Query = "我爱你" }, Analyzer.AnalyzeQuery("我爱你"), meta, Get(id));
             var expression = plan.Steps[0].Expression ?? "";
-            Program.Check($"Q5: {id} 仍保留前缀",
+            Program.Check($"Q5: {id} still keeps the prefix",
                 plan.IncludePrefix && expression.Contains('*'), expression);
-            Program.Check($"Q5: {id}「我爱你」表达式与默认编译一致",
+            Program.Check($"Q5: {id} compiles 我爱你 the same as the default",
                 expression == SearchQuery.CompileMatch(
                     Analyzer.AnalyzeQuery("我爱你"), metadata: false),
                 expression);
@@ -273,7 +273,7 @@ internal static class SchemeRegistryTests
         var dir = ResolveVectorDir();
         if (dir is null)
         {
-            Program.Check("scheme vectors 目录存在", false, "找不到 tests/vectors/scheme");
+            Program.Check("the scheme vectors directory exists", false, "tests/vectors/scheme not found");
             return;
         }
 
@@ -298,7 +298,7 @@ internal static class SchemeRegistryTests
                 }
             }
         }
-        Program.Check("scheme vectors 含用例", cases > 0, cases.ToString());
+        Program.Check("scheme vectors contain cases", cases > 0, cases.ToString());
     }
 
     private static void RunVectorCase(string line)
@@ -358,7 +358,7 @@ internal static class SchemeRegistryTests
         foreach (var id2 in new[] { SchemeIds.Fast, SchemeIds.Minimal })
         {
             var forbidden = passes[id2].Where(p => p != SearchPassNames.Lexical).ToArray();
-            Program.Check($"{id2} {id} 只含 lexical", forbidden.Length == 0,
+            Program.Check($"{id2} {id} only contains lexical", forbidden.Length == 0,
                 string.Join(',', forbidden));
         }
 
@@ -369,7 +369,7 @@ internal static class SchemeRegistryTests
             .Where(step => step.Expression?.Contains('*') == true)
             .Select(step => step.Id)
             .ToArray();
-        Program.Check($"{id} minimal@1 无前缀", stars.Length == 0, string.Join(',', stars));
+        Program.Check($"{id} minimal@1 has no prefix", stars.Length == 0, string.Join(',', stars));
     }
 
     private static SearchScheme Get(string id)

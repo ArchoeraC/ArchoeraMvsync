@@ -2653,7 +2653,7 @@ fn buildMonoFrames(allocator: Allocator, samples_per_frame: usize, frame_values:
     return buildAlacM4a(allocator, .{ .alac = cookie }, @intCast(samples_per_frame), frames.items, 0);
 }
 
-test "m4a 集成: 单声道未压缩端到端（Info + 多帧 read + EOF + position）" {
+test "m4a integration: mono uncompressed end to end (info + multi-frame read + EOF + position)" {
     const vals1 = [_]i32{ 100, -200, 0, 4660 };
     const vals2 = [_]i32{ 1, 2, 3, 4 };
     const file = try buildMonoFrames(testing.allocator, 4, &.{ &vals1, &vals2 });
@@ -2683,7 +2683,7 @@ test "m4a 集成: 单声道未压缩端到端（Info + 多帧 read + EOF + posit
     try testing.expectEqual(@as(i64, 0), dec.positionMs());
 }
 
-test "m4a 集成: 立体声 24bit → 32bit 输出左移 8（交错）" {
+test "m4a integration: stereo 24-bit -> 32-bit output shifted left 8 (interleaved)" {
     const vals = [_]i32{ 1, -1, 2, -2, 3, -3, 4, -4 }; // L0 R0 L1 R1 ...
     const fr = try writeUncompressedFrame(24, 2, &vals);
     defer testing.allocator.free(fr);
@@ -2712,7 +2712,7 @@ test "m4a 集成: 立体声 24bit → 32bit 输出左移 8（交错）" {
     try testing.expectEqualSlices(u8, &expect, &out);
 }
 
-test "m4a 集成: seek 整帧对齐（frame_offsets 精确落点）" {
+test "m4a integration: seek aligned to whole frames (exact frame_offsets landing)" {
     // 6 帧 × 4 样本，值 1..24；采样率 1000Hz → 样本号 = 毫秒数
     var frames2 = std.ArrayList([]const u8).empty;
     defer frames2.deinit(testing.allocator);
@@ -2754,7 +2754,7 @@ test "m4a 集成: seek 整帧对齐（frame_offsets 精确落点）" {
     try testing.expectEqualSlices(u8, &.{ 0x01, 0x00 }, &out); // 1
 }
 
-test "m4a 集成: 多 chunk（stsc 多 run + 余数）顺序读取" {
+test "m4a integration: sequential read across multiple chunks (stsc multiple runs + remainder)" {
     // 3 帧 × 4 样本，每 chunk 2 帧 → chunks [2,1] → stsc runs [(1,2),(3,1)]，
     // stco 2 个偏移；值 1..12
     var frames = std.ArrayList([]const u8).empty;
@@ -2791,7 +2791,7 @@ test "m4a 集成: 多 chunk（stsc 多 run + 余数）顺序读取" {
     try testing.expectEqual(@as(usize, 0), try dec.read(&out, 12, &ch)); // EOF
 }
 
-test "m4a 集成: mdat 截断（样本不足）→ Corrupt" {
+test "m4a integration: truncated mdat (too few samples) -> Corrupt" {
     const vals = [_]i32{ 1, 2, 3, 4 };
     const fr = try writeUncompressedFrame(16, 1, &vals);
     defer testing.allocator.free(fr);
@@ -2810,7 +2810,7 @@ test "m4a 集成: mdat 截断（样本不足）→ Corrupt" {
     try testing.expectError(error.Corrupt, dec.read(&out, 8, &ch));
 }
 
-test "m4a 集成: 缺 stts / 缺 stco → UnsupportedFormat（按分片 init 处理）" {
+test "m4a integration: missing stts or stco -> UnsupportedFormat (handled as a fragment init)" {
     const vals = [_]i32{ 1, 2, 3, 4 };
     const fr = try writeUncompressedFrame(16, 1, &vals);
     defer testing.allocator.free(fr);
@@ -2833,7 +2833,7 @@ test "m4a 集成: 缺 stts / 缺 stco → UnsupportedFormat（按分片 init 处
     try testing.expectError(error.UnsupportedFormat, openMem(testing.allocator, file, &info));
 }
 
-test "m4a 集成: 分片 MP4 空表且无 moof → UnsupportedFormat" {
+test "m4a integration: fragmented MP4 with empty tables and no moof -> UnsupportedFormat" {
     const vals = [_]i32{ 1, 2, 3, 4 };
     const fr = try writeUncompressedFrame(16, 1, &vals);
     defer testing.allocator.free(fr);
@@ -2852,7 +2852,7 @@ test "m4a 集成: 分片 MP4 空表且无 moof → UnsupportedFormat" {
     try testing.expectError(error.UnsupportedFormat, openMem(testing.allocator, file, &info));
 }
 
-test "m4a 集成: fMP4 分片（moof/trun）建表并解码" {
+test "m4a integration: fMP4 fragments (moof/trun) build the table and decode" {
     const vals = [_]i32{ 1, 2, 3, 4 };
     const fr = try writeUncompressedFrame(16, 1, &vals);
     defer testing.allocator.free(fr);
@@ -2931,7 +2931,7 @@ test "m4a 集成: fMP4 分片（moof/trun）建表并解码" {
     try testing.expectEqual(@as(usize, 0), try dec.read(&pcm, 4, &ch)); // EOF
 }
 
-test "m4a 集成: 音频轨但 stsd 无 alac 条目 → open UnsupportedFormat（回退 验收基准）" {
+test "m4a integration: audio track without an alac entry in stsd -> open UnsupportedFormat (baseline fallback)" {
     // 手工构建：stsd 只有一个 'mp4a' 条目（无 alac cookie）→ parseStsd 返回 false，
     // hdlr='soun' 已存在 → has_audio → UnsupportedFormat（引擎回退 验收基准 解 AAC）
     const cookie = makeCookie(4096, 16, 1, 44100, 40, 10, 14);
@@ -2948,7 +2948,7 @@ test "m4a 集成: 音频轨但 stsd 无 alac 条目 → open UnsupportedFormat�
     try testing.expectError(error.UnsupportedFormat, openMem(testing.allocator, file, &info));
 }
 
-test "m4a 集成: AAC 轨（mp4a+esds）识别与解码" {
+test "m4a integration: AAC track (mp4a+esds) detection and decode" {
     // ASC：AAC-LC, 48kHz(索引3), stereo(2)
     // 位：object_type(5)=00010, sf_idx(4)=0011, chan_cfg(4)=0010, frame_short(1)=0
     //     00010001100100 → 前 14 位有效，补 2 位 → 0x11 0x90
@@ -3083,7 +3083,7 @@ fn checkDelegateSample(set: SampleSet, min_corr: f64, print: bool) !void {
         if (print) {
             const c = compareS16(buf.items[0..@min(buf.items.len, set.s16.len)], set.s16[0..@min(buf.items.len, set.s16.len)]);
             std.debug.print(
-                "m4a {s}: sr={d} ch={d} mine={d} golden={d}（mp3 codec 层与 ffmpeg 有差异，不逐样本断言）corr={d:.4} max_abs={d} equal {d}/{d}\n",
+                "m4a {s}: sr={d} ch={d} mine={d} golden={d} (mp3 codec layer differs from ffmpeg, not asserted per sample) corr={d:.4} max_abs={d} equal {d}/{d}\n",
                 .{ set.codec_name, set.rate, set.ch, buf.items.len, set.s16.len, c.corr, c.max_abs, c.equal, c.n },
             );
         }
@@ -3117,41 +3117,41 @@ const s_eac3_st48_s16 = @embedFile("m4a/samples/f_eac3_st48.s16");
 const s_mp3_dot = @embedFile("m4a/samples/f_mp3_dot.mp4");
 const s_mp3_dot_s16 = @embedFile("m4a/samples/f_mp3_dot.s16");
 
-test "m4a 委托: FLAC 轨（'fLaC'+dfLa，mono 44.1k）端到端 == 验收基准（逐样本一致）" {
+test "m4a delegate: FLAC track (fLaC + dfLa, mono 44.1k) end to end == baseline (sample identical)" {
     try checkDelegateSample(.{ .mp4 = s_flac_m44, .s16 = s_flac_m44_s16, .rate = 44100, .ch = 1, .codec_name = "flac" }, 0.999999, true);
 }
 
-test "m4a 委托: FLAC 轨（'fLaC'+dfLa，stereo 48k）端到端 == 验收基准（逐样本一致）" {
+test "m4a delegate: FLAC track (fLaC + dfLa, stereo 48k) end to end == baseline (sample identical)" {
     try checkDelegateSample(.{ .mp4 = s_flac_st48, .s16 = s_flac_st48_s16, .rate = 48000, .ch = 2, .codec_name = "flac" }, 0.999999, true);
 }
 
-test "m4a 委托: Opus 轨（'Opus'+dOps，mono→48k）端到端 ≈ 验收基准（pre-skip 120）" {
+test "m4a delegate: Opus track (Opus + dOps, mono->48k) end to end ~= baseline (pre-skip 120)" {
     try checkDelegateSample(.{ .mp4 = s_opus_m44, .s16 = s_opus_m44_s16, .rate = 48000, .ch = 1, .codec_name = "opus" }, 0.999, true);
 }
 
-test "m4a 委托: Opus 轨（'Opus'+dOps，stereo 48k）端到端 ≈ 验收基准（pre-skip 120）" {
+test "m4a delegate: Opus track (Opus + dOps, stereo 48k) end to end ~= baseline (pre-skip 120)" {
     try checkDelegateSample(.{ .mp4 = s_opus_st48, .s16 = s_opus_st48_s16, .rate = 48000, .ch = 2, .codec_name = "opus" }, 0.999, true);
 }
 
-test "m4a 委托: AC-3 轨（'ac-3'，stereo 48k，elst priming 256）端到端 ≈ 验收基准" {
+test "m4a delegate: AC-3 track (ac-3, stereo 48k, elst priming 256) end to end ~= baseline" {
     try checkDelegateSample(.{ .mp4 = s_ac3_st48, .s16 = s_ac3_st48_s16, .rate = 48000, .ch = 2, .codec_name = "ac3" }, 0.999, true);
 }
 
-test "m4a 委托: AC-3 轨（'ac-3'，mono 44.1k，elst priming 256）端到端 ≈ 验收基准" {
+test "m4a delegate: AC-3 track (ac-3, mono 44.1k, elst priming 256) end to end ~= baseline" {
     try checkDelegateSample(.{ .mp4 = s_ac3_m44, .s16 = s_ac3_m44_s16, .rate = 44100, .ch = 1, .codec_name = "ac3" }, 0.999, true);
 }
 
-test "m4a 委托: E-AC-3 轨（'ec-3'，stereo 48k，elst priming 256）端到端 ≈ 验收基准" {
+test "m4a delegate: E-AC-3 track (ec-3, stereo 48k, elst priming 256) end to end ~= baseline" {
     try checkDelegateSample(.{ .mp4 = s_eac3_st48, .s16 = s_eac3_st48_s16, .rate = 48000, .ch = 2, .codec_name = "eac3" }, 0.999, true);
 }
 
-test "m4a 委托: MP3 轨（'.mp3'，stereo 44.1k，elst priming 1105）端到端（容器接入）" {
+test "m4a delegate: MP3 track (.mp3, stereo 44.1k, elst priming 1105) end to end (container sink)" {
     // 自研 mp3 内核与 验收基准 有 codec 层差异（mka 同，§见 fmt/mka/lib.zig 模块头注）：
     // 逐样本 ±1/末帧偏少；本测试锁 m4a 容器接入（帧直拼 + priming/cap）与确定性。
     try checkDelegateSample(.{ .mp4 = s_mp3_dot, .s16 = s_mp3_dot_s16, .rate = 44100, .ch = 2, .codec_name = "mp3", .allow_short = 1152 * 2 * 4, .skip_corr = true }, 0, true);
 }
 
-test "m4a 委托: FLAC 轨 seek（mono 44.1k，0.3s 与 验收基准 golden 同段一致）" {
+test "m4a delegate: FLAC track seek (mono 44.1k, 0.3s matches the same baseline golden segment)" {
     var info: decoder.Info = undefined;
     var reader = io.Reader.openMem(s_flac_m44);
     var dec = try open(testing.allocator, &reader, &info);
@@ -3176,7 +3176,7 @@ test "m4a 委托: FLAC 轨 seek（mono 44.1k，0.3s 与 验收基准 golden 同�
     try testing.expect(cmp.corr > 0.999999);
 }
 
-test "m4a 委托: AC-3 轨 seek + 容器 priming（stereo 48k，0.315s 与 golden 同段一致）" {
+test "m4a delegate: AC-3 track seek + container priming (stereo 48k, 0.315s matches the golden segment)" {
     var reader = io.Reader.openMem(s_ac3_st48);
     var info: decoder.Info = undefined;
     var dec = try open(testing.allocator, &reader, &info);
@@ -3265,7 +3265,7 @@ fn checkAlsSample(set: AlsSet) !void {
     try testing.expectEqual(c.n, c.equal);
 }
 
-test "m4a 委托: ALS 轨（adapt_order+RA，2ch 48k）== 验收基准（逐样本一致，全轨 MD5+前缀）" {
+test "m4a delegate: ALS track (adapt_order+RA, 2ch 48k) == baseline (sample identical, whole-track md5 + prefix)" {
     try checkAlsSample(.{
         .mp4 = s_als_00,
         .pre = s_als_00_pre,
@@ -3277,7 +3277,7 @@ test "m4a 委托: ALS 轨（adapt_order+RA，2ch 48k）== 验收基准（逐样�
     });
 }
 
-test "m4a 委托: ALS 轨（BGMC，2ch 48k）== 验收基准（逐样本一致，全轨 MD5+前缀）" {
+test "m4a delegate: ALS track (BGMC, 2ch 48k) == baseline (sample identical, whole-track md5 + prefix)" {
     try checkAlsSample(.{
         .mp4 = s_als_05,
         .pre = s_als_05_pre,

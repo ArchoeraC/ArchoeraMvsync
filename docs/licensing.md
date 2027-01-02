@@ -30,7 +30,7 @@
 | 扫描器（C#） | `app/core/scanner/THIRD-PARTY-LICENSES.md` | TagLibSharp / SQLitePCLRaw / SQLite |
 | 本地搜索索引器（C#） | `app/core/indexer/THIRD-PARTY-LICENSES.md` | ToolGood.Words / SQLitePCLRaw / SQLite / Microsoft.Data.Sqlite；数据表 `nfkc.tsv` / `accent_fold.tsv` / `variant_fold.tsv` / `def_en2hanzi.tsv` / `def_hanzi2en.tsv` / `ja_readings.tsv` 派生自 Unicode（Unicode License，含 Unihan `kDefinition` / `kJapanese` / `kSimplifiedVariant` + `kJapaneseOldVariant`、以及 NFD 规范分解）；`kana_romaji.tsv` 为自研（标准罗马字事实） |
 | 刮削器（C++） | `app/core/scraper/THIRD-PARTY-LICENSES.md` | TagLib / nlohmann-json |
-| Subsonic（Go + Rust） | `app/core/subsonic/THIRD-PARTY-LICENSES.md` | 转码器 / Go 依赖 |
+| Songloft 客户端（Go） | `app/core/songloft/THIRD-PARTY-LICENSES.md` | Go 运行时 / 标准库（BSD-3-Clause），无第三方 Go module |
 
 第三方依赖按各自许可证引入（含 Permissive 与 LGPL-2.1+/LGPL-3.0+/MPL-2.0 等 weak-copyleft，
 以及曾为 MIT、现为 AGPL-3.0-only 的 AMLL 歌词引擎；本项目参考其旧版 MIT 实现，并以 AGPL-3.0-or-later 分发），逐项见上表各模块
@@ -83,7 +83,7 @@
 - 严禁引入 **SSPL / BSL / SSPL / 商业源可用但禁止商业使用** 以及各类源码可用但非OSI/FSF认可的许可（自定义禁止商业使用协议等）的代码链接进本项目；
   > 备注：仅作为完全独立外部工具、不构成衍生作品的脚本不在此限制，但原则上也不建议合入主仓库。
 - 所有引入的第三方代码必须在**对应模块**的 `THIRD-PARTY-LICENSES.md` 中逐项列明（包括上游来源、许可证、版权、涉及的模块与文件范围）。
-- **UI 设计规格（[ArchoeraMusic-UI](https://github.com/ArchoeraC/ArchoeraMusic-UI)）**：现行版本为 **MIT**，早期版本为 **AGPL-3.0-or-later**（按所钉 commit 的 `LICENSE` 判定）。MIT 允许复制、修改、合并、再许可与分发，与本仓库 AGPL-3.0-or-later 兼容；复制其内容时唯一硬性义务是保留版权与许可声明（登记 [acknowledgements.md](acknowledgements.md) 属溯源惯例，非许可条件）。反向：AGPL 代码放进 MIT 仓库不会变成 MIT，含 AGPL 代码的分发须整体满足 AGPL；要保持该仓库纯 MIT 就不要混入。另注意 MIT 不改变应用源码 / 品牌 / 字体 / 封面美术的许可。边界见 [ui-design-baseline.md](ui-design-baseline.md)。
+- **UI 设计规格（[ArchoeraMusic-UI](https://github.com/ArchoeraC/ArchoeraMusic-UI)）**：现行版本为 **MIT**，早期版本为 **AGPL-3.0-or-later**（按所钉 commit 的 `LICENSE` 判定）。MIT 允许复制、修改、合并、再许可与分发，与本仓库 AGPL-3.0-or-later 兼容；复制其内容时唯一硬性义务是保留版权与许可声明（登记 [acknowledgements.md](acknowledgements.md) 属溯源惯例，非许可条件）。本仓库的 UI 设计实现作为应用源码的一部分，同样整体按 **AGPL-3.0-or-later** 分发：第三方在履行 AGPL 义务（保留声明、标注修改、提供对应源码等）的前提下，可自由使用、复制、修改与分发本仓库 UI 代码、样式与截图，仓库内的设计流程文档不附加额外限制。反向：AGPL 代码放进 MIT 仓库不会变成 MIT，含 AGPL 代码的分发须整体满足 AGPL；要保持该仓库纯 MIT 就不要混入。另注意 MIT 不改变本仓库应用源码 / 品牌 / 字体 / 封面美术的许可状态（应用源码含 UI 实现仍为 AGPL，品牌 / 字体 / 封面美术按各自条款）。边界见 [ui-design-baseline.md](ui-design-baseline.md)。
 
 ## 3. 商业合作（不构成授权）
 

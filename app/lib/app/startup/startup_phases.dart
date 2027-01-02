@@ -23,6 +23,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../apis/runtime.dart';
 import '../../l10n/generated/app_localizations.dart';
+import '../../l10n/l10n.dart';
 import '../../services/deeplink/deep_link_router.dart';
 import '../../services/log/log.dart';
 import '../../services/mcp/mcp_key_store.dart';
@@ -83,7 +84,7 @@ void initLogging(AppPrefs prefs) {
   // 启动标记：与退出标记配对，用于区分「闪退」与「被外部结束 / 正常退出」。
   Log.i(
     'startup',
-    'ArchoeraMvsync 启动 pid=$pid platform=${Platform.operatingSystem} '
+    'ArchoeraMvsync startup pid=$pid platform=${Platform.operatingSystem} '
         'logLevel=${Log.minLevel.label}',
   );
   // 查询日志（本机 JSONL，供 T2-7 助词容错矩阵分析）：与「日志落盘」同一开关，
@@ -124,10 +125,10 @@ Future<void> confirmElevation(
       locale: startupLocale(prefs),
     );
     if (!proceed) {
-      Log.i('startup', '已拒绝以提权身份启动（${elevation.kind?.name}）');
+      Log.i('startup', 'refused to start elevated (${elevation.kind?.name})');
       exit(0);
     }
-    Log.w('startup', '用户确认以提权身份继续启动（${elevation.kind?.name}）');
+    Log.w('startup', 'user confirmed continuing elevated (${elevation.kind?.name})');
   }
 }
 
@@ -163,7 +164,7 @@ Future<bool> claimSingleInstance(
     // 原生 forward 返回负值表示「命令行里有深链但转发失败」；args 兜底覆盖
     // 桥接不可用的情况。
     if (forwarded < 0 || args.any(isDeepLinkArg)) {
-      Log.w('startup', '深链回调未能转交给首实例（forward=$forwarded），静默退出：$args');
+      Log.w('startup', 'deep link not forwarded to first instance (forward=$forwarded), exiting silently: $args');
       exit(0);
     }
     mountSecondInstanceNotice(platformCaps, prefs);
@@ -231,16 +232,16 @@ Future<void> prepareNativeRuntime() async {
   // 版本号自内置 pubspec.yaml 读取。
   await loadAppVersion();
   // 版本一并落日志：崩溃报告里的调用栈偏移要与对应构建的二进制对齐。
-  Log.i('startup', '版本 $appVersion');
+  Log.i('startup', 'version $appVersion');
   // 显示后端落日志：Linux 下「以 X11 启动」/ `--x11` 生效与否、以及缩放问题
   // 排查都靠这一行（见 docs/troubleshooting.md）。
   if (Platform.isLinux) {
     String env(String key) => Platform.environment[key] ?? '-';
     Log.i(
       'startup',
-      'Linux 显示后端：${linuxActiveBackend() ?? '未知'}'
-      '（GDK_BACKEND=${env('GDK_BACKEND')}，DISPLAY=${env('DISPLAY')}，'
-      'WAYLAND_DISPLAY=${env('WAYLAND_DISPLAY')}）',
+      'linux display backend: ${linuxActiveBackend() ?? 'unknown'}'
+      ' (GDK_BACKEND=${env('GDK_BACKEND')}, DISPLAY=${env('DISPLAY')}, '
+      'WAYLAND_DISPLAY=${env('WAYLAND_DISPLAY')})',
     );
   }
   // NT 封面 CDN 拒绝 Dart 默认 UA（403）；Image.network 经 NetworkImage
@@ -261,26 +262,29 @@ Future<VaultSessionStore> initializeVaultAndSecrets(AppPrefs prefs) async {
   // 首帧**（2026-12-01「偶发启动未响应且无日志」排查结论）。
   StreamingStore.defaultScheme = prefs.credentialScheme;
   final vaultReady = await VaultProcess.prepare();
-  Log.i('vault', '启动校验结果：${vaultReady ? '可用' : '不可用（本次启动降级）'}');
+  Log.i(
+    'vault',
+    'startup check result: ${vaultReady ? 'available' : 'unavailable (degraded for this start)'}',
+  );
   final sessionStore = VaultSessionStore(defaultScheme: prefs.credentialScheme);
   final sessionSw = Stopwatch()..start();
   await sessionStore.initialize();
   Log.i(
     'vault',
-    '会话存储加载完成（${sessionSw.elapsedMilliseconds}ms，'
-        'available=${sessionStore.vaultAvailable}，'
-        'needsPassword=${sessionStore.needsPassword}，'
-        'needsRecovery=${sessionStore.needsRecovery}）',
+    'session store loaded (${sessionSw.elapsedMilliseconds}ms, '
+        'available=${sessionStore.vaultAvailable}, '
+        'needsPassword=${sessionStore.needsPassword}, '
+        'needsRecovery=${sessionStore.needsRecovery})',
   );
   if (!sessionStore.vaultAvailable) {
     // 区分两种"不可用"：① m1/m2a **本会话未解锁**（启动期正常态，用户解开即可）
     // ② 真正不可用（缺二进制/损坏/份额不配对）。前者不该报 WARN——那会把正常启动
     // 刷成故障告警（2026-10-14 实录：每次启动都出现，被误读为"登录验证失败"）。
     if (sessionStore.needsPassword || sessionStore.needsRecovery) {
-      Log.i('vault', '凭据保险库待解锁（本会话）：登录态将在解锁后恢复，未解锁期间仅内存');
+      Log.i('vault', 'vault awaiting unlock (this session): login state is restored after unlock, memory only until then');
     } else {
       // 凭据保险库不可用：登录态仅内存保留（不静默降级为明文持久化）
-      Log.w('vault', '凭据保险库不可用，登录态将不持久化（重启需重新登录）');
+      Log.w('vault', 'vault unavailable, login state will not be persisted (login again after restart)');
     }
   }
   // 流媒体服务器凭据从 vault 预取进内存缓存（[load] 同步接口的凭据来源，
@@ -289,10 +293,10 @@ Future<VaultSessionStore> initializeVaultAndSecrets(AppPrefs prefs) async {
   await StreamingStore.preloadSecrets();
   Log.i(
     'vault',
-    '流媒体凭据预取完成（${streamSw.elapsedMilliseconds}ms，'
-        'mode=${StreamingStore.mode}，'
-        'needsPassword=${StreamingStore.needsPassword}，'
-        'needsRecovery=${StreamingStore.needsRecovery}）',
+    'streaming credential prefetch done (${streamSw.elapsedMilliseconds}ms, '
+        'mode=${StreamingStore.mode}, '
+        'needsPassword=${StreamingStore.needsPassword}, '
+        'needsRecovery=${StreamingStore.needsRecovery})',
   );
   // MCP 访问密钥（SEC-10）：权威存储于凭据保险库（uid `mcp:accessKey`），
   // 历史明文 `prefs.json` 值一次性迁移并清除。vault 不可用时回退历史值，
@@ -300,7 +304,7 @@ Future<VaultSessionStore> initializeVaultAndSecrets(AppPrefs prefs) async {
   try {
     await McpKeyStore.load(resolveDataDir());
   } catch (e) {
-    Log.w('mcp', 'MCP 访问密钥加载失败（将按需重新生成）：$e');
+    Log.w('mcp', 'MCP access key load failed (will regenerate on demand): $e');
   }
   return sessionStore;
 }
@@ -332,8 +336,14 @@ void mountApplication(PlatformCapabilities platformCaps, AppPrefs prefs) {
   if (platformCaps.deepLinkAvailable && prefs.registerProtocol) {
     unawaited(platformCaps.deepLink.register('archoera'));
   }
+  // 非 Widget 层的文案（API / 服务错误提示）跟随设置语言：把 l10nProvider
+  // 的读取接到 l10n.dart，并在 ProviderScope 创建后（首帧前）绑定。
   runApp(
-    const ProviderScope(child: TrayIntegration(child: ArchoeraMvsyncApp())),
+    const ProviderScope(
+      child: _L10nBinding(
+        child: TrayIntegration(child: ArchoeraMvsyncApp()),
+      ),
+    ),
   );
   // 缩放排查：首帧后记录引擎实际使用的 DPR 与物理/逻辑尺寸。GTK3 只支持
   // 整数缩放（Flutter Linux 嵌入层读 gtk_widget_get_scale_factor），合成器
@@ -345,4 +355,28 @@ void mountApplication(PlatformCapabilities platformCaps, AppPrefs prefs) {
   WidgetsBinding.instance.addPostFrameCallback(
     (_) => deepLinkRouter.markReady(),
   );
+}
+
+/// 把 `l10nProvider` 接到非 Widget 层（见 `l10n.dart` 的 `currentL10n`）。
+///
+/// 挂载在 `ProviderScope` 内、应用根之上：`initState` 里绑定一次，
+/// 这样 API / 服务拼错误信息时也能跟随「设置 → 界面语言」。
+class _L10nBinding extends ConsumerStatefulWidget {
+  const _L10nBinding({required this.child});
+
+  final Widget child;
+
+  @override
+  ConsumerState<_L10nBinding> createState() => _L10nBindingState();
+}
+
+class _L10nBindingState extends ConsumerState<_L10nBinding> {
+  @override
+  void initState() {
+    super.initState();
+    bindL10n(ref);
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }

@@ -22,16 +22,17 @@
 set -eu
 
 MANIFEST_NAME="ARCHOERA-NATIVE-MANIFEST.txt"
+SIG_NAME="ARCHOERA-NATIVE-MANIFEST.sig1"
 
 if [ "$#" -lt 1 ]; then
-  echo "用法: $0 <native_dir> [extra_file ...]" >&2
+  echo "usage: $0 <native_dir> [extra_file ...]" >&2
   exit 2
 fi
 
 NATIVE_DIR="$1"
 shift
 
-[ -d "$NATIVE_DIR" ] || { echo "目录不存在: $NATIVE_DIR" >&2; exit 1; }
+[ -d "$NATIVE_DIR" ] || { echo "directory not found: $NATIVE_DIR" >&2; exit 1; }
 
 OUT="$NATIVE_DIR/$MANIFEST_NAME"
 TMP="$OUT.tmp.$$"
@@ -46,7 +47,7 @@ hash_file() {
   elif command -v shasum >/dev/null 2>&1; then
     shasum -a 256 "$1"
   else
-    echo "缺少 sha256sum / shasum，无法生成完整性清单" >&2
+    echo "missing sha256sum / shasum, cannot generate integrity manifest" >&2
     exit 1
   fi
 }
@@ -55,13 +56,14 @@ add_file() {
   f="$1"
   [ -f "$f" ] || return 0
   base=$(basename "$f")
-  # 跳过清单自身与其临时文件。
+  # 跳过清单自身、其分离签名与临时文件（签名清单由签名阶段生成，不纳入自身哈希）。
   [ "$base" = "$MANIFEST_NAME" ] && return 0
+  [ "$base" = "$SIG_NAME" ] && return 0
   case "$base" in
     "$MANIFEST_NAME".tmp.*) return 0 ;;
   esac
   hash=$(hash_file "$f" | awk '{print $1}')
-  [ -n "$hash" ] || { echo "哈希失败: $f" >&2; exit 1; }
+  [ -n "$hash" ] || { echo "hash failed: $f" >&2; exit 1; }
   printf '%s  %s\n' "$hash" "$base" >> "$TMP"
 }
 
@@ -80,4 +82,4 @@ done
 # 排序去重后落盘。
 sort -u "$TMP" > "$OUT"
 
-echo "[gen_native_manifest] 已生成 ${OUT}（$(wc -l < "$OUT" | tr -d ' ') 项）"
+echo "[gen_native_manifest] generated ${OUT} ($(wc -l < "$OUT" | tr -d ' ') entries)"

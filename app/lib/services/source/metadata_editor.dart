@@ -16,6 +16,7 @@ library;
 
 import '../netease/track.dart';
 import '../scraper/tag_editor_service.dart';
+import '../../l10n/l10n.dart' show currentL10n;
 
 export '../scraper/tag_editor_service.dart'
     show TagEditorException, TrackTags, readTrackTags, writeTrackTags;
@@ -50,7 +51,9 @@ class LocalFileMetadataEditor implements MetadataEditor {
   String _pathOf(Track track) {
     final path = track.localPath;
     if (path == null || path.isEmpty) {
-      throw TagEditorException('缺少本地文件路径: ${track.title}');
+      throw TagEditorException(
+        '${currentL10n().tagEditorNoPath}: ${track.title}',
+      );
     }
     return path;
   }

@@ -8,6 +8,7 @@ library;
 import '../core/types.dart';
 import 'lyric.dart';
 import 'search.dart';
+import '../../../l10n/l10n.dart' show currentL10n;
 
 QmModule qmMatch = (params) async {
   final keywords = params['keywords'];
@@ -19,7 +20,9 @@ QmModule qmMatch = (params) async {
   });
   final songs = (searched as Map)['songs'] as List?;
   final song = songs == null || songs.isEmpty ? null : songs.first as Map;
-  if (song == null) return {'code': 404, 'message': '未找到匹配的歌曲'};
+  if (song == null) {
+    return {'code': 404, 'message': currentL10n().qqErrMatchNotFound};
+  }
 
   final lyricData = await qmLyric({
     'id': int.tryParse('${song['id']}') ?? 0,

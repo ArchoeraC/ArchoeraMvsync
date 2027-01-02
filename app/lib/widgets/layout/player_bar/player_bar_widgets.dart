@@ -23,47 +23,51 @@ class _BarCoverState extends ConsumerState<_BarCover> {
     final double coverRadius = ref.watch(
       appPrefsProvider.select((p) => p.coverRadius),
     );
-    return MouseRegion(
-      onEnter: (_) => setState(() => _hovered = true),
-      onExit: (_) => setState(() => _hovered = false),
-      cursor: widget.onTap == null
-          ? SystemMouseCursors.basic
-          : SystemMouseCursors.click,
-      child: GestureDetector(
-        onTap: widget.onTap,
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(coverRadius),
-          child: Stack(
-            children: [
-              CoverImage(
-                cover: widget.cover,
+    final borderRadius = BorderRadius.circular(coverRadius);
+    return SStateLayer(
+      enabled: widget.onTap != null,
+      onTap: widget.onTap,
+      borderRadius: borderRadius,
+      stateColor: Colors.white,
+      hoverColor: Colors.transparent,
+      pressedColor: Colors.white.withValues(alpha: 0.18),
+      focusColor: Colors.white.withValues(alpha: 0.12),
+      excludeFromSemantics: true,
+      onHoverChanged: (hovered) {
+        if (_hovered != hovered) setState(() => _hovered = hovered);
+      },
+      child: ClipRRect(
+        borderRadius: borderRadius,
+        child: Stack(
+          children: [
+            CoverImage(
+              cover: widget.cover,
+              width: _size,
+              height: _size,
+              radius: coverRadius,
+              iconSize: 22,
+            ),
+            AnimatedOpacity(
+              opacity: _hovered ? 1 : 0,
+              duration: animDuration(
+                context,
+                const Duration(milliseconds: 200),
+              ),
+              curve: Curves.easeOut,
+              child: Container(
                 width: _size,
                 height: _size,
-                radius: coverRadius,
-                iconSize: 22,
-              ),
-              AnimatedOpacity(
-                opacity: _hovered ? 1 : 0,
-                duration: animDuration(
-                  context,
-                  const Duration(milliseconds: 200),
-                ),
-                curve: Curves.easeOut,
-                child: Container(
-                  width: _size,
-                  height: _size,
-                  color: Colors.black.withValues(alpha: 0.4),
-                  child: const Center(
-                    child: Icon(
-                      EtaIcons.upSmall,
-                      color: Colors.white,
-                      size: 24,
-                    ),
+                color: Colors.black.withValues(alpha: 0.4),
+                child: const Center(
+                  child: Icon(
+                    EtaIcons.upSmall,
+                    color: Colors.white,
+                    size: 24,
                   ),
                 ),
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );

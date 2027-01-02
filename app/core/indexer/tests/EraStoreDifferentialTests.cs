@@ -56,7 +56,7 @@ internal static class EraStoreDifferentialTests
         var corpus = BuildCorpus(new Rng(0x9E37_2026u));
         var path = Path.Combine(dir, "search-1.eraindex");
         var result = IndexBuilder.Build(path, corpus.Docs, Options());
-        Program.Check("P9 语料: 600 doc / 6 段",
+        Program.Check("P9 corpus: 600 docs in 6 segments",
             corpus.Docs.Count == DocCount && result.SegmentCount == DocCount / SegmentDocs,
             $"{corpus.Docs.Count}/{result.SegmentCount}");
 
@@ -67,11 +67,11 @@ internal static class EraStoreDifferentialTests
             segs[s] = SegmentReaders.Open(raw, sections, (ushort)s);
 
         var counts = segs.Select(x => x.Docs.Count).ToArray();
-        Program.Check("P9 段: 每段 DocStore 计数 100",
+        Program.Check("P9 segments: each DocStore segment counts 100 docs",
             counts.All(c => c == SegmentDocs), string.Join(',', counts));
 
         var naive = new NaiveIndex(corpus.Segments);
-        Program.Check("P9 段: 朴素索引段数与引擎一致", naive.SegmentCount == segs.Length,
+        Program.Check("P9 segments: the naive index has the same segment count as the engine", naive.SegmentCount == segs.Length,
             $"{naive.SegmentCount}/{segs.Length}");
 
         var queries = new List<NaiveQuery>(QueryCount);
@@ -125,9 +125,9 @@ internal static class EraStoreDifferentialTests
 
         for (var s = 0; s < segs.Length; s++)
         {
-            Program.Check($"P9 差分 seg{s}: 完整序列一致（{queries.Count} 查询）",
+            Program.Check($"P9 differential seg{s}: the full sequence matches ({queries.Count} queries)",
                 fullBad[s] == 0, Truncate(fullDetail[s] ?? string.Empty, 300));
-            Program.Check($"P9 差分 seg{s}: top-20 顺序逐条一致",
+            Program.Check($"P9 differential seg{s}: the top-20 order matches entry by entry",
                 topBad[s] == 0, Truncate(topDetail[s] ?? string.Empty, 300));
         }
 
@@ -148,10 +148,10 @@ internal static class EraStoreDifferentialTests
             if (empty.EngineEmpty[i] && empty.NaiveEmpty[i]) bothEmpty++;
         }
 
-        Program.Check($"P9 空结果: 引擎/朴素空查询数一致（{n} 条）",
+        Program.Check($"P9 empty results: engine and naive agree on the empty query count ({n})",
             engineEmpty == naiveEmpty && bothEmpty == engineEmpty,
             $"engine={engineEmpty} naive={naiveEmpty} both={bothEmpty}");
-        Program.Check("P9 空结果: 非空查询占多数（防止两边都没实现的假绿）",
+        Program.Check("P9 empty results: most queries are non-empty (guards against a false green)",
             bothEmpty <= n * 4 / 5, $"both={bothEmpty}/{n}");
     }
 
@@ -180,7 +180,7 @@ internal static class EraStoreDifferentialTests
             if (!iter.Advance(entry.Doc) || iter.Current != entry.Doc)
             {
                 bad++;
-                detail = $"seg{pick.Segment} {pick.Field}:{pick.Term} doc{entry.Doc} 未命中";
+                detail = $"seg{pick.Segment} {pick.Field}:{pick.Term} doc{entry.Doc} miss";
                 continue;
             }
 
@@ -193,7 +193,7 @@ internal static class EraStoreDifferentialTests
                 + $"engine=[{string.Join(',', enginePos)}] naive=[{string.Join(',', naivePos)}]";
         }
 
-        Program.Check($"P9 位置: TermIter 与朴素一致（{sampled} 抽样）",
+        Program.Check($"P9 positions: TermIter matches the naive index ({sampled} sampled)",
             bad == 0 && sampled == PositionSamples, Truncate(detail, 300));
     }
 
@@ -230,7 +230,7 @@ internal static class EraStoreDifferentialTests
                     }
                 }
 
-        Program.Check($"P9 前缀: MaxExpansions 截断一致（{cases} 组）", bad == 0, Truncate(detail, 300));
+        Program.Check($"P9 prefix: MaxExpansions truncation matches ({cases} cases)", bad == 0, Truncate(detail, 300));
     }
 
     /* ------------------------------------------------------------------ */

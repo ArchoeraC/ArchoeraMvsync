@@ -95,12 +95,12 @@ public:
             const auto fileP = utf8ToPath(filePath);
             TagLib::FileRef f(fileP.c_str());
             if (f.isNull() || !f.file()) {
-                err = "无法打开文件: " + filePath;
+                err = "cannot open file: " + filePath;
                 return false;
             }
             TagLib::Tag* tag = f.tag();
             if (!tag) {
-                err = "文件不支持标签: " + filePath;
+                err = "format does not support tags: " + filePath;
                 return false;
             }
 
@@ -121,7 +121,7 @@ public:
             readExtended(f.file(), out);
             return true;
         } catch (const std::exception& e) {
-            err = std::string("读取标签异常: ") + e.what();
+            err = std::string("read tags exception: ") + e.what();
             return false;
         }
     }
@@ -160,7 +160,7 @@ public:
             }
             return true;
         } catch (const std::exception& e) {
-            lastError_ = std::string("标签写入异常: ") + e.what();
+            lastError_ = std::string("tag write exception: ") + e.what();
             err = lastError_;
             return false;
         }
@@ -350,7 +350,7 @@ private:
         const auto fileP = utf8ToPath(filePath);
         TagLib::MPEG::File f(fileP.c_str());
         if (!f.isValid()) {
-            lastError_ = "无法打开 MP3 文件: " + filePath;
+            lastError_ = "cannot open MP3 file: " + filePath;
             return false;
         }
         TagLib::ID3v2::Tag* id3 = f.ID3v2Tag(true);
@@ -358,7 +358,7 @@ private:
         applyId3Extended(id3, t);
         if (t.coverSet) applyId3Cover(id3, t);
         if (!f.save()) {
-            lastError_ = "保存 MP3 标签失败";
+            lastError_ = "save MP3 tags failed";
             return false;
         }
         return true;
@@ -368,7 +368,7 @@ private:
         const auto fileP = utf8ToPath(filePath);
         TagLib::FLAC::File f(fileP.c_str());
         if (!f.isValid()) {
-            lastError_ = "无法打开 FLAC 文件: " + filePath;
+            lastError_ = "cannot open FLAC file: " + filePath;
             return false;
         }
         TagLib::Ogg::XiphComment* vc = f.xiphComment(true);
@@ -376,7 +376,7 @@ private:
         applyXiphExtended(vc, t);
         if (t.coverSet) applyFlacCover(&f, t);
         if (!f.save()) {
-            lastError_ = "保存 FLAC 标签失败";
+            lastError_ = "save FLAC tags failed";
             return false;
         }
         return true;
@@ -390,7 +390,7 @@ private:
 
         if (!file->isValid()) {
             delete file;
-            lastError_ = "无法打开 OGG/Opus 文件: " + filePath;
+            lastError_ = "cannot open OGG/Opus file: " + filePath;
             return false;
         }
         auto* vc = dynamic_cast<TagLib::Ogg::XiphComment*>(file->tag());
@@ -400,7 +400,7 @@ private:
 
         if (!file->save()) {
             delete file;
-            lastError_ = "保存 OGG/Opus 标签失败";
+            lastError_ = "save OGG/Opus tags failed";
             return false;
         }
         delete file;
@@ -411,7 +411,7 @@ private:
         const auto fileP = utf8ToPath(filePath);
         TagLib::RIFF::WAV::File f(fileP.c_str());
         if (!f.isValid()) {
-            lastError_ = "无法打开 WAV 文件: " + filePath;
+            lastError_ = "cannot open WAV file: " + filePath;
             return false;
         }
         TagLib::ID3v2::Tag* id3 = f.ID3v2Tag();
@@ -419,7 +419,7 @@ private:
         applyId3Extended(id3, t);
         if (t.coverSet) applyId3Cover(id3, t);
         if (!f.save()) {
-            lastError_ = "保存 WAV 标签失败";
+            lastError_ = "save WAV tags failed";
             return false;
         }
         return true;
@@ -429,7 +429,7 @@ private:
         const auto fileP = utf8ToPath(filePath);
         TagLib::RIFF::AIFF::File f(fileP.c_str());
         if (!f.isValid()) {
-            lastError_ = "无法打开 AIFF 文件: " + filePath;
+            lastError_ = "cannot open AIFF file: " + filePath;
             return false;
         }
         TagLib::ID3v2::Tag* id3 = f.tag();
@@ -437,7 +437,7 @@ private:
         applyId3Extended(id3, t);
         if (t.coverSet) applyId3Cover(id3, t);
         if (!f.save()) {
-            lastError_ = "保存 AIFF 标签失败";
+            lastError_ = "save AIFF tags failed";
             return false;
         }
         return true;
@@ -447,7 +447,7 @@ private:
         const auto fileP = utf8ToPath(filePath);
         TagLib::MP4::File f(fileP.c_str());
         if (!f.isValid()) {
-            lastError_ = "无法打开 MP4/M4A 文件: " + filePath;
+            lastError_ = "cannot open MP4/M4A file: " + filePath;
             return false;
         }
         TagLib::MP4::Tag* tag = f.tag();
@@ -455,7 +455,7 @@ private:
         applyMp4Extended(tag, t);
         if (t.coverSet) applyMp4Cover(tag, t);
         if (!f.save()) {
-            lastError_ = "保存 MP4/M4A 标签失败";
+            lastError_ = "save MP4/M4A tags failed";
             return false;
         }
         return true;
@@ -465,19 +465,19 @@ private:
         const auto fileP = utf8ToPath(filePath);
         TagLib::FileRef f(fileP.c_str());
         if (f.isNull() || !f.file()) {
-            lastError_ = "无法打开文件: " + filePath;
+            lastError_ = "cannot open file: " + filePath;
             return false;
         }
         TagLib::Tag* tag = f.tag();
         if (!tag) {
-            lastError_ = "文件不支持标签写入";
+            lastError_ = "format does not support tag write";
             return false;
         }
         applyBasic(tag, t);
         applyExtendedGeneric(f.file(), t);
         if (t.coverSet) applyCoverGeneric(f.file(), t);
         if (!f.save()) {
-            lastError_ = "保存标签失败";
+            lastError_ = "save tags failed";
             return false;
         }
         return true;
@@ -617,7 +617,7 @@ private:
         } else if (mime == "image/jpeg") {
             format = TagLib::MP4::CoverArt::JPEG;
         } else {
-            SCRAPER_LOGW(NULL, "[tag_editor] MP4 不支持 %s 封面，跳过（仅 JPEG/PNG）",
+            SCRAPER_LOGW(NULL, "[tag_editor] MP4 does not support %s cover, skip (JPEG/PNG only)",
                          t.coverMime.c_str());
             return;
         }

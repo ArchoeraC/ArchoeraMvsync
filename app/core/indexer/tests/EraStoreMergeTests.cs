@@ -37,40 +37,40 @@ internal static class EraStoreMergeTests
             AddTombs(path, 1, new[] { 0 }); // seg1 的第 1 首死亡
 
             var before = IndexStats.Collect(path);
-            Program.Check("合并前: DeadDocs=2", before.DeadDocs == 2, before.DeadDocs.ToString());
-            Program.Check("合并前: DeadRatio=2/6",
+            Program.Check("before merge: DeadDocs=2", before.DeadDocs == 2, before.DeadDocs.ToString());
+            Program.Check("before merge: DeadRatio=2/6",
                 Math.Abs(before.DeadRatio - 2.0 / 6.0) < 1e-9, before.DeadRatio.ToString("F4"));
-            Program.Check("合并前: verify 通过", IndexVerifier.Verify(path).Ok,
+            Program.Check("before merge: verify passes", IndexVerifier.Verify(path).Ok,
                 string.Join(" | ", IndexVerifier.Verify(path).Errors));
 
             var result = Merger.Merge(path, new[] { 0, 1, 2 });
-            Program.Check("合并: LiveDocs=4", result.LiveDocs == 4, result.LiveDocs.ToString());
-            Program.Check("合并: DroppedDead=2", result.DroppedDead == 2, result.DroppedDead.ToString());
-            Program.Check("合并: NewSegment=3", result.NewSegment == 3, result.NewSegment.ToString());
-            Program.Check("合并: NewGen=当前+1", result.NewGen == 4, result.NewGen.ToString());
+            Program.Check("merge: LiveDocs=4", result.LiveDocs == 4, result.LiveDocs.ToString());
+            Program.Check("merge: DroppedDead=2", result.DroppedDead == 2, result.DroppedDead.ToString());
+            Program.Check("merge: NewSegment=3", result.NewSegment == 3, result.NewSegment.ToString());
+            Program.Check("merge: NewGen=current+1", result.NewGen == 4, result.NewGen.ToString());
 
             Manifest manifest;
             using (var file = IndexFile.Open(path))
             {
                 manifest = file.Current!;
-                Program.Check("合并: Gen 已提交", file.Gen == result.NewGen, file.Gen.ToString());
+                Program.Check("merge: the gen is committed", file.Gen == result.NewGen, file.Gen.ToString());
             }
-            Program.Check("合并: 只引用新段",
+            Program.Check("merge: only the new segment is referenced",
                 manifest.Sections.Count > 0 && manifest.Sections.All(s => s.SegmentId == 3),
                 string.Join(',', manifest.Sections.Select(s => s.SegmentId).Distinct()));
-            Program.Check("合并: DocCount=活 doc", manifest.DocCount == 4, manifest.DocCount.ToString());
+            Program.Check("merge: DocCount equals the live docs", manifest.DocCount == 4, manifest.DocCount.ToString());
 
             var stats = IndexStats.Collect(path);
-            Program.Check("合并后: DeadDocs=0", stats.DeadDocs == 0, stats.DeadDocs.ToString());
-            Program.Check("合并后: DeadRatio=0", stats.DeadRatio == 0, stats.DeadRatio.ToString("F4"));
-            Program.Check("合并后: Docs=4", stats.Docs == 4, stats.Docs.ToString());
+            Program.Check("after merge: DeadDocs=0", stats.DeadDocs == 0, stats.DeadDocs.ToString());
+            Program.Check("after merge: DeadRatio=0", stats.DeadRatio == 0, stats.DeadRatio.ToString("F4"));
+            Program.Check("after merge: Docs=4", stats.Docs == 4, stats.Docs.ToString());
 
             var raw = File.ReadAllBytes(path);
             var store = new DocStoreReader(SectionBody(raw, Section(manifest, SectionKind.DocStore, 3)));
-            Program.Check("合并后: 新段 DocStore=4", store.Count == 4, store.Count.ToString());
+            Program.Check("after merge: the new segment DocStore=4", store.Count == 4, store.Count.ToString());
 
             var report = IndexVerifier.Verify(path);
-            Program.Check("合并后: verify 通过", report.Ok, string.Join(" | ", report.Errors));
+            Program.Check("after merge: verify passes", report.Ok, string.Join(" | ", report.Errors));
         }
         finally
         {
@@ -99,7 +99,7 @@ internal static class EraStoreMergeTests
             AddTombs(path, 0, new[] { 0 }); // 丢掉 "alpha beta"
 
             var result = Merger.Merge(path, new[] { 0, 1, 2 });
-            Program.Check("内容: LiveDocs=4", result.LiveDocs == 4, result.LiveDocs.ToString());
+            Program.Check("content: LiveDocs=4", result.LiveDocs == 4, result.LiveDocs.ToString());
 
             var raw = File.ReadAllBytes(path);
             Manifest manifest;
@@ -108,12 +108,12 @@ internal static class EraStoreMergeTests
 
             var store = new DocStoreReader(
                 SectionBody(raw, Section(manifest, SectionKind.DocStore, (ushort)result.NewSegment)));
-            Program.Check("内容: title 只含活 doc",
+            Program.Check("content: title only contains live docs",
                 store.Count == 4
                 && store.Title(0) == "alpha" && store.Title(1) == "gamma"
                 && store.Title(2) == "alpha gamma" && store.Title(3) == "delta",
                 string.Join(',', Enumerable.Range(0, store.Count).Select(store.Title)));
-            Program.Check("内容: track 按字节序重排",
+            Program.Check("content: tracks are reordered by byte order",
                 store.Track(0)[0] == 2 && store.Track(1)[0] == 3
                 && store.Track(2)[0] == 4 && store.Track(3)[0] == 5,
                 $"{store.Track(0)[0]}/{store.Track(1)[0]}/{store.Track(2)[0]}/{store.Track(3)[0]}");
@@ -125,27 +125,27 @@ internal static class EraStoreMergeTests
 
             var alpha = dict.TryFind(FieldId.Title, "alpha", out var alphaInfo);
             var alphaEntries = alpha ? postings.DecodeAll(alphaInfo.PostOffset, alphaInfo.Df) : new();
-            Program.Check("内容: alpha df=2 且只含活 doc",
+            Program.Check("content: alpha df=2 and only live docs",
                 alpha && alphaInfo.Df == 2
                 && alphaEntries.Select(e => e.Doc).SequenceEqual(new[] { 0, 2 }),
                 string.Join(',', alphaEntries.Select(e => e.Doc)));
-            Program.Check("内容: alpha 位置与原始一致",
+            Program.Check("content: alpha positions match the original",
                 alphaEntries.Count == 2
                 && alphaEntries[0].Positions is [0] && alphaEntries[1].Positions is [0]);
 
             var gamma = dict.TryFind(FieldId.Title, "gamma", out var gammaInfo);
             var gammaEntries = gamma ? postings.DecodeAll(gammaInfo.PostOffset, gammaInfo.Df) : new();
-            Program.Check("内容: gamma 位置 [0] / [1]",
+            Program.Check("content: gamma positions [0] and [1]",
                 gamma && gammaInfo.Df == 2
                 && gammaEntries[0].Positions is [0] && gammaEntries[1].Positions is [1],
                 gamma ? string.Join('|', gammaEntries.Select(e => string.Join('.', e.Positions!))) : "miss");
 
-            Program.Check("内容: 死 doc 的 beta 词条被丢弃",
+            Program.Check("content: beta terms of the dead doc are dropped",
                 !dict.TryFind(FieldId.Title, "beta", out _));
 
             var singer = dict.TryFind(FieldId.Artist, "singer", out var singerInfo);
             var singerEntries = singer ? postings.DecodeAll(singerInfo.PostOffset, singerInfo.Df) : new();
-            Program.Check("内容: artist singer df=2",
+            Program.Check("content: artist singer df=2",
                 singer && singerInfo.Df == 2 && singerEntries.Count == 2,
                 singer ? $"df={singerInfo.Df}" : "miss");
         }
@@ -174,7 +174,7 @@ internal static class EraStoreMergeTests
 
             var bytesA = File.ReadAllBytes(pathA);
             var bytesB = File.ReadAllBytes(pathB);
-            Program.Check("确定性: 合并后逐字节一致",
+            Program.Check("determinism: byte-identical after merging",
                 bytesA.AsSpan().SequenceEqual(bytesB), $"{bytesA.Length}/{bytesB.Length}");
         }
         finally
@@ -207,7 +207,7 @@ internal static class EraStoreMergeTests
             {
                 Progress = progress =>
                 {
-                    if (progress.Phase == "commit") { aborted++; throw new InvalidOperationException("测试中止"); }
+                    if (progress.Phase == "commit") { aborted++; throw new InvalidOperationException("test aborted"); }
                 },
             };
 
@@ -221,20 +221,20 @@ internal static class EraStoreMergeTests
                 threw = true;
             }
 
-            Program.Check("中止: 在 commit 回调抛出", threw && aborted == 1, $"threw={threw}/{aborted}");
+            Program.Check("abort: throws inside the commit callback", threw && aborted == 1, $"threw={threw}/{aborted}");
 
             using (var file = IndexFile.Open(path))
             {
-                Program.Check("中止: Gen 仍是旧值", file.Gen == oldGen, file.Gen.ToString());
+                Program.Check("abort: the gen is still the old value", file.Gen == oldGen, file.Gen.ToString());
                 var now = file.Current!;
-                Program.Check("中止: 段引用未变",
+                Program.Check("abort: segment references are unchanged",
                     now.Sections.Select(s => (s.Kind, s.SegmentId, s.Offset, s.Length, s.Docs))
                         .SequenceEqual(oldSections),
                     $"{now.Sections.Count}/{oldSections.Count}");
             }
 
             var report = IndexVerifier.Verify(path);
-            Program.Check("中止: verify 仍通过（尾部垃圾被忽略）", report.Ok,
+            Program.Check("abort: verify still passes (trailing garbage is ignored)", report.Ok,
                 string.Join(" | ", report.Errors));
         }
         finally
@@ -260,8 +260,8 @@ internal static class EraStoreMergeTests
             IndexBuilder.Build(path, docs, Options(docsPerSegment: 2));
 
             var result = Merger.Merge(path, new[] { 0, 1 });
-            Program.Check("重复 track: LiveDocs=3", result.LiveDocs == 3, result.LiveDocs.ToString());
-            Program.Check("重复 track: DroppedDuplicateTracks=1",
+            Program.Check("duplicate track: LiveDocs=3", result.LiveDocs == 3, result.LiveDocs.ToString());
+            Program.Check("duplicate track: DroppedDuplicateTracks=1",
                 result.DroppedDuplicateTracks == 1, result.DroppedDuplicateTracks.ToString());
 
             var raw = File.ReadAllBytes(path);
@@ -270,7 +270,7 @@ internal static class EraStoreMergeTests
                 manifest = file.Current!;
             var store = new DocStoreReader(
                 SectionBody(raw, Section(manifest, SectionKind.DocStore, (ushort)result.NewSegment)));
-            Program.Check("重复 track: 保留段号更大的副本",
+            Program.Check("duplicate track: the copy with the larger segment id is kept",
                 store.Count == 3 && store.Title(0) == "new"
                 && Enumerable.Range(0, store.Count).All(i => store.Title(i) != "old"),
                 string.Join(',', Enumerable.Range(0, store.Count).Select(store.Title)));
@@ -290,15 +290,15 @@ internal static class EraStoreMergeTests
             var path = Path.Combine(dir, "search-1.eraindex");
             IndexBuilder.Build(path, SixDocs(), Options(docsPerSegment: 2));
 
-            Program.Check("校验: 空列表抛 ArgumentException",
+            Program.Check("validation: an empty list throws ArgumentException",
                 ThrowsArgument(() => Merger.Merge(path, Array.Empty<int>())));
-            Program.Check("校验: 重复段号抛 ArgumentException",
+            Program.Check("validation: a duplicated segment id throws ArgumentException",
                 ThrowsArgument(() => Merger.Merge(path, new[] { 0, 0 })));
-            Program.Check("校验: 不存在段号抛 ArgumentException",
+            Program.Check("validation: a missing segment id throws ArgumentException",
                 ThrowsArgument(() => Merger.Merge(path, new[] { 9 })));
-            Program.Check("校验: 负段号抛 ArgumentException",
+            Program.Check("validation: a negative segment id throws ArgumentException",
                 ThrowsArgument(() => Merger.Merge(path, new[] { -1 })));
-            Program.Check("校验: 超过 ushort 抛 ArgumentException",
+            Program.Check("validation: a value beyond ushort throws ArgumentException",
                 ThrowsArgument(() => Merger.Merge(path, new[] { 70_000 })));
         }
         finally
@@ -319,10 +319,10 @@ internal static class EraStoreMergeTests
             using (var file = IndexFile.Open(healthy))
                 healthyManifest = file.Current!;
 
-            Program.Check("触发: 健康小索引（3 段）不触发",
+            Program.Check("trigger: a healthy small index (3 segments) does not trigger",
                 !Merger.ShouldMerge(healthyManifest, 3));
-            Program.Check("触发: 达到段数阈值触发", Merger.ShouldMerge(healthyManifest, Merger.MergeTriggerSegments));
-            Program.Check("触发: DeadRatio 健康为 0", Merger.DeadRatio(healthyManifest) == 0);
+            Program.Check("trigger: reaching the segment threshold triggers", Merger.ShouldMerge(healthyManifest, Merger.MergeTriggerSegments));
+            Program.Check("trigger: a healthy DeadRatio is 0", Merger.DeadRatio(healthyManifest) == 0);
 
             var dirty = Path.Combine(dir, "search-2.eraindex");
             IndexBuilder.Build(dirty, SixDocs(), Options(docsPerSegment: 2));
@@ -331,7 +331,7 @@ internal static class EraStoreMergeTests
             using (var file = IndexFile.Open(dirty))
                 dirtyManifest = file.Current!;
 
-            Program.Check("触发: 死行 ≥20% 触发",
+            Program.Check("trigger: dead rows at 20% or more trigger",
                 Merger.DeadRatio(dirtyManifest) >= 0.2 && Merger.ShouldMerge(dirtyManifest, 3),
                 Merger.DeadRatio(dirtyManifest).ToString("F4"));
         }
@@ -356,23 +356,23 @@ internal static class EraStoreMergeTests
             var result = Merger.Merge(path, new[] { 0, 1, 2 });
             var after = IndexStats.Collect(path);
 
-            Program.Check("垃圾: FileBytes 增大",
+            Program.Check("garbage: FileBytes grows",
                 after.FileBytes > before.FileBytes, $"{before.FileBytes} -> {after.FileBytes}");
 
             Manifest manifest;
             using (var file = IndexFile.Open(path))
                 manifest = file.Current!;
             var liveFromSections = manifest.Sections.Sum(s => (long)s.Length);
-            Program.Check("垃圾: LiveBytes 只含新段",
+            Program.Check("garbage: LiveBytes only covers the new segment",
                 after.LiveBytes == liveFromSections
                 && manifest.Sections.All(s => s.SegmentId == result.NewSegment),
                 $"{after.LiveBytes}/{liveFromSections}");
-            Program.Check("垃圾: LiveBytes 小于合并前（旧段不计）",
+            Program.Check("garbage: LiveBytes is below the pre-merge value (old segments are not counted)",
                 after.LiveBytes < before.LiveBytes,
                 $"{before.LiveBytes} -> {after.LiveBytes}");
-            Program.Check("垃圾: OverheadBytes > 0", after.OverheadBytes > 0,
+            Program.Check("garbage: OverheadBytes > 0", after.OverheadBytes > 0,
                 after.OverheadBytes.ToString());
-            Program.Check("垃圾: Tombs 不再出现在 stats 段列表",
+            Program.Check("garbage: tombs no longer appear in the stats segment list",
                 after.Sections.All(s => s.Kind != SectionKind.Tombs));
         }
         finally
@@ -397,7 +397,7 @@ internal static class EraStoreMergeTests
     private static Manifest AddTombs(string path, ushort segmentId, int[] deadDocs)
     {
         using var file = IndexFile.Open(path);
-        var manifest = file.Current ?? throw new InvalidOperationException("夹具没有有效提交");
+        var manifest = file.Current ?? throw new InvalidOperationException("the fixture has no valid commit");
         var body = Tombstones.Write(deadDocs);
         var appended = file.AppendSection(SectionKind.Tombs, body, (uint)deadDocs.Length);
         manifest.Sections.Add(new SectionRef

@@ -13,8 +13,8 @@ import 'package:archoera_mvsync/settings/settings_widgets.dart';
 import 'package:archoera_mvsync/stores/app_prefs.dart';
 
 void main() {
-  group('渲染帧数偏好', () {
-    test('默认 60，越界值收敛到 30~165', () {
+  group('render frame rate prefs', () {
+    test('60 by default, out-of-range values converge to 30..165', () {
       expect(AppPrefs().renderFps, kRenderFpsDefault);
       expect(AppPrefs(initialData: {renderFpsKey: 5}).renderFps, kRenderFpsMin);
       expect(
@@ -25,7 +25,7 @@ void main() {
       expect(AppPrefs(initialData: {renderFpsKey: 144.6}).renderFps, 144);
     });
 
-    test('写入同样收敛，不写非法类型以外的键', () {
+    test('writes converge too and store no keys beyond illegal types', () {
       final prefs = AppPrefs();
       expect(prefs.copyWithRenderFps(1).renderFps, kRenderFpsMin);
       expect(prefs.copyWithRenderFps(400).renderFps, kRenderFpsMax);
@@ -34,7 +34,7 @@ void main() {
   });
 
   group('frameIntervalForFps', () {
-    test('目标帧率不低于刷新率时不节流', () {
+    test('no throttling when the target frame rate is at or above the refresh rate', () {
       expect(frameIntervalForFps(60, displayRefreshRate: 60), Duration.zero);
       expect(frameIntervalForFps(165, displayRefreshRate: 60), Duration.zero);
       expect(frameIntervalForFps(144, displayRefreshRate: 144), Duration.zero);
@@ -42,7 +42,7 @@ void main() {
       expect(frameIntervalForFps(60), isNot(Duration.zero));
     });
 
-    test('低于刷新率时按目标间隔留 4% 余量（至少 0.2ms、至多 1ms）', () {
+    test('below the refresh rate it keeps a 4% margin on the target interval (at least 0.2 ms, at most 1 ms)', () {
       // 30 FPS ≈ 33.33ms，余量封顶 1ms，避免与 vsync 擦肩而过丢帧。
       expect(
         frameIntervalForFps(30, displayRefreshRate: 60).inMicroseconds,
@@ -55,7 +55,7 @@ void main() {
       );
     });
 
-    test('上限 165 FPS 也至少保留 1ms 间隔；0 = 不限制', () {
+    test('even at the 165 fps cap the interval stays at least 1 ms; 0 = unlimited', () {
       expect(
         frameIntervalForFps(165, displayRefreshRate: 240).inMicroseconds,
         greaterThanOrEqualTo(1000),
@@ -66,7 +66,7 @@ void main() {
   });
 
   group('effectiveFrameInterval', () {
-    test('取更严格（帧率更低）的一个', () {
+    test('takes the stricter (lower frame rate) tier', () {
       expect(
         effectiveFrameInterval(
           const Duration(seconds: 1),
@@ -97,7 +97,7 @@ void main() {
   group('renderFpsSliderColor', () {
     final scheme = ColorScheme.fromSeed(seedColor: const Color(0xFF5B8CFF));
 
-    test('≤60 用主题色，61~100 黄色，>100 红色', () {
+    test('<=60 uses the theme color, 61..100 yellow, >100 red', () {
       expect(renderFpsSliderColor(scheme, 30), scheme.primary);
       expect(renderFpsSliderColor(scheme, 60), scheme.primary);
       expect(renderFpsSliderColor(scheme, 61), kRenderFpsWarnColor);

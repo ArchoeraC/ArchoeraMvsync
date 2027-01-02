@@ -399,12 +399,31 @@ ZkEngineStream *zk_engine_open(ZkEngine *h, const char *path,
                                ZkInfo *info, char *errbuf, size_t errbuf_size);
 
 /**
+ * 方案 A：本地路径起播的 open+prime 合并派发（同一 Worker 任务体内完成
+ * probe+open+首次解码）。`prime_frames` = 首次读取请求帧数（0 等价
+ * [zk_engine_open]）。首读结果（帧数/EOF/错误）保存在会话内，由后续
+ * [zk_engine_read] 首次消费；open/read 公开契约不变。仅本地路径、零偏移
+ * 播放入口使用；批处理/回调/网络/预取保持原路径。
+ */
+ZkEngineStream *zk_engine_open_prime(ZkEngine *h, const char *path,
+                                     ZkInfo *info, char *errbuf, size_t errbuf_size,
+                                     size_t prime_frames);
+
+/**
  * AS2：打开**专属 worker（pinned 1:1）**流式会话（契约同 [zk_engine_open]）。
  * 会话所有步骤在该 worker 上串行执行、不进全局队列、不参与回收；无空闲 worker 时
  * 自动回退全局队列模式（行为/可用性不变）。`zk_engine_stream_pinned` 查询是否命中。
  */
 ZkEngineStream *zk_engine_open_pinned(ZkEngine *h, const char *path,
                                       ZkInfo *info, char *errbuf, size_t errbuf_size);
+
+/** AS2 + 方案 A：pinned 起播 open+prime（无空闲 worker 回退全局队列）。 */
+ZkEngineStream *zk_engine_open_pinned_prime(ZkEngine *h, const char *path,
+                                            ZkInfo *info, char *errbuf, size_t errbuf_size,
+                                            size_t prime_frames);
+
+/** 本流式会话已提交到池的步骤任务数（基准观测：open+prime 合并 = 1）。 */
+unsigned long long zk_engine_stream_tasks(const ZkEngineStream *st);
 
 /** AS2：该流式会话是否命中专属 worker；1 = 是，0 = 否/NULL。 */
 int zk_engine_stream_pinned(ZkEngineStream *s);
@@ -415,6 +434,11 @@ int zk_engine_stream_pinned(ZkEngineStream *s);
  */
 ZkEngineStream *zk_engine_open_mem(ZkEngine *h, const unsigned char *data, size_t len,
                                    ZkInfo *info, char *errbuf, size_t errbuf_size);
+
+/** 方案 A：驻留内存源起播 open+prime（`data` 生命周期契约同 [_mem]）。 */
+ZkEngineStream *zk_engine_open_mem_prime(ZkEngine *h, const unsigned char *data, size_t len,
+                                         ZkInfo *info, char *errbuf, size_t errbuf_size,
+                                         size_t prime_frames);
 
 /**
  * 同上，但从**宿主回调流**打开（在线流式源）。ctx/回调生命周期归调用方；
@@ -451,7 +475,9 @@ ZkEngineStream *zk_engine_open_url_headers(ZkEngine *h, const char *url, const c
  * 原生 URL 源置位中断标志并尽力 `shutdown` 底层连接以解除阻塞网络读
  * （best-effort），同时标记会话取消（后续拉块步首观察到 → Aborted）；其它源
  * 为空操作。线程安全：可与池 worker 的解码并发调用；s 为 NULL 时空操作。
- */
+ * 调用方须与 [zk_engine_read]/[zk_engine_seek_ms]/[zk_engine_close] 串行
+ * 同一句柄的生命周期：close 返回后句柄即失效，不得再传给 abort；abort 可并发
+ * 于 Worker 解码，但不能与 close 并发（否则会访问已释放的 Stream/会话）。 */
 void zk_engine_abort(ZkEngineStream *s);
 
 /**
@@ -471,7 +497,10 @@ long long zk_engine_position_ms(ZkEngineStream *s);
  *  返回 -1 = 未提供。 */
 long long zk_engine_position_samples(ZkEngineStream *s);
 
-/** 关闭会话（池内释放实例）；s 为 NULL 时空操作 */
+/** 关闭会话（池内释放实例）；s 为 NULL 时空操作。返回后句柄失效；调用方须保证
+ *  没有并发的 zk_engine_read/seek_ms/abort 仍在使用该句柄。流源（mem/cb/url）
+ *  的借用（data/ctx/回调）在关闭前必须仍有效——关闭步骤可能仍在池 worker 上
+ *  读取；close 等待关闭步骤完成后才释放内部引用。 */
 void zk_engine_close(ZkEngineStream *s);
 
 /* ---- 元数据快路径（§8.4.2①；结构化 ABI，无 JSON，供 scanner 直桥）---- */
@@ -558,12 +587,16 @@ typedef struct ZkSubmitReq {
 
     /* source = ZK_SOURCE_PATH */
     const char *path;
-    /* source = ZK_SOURCE_MEM（data 所有权归调用方，须覆盖到 wait 返回） */
+    /* source = ZK_SOURCE_MEM（借用，不复制；data 所有权归调用方，须保持有效直到
+     * 任务**已完工**：zk_task_wait 返回，或 zk_task_wait_timeout 返回 1。
+     * zk_task_cancel 与 wait_timeout 返回 0（超时）都不释放此借用，Worker 可能仍在读） */
     const unsigned char *data; size_t len;
-    /* source = ZK_SOURCE_CB（ctx/回调生命周期归调用方，须覆盖到 wait 返回） */
+    /* source = ZK_SOURCE_CB（ctx/回调生命周期归调用方，须保持有效到任务已完工；
+     * 超时返回 0 或仅调用 cancel 不构成借用归还） */
     void *ctx; zk_read_cb on_read; zk_seek_cb on_seek; unsigned long long size_hint;
 
-    /* kind = ZK_KIND_DECODE：float32 交错输出（调用方所有，须覆盖到 wait 返回） */
+    /* kind = ZK_KIND_DECODE：float32 交错输出（调用方所有，须保持有效到任务已完工；
+     * 超时返回 0 或仅调用 cancel 后仍可能被 Worker 写入，不得提前释放） */
     float *out; size_t max_frames; int *out_channels; /**< out_channels 可空 */
     ZkInfo *info;      /**< 可空；成功时填源信息（decode/metadata） */
 
@@ -585,13 +618,18 @@ ZkTask *zk_submit(ZkEngine *h, const ZkSubmitReq *req);
 /** 完工结果（enum ZkSubmitOutcome）；t 为 NULL → PENDING。 */
 int zk_task_outcome(ZkTask *t);
 
-/** 负 ZkStatus（失败）/ 0（成功或进行中）；t 为 NULL → -（ZK_IO_ERROR）。 */
+/** 有效句柄失败返回正 ZkStatus，成功或进行中返回 0；NULL 返回 -ZK_IO_ERROR。
+ * zk_task_wait 则以负错误码区别于有效帧数。 */
 int zk_task_status(ZkTask *t);
 
 /** decode 帧数（0=EOF）；非 decode 任务返回 0。 */
 long long zk_task_frames(ZkTask *t);
 
-/** 带超时 wait（毫秒）：1=已完工，0=超时；t 为 NULL → 0。 */
+/** 带超时 wait（毫秒）：1=已完工，0=超时；t 为 NULL → 0。
+ *  返回 0 仅表示等待超时，任务可能仍在 Worker 上运行；调用方对 source/out/info
+ *  的借用尚未归还。返回 1 或 zk_task_wait 返回后借用才可释放。
+ *  zk_task_free 内部会先阻塞 wait 到完工，故未显式 wait 直接 free 也安全；
+ *  但同一句柄只可 free 一次。 */
 int zk_task_wait_timeout(ZkTask *t, long long timeout_ms);
 
 /* ---- 能力扩张 ABI 扩展锚点（并行开发占位；各方向实现时替换本行下方锚点）----
@@ -777,8 +815,26 @@ typedef struct ZkEngineStats {
 void zk_engine_stats(const ZkEngine *h, ZkEngineStats *out);
 
 /**
+ * M7 试验 A：池是否处于可安全温存（空闲保留）状态。
+ * 口径：未请求停机、无排队/在途任务（inflight==0）、无待交付失败回调、
+ * 无仍存活的隔离线程与创建中 worker、无 pinned 残留；Host 侧 stream_count==0、
+ * 未进入 destroy_pending。1=可保留，0=不可（或 h 为空）。只读，不改变池状态。
+ */
+int zk_engine_idle_retainable(const ZkEngine *h);
+
+/**
+ * M7 试验 A：等待任务完工后的瞬态尾部簿记收敛（inflight/delivering 归零）后
+ * 再判定是否可温存。仅在 Host 已无流会话、无占用任务槽、未停机/延迟销毁时
+ * 在既有 idle_cv 上等待；存在无关流/在途 Host 任务/隔离/创建中时立即返回 0，
+ * 不阻塞其它播放。调用方须保证等待期间不会提交新任务（C 侧持池锁调用）。
+ */
+int zk_engine_wait_idle_retainable(const ZkEngine *h);
+
+/**
  * AS5：请求取消池内结构化任务（t 为空时空操作）。任务在 chunk 边界协作响应：
  * [zk_task_wait] 返回 -ZK_ABORTED，[zk_task_outcome] 返回 ZK_SUBMIT_ERROR。
+ * 本调用仅置取消位，**不等待**任务收尾；在 [zk_task_wait] 返回或
+ * [zk_task_wait_timeout] 返回 1 之前，调用方借用（source/out/info/ctx）不得释放。
  */
 void zk_task_cancel(ZkTask *t);
 

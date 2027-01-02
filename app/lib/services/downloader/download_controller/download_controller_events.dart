@@ -61,8 +61,9 @@ mixin _DownloadControllerEvents
         });
         _forgetTracks([taskId]);
       case 'error':
-        final msg = evt['error'] as String? ?? '未知错误';
-        final canceled = msg == '已取消';
+        // Rust 下载器以固定英文 "canceled" 作为取消事件文案（协议值，不随 UI 语言变化）。
+        final msg = evt['error'] as String? ?? currentL10n().commonUnknownError;
+        final canceled = msg == 'canceled';
         _applyTask(
           taskId,
           (t) => (t ?? DownloadTask(taskId: taskId)).copyWith(

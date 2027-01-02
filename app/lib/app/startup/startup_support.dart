@@ -70,8 +70,8 @@ void logRenderScale() {
   final logical = dpr > 0 ? physical / dpr : physical;
   Log.i(
     'startup',
-    '渲染尺寸：DPR=${dpr.toStringAsFixed(3)} '
-        '物理=${physical.width.round()}x${physical.height.round()} '
-        '逻辑=${logical.width.round()}x${logical.height.round()}',
+    'render size: DPR=${dpr.toStringAsFixed(3)} '
+        'physical=${physical.width.round()}x${physical.height.round()} '
+        'logical=${logical.width.round()}x${logical.height.round()}',
   );
 }

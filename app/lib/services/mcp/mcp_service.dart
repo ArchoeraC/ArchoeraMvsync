@@ -152,7 +152,7 @@ class McpService extends ChangeNotifier {
       server.listen(
         _handle,
         onError: (Object error, StackTrace stack) =>
-            Log.w('mcp', 'HTTP 连接错误: $error'),
+            Log.w('mcp', 'HTTP connection error: $error'),
       );
       _playbackSub = _ref.listen<PlaybackState>(
         playbackProvider,
@@ -160,14 +160,14 @@ class McpService extends ChangeNotifier {
       );
       Log.i(
         'mcp',
-        'MCP 控制服务已启动: http://${_config.allowLan ? '0.0.0.0' : '127.0.0.1'}:'
+        'MCP control service started: http://${_config.allowLan ? '0.0.0.0' : '127.0.0.1'}:'
             '${_config.port}'
-            '（能力: ${_config.capabilities.map((c) => c.id).join(',')}）',
+            ' (capabilities: ${_config.capabilities.map((c) => c.id).join(',')})',
       );
     } catch (e) {
       _server = null;
       _lastError = '$e';
-      Log.e('mcp', 'MCP 控制服务启动失败（端口 ${_config.port}）: $e');
+      Log.e('mcp', 'MCP control service start failed (port ${_config.port}): $e');
     }
     notifyListeners();
   }

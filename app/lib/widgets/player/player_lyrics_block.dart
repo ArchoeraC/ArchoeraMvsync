@@ -129,10 +129,9 @@ class PlayerLyricsBlock extends ConsumerWidget {
     //   （全屏时成本随面积线性增长）；
     // - off：不渐隐。
     final fadeMode = resolveLyricsEdgeFadeMode(prefs.lyricsEdgeFade);
-    final wallEdgeFade =
-        fadeEdges &&
-        (engine == 'wall' || engine == 'amll') &&
-        fadeMode == LyricsEdgeFadeMode.wall;
+    // 逐行渐隐（零离屏层）三种引擎都支持；`shader` 才是外层 ShaderMask 回退。
+    final perLineFade = fadeEdges && fadeMode == LyricsEdgeFadeMode.wall;
+    final wallEdgeFade = perLineFade && (engine == 'wall' || engine == 'amll');
     final animate = !prefs.performanceMode;
     final Widget wall;
     if (engine == 'wall') {
@@ -202,12 +201,13 @@ class PlayerLyricsBlock extends ConsumerWidget {
         inactiveFontWeight: vutron ? FontWeight.w600 : FontWeight.w400,
         inactiveScale: vutron ? 0.95 : 1.0,
         textAlign: effAlign,
+        fadeEdges: perLineFade,
         onSeek: onSeek,
       );
     }
     return ClipRect(
-      // 逐行渐隐模式由墙自身完成，不能再套 ShaderMask（会叠两次）。
-      child: fadeEdges && !wallEdgeFade && fadeMode != LyricsEdgeFadeMode.off
+      // 逐行渐隐模式由墙/列表自身完成，不能再套 ShaderMask（会叠两次）。
+      child: fadeEdges && !perLineFade && fadeMode != LyricsEdgeFadeMode.off
           ? LyricsEdgeFade(child: wall)
           : wall,
     );

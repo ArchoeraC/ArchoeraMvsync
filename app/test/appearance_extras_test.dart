@@ -11,7 +11,7 @@ import 'package:archoera_mvsync/stores/app_prefs.dart';
 import 'package:archoera_mvsync/stores/appearance_presets.dart';
 
 void main() {
-  test('背景细化/混合/淡入/遮罩/封面样式默认值与收敛', () {
+  test('background refine/blend/fade/mask/artwork style defaults and clamping', () {
     final p = AppPrefs();
     expect(p.playerBgDim, 0.5);
     expect(p.playerBgBlurRadius, 45);
@@ -53,13 +53,25 @@ void main() {
     expect(q.playerCoverStyle, 'vinyl');
   });
 
-  test('新增背景/频谱/转场 id 与注册表白名单一致', () {
+  test('new background/spectrum/transition ids match the registry whitelist', () {
     expect(playerBgTypes, containsAll(['coverGradient', 'hybrid']));
     expect(spectrumStyles, containsAll(['mirrorBars', 'ring']));
     expect(transitionStyles, containsAll(['zoom', 'blur']));
   });
 
-  test('OLED/高对比/密度/圆角/窗口材质偏好读写', () {
+  test('palette fluid renderers round-trip and unknown ids fall back', () {
+    for (final id in const ['twist', 'aurora', 'metaball', 'marbling']) {
+      final p = AppPrefs().copyWithPlayerBackground(fluidRenderer: id);
+      expect(p.playerBgFluidRenderer, id);
+    }
+    expect(
+      AppPrefs().copyWithPlayerBackground(fluidRenderer: 'bogus')
+          .playerBgFluidRenderer,
+      'mesh',
+    );
+  });
+
+  test('OLED/high contrast/density/rounded corners/window material prefs round-trip', () {
     final p = AppPrefs().copyWithThemeExtras(
       oledBlack: true,
       highContrast: true,
@@ -74,7 +86,7 @@ void main() {
     expect(p.uiRadiusScale, 1.5);
   });
 
-  test('歌词排版主题预设', () {
+  test('lyrics typography theme presets', () {
     final p = AppPrefs().copyWithLyricTypography('compact');
     expect(p.lyricTypography, 'compact');
     expect(p.lyricTypographySpec.fontSizeScale, lessThan(1));
@@ -87,7 +99,7 @@ void main() {
     );
   });
 
-  test('主题包快照只含外观键，应用忽略非法键', () {
+  test('the theme pack snapshot holds appearance keys only and applying ignores illegal keys', () {
     final prefs = AppPrefs(
       initialData: {
         'player.bgType': 'titanium',

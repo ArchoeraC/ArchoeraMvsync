@@ -12,6 +12,7 @@ import 'package:crypto/crypto.dart' as crypto;
 import '../core/option.dart';
 import '../core/request.dart';
 import '../core/types.dart';
+import '../../../l10n/l10n.dart' show currentL10n;
 
 String _md5(String text) => crypto.md5.convert(utf8.encode(text)).toString();
 
@@ -30,9 +31,10 @@ NeteaseModule nmLogin = (query, request) async {
   final body = result.body;
 
   if (body['code'] == 502) {
+    final wrong = currentL10n().ntErrWrongPassword;
     return NeteaseResponse(
       status: 200,
-      body: {'msg': '账号或密码错误', 'code': 502, 'message': '账号或密码错误'},
+      body: {'msg': wrong, 'code': 502, 'message': wrong},
       cookie: result.cookie,
     );
   }

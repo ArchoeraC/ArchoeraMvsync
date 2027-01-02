@@ -268,7 +268,7 @@ pub extern "C" fn archoera_downloader_cancel(task_id: *const c_char) -> c_int {
         if let Some(t) = tmp {
             let _ = std::fs::remove_file(&t);
         }
-        push_error(&tid, "已取消", false, "queued");
+        push_error(&tid, "canceled", false, "queued");
         persist_history();
     }
     0

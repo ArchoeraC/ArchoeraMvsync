@@ -63,7 +63,7 @@ Future<ui.Image> captureWall(WidgetTester tester) async {
   // 测试环境的 fake async 等不到真实光栅回调（含烘焙图的 toImageSync 队列），
   // 截图须走 runAsync 的真实事件循环。
   final img = await tester.runAsync(() => boundary.toImage());
-  if (img == null) fail('截图失败（runAsync 返回 null）');
+  if (img == null) fail('screenshot failed (runAsync returned null)');
   return img;
 }
 
@@ -72,7 +72,7 @@ Future<List<int>> rgbaOf(WidgetTester tester, ui.Image image) async {
   final data = await tester.runAsync(
     () => image.toByteData(format: ui.ImageByteFormat.rawRgba),
   );
-  if (data == null) fail('toByteData 失败（runAsync 返回 null）');
+  if (data == null) fail('toByteData failed (runAsync returned null)');
   return data.buffer.asUint8List();
 }
 
@@ -106,7 +106,7 @@ int maxDiff(List<int> a, List<int> b) {
 }
 
 void main() {
-  testWidgets('稳态帧走烘焙贴图路径', (tester) async {
+  testWidgets('steady frame uses the baked texture path', (tester) async {
     final groups = buildGroups(30);
     // 位于第 2 行（2000–3000ms）中部，激活外观完整。
     await tester.pumpWidget(buildWall(groups, 2500));
@@ -114,11 +114,11 @@ void main() {
     expect(
       stateOf(tester).debugBakeActive(),
       isTrue,
-      reason: '静止 + 无过渡的稳态帧应使用烘焙贴图（整层高斯只算一次）',
+      reason: 'a static steady frame without transition should use the baked texture (panel gaussian computed once)',
     );
   });
 
-  testWidgets('换行过渡回退现行路径，稳定后恢复贴图', (tester) async {
+  testWidgets('line-wrap transition falls back to the current path and the texture is restored after settling', (tester) async {
     final groups = buildGroups(30);
     await tester.pumpWidget(buildWall(groups, 2500));
     await tester.pumpAndSettle();
@@ -130,18 +130,18 @@ void main() {
     expect(
       stateOf(tester).debugBakeActive(),
       isFalse,
-      reason: '级联过渡期间非激活外观在变，必须回退现行整层路径',
+      reason: 'inactive appearance changes during a cascade, so it must fall back to the current panel path',
     );
 
     await tester.pumpAndSettle();
     expect(
       stateOf(tester).debugBakeActive(),
       isTrue,
-      reason: '过渡收敛后应重建烘焙图并恢复贴图',
+      reason: 'the baked image should be rebuilt and the texture restored after the transition settles',
     );
   });
 
-  testWidgets('换行不重烘焙：只为新进入视口的行烘一张', (tester) async {
+  testWidgets('line wrap does not rebake: only rows newly entering the viewport are baked', (tester) async {
     final groups = buildGroups(30);
     await tester.pumpWidget(buildWall(groups, 2500));
     await tester.pumpAndSettle();
@@ -159,12 +159,12 @@ void main() {
       delta,
       lessThanOrEqualTo(6),
       reason:
-          '每次换行只应为新进入视口的行烘焙（约 1~2 行），'
-          '实测 3 次换行共烘 $delta 张；若接近可见行数×次数，说明又在全量重烘',
+          'only rows newly entering the viewport should be baked per wrap (about 1-2 rows),'
+          'measured $delta bakes across 3 wraps; close to visible rows x wraps means it is rebaking everything again',
     );
   });
 
-  testWidgets('观感等价：过渡帧（缓存贴图）≈ 过渡帧（逐行高斯）', (tester) async {
+  testWidgets('visual equivalence: transition frame (cached texture) ~ transition frame (per-line gaussian)', (tester) async {
     final groups = buildGroups(30);
 
     Future<List<int>> midTransition({required bool bake}) async {
@@ -190,15 +190,15 @@ void main() {
       'transition cache-vs-live mean=${s.mean.toStringAsFixed(2)} '
       'over32=${s.over32Pct.toStringAsFixed(2)}%',
     );
-    expect(s.mean, lessThanOrEqualTo(8), reason: '实测 mean=${s.mean}');
+    expect(s.mean, lessThanOrEqualTo(8), reason: 'measured mean=${s.mean}');
     expect(
       s.over32Pct,
       lessThanOrEqualTo(10),
-      reason: '实测 over32=${s.over32Pct}%',
+      reason: 'measured over32=${s.over32Pct}%',
     );
   });
 
-  testWidgets('观感等价：烘焙贴图帧 ≈ 过渡逐行高斯帧', (tester) async {
+  testWidgets('visual equivalence: baked texture frame ~ per-line gaussian frame', (tester) async {
     final groups = buildGroups(30);
     await tester.pumpWidget(buildWall(groups, 2500));
     await tester.pumpAndSettle();
@@ -222,16 +222,16 @@ void main() {
     expect(
       s.mean,
       lessThanOrEqualTo(8),
-      reason: '烘焙贴图与逐行高斯的均值差应 ≤ 8/255（整体观感一致）',
+      reason: 'mean difference between baked texture and per-line gaussian should be <= 8/255 (same overall look)',
     );
     expect(
       s.over32Pct,
       lessThanOrEqualTo(10),
-      reason: '高差（>32/255）像素占比应 ≤ 10%（差异仅限字形边缘的重采样相位）',
+      reason: 'pixels differing by >32/255 should be <= 10% (only glyph edge resample phase)',
     );
   });
 
-  testWidgets('观感等价：换行收敛后（含淡出行）一致', (tester) async {
+  testWidgets('visual equivalence: consistent after the wrap settles (including fading rows)', (tester) async {
     final groups = buildGroups(30);
     await tester.pumpWidget(buildWall(groups, 2500));
     await tester.pumpAndSettle();
@@ -253,11 +253,11 @@ void main() {
       'bake-vs-fallback(after transition) mean=${s.mean.toStringAsFixed(2)} '
       'over32=${s.over32Pct.toStringAsFixed(2)}%',
     );
-    expect(s.mean, lessThanOrEqualTo(8), reason: '实测 mean=${s.mean}');
+    expect(s.mean, lessThanOrEqualTo(8), reason: 'measured mean=${s.mean}');
     expect(
       s.over32Pct,
       lessThanOrEqualTo(10),
-      reason: '实测 over32=${s.over32Pct}%',
+      reason: 'measured over32=${s.over32Pct}%',
     );
   });
 }

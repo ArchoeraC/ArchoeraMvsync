@@ -6,7 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:archoera_mvsync/services/log/log.dart';
 
 void main() {
-  test('formatLine 与规范一致（时间戳 + 级别 + 标签）', () {
+  test('formatLine matches the spec (timestamp + level + tag)', () {
     final line = Log.formatLine(LogLevel.warn, 'resolver', 'x: y');
     expect(
       line,
@@ -14,12 +14,12 @@ void main() {
     );
   });
 
-  test('formatLine 无标签时不带 [tag]', () {
+  test('formatLine omits [tag] when there is no tag', () {
     final line = Log.formatLine(LogLevel.info, null, 'initialize');
     expect(line, matches(RegExp(r'^\[\d\d:\d\d:\d\d INFO\] initialize$')));
   });
 
-  test('formatLine 空标签等同无标签', () {
+  test('an empty tag behaves like no tag in formatLine', () {
     final line = Log.formatLine(LogLevel.error, '', '429 too many requests');
     expect(
       line,

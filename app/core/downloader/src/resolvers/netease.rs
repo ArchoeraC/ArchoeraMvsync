@@ -149,7 +149,7 @@ async fn nm_download_url(
         "e_r": false,
     });
     log::debug!(
-        "Netease download/url 请求: id={platform_id} level={level} 带cookie={}字符",
+        "netease download/url request: id={platform_id} level={level} cookie_chars={}",
         cookie_header.len()
     );
     let (params, enc_sec_key) = nm::weapi_encrypt(&data);
@@ -170,7 +170,7 @@ async fn nm_download_url(
         Ok(r) => r,
         Err(e) => {
             crate::failure_backoff().await;
-            return Err(anyhow!("netease weapi HTTP 失败: {e}"));
+            return Err(anyhow!("netease weapi HTTP failed: {e}"));
         }
     };
     let status = resp.status();
@@ -178,7 +178,7 @@ async fn nm_download_url(
         Ok(v) => v,
         Err(e) => {
             crate::failure_backoff().await;
-            return Err(anyhow!("netease weapi 响应解析失败 (HTTP {status}): {e}"));
+            return Err(anyhow!("netease weapi response parse failed (HTTP {status}): {e}"));
         }
     };
 
@@ -204,7 +204,7 @@ async fn nm_download_url(
     let size = data.get("size").and_then(|v| v.as_u64());
 
     log::debug!(
-        "Netease download/url 命中: level={level} ext={ext} size={:?} url={}...",
+        "netease download/url hit: level={level} ext={ext} size={:?} url={}...",
         size,
         url.chars().take(80).collect::<String>()
     );
@@ -252,7 +252,7 @@ async fn nm_player_url(
         "e_r": true,
     });
     log::debug!(
-        "Netease player/url 请求: id={platform_id} level={level} 带cookie={}字符",
+        "netease player/url request: id={platform_id} level={level} cookie_chars={}",
         cookie_header.len()
     );
     let (params, enc_sec_key) = nm::weapi_encrypt(&data);
@@ -273,7 +273,7 @@ async fn nm_player_url(
         Ok(r) => r,
         Err(e) => {
             crate::failure_backoff().await;
-            return Err(anyhow!("netease weapi 播放 URL HTTP 失败: {e}"));
+            return Err(anyhow!("netease weapi playback URL HTTP failed: {e}"));
         }
     };
     let status = resp.status();
@@ -282,7 +282,7 @@ async fn nm_player_url(
         Err(e) => {
             crate::failure_backoff().await;
             return Err(anyhow!(
-                "netease weapi 播放 URL 响应解析失败 (HTTP {status}): {e}"
+                "netease weapi playback URL response parse failed (HTTP {status}): {e}"
             ));
         }
     };
@@ -318,7 +318,7 @@ async fn nm_player_url(
     let size = item.get("size").and_then(|v| v.as_u64());
 
     log::debug!(
-        "Netease player/url 命中: level={level} ext={ext} size={:?} url={}...",
+        "netease player/url hit: level={level} ext={ext} size={:?} url={}...",
         size,
         url.chars().take(80).collect::<String>()
     );
@@ -348,7 +348,7 @@ impl SourceResolver for NeteaseResolver {
 
             for qk in request.quality.quality_chain() {
                 if cancel.load(Ordering::Relaxed) {
-                    bail!("已取消");
+                    bail!("canceled");
                 }
                 let level = netease_level_for_key(qk, request.quality);
                 // 官方下载接口优先；无权限/失败时回落播放接口（对齐原版
@@ -365,7 +365,7 @@ impl SourceResolver for NeteaseResolver {
                     }
                 }
             }
-            bail!("Netease 所有音质档位均无法获取 URL")
+            bail!("netease no quality tier could get a URL")
         })
     }
 }

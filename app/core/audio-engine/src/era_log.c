@@ -18,11 +18,19 @@
 /* 启动期注入一次；此后读多写少。volatile 保证可见性（无锁，指针读写原子）。 */
 static EraLogSink volatile g_sink = NULL;
 static int volatile g_min_level = ERA_LOG_INFO;
+static EraLogPreWriteFn volatile g_pre_write = NULL;
+static void * volatile g_pre_write_ud = NULL;
 
 void era_log_set_sink(EraLogSink fn, int min_level)
 {
     g_min_level = min_level;
     g_sink = fn;
+}
+
+void era_log_set_pre_write(EraLogPreWriteFn fn, void *user_data)
+{
+    g_pre_write_ud = user_data;
+    g_pre_write = fn;
 }
 
 EraLogSink era_log_sink(void)
@@ -49,6 +57,12 @@ void era_log_emit(int level, const char *tag, const char *fmt, ...)
         while (n > 0 && (body[n - 1] == '\n' || body[n - 1] == '\r')) {
             body[--n] = '\0';
         }
+    }
+
+    /* 落盘/输出前先通知宿主（CLI 用于擦除当前动态进度行） */
+    {
+        EraLogPreWriteFn pre = (EraLogPreWriteFn)g_pre_write;
+        if (pre != NULL) pre((void *)g_pre_write_ud);
     }
 
     sink = (EraLogSink)g_sink;

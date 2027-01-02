@@ -319,7 +319,7 @@ def main(argv: list[str] | None = None) -> int:
     a = ap.parse_args(argv)
 
     if a.tracks <= 0:
-        print("--tracks 必须为正", file=sys.stderr)
+        print("--tracks must be positive", file=sys.stderr)
         return 2
     os.makedirs(a.out, exist_ok=True)
     m = generate(a.out, a.tracks, a.seed, a.min_kb, a.max_kb, a.lrc_ratio, a.generation)

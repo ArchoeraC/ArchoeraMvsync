@@ -393,7 +393,7 @@ const inside_mp7_seek5s = @embedFile("samples/inside-mp7.seek5s.s16");
 /// 验收基准 全流参考 PCM md5（2101248 字节 = 456 帧 × 1152 × 2ch × 2B）
 const inside_mp7_full_md5 = "80ff10b054d4ae77aee0461758a6cd6e";
 
-test "sv8: inside-mp8 全流解码 → 与 验收基准 PCM 逐样本一致" {
+test "sv8: inside-mp8 full stream decode -> sample-identical to the baseline PCM" {
     const alloc = testing.allocator;
     var r = io.Reader.openMem(inside_mp8);
     var info: decoder.Info = undefined;
@@ -418,7 +418,7 @@ test "sv8: inside-mp8 全流解码 → 与 验收基准 PCM 逐样本一致" {
     try testing.expectEqualSlices(u8, inside_mp8_s16, out.items);
 }
 
-test "sv8: seek 到中段后解码（与参考 PCM 中段一致）" {
+test "sv8: decode after seeking into the middle (matches the reference PCM middle)" {
     const alloc = testing.allocator;
     var r = io.Reader.openMem(inside_mp8);
     var info: decoder.Info = undefined;
@@ -443,7 +443,7 @@ test "sv8: seek 到中段后解码（与参考 PCM 中段一致）" {
     try testing.expectEqualSlices(u8, inside_mp8_s16[want_off .. want_off + out.items.len], out.items);
 }
 
-test "sv7: Info 头部解析（44.1k 立体声 / 时长）" {
+test "sv7: info header parse (44.1k stereo / duration)" {
     const alloc = testing.allocator;
     var r = io.Reader.openMem(inside_mp7);
     var info: decoder.Info = undefined;
@@ -461,7 +461,7 @@ test "sv7: Info 头部解析（44.1k 立体声 / 时长）" {
     try testing.expectEqual(@as(i64, 456 * 1152 * 1_000_000 / 44100), info.duration_us);
 }
 
-test "sv7: inside-mp7 全流解码 → 与 验收基准 PCM 逐样本一致" {
+test "sv7: inside-mp7 full stream decode -> sample-identical to the baseline PCM" {
     const alloc = testing.allocator;
     var r = io.Reader.openMem(inside_mp7);
     var info: decoder.Info = undefined;
@@ -488,7 +488,7 @@ test "sv7: inside-mp7 全流解码 → 与 验收基准 PCM 逐样本一致" {
     try testing.expectEqualStrings(inside_mp7_full_md5, &hex);
 }
 
-test "sv7: seek(5016ms) → 与 验收基准 in-seek 参考（帧 192+21 样本）逐样本一致" {
+test "sv7: seek(5016ms) -> sample-identical to the baseline in-seek reference (frame 192 plus 21 samples)" {
     const alloc = testing.allocator;
     var r = io.Reader.openMem(inside_mp7);
     var info: decoder.Info = undefined;
@@ -513,7 +513,7 @@ test "sv7: seek(5016ms) → 与 验收基准 in-seek 参考（帧 192+21 样本�
     try testing.expectEqual(@as(usize, 456 * 1152 - 221205), out.items.len / 4);
 }
 
-test "sv7: seek 越界 → EOF；seek(0) 回到起点重新解码一致" {
+test "sv7: seek past the end -> EOF; seek(0) rewinds and decodes identically" {
     const alloc = testing.allocator;
     var r = io.Reader.openMem(inside_mp7);
     var info: decoder.Info = undefined;
@@ -539,7 +539,7 @@ test "sv7: seek 越界 → EOF；seek(0) 回到起点重新解码一致" {
     try testing.expectEqualSlices(u8, inside_mp7_first1s, out.items[0..inside_mp7_first1s.len]);
 }
 
-test "sv7: seek(8000ms) → 与 验收基准 in-seek 参考逐样本一致（md5，第二校验点）" {
+test "sv7: seek(8000ms) -> sample-identical to the baseline in-seek reference (md5, second checkpoint)" {
     const alloc = testing.allocator;
     var r = io.Reader.openMem(inside_mp7);
     var info: decoder.Info = undefined;

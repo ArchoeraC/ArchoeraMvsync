@@ -272,9 +272,9 @@ bool _samePath(List<String> a, List<String> b) {
 void main() {
   final srcDir = _findPlatformSrcDir();
 
-  test('backend.h 契约函数在每个后端均「无条件 + 直接位于 namespace archoera」定义', () {
+  test('every backend defines the backend.h contract functions unconditionally and directly inside namespace archoera', () {
     if (srcDir == null) {
-      markTestSkipped('未找到 app/native/platform/src（非仓库内运行？）');
+      markTestSkipped('app/native/platform/src not found (running outside the repo?)');
       return;
     }
 
@@ -287,13 +287,13 @@ void main() {
     expect(
       declared.length,
       greaterThanOrEqualTo(25),
-      reason: 'backend.h 契约声明解析异常（只解析出 ${declared.length} 个）',
+      reason: 'failed to parse the backend.h contract declarations (only ${declared.length} found)',
     );
 
     final problems = <String>[];
     for (final backend in _backends) {
       final file = File('${srcDir.path}/$backend');
-      expect(file.existsSync(), isTrue, reason: '缺少后端源文件 $backend');
+      expect(file.existsSync(), isTrue, reason: 'missing backend source file $backend');
       final source = _stripCommentsAndStrings(file.readAsStringSync());
       for (final name in declared) {
         final definitions = _findDefinitions(source, name);
@@ -323,16 +323,16 @@ void main() {
       problems,
       isEmpty,
       reason:
-          '后端契约实现必须无条件提供（apl.cpp 无条件引用它）：\n'
+          'backend contract implementations must be provided unconditionally (apl.cpp references them unconditionally):\n'
           '${problems.join("\n")}\n'
-          '提示：把定义移到 `namespace archoera {` 之后、任何 #if 之外；'
-          '详见 docs/platform-native-bridge.md。',
+          'hint: move the definition after `namespace archoera {` and outside any #if;'
+          'see docs/platform-native-bridge.md.',
     );
   });
 
-  test('ABI v14 事件环符号 / 版本 / 能力位 / 媒体属性事件 / 关闭事件 / 尺寸读取 / 窗口材质常量与 Dart 绑定一致', () {
+  test('ABI v14 event ring symbols / version / capability bits / media property events / close events / size reads / window material constants match the Dart bindings', () {
     if (srcDir == null) {
-      markTestSkipped('未找到 app/native/platform/src（非仓库内运行？）');
+      markTestSkipped('app/native/platform/src not found (running outside the repo?)');
       return;
     }
     final header = File('${srcDir.path}/../include/archoera_platform.h')

@@ -42,9 +42,9 @@ void applyWindowDecor(String mode) {
       _ => WindowDecorMode.system,
     };
     if (!window.setDecor(decor)) {
-      Log.d('window', '窗口装饰方案未生效（桥接无控制能力）: $mode');
+      Log.d('window', 'window decoration scheme did not take effect (bridge has no control): $mode');
     }
   } catch (e) {
-    Log.w('window', '应用窗口装饰方案失败（$mode）: $e');
+    Log.w('window', 'apply window decoration scheme failed ($mode): $e');
   }
 }

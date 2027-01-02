@@ -13,6 +13,7 @@ library;
 import 'dart:async';
 import 'dart:io';
 
+import '../../../l10n/l10n.dart' show currentL10n;
 import '../../netease/track.dart';
 import '../streaming_errors.dart';
 import '../streaming_models.dart';
@@ -181,7 +182,9 @@ class SongloftClient {
   Future<List<Track>> getPlaylistSongs(String playlistId) async {
     final id = int.tryParse(playlistId);
     if (id == null || id <= 0) {
-      throw StreamingProtocolError('无效的 Songloft 歌单 id: $playlistId');
+      throw StreamingProtocolError(
+        currentL10n().songloftErrBadPlaylistId(id: playlistId),
+      );
     }
     final s = await _s();
     final data = await s.call('getPlaylistSongs', {
@@ -198,7 +201,9 @@ class SongloftClient {
   }) async {
     final id = int.tryParse(originalId);
     if (id == null || id <= 0) {
-      throw StreamingProtocolError('无效的 Songloft 歌曲 id: $originalId');
+      throw StreamingProtocolError(
+        currentL10n().songloftErrBadSongId(id: originalId),
+      );
     }
     final s = await _s();
     final data = await s.call('getStreamUrl', {
@@ -206,7 +211,9 @@ class SongloftClient {
       'quality': streamingQuality,
     });
     final url = data['url']?.toString() ?? '';
-    if (url.isEmpty) throw StreamingProtocolError('Songloft 未返回播放地址');
+    if (url.isEmpty) {
+      throw StreamingProtocolError(currentL10n().songloftErrNoStreamUrl);
+    }
     return url;
   }
 

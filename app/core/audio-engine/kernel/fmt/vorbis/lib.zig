@@ -552,7 +552,7 @@ fn deinitImpl(ctx: *anyopaque) void {
 
 const testing = std.testing;
 
-test "vorbis: 集成解码（open + 读取 + 时长）" {
+test "vorbis: integration decode (open + read + duration)" {
     const data = @embedFile("tiny.ogg");
     var reader = io.Reader.openMem(data);
     var info: decoder.Info = undefined;
@@ -587,7 +587,7 @@ fn lastPageStart(data: []const u8) usize {
     return last;
 }
 
-test "vorbis: EOS 页缺失 → estimate 降级（退前一音频页）" {
+test "vorbis: missing EOS page -> estimate fallback (previous audio page)" {
     const data = @embedFile("multi.ogg");
     const cut = lastPageStart(data);
     try testing.expect(cut > 100);
@@ -600,7 +600,7 @@ test "vorbis: EOS 页缺失 → estimate 降级（退前一音频页）" {
     try testing.expect(info.duration_us > 0 and info.duration_us < 2_012_993);
 }
 
-test "vorbis: 多页流 exact（末页 granule = 累计样本数）" {
+test "vorbis: multi-page stream is exact (last page granule = accumulated samples)" {
     const data = @embedFile("multi.ogg");
     var reader = io.Reader.openMem(data);
     var info: decoder.Info = undefined;
@@ -610,7 +610,7 @@ test "vorbis: 多页流 exact（末页 granule = 累计样本数）" {
     try testing.expectEqual(@as(i64, 2_012_993), info.duration_us); // granule 88773 @44100
 }
 
-test "vorbis: seek 定位" {
+test "vorbis: seek positions correctly" {
     const data = @embedFile("tiny.ogg");
     var reader = io.Reader.openMem(data);
     var info: decoder.Info = undefined;

@@ -11,28 +11,28 @@ import 'package:archoera_mvsync/services/platform/system_window.dart';
 import 'package:archoera_mvsync/services/power/power_saver.dart';
 
 void main() {
-  test('最小化 / 托盘 → 直接停止渲染', () {
+  test('minimized / tray -> stops rendering immediately', () {
     final p = powerSaverRenderPolicy(PowerSaverReason.minimized);
     expect(p.stopRendering, isTrue);
     expect(p.interval, Duration.zero);
   });
 
-  test('失焦 / 熄屏 → 1 FPS 降帧（不停帧）', () {
+  test('unfocused / screen off -> 1 FPS instead of a full stop', () {
     for (final r in [PowerSaverReason.unfocused, PowerSaverReason.screenOff]) {
       final p = powerSaverRenderPolicy(r);
-      expect(p.stopRendering, isFalse, reason: '$r 不应停帧');
-      expect(p.interval, const Duration(seconds: 1), reason: '$r 应为 1 FPS');
+      expect(p.stopRendering, isFalse, reason: '$r should not stop frames');
+      expect(p.interval, const Duration(seconds: 1), reason: '$r should be 1 FPS');
     }
   });
 
-  test('前台正常 → 满帧', () {
+  test('normal foreground -> full frame rate', () {
     final p = powerSaverRenderPolicy(PowerSaverReason.none);
     expect(p.stopRendering, isFalse);
     expect(p.interval, Duration.zero);
   });
 
-  group('桥接窗口状态合并', () {
-    test('minimized=false 清除残留，前台不再被误降频', () {
+  group('bridged window state merging', () {
+    test('minimized=false clears the residue and the foreground is no longer throttled', () {
       final next = mergeBridgeWindowState(
         const SystemWindowState(minimized: false, focused: true),
         minimized: true,
@@ -45,7 +45,7 @@ void main() {
       expect(next.screenOff, isFalse);
     });
 
-    test('托盘隐藏时忽略 minimized=false（后台停帧不被误恢复）', () {
+    test('minimized=false is ignored while the tray hides the window (the background stop is not wrongly restored)', () {
       final next = mergeBridgeWindowState(
         const SystemWindowState(minimized: false, focused: false),
         minimized: true,
@@ -56,7 +56,7 @@ void main() {
       expect(next.minimized, isTrue);
     });
 
-    test('桥接 hidden=true 与托盘显式隐藏同档（后台停帧）', () {
+    test('bridged hidden=true matches an explicit tray hide (background stop)', () {
       final next = mergeBridgeWindowState(
         const SystemWindowState(minimized: false, focused: false, hidden: true),
         minimized: false,
@@ -69,7 +69,7 @@ void main() {
       expect(next.screenOff, isFalse);
     });
 
-    test('桥接 hidden=false 不把已显示的窗口继续当成隐藏', () {
+    test('bridged hidden=false does not keep treating a shown window as hidden', () {
       final next = mergeBridgeWindowState(
         const SystemWindowState(minimized: false, focused: true),
         minimized: true,
@@ -81,7 +81,7 @@ void main() {
       expect(next.screenOff, isFalse);
     });
 
-    test('minimized=true 置位；失焦保留熄屏状态', () {
+    test('minimized=true sets the flag and blur keeps the screen-off state', () {
       final next = mergeBridgeWindowState(
         const SystemWindowState(minimized: true, focused: false),
         minimized: false,

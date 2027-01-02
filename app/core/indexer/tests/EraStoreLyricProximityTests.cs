@@ -66,16 +66,16 @@ internal static class EraStoreLyricProximityTests
         if (!result.Explanations.TryGetValue(TrackHex(1), out var near)
             || !result.Explanations.TryGetValue(TrackHex(2), out var far))
         {
-            Program.Check("Q2 歌词邻近度: 近 / 远曲都有归因", false,
+            Program.Check("Q2 lyrics proximity: both the near and the far track are attributed", false,
                 string.Join(',', result.Items.Select(hit => hit.TrackId)));
             return;
         }
 
-        Program.Check("Q2 歌词邻近度: 近对 explain.proximity = 1", near.Proximity == 1,
+        Program.Check("Q2 lyrics proximity: the near pair has explain.proximity = 1", near.Proximity == 1,
             near.Proximity.ToString());
-        Program.Check("Q2 歌词邻近度: 远对 explain.proximity = 4（不与近对相等）",
+        Program.Check("Q2 lyrics proximity: the far pair has explain.proximity = 4 (not equal to the near pair)",
             far.Proximity == 4 && far.Proximity != near.Proximity, far.Proximity.ToString());
-        Program.Check("Q2 歌词邻近度: 近对排在远对之前",
+        Program.Check("Q2 lyrics proximity: the near pair ranks before the far pair",
             IndexOf(result, TrackHex(1)) < IndexOf(result, TrackHex(2)),
             string.Join(',', result.Items.Select(hit => hit.TrackId)));
     }
@@ -90,15 +90,15 @@ internal static class EraStoreLyricProximityTests
         if (!result.Explanations.TryGetValue(TrackHex(1), out var near)
             || !result.Explanations.TryGetValue(TrackHex(2), out var far))
         {
-            Program.Check("Q2 译文层邻近度: 近 / 远曲都有归因", false,
+            Program.Check("Q2 translation proximity: both the near and the far track are attributed", false,
                 string.Join(',', result.Items.Select(hit => hit.TrackId)));
             return;
         }
 
-        Program.Check("Q2 译文层邻近度: 近对 = 1 / 远对 = 4",
+        Program.Check("Q2 translation proximity: near = 1 and far = 4",
             near.Proximity == 1 && far.Proximity == 4,
             $"{near.Proximity}/{far.Proximity}");
-        Program.Check("Q2 译文层邻近度: 近对排在远对之前",
+        Program.Check("Q2 translation proximity: the near pair ranks before the far pair",
             IndexOf(result, TrackHex(1)) < IndexOf(result, TrackHex(2)),
             string.Join(',', result.Items.Select(hit => hit.TrackId)));
     }
@@ -117,14 +117,14 @@ internal static class EraStoreLyricProximityTests
         EraProximity.Fill(reader, terms, candidates, cap: 100, FieldFamily.Lyrics);
         var near = ByDoc(candidates, 0);
         var far = ByDoc(candidates, 1);
-        Program.Check("Q2 CJK bigram: 近对 = 1 / 远对 = 5",
+        Program.Check("Q2 CJK bigram: near = 1 and far = 5",
             near.Proximity == 1 && far.Proximity == 5, $"{near.Proximity}/{far.Proximity}");
 
         // 重复词元不能把同一位置复读成跨度 0：去重后仍是 1 / 5。
         var duplicate = new[] { "夜空", "空最", "夜空" };
         var again = Candidates(reader);
         EraProximity.Fill(reader, duplicate, again, cap: 100, FieldFamily.Lyrics);
-        Program.Check("Q2 CJK bigram: 重复词元去重后结论不变",
+        Program.Check("Q2 CJK bigram: deduplicating repeated tokens keeps the conclusion",
             ByDoc(again, 0).Proximity == 1 && ByDoc(again, 1).Proximity == 5,
             $"{ByDoc(again, 0).Proximity}/{ByDoc(again, 1).Proximity}");
     }
@@ -135,7 +135,7 @@ internal static class EraStoreLyricProximityTests
         using var reader = new StoreReader(EraFile(index));
         var candidates = Candidates(reader);
         EraProximity.Fill(reader, new[] { "夜空", "空最" }, candidates, cap: 1, FieldFamily.Lyrics);
-        Program.Check("Q2 超 cap: 候选 > cap 保持 ProximityUnknown",
+        Program.Check("Q2 over cap: more candidates than the cap keeps ProximityUnknown",
             candidates.Count == 2 && candidates.All(candidate =>
                 candidate.Proximity == SearchRanker.ProximityUnknown),
             string.Join(',', candidates.Select(candidate => candidate.Proximity)));
@@ -147,17 +147,17 @@ internal static class EraStoreLyricProximityTests
 
     private static void FamilyGate()
     {
-        Program.Check("Q2 族映射: 元数据 / 歌词 / 混合 / 读音 / 模糊有字段集",
+        Program.Check("Q2 family mapping: metadata, lyrics, mixed, reading and fuzzy have field sets",
             EraProximity.Supports(FieldFamily.Meta)
             && EraProximity.Supports(FieldFamily.Lyrics)
             && EraProximity.Supports(FieldFamily.Mixed)
             && EraProximity.Supports(FieldFamily.Reading)
             && EraProximity.Supports(FieldFamily.Fuzzy));
-        Program.Check("Q2 族映射: 拼音 / 首字母 / 跨语言算不出",
+        Program.Check("Q2 family mapping: pinyin, initials and cross-lingual cannot be computed",
             !EraProximity.Supports(FieldFamily.Pinyin)
             && !EraProximity.Supports(FieldFamily.Initials)
             && !EraProximity.Supports(FieldFamily.CrossLingual));
-        Program.Check("Q2 族映射: 歌词只含三层字面列",
+        Program.Check("Q2 family mapping: lyrics only contain the three literal columns",
             EraProximity.FieldsFor(FieldFamily.Lyrics) is { Count: 3 } fields
             && fields.SequenceEqual(new[]
             {

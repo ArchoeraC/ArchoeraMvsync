@@ -9,7 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:archoera_mvsync/services/search/search_service.dart';
 
 void main() {
-  test('默认选项：所有派生列关闭', () {
+  test('defaults: all derived columns off', () {
     final options = SearchService.buildOptionsMap(
       indexLrc: false,
       pinyin: false,
@@ -24,7 +24,7 @@ void main() {
     expect(options['initialsLyrics'], isFalse);
   });
 
-  test('显式开启：每个开关原样传给索引器', () {
+  test('explicitly enabled: every switch is passed to the indexer verbatim', () {
     final options = SearchService.buildOptionsMap(
       indexLrc: true,
       pinyin: true,

@@ -50,32 +50,62 @@ pub const BitReader = struct {
     }
 
     pub fn getBits(self: *BitReader, n: u5) u32 {
+        if (n == 0) return 0;
+        const start = self.pos;
+        self.pos = start + @as(usize, n);
+        const data = self.data;
+        const total_bits = data.len * 8;
+        if (start >= total_bits) return 0; // EOF 后读 0
+        // 快速路径：解码路径 n 恒 ≤ 8 且不跨越数据尾部，用 16 位滑动窗口整取
+        if (n <= 8 and start + n <= total_bits) {
+            const bi = start >> 3;
+            const bit_off: u6 = @intCast(start & 7);
+            const cur: u32 = data[bi];
+            const nxt: u32 = if (bi + 1 < data.len) data[bi + 1] else 0;
+            const pair: u32 = (cur << 8) | nxt;
+            const shift: u5 = @intCast(16 - bit_off - @as(u6, n));
+            return (pair >> shift) & ((@as(u32, 1) << n) - 1);
+        }
+        // 慢路径（n > 8 或跨越数据尾部）：逐位，越界位补 0
         var v: u32 = 0;
         var i: u5 = 0;
         while (i < n) : (i += 1) {
-            const p = self.pos + i;
-            const bit: u32 = if (p / 8 < self.data.len)
-                @as(u32, (self.data[p / 8] >> @intCast(7 - (p % 8))) & 1)
+            const p = start + i;
+            const bit: u32 = if (p / 8 < data.len)
+                @as(u32, (data[p / 8] >> @intCast(7 - (p % 8))) & 1)
             else
                 0;
             v = (v << 1) | bit;
         }
-        self.pos += n;
         return v;
     }
 
-    pub fn getBits1(self: *BitReader) u1 {
+    pub inline fn getBits1(self: *BitReader) u1 {
         return @intCast(self.getBits(1));
     }
 
     /// 查看 n 位（不消耗；验收基准 show_bits）
     pub fn showBits(self: *const BitReader, n: u5) u32 {
+        if (n == 0) return 0;
+        const start = self.pos;
+        const data = self.data;
+        const total_bits = data.len * 8;
+        if (start >= total_bits) return 0;
+        if (n <= 8 and start + n <= total_bits) {
+            const bi = start >> 3;
+            const bit_off: u6 = @intCast(start & 7);
+            const cur: u32 = data[bi];
+            const nxt: u32 = if (bi + 1 < data.len) data[bi + 1] else 0;
+            const pair: u32 = (cur << 8) | nxt;
+            const shift: u5 = @intCast(16 - bit_off - @as(u6, n));
+            return (pair >> shift) & ((@as(u32, 1) << n) - 1);
+        }
         var v: u32 = 0;
         var i: u5 = 0;
         while (i < n) : (i += 1) {
-            const p = self.pos + i;
-            const bit: u32 = if (p / 8 < self.data.len)
-                @as(u32, (self.data[p / 8] >> @intCast(7 - (p % 8))) & 1)
+            const p = start + i;
+            const bit: u32 = if (p / 8 < data.len)
+                @as(u32, (data[p / 8] >> @intCast(7 - (p % 8))) & 1)
             else
                 0;
             v = (v << 1) | bit;
@@ -127,10 +157,12 @@ pub fn computeRms(x: []const f32) f32 {
 /// inner_prod：8 元素部分和逐个累加（保持 C 循环结构；调用点 len 均为 8 的倍数）
 pub fn innerProd(x: []const f32, y: []const f32) f32 {
     var sum: f32 = 0;
+    const xp = x.ptr;
+    const yp = y.ptr;
     var i: usize = 0;
     while (i < x.len) : (i += 8) {
         var part: f32 = 0;
-        inline for (0..8) |k| part += x[i + k] * y[i + k];
+        inline for (0..8) |k| part += xp[i + k] * yp[i + k];
         sum += part;
     }
     return sum;
@@ -172,16 +204,33 @@ fn bwLpc(gamma: f32, lpc_in: []const f32, lpc_out: []f32) void {
     }
 }
 
-fn iirMem(x: []const f32, den: []const f32, y: []f32, mem: []f32, ord: usize) void {
+/// 全极点滤波（iir_mem）。`ord` 以 comptime 传入：状态长度与循环次数在编译期
+/// 确定，省掉运行期边界与尾循环分支，也便于逐元素循环整体展开。
+fn iirMem(comptime ord: usize, x: []const f32, den: []const f32, y: []f32, mem: []f32) void {
+    const dp = den.ptr;
+    const last = ord - 1;
+    // 状态留在寄存器：样本之间只有 m[0] 参与递推，mem 只在进出各读写一次，
+    // 去掉原来每样本一次「整块写回内存 + 再取 m[0]」的 store→load 往返。
+    var m: [ord]f32 = undefined;
+    inline for (0..ord) |j| m[j] = mem[j];
     for (x, 0..) |xi, i| {
-        const yi = xi + mem[0];
+        const yi = xi + m[0];
         const nyi = -yi;
-        var j: usize = 0;
-        while (j < ord - 1) : (j += 1) {
-            mem[j] = mem[j + 1] + den[j] * nyi;
+        inline for (0..last) |j| {
+            m[j] = m[j + 1] + dp[j] * nyi;
         }
-        mem[ord - 1] = den[ord - 1] * nyi;
+        m[last] = dp[last] * nyi;
         y[i] = yi;
+    }
+    inline for (0..ord) |j| mem[j] = m[j];
+}
+
+/// 运行期阶数的分发（NB=10 / SB=8，其余按 10 处理，与调用点语义一致）
+inline fn iirMemDyn(ord: usize, x: []const f32, den: []const f32, y: []f32, mem: []f32) void {
+    if (ord == 8) {
+        iirMem(8, x, den, y, mem);
+    } else {
+        iirMem(NB_ORDER, x, den, y, mem);
     }
 }
 
@@ -196,12 +245,17 @@ pub fn highpass(x: []f32, y: []f32, mem: *[2]f32, wide: usize) void {
     };
     const den = &pcoef[wide];
     const num = &zcoef[wide];
+    // 两个状态量同样留在寄存器里（每样本只经 mem[0] 递推），mem 进出各读写一次。
+    var h0 = mem[0];
+    var h1 = mem[1];
     for (x, 0..) |xi, i| {
-        const yi = num[0] * xi + mem[0];
-        mem[0] = mem[1] + num[1] * xi + -den[1] * yi;
-        mem[1] = num[2] * xi + -den[2] * yi;
+        const yi = num[0] * xi + h0;
+        h0 = h1 + num[1] * xi + -den[1] * yi;
+        h1 = num[2] * xi + -den[2] * yi;
         y[i] = yi;
     }
+    mem[0] = h0;
+    mem[1] = h1;
 }
 
 // ---------------------------------------------------------------------------
@@ -247,10 +301,16 @@ extern "c" fn dlsym(handle: ?*anyopaque, symbol: [*:0]const u8) ?*anyopaque;
 
 fn cosfGlibc(x: f32) f32 {
     if (builtin.os.tag != .linux) return @cos(x); // 非 Linux（win/mac）直接用内置
+    // 快速路径：首次解析完成后直接调用系统 cosf（仅一个可预测的判空分支）
+    if (cosf_ptr) |f| return f(x);
+    return cosfInit(x);
+}
+
+/// 首次调用：经 dlopen("libm.so.6"/"libm.so.0") 取系统 libm 的 cosf（与 验收基准 所链
+/// libm 同一 ifunc 实现）；失败时回退 Zig @cos（个别输入可能差 1 ulp）。
+fn cosfInit(x: f32) f32 {
     if (!cosf_inited) {
         cosf_inited = true;
-        // 经 dlopen("libm.so.6"/"libm.so.0") 取系统 libm 的 cosf（与 验收基准 所链
-        // libm 同一 ifunc 实现）；失败时回退 Zig @cos（个别输入可能差 1 ulp）。
         const RTLD_NOW: c_int = 2;
         const libm_names = [_][*:0]const u8{ "libm.so.6", "libm.so.0" };
         for (libm_names) |name| {
@@ -266,40 +326,54 @@ fn cosfGlibc(x: f32) f32 {
     return @cos(x);
 }
 
-fn lspToLpc(freq: []const f32, order: usize, ak: []f32) void {
-    var wp: [(4 * NB_ORDER + 2)]f32 = @splat(0);
-    var x_freq: [NB_ORDER]f32 = undefined;
+/// lsp_to_lpc（C 原样：P/Q 级联二阶多项式重构）。
+/// `order` 以 comptime 传入：段数 m = order/2 与 order+1 轮递推全部展开后，
+/// 每段的两个历史值（C 的 wp[4i]/wp[4i+1] 等）成为编译期已知的标量，可留在
+/// 寄存器里，省掉每轮 4 读 4 写的缓冲搬运。2*(-cosf) 为幂次精确缩放，可与
+/// 内层系数位合并预存。
+fn lspToLpc(comptime order: usize, freq: []const f32, ak: []f32) void {
     const m = order >> 1;
+    var hist_a: [NB_ORDER / 2]f32 = @splat(0); // pw[4i+0]
+    var hist_b: [NB_ORDER / 2]f32 = @splat(0); // pw[4i+1]
+    var hist_c: [NB_ORDER / 2]f32 = @splat(0); // pw[4i+2]
+    var hist_d: [NB_ORDER / 2]f32 = @splat(0); // pw[4i+3]
+    var xfreq: [NB_ORDER]f32 = undefined;
+    // C 的尾部槽 wp[4m]、wp[4m+1]（紧跟各段之后，初值 0，每轮改写）
+    var tail1: f32 = 0;
+    var tail2: f32 = 0;
 
     var xin1: f32 = 1;
     var xin2: f32 = 1;
 
-    for (0..order) |i| x_freq[i] = -cosfGlibc(freq[i]);
+    for (0..order) |i| xfreq[i] = -2.0 * cosfGlibc(freq[i]);
 
-    var n0: usize = 0; // pw 指针（pw + i*4）
-    for (0..order + 1) |j| {
-        var iw: usize = 0; // C: i2
-        var i: usize = 0;
-        while (i < m) : (i += 1) {
-            n0 = i * 4;
-            const xout1 = xin1 + 2.0 * x_freq[iw] * wp[n0] + wp[n0 + 1];
-            const xout2 = xin2 + 2.0 * x_freq[iw + 1] * wp[n0 + 2] + wp[n0 + 3];
-            wp[n0 + 1] = wp[n0];
-            wp[n0 + 3] = wp[n0 + 2];
-            wp[n0] = xin1;
-            wp[n0 + 2] = xin2;
+    inline for (0..order + 1) |j| {
+        inline for (0..m) |i| {
+            const xout1 = xin1 + xfreq[2 * i] * hist_a[i] + hist_b[i];
+            const xout2 = xin2 + xfreq[2 * i + 1] * hist_c[i] + hist_d[i];
+            hist_b[i] = hist_a[i];
+            hist_d[i] = hist_c[i];
+            hist_a[i] = xin1;
+            hist_c[i] = xin2;
             xin1 = xout1;
             xin2 = xout2;
-            iw += 2;
         }
-        // 循环后 n0 = 4*(m-1)：n0[4] = wp[4m]，n0[5] = wp[4m+1]
-        const xout1 = xin1 + wp[n0 + 4];
-        const xout2 = xin2 - wp[n0 + 5];
+        const xout1 = xin1 + tail1;
+        const xout2 = xin2 - tail2;
         if (j > 0) ak[j - 1] = (xout1 + xout2) * 0.5;
-        wp[n0 + 4] = xin1;
-        wp[n0 + 5] = xin2;
+        tail1 = xin1;
+        tail2 = xin2;
         xin1 = 0;
         xin2 = 0;
+    }
+}
+
+/// 运行期阶数的分发（NB=10 / SB=8）
+inline fn lspToLpcDyn(order: usize, freq: []const f32, ak: []f32) void {
+    if (order == 8) {
+        lspToLpc(8, freq, ak);
+    } else {
+        lspToLpc(NB_ORDER, freq, ak);
     }
 }
 
@@ -466,17 +540,28 @@ fn pitchUnquant3tap(
     gain_val[2] = gain[2];
     @memset(exc_out, 0);
 
+    // 指针化：每 tap 的分段区做成切片，消除逐样本 eat 的偏移/边界计算
+    const op: [*]f32 = exc_out.ptr;
+    const ebuf = exc_buf;
+    const off_i: isize = @intCast(exc_off);
+    const nsf_i: isize = @intCast(nsf);
+    const pitch_i: isize = pitch;
     for (0..3) |i| {
-        const pp: isize = @as(isize, pitch) + 1 - @as(isize, @intCast(i));
-        const tmp1: isize = @min(@as(isize, @intCast(nsf)), pp);
-        var j: isize = 0;
-        while (j < tmp1) : (j += 1) {
-            exc_out[@intCast(j)] += gain[2 - i] * eat(exc_buf, @intCast(exc_off), j - pp);
+        const pp: isize = pitch_i + 1 - @as(isize, @intCast(i));
+        const gi = gain[2 - i];
+        const tmp1: isize = @min(nsf_i, pp);
+        const n1: usize = @intCast(@max(tmp1, 0));
+        const src1: [*]const f32 = ebuf[@intCast(off_i - pp)..].ptr;
+        var j: usize = 0;
+        while (j < n1) : (j += 1) {
+            op[j] += gi * src1[j];
         }
-        const tmp3: isize = @min(@as(isize, @intCast(nsf)), pp + @as(isize, pitch));
-        j = tmp1;
-        while (j < tmp3) : (j += 1) {
-            exc_out[@intCast(j)] += gain[2 - i] * eat(exc_buf, @intCast(exc_off), j - pp - @as(isize, pitch));
+        const tmp3: isize = @min(nsf_i, pp + pitch_i);
+        const n3: usize = @intCast(@max(tmp3, 0));
+        const src2: [*]const f32 = ebuf[@intCast(off_i - pp - pitch_i)..].ptr;
+        j = n1;
+        while (j < n3) : (j += 1) {
+            op[j] += gi * src2[j];
         }
     }
 }
@@ -513,17 +598,23 @@ fn noiseCodebookUnquant(exc: []f32, par: *const SplitCbParams, nsf: usize, gb: *
 fn splitCbShapeSignUnquant(exc: []f32, par: *const SplitCbParams, nsf: usize, gb: *BitReader, seed: *u32) void {
     _ = nsf;
     _ = seed;
-    var signs: [10]u32 = undefined;
-    var ind: [10]u32 = undefined;
-    for (0..par.nb_subvect) |i| {
-        signs[i] = if (par.have_sign) gb.getBits1() else 0;
-        ind[i] = gb.getBits(par.shape_bits);
-    }
-    for (0..par.nb_subvect) |i| {
-        const s: f32 = if (signs[i] != 0) -1.0 else 1.0;
-        for (0..par.subvect_size) |j| {
-            exc[par.subvect_size * i + j] += s * 0.03125 *
-                @as(f32, @floatFromInt(par.shape_cb[ind[i] * par.subvect_size + j]));
+    // 位读取顺序与 C 一致（每子向量：符号位 → 形状码），读后立即叠加，省去中间数组
+    const sv = par.subvect_size;
+    const nsub = par.nb_subvect;
+    const have_sign = par.have_sign;
+    const shape_bits = par.shape_bits;
+    const cb: [*]const i8 = par.shape_cb.ptr;
+    const dst: [*]f32 = exc.ptr;
+    for (0..nsub) |i| {
+        const neg = have_sign and gb.getBits1() != 0;
+        const ind: usize = gb.getBits(shape_bits);
+        const s: f32 = if (neg) -1.0 else 1.0;
+        const k = s * 0.03125; // 与 C 的 s * 0.03125 * cb[j] 两步结合顺序一致（±0.03125 精确）
+        const src = cb + ind * sv;
+        const o = dst + sv * i;
+        var j: usize = 0;
+        while (j < sv) : (j += 1) {
+            o[j] += k * @as(f32, @floatFromInt(src[j]));
         }
     }
 }
@@ -680,21 +771,24 @@ fn inbandHandler(gb: *BitReader, stereo: *StereoState) void {
 // ---------------------------------------------------------------------------
 
 fn computeRms2(buf: *const [NB_DEC_BUFFER]f32, off: isize, len: usize) f32 {
+    const p: [*]const f32 = buf[@intCast(off)..].ptr;
     var sum: f32 = 0;
     for (0..len) |i| {
-        const v = eat(buf, off, @intCast(i));
+        const v = p[i];
         sum += v * v;
     }
     return @sqrt(0.1 + sum / @as(f32, @floatFromInt(len)));
 }
 
 fn innerProd2(buf: *const [NB_DEC_BUFFER]f32, a_off: isize, b_off: isize, len: usize) f32 {
+    const ap: [*]const f32 = buf[@intCast(a_off)..].ptr;
+    const bp: [*]const f32 = buf[@intCast(b_off)..].ptr;
     var sum: f32 = 0;
     var i: usize = 0;
     while (i < len) : (i += 8) {
         var part: f32 = 0;
         inline for (0..8) |k| {
-            part += eat(buf, a_off, @intCast(i + k)) * eat(buf, b_off, @intCast(i + k));
+            part += ap[i + k] * bp[i + k];
         }
         sum += part;
     }
@@ -703,12 +797,14 @@ fn innerProd2(buf: *const [NB_DEC_BUFFER]f32, a_off: isize, b_off: isize, len: u
 
 /// inner_prod(局部数组 x, exc_buf[b_off..]) 混合内积
 fn innerProdMix(x: []const f32, buf: *const [NB_DEC_BUFFER]f32, b_off: isize, len: usize) f32 {
+    const xp = x.ptr;
+    const bp: [*]const f32 = buf[@intCast(b_off)..].ptr;
     var sum: f32 = 0;
     var i: usize = 0;
     while (i < len) : (i += 8) {
         var part: f32 = 0;
         inline for (0..8) |k| {
-            part += x[i + k] * eat(buf, b_off, @intCast(i + k));
+            part += xp[i + k] * bp[i + k];
         }
         sum += part;
     }
@@ -723,21 +819,44 @@ fn interpPitch(
     len: usize,
 ) i32 {
     var corr: [4][7]f32 = undefined;
-    for (0..7) |i| {
-        corr[0][i] = innerProd2(exc_buf, exc_base, exc_base - @as(isize, pitch) - 3 + @as(isize, @intCast(i)), len);
+    {
+        // 7 路相关融合：7 个参考向量只差一个常量偏移，故合成「一个基址 + 逐位置
+        // 滑窗」。相邻两个位置的 7 点窗口重叠 6 个元素，两位置合并装载（8 次装载
+        // 而非 14 次）；累加仍是「每 8 个位置一组部分和、组内按位置升序」，与原
+        // 逐路 innerProd2 的浮点累加顺序逐位一致。
+        const main: [*]const f32 = exc_buf[@intCast(exc_base)..].ptr;
+        const ref0: [*]const f32 = exc_buf[@intCast(exc_base - @as(isize, pitch) - 3)..].ptr;
+        var sums: [7]f32 = @splat(0);
+        var i: usize = 0;
+        while (i < len) : (i += 8) {
+            var part: [7]f32 = @splat(0);
+            inline for (0..4) |q| {
+                const p = i + 2 * q;
+                const m0 = main[p];
+                const m1 = main[p + 1];
+                const w = ref0 + p; // w[k] = 参考基址 + p + k：位置 p 的 lag k / 位置 p+1 的 lag k-1
+                inline for (0..8) |k| {
+                    const v = w[k];
+                    if (k < 7) part[k] += m0 * v;
+                    if (k > 0) part[k - 1] += m1 * v;
+                }
+            }
+            inline for (0..7) |r| sums[r] += part[r];
+        }
+        for (0..7) |r| corr[0][r] = sums[r];
     }
-    for (0..3) |i| {
+    for (0..3) |ii| {
+        const sf = &t.shift_filt[ii];
+        const c0 = &corr[0];
         for (0..7) |j| {
             var tmp: f32 = 0;
-            var ia: isize = 3 - @as(isize, @intCast(j)); // C: i1
-            if (ia < 0) ia = 0;
-            var ib: isize = 10 - @as(isize, @intCast(j)); // C: i2
-            if (ib > 7) ib = 7;
-            var k = ia;
+            const ia: usize = if (j < 3) 3 - j else 0; // C: i1 = max(3-j, 0)
+            const ib: usize = if (j < 4) 7 else 10 - j; // C: i2 = min(10-j, 7)
+            var k: usize = ia;
             while (k < ib) : (k += 1) {
-                tmp += t.shift_filt[i][@intCast(k)] * corr[0][@intCast(@as(isize, @intCast(j)) + k - 3)];
+                tmp += sf[k] * c0[j + k - 3];
             }
-            corr[i + 1][j] = tmp;
+            corr[ii + 1][j] = tmp;
         }
     }
     var maxi: usize = 0;
@@ -752,19 +871,38 @@ fn interpPitch(
             }
         }
     }
-    for (0..len) |i| {
-        var tmp: f32 = 0;
-        if (maxi > 0) {
-            for (0..7) |k| {
-                tmp += eat(exc_buf, exc_base, @as(isize, @intCast(i)) -
-                    (@as(isize, pitch) - @as(isize, @intCast(maxj)) + 3) +
-                    @as(isize, @intCast(k)) - 3) * t.shift_filt[maxi - 1][k];
+    // C: 源偏移 = i - (pitch - maxj + 3) [+ k - 3]；常量项外提为基址切片
+    const d: isize = @as(isize, pitch) - @as(isize, @intCast(maxj)) + 3;
+    const ip = interp.ptr;
+    if (maxi > 0) {
+        const sf = &t.shift_filt[maxi - 1];
+        const src: [*]const f32 = exc_buf[@intCast(exc_base - d - 3)..].ptr;
+        // 相邻两个输出共用 7 点窗口中的 6 个元素：一次装载 8 个元素算 2 个输出
+        //（14 次乘加 / 8 次装载，原为 14 次装载）；每个输出的累加仍按 k 升序。
+        var i: usize = 0;
+        while (i + 1 < len) : (i += 2) {
+            var t0: f32 = 0;
+            var t1: f32 = 0;
+            inline for (0..8) |k| {
+                const v = src[i + k];
+                if (k < 7) t0 += v * sf[k];
+                if (k > 0) t1 += v * sf[k - 1];
             }
-        } else {
-            tmp = eat(exc_buf, exc_base, @as(isize, @intCast(i)) -
-                (@as(isize, pitch) - @as(isize, @intCast(maxj)) + 3));
+            ip[i] = t0;
+            ip[i + 1] = t1;
         }
-        interp[i] = tmp;
+        if (i < len) {
+            var tmp: f32 = 0;
+            inline for (0..7) |k| {
+                tmp += src[i + k] * sf[k];
+            }
+            ip[i] = tmp;
+        }
+    } else {
+        const src: [*]const f32 = exc_buf[@intCast(exc_base - d)..].ptr;
+        for (0..len) |i| {
+            ip[i] = src[i];
+        }
     }
     return pitch - @as(i32, @intCast(maxj)) + 3;
 }
@@ -819,9 +957,13 @@ fn multicomb(
         gain0 = 0.6 * g1 * gg1;
         gain1 = 0.6 * g2 * gg2;
     }
-    for (0..nsf) |i| {
-        new_exc[i] = eat(exc_buf, exc_base, @intCast(i)) +
-            (gain0 * iexc[i]) + (gain1 * iexc[i + nsf]);
+    {
+        const ex: [*]const f32 = exc_buf[@intCast(exc_base)..].ptr;
+        const ne: [*]f32 = new_exc.ptr;
+        const iexp: [*]const f32 = iexc[0..].ptr;
+        for (0..nsf) |i| {
+            ne[i] = ex[i] + (gain0 * iexp[i]) + (gain1 * iexp[i + nsf]);
+        }
     }
     var new_ener = computeRms(new_exc[0..nsf]);
     var old_ener = computeRms2(exc_buf, exc_base, nsf);
@@ -831,7 +973,8 @@ fn multicomb(
     old_ener = @min(old_ener, new_ener);
     const ngain = old_ener / new_ener;
 
-    for (0..nsf) |i| new_exc[i] *= ngain;
+    const ne2: [*]f32 = new_exc.ptr;
+    for (0..nsf) |i| ne2[i] *= ngain;
 }
 
 // ---------------------------------------------------------------------------
@@ -850,57 +993,83 @@ fn qmfSynth(
     const m = QMF_ORDER;
     const m2 = m >> 1;
     const n2 = n >> 1;
-    var xx1: [352]f32 = undefined;
-    var xx2: [352]f32 = undefined;
+    // 差/和交错布局：idx[2k] = xx1[k]-xx2[k]、idx[2k+1] = xx1[k]+xx2[k]。
+    // 内层每个抽头同时用到「差」与「和」，交错存放后一对 (差,和) 就是相邻两
+    // 个字（一次装载即可取齐）。原实现每读一次都要重算一次加减（每输出组
+    // 64 次），这里整帧只算一遍（n2+m2 个元素）。
+    var idx_buf: [2 * 352]f32 = undefined;
+    const idx: [*]f32 = idx_buf[0..].ptr;
 
-    for (0..n2) |i| {
-        xx1[i] = x1[n2 - 1 - i];
-        xx2[i] = x2[n2 - 1 - i];
-    }
-    for (0..m2) |i| {
-        xx1[n2 + i] = mem1[2 * i + 1];
-        xx2[n2 + i] = mem2[2 * i + 1];
+    {
+        // 历史抽头（旧 mem 奇数位）先取出，随后装载输入时可安全覆盖 mem
+        for (0..m2) |i| {
+            const v1 = mem1[2 * i + 1];
+            const v2 = mem2[2 * i + 1];
+            idx[2 * (n2 + i)] = v1 - v2;
+            idx[2 * (n2 + i) + 1] = v1 + v2;
+        }
+        // 输入反序装入；k < m2 的样本同时是新 mem 奇数位（等价于原尾部回写 xx[0..m2]）
+        const x1p = x1.ptr;
+        const x2p = x2.ptr;
+        var k: usize = 0;
+        while (k < m2) : (k += 1) {
+            const v1 = x1p[n2 - 1 - k];
+            const v2 = x2p[n2 - 1 - k];
+            idx[2 * k] = v1 - v2;
+            idx[2 * k + 1] = v1 + v2;
+            mem1[2 * k + 1] = v1;
+            mem2[2 * k + 1] = v2;
+        }
+        while (k < n2) : (k += 1) {
+            const v1 = x1p[n2 - 1 - k];
+            const v2 = x2p[n2 - 1 - k];
+            idx[2 * k] = v1 - v2;
+            idx[2 * k + 1] = v1 + v2;
+        }
     }
 
+    const ap: [*]const f32 = a;
+    const yp: [*]f32 = y.ptr;
     var i: usize = 0;
     while (i < n2) : (i += 2) {
         var y0: f32 = 0;
         var y1: f32 = 0;
         var y2: f32 = 0;
         var y3: f32 = 0;
-        var x10 = xx1[n2 - 2 - i];
-        var x20 = xx2[n2 - 2 - i];
+        // 当前组基址 b = n2 - i（b ≥ 2）：抽头 j 取位置 b-1+j，y2/y3 侧落后一位
+        const b = n2 - i;
+        const w = idx + 2 * (b - 1);
+        const pb = w - 2;
+        var pd = pb[0]; // 位置 b-2 的差
+        var ps = pb[1]; // 位置 b-2 的和
 
         var j: usize = 0;
         while (j < m2) : (j += 2) {
-            var a0 = a[2 * j];
-            var a1 = a[2 * j + 1];
-            const x11 = xx1[n2 - 1 + j - i];
-            const x21 = xx2[n2 - 1 + j - i];
+            const ai = 2 * j; // 滤波器系数游标（C: a[2*j]）
+            var a0 = ap[ai];
+            var a1 = ap[ai + 1];
+            const d1 = w[2 * j];
+            const s1 = w[2 * j + 1];
 
-            y0 += a0 * (x11 - x21);
-            y1 += a1 * (x11 + x21);
-            y2 += a0 * (x10 - x20);
-            y3 += a1 * (x10 + x20);
-            a0 = a[2 * j + 2];
-            a1 = a[2 * j + 3];
-            x10 = xx1[n2 + j - i];
-            x20 = xx2[n2 + j - i];
+            y0 += a0 * d1;
+            y1 += a1 * s1;
+            y2 += a0 * pd;
+            y3 += a1 * ps;
+            a0 = ap[ai + 2];
+            a1 = ap[ai + 3];
+            // C: x10 = xx[n2 + j - i] = xx[b + j]，即下一位置的差/和
+            pd = w[2 * j + 2];
+            ps = w[2 * j + 3];
 
-            y0 += a0 * (x10 - x20);
-            y1 += a1 * (x10 + x20);
-            y2 += a0 * (x11 - x21);
-            y3 += a1 * (x11 + x21);
+            y0 += a0 * pd;
+            y1 += a1 * ps;
+            y2 += a0 * d1;
+            y3 += a1 * s1;
         }
-        y[2 * i] = 2.0 * y0;
-        y[2 * i + 1] = 2.0 * y1;
-        y[2 * i + 2] = 2.0 * y2;
-        y[2 * i + 3] = 2.0 * y3;
-    }
-
-    for (0..m2) |k| {
-        mem1[2 * k + 1] = xx1[k];
-        mem2[2 * k + 1] = xx2[k];
+        yp[2 * i] = 2.0 * y0;
+        yp[2 * i + 1] = 2.0 * y1;
+        yp[2 * i + 2] = 2.0 * y2;
+        yp[2 * i + 3] = 2.0 * y3;
     }
 }
 
@@ -1008,7 +1177,7 @@ fn nbDecode(
         for (0..NB_FRAME_SIZE) |i| {
             eset(&st.exc_buf, exc_off, @intCast(i), speexRand(innov_gain, &st.seed));
         }
-        iirMem(st.exc_buf[@intCast(exc_off)..][0..NB_FRAME_SIZE], &lpc, out, &st.mem_sp, NB_ORDER);
+        iirMem(NB_ORDER, st.exc_buf[@intCast(exc_off)..][0..NB_FRAME_SIZE], &lpc, out, &st.mem_sp);
         st.count_lost = 0;
         return;
     }
@@ -1048,6 +1217,15 @@ fn nbDecode(
         st.dtx_enabled = false;
     }
 
+    // 外提子模式不变表项（sm 指向只读表，循环内不修改）
+    const lbr_pitch = sm.lbr_pitch;
+    const have_subframe_gain = sm.have_subframe_gain;
+    const double_codebook = sm.double_codebook;
+    const ltp_unq = sm.ltp_unquant;
+    const ltp_par = sm.LtpParam;
+    const innov_unq = sm.innovation_unquant;
+    const innov_par = sm.innovation_params;
+
     for (0..NB_NB_SUBFRAMES) |sub| {
         const offset: usize = NB_SUBFRAME_SIZE * sub;
         const exc_e: isize = exc_off + @as(isize, @intCast(offset));
@@ -1057,8 +1235,8 @@ fn nbDecode(
         // pitch 约束
         var pit_min: i32 = undefined;
         var pit_max: i32 = undefined;
-        if (sm.lbr_pitch != -1) {
-            const margin: i32 = sm.lbr_pitch;
+        if (lbr_pitch != -1) {
+            const margin: i32 = lbr_pitch;
             if (margin != 0) {
                 pit_min = @max(ol_pitch - margin + 1, NB_PITCH_START);
                 pit_max = @min(ol_pitch + margin, NB_PITCH_START);
@@ -1072,14 +1250,14 @@ fn nbDecode(
         }
 
         var pitch_gain: [3]f32 = .{ 0, 0, 0 };
-        sm.ltp_unquant.?(
+        ltp_unq.?(
             &st.exc_buf,
             @intCast(exc_e),
             &exc32,
             pit_min,
             pit_max,
             ol_pitch_coef,
-            sm.LtpParam.?,
+            ltp_par.?,
             NB_SUBFRAME_SIZE,
             &pitch,
             &pitch_gain,
@@ -1115,10 +1293,10 @@ fn nbDecode(
 
         // 子帧增益校正
         var ener: f32 = undefined;
-        if (sm.have_subframe_gain == 3) {
+        if (have_subframe_gain == 3) {
             const q_energy = gb.getBits(3);
             ener = t.exc_gain_quant_scal3[q_energy] * ol_gain;
-        } else if (sm.have_subframe_gain == 1) {
+        } else if (have_subframe_gain == 1) {
             const q_energy = gb.getBits(1);
             ener = t.exc_gain_quant_scal1[q_energy] * ol_gain;
         } else {
@@ -1126,18 +1304,21 @@ fn nbDecode(
         }
 
         // 固定码本
-        sm.innovation_unquant.?(&innov, sm.innovation_params.?, NB_SUBFRAME_SIZE, gb, &st.seed);
+        innov_unq.?(&innov, innov_par.?, NB_SUBFRAME_SIZE, gb, &st.seed);
         signalMul(&innov, ener);
 
         // 二次码本（部分模式）
-        if (sm.double_codebook) {
+        if (double_codebook) {
             var innov2: [NB_SUBFRAME_SIZE]f32 = @splat(0);
-            sm.innovation_unquant.?(&innov2, sm.innovation_params.?, NB_SUBFRAME_SIZE, gb, &st.seed);
+            innov_unq.?(&innov2, innov_par.?, NB_SUBFRAME_SIZE, gb, &st.seed);
             signalMul(&innov2, 0.454545 * ener);
             for (0..NB_SUBFRAME_SIZE) |i| innov[i] += innov2[i];
         }
-        for (0..NB_SUBFRAME_SIZE) |i| {
-            eset(&st.exc_buf, exc_e, @intCast(i), exc32[i] + innov[i]);
+        {
+            const dst = st.exc_buf[@intCast(exc_e)..][0..NB_SUBFRAME_SIZE];
+            for (0..NB_SUBFRAME_SIZE) |i| {
+                dst[i] = exc32[i] + innov[i];
+            }
         }
         if (innov_save) |iv| {
             @memcpy(iv[offset..][0..NB_SUBFRAME_SIZE], &innov);
@@ -1175,9 +1356,9 @@ fn nbDecode(
         multicomb(&st.exc_buf, exc_off - NB_SUBFRAME_SIZE, out[0 .. 2 * NB_SUBFRAME_SIZE], 2 * NB_SUBFRAME_SIZE, best_pitch, 40, sm.comb_gain);
         multicomb(&st.exc_buf, exc_off + NB_SUBFRAME_SIZE, out[2 * NB_SUBFRAME_SIZE .. NB_FRAME_SIZE], 2 * NB_SUBFRAME_SIZE, best_pitch, 40, sm.comb_gain);
     } else {
-        for (0..NB_FRAME_SIZE) |k| {
-            out[k] = eat(&st.exc_buf, exc_off, @as(isize, @intCast(k)) - NB_SUBFRAME_SIZE);
-        }
+        // 直拷：out[0..160] = exc_buf[exc_off - 40 .. +160]
+        const src = st.exc_buf[@intCast(exc_off - NB_SUBFRAME_SIZE)..][0..NB_FRAME_SIZE];
+        @memcpy(out[0..NB_FRAME_SIZE], src);
     }
 
     // 丢帧重缩放（顺序解码不触发，保留 C 语义）
@@ -1197,7 +1378,7 @@ fn nbDecode(
         const sp = out[offset .. offset + NB_SUBFRAME_SIZE];
 
         lspInterpolate(&st.old_qlsp, &qlsp, &interp_qlsp, NB_ORDER, sub, NB_NB_SUBFRAMES, 0.002);
-        lspToLpc(&interp_qlsp, NB_ORDER, &ak);
+        lspToLpc(NB_ORDER, &interp_qlsp, &ak);
 
         var pi_g: f32 = 1.0;
         var i: usize = 0;
@@ -1205,7 +1386,7 @@ fn nbDecode(
         st.pi_gain[sub] = pi_g;
         st.exc_rms[sub] = computeRms2(&st.exc_buf, exc_off + @as(isize, @intCast(offset)), NB_SUBFRAME_SIZE);
 
-        iirMem(sp, &st.interp_qlpc, sp, &st.mem_sp, NB_ORDER);
+        iirMem(NB_ORDER, sp, &st.interp_qlpc, sp, &st.mem_sp);
 
         @memcpy(&st.interp_qlpc, &ak);
     }
@@ -1272,87 +1453,95 @@ fn sbDecode(
     if (st.mode.submodes[st.submodeID] == null) {
         for (0..fs) |i| out[fs + i] = 1e-15;
         st.first = true;
-        iirMem(out[fs..hfs], &st.interp_qlpc, out[fs..hfs], &st.mem_sp, st.lpc_size);
+        iirMemDyn(st.lpc_size, out[fs..hfs], &st.interp_qlpc, out[fs..hfs], &st.mem_sp);
         qmfSynth(out[0..fs], out[fs..hfs], &t.h0, out[0..hfs], hfs, &st.g0_mem, &st.g1_mem);
         return;
     }
 
     const sm = st.mode.submodes[st.submodeID].?;
     const low_st = fc.stAt(st.modeID - 1);
+    const lpc_sz = st.lpc_size;
+    const sub_sz = st.subframe_size;
+    const nb_sub = st.nb_subframes;
+    const folding_gain = st.mode.folding_gain;
+    const innov_unq = sm.innovation_unquant;
+    const innov_par = sm.innovation_params;
+    const double_cb = sm.double_codebook;
     var low_pi_gain: [NB_NB_SUBFRAMES]f32 = undefined;
     var low_exc_rms: [NB_NB_SUBFRAMES]f32 = undefined;
     @memcpy(&low_pi_gain, &low_st.pi_gain);
     @memcpy(&low_exc_rms, &low_st.exc_rms);
 
-    sm.lsp_unquant(&qlsp, st.lpc_size, gb);
+    sm.lsp_unquant(&qlsp, lpc_sz, gb);
 
     if (st.first) {
         @memcpy(&st.old_qlsp, &qlsp);
     }
 
-    for (0..st.nb_subframes) |sub| {
-        const offset = st.subframe_size * sub;
-        const sp = out[fs + offset .. fs + offset + st.subframe_size];
+    for (0..nb_sub) |sub| {
+        const offset = sub_sz * sub;
+        const sp = out[fs + offset .. fs + offset + sub_sz];
         if (innov_save) |iv| {
-            @memset(iv[2 * offset ..][0 .. 2 * st.subframe_size], 0);
+            @memset(iv[2 * offset ..][0 .. 2 * sub_sz], 0);
         }
 
-        lspInterpolate(&st.old_qlsp, &qlsp, &interp_qlsp, st.lpc_size, sub, st.nb_subframes, 0.05);
-        lspToLpc(&interp_qlsp, st.lpc_size, &ak);
+        lspInterpolate(&st.old_qlsp, &qlsp, &interp_qlsp, lpc_sz, sub, nb_sub, 0.05);
+        lspToLpcDyn(lpc_sz, &interp_qlsp, &ak);
 
         // 4000Hz 处低/高带响应比
-        st.pi_gain[sub] = 1.0;
+        var pi_g: f32 = 1.0;
         var rh: f32 = 1.0;
         var i: usize = 0;
-        while (i < st.lpc_size) : (i += 2) {
+        while (i < lpc_sz) : (i += 2) {
             rh += ak[i + 1] - ak[i];
-            st.pi_gain[sub] += ak[i] + ak[i + 1];
+            pi_g += ak[i] + ak[i + 1];
         }
+        st.pi_gain[sub] = pi_g;
         const rl = low_pi_gain[sub];
         const filter_ratio = (rl + 0.01) / (rh + 0.01);
 
         var exc: [80]f32 = @splat(0);
-        if (sm.innovation_unquant == null) {
+        if (innov_unq == null) {
             // 折叠模式（wb_submode1）：低带创新谱折叠
             // C: g = expf(.125f * (x - 10)) / filter_ratio
             const x: i32 = @intCast(gb.getBits(5));
             const g = t.exp_fold_tab[@intCast(x)] / filter_ratio; // expf(.125f*(x-10))：32 值查表
-            const alias_base = st.frame_size; // low_innov_alias 在 out 中
+            const alias_base = fs; // low_innov_alias 在 out 中（= st.frame_size）
             var fi: usize = 0;
-            while (fi < st.subframe_size) : (fi += 2) {
-                exc[fi] = st.mode.folding_gain * out[alias_base + offset + fi] * g;
-                exc[fi + 1] = -st.mode.folding_gain * out[alias_base + offset + fi + 1] * g;
+            while (fi < sub_sz) : (fi += 2) {
+                exc[fi] = folding_gain * out[alias_base + offset + fi] * g;
+                exc[fi + 1] = -folding_gain * out[alias_base + offset + fi + 1] * g;
             }
         } else {
             const el = low_exc_rms[sub];
             var gc: f32 = 0.87360 * t.gc_quant_bound[gb.getBits(4)];
-            if (st.subframe_size == 80) {
+            if (sub_sz == 80) {
                 // libspeex: MULT16_16_P14(QCONST16(1.4142f,14), gc) —— 浮点版即 gc*1.4142f
                 // （验收基准 native 此处用 double M_SQRT2；对齐 libspeex 改用 1.4142f）
                 gc = gc * 1.4142;
             }
             const scale = (gc * el) / filter_ratio;
-            sm.innovation_unquant.?(exc[0..st.subframe_size], sm.innovation_params.?, st.subframe_size, gb, &st.seed);
-            signalMul(exc[0..st.subframe_size], scale);
-            if (sm.double_codebook) {
+            innov_unq.?(exc[0..sub_sz], innov_par.?, sub_sz, gb, &st.seed);
+            signalMul(exc[0..sub_sz], scale);
+            if (double_cb) {
                 var innov2: [80]f32 = @splat(0);
-                sm.innovation_unquant.?(innov2[0..st.subframe_size], sm.innovation_params.?, st.subframe_size, gb, &st.seed);
-                signalMul(innov2[0..st.subframe_size], 0.4 * scale);
-                for (0..st.subframe_size) |k| exc[k] += innov2[k];
+                innov_unq.?(innov2[0..sub_sz], innov_par.?, sub_sz, gb, &st.seed);
+                signalMul(innov2[0..sub_sz], 0.4 * scale);
+                for (0..sub_sz) |k| exc[k] += innov2[k];
             }
         }
 
         if (innov_save) |iv| {
-            for (0..st.subframe_size) |k| {
+            for (0..sub_sz) |k| {
                 iv[2 * offset + 2 * k] = exc[k];
             }
         }
 
         // 注意（C 原样）：滤波对象是 st->exc_buf（上一子帧内容），随后才写入新 exc
-        iirMem(st.exc_buf[0..st.subframe_size], &st.interp_qlpc, sp, &st.mem_sp, st.lpc_size);
+        iirMemDyn(lpc_sz, st.exc_buf[0..sub_sz], &st.interp_qlpc, sp, &st.mem_sp);
         @memcpy(st.exc_buf[0..80], &exc);
         @memcpy(&st.interp_qlpc, &ak);
-        st.exc_rms[sub] = computeRms(st.exc_buf[0..st.subframe_size]);
+        st.exc_rms[sub] = computeRms(st.exc_buf[0..sub_sz]);
     }
 
     qmfSynth(out[0..fs], out[fs..hfs], &t.h0, out[0..hfs], hfs, &st.g0_mem, &st.g1_mem);

@@ -867,7 +867,7 @@ fn openInfo(data: []const u8, info: *decoder.Info) Error!decoder.Decoder {
     return open(testing.allocator, &reader, info);
 }
 
-test "opus: 重复解码确定性（同文件两次 == 逐字节一致）" {
+test "opus: repeated decode is deterministic (same file twice, byte identical)" {
     const D = struct {
         fn drain(data: []const u8, out: *std.ArrayList(u8)) !void {
             var info: decoder.Info = undefined;
@@ -892,7 +892,7 @@ test "opus: 重复解码确定性（同文件两次 == 逐字节一致）" {
     try testing.expectEqualSlices(u8, a.items, b.items);
 }
 
-test "opus: open Info 时长（尾页 granule（含 pre-skip，对齐 ffprobe），EOS exact）" {
+test "opus: duration from open info (last page granule including pre-skip, aligned with ffprobe, EOS exact)" {
     var info: decoder.Info = undefined;
     var dc = try openInfo(tiny_opus, &info);
     defer dc.deinit();
@@ -919,7 +919,7 @@ test "opus: open Info 时长（尾页 granule（含 pre-skip，对齐 ffprobe）
     try testing.expectEqual(@as(i64, 2_019_500), info2.duration_us);
 }
 
-test "opus: EOS 页缺失 → estimate 降级且时长非零" {
+test "opus: missing EOS page -> estimate fallback with non-zero duration" {
     const cut = lastPageStart(multi_opus); // 砍掉 EOS 音频页
     try testing.expect(cut > 100);
     var info: decoder.Info = undefined;
@@ -930,7 +930,7 @@ test "opus: EOS 页缺失 → estimate 降级且时长非零" {
     try testing.expect(info.duration_us > 0 and info.duration_us < 2_013_000);
 }
 
-test "opus: 尾页损坏 → estimate 降级（退前一音频页）" {
+test "opus: corrupted last page -> estimate fallback (previous audio page)" {
     const corrupted = try testing.allocator.dupe(u8, multi_opus);
     defer testing.allocator.free(corrupted);
     corrupted[corrupted.len - 10] ^= 0xFF; // 破坏末页 CRC → parsePage 拒绝
@@ -941,7 +941,7 @@ test "opus: 尾页损坏 → estimate 降级（退前一音频页）" {
     try testing.expect(info.duration_us > 0);
 }
 
-test "opus: 极短流尾页损坏且无音频页可退 → unknown 不破坏 open" {
+test "opus: very short stream with a corrupted last page and no page to fall back to -> unknown keeps open working" {
     const corrupted = try testing.allocator.dupe(u8, tiny_opus);
     defer testing.allocator.free(corrupted);
     corrupted[corrupted.len - 10] ^= 0xFF;

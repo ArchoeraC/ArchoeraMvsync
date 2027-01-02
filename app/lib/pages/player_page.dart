@@ -40,6 +40,7 @@ import '../widgets/player/spectrum_view/styles/spectrum_style.dart';
 import '../widgets/player/spectrum_view/styles/spectrum_style_registry.dart';
 import '../widgets/common/toast.dart';
 import '../widgets/common/anim.dart';
+import '../widgets/common/press_feedback.dart';
 import '../widgets/layout/window_controls.dart';
 
 import 'package:archoera_mvsync/eta/icon/eta_icons.dart';
@@ -89,6 +90,10 @@ class _PlayerPageState extends ConsumerState<PlayerPage>
   bool _controlsVisible = true;
   Timer? _hideTimer;
 
+  /// 进度条拖动中：拖动期间不跟随控件隐藏超时（控件保持可见），松手后
+  /// 重新开始 5 秒倒计时。
+  bool _seeking = false;
+
   /// 指针是否在播放页窗口内（自动沉浸：离开窗口立即隐藏顶/底栏）。
   bool _pointerInside = true;
 
@@ -136,10 +141,32 @@ class _PlayerPageState extends ConsumerState<PlayerPage>
     if (!_controlsVisible && mounted) {
       setState(() => _controlsVisible = true);
     }
+    _restartHideTimer();
+  }
+
+  /// 重新开始控件隐藏倒计时；拖动进度条期间不起计时（保持可见）。
+  void _restartHideTimer() {
     _hideTimer?.cancel();
+    if (_seeking) return;
     _hideTimer = Timer(const Duration(seconds: 5), () {
-      if (mounted) setState(() => _controlsVisible = false);
+      if (mounted && !_seeking) setState(() => _controlsVisible = false);
     });
+  }
+
+  /// 进度条拖动开始：锁定控件可见（拖动中不触发隐藏超时）。
+  void _onSeekDragStart(double _) {
+    if (_seeking) return;
+    _seeking = true;
+    _hideTimer?.cancel();
+    if (!_controlsVisible && mounted) {
+      setState(() => _controlsVisible = true);
+    }
+  }
+
+  /// 进度条拖动结束：清除标记并重新开始 5 秒隐藏倒计时。
+  void _onSeekDragEnd(double _) {
+    _seeking = false;
+    _restartHideTimer();
   }
 
   @override

@@ -45,28 +45,28 @@ internal static partial class EraStoreBitsetEquivalenceTests
         var strict = EraQueryPlan.Execute(pos, phrase, 0);
         var expected = new[]
         { Track(docs[0]), Track(docs[1]), Track(docs[2]) };
-        Program.Check("Bitset 短语降级: 无位置字段按 AND 召回（含乱序 / 不相邻）",
+        Program.Check("Bitset phrase degradation: fields without positions recall through AND (including reversed and non-adjacent cases)",
             relaxed.Count == expected.Length
                 && new HashSet<string>(relaxed.Select(c => c.TrackIdHex)).SetEquals(expected),
             string.Join(',', relaxed.Select(c => c.TrackIdHex)));
-        Program.Check("Bitset 短语降级: 有位置字段仍校验相邻（只有 doc0）",
+        Program.Check("Bitset phrase degradation: fields with positions still check adjacency (only doc0)",
             strict.Count == 1 && strict[0].TrackIdHex == expected[0],
             string.Join(',', strict.Select(c => c.TrackIdHex)));
-        Program.Check("Bitset 短语降级: 有位置时短语分数非 0（位置可计数）",
+        Program.Check("Bitset phrase degradation: with positions the phrase score is non-zero (positions can be counted)",
             strict.Count == 1 && strict[0].Score < -1e-12,
             strict.Count == 1 ? strict[0].Score.ToString("R") : "missing");
 
         var relaxedAnd = EraQueryPlan.Execute(
             noPos, "{pinyin_lyrics_tok} : (\"qing\" AND \"tian\")", 0);
         CheckSameTrackSet("Bitset 短语降级: 召回集合等于纯 AND", relaxedAnd, relaxed);
-        Program.Check("Bitset 短语降级: 无位置时无法计短语 tf，分数保持 0",
+        Program.Check("Bitset phrase degradation: without positions the phrase tf cannot be counted and the score stays 0",
             relaxed.All(c => Math.Abs(c.Score) < 1e-12),
             string.Join(',', relaxed.Select(c => c.Score.ToString("R"))));
 
         CheckSameSequence(
-            "Bitset 短语降级: 与参考实现一致", relaxed, ReferenceExecute(noPos, phrase, 0));
+            "Bitset phrase degradation: matches the reference implementation", relaxed, ReferenceExecute(noPos, phrase, 0));
         CheckSameSequence(
-            "Bitset 位置短语: 与参考实现一致", strict, ReferenceExecute(pos, phrase, 0));
+            "Bitset position phrases: match the reference implementation", strict, ReferenceExecute(pos, phrase, 0));
     }
 
     /* ------------------------------------------------------------------ */
@@ -95,8 +95,8 @@ internal static partial class EraStoreBitsetEquivalenceTests
 
         var prefix = EraQueryPlan.Execute(reader, "\"p\"*", 0);
         CheckSameSequence(
-            "Bitset 前缀截断: 与参考实现一致", prefix, ReferenceExecute(reader, "\"p\"*", 0));
-        Program.Check("Bitset 前缀截断: 边界外词条不召回（恰好 2 个 doc）",
+            "Bitset prefix truncation: matches the reference implementation", prefix, ReferenceExecute(reader, "\"p\"*", 0));
+        Program.Check("Bitset prefix truncation: terms beyond the boundary are not recalled (exactly 2 docs)",
             prefix.Count == 2
                 && ContainsTrack(prefix, Track(docs[0]))
                 && ContainsTrack(prefix, Track(docs[2]))
@@ -104,15 +104,15 @@ internal static partial class EraStoreBitsetEquivalenceTests
             string.Join(',', prefix.Select(c => c.TrackIdHex)));
 
         var boundary = EraQueryPlan.Execute(reader, "\"p09999\"", 0);
-        Program.Check("Bitset 前缀截断: 边界内最后一个词条仍可精确命中",
+        Program.Check("Bitset prefix truncation: the last term inside the boundary still matches exactly",
             boundary.Count == 1 && boundary[0].TrackIdHex == Track(docs[0]),
             boundary.Count.ToString());
 
         var exactBeyond = EraQueryPlan.Execute(reader, "\"p10004\"", 0);
         CheckSameSequence(
-            "Bitset 前缀截断: 精确词越过截断仍命中",
+            "Bitset prefix truncation: exact terms still match past the truncation",
             exactBeyond, ReferenceExecute(reader, "\"p10004\"", 0));
-        Program.Check("Bitset 前缀截断: 精确词越过截断返回 doc1/doc2",
+        Program.Check("Bitset prefix truncation: exact terms past the truncation return doc1 and doc2",
             exactBeyond.Count == 2
                 && ContainsTrack(exactBeyond, Track(docs[1]))
                 && ContainsTrack(exactBeyond, Track(docs[2])),
@@ -120,9 +120,9 @@ internal static partial class EraStoreBitsetEquivalenceTests
 
         var union = EraQueryPlan.Execute(reader, "\"p\"* OR \"p10004\"", 0);
         CheckSameSequence(
-            "Bitset 前缀截断: 前缀与精确词并集", union,
+            "Bitset prefix truncation: the union of prefix and exact terms", union,
             ReferenceExecute(reader, "\"p\"* OR \"p10004\"", 0));
-        Program.Check("Bitset 前缀截断: 并集覆盖 3 个 doc", union.Count == 3,
+        Program.Check("Bitset prefix truncation: the union covers 3 docs", union.Count == 3,
             union.Count.ToString());
     }
 }

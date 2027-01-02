@@ -64,7 +64,7 @@ mixin _ScrapeControllerCore on Notifier<ScrapeState> {
         .where((d) => d.isNotEmpty)
         .toList();
     if (cleanDirs.isEmpty) {
-      state = state.copyWith(error: 'scrape empty dirs');
+      state = state.copyWith(error: currentL10n().settingsScrapeNoDirs);
       return;
     }
     if (!_stopped || _scraper != null) _finish();
@@ -105,7 +105,7 @@ mixin _ScrapeControllerCore on Notifier<ScrapeState> {
         .toList();
     final target = targetDir.trim();
     if (cleanDirs.isEmpty || target.isEmpty) {
-      state = state.copyWith(error: 'organize dirs/target empty');
+      state = state.copyWith(error: currentL10n().settingsScrapeNoDirs);
       return;
     }
     if (!_stopped || _scraper != null) _finish();
@@ -136,7 +136,10 @@ mixin _ScrapeControllerCore on Notifier<ScrapeState> {
 
     state = ScrapeState(scraping: true, organize: organize);
     if (!scraper.run()) {
-      state = state.copyWith(scraping: false, error: 'archoera_scraper_run 失败');
+      state = state.copyWith(
+        scraping: false,
+        error: currentL10n().scrapeErrRunFailed,
+      );
       _finish();
       return;
     }

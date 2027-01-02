@@ -488,17 +488,24 @@ class _CompactCategoryChip extends StatelessWidget {
         child: Material(
           color: bg,
           borderRadius: BorderRadius.circular(AppRadius.pill),
-          child: InkWell(
+          child: SStateLayer(
             borderRadius: BorderRadius.circular(AppRadius.pill),
             onTap: onTap,
-            focusColor: scheme.primary.withValues(alpha: 0.22),
+            selected: selected,
+            stateColor: scheme.primary,
             hoverColor: scheme.onSurface.withValues(alpha: 0.06),
+            focusColor: scheme.primary.withValues(alpha: 0.22),
+            semanticsButton: false,
+            excludeFromSemantics: true,
             onFocusChange: (focused) {
               if (!focused) return;
               Scrollable.ensureVisible(
                 context,
                 alignment: 0.5,
-                duration: const Duration(milliseconds: 160),
+                duration: animDuration(
+                  context,
+                  const Duration(milliseconds: 160),
+                ),
                 curve: Curves.easeOutCubic,
               );
             },
@@ -557,9 +564,11 @@ class _CompactCategoryArrow extends StatelessWidget {
         elevation: 2,
         shape: const CircleBorder(),
         clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          customBorder: const CircleBorder(),
+        child: SStateLayer(
+          borderRadius: BorderRadius.circular(13),
           onTap: onTap,
+          stateColor: scheme.onSurfaceVariant,
+          excludeFromSemantics: true,
           child: SizedBox(
             width: 26,
             height: 26,

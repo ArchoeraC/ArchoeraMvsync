@@ -103,50 +103,50 @@ internal static class NegativeBaselineTests
 
         // N1：全库无「痛」→ 空。
         var n1 = Query(index, "痛");
-        Program.Check("N1 全库无「痛」→ 空", n1.Items.Count == 0, Count(n1));
+        Program.Check("N1: no 痛 anywhere in the library -> empty", n1.Items.Count == 0, Count(n1));
 
         // N2：有「恨」无「爱」→ 不返回「恨」。
         var n2 = Query(index, "爱");
-        Program.Check("N2 「爱」不返回「恨」", !Has(n2, "n2"), Hits(n2));
-        Program.Check("N2 「爱」仍能命中字面含「爱」的曲目", Has(n2, "n5"), Hits(n2));
+        Program.Check("N2: 爱 does not return 恨", !Has(n2, "n2"), Hits(n2));
+        Program.Check("N2: 爱 still hits tracks that literally contain 爱", Has(n2, "n5"), Hits(n2));
 
         // N3：单字母标题不被「爱」召回。
         var n3 = Query(index, "爱");
-        Program.Check("N3 「爱」不返回单字母标题 A/I",
+        Program.Check("N3: 爱 does not return the single-letter titles A and I",
             !Has(n3, "n3a") && !Has(n3, "n3b"), Hits(n3));
 
         // N4：歌词只有「啊」不被「爱」召回。
         var n4 = Query(index, "爱");
-        Program.Check("N4 「爱」不因歌词单字整库命中", !Has(n4, "n4"), Hits(n4));
+        Program.Check("N4: 爱 does not hit the whole library through single lyric characters", !Has(n4, "n4"), Hits(n4));
 
         // N5：两字查询无命中 → 空（不得退化成只含「爱」的 n5）。
         var n5 = Query(index, "爱情");
-        Program.Check("N5 「爱情」→ 空（两个 term 必须同时命中）", n5.Items.Count == 0, Count(n5));
+        Program.Check("N5: 爱情 -> empty (both terms must match)", n5.Items.Count == 0, Count(n5));
 
         // N7：多词部分命中（夜 雨 恨）→ n=3 的 minMatch=2，本库无 2 词同曲 → 空。
         var n7 = Query(index, "夜 雨 恨");
-        Program.Check("N7 「夜 雨 恨」不整库放宽 → 空", n7.Items.Count == 0, Count(n7));
+        Program.Check("N7: 夜 雨 恨 are not relaxed library-wide -> empty", n7.Items.Count == 0, Count(n7));
 
         // N9：文件名年份不得成为「爱」的来源。
         var n9 = Query(index, "爱");
-        Program.Check("N9 文件名数字（2024）不参与「爱」召回", !Has(n9, "n9"), Hits(n9));
+        Program.Check("N9: the numeric file name 2024 does not contribute to 爱 recall", !Has(n9, "n9"), Hits(n9));
 
         // N13：查询元字符按普通字符进入词元，不抛错；字面含该串的曲目仍可命中。
         string? n13Error = null;
         SearchResult? n13 = null;
         try { n13 = Query(index, "a\" OR b*"); }
         catch (Exception ex) { n13Error = ex.Message; }
-        Program.Check("N13 查询元字符不抛错", n13Error is null, n13Error ?? "ok");
+        Program.Check("N13: query metacharacters do not throw", n13Error is null, n13Error ?? "ok");
         if (n13 is not null)
         {
-            Program.Check("N13 元字符按字面命中（a\" OR b*）", Has(n13, "n13"), Hits(n13));
-            Program.Check("N13 元字符不扩散到无关曲目",
+            Program.Check("N13: metacharacters match literally (a\" OR b*)", Has(n13, "n13"), Hits(n13));
+            Program.Check("N13: metacharacters do not spread to unrelated tracks",
                 !Has(n13, "n2") && !Has(n13, "n5") && !Has(n13, "n17c"), Hits(n13));
         }
 
         // N14：空 / 纯空白 → 空结果，且不执行任何兜底趟。
         var n14 = Query(index, "   ");
-        Program.Check("N14 纯空白 → 空且零兜底趟",
+        Program.Check("N14: whitespace only -> empty with zero fallback passes",
             n14.Items.Count == 0 && NoPasses(n14), Count(n14) + " / " + PassSummary(n14));
 
         // N15：200 码点不得超时 / 抛错；≥64 码点按计划期收缩只跑字面步（RP §3.5.7）。
@@ -157,11 +157,11 @@ internal static class NegativeBaselineTests
         try { n15 = Query(index, longQuery); }
         catch (Exception ex) { n15Error = ex.Message; }
         watch.Stop();
-        Program.Check("N15 200 码点不抛错", n15Error is null, n15Error ?? "ok");
-        Program.Check("N15 200 码点不超时（< 5s）", watch.ElapsedMilliseconds < 5000, watch.ElapsedMilliseconds.ToString());
+        Program.Check("N15: 200 code points do not throw", n15Error is null, n15Error ?? "ok");
+        Program.Check("N15: 200 code points finish in under 5s", watch.ElapsedMilliseconds < 5000, watch.ElapsedMilliseconds.ToString());
         if (n15 is not null)
         {
-            Program.Check("N15 超长查询只跑字面步（fuzzy/cjk=0）",
+            Program.Check("N15: an over-long query only runs the literal step (fuzzy and cjk are 0)",
                 n15.Passes.Fuzzy == 0 && n15.Passes.CjkFuzzy == 0, PassSummary(n15));
         }
 
@@ -173,34 +173,34 @@ internal static class NegativeBaselineTests
         try { n15Cjk = Query(index, longCjk); }
         catch (Exception ex) { n15CjkError = ex.Message; }
         cjkWatch.Stop();
-        Program.Check("N15 200 CJK 码点不抛错 / 不超时（< 5s）",
+        Program.Check("N15: 200 CJK code points neither throw nor time out (< 5s)",
             n15CjkError is null && cjkWatch.ElapsedMilliseconds < 5000,
             n15CjkError ?? (cjkWatch.ElapsedMilliseconds.ToString()));
         if (n15Cjk is not null)
         {
-            Program.Check("N15 200 CJK 码点只跑字面步（fuzzy/cjk=0）",
+            Program.Check("N15: 200 CJK code points only run the literal step (fuzzy and cjk are 0)",
                 n15Cjk.Passes.Fuzzy == 0 && n15Cjk.Passes.CjkFuzzy == 0, PassSummary(n15Cjk));
         }
 
         // N16：纯 emoji → 空。
         var n16 = Query(index, "🎵🎵");
-        Program.Check("N16 纯 emoji → 空", n16.Items.Count == 0, Count(n16));
+        Program.Check("N16: emoji only -> empty", n16.Items.Count == 0, Count(n16));
 
         // N17：单字母 z 只按字面处理，不展开首字母支（早晨 → zc 不得命中）。
         var n17 = Query(index, "z");
-        Program.Check("N17 单字母 z 命中字面 Zero", Has(n17, "n17z"), Hits(n17));
-        Program.Check("N17 单字母 z 不命中首字母 zc（早晨）", !Has(n17, "n17c"), Hits(n17));
+        Program.Check("N17: the single letter z matches the literal Zero", Has(n17, "n17z"), Hits(n17));
+        Program.Check("N17: the single letter z does not match the initials zc (早晨)", !Has(n17, "n17c"), Hits(n17));
 
         // N21：scope=lyrics 只扫歌词列——「夜空」只在 n1 的标题里，歌词是「夜色温柔」。
         var n21 = Query(index, "夜空", lyrics: true);
-        Program.Check("N21 scope=lyrics 词只在标题 → 空", n21.Items.Count == 0, Count(n21));
+        Program.Check("N21: a term only in the title gives empty for scope=lyrics", n21.Items.Count == 0, Count(n21));
         var n21All = Query(index, "夜空");
-        Program.Check("N21 同词 scope=all 命中标题曲目 n1", Has(n21All, "n1"), Hits(n21All));
+        Program.Check("N21: the same term hits track n1 through scope=all", Has(n21All, "n1"), Hits(n21All));
 
         // N24：scope=lyrics + 单 CJK 字：歌词里的「爱」（n5「爱心传递」）不得整库召回。
         var n24 = Query(index, "爱", lyrics: true);
-        Program.Check("N24 scope=lyrics 单 CJK 字 → 空", n24.Items.Count == 0, Count(n24));
-        Program.Check("N24 scope=lyrics 单 CJK 字 → 零兜底趟", NoPasses(n24), PassSummary(n24));
+        Program.Check("N24: a single CJK char gives empty for scope=lyrics", n24.Items.Count == 0, Count(n24));
+        Program.Check("N24: a single CJK char for scope=lyrics runs zero fallback passes", NoPasses(n24), PassSummary(n24));
     }
 
     /* ------------------------------------------------------------------ */
@@ -226,7 +226,7 @@ internal static class NegativeBaselineTests
         SearchSession.CloseCached();
 
         var n6 = Query(index, "爱");
-        Program.Check("N6 纯英文库 + 单汉字 → 空", n6.Items.Count == 0, Count(n6));
+        Program.Check("N6: an English-only library with a single Han character -> empty", n6.Items.Count == 0, Count(n6));
     }
 
     /* ------------------------------------------------------------------ */
@@ -258,10 +258,10 @@ internal static class NegativeBaselineTests
         }
 
         var ghost = Query(index, "爱", libraryDb: db);
-        Program.Check("N12 结果侧过滤已删除曲目", !Has(ghost, "s1"), Hits(ghost));
+        Program.Check("N12: deleted tracks are filtered on the result side", !Has(ghost, "s1"), Hits(ghost));
         // 缓存命中路径也必须过滤：缓存里保留原始 top-k，过滤在返回时派生。
         var cached = Query(index, "爱", libraryDb: db);
-        Program.Check("N12 缓存命中仍过滤已删除曲目", !Has(cached, "s1"), Hits(cached));
+        Program.Check("N12: a cache hit still filters deleted tracks", !Has(cached, "s1"), Hits(cached));
     }
 
     /* ------------------------------------------------------------------ */
@@ -283,28 +283,28 @@ internal static class NegativeBaselineTests
             "cart", "cat", "cut", "hello", "hlelo",
         };
 
-        Program.Check("N22 3 字符词不启用 typo2",
+        Program.Check("N22: 3-character words do not enable typo2",
             SearchQuery.CompileTypo2(Analyzer.AnalyzeQuery("cat"), metadata: false, vocabulary) is null);
-        Program.Check("N22 typo2 不生成 cart / cut 变体",
+        Program.Check("N22: typo2 generates no cart or cut variants",
             SearchQuery.CompileTypo2(Analyzer.AnalyzeQuery("cat"), metadata: false, vocabulary) is null);
 
         var formula = SearchQuery.CompileTypo2(
             Analyzer.AnalyzeQuery("beautiful"), metadata: false, vocabulary);
-        Program.Check("N23 7+ 字符词启用 typo2 且允许 2 错",
+        Program.Check("N23: words of 7 or more characters enable typo2 and allow 2 errors",
             formula is not null && formula.Contains("beautifxxl", StringComparison.Ordinal),
             formula ?? "null");
-        Program.Check("N23 首字符错不生成变体",
+        Program.Check("N23: a wrong first character generates no variants",
             formula is not null && !formula.Contains("bmautiful", StringComparison.Ordinal),
             formula ?? "null");
-        Program.Check("N23 距离 0 / 1 不重复生成",
+        Program.Check("N23: distances 0 and 1 are not generated twice",
             formula is not null
             && !formula.Contains("beautiful", StringComparison.Ordinal)
             && !formula.Contains("beautifxl", StringComparison.Ordinal),
             formula ?? "null");
 
-        Program.Check("typo2 无词表时返回 null",
+        Program.Check("typo2 returns null without a vocabulary",
             SearchQuery.CompileTypo2(Analyzer.AnalyzeQuery("beautiful"), metadata: false, null) is null);
-        Program.Check("typo2 词表判定距离 2",
+        Program.Check("typo2 resolves distance 2 against the vocabulary",
             FuzzyVocabulary.WithinTwo("beautiful", "beautifxxl")
             && !FuzzyVocabulary.WithinOne("beautiful", "beautifxxl"));
     }
@@ -320,18 +320,18 @@ internal static class NegativeBaselineTests
         //   era_search_open 拒绝 → era_search_fallback / LIKE；C# 侧的码 3 断言见 SearchApiTests）。
         // N20 已由 SearchConcurrencyTests 断言（构建停在 commit 阶段时查询旧快照；旧 StoreReader
         //   跨重建仍完整）。
-        Program.Blocked("N10 日文汉字标题读音归因",
-            "DocStore v2 无 per-track 语言字段；Manifest 只有整库 HasJapanese（需曲目内假名），"
-            + "纯汉字日文标题仍按中文拼音读音 → 需 S3 per-track 语言画像");
-        Program.Blocked("N11 译文命中必须 field=lyricsTr",
-            "单字 CJK 查询限定可见文本列（RequireMetadataForSingleChar），译文列不可召回；"
-            + "且 scope=all 混合步复核生效后字段桶只到 lyrics（DocStore 只有 title/artist/album"
-            + " 归一列，歌词子列不再可归因），缺 §3.5 单字歌词语义决策 / S3 歌词列精确度");
-        Program.Blocked("N18 高频词受预算裁剪",
-            "单字高频词已限定可见文本列、不生成 prefix / phonetic 步；Q8 已落地执行期 df 预算"
-            + "（StoreReader.TermDf/EstimateDf + DfBudgetFactor，explain 记 df_budget），"
-            + "但默认 0 关闭且未接入运行配置（只能改代码），阈值需真实库回放校准；"
-            + "默认开启后本项才可转为 Check");
+        Program.Blocked("N10 Japanese kanji title reading attribution",
+            "DocStore v2 has no per-track language field and the manifest only carries a library-wide HasJapanese (which requires kana inside the track), "
+            + "so a pure kanji Japanese title still reads as Chinese pinyin -> an S3 per-track language profile is required");
+        Program.Blocked("N11 translation hits must report field=lyricsTr",
+            "single CJK character queries are limited to visible text columns (RequireMetadataForSingleChar) so translation columns cannot be recalled; "
+            + "and once the scope=all mixed-step recheck is on the field bucket only reaches lyrics (DocStore has title/artist/album "
+            + " normalized columns only, so lyric sub-columns are no longer attributable), which needs the section 3.5 single-character lyrics semantics decision and S3 lyrics column precision");
+        Program.Blocked("N18 high-frequency terms are trimmed by the budget",
+            "single-character high-frequency terms are already limited to visible text columns and generate no prefix or phonetic step; Q8 landed the runtime df budget "
+            + "(StoreReader.TermDf/EstimateDf + DfBudgetFactor, explain records df_budget), "
+            + "but it is off by default at 0 and not wired into the runtime config (code changes only), and the threshold needs calibrating against a real library replay; "
+            + "this item can become a Check once the budget is on by default");
     }
 
     /* ------------------------------------------------------------------ */

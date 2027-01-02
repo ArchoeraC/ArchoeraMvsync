@@ -18,6 +18,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:archoera_mvsync/services/lyrics/lyric_line.dart';
 import 'package:archoera_mvsync/widgets/player/lyrics_edge_fade.dart';
 import 'package:archoera_mvsync/widgets/player/lyrics_amll/lyrics_physics_wall.dart';
+import 'package:archoera_mvsync/widgets/player/lyrics_shared/lyrics_row_visual.dart';
 
 const _boundaryKey = ValueKey('edge_fade_boundary');
 
@@ -74,17 +75,46 @@ Future<List<int>> captureRgba(WidgetTester tester) async {
   final boundary =
       tester.renderObject(find.byKey(_boundaryKey)) as RenderRepaintBoundary;
   final img = await tester.runAsync(() => boundary.toImage());
-  if (img == null) fail('截图失败（runAsync 返回 null）');
+  if (img == null) fail('screenshot failed (runAsync returned null)');
   final data = await tester.runAsync(
     () => img.toByteData(format: ui.ImageByteFormat.rawRgba),
   );
-  if (data == null) fail('toByteData 失败（runAsync 返回 null）');
+  if (data == null) fail('toByteData failed (runAsync returned null)');
   return data.buffer.asUint8List();
 }
 
 void main() {
+  group('lyricsRowEdgeAlpha', () {
+    test('a row partially outside the viewport is hidden instead of hard-clipped', () {
+      // 行块越出顶部 / 底部：整行暂隐，避免在裁切处露出半个字形。
+      expect(lyricsRowEdgeAlpha(top: -10, bottom: 30, viewHeight: 500, edgeFade: true), 0.0);
+      expect(lyricsRowEdgeAlpha(top: 480, bottom: 520, viewHeight: 500, edgeFade: true), 0.0);
+    });
+
+    test('a fully visible row uses its outer edges, not its center', () {
+      // 完全在视口内的行：取上下缘曲线的较小值。
+      final topRow = lyricsRowEdgeAlpha(top: 0, bottom: 40, viewHeight: 500, edgeFade: true);
+      // 上缘落在 0（曲线为 0），故整行按较暗的下缘取 0。
+      expect(topRow, closeTo(lyricsEdgeFadeAt(0), 1e-9));
+      final upper = lyricsRowEdgeAlpha(top: 20, bottom: 60, viewHeight: 500, edgeFade: true);
+      expect(upper, closeTo(lyricsEdgeFadeAt(20 / 500), 1e-9));
+      final mid = lyricsRowEdgeAlpha(top: 200, bottom: 240, viewHeight: 500, edgeFade: true);
+      expect(mid, 1.0);
+      // 下缘贴到视口底（曲线为 0）同样整行取 0；不贴边的行按外缘取较暗一侧。
+      final bottomRow = lyricsRowEdgeAlpha(top: 450, bottom: 500, viewHeight: 500, edgeFade: true);
+      expect(bottomRow, closeTo(lyricsEdgeFadeAt(1.0), 1e-9));
+      final lower = lyricsRowEdgeAlpha(top: 400, bottom: 440, viewHeight: 500, edgeFade: true);
+      expect(lower, closeTo(lyricsEdgeFadeAt(440 / 500), 1e-9));
+    });
+
+    test('disabled fade returns 1 and zero height is safe', () {
+      expect(lyricsRowEdgeAlpha(top: 10, bottom: 40, viewHeight: 500, edgeFade: false), 1.0);
+      expect(lyricsRowEdgeAlpha(top: 10, bottom: 40, viewHeight: 0, edgeFade: true), 1.0);
+    });
+  });
+
   group('lyricsEdgeFadeAt', () {
-    test('停点与 LyricsEdgeFade 的渐变一致', () {
+    test('stops match the LyricsEdgeFade gradient', () {
       // stops [0, .05, .10, .75, .85, 1.0] / alphas [0, .6, 1, 1, .6, 0]
       expect(lyricsEdgeFadeAt(0), closeTo(0.0, 1e-9));
       expect(lyricsEdgeFadeAt(0.05), closeTo(0.6, 1e-9));
@@ -95,7 +125,7 @@ void main() {
       expect(lyricsEdgeFadeAt(1.0), closeTo(0.0, 1e-9));
     });
 
-    test('越界夹紧，中段单调', () {
+    test('out of range values are clamped and the middle segment is monotonic', () {
       expect(lyricsEdgeFadeAt(-1), 0.0);
       expect(lyricsEdgeFadeAt(2), 0.0);
       var prev = -1.0;
@@ -112,7 +142,7 @@ void main() {
       }
     });
 
-    test('环境变量解析', () {
+    test('env var parsing', () {
       // 默认 = 逐行 alpha（零离屏层）；`shader` 是显式回退。
       expect(lyricsEdgeFadeModeFrom(null), LyricsEdgeFadeMode.wall);
       expect(lyricsEdgeFadeModeFrom(''), LyricsEdgeFadeMode.wall);
@@ -128,7 +158,7 @@ void main() {
       expect(defaultLyricsEdgeFadeMode, LyricsEdgeFadeMode.wall);
     });
 
-    test('生效实现：设置页偏好生效，环境变量可覆盖', () {
+    test('effective implementation: the settings preference applies and the env var can override it', () {
       final env = lyricsEdgeFadeEnvOverride;
       // 未设环境变量（常规测试/正常启动）时按设置值；设了则以环境变量为准。
       expect(
@@ -144,7 +174,7 @@ void main() {
     });
   });
 
-  testWidgets('逐行渐隐把上下边缘行画淡（零离屏层实现有效）', (tester) async {
+  testWidgets('per-line fade dims the top and bottom edge rows (the zero offscreen layer path works)', (tester) async {
     final groups = buildGroups(20);
 
     await tester.pumpWidget(buildWall(groups, 10000, edgeFade: false));
@@ -172,11 +202,11 @@ void main() {
       'edge-fade pixel diff mean=${mean.toStringAsFixed(2)} '
       'max=$maxD changedPx=$changed',
     );
-    expect(maxD, greaterThan(16), reason: '逐行渐隐应明显改变上下边缘行的透明度');
+    expect(maxD, greaterThan(16), reason: 'per-line fade should clearly change the opacity of the top and bottom edge rows');
     expect(changed, greaterThan(0));
   });
 
-  testWidgets('观感对比：逐行渐隐 vs ShaderMask（差异只在上下边缘带）', (tester) async {
+  testWidgets('visual comparison: per-line fade vs ShaderMask (only the edge bands differ)', (tester) async {
     final groups = buildGroups(20);
 
     await tester.pumpWidget(buildShaderFadeWall(groups, 10000));
@@ -210,11 +240,11 @@ void main() {
     );
     // 只要求「不是整体变暗/变亮」：逐行模式是阶梯式，边缘带必然有差，
     // 但全画面平均差应远小于「少画一半文字」那种量级。
-    expect(mean, lessThanOrEqualTo(6), reason: '实测 mean=$mean');
-    expect(pct, lessThanOrEqualTo(12), reason: '实测 over32=$pct%');
+    expect(mean, lessThanOrEqualTo(6), reason: 'measured mean=$mean');
+    expect(pct, lessThanOrEqualTo(12), reason: 'measured over32=$pct%');
   });
 
-  testWidgets('渐隐曲线中段（激活行附近）不受影响', (tester) async {
+  testWidgets('the middle of the fade curve (near the active line) is unaffected', (tester) async {
     final groups = buildGroups(20);
     await tester.pumpWidget(buildWall(groups, 10000, edgeFade: false));
     await tester.pumpAndSettle();
@@ -238,6 +268,6 @@ void main() {
         }
       }
     }
-    expect(maxD, lessThanOrEqualTo(2), reason: '中段渐隐值恒为 1，实测差 $maxD');
+    expect(maxD, lessThanOrEqualTo(2), reason: 'the mid-section fade should stay at 1, measured delta $maxD');
   });
 }

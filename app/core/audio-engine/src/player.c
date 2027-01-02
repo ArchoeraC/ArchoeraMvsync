@@ -172,7 +172,7 @@ int player_sink_select(const player_sink_candidate *p_candidates,
     if (p_reason && reason_cap > 0) p_reason[0] = '\0';
 
     if (p_candidates == NULL || candidate_count <= 0) {
-        if (p_reason) snprintf(p_reason, reason_cap, "无候选，回退默认");
+        if (p_reason) snprintf(p_reason, reason_cap, "no candidates, fall back to default");
         return -1;
     }
 
@@ -193,12 +193,12 @@ int player_sink_select(const player_sink_candidate *p_candidates,
                 (p_candidates[i].name &&
                  arch_str_contains_ci(p_candidates[i].name, env_override))) {
                 if (p_reason) snprintf(p_reason, reason_cap,
-                    "env 指定命中: %s", p_candidates[i].name);
+                    "env override matched: %s", p_candidates[i].name);
                 return i;
             }
         }
         if (p_reason) snprintf(p_reason, reason_cap,
-            "env 未命中（%.48s），用系统默认", env_override);
+            "env override not matched (%.48s), use system default", env_override);
         return -1;
     }
 
@@ -207,17 +207,17 @@ int player_sink_select(const player_sink_candidate *p_candidates,
         if (d->has_native && (d->sample_rate < PLAYER_SINK_MIN_RATE ||
                               d->channels < PLAYER_SINK_MIN_CHANNELS)) {
             if (p_reason) snprintf(p_reason, reason_cap,
-                "默认 %s (%uhz/%uch 低质量/单声道，如蓝牙 HFP)——尊重所选，不自动切换；"
-                "如需高质量输出请把系统默认切到 A2DP/其它设备或用 ARCHOERA_AUDIO_SINK 指定",
+                "default %s (%u Hz / %u ch low quality/mono, e.g. bluetooth HFP) — keep user choice, no auto switch;"
+                " for high quality output switch system default to A2DP/another device or set ARCHOERA_AUDIO_SINK",
                 d->name, d->sample_rate, d->channels);
         } else {
             if (p_reason) snprintf(p_reason, reason_cap,
-                "用系统默认: %s", d->name);
+                "use system default: %s", d->name);
         }
         return -1;
     }
 
-    if (p_reason) snprintf(p_reason, reason_cap, "无默认候选，用系统默认");
+    if (p_reason) snprintf(p_reason, reason_cap, "no default candidate, use system default");
     return -1;
 }
 
@@ -391,7 +391,7 @@ PlayerCtx *player_start_opts(const char *ogg_path,
         if (env_override && env_override[0] == '\0') env_override = NULL;
     }
 
-    snprintf(reason, sizeof(reason), "默认路径（无自建 context）");
+    snprintf(reason, sizeof(reason), "default path (no self-built context)");
     sink_name[0] = '\0';
     sink_dev[0] = '\0';
 
@@ -422,7 +422,7 @@ PlayerCtx *player_start_opts(const char *ogg_path,
                                              reason, sizeof(reason));
                 free(cands);
             } else {
-                snprintf(reason, sizeof(reason), "候选拷贝失败，用默认");
+                snprintf(reason, sizeof(reason), "candidate copy failed, use default");
             }
 
             /* 定位“本会话目标”sink（显式选中者；否则系统默认项）用于
@@ -458,11 +458,11 @@ PlayerCtx *player_start_opts(const char *ogg_path,
         } else {
             if (probes) player_probe_free(probes);
             probes = NULL;
-            snprintf(reason, sizeof(reason), "枚举无候选，用默认");
+            snprintf(reason, sizeof(reason), "enumeration has no candidate, use default");
         }
         if (probes) player_probe_free(probes);
     } else {
-        ERA_LOGW(NULL, "[player] 自建 pulse/alsa context 失败，回退默认 context\n");
+        ERA_LOGW(NULL, "[player] self-built pulse/alsa context failed, fall back to default context\n");
     }
 
     /* ── 原生格式适配判定 ────────────────────────────────────────
@@ -494,8 +494,8 @@ PlayerCtx *player_start_opts(const char *ogg_path,
                先在原 context 上走默认设备（保持 PipeWire 优先），再回退平台默认
                context（PulseAudio/ALSA 兼容路径）。 */
             ERA_LOGW(NULL,
-                "[player] 自建 context + 选中 sink 的 engine init 失败 %d，"
-                "回退默认设备\n", (int)r);
+                "[player] engine init failed %d with self-built context + selected sink,"
+                " fall back to default device\n", (int)r);
             ma_engine_config fcfg = ma_engine_config_init();
             fcfg.pContext = &p->context;
             r = ma_engine_init(&fcfg, &p->engine);
@@ -509,7 +509,7 @@ PlayerCtx *player_start_opts(const char *ogg_path,
         audio_output_pin_runtime_modules();
         p->context_initialized = (r == MA_SUCCESS && ctx_inited) ? 1 : 0;
         if (r != MA_SUCCESS) {
-            ERA_LOGE(NULL, "[player] ma_engine_init 失败: %d\n", (int)r);
+            ERA_LOGE(NULL, "[player] ma_engine_init failed: %d\n", (int)r);
             if (ctx_inited) ma_context_uninit(&p->context);
             free(p);
             return NULL;
@@ -570,7 +570,7 @@ PlayerCtx *player_start_opts(const char *ogg_path,
                                 MA_SOUND_FLAG_DECODE, NULL, NULL, &p->sound);
 #endif
     if (r != MA_SUCCESS) {
-        ERA_LOGE(NULL, "[player] 加载 %s 失败: %d\n", ogg_path, (int)r);
+        ERA_LOGE(NULL, "[player] load %s failed: %d\n", ogg_path, (int)r);
         ma_engine_uninit(&p->engine);
         free(p);
         return NULL;
@@ -816,8 +816,8 @@ static void stream_device_stop(PlayerCtx *p)
     running = ma_device_is_started(&p->stream_device) ? 1 : 0;
     if (running) {
         if (!flagged) {
-            ERA_LOGW(NULL, "[player] 设备状态不一致（标志=停 / 实际=运行），"
-                           "已强制停止以避免回调读取已释放缓冲\n");
+            ERA_LOGW(NULL, "[player] device state mismatch (flag=stopped / actual=running),"
+                           " forced stop to avoid callback reading freed buffer\n");
         }
         (void)ma_device_stop(&p->stream_device);
     }
@@ -866,7 +866,7 @@ static void stream_chorus_realloc(PlayerCtx *p, unsigned dev_rate, unsigned dev_
     while (cap < want) cap <<= 1;
     hist = (float *)calloc(cap * (size_t)dev_ch, sizeof(float));
     if (!hist) {
-        ERA_LOGW(NULL, "[player] 多重奏历史环分配失败（%zu 帧 × %u ch），已禁用\n",
+        ERA_LOGW(NULL, "[player] multi-song history ring alloc failed (%zu frames x %u ch), disabled\n",
                  cap, dev_ch);
         if (p->chorus_hist) { free(p->chorus_hist); p->chorus_hist = NULL; }
         p->chorus_hist_cap = 0;
@@ -899,7 +899,7 @@ static void stream_chorus_grow(PlayerCtx *p, unsigned dev_rate, unsigned dev_ch,
     hist = (float *)calloc(cap * (size_t)dev_ch, sizeof(float));
     if (!hist) {
         ERA_LOGW(NULL,
-                 "[player] 多重奏历史环扩容失败（%zu 帧 × %u ch），沿用旧容量\n",
+                 "[player] multi-song history ring resize failed (%zu frames x %u ch), keep old capacity\n",
                  cap, dev_ch);
         return;
     }
@@ -1023,7 +1023,7 @@ PlayerCtx *player_stream_open(const char *sink_id,
         if (env_override && env_override[0] == '\0') env_override = NULL;
     }
     sink_name[0] = '\0';
-    snprintf(reason, sizeof(reason), "默认路径（无自建 context）");
+    snprintf(reason, sizeof(reason), "default path (no self-built context)");
 
     if (player_context_open(&p->context) == 0) {
         ctx_inited = 1;
@@ -1048,7 +1048,7 @@ PlayerCtx *player_stream_open(const char *sink_id,
                                              reason, sizeof(reason));
                 free(cands);
             } else {
-                snprintf(reason, sizeof(reason), "候选拷贝失败，用默认");
+                snprintf(reason, sizeof(reason), "candidate copy failed, use default");
             }
             int target_idx = (sel_idx >= 0) ? sel_idx : default_idx;
             if (sel_idx >= 0) {
@@ -1064,7 +1064,7 @@ PlayerCtx *player_stream_open(const char *sink_id,
         } else {
             if (probes) player_probe_free(probes);
             probes = NULL;
-            snprintf(reason, sizeof(reason), "枚举无候选，用默认");
+            snprintf(reason, sizeof(reason), "enumeration has no candidate, use default");
         }
         if (probes) player_probe_free(probes);
     } else {
@@ -1147,8 +1147,8 @@ PlayerCtx *player_stream_open(const char *sink_id,
         if (r != MA_SUCCESS && ctx_inited) {
             /* 回退同 context 的默认设备（保持 PipeWire 优先，不丢失自定义后端） */
             ERA_LOGW(NULL,
-                "[player] 流设备 init 失败 %d（自建 context/选中 sink），"
-                "回退默认设备\n", (int)r);
+                "[player] stream device init failed %d (self-built context/selected sink),"
+                " fall back to default device\n", (int)r);
             ma_device_config fcfg = ma_device_config_init(ma_device_type_playback);
             fcfg.playback.format   = ma_format_f32;
             fcfg.playback.channels = dev_ch;
@@ -1171,7 +1171,7 @@ PlayerCtx *player_stream_open(const char *sink_id,
            ma_context_uninit —— 否则关闭时可能 unmap 仍活着的 data-loop 线程。 */
         audio_output_pin_runtime_modules();
         if (r != MA_SUCCESS) {
-            ERA_LOGW(NULL, "[player] 流设备 init 失败: %d（无声路径，继续转码落盘）\n",
+            ERA_LOGW(NULL, "[player] stream device init failed: %d (silent path, continue transcode to disk)\n",
                     (int)r);
             if (ctx_inited) ma_context_uninit(&p->context);
             stream_free_ring(p);
@@ -1199,7 +1199,7 @@ PlayerCtx *player_stream_open(const char *sink_id,
         }
         ERA_LOGI(NULL,
             "[player:stream] sink=%s backend=%s native=%uhz/%uch "
-            "native_adapt=%d device=%uhz/%uch feed=%uhz/%uch ring=%zu帧(%.1fs) "
+            "native_adapt=%d device=%u Hz / %u ch feed=%u Hz / %u ch ring=%zu frames (%.1fs) "
             "reason=%s\n",
             (sink_name[0] ? sink_name : "<default>"),
             backend_name, sink_rate, sink_ch, native_adapt,
@@ -1415,7 +1415,7 @@ void player_stream_seek_reset(PlayerCtx *p)
        替换旧 ring：失败时保留旧 ring/容量并继续用（绝不留下 ring==NULL 且
        ring_cap==0 —— 写侧 mask = ring_cap-1 会算出 SIZE_MAX 而堆越界）。 */
     if (stream_ring_realloc(p, p->stream_dev_rate, p->stream_dev_ch) != 0) {
-        ERA_LOGE(NULL, "[player] seek 重建 ring 失败（rate=%u ch=%u），沿用旧 ring\n",
+        ERA_LOGE(NULL, "[player] seek rebuild ring failed (rate=%u ch=%u), keep old ring\n",
                  p->stream_dev_rate, p->stream_dev_ch);
     } else {
         /* seek 后喂入继续：重建 feed→设备 重采样（等价于原先 stream_free_ring
@@ -1493,7 +1493,7 @@ int player_stream_switch_sink(PlayerCtx *p, const char *sink_id)
         int default_idx = -1;
         char sink_name[MA_MAX_DEVICE_NAME_LENGTH + 1];
         player_probe_entry *probes = player_probe_collect(&p->context, &n);
-        snprintf(reason, sizeof(reason), "默认路径");
+        snprintf(reason, sizeof(reason), "default path");
         sink_name[0] = '\0';
         if (probes != NULL && n > 0) {
             player_sink_candidate *cands =
@@ -1571,7 +1571,7 @@ int player_stream_switch_sink(PlayerCtx *p, const char *sink_id)
         /* 切 sink 也重开设备：同样先固定插件模块，再关闭旧 context。 */
         audio_output_pin_runtime_modules();
         if (r != MA_SUCCESS) {
-            ERA_LOGE(NULL, "[player] 流设备切 sink init 失败 %d\n", (int)r);
+            ERA_LOGE(NULL, "[player] stream device switch sink init failed %d\n", (int)r);
             p->stream_dev_inited = 0;
             if (ctx_opened) ma_context_uninit(&p->context);
             return -1; /* 设备格式字段未改动，ring/位置基保持原样 */
@@ -1584,7 +1584,7 @@ int player_stream_switch_sink(PlayerCtx *p, const char *sink_id)
         ma_device_uninit(&p->stream_device);
         p->stream_dev_inited = 0;
         if (ctx_opened) ma_context_uninit(&p->context);
-        ERA_LOGE(NULL, "[player] 流式切 sink 重建 ring 失败（rate=%u ch=%u）\n",
+        ERA_LOGE(NULL, "[player] streaming switch sink rebuild ring failed (rate=%u ch=%u)\n",
                  dev_rate, dev_ch);
         return -1;
     }
@@ -1804,7 +1804,7 @@ void player_stream_retry_later(PlayerCtx *p)
     ma_timer_init(&p->stall_timer);
     if (!p->stall_warned && p->on_event) {
         p->stall_warned = 1;
-        p->on_event("{\"type\":\"sink_stall\",\"message\":\"输出设备不可用，正在重试连接\"}",
+        p->on_event("{\"type\":\"sink_stall\",\"message\":\"output device unavailable, retrying connection\"}",
                     p->user_data);
     }
 }

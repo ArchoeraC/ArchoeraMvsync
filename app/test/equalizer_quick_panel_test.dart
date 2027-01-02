@@ -80,7 +80,7 @@ Future<void> _openPanel(WidgetTester tester) async {
 }
 
 void main() {
-  testWidgets('面板显示预设 / 开关 / 11 根推子', (tester) async {
+  testWidgets('the panel shows presets / a toggle / 11 sliders', (tester) async {
     final container = ProviderContainer(
       overrides: [
         appPrefsProvider.overrideWith(_FakePrefsNotifier.new),
@@ -102,7 +102,7 @@ void main() {
     expect(find.text('完成'), findsOneWidget);
   });
 
-  testWidgets('开关启用后写偏好并下发引擎', (tester) async {
+  testWidgets('enabling the toggle writes the pref and pushes it to the engine', (tester) async {
     final playback = _FakePlaybackNotifier();
     final container = ProviderContainer(
       overrides: [
@@ -125,7 +125,7 @@ void main() {
     expect(playback.applyCount, 1);
   });
 
-  testWidgets('选择预设写回 10 段增益并标记预设', (tester) async {
+  testWidgets('choosing a preset writes 10 band gains and flags the preset', (tester) async {
     final playback = _FakePlaybackNotifier();
     final container = ProviderContainer(
       overrides: [
@@ -151,7 +151,7 @@ void main() {
     expect(playback.applyCount, 2); // 启用 + 预设
   });
 
-  testWidgets('手动推子写回自定义增益，重置回平坦', (tester) async {
+  testWidgets('manual sliders write custom gains and reset back to flat', (tester) async {
     final playback = _FakePlaybackNotifier();
     final container = ProviderContainer(
       overrides: [
@@ -187,7 +187,7 @@ void main() {
     expect(playback.applyCount, 3);
   });
 
-  testWidgets('小窗口下竖向拖动推子改变增益', (tester) async {
+  testWidgets('dragging a slider vertically in a small window changes the gain', (tester) async {
     tester.view.physicalSize = const Size(640, 420);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
@@ -215,7 +215,7 @@ void main() {
     expect(container.read(appPrefsProvider).eqGains[5], greaterThan(0));
   });
 
-  testWidgets('面板文案有英文翻译', (tester) async {
+  testWidgets('the panel copy has an English translation', (tester) async {
     final container = ProviderContainer(
       overrides: [
         appPrefsProvider.overrideWith(_FakePrefsNotifier.new),

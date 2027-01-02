@@ -6,7 +6,7 @@
   <metadata_license>CC0-1.0</metadata_license>
   <project_license>AGPL-3.0-or-later</project_license>
   <description>
-    <p>ArchoeraMvsync is an open-source music player that connects to alternative music services, supports offline playback, local library scanning and a built-in subsonic-compatible server.</p>
+    <p>ArchoeraMvsync is an open-source music player that connects to alternative music services, supports offline playback, local library scanning and streaming server aggregation (Subsonic family / Jellyfin / Emby / Songloft).</p>
   </description>
   <launchable type="desktop-id">awa.archoera.betastudio2.archoera_mvsync.desktop</launchable>
   <provides>

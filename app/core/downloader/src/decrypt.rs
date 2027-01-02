@@ -23,7 +23,7 @@ fn aes_ecb_decrypt(key: &[u8], data: &[u8]) -> Result<Vec<u8>> {
     let cipher = aes128(key)?;
     let mut out = data.to_vec();
     for chunk in out.chunks_exact_mut(16) {
-        cipher.decrypt_block(chunk.try_into().expect("16 字节 AES 块"));
+        cipher.decrypt_block(chunk.try_into().expect("16-byte AES block"));
     }
     Ok(out)
 }
@@ -36,7 +36,7 @@ fn aes_ecb_encrypt(key: &[u8], data: &[u8]) -> Result<Vec<u8>> {
     let cipher = aes128(key)?;
     let mut out = data.to_vec();
     for chunk in out.chunks_exact_mut(16) {
-        cipher.encrypt_block(chunk.try_into().expect("16 字节 AES 块"));
+        cipher.encrypt_block(chunk.try_into().expect("16-byte aes block"));
     }
     Ok(out)
 }
@@ -233,7 +233,7 @@ pub fn decrypt_container(data: &[u8], ext_hint: Option<&str>) -> Result<(Vec<u8>
             }
         }
     }
-    bail!("无法解析的头文件或行为");
+    bail!("unrecognized container header or behavior");
 }
 
 pub fn decrypt_ncm(data: &[u8]) -> Result<(Vec<u8>, String)> {

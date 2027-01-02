@@ -100,7 +100,7 @@ class HistoryStore {
       if (migrate) _migrateLegacy(db, path);
       return action(db);
     } catch (e, s) {
-      _log('操作失败: $e\n$s');
+      _log('operation failed: $e\n$s');
       rethrow;
     } finally {
       db?.close();

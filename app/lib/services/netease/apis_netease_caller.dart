@@ -26,7 +26,7 @@ class ApisNeteaseCaller implements NeteaseCaller {
     } catch (e) {
       // 非 200 / 网络错误统一返回 null，由 NeteaseApi 解析层兜底。
       // 但必须留痕：否则搜索/收藏失败会被吞成「空列表」，无法排查。
-      Log.w('netease', 'call $name 失败: $e');
+      Log.w('netease', 'call $name failed: $e');
       return null;
     }
   }

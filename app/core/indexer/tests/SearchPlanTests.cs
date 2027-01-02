@@ -40,7 +40,7 @@ internal static class SearchPlanTests
         var policy = SearchPolicy.Default;
         Program.Check("policy: DefaultLimit==200", policy.DefaultLimit == 200, policy.DefaultLimit.ToString());
         Program.Check("policy: DefaultMinExact==1", policy.DefaultMinExact == 1, policy.DefaultMinExact.ToString());
-        Program.Check("policy: AllowDropTokens 同源", policy.AllowDropTokens == SearchQuery.AllowDropTokens);
+        Program.Check("policy: AllowDropTokens is shared", policy.AllowDropTokens == SearchQuery.AllowDropTokens);
         Program.Check("policy: LiteralCap==2000", policy.LiteralCap == 2000, policy.LiteralCap.ToString());
         Program.Check("policy: DropCap==1000", policy.DropCap == 1000, policy.DropCap.ToString());
         Program.Check("policy: PhoneticCap==1000", policy.PhoneticCap == 1000, policy.PhoneticCap.ToString());
@@ -49,7 +49,7 @@ internal static class SearchPlanTests
         Program.Check("policy: TypoCap==300", policy.TypoCap == 300, policy.TypoCap.ToString());
 
         Program.Check("policy: SchemeId", SearchPolicy.SchemeId == SchemeIds.Default, SearchPolicy.SchemeId);
-        Program.Check("policy: 常量快照 == SearchQuery",
+        Program.Check("policy: the constant snapshot matches SearchQuery",
             policy.DefaultMaxFuzzyVariants == SearchQuery.DefaultMaxFuzzyVariants
             && policy.DefaultMaxCjkVariants == SearchQuery.DefaultMaxCjkVariants
             && policy.MaxCjkQueryLength == SearchQuery.MaxCjkQueryLength
@@ -68,9 +68,9 @@ internal static class SearchPlanTests
             && policy.FirstCharTypoCostsTwo == SearchQuery.FirstCharTypoCostsTwo);
         Program.Check("policy: MinPinyinPrefixTokenLength==3",
             policy.MinPinyinPrefixTokenLength == 3, policy.MinPinyinPrefixTokenLength.ToString());
-        Program.Check("policy: RequireStrongKindForShortCircuit 默认关",
+        Program.Check("policy: RequireStrongKindForShortCircuit is off by default",
             !policy.RequireStrongKindForShortCircuit);
-        Program.Check("policy: DfBudgetFactor 默认 0（关闭）",
+        Program.Check("policy: DfBudgetFactor defaults to 0 (off)",
             policy.DfBudgetFactor == 0, policy.DfBudgetFactor.ToString());
         Program.Check("policy: DfBudgetCapMultiplier==4",
             policy.DfBudgetCapMultiplier == 4, policy.DfBudgetCapMultiplier.ToString());
@@ -88,28 +88,28 @@ internal static class SearchPlanTests
         var plan = SearchPlanCompiler.Compile(request, tokens, meta, SearchPolicy.Default);
 
         Program.Check("plan: scheme", plan.SchemeId == SearchPolicy.SchemeId, plan.SchemeId);
-        Program.Check("plan: minMatch 沿用 MinExact", plan.MinMatch == request.MinExact);
-        Program.Check("plan: missingCaps 为空", plan.MissingCaps.Count == 0);
-        Program.Check("plan: terms 保序", string.Join(' ', plan.Terms.Select(t => t.Surface)) == "我爱 爱你 我 你",
+        Program.Check("plan: minMatch carries over MinExact", plan.MinMatch == request.MinExact);
+        Program.Check("plan: missingCaps is empty", plan.MissingCaps.Count == 0);
+        Program.Check("plan: terms keep their order", string.Join(' ', plan.Terms.Select(t => t.Surface)) == "我爱 爱你 我 你",
             string.Join(' ', plan.Terms.Select(t => t.Surface)));
-        Program.Check("plan: 首步是 lexical",
+        Program.Check("plan: the first step is lexical",
             plan.Steps.Count > 0 && plan.Steps[0].Id == "lexical@1" && plan.Steps[0].Pass == SearchPassNames.Lexical,
             plan.Steps.Count == 0 ? "(empty)" : plan.Steps[0].Id);
 
         var lexical = plan.Steps.First(step => step.Pass == SearchPassNames.Lexical);
         var fresh = Analyzer.AnalyzeQuery("我爱你");
-        Program.Check("plan: lexical 表达式同源",
+        Program.Check("plan: the lexical expression is shared",
             lexical.Expression == SearchQuery.CompileMatch(fresh, metadata: false));
         // T2.5：连续 bigram 段 = 位置连续的短语（我爱你 → "我爱 爱你"）→ Phrase。
         Program.Check("plan: lexical kind/family/op",
             lexical.Kind == MatchKind.Phrase && lexical.Family == FieldFamily.Mixed && lexical.Op == MatchOp.And);
-        Program.Check("plan: lexical gate 无条件", !lexical.Gate.RequiresMainMiss && !lexical.Gate.RequiresFuzzy);
+        Program.Check("plan: the lexical gate has no condition", !lexical.Gate.RequiresMainMiss && !lexical.Gate.RequiresFuzzy);
 
         var pinyin = plan.Steps.FirstOrDefault(step => step.Pass == SearchPassNames.PinyinLoose);
-        Program.Check("plan: 我爱你 有拼音宽松 step", pinyin is not null);
-        Program.Check("plan: 拼音宽松表达式同源",
+        Program.Check("plan: 我爱你 gets a relaxed pinyin step", pinyin is not null);
+        Program.Check("plan: the relaxed pinyin expression is shared",
             pinyin?.Expression == SearchQuery.CompilePinyinLoose(fresh, metadata: false));
-        Program.Check("plan: 拼音宽松 kind/family/gate",
+        Program.Check("plan: the relaxed pinyin kind, family and gate",
             pinyin is not null
             && pinyin.Kind == MatchKind.PinyinPhrase
             && pinyin.Family == FieldFamily.Pinyin
@@ -128,29 +128,29 @@ internal static class SearchPlanTests
             ? SearchQuery.CompileCrossLingual(crossTokens, metadata: false)
             : null;
         var cross = plan.Steps.FirstOrDefault(step => step.Pass == SearchPassNames.CrossLingual);
-        Program.Check("plan: 跨语言 step 存在性与表达式同源",
+        Program.Check("plan: the cross-lingual step exists and its expression is shared",
             (cross is null) == (expectedCross is null) && cross?.Expression == expectedCross,
             expectedCross is null ? "(none)" : expectedCross);
 
-        Program.Check("plan: 无日韩画像不生成 reading",
+        Program.Check("plan: without a Japanese or Korean profile no reading step is generated",
             plan.Steps.All(step => step.Pass != SearchPassNames.Reading));
-        Program.Check("plan: 非 fuzzy 不生成 fuzzy/cjk",
+        Program.Check("plan: non-fuzzy input generates no fuzzy or cjk step",
             plan.Steps.All(step => step.Pass != SearchPassNames.Fuzzy && step.Pass != SearchPassNames.CjkFuzzy));
 
         // 顺序：lexical → pinyinLoose → cross（若存在）。
         var order = plan.Steps.Select(step => step.Id).ToList();
-        Program.Check("plan: 步骤顺序 lexical 最先", order[0] == "lexical@1", string.Join(',', order));
+        Program.Check("plan: lexical always comes first", order[0] == "lexical@1", string.Join(',', order));
         if (pinyin is not null && cross is not null)
-            Program.Check("plan: pinyinLoose 在 crossLingual 之前",
+            Program.Check("plan: pinyinLoose comes before crossLingual",
                 order.IndexOf("pinyin-loose@1") < order.IndexOf("cross-lingual@1"));
 
         // metadata scope：字面族记 Meta，表达式带元数据列过滤。
         var metaRequest = new SearchRequest { Query = "我爱你", Metadata = true };
         var metaPlan = SearchPlanCompiler.Compile(
             metaRequest, Analyzer.AnalyzeQuery(metaRequest.Query), meta, SearchPolicy.Default);
-        Program.Check("plan: metadata 字面族 == Meta",
+        Program.Check("plan: the metadata literal family is Meta",
             metaPlan.Steps[0].Family == FieldFamily.Meta);
-        Program.Check("plan: metadata 表达式带列过滤",
+        Program.Check("plan: the metadata expression carries a column filter",
             metaPlan.Steps[0].Expression?.StartsWith("{" + SearchQuery.MetadataColumns + "}", StringComparison.Ordinal) == true);
     }
 
@@ -169,8 +169,8 @@ internal static class SearchPlanTests
         var multiRequest = new SearchRequest { Query = "我爱你", Lyrics = true };
         var multi = SearchPlanCompiler.Compile(
             multiRequest, Analyzer.AnalyzeQuery(multiRequest.Query), meta, SearchPolicy.Default);
-        Program.Check("plan: lyrics 多字有步骤", multi.Steps.Count > 0, multi.Steps.Count.ToString());
-        Program.Check("plan: lyrics 多字每步都带歌词列外过滤",
+        Program.Check("plan: multi-character lyrics get a step", multi.Steps.Count > 0, multi.Steps.Count.ToString());
+        Program.Check("plan: every multi-character lyrics step carries the lyrics column exclusion",
             multi.Steps.All(step => step.Expression?.StartsWith(LyricsPrefix, StringComparison.Ordinal) == true),
             string.Join(" | ", multi.Steps.Select(step => step.Expression ?? "(null)")));
 
@@ -179,12 +179,12 @@ internal static class SearchPlanTests
             lyricsLexical.Kind == MatchKind.Phrase
             && lyricsLexical.Family == FieldFamily.Lyrics
             && lyricsLexical.Op == MatchOp.And);
-        Program.Check("plan: lyrics lexical 表达式 == 主趟 + 外过滤",
+        Program.Check("plan: the lyrics lexical expression equals the main pass plus the exclusion",
             lyricsLexical.Expression == "{" + SearchQuery.LyricsColumns + "} : ("
                 + SearchQuery.CompileMatch(Analyzer.AnalyzeQuery("我爱你"), metadata: false) + ")");
 
         var lyricsPinyin = multi.Steps.FirstOrDefault(step => step.Pass == SearchPassNames.PinyinLoose);
-        Program.Check("plan: lyrics 拼音宽松保留 step 且带外过滤",
+        Program.Check("plan: the lyrics relaxed pinyin keeps its step and the exclusion",
             lyricsPinyin?.Expression?.StartsWith(LyricsPrefix, StringComparison.Ordinal) == true,
             lyricsPinyin?.Expression ?? "(none)");
 
@@ -192,9 +192,9 @@ internal static class SearchPlanTests
         var singleRequest = new SearchRequest { Query = "爱", Lyrics = true };
         var single = SearchPlanCompiler.Compile(
             singleRequest, Analyzer.AnalyzeQuery(singleRequest.Query), meta, SearchPolicy.Default);
-        Program.Check("plan: lyrics 单 CJK 字 → 无步骤",
+        Program.Check("plan: a single CJK character for lyrics -> no step",
             single.Steps.Count == 0, single.Steps.Count.ToString());
-        Program.Check("plan: lyrics 单 CJK 字 → 无丢词候选",
+        Program.Check("plan: a single CJK character for lyrics -> no drop candidates",
             single.DropCandidates.Count == 0, string.Join(',', single.DropCandidates));
 
         // 多词：丢词 / 跨语言支同样收紧到歌词列。
@@ -202,14 +202,14 @@ internal static class SearchPlanTests
         var words = SearchPlanCompiler.Compile(
             wordsRequest, Analyzer.AnalyzeQuery(wordsRequest.Query), meta, SearchPolicy.Default);
         var lyricsDrops = words.Steps.Where(step => step.DropIndex >= 0).ToList();
-        Program.Check("plan: lyrics 多词有 drop step", lyricsDrops.Count > 0, lyricsDrops.Count.ToString());
-        Program.Check("plan: lyrics drop 表达式都带外过滤",
+        Program.Check("plan: multi-term lyrics get a drop step", lyricsDrops.Count > 0, lyricsDrops.Count.ToString());
+        Program.Check("plan: every lyrics drop expression carries the exclusion",
             lyricsDrops.All(step => step.Expression?.StartsWith(LyricsPrefix, StringComparison.Ordinal) == true),
             string.Join(" | ", lyricsDrops.Select(step => step.Expression ?? "(null)")));
-        Program.Check("plan: lyrics drop 字面族 == Lyrics",
+        Program.Check("plan: the lyrics drop literal family is Lyrics",
             lyricsDrops.All(step => step.Family == FieldFamily.Lyrics));
         var cross = words.Steps.FirstOrDefault(step => step.Pass == SearchPassNames.CrossLingual);
-        Program.Check("plan: lyrics 跨语言支存在且带外过滤",
+        Program.Check("plan: the lyrics cross-lingual branch exists with the exclusion",
             cross?.Expression?.StartsWith(LyricsPrefix, StringComparison.Ordinal) == true,
             cross?.Expression ?? "(none)");
 
@@ -219,7 +219,7 @@ internal static class SearchPlanTests
             readingRequest, Analyzer.AnalyzeQuery(readingRequest.Query),
             Profile(hasJapanese: true, hasKorean: false), SearchPolicy.Default);
         var readingStep = reading.Steps.FirstOrDefault(step => step.Pass == SearchPassNames.Reading);
-        Program.Check("plan: lyrics reading 表达式带外过滤",
+        Program.Check("plan: the lyrics reading expression carries the exclusion",
             readingStep?.Expression?.StartsWith(LyricsPrefix, StringComparison.Ordinal) == true,
             readingStep?.Expression ?? "(none)");
 
@@ -228,14 +228,14 @@ internal static class SearchPlanTests
         var fuzzy = SearchPlanCompiler.Compile(
             fuzzyRequest, Analyzer.AnalyzeQuery(fuzzyRequest.Query), meta, SearchPolicy.Default);
         var fuzzyStep = fuzzy.Steps.FirstOrDefault(step => step.Pass == SearchPassNames.Fuzzy);
-        Program.Check("plan: lyrics fuzzy step 存在", fuzzyStep is not null);
+        Program.Check("plan: the lyrics fuzzy step exists", fuzzyStep is not null);
         var resolved = fuzzyStep is null
             ? null
             : SearchPlanCompiler.ResolveDeferredExpression(
                 fuzzyStep, Analyzer.AnalyzeQuery("helo"), metadata: false, lyrics: true,
                 lyricsInitials: meta.InitialsLyrics,
                 loadVocabulary: () => Array.Empty<string>());
-        Program.Check("plan: lyrics fuzzy 解析后带外过滤",
+        Program.Check("plan: the resolved lyrics fuzzy expression carries the exclusion",
             resolved?.StartsWith(LyricsPrefix, StringComparison.Ordinal) == true
             && resolved.Contains("helo", StringComparison.Ordinal),
             resolved ?? "(null)");
@@ -245,7 +245,7 @@ internal static class SearchPlanTests
         var cjkPlan = SearchPlanCompiler.Compile(
             cjkRequest, Analyzer.AnalyzeQuery(cjkRequest.Query), meta, SearchPolicy.Default);
         var cjkStep = cjkPlan.Steps.FirstOrDefault(step => step.Pass == SearchPassNames.CjkFuzzy);
-        Program.Check("plan: lyrics cjk 容错表达式带外过滤",
+        Program.Check("plan: the lyrics cjk tolerance expression carries the exclusion",
             cjkStep?.Expression?.StartsWith(LyricsPrefix, StringComparison.Ordinal) == true,
             cjkStep?.Expression ?? "(null)");
 
@@ -253,10 +253,10 @@ internal static class SearchPlanTests
         var plainRequest = new SearchRequest { Query = "我爱你" };
         var plain = SearchPlanCompiler.Compile(
             plainRequest, Analyzer.AnalyzeQuery(plainRequest.Query), meta, SearchPolicy.Default);
-        Program.Check("plan: all 主趟表达式不带歌词列",
+        Program.Check("plan: the all main pass expression excludes no lyrics column",
             plain.Steps[0].Expression?.Contains(SearchQuery.LyricsColumns, StringComparison.Ordinal) != true,
             plain.Steps[0].Expression ?? "(null)");
-        Program.Check("plan: all 字面族仍为 Mixed", plain.Steps[0].Family == FieldFamily.Mixed);
+        Program.Check("plan: the all literal family is still Mixed", plain.Steps[0].Family == FieldFamily.Mixed);
     }
 
     private static void ReadingProfile()
@@ -264,14 +264,14 @@ internal static class SearchPlanTests
         var request = new SearchRequest { Query = "kurarin" };
         var noJa = SearchPlanCompiler.Compile(
             request, Analyzer.AnalyzeQuery(request.Query), Profile(false, false), SearchPolicy.Default);
-        Program.Check("plan: 无日韩 profile 不生成 kurarin reading",
+        Program.Check("plan: without a Japanese or Korean profile no kurarin reading step is generated",
             noJa.Steps.All(step => step.Pass != SearchPassNames.Reading));
 
         var ja = SearchPlanCompiler.Compile(
             request, Analyzer.AnalyzeQuery(request.Query), Profile(true, false), SearchPolicy.Default);
         var reading = ja.Steps.FirstOrDefault(step => step.Pass == SearchPassNames.Reading);
-        Program.Check("plan: HasJapanese 生成 reading", reading is not null);
-        Program.Check("plan: reading 表达式/序列同源",
+        Program.Check("plan: HasJapanese generates a reading step", reading is not null);
+        Program.Check("plan: the reading expression and sequence are shared",
             reading is not null
             && reading.Expression == SearchQuery.CompileReading(Analyzer.AnalyzeQuery("kurarin"), metadata: false)
             && reading.ReadingSequences is not null
@@ -282,7 +282,7 @@ internal static class SearchPlanTests
 
         var korean = SearchPlanCompiler.Compile(
             request, Analyzer.AnalyzeQuery(request.Query), Profile(false, true), SearchPolicy.Default);
-        Program.Check("plan: HasKorean 也生成 reading",
+        Program.Check("plan: HasKorean also generates a reading step",
             korean.Steps.Any(step => step.Pass == SearchPassNames.Reading));
     }
 
@@ -292,18 +292,18 @@ internal static class SearchPlanTests
 
         var single = SearchPlanCompiler.Compile(
             new SearchRequest { Query = "爱" }, Analyzer.AnalyzeQuery("爱"), meta, SearchPolicy.Default);
-        Program.Check("plan: 单字无丢词候选", single.DropCandidates.Count == 0);
-        Program.Check("plan: 单字无 drop step", single.Steps.All(step => step.DropIndex < 0));
+        Program.Check("plan: a single character has no drop candidates", single.DropCandidates.Count == 0);
+        Program.Check("plan: a single character gets no drop step", single.Steps.All(step => step.DropIndex < 0));
 
         var multiRequest = new SearchRequest { Query = "周杰伦 晴天" };
         var multi = SearchPlanCompiler.Compile(
             multiRequest, Analyzer.AnalyzeQuery(multiRequest.Query), meta, SearchPolicy.Default);
-        Program.Check("plan: 两词候选完整 [0,1]",
+        Program.Check("plan: two terms give the full candidate list [0,1]",
             multi.DropCandidates.Count == 2 && multi.DropCandidates[0] == 0 && multi.DropCandidates[1] == 1,
             string.Join(',', multi.DropCandidates));
         var dropIds = multi.Steps.Where(step => step.DropIndex >= 0).Select(step => step.DropIndex).ToList();
-        Program.Check("plan: 两词生成 drop step", dropIds.Count == 2, string.Join(',', dropIds));
-        Program.Check("plan: drop step 表达式同源",
+        Program.Check("plan: two terms generate a drop step", dropIds.Count == 2, string.Join(',', dropIds));
+        Program.Check("plan: the drop step expression is shared",
             multi.Steps.Where(step => step.DropIndex >= 0).All(step =>
                 step.Expression == SearchQuery.CompileDropTokens(
                     Analyzer.AnalyzeQuery(multiRequest.Query), multiRequest.Query, false, step.DropIndex)));
@@ -330,10 +330,10 @@ internal static class SearchPlanTests
         var longLatin = SearchPlanCompiler.Compile(
             new SearchRequest { Query = latin, Fuzzy = true },
             Analyzer.AnalyzeQuery(latin), meta, SearchPolicy.Default);
-        Program.Check("plan: 200 码点只生成字面主趟",
+        Program.Check("plan: 200 code points only generate the literal main pass",
             longLatin.Steps.Count == 1 && longLatin.Steps[0].Id == "lexical@1",
             string.Join(',', longLatin.Steps.Select(step => step.Id)));
-        Program.Check("plan: 200 码点无丢词候选", longLatin.DropCandidates.Count == 0,
+        Program.Check("plan: 200 code points give no drop candidates", longLatin.DropCandidates.Count == 0,
             longLatin.DropCandidates.Count.ToString());
 
         // 门槛是「≥」：threshold-1 个可见码点仍走常规计划（可能生成模糊趟）。
@@ -341,7 +341,7 @@ internal static class SearchPlanTests
         var belowPlan = SearchPlanCompiler.Compile(
             new SearchRequest { Query = below, Fuzzy = true },
             Analyzer.AnalyzeQuery(below), meta, SearchPolicy.Default);
-        Program.Check($"plan: {threshold - 1} 码点仍生成模糊趟",
+        Program.Check($"plan: {threshold - 1} code points still generate the fuzzy pass",
             belowPlan.Steps.Any(step => step.Pass == SearchPassNames.Fuzzy),
             string.Join(',', belowPlan.Steps.Select(step => step.Id)));
 
@@ -350,7 +350,7 @@ internal static class SearchPlanTests
         var longWords = SearchPlanCompiler.Compile(
             new SearchRequest { Query = words, Fuzzy = true },
             Analyzer.AnalyzeQuery(words), meta, SearchPolicy.Default);
-        Program.Check("plan: 多词超长只生成字面主趟",
+        Program.Check("plan: an over-long multi-term query only generates the literal main pass",
             longWords.Steps.Count == 1 && longWords.DropCandidates.Count == 0,
             string.Join(',', longWords.Steps.Select(step => step.Id)));
 
@@ -358,7 +358,7 @@ internal static class SearchPlanTests
         var longCjk = SearchPlanCompiler.Compile(
             new SearchRequest { Query = cjk, Fuzzy = true },
             Analyzer.AnalyzeQuery(cjk), meta, SearchPolicy.Default);
-        Program.Check($"plan: {threshold} 个 CJK 字只生成字面主趟",
+        Program.Check($"plan: {threshold} CJK characters only generate the literal main pass",
             longCjk.Steps.Count == 1 && longCjk.Steps[0].Pass == SearchPassNames.Lexical,
             string.Join(',', longCjk.Steps.Select(step => step.Id)));
     }
@@ -370,18 +370,18 @@ internal static class SearchPlanTests
         var plan = SearchPlanCompiler.Compile(
             request, Analyzer.AnalyzeQuery(request.Query), meta, SearchPolicy.Default);
         var initial = plan.Steps.Where(step => step.DropIndex >= 0).Select(step => step.DropIndex).ToList();
-        Program.Check("plan: 初始丢词顺序 [0,1]",
+        Program.Check("plan: the initial drop order is [0,1]",
             initial.SequenceEqual(new[] { 0, 1 }), string.Join(',', initial));
 
         // 让「周杰伦」（index 0）只出现在 title 上：亲和度更高 → 应该更晚丢。
         var ordered = SearchPlanCompiler.OrderDropSteps(
             plan, titleCounts: new[] { 5, 0 }, artistCounts: new[] { 0, 0 });
         var after = ordered.Where(step => step.DropIndex >= 0).Select(step => step.DropIndex).ToList();
-        Program.Check("plan: 按字段亲和度重排 drop", after.SequenceEqual(new[] { 1, 0 }), string.Join(',', after));
-        Program.Check("plan: 重排不动非 drop 步位置",
+        Program.Check("plan: drops are reordered by field affinity", after.SequenceEqual(new[] { 1, 0 }), string.Join(',', after));
+        Program.Check("plan: reordering never moves non-drop steps",
             ordered.Where(step => step.DropIndex < 0).Select(step => step.Id)
                 .SequenceEqual(plan.Steps.Where(step => step.DropIndex < 0).Select(step => step.Id)));
-        Program.Check("plan: 重排 step 内容不变",
+        Program.Check("plan: the reordered steps keep their content",
             ordered.Where(step => step.DropIndex >= 0).Select(step => step.Expression)
                 .OrderBy(expr => expr, StringComparer.Ordinal)
                 .SequenceEqual(plan.Steps.Where(step => step.DropIndex >= 0)
@@ -395,15 +395,15 @@ internal static class SearchPlanTests
         var tokens = Analyzer.AnalyzeQuery(request.Query);
         var plan = SearchPlanCompiler.Compile(request, tokens, meta, SearchPolicy.Default);
 
-        Program.Check("plan: 空表达式丢法仍在 DropCandidates",
+        Program.Check("plan: dropping an empty expression still appears in DropCandidates",
             plan.DropCandidates.SequenceEqual(new[] { 0, 1, 2 }), string.Join(',', plan.DropCandidates));
-        Program.Check("plan: drop 0 编译为 null",
+        Program.Check("plan: drop 0 compiles to null",
             SearchQuery.CompileDropTokens(tokens, request.Query, false, 0) is null);
-        Program.Check("plan: drop 1/2 编译非 null",
+        Program.Check("plan: drops 1 and 2 compile to non-null",
             SearchQuery.CompileDropTokens(tokens, request.Query, false, 1) is not null
             && SearchQuery.CompileDropTokens(tokens, request.Query, false, 2) is not null);
         var ids = plan.Steps.Where(step => step.DropIndex >= 0).Select(step => step.Id).ToList();
-        Program.Check("plan: 空表达式不生成 step",
+        Program.Check("plan: an empty expression generates no step",
             ids.SequenceEqual(new[] { "drop@1", "drop@2" }), string.Join(',', ids));
     }
 
@@ -415,10 +415,10 @@ internal static class SearchPlanTests
         var fuzzy = SearchPlanCompiler.Compile(
             new SearchRequest { Query = "helo", Fuzzy = true }, tokens, meta, SearchPolicy.Default);
         var step = fuzzy.Steps.FirstOrDefault(s => s.Pass == SearchPassNames.Fuzzy);
-        Program.Check("plan: fuzzy step 存在", step is not null);
-        Program.Check("plan: fuzzy 表达式延迟（null）", step?.Expression is null);
-        Program.Check("plan: fuzzy 需要词表", step?.NeedsFuzzyVocabulary == true);
-        Program.Check("plan: fuzzy gate 双门",
+        Program.Check("plan: the fuzzy step exists", step is not null);
+        Program.Check("plan: the fuzzy expression is deferred (null)", step?.Expression is null);
+        Program.Check("plan: fuzzy needs a vocabulary", step?.NeedsFuzzyVocabulary == true);
+        Program.Check("plan: the fuzzy gate has two conditions",
             step is not null && step.Gate.RequiresMainMiss && step.Gate.RequiresFuzzy);
         Program.Check("plan: fuzzy kind/family/op/cap",
             step is not null
@@ -433,15 +433,15 @@ internal static class SearchPlanTests
                 step, Analyzer.AnalyzeQuery("helo"), metadata: false, lyrics: false,
                 lyricsInitials: meta.InitialsLyrics,
                 loadVocabulary: () => Array.Empty<string>());
-        Program.Check("plan: 空词表仍能解析 fuzzy 表达式",
+        Program.Check("plan: an empty vocabulary still resolves the fuzzy expression",
             resolved is not null && resolved.Contains("helo", StringComparison.Ordinal), resolved ?? "(null)");
 
         var noFuzzy = SearchPlanCompiler.Compile(
             new SearchRequest { Query = "helo", Fuzzy = false }, Analyzer.AnalyzeQuery("helo"), meta,
             SearchPolicy.Default);
-        Program.Check("plan: fuzzy=false 无 fuzzy step",
+        Program.Check("plan: fuzzy=false gives no fuzzy step",
             noFuzzy.Steps.All(s => s.Pass != SearchPassNames.Fuzzy));
-        Program.Check("plan: fuzzy=false 无 cjk step",
+        Program.Check("plan: fuzzy=false gives no cjk step",
             noFuzzy.Steps.All(s => s.Pass != SearchPassNames.CjkFuzzy));
     }
 
@@ -452,7 +452,7 @@ internal static class SearchPlanTests
         var twoChar = SearchPlanCompiler.Compile(
             new SearchRequest { Query = "伦周", Fuzzy = true },
             Analyzer.AnalyzeQuery("伦周"), meta, SearchPolicy.Default);
-        Program.Check("plan: 两字 CJK 无容错变体",
+        Program.Check("plan: two CJK characters have no tolerance variants",
             SearchQuery.CjkVariants("伦周").Count == 0
             && twoChar.Steps.All(s => s.Pass != SearchPassNames.CjkFuzzy));
 
@@ -460,9 +460,9 @@ internal static class SearchPlanTests
         var plan = SearchPlanCompiler.Compile(
             request, Analyzer.AnalyzeQuery(request.Query), meta, SearchPolicy.Default);
         var cjk = plan.Steps.FirstOrDefault(s => s.Pass == SearchPassNames.CjkFuzzy);
-        Program.Check("plan: 多字 CJK 生成容错 step", cjk is not null);
-        Program.Check("plan: cjk 容错表达式非空", cjk?.Expression is not null);
-        Program.Check("plan: cjk 容错空表达式计数/双门",
+        Program.Check("plan: multiple CJK characters generate a tolerance step", cjk is not null);
+        Program.Check("plan: the cjk tolerance expression is non-empty", cjk?.Expression is not null);
+        Program.Check("plan: the cjk tolerance handles an empty expression (count and two conditions)",
             cjk is not null
             && cjk.CountPassOnNullExpression
             && cjk.Gate.RequiresMainMiss
@@ -471,14 +471,14 @@ internal static class SearchPlanTests
             && cjk.Family == FieldFamily.Mixed
             && cjk.Op == MatchOp.Or
             && cjk.Cap == SearchQuery.DefaultMaxCjkVariants);
-        Program.Check("plan: cjk 容错在计划末尾",
+        Program.Check("plan: cjk tolerance comes last in the plan",
             plan.Steps[plan.Steps.Count - 1].Pass == SearchPassNames.CjkFuzzy);
 
         var metaRequest = new SearchRequest { Query = "周杰伦啊", Fuzzy = true, Metadata = true };
         var metaPlan = SearchPlanCompiler.Compile(
             metaRequest, Analyzer.AnalyzeQuery(metaRequest.Query), meta, SearchPolicy.Default);
         var metaCjk = metaPlan.Steps.First(s => s.Pass == SearchPassNames.CjkFuzzy);
-        Program.Check("plan: metadata cjk 容错带列过滤",
+        Program.Check("plan: metadata cjk tolerance carries a column filter",
             metaCjk.Expression?.StartsWith("{" + SearchQuery.MetadataColumns + "} : (", StringComparison.Ordinal) == true,
             metaCjk.Expression ?? "(null)");
     }
@@ -489,10 +489,10 @@ internal static class SearchPlanTests
         var plan = SearchPlanCompiler.Compile(
             request, Analyzer.AnalyzeQuery(request.Query), Profile(false, false), SearchPolicy.Default);
         var json = JsonSerializer.Serialize(plan);
-        Program.Check("plan: JSON 非空", json.Length > 0);
-        Program.Check("plan: JSON 含 Steps", json.Contains("\"Steps\"", StringComparison.Ordinal));
-        Program.Check("plan: JSON 含 SchemeId", json.Contains("\"SchemeId\"", StringComparison.Ordinal));
-        Program.Check("plan: JSON 含 scheme 值",
+        Program.Check("plan: the JSON is non-empty", json.Length > 0);
+        Program.Check("plan: the JSON contains Steps", json.Contains("\"Steps\"", StringComparison.Ordinal));
+        Program.Check("plan: the JSON contains SchemeId", json.Contains("\"SchemeId\"", StringComparison.Ordinal));
+        Program.Check("plan: the JSON contains the scheme value",
             json.Contains(SchemeIds.Default, StringComparison.Ordinal));
     }
 
@@ -520,7 +520,7 @@ internal static class SearchPlanTests
                 });
 
                 var label = $"{expected.Query} [{(expected.Metadata ? "meta" : "all")}/{(expected.Fuzzy ? "fuzzy" : "exact")}]";
-                Program.Check($"e2e: {label} 条数", result.Items.Count == expected.Items.Length,
+                Program.Check($"e2e: {label} entry count", result.Items.Count == expected.Items.Length,
                     $"{result.Items.Count} != {expected.Items.Length}");
                 for (var i = 0; i < expected.Items.Length && i < result.Items.Count; i++)
                 {
@@ -574,7 +574,7 @@ internal static class SearchPlanTests
                 Limit = 20,
                 MinExact = 1,
             });
-            Program.Check("e2e lyrics: 只命中歌词含目标词的曲目",
+            Program.Check("e2e lyrics: only tracks whose lyrics contain the term match",
                 lyricsOnly.Items.Count == 1 && lyricsOnly.Items[0].TrackId == "y1",
                 DescribeHits(lyricsOnly));
 
@@ -585,9 +585,9 @@ internal static class SearchPlanTests
                 Limit = 20,
                 MinExact = 1,
             });
-            Program.Check("e2e all: 仍命中标题曲目",
+            Program.Check("e2e all: the title track still matches",
                 all.Items.Any(hit => hit.TrackId == "y2"), DescribeHits(all));
-            Program.Check("e2e all: 同时命中歌词曲目",
+            Program.Check("e2e all: it also matches the lyrics track",
                 all.Items.Any(hit => hit.TrackId == "y1"), DescribeHits(all));
 
             SearchSession.CloseCached();
@@ -598,9 +598,9 @@ internal static class SearchPlanTests
                 Limit = 20,
                 MinExact = 1,
             });
-            Program.Check("e2e metadata: 不命中歌词曲目",
+            Program.Check("e2e metadata: the lyrics track does not match",
                 !metadata.Items.Any(hit => hit.TrackId == "y1"), DescribeHits(metadata));
-            Program.Check("e2e metadata: 命中标题曲目",
+            Program.Check("e2e metadata: the title track matches",
                 metadata.Items.Any(hit => hit.TrackId == "y2"), DescribeHits(metadata));
 
             SearchSession.CloseCached();
@@ -612,9 +612,9 @@ internal static class SearchPlanTests
                 Limit = 20,
                 MinExact = 1,
             });
-            Program.Check("e2e lyrics: 单 CJK 字 → 空结果",
+            Program.Check("e2e lyrics: a single CJK character -> empty result",
                 single.Items.Count == 0, DescribeHits(single));
-            Program.Check("e2e lyrics: 单 CJK 字 → 零兜底趟",
+            Program.Check("e2e lyrics: a single CJK character runs zero fallback passes",
                 NoPasses(single), PassSummary(single));
         }
         finally

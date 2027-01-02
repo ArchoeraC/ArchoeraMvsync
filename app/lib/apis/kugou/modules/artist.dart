@@ -18,6 +18,7 @@ import '../core/pagination.dart';
 import '../core/request.dart';
 import '../core/song.dart';
 import '../core/types.dart';
+import '../../../l10n/l10n.dart' show currentL10n;
 
 const _pageSize = 300;
 
@@ -186,7 +187,7 @@ Future<String> _resolveAuthorId(String idOrName) async {
   final lists = data is Map ? data['lists'] : null;
   final first = lists is List && lists.isNotEmpty ? lists.first : null;
   final id = first is Map ? first['AuthorId']?.toString() ?? '' : '';
-  if (id.isEmpty) throw KgApiException('KG 歌手不存在或不可访问');
+  if (id.isEmpty) throw KgApiException(currentL10n().kgErrArtistNotFound(name: idOrName));
   return id;
 }
 

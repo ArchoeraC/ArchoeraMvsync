@@ -55,12 +55,12 @@ mixin _PlaybackNotifierSession
     } catch (e) {
       // store 会话引擎创建失败：句柄尚未交给 _engine/_engineStore，就地释放后
       // 上抛，由 load 决定回退 URL 路径或按 load 失败处理。
-      _log('引擎创建失败（${memoryStore ? 'store 内存源' : 'URL 源'}）: $e');
+      _log('engine create failed (${memoryStore ? 'store memory source' : 'URL source'}): $e');
       _destroyStore(store);
       rethrow;
     }
     if (gen != 0 && gen != _loadGen) {
-      _log('会话被新 load 取代，丢弃刚创建的引擎');
+      _log('session superseded by new load, dropping the engine just created');
       await engine.stop();
       _destroyStore(store);
       return;
@@ -90,7 +90,7 @@ mixin _PlaybackNotifierSession
       await engine.started.timeout(const Duration(seconds: 30));
       startedInTime = true;
     } on TimeoutException {
-      _log('引擎就绪等待超时（30s），放弃该会话（seek/load 不挂死）');
+      _log('engine ready wait timed out (30s), abandoning session (seek/load will not hang)');
       startedInTime = false;
     }
     if (!startedInTime) {
@@ -100,18 +100,22 @@ mixin _PlaybackNotifierSession
       // 超时放弃当前会话：_stopEngine 负责 engine.stop（join）+ destroy 关联
       // store；随后 load 决定回退 URL 路径或按失败处理。
       await _stopEngine();
-      throw StateError('引擎启动超时（30s），已停止该会话');
+      throw StateError(currentL10n().playbackErrEngineStartTimeout);
     }
     if (gen != 0 && gen != _loadGen) {
-      _log('会话被新 load 取代（就绪前/就绪时）');
+      _log('session superseded by new load (before/during ready)');
       return;
     }
     if (!identical(_engine, engine)) {
-      _log('会话已放弃（就绪等待期间被 stop）');
+      _log('session abandoned (stopped while waiting for ready)');
       return;
     }
     _sessionReady = true;
-    _log(memoryStore ? '引擎 store 内存源会话就绪，开始播放' : '引擎会话就绪，开始播放');
+    _log(
+      memoryStore
+          ? 'store memory source session ready, starting playback'
+          : 'engine session ready, starting playback',
+    );
     if (fadeIn) {
       // 过渡提示窗口：与淡入同宽（对齐 SPlayer「播放过渡时进度条已播放部分
       // 发光」）。新会话取代旧会话时重启定时器；stop/dispose 时取消。
@@ -142,7 +146,7 @@ mixin _PlaybackNotifierSession
     switch (event) {
       case EngineReady():
         _log(
-          '引擎就绪: v${event.version} ${event.durationMs}ms @${event.sampleRate}Hz/${event.channels}ch',
+          'engine ready: v${event.version} ${event.durationMs}ms @${event.sampleRate}Hz/${event.channels}ch',
         );
         if (event.durationMs > 0) {
           state = state.copyWith(
@@ -162,7 +166,7 @@ mixin _PlaybackNotifierSession
           );
         }
       case EngineDone():
-        _log('引擎转码完成');
+        _log('engine transcode done');
       case EnginePlaying():
         _autoResumeInFlight = false;
         _retryableSnapshot = null;
@@ -177,12 +181,12 @@ mixin _PlaybackNotifierSession
           unawaited(_engine?.pause());
           state = state.copyWith(playing: false, buffering: false);
           _syncSpectrumPush();
-          _log('播放器就绪: miniaudio 已加载（保持暂停）');
+          _log('player ready: miniaudio loaded (staying paused)');
           return;
         }
         state = state.copyWith(playing: true, buffering: false);
         _syncSpectrumPush();
-        _log('播放器就绪: miniaudio 播放 WAV');
+        _log('player ready: miniaudio playing WAV');
         _recordHistoryOnce();
       case EnginePosition():
         final absMs = event.positionMs + _sessionOffsetMs;
@@ -191,7 +195,7 @@ mixin _PlaybackNotifierSession
             absMs > 0 &&
             (_lastPosLogMs == null || absMs - _lastPosLogMs! >= 5000)) {
           _lastPosLogMs = absMs;
-          _log('播放位置: ${absMs}ms / ${state.duration.inMilliseconds}ms');
+          _log('playback position: ${absMs}ms / ${state.duration.inMilliseconds}ms');
         }
       case EngineFft():
         // 引擎推送是 state.fft 的唯一来源：UI 不再拉 PCM / 调 FFI，只解析事件。
@@ -213,7 +217,7 @@ mixin _PlaybackNotifierSession
         );
       case EngineEventInterval():
         _engineIntervalMs = event.intervalMs;
-        _log('事件间隔已协商: ${event.intervalMs}ms');
+        _log('event interval negotiated: ${event.intervalMs}ms');
       case EnginePlayerEnded():
         if (_stopAtTrackEnd) {
           // 睡眠定时「播完当前曲」：按歌曲时间表在末帧停住，绝不续播下一曲。
@@ -225,7 +229,7 @@ mixin _PlaybackNotifierSession
             trackEndStopCount: state.trackEndStopCount + 1,
           );
           _syncSpectrumPush();
-          _log('播放完成（睡眠定时：停在当前曲末尾，不切下一曲）');
+          _log('playback finished (sleep timer: stopping at the end of the current track)');
           // 引擎到达 EOF 后自身会退出：主动收尾销毁会话（含内存源 SegStore），
           // 之后按播放键由 [toggle] 走「无引擎」续播路径，从头重放本曲。
           unawaited(_stopEngine());
@@ -233,7 +237,7 @@ mixin _PlaybackNotifierSession
         }
         state = state.copyWith(playing: false, buffering: false);
         _syncSpectrumPush();
-        _log('播放完成（miniaudio EOF）');
+        _log('playback finished (miniaudio EOF)');
         unawaited(_onTrackEnded());
       case EngineError():
         if (_autoResumeInFlight) {
@@ -242,24 +246,24 @@ mixin _PlaybackNotifierSession
           _retryableSnapshot = null;
           if (retry != null) _writeSession(retry);
         }
-        _log('引擎错误: ${event.message}');
+        _log('engine error: ${event.message}');
         state = state.copyWith(buffering: false);
         // 在线签名直链过期（暂停/挂起较久后 seek/恢复）会在运行期报错：
         // 重新解析同一曲目并从当前进度续播，避免用户以为「没点到」而连点。
         unawaited(_recoverExpiredSource(event));
       case EngineSinkChanged():
         if (event.ok) {
-          _log('输出设备已切换');
+          _log('output device switched');
         } else {
           final err = event.err;
-          _log('切换输出设备失败: ${err ?? '未知错误'}');
+          _log('switch output device failed: ${err ?? currentL10n().commonUnknownError}');
           if (err != null && err.isNotEmpty && !_sinkFailureCtrl.isClosed) {
             _sinkFailureCtrl.add(err);
           }
         }
       case EngineSinkStall():
         // 设备长时间无消费（如蓝牙 HFP 已连接但不可用/耳机充电）：提示用户切换。
-        _log('输出设备无消费: ${event.message}');
+        _log('output device not consuming: ${event.message}');
         if (!_sinkFailureCtrl.isClosed) {
           _sinkFailureCtrl.add(event.message);
         }
@@ -272,7 +276,7 @@ mixin _PlaybackNotifierSession
             _retryableSnapshot = null;
             if (retry != null) _writeSession(retry);
           }
-          _log('引擎退出 code=${event.code}');
+          _log('engine exited code=${event.code}');
           state = state.copyWith(buffering: false);
         }
       case EngineSourceReady():
@@ -304,7 +308,7 @@ mixin _PlaybackNotifierSession
     }
     if (!src.startsWith('http://') && !src.startsWith('https://')) return;
     if (_sourceRecoveryAttempts >= _maxSourceRecoveryAttempts) {
-      _log('源恢复已达上限（$_maxSourceRecoveryAttempts 次），放弃: ${track.title}');
+      _log('source recovery limit reached ($_maxSourceRecoveryAttempts attempts), giving up: ${track.title}');
       return;
     }
 
@@ -321,9 +325,9 @@ mixin _PlaybackNotifierSession
     if (resumeMs < 0) resumeMs = 0;
     if (durMs > 0 && resumeMs >= durMs) resumeMs = 0;
     _log(
-      '播放源运行期失效（${event.message}'
-      '${event.status != 0 ? ' / status=${event.status}' : ''}）'
-      '→ 重新解析并续播 @${resumeMs}ms',
+      'playback source expired at runtime (${event.message}'
+      '${event.status != 0 ? ' / status=${event.status}' : ''})'
+      ' -> re-resolving and resuming @${resumeMs}ms',
     );
     state = state.copyWith(buffering: true);
     try {
@@ -331,11 +335,11 @@ mixin _PlaybackNotifierSession
       if (!identical(_engine, engine) ||
           gen != _loadGen ||
           state.track?.id != trackId) {
-        _log('源恢复期间会话已切换，丢弃结果');
+        _log('session switched during source recovery, dropping result');
         return;
       }
       if (url == null || url.isEmpty) {
-        _log('源恢复失败：无法重新解析播放源 ${track.title}');
+        _log('source recovery failed: cannot re-resolve playback source ${track.title}');
         state = state.copyWith(buffering: false);
         return;
       }
@@ -350,7 +354,7 @@ mixin _PlaybackNotifierSession
         offsetMs: resumeMs,
       );
     } catch (e) {
-      _log('源恢复异常: ${track.title}: $e');
+      _log('source recovery error: ${track.title}: $e');
       if (gen == _loadGen) state = state.copyWith(buffering: false);
     } finally {
       _sourceRecoveryBusy = false;
@@ -394,7 +398,7 @@ mixin _PlaybackNotifierSession
     } catch (e) {
       // 收尾失败不能阻塞切歌/停止（_stopEngine 多为 unawaited 调用）；句柄已
       // 置空，不会重复停止。留日志定位原生 destroy 异常。
-      _log('引擎收尾失败: $e');
+      _log('engine teardown failed: $e');
     } finally {
       // store 释放点（docs/audio-memory-source.md §12）：紧跟引擎 destroy（已
       // join 解码线程）之后 destroy SegStore，释放驻留字节；同句柄只经本处
@@ -416,7 +420,7 @@ mixin _PlaybackNotifierSession
     _qualitySwitchBusy = true;
     AudioEngineProcess? engine;
     try {
-      _log('切换音质（无缝）→ ${qualityLabels[quality] ?? quality}');
+      _log('switching quality (gapless) -> ${qualityLabels[quality] ?? quality}');
 
       var resumeMs = state.position.inMilliseconds;
       if (track.duration > 0 && resumeMs >= track.duration) resumeMs = 0;
@@ -428,7 +432,7 @@ mixin _PlaybackNotifierSession
         log: _log,
       );
       if (url == null || url.isEmpty) {
-        _log('音质切换失败：无可用播放源（可能为 VIP / 版权限制）');
+        _log('quality switch failed: no usable playback source (possibly VIP / copyright restricted)');
         return;
       }
 
@@ -457,7 +461,7 @@ mixin _PlaybackNotifierSession
         if (e is EngineSourceReady) {
           if (!ready.isCompleted) ready.complete(true);
         } else if (e is EngineSourceError) {
-          _log('暂存源失败: ${e.message}');
+          _log('stage source failed: ${e.message}');
           if (!ready.isCompleted) ready.complete(false);
         }
       });
@@ -474,7 +478,7 @@ mixin _PlaybackNotifierSession
       if (!identical(_engine, engine)) return;
       if (!ok) {
         state = state.copyWith(buffering: false);
-        _log('音质切换未生效（保留当前音质）');
+        _log('quality switch did not take effect (keeping current quality)');
         return;
       }
 
@@ -487,7 +491,7 @@ mixin _PlaybackNotifierSession
         if (e is EngineSourceSwitched) {
           if (!switched.isCompleted) switched.complete(true);
         } else if (e is EngineSourceError) {
-          _log('切换失败: ${e.message}');
+          _log('switch failed: ${e.message}');
           if (!switched.isCompleted) switched.complete(false);
         }
       });
@@ -504,7 +508,7 @@ mixin _PlaybackNotifierSession
       if (!identical(_engine, engine)) return;
       if (!committed) {
         state = state.copyWith(buffering: false);
-        _log('音质切换未生效（新源无法对齐当前进度），保留当前音质');
+        _log('quality switch did not take effect (new source cannot align to current progress), keeping current quality');
         return;
       }
 
@@ -519,9 +523,9 @@ mixin _PlaybackNotifierSession
       // 新管线按初始 cfg 建立，运行时效果（EQ/PEQ/限幅/归一化/变速）需重新下发，
       // 否则切档后用户设置的播放速度会被重置（表现为变速）。
       unawaited(applyAudioEffects());
-      _log('音质切换完成（无缝）→ ${qualityLabels[quality] ?? quality}');
+      _log('quality switch done (gapless) -> ${qualityLabels[quality] ?? quality}');
     } catch (e) {
-      _log('音质切换异常: $e');
+      _log('quality switch error: $e');
       if (identical(_engine, engine)) {
         state = state.copyWith(buffering: false);
       }

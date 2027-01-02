@@ -168,7 +168,7 @@ static int capture_seek(const char *src, int out_rate, int engine_mode,
 
     p = pipeline_create(src, &cfg, dummy_output, NULL);
     if (!p) {
-        fprintf(stderr, "        pipeline_create 失败: %s (out=%d mode=%d start=%lld)\n",
+        fprintf(stderr, "        pipeline_create failed: %s (out=%d mode=%d start=%lld)\n",
                 src, out_rate, engine_mode, (long long)start_ms);
         free(c->data);
         c->data = NULL;
@@ -200,14 +200,14 @@ static int check_pair(const char *src, int src_rate, const char *ref_src,
 
     if (capture_seek(ref_src, out_rate, engine_mode, 0, &ref,
                      (int)((double)out_rate * 4.0)) != 0) {
-        snprintf(msg, sizeof(msg), "参考解码（%s, %dHz, mode=%d）",
+        snprintf(msg, sizeof(msg), "reference decode (%s, %d Hz, mode=%d)",
                  ref_src, out_rate, engine_mode);
         CHECK(0, msg);
         free(ref.data);
         return 0;
     }
     if (capture_seek(src, out_rate, engine_mode, start_ms, &got, frames) != 0) {
-        snprintf(msg, sizeof(msg), "seek 解码（%s %dHz→%dHz, mode=%d, %lldms）",
+        snprintf(msg, sizeof(msg), "seek decode (%s %d Hz -> %d Hz, mode=%d, %lld ms)",
                  src, src_rate, out_rate, engine_mode, (long long)start_ms);
         CHECK(0, msg);
         free(ref.data);
@@ -217,7 +217,7 @@ static int check_pair(const char *src, int src_rate, const char *ref_src,
 
     /* 块起点必须是请求的媒体时间（stage[0] 对齐的依据）。 */
     snprintf(msg, sizeof(msg),
-             "%s %d→%d mode=%d seek=%lldms：首块 position_ms=%.3f",
+             "%s %d -> %d mode=%d seek=%lld ms: first block position_ms=%.3f",
              src, src_rate, out_rate, engine_mode, (long long)start_ms,
              got.first_pos_ms);
     CHECK(fabs(got.first_pos_ms - (double)start_ms) <= 0.51, msg);
@@ -225,7 +225,7 @@ static int check_pair(const char *src, int src_rate, const char *ref_src,
     ref_index = (long long)llround((double)start_ms * (double)out_rate / 1000.0);
     if (ref_index < 0 || ref_index + frames > ref.frames) {
         snprintf(msg, sizeof(msg),
-                 "参考窗口越界（start=%lld, frames=%d, ref=%lld）",
+                 "reference window out of range (start=%lld, frames=%d, ref=%lld)",
                  (long long)ref_index, frames, ref.frames);
         CHECK(0, msg);
         free(ref.data);
@@ -242,7 +242,7 @@ static int check_pair(const char *src, int src_rate, const char *ref_src,
         if (dr > maxdiff) maxdiff = dr;
     }
     snprintf(msg, sizeof(msg),
-             "%s %d→%d mode=%d seek=%lldms：波形与参考一致（maxdiff=%.2e）",
+             "%s %d -> %d mode=%d seek=%lld ms: waveform matches reference (maxdiff=%.2e)",
              src, src_rate, out_rate, engine_mode, (long long)start_ms, maxdiff);
     CHECK(maxdiff <= 1e-3, msg);
     if (maxdiff > 1e-3) ok = 0;
@@ -266,12 +266,12 @@ int main(int argc, char **argv)
     if (write_sig_wav(wav44, 6.0, 44100, 16) < 0 ||
         write_sig_wav(wav96, 6.0, 96000, 16) < 0 ||
         write_sig_wav(wav96_24, 6.0, 96000, 24) < 0) {
-        fprintf(stderr, "无法生成测试 WAV（dir=%s）\n", dir);
+        fprintf(stderr, "cannot generate test WAV (dir=%s)\n", dir);
         return 2;
     }
 
     for (mode = 0; mode <= 1; mode++) {
-        fprintf(stderr, "── engine_mode=%d（%s）──\n", mode,
+        fprintf(stderr, "-- engine_mode=%d (%s) --\n", mode,
                 mode == 0 ? "FFmpeg" : "EraAudio");
         for (i = 0; i < (int)(sizeof(targets) / sizeof(targets[0])); i++) {
             /* 同采样率（对照组：验证 seek 本身对齐） */

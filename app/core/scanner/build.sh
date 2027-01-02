@@ -43,7 +43,7 @@ mkdir -p build
 # 自研内核动态库（元数据快路径 zk_metadata_*；scanner 直桥，无 JSON）。
 # 与 FFI 同目录分发，NativeAOT 侧按 $ORIGIN / DllImportResolver 解析。
 if [ -d ../audio-engine ]; then
-  echo "==> 构建内核动态库 (audio-engine)"
+  echo "==> building kernel shared library (audio-engine)"
   ( cd ../audio-engine && zig build -Doptimize=ReleaseFast --prefix ./zig-out ${ZIG_TARGET:+-Dtarget=$ZIG_TARGET} ${ZIG_CPU:+-Dcpu=$ZIG_CPU} )
 fi
 
@@ -63,5 +63,5 @@ dotnet publish scanner-ffi/scanner-ffi.csproj \
 cp "build/publish/$PUB_NAME" "build/scanner-ffi.$EXT"
 cp "build/publish/$SQLITE_NAME" "build/$SQLITE_NAME"
 
-echo "scanner FFI 产物就绪:"
+echo "scanner FFI artifacts ready:"
 ls -lh "build/scanner-ffi.$EXT" "build/$SQLITE_NAME"

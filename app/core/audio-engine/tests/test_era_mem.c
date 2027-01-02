@@ -77,7 +77,7 @@ int main(int argc, char **argv)
     NativeDecoder *pd = native_decoder_open(path, &mi, &st, err, sizeof(err));
     if (!pd) {
         free(buf);
-        fprintf(stderr, "SKIP: 内核未接管 %s (status=%d %s)\n", path, st, err);
+        fprintf(stderr, "SKIP: kernel did not take over %s (status=%d %s)\n", path, st, err);
         return 0; /* 未接管 → 交由 FFmpeg 回退，本用例不适用 */
     }
     long pf = drain(pd);
@@ -90,7 +90,7 @@ int main(int argc, char **argv)
     int st2 = 0;
     char err2[256];
     NativeDecoder *md = native_decoder_open_mem(buf, len, &mi2, &st2, err2, sizeof(err2));
-    CHECK(md != NULL, "native_decoder_open_mem 打开成功");
+    CHECK(md != NULL, "native_decoder_open_mem opened successfully");
     if (!md) {
         fprintf(stderr, "    status=%d %s\n", st2, err2);
         free(buf);
@@ -102,9 +102,9 @@ int main(int argc, char **argv)
     native_decoder_close(md);
     free(buf);
 
-    CHECK(mf > 0, "内存源解码帧数 > 0");
-    CHECK(mf == pf, "内存源帧数与路径后端一致");
-    CHECK(mrate == prate && mch == pch, "采样率/声道与路径后端一致");
+    CHECK(mf > 0, "in-memory source decoded frame count > 0");
+    CHECK(mf == pf, "in-memory source frame count matches path backend");
+    CHECK(mrate == prate && mch == pch, "sample rate/channels match path backend");
 
     if (g_fail == 0) fprintf(stderr, "ALL PASS\n");
     return g_fail ? 1 : 0;

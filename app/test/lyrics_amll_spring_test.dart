@@ -20,7 +20,7 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   group('Spring1D', () {
-    test('过阻尼/soft 分支单调收敛到 target 且不越过', () {
+    test('overdamped/soft branch converges monotonically to target without overshoot', () {
       for (final params in <SpringParams>[
         const SpringParams(damping: 60), // 60 > 2·√(90·0.9) = 18 → 过阻尼
         const SpringParams(soft: true),
@@ -43,14 +43,14 @@ void main() {
           arrivedAt ??= s.arrived() ? t : null;
         }
 
-        expect(monotonic, isTrue, reason: '无振荡分支应逐帧单调趋近 target');
-        expect(overshoot, isFalse, reason: '不应越过 target');
-        expect(arrivedAt, isNotNull, reason: '应在 2.5s 内稳定');
+        expect(monotonic, isTrue, reason: 'the non-oscillating branch should approach target monotonically frame by frame');
+        expect(overshoot, isFalse, reason: 'should not overshoot target');
+        expect(arrivedAt, isNotNull, reason: 'should settle within 2.5 s');
         expect(s.current, closeTo(100, 1e-4));
       }
     });
 
-    test('delayMs 未到期保持原值，到期后向 target 运动', () {
+    test('holds the value before delayMs expires and moves toward target afterwards', () {
       final s = Spring1D();
       s.hardSet(0);
       s.setTarget(100, delayMs: 200);
@@ -86,7 +86,7 @@ void main() {
       expect(s.current, closeTo(100, 1e-4));
     });
 
-    test('hardSet 立即到位且不随后续 update 漂移', () {
+    test('hardSet snaps immediately and does not drift on later updates', () {
       final s = Spring1D();
       s.setTarget(50);
       s.update(0.02); // 先动一下
@@ -105,7 +105,7 @@ void main() {
       expect(s.current, 123.5);
     });
 
-    test('park 后 setTarget 不继承停驻前的速度（倒带入窗不冲过头）', () {
+    test('setTarget after park does not inherit pre-park velocity (seeking into view does not overshoot)', () {
       final s = Spring1D();
       s.hardSet(0);
       s.setTarget(1000);
@@ -117,7 +117,7 @@ void main() {
       for (var i = 0; i < 3; i++) {
         s.update(0.01);
       }
-      expect(s.velocity, greaterThan(100), reason: '前置条件：停驻前处于高速');
+      expect(s.velocity, greaterThan(100), reason: 'precondition: moving fast before parking');
 
       s.park(500); // 视口外的行停驻
       s.setTarget(400); // 重新入窗，目标在当前下方
@@ -127,11 +127,11 @@ void main() {
         if (s.current > maxY) maxY = s.current;
       }
       // 停驻态初速度应为 0：从 500 向 400 只应下行（轻微过冲也不该上冲）。
-      expect(maxY, lessThan(505), reason: '不应把停驻前的向上速度注入新运动');
+      expect(maxY, lessThan(505), reason: 'pre-park upward velocity should not be injected into the new motion');
       expect(s.current, closeTo(400, 1.0));
     });
 
-    test('默认参数（欠阻尼）下 300ms 内基本收敛（误差 < 1）', () {
+    test('default params (underdamped) settle within 300 ms (error < 1)', () {
       // 默认 mass0.9/damping15/stiffness90 阻尼比 ≈ 0.83，轻微欠阻尼。
       // 小位移（6px）下 300ms 的解析误差约 0.7px，满足 < 1 收敛判据。
       final s = Spring1D();
@@ -141,8 +141,8 @@ void main() {
         s.update(0.004); // 合计 300ms
       }
       expect((s.targetPosition - s.current).abs(), lessThan(1.0));
-      expect(s.current, greaterThan(4), reason: '应已走过大部分路程');
-      expect(s.current, lessThan(6.5), reason: '轻微欠阻尼不应明显过冲');
+      expect(s.current, greaterThan(4), reason: 'should have covered most of the distance');
+      expect(s.current, lessThan(6.5), reason: 'slight underdamping should not overshoot noticeably');
     });
   });
 
@@ -158,7 +158,7 @@ void main() {
     const fontSize = 20.0;
     const maxWidth = 400.0;
 
-    test('computeLineHeights 主行 + 翻译小字累加', () {
+    test('computeLineHeights accumulates main line and smaller translation', () {
       final heights = computeLineHeights(
         groups,
         fontSize: fontSize,
@@ -186,7 +186,7 @@ void main() {
       expect(noTrans[1], closeTo(mainH, 0.01));
     });
 
-    test('背景人声行自带的译文也计入行高（避免压在下一行上）', () {
+    test('translation of a background vocal line counts toward line height (avoids overlapping the next line)', () {
       final bg = <LyricGroup>[
         const LyricGroup(
           original: LyricLine(timeMs: 0, text: '和声'),
@@ -213,7 +213,7 @@ void main() {
       expect(h, greaterThan(withoutTranslation));
     });
 
-    test('computeCenters 按 半高+间隙+半高 累计', () {
+    test('computeCenters accumulates half height + gap + half height', () {
       const heights = <double>[20, 34];
       const gap = 8.0;
       final centers = computeCenters(heights, gapPx: gap);
@@ -221,7 +221,7 @@ void main() {
       expect(centers[1], closeTo(20 + gap + 17, 1e-9)); // h0 + gap + h1/2
     });
 
-    test('长行自动换行并按多行计入行高（不再单行省略）', () {
+    test('long line wraps and counts as multiple lines in the height (no single-line ellipsis)', () {
       // Ahem 测试字体每字 1em：字号 20、可用宽 100 → 每行 5 字。
       const fs = 20.0;
       const maxW = 100.0;
@@ -229,7 +229,7 @@ void main() {
         const LyricGroup(original: LyricLine(timeMs: 0, text: '一二三四五六七八九十')),
       ];
       final h = computeLineHeights(long, fontSize: fs, maxWidth: maxW);
-      expect(h.single, greaterThan(fs * 1.5), reason: '10 字 / 每行 5 字 = 2 行');
+      expect(h.single, greaterThan(fs * 1.5), reason: '10 characters / 5 per line = 2 lines');
       expect(h.single, closeTo(fs * 2 * kLyricLineHeightEm, 1.0));
 
       // 短行仍是单行高。
@@ -240,7 +240,7 @@ void main() {
       expect(hs.single, closeTo(fs * kLyricLineHeightEm, 0.01));
     });
 
-    test('空输入返回空列表', () {
+    test('empty input returns an empty list', () {
       expect(
         computeLineHeights(const [], fontSize: 20, maxWidth: 400),
         isEmpty,

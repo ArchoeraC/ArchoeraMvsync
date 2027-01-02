@@ -340,7 +340,7 @@ pub fn parse(buf: []const u8, a: *Asset) ParseError!void {
 
 const testing = std.testing;
 
-test "exss: 非法数据" {
+test "exss: invalid data" {
     var a: Asset = .{};
     try testing.expectError(error.Corrupt, parse("abcd", &a));
     var buf: [8]u8 = @splat(0);

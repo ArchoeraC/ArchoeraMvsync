@@ -106,9 +106,9 @@ public sealed partial class ScannerEngine
                     errorState.FailCount >= 3 &&
                     errorState.MtimeAtLastFail == currentMtime)
                 {
-                    LogWarn($"标记损坏文件（待隔离 trained）: {file}");
+                    LogWarn($"mark corrupted file (trained, pending quarantine): {file}");
                     try { _db.MarkTrainedAsync(file, ct).GetAwaiter().GetResult(); }
-                    catch (Exception ex) { LogWarn($"标记隔离失败 {file}: {ex.Message}"); }
+                    catch (Exception ex) { LogWarn($"mark quarantine failed {file}: {ex.Message}"); }
                     Interlocked.Increment(ref counters.Trained);
                     Interlocked.Increment(ref counters.Scanned);
                     TryEmitProgress(ref lastEmit, progress, counters, Volatile.Read(ref currentPath));
@@ -130,9 +130,9 @@ public sealed partial class ScannerEngine
                     if (errorSnapshot.ContainsKey(file))
                     {
                         try { _db.ClearParseErrorAsync(file, ct).GetAwaiter().GetResult(); }
-                        catch (Exception ex) { LogWarn($"清理异常记录失败 {file}: {ex.Message}"); }
+                        catch (Exception ex) { LogWarn($"clear parse error record failed {file}: {ex.Message}"); }
                         try { _db.UnmarkTrainedAsync(file, ct).GetAwaiter().GetResult(); }
-                        catch (Exception ex) { LogWarn($"清理 trained 标记失败 {file}: {ex.Message}"); }
+                        catch (Exception ex) { LogWarn($"clear trained mark failed {file}: {ex.Message}"); }
                     }
                     Interlocked.Exchange(ref counters.ConsecutiveErrors, 0);
                     queue.Add(track, ct);
@@ -148,19 +148,19 @@ public sealed partial class ScannerEngine
                         var fileFailCount = _db.RecordParseErrorAsync(file, parseReason ?? "parse_failed", ct).GetAwaiter().GetResult();
                         if (fileFailCount >= 3)
                         {
-                            LogWarn($"异常文件达到隔离阈值，加入 trained: {file}");
+                            LogWarn($"abnormal file reached quarantine threshold, marked trained: {file}");
                             _db.MarkTrainedAsync(file, ct).GetAwaiter().GetResult();
                             Interlocked.Increment(ref counters.Trained);
                         }
                     }
                     catch (Exception ex)
                     {
-                        LogWarn($"记录异常文件失败 {file}: {ex.Message}");
+                        LogWarn($"record abnormal file failed {file}: {ex.Message}");
                     }
                     if (errCount >= _maxScanErrors)
                     {
-                        LogError($"连续失败达到上限 {_maxScanErrors}，中止扫描");
-                        throw new InvalidOperationException($"连续解析失败超过 {_maxScanErrors} 次");
+                        LogError($"consecutive failures reached limit {_maxScanErrors}, scan aborted");
+                        throw new InvalidOperationException($"more than {_maxScanErrors} consecutive parse failures");
                     }
                 }
 
@@ -178,7 +178,7 @@ public sealed partial class ScannerEngine
         }
         catch (Exception ex)
         {
-            LogError($"扫描异常: {ex.Message}");
+            LogError($"scan failed: {ex.Message}");
             Interlocked.Increment(ref counters.Errors);
         }
         finally

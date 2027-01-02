@@ -7,7 +7,7 @@
 /// 蓝牙耳机 AVRCP / 键盘媒体键 → OS 统一收进媒体会话 → [commands] 流派发；
 /// 语法差异由 OS 与各平台实现消化，主程序只依赖本接口。
 ///
-/// 见 docs/platform-capability-facade.md §2.1 / §7.3。
+/// 见 docs/archive/platform-capability-facade.md §2.1 / §7.3。
 library;
 
 import 'dart:async';

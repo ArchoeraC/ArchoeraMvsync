@@ -4,6 +4,7 @@
 // EraSync — ArchoeraMvsync 自研音频内核
 
 const std = @import("std");
+const builtin = @import("builtin");
 const vec = @import("vec.zig");
 
 const g_sec = [24]f32{
@@ -60,10 +61,10 @@ inline fn dctRows8(in: [8]V4) [8]V4 {
 pub fn dctII(grbuf: []f32, n: usize) void {
     var k: usize = 0;
     while (k < n) : (k += 1) {
-        const y = grbuf[k..];
+        // 裸指针 + 常量展开：行步长 18 折成常数位移，去掉逐次切片与下标边界检查。
+        const y: [*]f32 = grbuf.ptr + k;
         var tv: [8]V4 = undefined;
-        var i: usize = 0;
-        while (i < 8) : (i += 1) {
+        inline for (0..8) |i| {
             const x0 = y[i * 18];
             const x1 = y[(15 - i) * 18];
             const x2 = y[(16 + i) * 18];
@@ -76,24 +77,20 @@ pub fn dctII(grbuf: []f32, n: usize) void {
             tv[i] = .{ tt0 + tt1, (tt0 - tt1) * s2, tt3 + tt2, (tt3 - tt2) * s2 };
         }
         const rows = dctRows8(tv);
-        var yy: []f32 = y;
+        var yy: [*]f32 = y;
         var ic: usize = 0;
         while (ic < 7) : (ic += 1) {
             yy[0 * 18] = rows[ic][0];
             yy[1 * 18] = rows[ic][2] + rows[ic][3] + rows[ic + 1][3];
             yy[2 * 18] = rows[ic][1] + rows[ic + 1][1];
             yy[3 * 18] = rows[ic + 1][2] + rows[ic][3] + rows[ic + 1][3];
-            yy = yy[4 * 18 ..];
+            yy += 4 * 18;
         }
         yy[0 * 18] = rows[7][0];
         yy[1 * 18] = rows[7][2] + rows[7][3];
         yy[2 * 18] = rows[7][1];
         yy[3 * 18] = rows[7][3];
     }
-}
-
-fn scalePcm(sample: f32) f32 {
-    return sample * (1.0 / 32768.0);
 }
 
 const g_win = [240]f32{
@@ -114,40 +111,170 @@ const g_win = [240]f32{
     -5, 6, -97, 111, 163, -127, -1498, 1634, 185, 288, -9585, 9838, -8540, 11455, -62684, 65290,
 };
 
-fn synthPair(pcm: [*]f32, nch: usize, z: [*]const f32) void {
+/// 多相窗口系数的预缩放表：g_win 每项预先除以 32768。
+/// 除以 2 的幂与四舍五入可交换，故「先乘系数、最后整体乘 1/32768」与
+/// 「系数先除 32768、直接累加」逐位一致；热循环因此整条省掉输出端的缩放乘法。
+const g_win_s: [240]f32 = blk: {
+    var t: [240]f32 = undefined;
+    for (0..240) |i| t[i] = g_win[i] * (1.0 / 32768.0);
+    break :blk t;
+};
+
+/// 把相邻两个 f32 合成一条 64 位整存（大端目标交换两字，保证内存序一致）。
+/// 立体声输出 L/R 紧邻，用 4 条 64 位存储代替 8 条标量存储；逐位等价。
+inline fn storePair(p: [*]f32, lo: f32, hi: f32) void {
+    const a: u32 = @bitCast(lo);
+    const b: u32 = @bitCast(hi);
+    const u: u64 = if (builtin.cpu.arch.endian() == .little)
+        @as(u64, a) | (@as(u64, b) << 32)
+    else
+        @as(u64, b) | (@as(u64, a) << 32);
+    @as(*align(1) u64, @ptrCast(p)).* = u;
+}
+
+/// 抽头常数已预先乘 1/32768（见 g_win_s 注释）：`a` 直接是最终幅度，
+/// 省掉每输出一条 scalePcm 乘法；逐位与「累加后再乘」一致。
+inline fn synthPair(pcm: [*]f32, nch: usize, z: [*]const f32) void {
     var a: f32 = 0;
-    a = (z[14 * 64] - z[0]) * 29;
-    a += (z[1 * 64] + z[13 * 64]) * 213;
-    a += (z[12 * 64] - z[2 * 64]) * 459;
-    a += (z[3 * 64] + z[11 * 64]) * 2037;
-    a += (z[10 * 64] - z[4 * 64]) * 5153;
-    a += (z[5 * 64] + z[9 * 64]) * 6574;
-    a += (z[8 * 64] - z[6 * 64]) * 37489;
-    a += z[7 * 64] * 75038;
-    pcm[0] = scalePcm(a);
+    a = (z[14 * 64] - z[0]) * (29.0 / 32768.0);
+    a += (z[1 * 64] + z[13 * 64]) * (213.0 / 32768.0);
+    a += (z[12 * 64] - z[2 * 64]) * (459.0 / 32768.0);
+    a += (z[3 * 64] + z[11 * 64]) * (2037.0 / 32768.0);
+    a += (z[10 * 64] - z[4 * 64]) * (5153.0 / 32768.0);
+    a += (z[5 * 64] + z[9 * 64]) * (6574.0 / 32768.0);
+    a += (z[8 * 64] - z[6 * 64]) * (37489.0 / 32768.0);
+    a += z[7 * 64] * (75038.0 / 32768.0);
+    pcm[0] = a;
 
     a = 0;
     const z2 = z + 2;
-    a = z2[14 * 64] * 104;
-    a += z2[12 * 64] * 1567;
-    a += z2[10 * 64] * 9727;
-    a += z2[8 * 64] * 64019;
-    a += z2[6 * 64] * -9975;
-    a += z2[4 * 64] * -45;
-    a += z2[2 * 64] * 146;
-    a += z2[0 * 64] * -5;
-    pcm[16 * nch] = scalePcm(a);
+    a = z2[14 * 64] * (104.0 / 32768.0);
+    a += z2[12 * 64] * (1567.0 / 32768.0);
+    a += z2[10 * 64] * (9727.0 / 32768.0);
+    a += z2[8 * 64] * (64019.0 / 32768.0);
+    a += z2[6 * 64] * (-9975.0 / 32768.0);
+    a += z2[4 * 64] * (-45.0 / 32768.0);
+    a += z2[2 * 64] * (146.0 / 32768.0);
+    a += z2[0 * 64] * (-5.0 / 32768.0);
+    pcm[16 * nch] = a;
 }
 
 /// 单条多相抽头的 4 路并行向量（vz/vy 各 4 个连续 f32）。
 /// 4 个「相位样本」相互独立，逐 lane 运算顺序与标量完全一致 → 逐样本一致（B 档但无精度风险）。
 const V4 = vec.V4;
 
-fn synth(xl: [*]const f32, dstl: [*]f32, nch: usize, lins: [*]f32) void {
+/// 单次 64 点合成滤波（一次处理 2 个频带、64 个输出帧）。
+/// `NCH` 为编译期声道数（1/2）：所有下标折算成常量或指针步进，
+/// 热循环只保留 8 个推进指针（原写法每轮重算 8 个输出下标，产生大量栈槽指针重载）。
+/// 浮点运算项与顺序和原实现逐条一致 → 逐样本一致。
+fn synthImpl(comptime NCH: usize, xl: [*]const f32, dstl: [*]f32, lins: [*]f32) void {
+    const nch = NCH;
+    // 第二声道相对第一声道的固定元素偏移（单声道为 0：xr == xl）
+    const xoff: usize = 576 * (nch - 1);
+    const dstr = dstl + (nch - 1);
+    const zlin: [*]f32 = lins + 15 * 64;
+    // 预缩放的窗口表（见 g_win_s）：幅度缩放已并入系数。
+    const w: [*]const f32 = &g_win_s;
+
+    zlin[4 * 15] = xl[18 * 16];
+    zlin[4 * 15 + 1] = xl[xoff + 18 * 16];
+    zlin[4 * 15 + 2] = xl[0];
+    zlin[4 * 15 + 3] = xl[xoff];
+
+    zlin[4 * 31] = xl[1 + 18 * 16];
+    zlin[4 * 31 + 1] = xl[xoff + 1 + 18 * 16];
+    zlin[4 * 31 + 2] = xl[1];
+    zlin[4 * 31 + 3] = xl[xoff + 1];
+
+    if (nch == 1) {
+        // 单声道下 dstr == dstl：前两次调用写入的位置会被后两次覆盖（死写），跳过。
+        synthPair(dstl, nch, lins + 4 * 15);
+        synthPair(dstl + 32 * nch, nch, lins + 4 * 15 + 64);
+    } else {
+        synthPair(dstr, nch, lins + 4 * 15 + 1);
+        synthPair(dstr + 32 * nch, nch, lins + 4 * 15 + 64 + 1);
+        synthPair(dstl, nch, lins + 4 * 15);
+        synthPair(dstl + 32 * nch, nch, lins + 4 * 15 + 64);
+    }
+
+    // ii = 14..0 的指针流（初值 = ii=14 时的位置），每轮按固定步长推进：
+    //   ph：18*(31-ii)（+18）  pl：18*(1+ii)（-18）  zp：zlin+4*ii（-4）
+    //   wp：w+16*(14-ii)（+16）
+    // 输出四组下标以 off = 15-ii ∈ [1,15] 表示：
+    //   (15-ii)=off, (17+ii)=32-off, (47-ii)=32+off, (49+ii)=64-off
+    // 后两组分别等于前两组 +32 → 只需两条推进指针（+nch / -nch）+ 常量 32*nch 偏移。
+    var ph: [*]const f32 = xl + 18 * 17;
+    var pl: [*]const f32 = xl + 18 * 15;
+    var zp: [*]f32 = zlin + 4 * 14;
+    var wp: [*]const f32 = w;
+    var pa_l: [*]f32 = dstl + 1 * nch;
+    var pb_l: [*]f32 = dstl + 31 * nch;
+    const mirror: usize = 32 * nch;
+
+    var n: usize = 15;
+    while (n != 0) : (n -= 1) {
+        // 先把本轮的 zlin 写入（其中 [4*ii-62..4*ii-61] 即 k=1 的 vz 后两 lane，
+        // 与内层读取有先后依赖，必须先写完再滤波）。
+        zp[0] = ph[0];
+        zp[1] = ph[xoff];
+        zp[2] = ph[1];
+        zp[3] = ph[xoff + 1];
+        zp[64] = pl[1];
+        zp[65] = pl[xoff + 1];
+        (zp - 62)[0] = pl[0];
+        (zp - 61)[0] = pl[xoff];
+        // S0(0) S2(1) S1(2) S2(3) S1(4) S2(5) S1(6) S2(7)
+        var a: V4 = undefined;
+        var b: V4 = undefined;
+        inline for (0..8) |k| {
+            const vz = vec.load4(zp - 64 * k);
+            const vy = vec.load4(zp - 64 * (15 - k));
+            const w0: V4 = @splat(wp[2 * k]);
+            const w1: V4 = @splat(wp[2 * k + 1]);
+            if (k == 0) {
+                b = vz * w1 + vy * w0;
+                a = vz * w0 - vy * w1;
+            } else {
+                b += vz * w1 + vy * w0;
+                if (k & 1 != 0) {
+                    a += vy * w1 - vz * w0;
+                } else {
+                    a += vz * w0 - vy * w1;
+                }
+            }
+        }
+
+        // 幅度缩放已并入 g_win_s（2 的幂，逐位等价），此处不再乘 1/32768。
+        const as = a;
+        const bs = b;
+        if (nch == 1) {
+            // 单声道下 dstr == dstl：as[1]/as[3]/bs[1]/bs[3] 的写入会被 as[0]/as[2]/bs[0]/bs[2] 覆盖，省去。
+            pa_l[0] = as[0];
+            pa_l[mirror] = as[2];
+            pb_l[0] = bs[0];
+            pb_l[mirror] = bs[2];
+        } else {
+            // 立体声下 L/R 相邻：整对写出（每对一条 64 位存储），值与逐条写完全一致。
+            storePair(pa_l, as[0], as[1]);
+            storePair(pb_l, bs[0], bs[1]);
+            storePair(pa_l + mirror, as[2], as[3]);
+            storePair(pb_l + mirror, bs[2], bs[3]);
+        }
+        ph += 18;
+        pl -= 18;
+        zp -= 4;
+        wp += 16;
+        pa_l += nch;
+        pb_l -= nch;
+    }
+}
+
+/// 非 1/2 声道兜底（保持原通用下标写法，语义与旧实现完全一致）。
+fn synthGeneric(xl: [*]const f32, dstl: [*]f32, nch: usize, lins: [*]f32) void {
     const xr = xl + 576 * (nch - 1);
     const dstr = dstl + (nch - 1);
     const zlin: [*]f32 = lins + 15 * 64;
-    const w = &g_win;
+    const w: [*]const f32 = &g_win;
 
     zlin[4 * 15] = xl[18 * 16];
     zlin[4 * 15 + 1] = xr[18 * 16];
@@ -159,12 +286,16 @@ fn synth(xl: [*]const f32, dstl: [*]f32, nch: usize, lins: [*]f32) void {
     zlin[4 * 31 + 2] = xl[1];
     zlin[4 * 31 + 3] = xr[1];
 
-    synthPair(dstr, nch, lins + 4 * 15 + 1);
-    synthPair(dstr + 32 * nch, nch, lins + 4 * 15 + 64 + 1);
-    synthPair(dstl, nch, lins + 4 * 15);
-    synthPair(dstl + 32 * nch, nch, lins + 4 * 15 + 64);
+    if (nch == 1) {
+        synthPair(dstl, nch, lins + 4 * 15);
+        synthPair(dstl + 32 * nch, nch, lins + 4 * 15 + 64);
+    } else {
+        synthPair(dstr, nch, lins + 4 * 15 + 1);
+        synthPair(dstr + 32 * nch, nch, lins + 4 * 15 + 64 + 1);
+        synthPair(dstl, nch, lins + 4 * 15);
+        synthPair(dstl + 32 * nch, nch, lins + 4 * 15 + 64);
+    }
 
-    var wi: usize = 0;
     var i: i32 = 14;
     while (i >= 0) : (i -= 1) {
         const ii: usize = @intCast(i);
@@ -176,16 +307,14 @@ fn synth(xl: [*]const f32, dstl: [*]f32, nch: usize, lins: [*]f32) void {
         zlin[4 * (ii + 16) + 1] = xr[1 + 18 * (1 + ii)];
         lins[15 * 64 + 4 * ii - 64 + 2] = xl[18 * (1 + ii)];
         lins[15 * 64 + 4 * ii - 64 + 3] = xr[18 * (1 + ii)];
-        // S0(0) S2(1) S1(2) S2(3) S1(4) S2(5) S1(6) S2(7)
+        const wp: [*]const f32 = w + 16 * (14 - ii);
         var a: V4 = undefined;
         var b: V4 = undefined;
-        var k: usize = 0;
-        while (k < 8) : (k += 1) {
-            const w0: V4 = @splat(w[wi]);
-            const w1: V4 = @splat(w[wi + 1]);
-            wi += 2;
+        inline for (0..8) |k| {
             const vz = vec.load4(zlin + 4 * ii - 64 * k);
             const vy = vec.load4(zlin + 4 * ii - 64 * (15 - k));
+            const w0: V4 = @splat(wp[2 * k]);
+            const w1: V4 = @splat(wp[2 * k + 1]);
             if (k == 0) {
                 b = vz * w1 + vy * w0;
                 a = vz * w0 - vy * w1;
@@ -210,6 +339,16 @@ fn synth(xl: [*]const f32, dstl: [*]f32, nch: usize, lins: [*]f32) void {
         dstr[(49 + ii) * nch] = bs[3];
         dstl[(47 - ii) * nch] = as[2];
         dstl[(49 + ii) * nch] = bs[2];
+    }
+}
+
+inline fn synth(xl: [*]const f32, dstl: [*]f32, nch: usize, lins: [*]f32) void {
+    if (nch == 1) {
+        synthImpl(1, xl, dstl, lins);
+    } else if (nch == 2) {
+        synthImpl(2, xl, dstl, lins);
+    } else {
+        synthGeneric(xl, dstl, nch, lins);
     }
 }
 

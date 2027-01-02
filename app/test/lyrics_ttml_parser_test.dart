@@ -27,14 +27,14 @@ String wrap(String body) =>
 
 void main() {
   group('parseTtmlTime', () {
-    test('无冒号：秒 → 毫秒（四舍五入）', () {
+    test('no colon: seconds -> milliseconds (rounded)', () {
       expect(parseTtmlTime('1.234s'), 1234);
       expect(parseTtmlTime('0.5s'), 500);
       expect(parseTtmlTime('2s'), 2000);
       expect(parseTtmlTime('0'), 0);
     });
 
-    test('mm:ss / hh:mm:ss，小数右补零到 3 位后截断', () {
+    test('mm:ss / hh:mm:ss, fractions padded to 3 digits then truncated', () {
       expect(parseTtmlTime('00:29.231'), 29231);
       expect(parseTtmlTime('01:02.003'), 62003);
       expect(parseTtmlTime('00:00.5'), 500);
@@ -44,21 +44,21 @@ void main() {
       expect(parseTtmlTime('01:02:03.250'), 3723250);
     });
 
-    test('空串 / 非法 → 0', () {
+    test('empty string / illegal -> 0', () {
       expect(parseTtmlTime(''), 0);
       expect(parseTtmlTime('   '), 0);
       expect(parseTtmlTime('abc'), 0);
     });
   });
 
-  group('真实样本：网易云 186016《晴天》', () {
+  group('real sample: netease 186016 book-title song', () {
     late String ttml;
 
     setUpAll(() {
       ttml = File('test/fixtures/ttml/qingtian.ttml').readAsStringSync();
     });
 
-    test('62 行，首行文本 / 时间 / 逐词片段正确', () {
+    test('62 lines with the first line text / timing / word segments correct', () {
       final groups = parseTtmlLyrics(ttml);
       expect(groups.length, 62);
 
@@ -73,7 +73,7 @@ void main() {
       expect(first.fragments!.first.durationMs, 461);
     });
 
-    test('全部逐词行满足「拼接 == 原文」不变量', () {
+    test('every word-level line satisfies the concat == original invariant', () {
       final groups = parseTtmlLyrics(ttml);
       for (final g in groups) {
         if (g.fragments == null) continue;
@@ -86,7 +86,7 @@ void main() {
       }
     });
 
-    test('整表按行时间升序', () {
+    test('the whole table is sorted by line time', () {
       final groups = parseTtmlLyrics(ttml);
       for (var i = 1; i < groups.length; i++) {
         expect(
@@ -97,14 +97,14 @@ void main() {
     });
   });
 
-  group('译文语言择优', () {
+  group('translation language selection', () {
     String withTranslations(String spans) => wrap(
       '<p begin="00:01.000" end="00:02.000">'
       '<span begin="00:01.000" end="00:02.000">Hello</span>$spans'
       '</p>',
     );
 
-    test('规范化（大小写 / 下划线）后精确匹配优先', () {
+    test('exact match after normalization (case / underscore) wins', () {
       final ttml = withTranslations(
         '<span ttm:role="x-translation" xml:lang="en">英文</span>'
         '<span ttm:role="x-translation" xml:lang="zh_CN">简体</span>',
@@ -113,7 +113,7 @@ void main() {
       expect(g.translation, '简体');
     });
 
-    test('无精确匹配时按基语言（- 前）匹配', () {
+    test('falls back to the base language (before -) when there is no exact match', () {
       final ttml = withTranslations(
         '<span ttm:role="x-translation" xml:lang="en">英文</span>'
         '<span ttm:role="x-translation" xml:lang="zh-TW">繁體</span>',
@@ -122,7 +122,7 @@ void main() {
       expect(g.translation, '繁體');
     });
 
-    test('候选全无语言标签时取第一个', () {
+    test('takes the first candidate when none carry a language tag', () {
       final ttml = withTranslations(
         '<span ttm:role="x-translation">第一</span>'
         '<span ttm:role="x-translation">第二</span>',
@@ -131,7 +131,7 @@ void main() {
       expect(g.translation, '第一');
     });
 
-    test('有语言标签但都不匹配 → 无译文', () {
+    test('no translation when candidates carry language tags but none match', () {
       final ttml = withTranslations(
         '<span ttm:role="x-translation" xml:lang="en">英文</span>'
         '<span ttm:role="x-translation" xml:lang="fr">法文</span>',
@@ -140,7 +140,7 @@ void main() {
       expect(g.translation, isNull);
     });
 
-    test('lang（无 xml: 前缀）同样生效', () {
+    test('a bare lang (no xml: prefix) works too', () {
       final ttml = withTranslations(
         '<span ttm:role="x-translation" lang="ja">日本語</span>',
       );
@@ -149,8 +149,8 @@ void main() {
     });
   });
 
-  group('音译 / 背景人声', () {
-    test('x-roman 取第一个', () {
+  group('romanization / background vocals', () {
+    test('x-roman takes the first one', () {
       final ttml = wrap(
         '<p begin="00:01.000" end="00:02.000">'
         '<span begin="00:01.000" end="00:02.000">你好</span>'
@@ -162,7 +162,7 @@ void main() {
       expect(g.romaji, 'ni hao');
     });
 
-    test('x-bg 递归解析并紧跟主行，首尾圆括号剥离', () {
+    test('x-bg is parsed recursively right after the main line with surrounding parentheses stripped', () {
       final ttml = wrap(
         '<p begin="00:01.000" end="00:03.000">'
         '<span begin="00:01.000" end="00:02.000">主歌</span>'
@@ -185,7 +185,7 @@ void main() {
       expect(joinedFragments(groups[1]), '和声');
     });
 
-    test('背景行可含自己的译文', () {
+    test('a background line may carry its own translation', () {
       final ttml = wrap(
         '<p begin="00:01.000" end="00:03.000">'
         '<span begin="00:01.000" end="00:02.000">主歌</span>'
@@ -201,8 +201,8 @@ void main() {
     });
   });
 
-  group('文本 / 片段不变量', () {
-    test('未计时文本节点用行起止兜底，且拼接等于原文', () {
+  group('text / fragment invariants', () {
+    test('untimed text nodes fall back to the line start and end while the concatenation equals the original', () {
       final ttml = wrap(
         '<p begin="00:01.000" end="00:03.000">'
         '<span begin="00:01.000" end="00:02.000">Hello</span> world'
@@ -218,7 +218,7 @@ void main() {
       expect(g.fragments![1].durationMs, 2000);
     });
 
-    test('计时 span 之间的空白保留为一个 " " 词', () {
+    test('whitespace between timed spans is kept as a single " " word', () {
       final ttml = wrap(
         '<p begin="00:01.000" end="00:03.000">'
         '<span begin="00:01.000" end="00:01.800">Re</span>'
@@ -234,7 +234,7 @@ void main() {
       expect(space.durationMs, 200);
     });
 
-    test('无计时 span 的行 fragments 为 null', () {
+    test('a line without timed spans has null fragments', () {
       final ttml = wrap('<p begin="00:01.000" end="00:02.000">纯文本行</p>');
       final g = parseTtmlLyrics(ttml).single;
       expect(g.original.text, '纯文本行');
@@ -242,7 +242,7 @@ void main() {
       expect(g.fragments, isNull);
     });
 
-    test('实体解码与 CDATA', () {
+    test('entity decoding and CDATA', () {
       final ttml = wrap(
         '<p begin="00:01.000" end="00:02.000">'
         'A &amp; B &#20320;&#x597D; <![CDATA[<raw>]]>'
@@ -253,8 +253,8 @@ void main() {
     });
   });
 
-  group('行时间推断', () {
-    test('缺 begin / end 时取计时词最小起 / 最大止', () {
+  group('line timing inference', () {
+    test('missing begin / end falls back to the min start / max end of timed words', () {
       final ttml = wrap(
         '<p>'
         '<span begin="00:05.000" end="00:05.500">A</span>'
@@ -271,8 +271,8 @@ void main() {
     });
   });
 
-  group('对唱声部（ttm:agent，对齐 SPlayer-Next）', () {
-    test('主唱个人 agent 不算对唱，其余个人 agent 标为对唱，背景子行继承', () {
+  group('duet vocal side (ttm:agent, aligned with SPlayer-Next)', () {
+    test('the lead person agent is not a duet, the other person agents are marked duet and background sub-lines inherit', () {
       final ttml = wrap(
         '<p begin="00:01.000" end="00:02.000" ttm:agent="v1">'
         '<span begin="00:01.000" end="00:02.000">男声</span>'
@@ -289,16 +289,16 @@ void main() {
       );
       final groups = parseTtmlLyrics(ttml);
       expect(groups, hasLength(5));
-      expect(groups[0].isDuet, isFalse, reason: 'v1 是缺省主唱');
-      expect(groups[1].isDuet, isFalse, reason: '背景人声继承主行非对唱');
+      expect(groups[0].isDuet, isFalse, reason: 'v1 is the default lead');
+      expect(groups[1].isDuet, isFalse, reason: 'background vocals inherit the non-duet main line');
       expect(groups[1].isBG, isTrue);
-      expect(groups[2].isDuet, isTrue, reason: 'v2 非主唱个人 agent');
+      expect(groups[2].isDuet, isTrue, reason: 'v2 is a non-lead person agent');
       expect(groups[3].isDuet, isTrue);
-      expect(groups[4].isDuet, isTrue, reason: '背景人声继承主行对唱');
+      expect(groups[4].isDuet, isTrue, reason: 'background vocals inherit the duet main line');
       expect(groups[4].isBG, isTrue);
     });
 
-    test('主唱取 metadata 中第一个 type=person；group 与多 agent 齐唱不算对唱', () {
+    test('the lead is the first type=person in metadata; group and multi-agent unison are not duets', () {
       final ttml =
           '<tt xmlns="http://www.w3.org/ns/ttml" '
           'xmlns:ttm="http://www.w3.org/ns/ttml#metadata">'
@@ -317,12 +317,12 @@ void main() {
       expect(groups, hasLength(5));
       expect(groups[0].isDuet, isFalse);
       expect(groups[1].isDuet, isTrue);
-      expect(groups[2].isDuet, isFalse, reason: '多 agent 齐唱不算对唱');
-      expect(groups[3].isDuet, isFalse, reason: 'type=group 不算对唱');
-      expect(groups[4].isDuet, isFalse, reason: '无 agent 不算对唱');
+      expect(groups[2].isDuet, isFalse, reason: 'multi-agent unison is not a duet');
+      expect(groups[3].isDuet, isFalse, reason: 'type=group is not a duet');
+      expect(groups[4].isDuet, isFalse, reason: 'missing agent is not a duet');
     });
 
-    test('背景 span 可显式覆盖继承的对唱标记', () {
+    test('a background span can explicitly override the inherited duet mark', () {
       final ttml = wrap(
         '<p begin="00:01.000" end="00:02.000" ttm:agent="v2">'
         '<span begin="00:01.000" end="00:02.000">主</span>'
@@ -335,7 +335,7 @@ void main() {
       expect(groups[1].isDuet, isFalse);
     });
 
-    test('完整多 agent 模型：agentId / type / 轨道，多人交替，group 与齐唱居中', () {
+    test('full multi-agent model: agentId / type / track, alternating singers, group and unison centered', () {
       const ttml =
           '<tt xmlns="http://www.w3.org/ns/ttml" '
           'xmlns:ttm="http://www.w3.org/ns/ttml#metadata">'
@@ -377,7 +377,7 @@ void main() {
       expect(g[1].agentType, LyricAgentType.person);
       expect(g[2].vocalSide, LyricVocalSide.right);
       expect(g[2].agentType, LyricAgentType.other);
-      expect(g[3].vocalSide, LyricVocalSide.left, reason: '第 3 个个人声部左右交替回左');
+      expect(g[3].vocalSide, LyricVocalSide.left, reason: 'the third person side alternates back to the left');
       expect(g[3].agentId, 'v3');
       expect(g[4].vocalSide, LyricVocalSide.center);
       expect(g[4].agentType, LyricAgentType.group);
@@ -390,7 +390,7 @@ void main() {
       expect(g[6].agentType, isNull);
     });
 
-    test('祖先 div 的 ttm:agent 继承到 p；span 级 agent 覆盖行', () {
+    test('ttm:agent from an ancestor div is inherited by p and a span-level agent overrides the line', () {
       const ttml =
           '<tt xmlns="http://www.w3.org/ns/ttml" '
           'xmlns:ttm="http://www.w3.org/ns/ttml#metadata">'
@@ -417,7 +417,7 @@ void main() {
       expect(mixed.original.text, '乙甲');
       expect(mixed.original.timeMs, 2000);
       expect(mixed.endMs, 4000);
-      expect(mixed.vocalSide, LyricVocalSide.left, reason: '行继承 div 的 v1');
+      expect(mixed.vocalSide, LyricVocalSide.left, reason: 'the line inherits v1 from the div');
       expect(mixed.hasMixedFragmentSides, isTrue);
       expect(mixed.fragments, hasLength(2));
       expect(mixed.fragments![0].text, '乙');
@@ -430,7 +430,7 @@ void main() {
       expect(mixed.fragments![1].startMs, 1000);
     });
 
-    test('词级 agent 切换保留为单行混排片段；同声部 span 仍单行逐字', () {
+    test('a word-level agent switch stays a single mixed line while same-side spans remain per-syllable', () {
       const mixed =
           '<tt xmlns="http://www.w3.org/ns/ttml" '
           'xmlns:ttm="http://www.w3.org/ns/ttml#metadata">'
@@ -481,7 +481,7 @@ void main() {
       expect(sameGroups.single.endMs, 3000);
     });
 
-    test('amll:meta 元数据解析：重复键保序、metaValue 取首个非空', () {
+    test('amll:meta parsing: duplicate keys keep their order and metaValue takes the first non-empty', () {
       const ttml =
           '<tt xmlns="http://www.w3.org/ns/ttml" '
           'xmlns:amll="http://www.example.com/ns/amll">'
@@ -504,8 +504,8 @@ void main() {
     });
   });
 
-  group('容错 / 边界', () {
-    test('非 TTML 输入返回空列表且不抛异常', () {
+  group('robustness / boundary', () {
+    test('non-TTML input returns an empty list without throwing', () {
       expect(parseTtmlLyrics(''), isEmpty);
       expect(parseTtmlLyrics('not xml at all'), isEmpty);
       expect(
@@ -514,7 +514,7 @@ void main() {
       );
     });
 
-    test('无 <p> 的 TTML 返回空列表', () {
+    test('TTML without <p> returns an empty list', () {
       expect(
         parseTtmlLyrics(
           '<tt xmlns="http://www.w3.org/ns/ttml"><body><div></div></body></tt>',
@@ -523,7 +523,7 @@ void main() {
       );
     });
 
-    test('注释 / 处理指令 / 自闭合标签可被跳过', () {
+    test('comments / processing instructions / self-closing tags are skipped', () {
       final ttml =
           '<?xml version="1.0"?>'
           '<tt xmlns="http://www.w3.org/ns/ttml">'
@@ -539,7 +539,7 @@ void main() {
       expect(groups.single.original.text, '行');
     });
 
-    test('preferredLang 不匹配但对端有基语言时仍能命中', () {
+    test('still matches the base language when preferredLang does not match exactly', () {
       final ttml = wrap(
         '<p begin="00:01.000" end="00:02.000">'
         '<span begin="00:01.000" end="00:02.000">x</span>'

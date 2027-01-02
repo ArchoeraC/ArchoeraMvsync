@@ -92,7 +92,7 @@ public static class Program
                     break;
                 case "--help":
                 case "-h":
-                    Console.WriteLine("用法: archoera-scanner scan [--dirs <dir1,dir2>] [--full] [--batch <n>] [--analyze-loudness]");
+                    Console.WriteLine("usage: archoera-scanner scan [--dirs <dir1,dir2>] [--full] [--batch <n>] [--analyze-loudness]");
                     return 0;
             }
         }
@@ -104,12 +104,12 @@ public static class Program
         var dbPath = Environment.GetEnvironmentVariable("ARCHOERA_DB_PATH");
         if (string.IsNullOrEmpty(dbPath))
         {
-            Log.LogError("scanner", "未设置 ARCHOERA_DB_PATH 环境变量。直写模式需要数据库路径。");
+            Log.LogError("scanner", "ARCHOERA_DB_PATH is not set; direct write mode needs a database path");
             return 1;
         }
 
         // 直写模式：扫描器直接操作 SQLite，数据不经过 Node.js / V8 堆
-        Log.LogInfo("scanner", $"直写模式: {dbPath}");
+        Log.LogInfo("scanner", $"direct write mode: {dbPath}");
         using var db = new SqliteDirectWriter(dbPath);
         var engine = new ScannerEngine(db, coverCacheDir, quarantineDir, batch, !full,
             maxFileSizeBytes: maxFileSizeMb * 1024L * 1024L,
@@ -138,7 +138,7 @@ public static class Program
     {
         if (args.Length == 0 || args[0].StartsWith('-'))
         {
-            Console.Error.WriteLine("用法: archoera-scanner parse <file>");
+            Console.Error.WriteLine("usage: archoera-scanner parse <file>");
             return 1;
         }
 
@@ -149,44 +149,44 @@ public static class Program
             Console.WriteLine(ScannerJson.Track(track));
             return 0;
         }
-        Log.LogError("scanner", $"解析失败: {file}");
+        Log.LogError("scanner", $"parse failed: {file}");
         return 1;
     }
 
     private static int PrintUsage()
     {
         Console.Error.WriteLine("""
-            Archoera 音乐库扫描引擎
+            Archoera music library scanner
 
-            用法:
+            usage:
               archoera-scanner scan [--dirs <dir1,dir2>] [--full] [--batch <n>] [--analyze-loudness]
-                  扫描音乐库（默认增量）
+                  scan a music library (incremental by default)
               archoera-scanner parse <file>
-                  解析单个文件元数据（调试用）
+                  parse metadata of a single file (debugging)
 
-            选项:
-              --dirs, -d    扫描目录（逗号分隔，默认 $ARCHOERA_MUSIC_DIR）
-              --full, -f    全量扫描（清空数据库重新构建）
-              --batch, -b   批量写入上限（默认 0=不限，由系统内存自动决定）
+            options:
+              --dirs, -d    directories to scan (comma separated, default $ARCHOERA_MUSIC_DIR)
+              --full, -f    full scan (clear the database and rebuild)
+              --batch, -b   batch write limit (default 0 = unlimited, derived from system memory)
               --analyze-loudness
-                            离线 EBU R128 响度分析（集成响度 + 采样峰值写入曲库；
-                            默认关闭，会明显增加扫描耗时）
+                            offline EBU R128 loudness analysis (integrated loudness + true peak
+                            written into the library; off by default, clearly slower)
 
-            环境变量:
-              ARCHOERA_DB_PATH             SQLite 数据库路径（必需）
-              ARCHOERA_DATA_DIR            数据目录（默认 <cwd>/data）
-              ARCHOERA_MUSIC_DIR           音乐根目录
-              SCANNER_MAX_PARALLELISM     并行解析数（默认 = 2 * CPU 核数）
-              SCANNER_MAX_FILE_SIZE_MB    文件大小上限 MB（默认 500）
-              SCANNER_MAX_SCAN_FILES      文件数量上限（默认 50000）
-              SCANNER_MAX_SCAN_ERRORS     连续错误上限（默认 50）
+            environment:
+              ARCHOERA_DB_PATH             SQLite database path (required)
+              ARCHOERA_DATA_DIR            data directory (default <cwd>/data)
+              ARCHOERA_MUSIC_DIR           music root
+              SCANNER_MAX_PARALLELISM     parallel parse count (default = 2 * cpu cores)
+              SCANNER_MAX_FILE_SIZE_MB    file size limit in MB (default 500)
+              SCANNER_MAX_SCAN_FILES      file count limit (default 50000)
+              SCANNER_MAX_SCAN_ERRORS     consecutive error limit (default 50)
             """);
         return 0;
     }
 
     private static int UnknownCommand(string command)
     {
-        Log.LogError("scanner", $"未知命令: {command}");
+        Log.LogError("scanner", $"unknown command: {command}");
         PrintUsage();
         return 1;
     }
@@ -205,7 +205,7 @@ public static class Program
         try { tag = TagLibFile.Create(filePath); }
         catch (Exception ex)
         {
-            Log.LogError("scanner", $"解析失败 {filePath}: {ex.Message}");
+            Log.LogError("scanner", $"parse failed {filePath}: {ex.Message}");
             return null;
         }
 
@@ -242,7 +242,7 @@ public static class Program
         if (duration <= 0)
         {
             Log.LogWarn("scanner",
-                $"跳过无实际音频内容的文件（疑似伪造/空壳）: {filePath} (size={info.Length})");
+                $"skip file without actual audio content (likely fake/empty shell): {filePath} (size={info.Length})");
             return null;
         }
 
@@ -260,7 +260,7 @@ public static class Program
             }
             catch (Exception ex)
             {
-                Log.LogWarn("scanner", $"封面写入失败 {filePath}: {ex.Message}");
+                Log.LogWarn("scanner", $"write artwork failed {filePath}: {ex.Message}");
             }
         }
 

@@ -278,9 +278,9 @@ internal sealed class StoreReader : IDisposable
     public StoreReader(string path)
     {
         if (string.IsNullOrWhiteSpace(path))
-            throw new ArgumentException("path 不能为空", nameof(path));
+            throw new ArgumentException("path must not be empty", nameof(path));
         if (!File.Exists(path))
-            throw new FileNotFoundException("EraStore 索引文件不存在", path);
+            throw new FileNotFoundException("EraStore index file not found", path);
 
         // 零拷贝 mmap：查询期只做文件页缺页，匿名 RSS 不随索引体积增长（§8.0 rss_query）。
         // 同一文件被增量写入时，本视图保持打开时的长度快照；提交世代变化由 SearchSession 重开。
@@ -434,7 +434,7 @@ internal sealed class StoreReader : IDisposable
     public ReadOnlyMemory<byte> GetSectionBody(SectionKind kind, ushort segmentId)
     {
         if (!_sections.TryGetValue((kind, segmentId), out var section))
-            throw new InvalidOperationException($"缺少 {kind}（seg={segmentId}）");
+            throw new InvalidOperationException($"missing {kind} (seg={segmentId})");
         return _file.Slice((int)section.Offset, (int)section.Length);
     }
 
@@ -464,7 +464,7 @@ internal sealed class StoreReader : IDisposable
         ArgumentNullException.ThrowIfNull(section);
         var end = section.Offset + section.Length;
         if (end < section.Offset || end > (ulong)_file.Length)
-            throw new InvalidDataException($"段引用越界（off={section.Offset}, len={section.Length}）");
+            throw new InvalidDataException($"segment reference out of range (off={section.Offset}, len={section.Length})");
         return _file.Slice((int)section.Offset, (int)section.Length);
     }
 
@@ -569,7 +569,7 @@ internal sealed class StoreReader : IDisposable
     private Manifest RecoverManifest()
     {
         if (_file.Length < EraFormat.DataStart)
-            throw new InvalidDataException("EraStore 索引文件短于 Header + 双槽");
+            throw new InvalidDataException("EraStore index file shorter than Header + dual slots");
 
         ValidateHeader(_file.Span[..EraFormat.HeaderSize]);
 
@@ -594,7 +594,7 @@ internal sealed class StoreReader : IDisposable
             }
         }
         if (!hasBest || bestManifest is null)
-            throw new InvalidDataException("EraStore 索引无有效提交");
+            throw new InvalidDataException("EraStore index has no valid commit");
 
         return bestManifest;
     }
@@ -607,7 +607,7 @@ internal sealed class StoreReader : IDisposable
             throw new ArgumentOutOfRangeException(nameof(index));
         var at = EraFormat.CommitSlotOffset + index * EraFormat.CommitSlotSize;
         if (at + EraFormat.CommitSlotSize > _file.Length)
-            throw new InvalidDataException("提交槽越界");
+            throw new InvalidDataException("commit slot out of range");
         return ParseSlot(_file.Span.Slice(at, EraFormat.CommitSlotSize));
     }
 
@@ -615,7 +615,7 @@ internal sealed class StoreReader : IDisposable
     private static CommitSlot ParseSlot(ReadOnlySpan<byte> raw)
     {
         if (raw.Length < EraFormat.CommitSlotSize)
-            throw new InvalidDataException("提交槽长度不足");
+            throw new InvalidDataException("commit slot too short");
         return new CommitSlot
         {
             Gen = BinaryPrimitives.ReadUInt64LittleEndian(raw),

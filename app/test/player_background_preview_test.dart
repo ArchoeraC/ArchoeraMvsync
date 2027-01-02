@@ -37,7 +37,7 @@ Widget _wrap(AppPrefs prefs, Widget child) {
 }
 
 void main() {
-  testWidgets('流体背景未就绪：先铺模糊封面预览，不挂重效果', (tester) async {
+  testWidgets('fluid background not ready: shows a blurred cover preview without the heavy effect', (tester) async {
     await tester.pumpWidget(
       _wrap(
         AppPrefs(initialData: {playerBgTypeKey: 'fluid'}),
@@ -50,7 +50,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('流体背景就绪后：重效果挂载，预览仍在其下铺底', (tester) async {
+  testWidgets('once the fluid background is ready: the heavy effect mounts with the preview underneath', (tester) async {
     await tester.pumpWidget(
       _wrap(
         AppPrefs(initialData: {playerBgTypeKey: 'fluid'}),
@@ -67,7 +67,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('水纹背景未就绪：同样先铺模糊封面预览', (tester) async {
+  testWidgets('ripple background not ready: also shows a blurred cover preview first', (tester) async {
     await tester.pumpWidget(
       _wrap(
         AppPrefs(initialData: {playerBgTypeKey: 'ripple'}),
@@ -80,7 +80,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('轻量样式不受 active 门控：纯色立即是最终态', (tester) async {
+  testWidgets('lightweight styles ignore the active gate: the solid color is final immediately', (tester) async {
     await tester.pumpWidget(
       _wrap(
         AppPrefs(initialData: {playerBgTypeKey: 'solid'}),
@@ -93,7 +93,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('无封面时重效果直接回退主题渐变，不做无意义的预览', (tester) async {
+  testWidgets('without artwork the heavy effect falls back to the theme gradient with no pointless preview', (tester) async {
     await tester.pumpWidget(
       _wrap(
         AppPrefs(initialData: {playerBgTypeKey: 'fluid'}),

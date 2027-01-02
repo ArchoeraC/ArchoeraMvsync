@@ -46,131 +46,131 @@ internal static partial class EndToEnd
 
         // ---- 全量构建 ----
         var full = RunEngine(db, index, full: true, lrc: false);
-        Program.Check("全量: total==4", full.Total == 4, full.Total.ToString());
-        Program.Check("全量: indexed==4", full.Indexed == 4, full.Indexed.ToString());
-        Program.Check("全量: full==true", full.Full);
-        Program.Check("全量: generation==5", full.Generation == 5, full.Generation.ToString());
-        Program.Check("全量: 不写 v7 search.db（EraStore 唯一写入）", !File.Exists(index),
+        Program.Check("full build: total==4", full.Total == 4, full.Total.ToString());
+        Program.Check("full build: indexed==4", full.Indexed == 4, full.Indexed.ToString());
+        Program.Check("full build: full==true", full.Full);
+        Program.Check("full build: generation==5", full.Generation == 5, full.Generation.ToString());
+        Program.Check("full build: no v7 search.db is written (EraStore is the only writer)", !File.Exists(index),
             "search.db exists");
-        Program.Check("全量: CURRENT 指向 EraStore 快照",
+        Program.Check("full build: CURRENT points at the EraStore snapshot",
             EraStore.CurrentPointer.Read(EraDir(index)) is not null);
 
         var manifest = ReadManifest(index);
-        Program.Check("meta: analyzer 版本锚",
+        Program.Check("meta: analyzer version anchor",
             manifest.Anchors.AnalyzerVersion == Analyzer.AnalyzerVersion,
             manifest.Anchors.AnalyzerVersion.ToString());
-        Program.Check("meta: 元数据版本 >= CurrentMetaVersion",
+        Program.Check("meta: metadata version >= CurrentMetaVersion",
             manifest.MetaVersion >= EraStore.Manifest.CurrentMetaVersion,
             manifest.MetaVersion.ToString());
         Program.Check("meta: index_lrc==0", !ManifestHas(manifest, EraStore.ManifestOptionsBits.IndexLrc));
         Program.Check("meta: pinyin==1", ManifestHas(manifest, EraStore.ManifestOptionsBits.Pinyin));
         // T3.9：v15 首字母列是 bigram，Manifest 必须如实声明该能力（旧索引不得声明）。
-        Program.Check("meta: 宣称 initials_bigram（v15 分析器）",
+        Program.Check("meta: advertises initials_bigram (v15 analyzer)",
             manifest.Capabilities.Contains(IndexCapabilities.InitialsBigram)
             && manifest.Anchors.AnalyzerVersion >= Analyzer.InitialsBigramMinVersion,
             string.Join(',', manifest.Capabilities));
 
-        Program.Check("EraStore 活 doc==4", DocCount(index) == 4, DocCount(index).ToString());
+        Program.Check("EraStore live docs==4", DocCount(index) == 4, DocCount(index).ToString());
 
-        Program.Check("Era: 列过滤 {title_tok} : (\"晴天\") 命中 t1",
+        Program.Check("Era: the column filter {title_tok} : (\"晴天\") hits t1",
             MatchContainsTrack(index, "{title_tok} : (\"晴天\")", "t1"));
-        Program.Check("Era: 短语 \"wo ai ni\" 命中 t1",
+        Program.Check("Era: the phrase \"wo ai ni\" hits t1",
             MatchContainsTrack(index, "\"wo ai ni\"", "t1"));
         var helloHits = MatchHits(index, "hello");
-        Program.Check("Era: bm25 打分可执行且非零",
+        Program.Check("Era: bm25 scoring runs and is non-zero",
             helloHits.Count == 1 && helloHits[0].Score != 0,
             helloHits.Count == 1 ? helloHits[0].Score.ToString("F4") : $"hits={helloHits.Count}");
 
         // 表达式：中文子串（原始已归一，无需分析器）
-        Program.Check("匹配 '爱你' 命中 2（t1/t2）", MatchCount(index, "爱你") == 2,
+        Program.Check("match: '爱你' hits 2 docs (t1/t2)", MatchCount(index, "爱你") == 2,
             MatchCount(index, "爱你").ToString());
         // 繁体查询：原始 '愛' 命中 0（未归一），经分析器归一后命中 t2（及 t1）
-        Program.Check("匹配 原始 '愛' ==0（需分析器）", MatchCount(index, "愛") == 0,
+        Program.Check("match: raw '愛' gives 0 (the analyzer is required)", MatchCount(index, "愛") == 0,
             MatchCount(index, "愛").ToString());
-        Program.Check("匹配 分析('愛') 命中 t2", MatchCount(index, Analyzed("愛")) >= 1);
-        Program.Check("分析('愛') 命中 t2 的 doc", MatchContainsTrack(index, Analyzed("愛"), "t2"));
+        Program.Check("match: analysis('愛') hits t2", MatchCount(index, Analyzed("愛")) >= 1);
+        Program.Check("analysis('愛') hits the doc of t2", MatchContainsTrack(index, Analyzed("愛"), "t2"));
         // 拼音（全拼相邻短语）与首字母（v4：元数据/歌词分列；v15：列内是相邻 bigram）
-        Program.Check("匹配 pinyin 短语 'wo ai ni' 命中 t1", MatchContainsTrack(index, "\"wo ai ni\"", "t1"));
-        Program.Check("v15 首字母 bigram 短语 'wa an nz zg' 命中 t1",
+        Program.Check("match: the pinyin phrase 'wo ai ni' hits t1", MatchContainsTrack(index, "\"wo ai ni\"", "t1"));
+        Program.Check("v15 initials bigram phrase 'wa an nz zg' hits t1",
             MatchContainsTrack(index, "{initials_lyrics_tok} : \"wa an nz zg\"", "t1"));
         // v4 分列：**元数据**首字母（晴天 → qt）在 initials_meta_tok；
         // **歌词**首字母（我爱你中国 → wanzg）在 initials_lyrics_tok。
-        Program.Check("首字母列过滤 {initials_meta_tok} : 'qt'（标题首字母）命中 t1",
+        Program.Check("initials column filter {initials_meta_tok} : 'qt' (title initials) hits t1",
             MatchContainsTrack(index, "{initials_meta_tok} : \"qt\"", "t1"));
-        Program.Check("首字母列过滤 {initials_lyrics_tok} : 'wa an nz zg'（歌词首字母）命中 t1",
+        Program.Check("initials column filter {initials_lyrics_tok} : 'wa an nz zg' (lyrics initials) hits t1",
             MatchContainsTrack(index, "{initials_lyrics_tok} : \"wa an nz zg\"", "t1"));
-        Program.Check("歌词首字母不在 initials_meta_tok（v4 分列）",
+        Program.Check("lyrics initials are not in initials_meta_tok (split out in v4)",
             !MatchContainsTrack(index, "{initials_meta_tok} : \"wa an nz zg\"", "t1"));
         // 首字母 bigram 不在拼音两列 → 拼音列过滤下不命中
-        Program.Check("拼音两列 : 'wa an nz zg' 不命中（首字母已拆出）",
+        Program.Check("both pinyin columns: 'wa an nz zg' does not match (initials are split out)",
             !MatchContainsTrack(index, "{pinyin_meta_tok pinyin_lyrics_tok} : \"wa an nz zg\"", "t1"));
         // v4 分列：歌词拼音不在元数据拼音列 → 元数据范围的列过滤收得住（旧版混列时收不住）
-        Program.Check("歌词拼音不在 pinyin_meta_tok（v4 分列）",
+        Program.Check("lyrics pinyin is not in pinyin_meta_tok (split out in v4)",
             MatchContainsTrack(index, "{pinyin_lyrics_tok} : \"wo ai ni\"", "t1")
             && !MatchContainsTrack(index, "{pinyin_meta_tok} : \"wo ai ni\"", "t1"));
         // 连写全拼（查询侧 woaini → wo ai ni，镜像 Dart compileMatch 的相邻短语）
         var woaini = Analyzer.AnalyzeQuery("woaini").Pinyin;
-        Program.Check("E2E 连写全拼分析 == wo ai ni", string.Join(' ', woaini) == "wo ai ni",
+        Program.Check("E2E joined full-pinyin analysis == wo ai ni", string.Join(' ', woaini) == "wo ai ni",
             string.Join(' ', woaini));
-        Program.Check("匹配 连写全拼短语 \"wo ai ni\" 命中 t1",
+        Program.Check("match: the joined full-pinyin phrase \"wo ai ni\" hits t1",
             MatchContainsTrack(index, "\"wo ai ni\"", "t1"));
         // 拉丁前缀 / 整词
-        Program.Check("匹配 'hello' 命中 t3", MatchContainsTrack(index, "hello", "t3"));
-        Program.Check("匹配 前缀 '\"hel\"*' 命中 t3", MatchContainsTrack(index, "\"hel\"*", "t3"));
+        Program.Check("match: 'hello' hits t3", MatchContainsTrack(index, "hello", "t3"));
+        Program.Check("match: the prefix '\"hel\"*' hits t3", MatchContainsTrack(index, "\"hel\"*", "t3"));
 
         // ---- 增量：改 t1 的 file_mtime ----
         Exec(db, "UPDATE tracks SET file_mtime = 9999 WHERE id = 't1'");
         var (inc, incQueries) = RunEngineDetailed(db, index, full: false, lrc: false);
-        Program.Check("增量(改 mtime): full==false", !inc.Full);
-        Program.Check("增量(改 mtime): indexed==1", inc.Indexed == 1, inc.Indexed.ToString());
-        Program.Check("增量(改 mtime): deleted==0", inc.Deleted == 0, inc.Deleted.ToString());
-        Program.Check("增量(改 mtime): skipped==3", inc.Skipped == 3, inc.Skipped.ToString());
-        Program.Check("增量(改 mtime): 仅 1 次内容查询（未全库读歌词）", incQueries == 1, incQueries.ToString());
-        Program.Check("增量: t1 mtime 已更新", DocState(index, "t1").Mtime == 9999,
+        Program.Check("incremental (mtime change): full==false", !inc.Full);
+        Program.Check("incremental (mtime change): indexed==1", inc.Indexed == 1, inc.Indexed.ToString());
+        Program.Check("incremental (mtime change): deleted==0", inc.Deleted == 0, inc.Deleted.ToString());
+        Program.Check("incremental (mtime change): skipped==3", inc.Skipped == 3, inc.Skipped.ToString());
+        Program.Check("incremental (mtime change): only 1 content query (no full-library lyrics read)", incQueries == 1, incQueries.ToString());
+        Program.Check("incremental: the t1 mtime is updated", DocState(index, "t1").Mtime == 9999,
             DocState(index, "t1").Mtime.ToString());
 
         // ---- 增量：删除 t4（无脏曲 → 零内容读取）----
         Exec(db, "DELETE FROM tracks WHERE id = 't4'");
         var (del, delQueries) = RunEngineDetailed(db, index, full: false, lrc: false);
-        Program.Check("删除: deleted==1", del.Deleted == 1, del.Deleted.ToString());
-        Program.Check("删除: 仅删除、无内容查询", delQueries == 0, delQueries.ToString());
-        Program.Check("删除: 活 doc==3", DocCount(index) == 3, DocCount(index).ToString());
-        Program.Check("删除: t4 不再是活文档", !TrackExists(index, "t4"));
-        Program.Check("删除: 歌词 '删除' 不再命中", MatchCount(index, Analyzed("删除")) == 0,
+        Program.Check("delete: deleted==1", del.Deleted == 1, del.Deleted.ToString());
+        Program.Check("delete: deletion only, no content queries", delQueries == 0, delQueries.ToString());
+        Program.Check("delete: live docs==3", DocCount(index) == 3, DocCount(index).ToString());
+        Program.Check("delete: t4 is no longer a live document", !TrackExists(index, "t4"));
+        Program.Check("delete: the lyrics '删除' no longer match", MatchCount(index, Analyzed("删除")) == 0,
             MatchCount(index, Analyzed("删除")).ToString());
 
         // ---- .lrc 子开关：开（选项变化触发全量重建，侧车并入）----
         var lrcOn = RunEngine(db, index, full: false, lrc: true);
-        Program.Check(".lrc 开: 构建选项变化触发全量重建", lrcOn.Full, lrcOn.Full.ToString());
-        Program.Check(".lrc 开: 全量重算 t3 并入侧车", lrcOn.Indexed == 3, lrcOn.Indexed.ToString());
-        Program.Check(".lrc 开: meta.index_lrc==1",
+        Program.Check(".lrc on: a build option change triggers a full rebuild", lrcOn.Full, lrcOn.Full.ToString());
+        Program.Check(".lrc on: a full rebuild merges t3 from the sidecar", lrcOn.Indexed == 3, lrcOn.Indexed.ToString());
+        Program.Check(".lrc on: meta.index_lrc==1",
             ManifestHas(ReadManifest(index), EraStore.ManifestOptionsBits.IndexLrc));
-        Program.Check(".lrc 开: indexed_lrc_size>0", DocState(index, "t3").LrcSize > 0,
+        Program.Check(".lrc on: indexed_lrc_size>0", DocState(index, "t3").LrcSize > 0,
             DocState(index, "t3").LrcSize.ToString());
-        Program.Check(".lrc 开: 匹配 侧车文本 '蓝蓝的天' 命中 t3",
+        Program.Check(".lrc on: the sidecar text '蓝蓝的天' matches t3",
             MatchContainsTrack(index, "{lyrics_tok} : \"蓝蓝 蓝的 的天\"", "t3"));
 
         // ---- .lrc 子开关：关（只写偏好，允许保留现有索引，不强制重建）----
         var lrcOff = RunEngine(db, index, full: false, lrc: false);
-        Program.Check(".lrc 关: 不因关闭而重建（保留现有索引）", !lrcOff.Full, lrcOff.Full.ToString());
-        Program.Check(".lrc 关: 旧索引仍声明侧车能力（重建后收敛）",
+        Program.Check(".lrc off: disabling does not rebuild (the existing index is kept)", !lrcOff.Full, lrcOff.Full.ToString());
+        Program.Check(".lrc off: the old index still advertises the sidecar capability (converges after a rebuild)",
             ManifestHas(ReadManifest(index), EraStore.ManifestOptionsBits.IndexLrc));
 
         // 用户显式全量重建才按新选项收敛：侧车清理。
         var lrcDrop = RunEngine(db, index, full: true, lrc: false);
-        Program.Check(".lrc 关: 手动全量重建后 meta.index_lrc==0", lrcDrop.Full
+        Program.Check(".lrc off: after a manual full rebuild meta.index_lrc==0", lrcDrop.Full
             && !ManifestHas(ReadManifest(index), EraStore.ManifestOptionsBits.IndexLrc));
-        Program.Check(".lrc 关: 手动全量重建后 indexed_lrc_size==0",
+        Program.Check(".lrc off: after a manual full rebuild indexed_lrc_size==0",
             DocState(index, "t3").LrcSize == 0, DocState(index, "t3").LrcSize.ToString());
-        Program.Check(".lrc 关: 手动全量重建后侧车文本不再命中",
+        Program.Check(".lrc off: after a manual full rebuild the sidecar text no longer matches",
             MatchCount(index, "{lyrics_tok} : \"蓝蓝 蓝的 的天\"") == 0,
             MatchCount(index, "{lyrics_tok} : \"蓝蓝 蓝的 的天\"").ToString());
 
         // ---- 无变更：全 skipped，且零内容查询（未读歌词）----
         var (idle, idleQueries) = RunEngineDetailed(db, index, full: false, lrc: false);
-        Program.Check("无变更: indexed==0 && deleted==0", idle.Indexed == 0 && idle.Deleted == 0,
+        Program.Check("no change: indexed==0 && deleted==0", idle.Indexed == 0 && idle.Deleted == 0,
             $"indexed={idle.Indexed} deleted={idle.Deleted}");
-        Program.Check("无变更: 零内容查询（未全库读歌词）", idleQueries == 0, idleQueries.ToString());
+        Program.Check("no change: zero content queries (no full-library lyrics read)", idleQueries == 0, idleQueries.ToString());
     }
 
     /* ------------------------------------------------------------------ */
@@ -200,17 +200,17 @@ internal static partial class EndToEnd
 
         // ① 全量：建立第 1 个世代
         var first = RunEngine(db, index, full: true, lrc: false);
-        Program.Check("连续全量: 第 1 次 indexed==1", first.Indexed == 1, first.Indexed.ToString());
-        Program.Check("连续全量: 第 1 次后活 doc==1", DocCount(index) == 1, DocCount(index).ToString());
+        Program.Check("consecutive full builds: the first run gives indexed==1", first.Indexed == 1, first.Indexed.ToString());
+        Program.Check("consecutive full builds: 1 live doc after the first run", DocCount(index) == 1, DocCount(index).ToString());
         var firstCurrent = EraStore.CurrentPointer.Read(EraDir(index));
-        Program.Check("连续全量: 第 1 次后 CURRENT 存在", firstCurrent is not null, firstCurrent ?? "(null)");
+        Program.Check("consecutive full builds: CURRENT exists after the first run", firstCurrent is not null, firstCurrent ?? "(null)");
 
         // ② 增量：新增 r2。
         using (var conn = Open(db))
             InsertTrack(conn, "r2", Path.Combine(dir, "r2.mp3"), "第二首", "[]", null, "海边", 2000);
         var inc1 = RunEngine(db, index, full: false, lrc: false);
-        Program.Check("连续全量: 替换前增量 indexed==1", inc1.Indexed == 1, inc1.Indexed.ToString());
-        Program.Check("连续全量: 替换前增量可搜到 r2",
+        Program.Check("consecutive full builds: incremental before the replacement gives indexed==1", inc1.Indexed == 1, inc1.Indexed.ToString());
+        Program.Check("consecutive full builds: the pre-replacement incremental run finds r2",
             MatchContainsTrack(index, Analyzed("第二首"), "r2"));
 
         // ③ 第二次全量：必须能完成并产出新快照。
@@ -218,22 +218,22 @@ internal static partial class EndToEnd
         string? error = null;
         try { second = RunEngine(db, index, full: true, lrc: false); }
         catch (Exception ex) { error = ex.Message; }
-        Program.Check("连续全量: 同一进程内第 2 次全量可完成", error is null, error);
+        Program.Check("consecutive full builds: the second full build in one process completes", error is null, error);
         if (second is null) return;
 
-        Program.Check("连续全量: 第 2 次 indexed==2", second.Indexed == 2, second.Indexed.ToString());
-        Program.Check("连续全量: 第 2 次后活 doc==2", DocCount(index) == 2, DocCount(index).ToString());
-        Program.Check("连续全量: 第 2 次后 CURRENT 有效",
+        Program.Check("consecutive full builds: the second run gives indexed==2", second.Indexed == 2, second.Indexed.ToString());
+        Program.Check("consecutive full builds: 2 live docs after the second run", DocCount(index) == 2, DocCount(index).ToString());
+        Program.Check("consecutive full builds: CURRENT is valid after the second run",
             EraStore.CurrentPointer.Read(EraDir(index)) is not null);
 
         // ④ 替换后的增量：必须写进**新**世代。
         using (var conn = Open(db))
             InsertTrack(conn, "r3", Path.Combine(dir, "r3.mp3"), "第三首", "[]", null, "星空", 3000);
         var inc2 = RunEngine(db, index, full: false, lrc: false);
-        Program.Check("连续全量: 替换后增量 indexed==1", inc2.Indexed == 1, inc2.Indexed.ToString());
-        Program.Check("连续全量: 替换后增量落库（r3 可搜到）",
+        Program.Check("consecutive full builds: the post-replacement incremental run gives indexed==1", inc2.Indexed == 1, inc2.Indexed.ToString());
+        Program.Check("consecutive full builds: the post-replacement incremental run is stored (r3 is searchable)",
             MatchContainsTrack(index, Analyzed("第三首"), "r3"));
-        Program.Check("连续全量: 三首齐备", DocCount(index) == 3, DocCount(index).ToString());
+        Program.Check("consecutive full builds: all three tracks are present", DocCount(index) == 3, DocCount(index).ToString());
     }
 
     /* ------------------------------------------------------------------ */
@@ -259,14 +259,14 @@ internal static partial class EndToEnd
 
         var prodOptions = new IndexerOptions { IndexLrc = false };
         var full = RunEngine(db, index, full: true, options: prodOptions);
-        Program.Check("Era 增量: 生产路径不写 search.db（T3.13）", !File.Exists(index),
+        Program.Check("Era incremental: the production path does not write search.db (T3.13)", !File.Exists(index),
             "search.db exists");
-        Program.Check("Era 增量: 全量 written", full.EraWritten && !full.EraIncremental,
+        Program.Check("Era incremental: the full build is written", full.EraWritten && !full.EraIncremental,
             $"written={full.EraWritten} inc={full.EraIncremental}");
-        Program.Check("Era 增量: 全量 3 活 doc / 1 段",
+        Program.Check("Era incremental: the full build gives 3 live docs in 1 segment",
             full.EraLiveDocs == 3 && full.EraSegments == 1, $"{full.EraLiveDocs}/{full.EraSegments}");
         // T3.15：小索引（<24 段）不做全量构建后的自动压缩；before/after 字段仍自洽。
-        Program.Check("Era 增量: 小索引跳过自动压缩",
+        Program.Check("Era incremental: a small index skips automatic compaction",
             !full.EraCompacted && full.EraSegmentsBeforeCompact == full.EraSegments,
             $"compacted={full.EraCompacted} before={full.EraSegmentsBeforeCompact}");
 
@@ -275,9 +275,9 @@ internal static partial class EndToEnd
         var stale = Path.Combine(work, "search.era", "search-999999.eraindex");
         File.WriteAllText(stale, "incomplete-build");
         var idle = RunEngine(db, index, full: false, options: prodOptions);
-        Program.Check("Era 切换: 无变更运行清理残留世代", !File.Exists(stale),
+        Program.Check("Era switch: a run with no changes cleans up leftover generations", !File.Exists(stale),
             File.Exists(stale) ? "stale exists" : "ok");
-        Program.Check("Era 切换: 无变更运行不重建", idle.Indexed == 0 && !idle.EraIncremental,
+        Program.Check("Era switch: a run with no changes does not rebuild", idle.Indexed == 0 && !idle.EraIncremental,
             $"indexed={idle.Indexed} inc={idle.EraIncremental}");
 
         // 改一首标题 + 新增一首 + 删除一首。
@@ -289,22 +289,22 @@ internal static partial class EndToEnd
         }
 
         var inc = RunEngine(db, index, full: false, options: prodOptions);
-        Program.Check("Era 增量: 走增量路径", inc.EraIncremental,
+        Program.Check("Era incremental: takes the incremental path", inc.EraIncremental,
             $"inc={inc.EraIncremental} written={inc.EraWritten}");
-        Program.Check("Era 增量: 只处理 2 首（改 + 新）", inc.Indexed == 2, inc.Indexed.ToString());
-        Program.Check("Era 增量: 删除 1 首", inc.Deleted == 1, inc.Deleted.ToString());
-        Program.Check("Era 增量: 活 doc 3", inc.EraLiveDocs == 3, inc.EraLiveDocs.ToString());
+        Program.Check("Era incremental: only 2 tracks processed (one changed, one new)", inc.Indexed == 2, inc.Indexed.ToString());
+        Program.Check("Era incremental: delete 1 track", inc.Deleted == 1, inc.Deleted.ToString());
+        Program.Check("Era incremental: 3 live docs", inc.EraLiveDocs == 3, inc.EraLiveDocs.ToString());
         // 2/5 = 40% 死行，已过 20% 阈值 → 同一次增量内自动合并。
-        Program.Check("Era 增量: 死行过阈值触发合并",
+        Program.Check("Era incremental: dead rows over the threshold trigger a merge",
             inc.EraMerged && inc.EraSegments == 1, $"merged={inc.EraMerged} seg={inc.EraSegments}");
-        Program.Check("Era 增量: 墓碑计数 2（旧版 + 删除）", inc.EraDeadDocs == 2, inc.EraDeadDocs.ToString());
+        Program.Check("Era incremental: tombstone count 2 (old version plus delete)", inc.EraDeadDocs == 2, inc.EraDeadDocs.ToString());
 
         SearchSession.CloseCached();
-        Program.Check("Era 增量: 新标题可搜到", EraHit(index, db, "zulu", "e1"), "zulu");
-        Program.Check("Era 增量: 旧标题不再命中", !EraHit(index, db, "alpha", "e1"), "alpha");
-        Program.Check("Era 增量: 新增曲可搜到", EraHit(index, db, "echo", "e4"), "echo");
-        Program.Check("Era 增量: 删除曲不再命中", !EraHit(index, db, "delta", "e3"), "delta");
-        Program.Check("Era 增量: 未变曲仍命中", EraHit(index, db, "bravo", "e2"), "bravo");
+        Program.Check("Era incremental: the new title is searchable", EraHit(index, db, "zulu", "e1"), "zulu");
+        Program.Check("Era incremental: the old title no longer matches", !EraHit(index, db, "alpha", "e1"), "alpha");
+        Program.Check("Era incremental: the new track is searchable", EraHit(index, db, "echo", "e4"), "echo");
+        Program.Check("Era incremental: the deleted track no longer matches", !EraHit(index, db, "delta", "e3"), "delta");
+        Program.Check("Era incremental: an unchanged track still matches", EraHit(index, db, "bravo", "e2"), "bravo");
 
         // 连续改写同一首：达到段数 / 死行阈值时自动合并，段数不会无限增长。
         var merged = false;
@@ -315,12 +315,12 @@ internal static partial class EndToEnd
             var step = RunEngine(db, index, full: false, options: prodOptions);
             merged |= step.EraMerged;
         }
-        Program.Check("Era 增量: 连续改写触发合并", merged);
+        Program.Check("Era incremental: consecutive rewrites trigger a merge", merged);
         var eraStats = EraStore.IndexStats.Collect(Path.Combine(work, "search.era"));
-        Program.Check("Era 增量: 合并后段数 <8", eraStats.Segments < 8, eraStats.Segments.ToString());
-        Program.Check("Era 增量: 合并后 dead_ratio <20%",
+        Program.Check("Era incremental: fewer than 8 segments after merging", eraStats.Segments < 8, eraStats.Segments.ToString());
+        Program.Check("Era incremental: dead_ratio <20% after merging",
             eraStats.DeadRatio < 0.2, eraStats.DeadRatio.ToString("F4"));
-        Program.Check("Era 增量: 活 doc 仍为 3", eraStats.Docs == 3, eraStats.Docs.ToString());
+        Program.Check("Era incremental: still 3 live docs", eraStats.Docs == 3, eraStats.Docs.ToString());
     }
 
     /* ------------------------------------------------------------------ */
@@ -338,8 +338,8 @@ internal static partial class EndToEnd
         }
 
         var result = RunEngine(db, index, full: true, lrc: false);
-        Program.Check("无 _scanner_meta: 不报错且 generation==0", result.Generation == 0, result.Generation.ToString());
-        Program.Check("无 _scanner_meta: 仍建索引", DocCount(index) == 1,
+        Program.Check("no _scanner_meta: no error and generation==0", result.Generation == 0, result.Generation.ToString());
+        Program.Check("no _scanner_meta: the index is still built", DocCount(index) == 1,
             DocCount(index).ToString());
     }
 }

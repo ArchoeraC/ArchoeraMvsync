@@ -70,19 +70,19 @@ pub fn harden_process() -> Result<()> {
         let audit = std::env::var("LD_AUDIT").unwrap_or_default();
         if !preload.is_empty() || !audit.is_empty() {
             // 蓄意注入 = 沙箱被破坏：自毁（异常退出）并让主程序连带 fail-closed。
-            sandbox_breach("检测到 LD_PRELOAD/LD_AUDIT，沙箱被破坏，拒绝运行并终止");
+            sandbox_breach("LD_PRELOAD/LD_AUDIT detected, sandbox breached, refusing to run");
         }
     }
     #[cfg(target_os = "macos")]
     {
         let insert = std::env::var("DYLD_INSERT_LIBRARIES").unwrap_or_default();
         if !insert.is_empty() {
-            sandbox_breach("检测到 DYLD_INSERT_LIBRARIES，沙箱被破坏，拒绝运行并终止");
+            sandbox_breach("DYLD_INSERT_LIBRARIES detected, sandbox breached, refusing to run");
         }
     }
 
     // 内存锁配额：先尽力抬高（RLIMIT_MEMLOCK 软限→硬限 / Windows 工作集下界），
-    // 让主密钥与明文缓冲的 mlock/VirtualLock 更容易成功（见 memguard）。
+    // 让主密钥与明文缓冲的 mlock 更容易成功（Unix；Windows 改用按需加密，见 memguard）。
     crate::memguard::raise_lock_quota();
 
     #[cfg(target_os = "linux")]
@@ -118,7 +118,7 @@ pub fn verify_and_arm() -> Result<i32> {
     harden_process()?;
     let ppid = get_parent_pid();
     if ppid <= 1 {
-        return Err(VaultError::invalid_operation("独立运行被拒：父进程缺失"));
+        return Err(VaultError::invalid_operation("standalone run rejected: parent process missing"));
     }
     verify_parent_identity(ppid)?;
     Ok(ppid)
@@ -173,14 +173,14 @@ fn verify_parent_identity(ppid: i32) -> Result<()> {
     let process_path = match std::env::current_exe() {
         Ok(p) => p,
         Err(_) => {
-            eprintln!("[vault] 血缘校验：无法确定自身可执行文件路径，跳过路径绑定（dev/异常布局）");
+            eprintln!("[vault] lineage check: cannot determine own executable path, skipping path binding (dev/abnormal layout)");
             return Ok(());
         }
     };
     let vault_dir = match process_path.parent() {
         Some(d) => d.to_path_buf(),
         None => {
-            eprintln!("[vault] 血缘校验：自身可执行文件无目录，跳过路径绑定（dev/异常布局）");
+            eprintln!("[vault] lineage check: own executable has no parent dir, skipping path binding (dev/abnormal layout)");
             return Ok(());
         }
     };
@@ -190,7 +190,7 @@ fn verify_parent_identity(ppid: i32) -> Result<()> {
         .unwrap_or_default();
     if dir_name != "native" {
         eprintln!(
-            "[vault] 血缘校验：dev/测试布局（{}），跳过父进程路径绑定",
+            "[vault] lineage check: dev/test layout ({}), skipping parent path binding",
             vault_dir.display()
         );
         return Ok(());
@@ -199,7 +199,7 @@ fn verify_parent_identity(ppid: i32) -> Result<()> {
         Some(d) => d.to_path_buf(),
         None => {
             eprintln!(
-                "[vault] 血缘校验：打包布局无上层目录（{}），跳过路径绑定",
+                "[vault] lineage check: packaged layout has no upper dir ({}), skipping path binding",
                 vault_dir.display()
             );
             return Ok(());
@@ -225,7 +225,7 @@ fn verify_parent_identity(ppid: i32) -> Result<()> {
     let expected = match expected {
         Some(e) => e,
         None => {
-            eprintln!("[vault] 血缘校验：预期主程序不存在，跳过父进程路径绑定");
+            eprintln!("[vault] lineage check: expected main binary missing, skipping parent path binding");
             return Ok(());
         }
     };
@@ -234,7 +234,7 @@ fn verify_parent_identity(ppid: i32) -> Result<()> {
         Some(p) if !p.is_empty() => p,
         _ => {
             return Err(VaultError::invalid_operation(
-                "独立运行被拒：无法读取父进程可执行文件路径",
+                "standalone run rejected: cannot read parent executable path",
             ))
         }
     };
@@ -243,7 +243,7 @@ fn verify_parent_identity(ppid: i32) -> Result<()> {
         &canonicalize(&expected),
     ) {
         return Err(VaultError::invalid_operation(
-            "独立运行被拒：父进程不是预期的主程序",
+            "standalone run rejected: parent process is not the expected main binary",
         ));
     }
     Ok(())
@@ -472,7 +472,7 @@ mod macos {
             Some(f) => f,
             None => {
                 eprintln!(
-                    "[vault] 血缘校验：无法解析 proc_pidpath（libproc.dylib）；macOS 父进程路径校验不可用"
+                    "[vault] lineage check: cannot resolve proc_pidpath (libproc.dylib); macOS parent path check unavailable"
                 );
                 return None;
             }
@@ -538,7 +538,7 @@ fn apply_linux_seccomp_filter() {
         "x86_64" => (X64_DENIED, 41),
         "aarch64" => (ARM64_DENIED, 198),
         _ => {
-            eprintln!("[vault] seccomp: 未知架构，跳过过滤器（best-effort）");
+            eprintln!("[vault] seccomp: unknown architecture, skipping filter (best-effort)");
             return;
         }
     };
@@ -546,7 +546,7 @@ fn apply_linux_seccomp_filter() {
     unsafe {
         if libc::prctl(PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0) != 0 {
             eprintln!(
-                "[vault] seccomp: PR_SET_NO_NEW_PRIVS 失败（errno={}），跳过",
+                "[vault] seccomp: PR_SET_NO_NEW_PRIVS failed (errno={}), skipping",
                 *libc::__errno_location()
             );
             return;
@@ -583,7 +583,7 @@ fn apply_linux_seccomp_filter() {
         );
         if rc != 0 {
             eprintln!(
-                "[vault] seccomp: PR_SET_SECCOMP 失败（errno={}），best-effort 继续",
+                "[vault] seccomp: PR_SET_SECCOMP failed (errno={}), continuing best-effort",
                 *libc::__errno_location()
             );
             return;

@@ -69,7 +69,7 @@ Tempo* tempo_create(int sample_rate, int channels)
         return NULL;
     }
 
-    ERA_LOGI(NULL, "%s 创建: %dHz / %dch (signalsmith-stretch)\n", LOG_TAG, sample_rate, channels);
+    ERA_LOGI(NULL, "%s created: %d Hz / %d ch (signalsmith-stretch)\n", LOG_TAG, sample_rate, channels);
     return t;
 }
 
@@ -164,7 +164,7 @@ struct Tempo {
 Tempo* tempo_create(int sample_rate, int channels)
 {
     (void)sample_rate; (void)channels;
-    ERA_LOGW(NULL, "%s 创建: %dHz / %dch (stub, 未链接 Rust tempo 库)\n",
+    ERA_LOGW(NULL, "%s created: %d Hz / %d ch (stub, Rust tempo lib not linked)\n",
             LOG_TAG, sample_rate, channels);
     Tempo *t = calloc(1, sizeof(*t));
     return t;

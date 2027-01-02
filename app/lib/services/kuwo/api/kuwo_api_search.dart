@@ -299,14 +299,24 @@ CoverItem _coverFromAlbum(KwAlbum album) => CoverItem(
   source: kwSourceId,
 );
 
-CoverItem _coverFromArtist(KwArtist artist) => CoverItem(
-  id: artist.id,
-  title: artist.name,
-  cover: artist.cover,
-  subtitle: '${artist.songCount} 首${artist.albumCount > 0 ? ' / ${artist.albumCount} 专辑' : ''}',
-  trackCount: artist.songCount,
-  source: kwSourceId,
-);
+CoverItem _coverFromArtist(KwArtist artist) {
+  final l10n = currentL10n();
+  final songs = l10n.commonTrackCount(count: artist.songCount);
+  final subtitle = artist.albumCount > 0
+      ? l10n.kwArtistSubtitleWithAlbums(
+          songs: songs,
+          albums: l10n.streamingArtistAlbums(count: artist.albumCount),
+        )
+      : songs;
+  return CoverItem(
+    id: artist.id,
+    title: artist.name,
+    cover: artist.cover,
+    subtitle: subtitle,
+    trackCount: artist.songCount,
+    source: kwSourceId,
+  );
+}
 
 CoverItem _coverFromPlaylist(KwPlaylist playlist) => CoverItem(
   id: playlist.id,

@@ -10,9 +10,11 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../stores/app_prefs.dart';
+import '../../l10n/l10n.dart';
 import '../../services/render/frame_timing_stats.dart';
 import '../../services/render/quality_governor.dart';
 import '../../services/render/render_quality_service.dart';
+import 'press_feedback.dart';
 
 part 'fps_monitor/fps_monitor_overlay.dart';
 

@@ -60,31 +60,31 @@ ProviderContainer _container([AppPrefs? prefs]) {
 }
 
 void main() {
-  group('shouldOfferAprilFools（纯函数）', () {
-    test('仅 4/1 且今年未开启过时提供开关', () {
+  group('shouldOfferAprilFools (pure function)', () {
+    test('offers the toggle only on 4/1 when unused this year', () {
       expect(
         shouldOfferAprilFools(now: DateTime(2030, 4, 1), usedYear: null),
         isTrue,
-        reason: '4/1 且未用过 → 提供',
+        reason: '4/1 and unused -> offered',
       );
       expect(
         shouldOfferAprilFools(now: DateTime(2030, 4, 2), usedYear: null),
         isFalse,
-        reason: '非 4/1 不提供',
+        reason: 'not offered outside 4/1',
       );
       expect(
         shouldOfferAprilFools(now: DateTime(2030, 4, 1), usedYear: 2030),
         isFalse,
-        reason: '今年已开启过 → 不再提供',
+        reason: 'already activated this year -> not offered',
       );
       expect(
         shouldOfferAprilFools(now: DateTime(2031, 4, 1), usedYear: 2030),
         isTrue,
-        reason: '次年 4/1 重新提供',
+        reason: 'offered again on 4/1 next year',
       );
     });
 
-    test('安全模式禁用；环境覆盖优先', () {
+    test('disabled in safe mode; the env override takes priority', () {
       expect(
         shouldOfferAprilFools(
           now: DateTime(2030, 4, 1),
@@ -92,7 +92,7 @@ void main() {
           safeMode: true,
         ),
         isFalse,
-        reason: '安全模式恒关闭',
+        reason: 'always off in safe mode',
       );
       expect(
         shouldOfferAprilFools(
@@ -101,7 +101,7 @@ void main() {
           force: true,
         ),
         isTrue,
-        reason: 'ARCHOERA_EGG_FOOL=1 强制提供（调试）',
+        reason: 'ARCHOERA_EGG_FOOL=1 forces offering (debug)',
       );
       expect(
         shouldOfferAprilFools(
@@ -110,66 +110,66 @@ void main() {
           force: false,
         ),
         isFalse,
-        reason: 'ARCHOERA_EGG_FOOL=0 强制关闭优先',
+        reason: 'ARCHOERA_EGG_FOOL=0 forces off with priority',
       );
     });
   });
 
-  group('AprilFoolsNotifier（一次性开启）', () {
-    test('开启即激活并消耗今年机会；本年不再提供，次年恢复', () {
+  group('AprilFoolsNotifier (one-shot activation)', () {
+    test('activating consumes this year\'s chance; not offered again until next year', () {
       final container = _container();
       final notifier = container.read(aprilFoolsProvider.notifier);
 
-      expect(notifier.active, isFalse, reason: '默认关闭');
+      expect(notifier.active, isFalse, reason: 'off by default');
 
       notifier.activate(2030);
-      expect(notifier.active, isTrue, reason: '开启后本次运行内激活');
+      expect(notifier.active, isTrue, reason: 'active for this run after enabling');
       expect(
         container.read(appPrefsProvider).aprilFoolsUsedYear,
         2030,
-        reason: '开启即记录消耗年份',
+        reason: 'enabling records the consumed year',
       );
 
       expect(
         notifier.shouldOffer(DateTime(2030, 4, 1)),
         isFalse,
-        reason: '本年已消耗 → 不再提供',
+        reason: 'consumed this year -> not offered',
       );
       expect(
         notifier.shouldOffer(DateTime(2031, 4, 1)),
         isTrue,
-        reason: '次年 4/1 恢复',
+        reason: 'restored on 4/1 next year',
       );
     });
 
-    test('投降结束特效，但不退还开启机会', () {
+    test('surrender ends the effects but does not restore the chance', () {
       final container = _container();
       final notifier = container.read(aprilFoolsProvider.notifier);
 
       notifier.activate(2030);
       notifier.surrender();
-      expect(notifier.active, isFalse, reason: '投降立即恢复');
+      expect(notifier.active, isFalse, reason: 'restored immediately after surrender');
       expect(
         container.read(appPrefsProvider).aprilFoolsUsedYear,
         2030,
-        reason: '投降不退还开启机会',
+        reason: 'surrender does not restore the chance',
       );
       expect(notifier.shouldOffer(DateTime(2030, 4, 1)), isFalse);
     });
 
-    test('特效不落盘：重启（新容器）后不激活，开关也不再出现', () {
+    test('effects are not persisted: a restart (new container) is inactive and the toggle is gone', () {
       final container = _container(AppPrefs().copyWithAprilFoolsUsedYear(2030));
       final notifier = container.read(aprilFoolsProvider.notifier);
 
-      expect(notifier.active, isFalse, reason: '会话内状态不跨重启保留');
+      expect(notifier.active, isFalse, reason: 'session state does not survive a restart');
       expect(
         notifier.shouldOffer(DateTime(2030, 4, 1)),
         isFalse,
-        reason: '重启后开关也不恢复',
+        reason: 'the toggle is not restored after restart',
       );
     });
 
-    test('disable 硬关闭', () {
+    test('disable forces it off', () {
       final container = _container();
       final notifier = container.read(aprilFoolsProvider.notifier);
 
@@ -179,12 +179,12 @@ void main() {
       expect(
         container.read(appPrefsProvider).aprilFoolsUsedYear,
         2030,
-        reason: '硬关闭不影响已消耗的机会',
+        reason: 'hard disable keeps the consumed chance',
       );
     });
   });
 
-  testWidgets('PrankScrollPosition：整活模式滚轮方向取反', (WidgetTester tester) async {
+  testWidgets('PrankScrollPosition: wheel direction inverted in prank mode', (WidgetTester tester) async {
     final controller = PrankScrollController(initialScrollOffset: 200);
     addTearDown(controller.dispose);
 
@@ -212,7 +212,7 @@ void main() {
     await tester.pump();
 
     // 正常方向 200 + 100 = 300；取反后 200 - 100 = 100。
-    expect(controller.offset, 100, reason: '整活模式下滚轮方向应反转');
+    expect(controller.offset, 100, reason: 'the wheel direction must be inverted in prank mode');
   });
 
   group('AprilFoolsHost', () {
@@ -240,7 +240,7 @@ void main() {
       await tester.pump();
     }
 
-    testWidgets('激活时整屏镜像 + 显示白旗按钮', (WidgetTester tester) async {
+    testWidgets('mirrors the whole screen and shows the white flag button when active', (WidgetTester tester) async {
       await pumpHost(tester, true);
 
       final Iterable<Transform> transforms = tester.widgetList<Transform>(
@@ -249,7 +249,7 @@ void main() {
       expect(
         transforms.any((Transform t) => t.transform.entry(0, 0) == -1.0),
         isTrue,
-        reason: '整活模式应施加左右镜像',
+        reason: 'prank mode must apply a horizontal mirror',
       );
       final surrender = find.text('🏳️');
       expect(surrender, findsOneWidget);
@@ -258,11 +258,11 @@ void main() {
       expect(
         tester.getRect(surrender).center.dy,
         lessThan(hostHeight / 2),
-        reason: '投降按钮应避开底部播放条，置于上半屏',
+        reason: 'the surrender button must avoid the bottom player bar and sit in the upper half',
       );
     });
 
-    testWidgets('未激活时透传（无镜像、无按钮）', (WidgetTester tester) async {
+    testWidgets('passes through when inactive (no mirror, no button)', (WidgetTester tester) async {
       await pumpHost(tester, false);
 
       final Iterable<Transform> transforms = tester.widgetList<Transform>(
@@ -271,12 +271,12 @@ void main() {
       expect(
         transforms.any((Transform t) => t.transform.entry(0, 0) == -1.0),
         isFalse,
-        reason: '未激活不应镜像',
+        reason: 'no mirror when inactive',
       );
       expect(find.text('🏳️'), findsNothing);
     });
 
-    testWidgets('解除整活不重建下游子树（保护 toast / 启动门状态）', (WidgetTester tester) async {
+    testWidgets('clearing the prank does not rebuild the subtree (protects toast / startup gate state)', (WidgetTester tester) async {
       final container = _container();
       container.read(aprilFoolsProvider.notifier).activate(2030);
       await tester.pumpWidget(
@@ -313,13 +313,13 @@ void main() {
           probe,
         ),
         isTrue,
-        reason: '解除整活应保持同一树形，不得重建下游子树（否则提示被重载打断）',
+        reason: 'clearing the prank must keep the same tree and must not rebuild the subtree (otherwise the toast reload is interrupted)',
       );
       // 冲掉 surrender 弹出的 toast 定时器。
       await tester.pump(const Duration(seconds: 4));
     });
 
-    testWidgets('激活时路由内 ScrollView 滚轮方向取反', (WidgetTester tester) async {
+    testWidgets('inverts the wheel direction inside the route ScrollView when active', (WidgetTester tester) async {
       final controller = ScrollController(initialScrollOffset: 200);
       addTearDown(controller.dispose);
       final container = _container();
@@ -359,7 +359,7 @@ void main() {
       await tester.pump();
 
       // 正常 200 + 100 = 300；整活反向 200 - 100 = 100。
-      expect(controller.offset, 100, reason: '路由内滚轮应反向');
+      expect(controller.offset, 100, reason: 'the wheel inside the route must be inverted');
     });
   });
 }

@@ -75,6 +75,15 @@ def load_f32_data(path):
     return a, info
 
 
+def load_f32_raw(path):
+    """raw f32le（ffmpeg -f f32le）→ array('f')（交错）。"""
+    import array
+    a = array.array("f")
+    with open(path, "rb") as fh:
+        a.fromfile(fh, os.path.getsize(path) // 4)
+    return a
+
+
 def load_s16_raw(path):
     import array
     a = array.array("h")
@@ -98,6 +107,8 @@ def file_frames(kind, path, ch):
     if kind == "f32wav":
         info = parse_wav(path)
         return (os.path.getsize(path) - info["off"]) // 4 // info["ch"]
+    if kind == "f32raw":
+        return os.path.getsize(path) // 4 // ch
     if kind == "s16raw":
         return os.path.getsize(path) // 2 // ch
     if kind == "s16wav":

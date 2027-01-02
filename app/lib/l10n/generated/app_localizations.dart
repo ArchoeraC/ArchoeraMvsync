@@ -875,6 +875,30 @@ abstract class AppLocalizations {
   /// **'直接退出'**
   String get settingsCloseBehaviorQuit;
 
+  /// No description provided for @settingsShutdownNotice.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'关机 / 注销提示'**
+  String get settingsShutdownNotice;
+
+  /// No description provided for @settingsShutdownNoticeDesc.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'系统关机或注销时，先显示倒计时再退出（0 = 保存后立即退出，不提示）'**
+  String get settingsShutdownNoticeDesc;
+
+  /// No description provided for @settingsShutdownNoticeValue.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'{seconds} 秒'**
+  String settingsShutdownNoticeValue({required Object seconds});
+
+  /// No description provided for @shutdownNoticeCountdown.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'系统会话即将结束，应用将在 {seconds} 秒后退出'**
+  String shutdownNoticeCountdown({required Object seconds});
+
   /// No description provided for @commonCloseConfirmTitle.
   ///
   /// In zh_CN, this message translates to:
@@ -3958,11 +3982,11 @@ abstract class AppLocalizations {
   /// **'解码引擎在应用启动时加载；此处切换需冷启动后生效。'**
   String get settingsEngineNote;
 
-  /// No description provided for @settingsEngineStableDesc.
+  /// No description provided for @settingsEngineFfmpegDesc.
   ///
   /// In zh_CN, this message translates to:
   /// **'FFmpeg 解码内核，久经验证，默认推荐。'**
-  String get settingsEngineStableDesc;
+  String get settingsEngineFfmpegDesc;
 
   /// No description provided for @settingsEngineEraAudioDesc.
   ///
@@ -3970,16 +3994,16 @@ abstract class AppLocalizations {
   /// **'自研解码内核，新一代；性能与内存仍在基准测试中。'**
   String get settingsEngineEraAudioDesc;
 
-  /// No description provided for @settingsEngineExperimental.
+  /// No description provided for @settingsEngineBeta.
   ///
   /// In zh_CN, this message translates to:
-  /// **'实验性'**
-  String get settingsEngineExperimental;
+  /// **'Beta'**
+  String get settingsEngineBeta;
 
   /// No description provided for @settingsEngineEraAudioNote.
   ///
   /// In zh_CN, this message translates to:
-  /// **'实验性内核：性能与内存占用仍在基准中，个别格式或设备可能出现异常；如遇问题可在本设置切回 Stable。'**
+  /// **'Beta 内核：性能与内存占用仍在基准中，个别格式或设备可能出现异常；如遇问题可在本设置切回 FFmpeg。'**
   String get settingsEngineEraAudioNote;
 
   /// No description provided for @settingsEngineRestartTitle.
@@ -5596,7 +5620,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsSecurityNote.
   ///
   /// In zh_CN, this message translates to:
-  /// **'不可逆删除本机全部账号凭据与登录会话（流媒体服务器密码、NT/KG登录态、本地 Subsonic 账号），并主动失效平台 token；不影响曲库、历史与下载文件。'**
+  /// **'不可逆删除本机全部账号凭据与登录会话（流媒体服务器密码、NT/KG登录态），并主动失效平台 token；不影响曲库、历史与下载文件。'**
   String get settingsSecurityNote;
 
   /// No description provided for @settingsSecurityStreaming.
@@ -5629,17 +5653,23 @@ abstract class AppLocalizations {
   /// **'NT / KG 登录状态'**
   String get settingsSecuritySessionDesc;
 
-  /// No description provided for @settingsSecurityUserDb.
+  /// No description provided for @settingsSecurityIntegrityHashOnly.
   ///
   /// In zh_CN, this message translates to:
-  /// **'本地用户库'**
-  String get settingsSecurityUserDb;
+  /// **'原生库完整性校验：仅摘要（清单未附带签名）'**
+  String get settingsSecurityIntegrityHashOnly;
 
-  /// No description provided for @settingsSecurityUserDbDesc.
+  /// No description provided for @settingsSecurityIntegrityMissing.
   ///
   /// In zh_CN, this message translates to:
-  /// **'Subsonic 账号与收藏数据'**
-  String get settingsSecurityUserDbDesc;
+  /// **'原生库完整性校验未生效：安装包缺少完整性清单，建议重新安装'**
+  String get settingsSecurityIntegrityMissing;
+
+  /// No description provided for @settingsSecurityIntegrityTampered.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'原生库完整性校验未通过：清单签名无效，建议重新安装'**
+  String get settingsSecurityIntegrityTampered;
 
   /// No description provided for @settingsSecurityLoggedIn.
   ///
@@ -6247,6 +6277,18 @@ abstract class AppLocalizations {
   /// **'知道了'**
   String get vaultCrashDismiss;
 
+  /// No description provided for @vaultDegradedTitle.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'凭据保险库不可用'**
+  String get vaultDegradedTitle;
+
+  /// No description provided for @vaultDegradedDesc.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'凭据保险库组件缺失、权限不足或被安全软件拦截，当前登录态仅保留在本次会话，重启后需要重新登录。请重新安装应用，或检查安装目录中 native/archoera-vault 是否被隔离、是否具有执行权限。'**
+  String get vaultDegradedDesc;
+
   /// No description provided for @vaultVersionTitle.
   ///
   /// In zh_CN, this message translates to:
@@ -6348,18 +6390,6 @@ abstract class AppLocalizations {
   /// In zh_CN, this message translates to:
   /// **'内置 C 引擎（miniaudio）· 原生 FFI'**
   String get settingsAudioEngineDesc;
-
-  /// No description provided for @settingsSubsonicServer.
-  ///
-  /// In zh_CN, this message translates to:
-  /// **'Subsonic 服务端'**
-  String get settingsSubsonicServer;
-
-  /// No description provided for @settingsSubsonicDesc.
-  ///
-  /// In zh_CN, this message translates to:
-  /// **'Go FFI · 曲库自托管'**
-  String get settingsSubsonicDesc;
 
   /// No description provided for @settingsAboutDesc.
   ///
@@ -7387,12 +7417,6 @@ abstract class AppLocalizations {
   /// **'媒体库 · 用户数据库路径'**
   String get settingsSearchStorageSubtitle;
 
-  /// No description provided for @settingsSearchAboutSubtitle.
-  ///
-  /// In zh_CN, this message translates to:
-  /// **'音频引擎 · Subsonic 服务端'**
-  String get settingsSearchAboutSubtitle;
-
   /// No description provided for @repeatModeList.
   ///
   /// In zh_CN, this message translates to:
@@ -7708,7 +7732,7 @@ abstract class AppLocalizations {
   /// No description provided for @streamingHintDetail.
   ///
   /// In zh_CN, this message translates to:
-  /// **'添加流媒体服务器，浏览并播放服务器上的音乐（支持 Subsonic 家族 / Jellyfin / Emby，含本机内置 Subsonic 服务端）。'**
+  /// **'添加流媒体服务器，浏览并播放服务器上的音乐（支持 Subsonic 家族 / Jellyfin / Emby / Songloft）。'**
   String get streamingHintDetail;
 
   /// No description provided for @streamingServerAdd.
@@ -7884,18 +7908,6 @@ abstract class AppLocalizations {
   /// In zh_CN, this message translates to:
   /// **'默认端口：{port}（{type}）；留空则使用协议默认端口。'**
   String streamingServerPortNote({required Object port, required Object type});
-
-  /// No description provided for @streamingServerLocalTitle.
-  ///
-  /// In zh_CN, this message translates to:
-  /// **'本机内置服务端'**
-  String get streamingServerLocalTitle;
-
-  /// No description provided for @streamingServerLocalDesc.
-  ///
-  /// In zh_CN, this message translates to:
-  /// **'使用内置 Subsonic 服务端（本机媒体库）'**
-  String get streamingServerLocalDesc;
 
   /// No description provided for @streamingServerUsername.
   ///
@@ -10864,646 +10876,6 @@ abstract class AppLocalizations {
   /// **'局域网地址'**
   String get settingsMcpLanAddress;
 
-  /// No description provided for @settingsMcpShell.
-  ///
-  /// In zh_CN, this message translates to:
-  /// **'命令行 shell'**
-  String get settingsMcpShell;
-
-  /// No description provided for @settingsMcpShellDesc.
-  ///
-  /// In zh_CN, this message translates to:
-  /// **'启用后可在终端用 `<exe> archoerashell …` 操作（不打开窗口）；关闭后该子命令直接报错退出'**
-  String get settingsMcpShellDesc;
-
-  /// No description provided for @settingsMcpShellUsage.
-  ///
-  /// In zh_CN, this message translates to:
-  /// **'命令示例'**
-  String get settingsMcpShellUsage;
-
-  /// No description provided for @settingsMcpShellCopy.
-  ///
-  /// In zh_CN, this message translates to:
-  /// **'复制'**
-  String get settingsMcpShellCopy;
-
-  /// No description provided for @settingsMcpShellCopied.
-  ///
-  /// In zh_CN, this message translates to:
-  /// **'命令示例已复制'**
-  String get settingsMcpShellCopied;
-
-  /// No description provided for @mcpShellUsage.
-  ///
-  /// In zh_CN, this message translates to:
-  /// **'archoerashell — ArchoeraMvsync 命令行控制（类 Unix 语法）\n\n用法:\n  archoera_mvsync archoerashell [全局选项] <命令> [参数...]\n\n提示:\n  「<命令> --help」或「help <命令>」查看单命令用法。\n\n全局选项:\n  -h, --help            显示本帮助\n  -V, --version         显示版本\n  -j, --json            以 JSON 输出（便于脚本处理）\n  -q, --quiet           只输出错误\n      --host <host>     服务地址（默认 127.0.0.1）\n  -p, --port <port>     服务端口（默认取应用设置）\n  -k, --key  <key>      访问密钥（默认取应用设置）\n\n播放:\n  status / now-playing / play|pause|toggle|stop|next|prev\n  seek <ms> / volume <0..1> / repeat <off|list|one> / shuffle <on|off>\n  quality <lq|sq|hq|lossless|hi-res> / play-track <ref>\n\n队列:\n  queue [list|play <index>|add <ref>...|rm <index>|move <from> <to>|clear]\n\n搜索 / 曲库:\n  search <source> <关键词> [-n n] [-p page]\n  search-all <关键词> [-n n]\n  library [关键词] [-n n] [--offset n] / library-random / library-stats\n\n收藏 / 历史 / 歌词:\n  like|unlike|like-status <ref> / list-liked <source> [-n n]\n  history [-n n] / history-clear / lyrics\n\n下载:\n  download [list|add <ref>... [--quality <档>]|cancel <id>|remove <id>]\n\n其它:\n  theme <light|dark|system> / sleep <分钟>|--end / sleep-cancel\n  prefs [键...] / tools / info / call <工具名> [--json <参数JSON>]\n\n示例:\n  archoera_mvsync archoerashell status\n  archoera_mvsync archoerashell search netease 周杰伦 -n 10\n  archoera_mvsync archoerashell play-track netease:186016\n  archoera_mvsync archoerashell --json library 周杰伦'**
-  String get mcpShellUsage;
-
-  /// No description provided for @mcpShellHint.
-  ///
-  /// In zh_CN, this message translates to:
-  /// **'「<命令> --help」或「help <命令>」查看单命令用法，如 archoerashell search --help。'**
-  String get mcpShellHint;
-
-  /// No description provided for @mcpShellUsageError.
-  ///
-  /// In zh_CN, this message translates to:
-  /// **'用法错误'**
-  String get mcpShellUsageError;
-
-  /// No description provided for @mcpShellErrorPrefix.
-  ///
-  /// In zh_CN, this message translates to:
-  /// **'错误'**
-  String get mcpShellErrorPrefix;
-
-  /// No description provided for @mcpShellDisabled.
-  ///
-  /// In zh_CN, this message translates to:
-  /// **'archoerashell 已在设置中禁用（设置 → MCP 接入 → 命令行 shell）。'**
-  String get mcpShellDisabled;
-
-  /// No description provided for @mcpShellElevatedRefused.
-  ///
-  /// In zh_CN, this message translates to:
-  /// **'拒绝以 root / 管理员身份运行 archoerashell：命令行与 MCP 凭据都不需要提权，提权会放大配置/日志的属主风险。请以普通用户重新运行；容器/CI 确需提权时显式设置 ARCHOERA_ALLOW_ELEVATED=1。'**
-  String get mcpShellElevatedRefused;
-
-  /// No description provided for @mcpShellHelpStatus.
-  ///
-  /// In zh_CN, this message translates to:
-  /// **'用法: archoerashell status\n\n显示当前播放状态：播放/暂停、当前曲目、进度、音量、循环/随机。'**
-  String get mcpShellHelpStatus;
-
-  /// No description provided for @mcpShellHelpNowPlaying.
-  ///
-  /// In zh_CN, this message translates to:
-  /// **'用法: archoerashell now-playing\n\n只显示当前曲目与进度。'**
-  String get mcpShellHelpNowPlaying;
-
-  /// No description provided for @mcpShellHelpPlay.
-  ///
-  /// In zh_CN, this message translates to:
-  /// **'用法: archoerashell play\n\n开始/继续播放。'**
-  String get mcpShellHelpPlay;
-
-  /// No description provided for @mcpShellHelpPause.
-  ///
-  /// In zh_CN, this message translates to:
-  /// **'用法: archoerashell pause\n\n暂停播放。'**
-  String get mcpShellHelpPause;
-
-  /// No description provided for @mcpShellHelpToggle.
-  ///
-  /// In zh_CN, this message translates to:
-  /// **'用法: archoerashell toggle\n\n播放/暂停切换。'**
-  String get mcpShellHelpToggle;
-
-  /// No description provided for @mcpShellHelpStop.
-  ///
-  /// In zh_CN, this message translates to:
-  /// **'用法: archoerashell stop\n\n停止播放。'**
-  String get mcpShellHelpStop;
-
-  /// No description provided for @mcpShellHelpNext.
-  ///
-  /// In zh_CN, this message translates to:
-  /// **'用法: archoerashell next\n\n切到下一首。'**
-  String get mcpShellHelpNext;
-
-  /// No description provided for @mcpShellHelpPrev.
-  ///
-  /// In zh_CN, this message translates to:
-  /// **'用法: archoerashell prev\n\n切到上一首（同 previous）。'**
-  String get mcpShellHelpPrev;
-
-  /// No description provided for @mcpShellHelpPrevious.
-  ///
-  /// In zh_CN, this message translates to:
-  /// **'用法: archoerashell previous\n\n切到上一首（同 prev）。'**
-  String get mcpShellHelpPrevious;
-
-  /// No description provided for @mcpShellHelpSeek.
-  ///
-  /// In zh_CN, this message translates to:
-  /// **'用法: archoerashell seek <毫秒>\n\n跳转到指定位置。\n示例: archoerashell seek 30000'**
-  String get mcpShellHelpSeek;
-
-  /// No description provided for @mcpShellHelpVolume.
-  ///
-  /// In zh_CN, this message translates to:
-  /// **'用法: archoerashell volume <0..1>\n\n设置音量。\n示例: archoerashell volume 0.6'**
-  String get mcpShellHelpVolume;
-
-  /// No description provided for @mcpShellHelpRepeat.
-  ///
-  /// In zh_CN, this message translates to:
-  /// **'用法: archoerashell repeat <off|list|one>\n\n设置循环模式。'**
-  String get mcpShellHelpRepeat;
-
-  /// No description provided for @mcpShellHelpShuffle.
-  ///
-  /// In zh_CN, this message translates to:
-  /// **'用法: archoerashell shuffle <on|off>\n\n开关随机播放。'**
-  String get mcpShellHelpShuffle;
-
-  /// No description provided for @mcpShellHelpQuality.
-  ///
-  /// In zh_CN, this message translates to:
-  /// **'用法: archoerashell quality <lq|sq|hq|lossless|hi-res>\n\n切换音质档位。'**
-  String get mcpShellHelpQuality;
-
-  /// No description provided for @mcpShellHelpPlayTrack.
-  ///
-  /// In zh_CN, this message translates to:
-  /// **'用法: archoerashell play-track <ref>\n\n播放指定曲目（ref 形如 source:id）。\n示例: archoerashell play-track netease:186016'**
-  String get mcpShellHelpPlayTrack;
-
-  /// No description provided for @mcpShellHelpSearch.
-  ///
-  /// In zh_CN, this message translates to:
-  /// **'用法: archoerashell search <音源> <关键词> [-n 条数] [-p 页码]\n\n在指定音源搜索歌曲。\n  音源: netease | kugou | qqmusic\n  -n, --limit <n>   返回条数（1~50，默认 20）\n  -p, --page <n>    页码（从 1 开始）\n示例: archoerashell search netease 周杰伦 -n 10'**
-  String get mcpShellHelpSearch;
-
-  /// No description provided for @mcpShellHelpSearchAll.
-  ///
-  /// In zh_CN, this message translates to:
-  /// **'用法: archoerashell search-all <关键词> [-n 每源条数]\n\n在全部已启用音源同时搜索，并按音源分组展示。\n  -n, --limit <n>   每个音源条数（1~30，默认 10）'**
-  String get mcpShellHelpSearchAll;
-
-  /// No description provided for @mcpShellHelpQueue.
-  ///
-  /// In zh_CN, this message translates to:
-  /// **'用法: archoerashell queue [子命令]\n\n  queue                     查看队列\n  queue play <index>        播放指定队列项\n  queue add <ref>...        入队（--position next|end，默认 next）\n  queue rm <index>          移除队列项\n  queue move <from> <to>    调整顺序\n  queue clear               清空队列'**
-  String get mcpShellHelpQueue;
-
-  /// No description provided for @mcpShellHelpLibrary.
-  ///
-  /// In zh_CN, this message translates to:
-  /// **'用法: archoerashell library [关键词] [-n 条数] [--offset n]\n\n搜索本地曲库；省略关键词则列出全部。'**
-  String get mcpShellHelpLibrary;
-
-  /// No description provided for @mcpShellHelpLibraryRandom.
-  ///
-  /// In zh_CN, this message translates to:
-  /// **'用法: archoerashell library-random [-n 条数]\n\n随机抽取本地曲目（默认 20）。'**
-  String get mcpShellHelpLibraryRandom;
-
-  /// No description provided for @mcpShellHelpLibraryStats.
-  ///
-  /// In zh_CN, this message translates to:
-  /// **'用法: archoerashell library-stats\n\n本地曲库统计：曲目数 / 总大小 / 总时长。'**
-  String get mcpShellHelpLibraryStats;
-
-  /// No description provided for @mcpShellHelpPrefs.
-  ///
-  /// In zh_CN, this message translates to:
-  /// **'用法: archoerashell prefs [键...]\n\n读取应用偏好（只读，敏感键剔除）；省略键则返回全部。'**
-  String get mcpShellHelpPrefs;
-
-  /// No description provided for @mcpShellHelpTheme.
-  ///
-  /// In zh_CN, this message translates to:
-  /// **'用法: archoerashell theme <light|dark|system>\n\n切换主题模式。'**
-  String get mcpShellHelpTheme;
-
-  /// No description provided for @mcpShellHelpLike.
-  ///
-  /// In zh_CN, this message translates to:
-  /// **'用法: archoerashell like <ref>\n\n收藏（红心）指定曲目。'**
-  String get mcpShellHelpLike;
-
-  /// No description provided for @mcpShellHelpUnlike.
-  ///
-  /// In zh_CN, this message translates to:
-  /// **'用法: archoerashell unlike <ref>\n\n取消收藏指定曲目。'**
-  String get mcpShellHelpUnlike;
-
-  /// No description provided for @mcpShellHelpLikeStatus.
-  ///
-  /// In zh_CN, this message translates to:
-  /// **'用法: archoerashell like-status <ref>\n\n查询指定曲目的收藏状态。'**
-  String get mcpShellHelpLikeStatus;
-
-  /// No description provided for @mcpShellHelpListLiked.
-  ///
-  /// In zh_CN, this message translates to:
-  /// **'用法: archoerashell list-liked <音源> [-n 条数]\n\n列出该音源「我喜欢的」（未登录为空）。'**
-  String get mcpShellHelpListLiked;
-
-  /// No description provided for @mcpShellHelpHistory.
-  ///
-  /// In zh_CN, this message translates to:
-  /// **'用法: archoerashell history [-n 条数]\n\n播放历史（最近在前，默认 50）。'**
-  String get mcpShellHelpHistory;
-
-  /// No description provided for @mcpShellHelpHistoryClear.
-  ///
-  /// In zh_CN, this message translates to:
-  /// **'用法: archoerashell history-clear\n\n清空播放历史。'**
-  String get mcpShellHelpHistoryClear;
-
-  /// No description provided for @mcpShellHelpLyrics.
-  ///
-  /// In zh_CN, this message translates to:
-  /// **'用法: archoerashell lyrics\n\n当前曲目的歌词行。'**
-  String get mcpShellHelpLyrics;
-
-  /// No description provided for @mcpShellHelpDownload.
-  ///
-  /// In zh_CN, this message translates to:
-  /// **'用法: archoerashell download [子命令]\n\n  download [list] [-n 条数]           下载任务列表\n  download add <ref>... [--quality]    加入下载\n  download cancel <taskId>             取消任务\n  download remove <taskId>             移除记录（不删文件）'**
-  String get mcpShellHelpDownload;
-
-  /// No description provided for @mcpShellHelpSleep.
-  ///
-  /// In zh_CN, this message translates to:
-  /// **'用法: archoerashell sleep <分钟> | sleep --end\n\n设置睡眠定时：倒计时分钟数，或 --end 在当前曲播完后暂停。'**
-  String get mcpShellHelpSleep;
-
-  /// No description provided for @mcpShellHelpSleepCancel.
-  ///
-  /// In zh_CN, this message translates to:
-  /// **'用法: archoerashell sleep-cancel\n\n取消睡眠定时。'**
-  String get mcpShellHelpSleepCancel;
-
-  /// No description provided for @mcpShellHelpInfo.
-  ///
-  /// In zh_CN, this message translates to:
-  /// **'用法: archoerashell info\n\n服务信息：应用版本、端口、端点、已启用能力。'**
-  String get mcpShellHelpInfo;
-
-  /// No description provided for @mcpShellHelpTools.
-  ///
-  /// In zh_CN, this message translates to:
-  /// **'用法: archoerashell tools\n\n列出已启用的工具（名称 / 能力组 / 说明）。'**
-  String get mcpShellHelpTools;
-
-  /// No description provided for @mcpShellHelpCall.
-  ///
-  /// In zh_CN, this message translates to:
-  /// **'用法: archoerashell call <工具名> [--json <参数JSON>]\n\n直接调用任意已启用工具，参数为 JSON 对象。'**
-  String get mcpShellHelpCall;
-
-  /// No description provided for @mcpShellErrUnknownCommand.
-  ///
-  /// In zh_CN, this message translates to:
-  /// **'未知命令: {command}'**
-  String mcpShellErrUnknownCommand({required String command});
-
-  /// No description provided for @mcpShellErrUnknownOption.
-  ///
-  /// In zh_CN, this message translates to:
-  /// **'未知选项: {option}'**
-  String mcpShellErrUnknownOption({required String option});
-
-  /// No description provided for @mcpShellErrNeedValue.
-  ///
-  /// In zh_CN, this message translates to:
-  /// **'选项 {option} 需要参数'**
-  String mcpShellErrNeedValue({required String option});
-
-  /// No description provided for @mcpShellErrBadPort.
-  ///
-  /// In zh_CN, this message translates to:
-  /// **'端口非法: {value}'**
-  String mcpShellErrBadPort({required String value});
-
-  /// No description provided for @mcpShellErrConnect.
-  ///
-  /// In zh_CN, this message translates to:
-  /// **'无法连接 {host}:{port}（{reason}）'**
-  String mcpShellErrConnect({
-    required String host,
-    required int port,
-    required String reason,
-  });
-
-  /// No description provided for @mcpShellErrConnectHint.
-  ///
-  /// In zh_CN, this message translates to:
-  /// **'请确认应用正在运行，且已在「设置 → MCP 接入」中启用服务。'**
-  String get mcpShellErrConnectHint;
-
-  /// No description provided for @mcpShellErrHttp.
-  ///
-  /// In zh_CN, this message translates to:
-  /// **'HTTP 错误: {message}'**
-  String mcpShellErrHttp({required String message});
-
-  /// No description provided for @mcpShellErrTimeout.
-  ///
-  /// In zh_CN, this message translates to:
-  /// **'连接超时: {host}:{port}'**
-  String mcpShellErrTimeout({required String host, required int port});
-
-  /// No description provided for @mcpShellLblPlaying.
-  ///
-  /// In zh_CN, this message translates to:
-  /// **'播放中'**
-  String get mcpShellLblPlaying;
-
-  /// No description provided for @mcpShellLblPaused.
-  ///
-  /// In zh_CN, this message translates to:
-  /// **'已暂停'**
-  String get mcpShellLblPaused;
-
-  /// No description provided for @mcpShellLblBuffering.
-  ///
-  /// In zh_CN, this message translates to:
-  /// **'缓冲中'**
-  String get mcpShellLblBuffering;
-
-  /// No description provided for @mcpShellLblVolume.
-  ///
-  /// In zh_CN, this message translates to:
-  /// **'音量'**
-  String get mcpShellLblVolume;
-
-  /// No description provided for @mcpShellLblQuality.
-  ///
-  /// In zh_CN, this message translates to:
-  /// **'音质'**
-  String get mcpShellLblQuality;
-
-  /// No description provided for @mcpShellLblRepeat.
-  ///
-  /// In zh_CN, this message translates to:
-  /// **'循环'**
-  String get mcpShellLblRepeat;
-
-  /// No description provided for @mcpShellLblShuffleOn.
-  ///
-  /// In zh_CN, this message translates to:
-  /// **'随机开'**
-  String get mcpShellLblShuffleOn;
-
-  /// No description provided for @mcpShellLblShuffleOff.
-  ///
-  /// In zh_CN, this message translates to:
-  /// **'随机关'**
-  String get mcpShellLblShuffleOff;
-
-  /// No description provided for @mcpShellLblNowPlaying.
-  ///
-  /// In zh_CN, this message translates to:
-  /// **'正在播放'**
-  String get mcpShellLblNowPlaying;
-
-  /// No description provided for @mcpShellLblTotal.
-  ///
-  /// In zh_CN, this message translates to:
-  /// **'总计'**
-  String get mcpShellLblTotal;
-
-  /// No description provided for @mcpShellLblEmpty.
-  ///
-  /// In zh_CN, this message translates to:
-  /// **'空'**
-  String get mcpShellLblEmpty;
-
-  /// No description provided for @mcpShellLblColTitle.
-  ///
-  /// In zh_CN, this message translates to:
-  /// **'标题'**
-  String get mcpShellLblColTitle;
-
-  /// No description provided for @mcpShellLblColArtist.
-  ///
-  /// In zh_CN, this message translates to:
-  /// **'歌手'**
-  String get mcpShellLblColArtist;
-
-  /// No description provided for @mcpShellLblColRef.
-  ///
-  /// In zh_CN, this message translates to:
-  /// **'引用'**
-  String get mcpShellLblColRef;
-
-  /// No description provided for @mcpShellLblColWhen.
-  ///
-  /// In zh_CN, this message translates to:
-  /// **'时间'**
-  String get mcpShellLblColWhen;
-
-  /// No description provided for @mcpShellLblSearch.
-  ///
-  /// In zh_CN, this message translates to:
-  /// **'搜索'**
-  String get mcpShellLblSearch;
-
-  /// No description provided for @mcpShellLblQuery.
-  ///
-  /// In zh_CN, this message translates to:
-  /// **'查询'**
-  String get mcpShellLblQuery;
-
-  /// No description provided for @mcpShellLblPage.
-  ///
-  /// In zh_CN, this message translates to:
-  /// **'页码'**
-  String get mcpShellLblPage;
-
-  /// No description provided for @mcpShellLblQueue.
-  ///
-  /// In zh_CN, this message translates to:
-  /// **'队列'**
-  String get mcpShellLblQueue;
-
-  /// No description provided for @mcpShellLblIndex.
-  ///
-  /// In zh_CN, this message translates to:
-  /// **'序号'**
-  String get mcpShellLblIndex;
-
-  /// No description provided for @mcpShellLblLiked.
-  ///
-  /// In zh_CN, this message translates to:
-  /// **'已收藏'**
-  String get mcpShellLblLiked;
-
-  /// No description provided for @mcpShellLblNotLiked.
-  ///
-  /// In zh_CN, this message translates to:
-  /// **'未收藏'**
-  String get mcpShellLblNotLiked;
-
-  /// No description provided for @mcpShellLblUnliked.
-  ///
-  /// In zh_CN, this message translates to:
-  /// **'已取消收藏'**
-  String get mcpShellLblUnliked;
-
-  /// No description provided for @mcpShellLblVersion.
-  ///
-  /// In zh_CN, this message translates to:
-  /// **'版本'**
-  String get mcpShellLblVersion;
-
-  /// No description provided for @mcpShellLblPlatform.
-  ///
-  /// In zh_CN, this message translates to:
-  /// **'平台'**
-  String get mcpShellLblPlatform;
-
-  /// No description provided for @mcpShellLblPort.
-  ///
-  /// In zh_CN, this message translates to:
-  /// **'端口'**
-  String get mcpShellLblPort;
-
-  /// No description provided for @mcpShellLblProtocol.
-  ///
-  /// In zh_CN, this message translates to:
-  /// **'协议'**
-  String get mcpShellLblProtocol;
-
-  /// No description provided for @mcpShellLblEndpoints.
-  ///
-  /// In zh_CN, this message translates to:
-  /// **'端点'**
-  String get mcpShellLblEndpoints;
-
-  /// No description provided for @mcpShellLblCaps.
-  ///
-  /// In zh_CN, this message translates to:
-  /// **'能力'**
-  String get mcpShellLblCaps;
-
-  /// No description provided for @mcpShellLblLoopback.
-  ///
-  /// In zh_CN, this message translates to:
-  /// **'回环'**
-  String get mcpShellLblLoopback;
-
-  /// No description provided for @mcpShellLblLan.
-  ///
-  /// In zh_CN, this message translates to:
-  /// **'局域网'**
-  String get mcpShellLblLan;
-
-  /// No description provided for @mcpShellLblLibrary.
-  ///
-  /// In zh_CN, this message translates to:
-  /// **'曲库'**
-  String get mcpShellLblLibrary;
-
-  /// No description provided for @mcpShellLblTracks.
-  ///
-  /// In zh_CN, this message translates to:
-  /// **'曲目'**
-  String get mcpShellLblTracks;
-
-  /// No description provided for @mcpShellLblSize.
-  ///
-  /// In zh_CN, this message translates to:
-  /// **'大小'**
-  String get mcpShellLblSize;
-
-  /// No description provided for @mcpShellLblDuration.
-  ///
-  /// In zh_CN, this message translates to:
-  /// **'时长'**
-  String get mcpShellLblDuration;
-
-  /// No description provided for @mcpShellLblSleep.
-  ///
-  /// In zh_CN, this message translates to:
-  /// **'睡眠'**
-  String get mcpShellLblSleep;
-
-  /// No description provided for @mcpShellLblEndOfTrack.
-  ///
-  /// In zh_CN, this message translates to:
-  /// **'播完暂停'**
-  String get mcpShellLblEndOfTrack;
-
-  /// No description provided for @mcpShellLblTask.
-  ///
-  /// In zh_CN, this message translates to:
-  /// **'任务'**
-  String get mcpShellLblTask;
-
-  /// No description provided for @mcpShellLblQueued.
-  ///
-  /// In zh_CN, this message translates to:
-  /// **'已入队'**
-  String get mcpShellLblQueued;
-
-  /// No description provided for @mcpShellLblCount.
-  ///
-  /// In zh_CN, this message translates to:
-  /// **'数量'**
-  String get mcpShellLblCount;
-
-  /// No description provided for @mcpShellLblTheme.
-  ///
-  /// In zh_CN, this message translates to:
-  /// **'主题'**
-  String get mcpShellLblTheme;
-
-  /// No description provided for @mcpShellLblOk.
-  ///
-  /// In zh_CN, this message translates to:
-  /// **'完成'**
-  String get mcpShellLblOk;
-
-  /// No description provided for @mcpShellLblToolName.
-  ///
-  /// In zh_CN, this message translates to:
-  /// **'名称'**
-  String get mcpShellLblToolName;
-
-  /// No description provided for @mcpShellLblToolCap.
-  ///
-  /// In zh_CN, this message translates to:
-  /// **'能力'**
-  String get mcpShellLblToolCap;
-
-  /// No description provided for @mcpShellLblToolTitle.
-  ///
-  /// In zh_CN, this message translates to:
-  /// **'说明'**
-  String get mcpShellLblToolTitle;
-
-  /// No description provided for @mcpShellLblLoggedIn.
-  ///
-  /// In zh_CN, this message translates to:
-  /// **'已登录'**
-  String get mcpShellLblLoggedIn;
-
-  /// No description provided for @mcpShellLblLoggedOut.
-  ///
-  /// In zh_CN, this message translates to:
-  /// **'未登录'**
-  String get mcpShellLblLoggedOut;
-
-  /// No description provided for @mcpShellLblRef.
-  ///
-  /// In zh_CN, this message translates to:
-  /// **'引用'**
-  String get mcpShellLblRef;
-
-  /// No description provided for @mcpShellLblError.
-  ///
-  /// In zh_CN, this message translates to:
-  /// **'错误'**
-  String get mcpShellLblError;
-
-  /// No description provided for @mcpShellLblTagPlaying.
-  ///
-  /// In zh_CN, this message translates to:
-  /// **'[播放]'**
-  String get mcpShellLblTagPlaying;
-
-  /// No description provided for @mcpShellLblTagPaused.
-  ///
-  /// In zh_CN, this message translates to:
-  /// **'[暂停]'**
-  String get mcpShellLblTagPaused;
-
   /// No description provided for @playlistCreateTitle.
   ///
   /// In zh_CN, this message translates to:
@@ -11900,6 +11272,96 @@ abstract class AppLocalizations {
   /// **'设备密钥缺失，需使用恢复码解锁'**
   String get vaultUnlockNeedRecovery;
 
+  /// No description provided for @vaultErrNotFound.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'未找到凭据模块，请重新安装应用'**
+  String get vaultErrNotFound;
+
+  /// No description provided for @vaultErrUnavailable.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'凭据保险库不可用（启动校验未通过）'**
+  String get vaultErrUnavailable;
+
+  /// No description provided for @vaultErrStartTimeout.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'凭据模块启动超时'**
+  String get vaultErrStartTimeout;
+
+  /// No description provided for @vaultErrStartFailed.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'凭据模块启动失败'**
+  String get vaultErrStartFailed;
+
+  /// No description provided for @vaultErrCommTimeout.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'凭据模块无响应'**
+  String get vaultErrCommTimeout;
+
+  /// No description provided for @vaultErrCommFailed.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'凭据模块通信失败'**
+  String get vaultErrCommFailed;
+
+  /// No description provided for @vaultErrHandshake.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'凭据保险库握手失败'**
+  String get vaultErrHandshake;
+
+  /// No description provided for @vaultErrPasswordRequired.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'此模式需要输入口令'**
+  String get vaultErrPasswordRequired;
+
+  /// No description provided for @vaultErrRecoveryRequired.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'此模式需要输入口令或恢复码'**
+  String get vaultErrRecoveryRequired;
+
+  /// No description provided for @vaultErrAnchorInvalid.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'凭据保险库锚点文件异常，已拒绝服务'**
+  String get vaultErrAnchorInvalid;
+
+  /// No description provided for @vaultErrAnchorMismatch.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'凭据保险库与本地锚点不一致，可能已被替换，已拒绝服务'**
+  String get vaultErrAnchorMismatch;
+
+  /// No description provided for @vaultErrProcessExited.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'凭据模块异常退出'**
+  String get vaultErrProcessExited;
+
+  /// No description provided for @vaultErrSelfVerify.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'新库自验证失败，已回滚，旧库未改动'**
+  String get vaultErrSelfVerify;
+
+  /// No description provided for @vaultErrInitResponse.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'凭据保险库初始化响应异常'**
+  String get vaultErrInitResponse;
+
+  /// No description provided for @vaultErrGeneric.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'凭据保险库操作失败'**
+  String get vaultErrGeneric;
+
   /// No description provided for @settingsKdfTitle.
   ///
   /// In zh_CN, this message translates to:
@@ -12278,6 +11740,30 @@ abstract class AppLocalizations {
   /// **'Isolation 四色渐变'**
   String get settingsPlayerBgFluidRendererIsolation;
 
+  /// No description provided for @settingsPlayerBgFluidRendererTwist.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'Twist 涡旋'**
+  String get settingsPlayerBgFluidRendererTwist;
+
+  /// No description provided for @settingsPlayerBgFluidRendererAurora.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'Aurora 极光带'**
+  String get settingsPlayerBgFluidRendererAurora;
+
+  /// No description provided for @settingsPlayerBgFluidRendererMetaball.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'Metaball 液态球'**
+  String get settingsPlayerBgFluidRendererMetaball;
+
+  /// No description provided for @settingsPlayerBgFluidRendererMarbling.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'Marbling 墨流'**
+  String get settingsPlayerBgFluidRendererMarbling;
+
   /// No description provided for @settingsPlayerBgHybridEffectTitanium.
   ///
   /// In zh_CN, this message translates to:
@@ -12601,6 +12087,1029 @@ abstract class AppLocalizations {
   /// In zh_CN, this message translates to:
   /// **'已删除预设'**
   String get settingsAppearancePresetDeleted;
+
+  /// No description provided for @kwErrHttp.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'KW 请求失败（HTTP {code}）'**
+  String kwErrHttp({required int code});
+
+  /// No description provided for @kwNetErr.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'网络不可用（{reason}）'**
+  String kwNetErr({required String reason});
+
+  /// No description provided for @kwErrNotJson.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'响应不是 JSON：{preview}'**
+  String kwErrNotJson({required String preview});
+
+  /// No description provided for @kwErrBadShape.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'响应结构异常（{type}）'**
+  String kwErrBadShape({required String type});
+
+  /// No description provided for @kwErrLegacyNotJson.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'旧版响应解析失败'**
+  String get kwErrLegacyNotJson;
+
+  /// No description provided for @kwErrLegacyBadShape.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'旧版响应结构异常（{type}）'**
+  String kwErrLegacyBadShape({required String type});
+
+  /// No description provided for @kwErrCloudNotJson.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'新云响应不是 JSON'**
+  String get kwErrCloudNotJson;
+
+  /// No description provided for @kwErrCloudBadShape.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'新云响应结构异常（{type}）'**
+  String kwErrCloudBadShape({required String type});
+
+  /// No description provided for @kwErrLikedMissingRid.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'红心写入缺少有效 rid'**
+  String get kwErrLikedMissingRid;
+
+  /// No description provided for @kwErrLikedBadPid.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'「我喜欢」列表 pid 无效，无法写入'**
+  String get kwErrLikedBadPid;
+
+  /// No description provided for @kwErrCommentApi.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'评论接口返回 {code}'**
+  String kwErrCommentApi({required int code});
+
+  /// No description provided for @kwErrQrTokenEmpty.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'扫码 token 为空'**
+  String get kwErrQrTokenEmpty;
+
+  /// No description provided for @kwErrSmsSendFailed.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'验证码发送失败（{result}）'**
+  String kwErrSmsSendFailed({required String result});
+
+  /// No description provided for @loginFailedWithMsg.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'登录失败：{msg}'**
+  String loginFailedWithMsg({required String msg});
+
+  /// No description provided for @kwErrLikedNotLoggedIn.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'未登录 KW，无法同步「我喜欢」'**
+  String get kwErrLikedNotLoggedIn;
+
+  /// No description provided for @kwErrMissingRid.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'缺少 KW 曲目 rid，无法写入'**
+  String get kwErrMissingRid;
+
+  /// No description provided for @kwErrLoginExpired.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'登录状态已失效，请重新登录'**
+  String get kwErrLoginExpired;
+
+  /// No description provided for @kwErrFavPlaylistFetch.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'收藏歌单获取失败（{error}）'**
+  String kwErrFavPlaylistFetch({required String error});
+
+  /// No description provided for @kwErrLikedSyncFailed.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'「我喜欢」同步失败（errcode={errcode}{reason}）'**
+  String kwErrLikedSyncFailed({required int errcode, required String reason});
+
+  /// No description provided for @kwErrNoLikedList.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'云端没有「我喜欢」列表，无法写入'**
+  String get kwErrNoLikedList;
+
+  /// No description provided for @kwErrLikedWriteFailed.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'「我喜欢」{action}失败（errcode={errcode}{reason}）'**
+  String kwErrLikedWriteFailed({
+    required String action,
+    required int errcode,
+    required String reason,
+  });
+
+  /// No description provided for @kwErrLikedFetchFailed.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'「我喜欢」拉取失败（errcode={errcode}{reason}）'**
+  String kwErrLikedFetchFailed({required int errcode, required String reason});
+
+  /// No description provided for @kwErrLikedPageFetchFailed.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'「我喜欢」第 {page} 页拉取失败（errcode={errcode}）'**
+  String kwErrLikedPageFetchFailed({required int page, required int errcode});
+
+  /// No description provided for @kwArtistSubtitleWithAlbums.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'{songs} / {albums}'**
+  String kwArtistSubtitleWithAlbums({
+    required String songs,
+    required String albums,
+  });
+
+  /// No description provided for @streamingErrUnsupportedType.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'不支持的服务器类型: {type}'**
+  String streamingErrUnsupportedType({required String type});
+
+  /// No description provided for @streamingErrNoTokenAuth.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'{type} 不需要 accessToken 鉴权'**
+  String streamingErrNoTokenAuth({required String type});
+
+  /// No description provided for @streamingErrNotJson.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'响应不是合法 JSON'**
+  String get streamingErrNotJson;
+
+  /// No description provided for @streamingErrMissingSubsonicWrap.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'响应缺少 subsonic-response 包装'**
+  String get streamingErrMissingSubsonicWrap;
+
+  /// No description provided for @streamingErrTimeout.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'请求超时 ({ms}ms)'**
+  String streamingErrTimeout({required int ms});
+
+  /// No description provided for @streamingErrMissingJellyfinAuth.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'登录响应缺少 AccessToken/UserId'**
+  String get streamingErrMissingJellyfinAuth;
+
+  /// No description provided for @streamingErrMissingToken.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'缺少 accessToken / userId'**
+  String get streamingErrMissingToken;
+
+  /// No description provided for @httpErrorWithStatus.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'HTTP {code}'**
+  String httpErrorWithStatus({required int code});
+
+  /// No description provided for @songloftErrSessionCreateFailed.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'Songloft 会话创建失败（请检查服务器地址）'**
+  String get songloftErrSessionCreateFailed;
+
+  /// No description provided for @songloftErrSessionClosed.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'Songloft 会话已关闭'**
+  String get songloftErrSessionClosed;
+
+  /// No description provided for @songloftErrEnqueueFailed.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'Songloft 请求入队失败（{code}）'**
+  String songloftErrEnqueueFailed({required int code});
+
+  /// No description provided for @songloftErrTimeout.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'Songloft 请求超时'**
+  String get songloftErrTimeout;
+
+  /// No description provided for @songloftErrConnectFailed.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'Songloft 连接失败'**
+  String get songloftErrConnectFailed;
+
+  /// No description provided for @songloftErrSessionDisconnected.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'Songloft 会话已断开'**
+  String get songloftErrSessionDisconnected;
+
+  /// No description provided for @songloftErrBadPlaylistId.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'无效的 Songloft 歌单 id: {id}'**
+  String songloftErrBadPlaylistId({required String id});
+
+  /// No description provided for @songloftErrBadSongId.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'无效的 Songloft 歌曲 id: {id}'**
+  String songloftErrBadSongId({required String id});
+
+  /// No description provided for @songloftErrNoStreamUrl.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'Songloft 未返回播放地址'**
+  String get songloftErrNoStreamUrl;
+
+  /// No description provided for @qqErrLoginRequired.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'需要登录 QM 账号'**
+  String get qqErrLoginRequired;
+
+  /// No description provided for @qqErrNotLoggedIn.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'未登录 QM 账号'**
+  String get qqErrNotLoggedIn;
+
+  /// No description provided for @qqErrLikedListBadResponse.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'QM：收藏列表响应异常'**
+  String get qqErrLikedListBadResponse;
+
+  /// No description provided for @qqErrFavListWithMsg.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'QM收藏：{msg}'**
+  String qqErrFavListWithMsg({required String msg});
+
+  /// No description provided for @qqErrFavReadFailed.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'QM收藏：读取失败 code={code}'**
+  String qqErrFavReadFailed({required int code});
+
+  /// No description provided for @qqErrMissingSongMidFav.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'QM：缺少 songmid，无法收藏'**
+  String get qqErrMissingSongMidFav;
+
+  /// No description provided for @qqErrMissingSongIdFav.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'QM：缺少歌曲数字 id（songId），无法收藏'**
+  String get qqErrMissingSongIdFav;
+
+  /// No description provided for @qqErrMissingSongIdUnfav.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'QM：缺少歌曲数字 id（songId），无法取消收藏'**
+  String get qqErrMissingSongIdUnfav;
+
+  /// No description provided for @qqErrFavOpBadResponse.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'QM：收藏操作响应异常'**
+  String get qqErrFavOpBadResponse;
+
+  /// No description provided for @qqErrFavFailedWithMsg.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'QM收藏失败：{msg}'**
+  String qqErrFavFailedWithMsg({required String msg});
+
+  /// No description provided for @qqErrFavFailedUnconfirmed.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'QM收藏失败（实验接口未确认）'**
+  String get qqErrFavFailedUnconfirmed;
+
+  /// No description provided for @qqErrMissingSongMidPlay.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'QM：缺少 songmid，无法解析播放链接'**
+  String get qqErrMissingSongMidPlay;
+
+  /// No description provided for @qqErrPlayResolveFailed.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'QM：播放链接解析失败'**
+  String get qqErrPlayResolveFailed;
+
+  /// No description provided for @qqErrWithMsg.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'QM：{msg}'**
+  String qqErrWithMsg({required String msg});
+
+  /// No description provided for @qqErrNoPlayableUrl.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'QM：未能获取可播放链接'**
+  String get qqErrNoPlayableUrl;
+
+  /// No description provided for @qqErrNoPlayableUrlHint.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'QM：未能获取可播放链接（可能需要登录/VIP 或无版权）'**
+  String get qqErrNoPlayableUrlHint;
+
+  /// No description provided for @qqErrQrFetchFailed.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'获取二维码失败'**
+  String get qqErrQrFetchFailed;
+
+  /// No description provided for @qqErrQrFetchFailedWith.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'获取二维码失败: {msg}'**
+  String qqErrQrFetchFailedWith({required String msg});
+
+  /// No description provided for @qqErrQrBadContent.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'二维码响应缺少 key/content'**
+  String get qqErrQrBadContent;
+
+  /// No description provided for @qqErrQrCheckFailed.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'二维码状态轮询失败'**
+  String get qqErrQrCheckFailed;
+
+  /// No description provided for @qqErrQrFormat.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'二维码内容格式异常'**
+  String get qqErrQrFormat;
+
+  /// No description provided for @qqErrRiskCooling.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'QM已触发风控，冷却中（剩余 {seconds}s），请稍后再试'**
+  String qqErrRiskCooling({required int seconds});
+
+  /// No description provided for @qqErrRiskFilter.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'QM接口触发额外验证/风控过滤（meta.is_filter={filter}，结果被过滤为空），已停止自动重试'**
+  String qqErrRiskFilter({required int filter});
+
+  /// No description provided for @qqErrRiskBlocked.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'QM接口拦截：请求过于频繁或触发风控（outer={outer} inner={inner}）'**
+  String qqErrRiskBlocked({required int outer, required int inner});
+
+  /// No description provided for @qqErrApiCode.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'QM API 错误: outer={outer} inner={inner}'**
+  String qqErrApiCode({required int outer, required int inner});
+
+  /// No description provided for @qqErrRequestFailed.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'QM请求失败: {err}'**
+  String qqErrRequestFailed({required String err});
+
+  /// No description provided for @qqErrSearchRiskFilter.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'QM搜索触发额外验证/风控过滤（meta.is_filter={filter}），已停止自动重试'**
+  String qqErrSearchRiskFilter({required int filter});
+
+  /// No description provided for @qqErrSearchBlocked.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'QM搜索被拦截：请求过于频繁或触发风控（outer={outer} inner={inner}）'**
+  String qqErrSearchBlocked({required int outer, required int inner});
+
+  /// No description provided for @qqErrSearchFailed.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'QM搜索失败（outer={outer} inner={inner}）'**
+  String qqErrSearchFailed({required int outer, required int inner});
+
+  /// No description provided for @qqErrSearchNetwork.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'QM搜索网络请求失败: {err}'**
+  String qqErrSearchNetwork({required String err});
+
+  /// No description provided for @qqErrResponseNotJson.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'QM 响应不是合法 JSON（HTTP {status}）'**
+  String qqErrResponseNotJson({required int status});
+
+  /// No description provided for @qqErrResponseBadShape.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'QM 响应结构异常（HTTP {status}）'**
+  String qqErrResponseBadShape({required int status});
+
+  /// No description provided for @qqErrNetworkFailed.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'QM 网络请求失败: {err}'**
+  String qqErrNetworkFailed({required String err});
+
+  /// No description provided for @qqErrHttp.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'QM HTTP {status}'**
+  String qqErrHttp({required int status});
+
+  /// No description provided for @qqErrMissingSongIdParam.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'缺少有效 songId（QQ 红心写接口按 songid 而非 songmid 操作）'**
+  String get qqErrMissingSongIdParam;
+
+  /// No description provided for @qqErrFavWriteUnconfirmed.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'QM收藏写接口未确认（result.updateTime 缺失）'**
+  String get qqErrFavWriteUnconfirmed;
+
+  /// No description provided for @qqErrMatchNotFound.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'未找到匹配的歌曲'**
+  String get qqErrMatchNotFound;
+
+  /// No description provided for @qqErrPlaylistNotFound.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'歌单不存在或获取失败：{err}'**
+  String qqErrPlaylistNotFound({required String err});
+
+  /// No description provided for @qqErrNoPlayUrlVip.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'无法获取播放链接，可能需要 VIP 或无版权'**
+  String get qqErrNoPlayUrlVip;
+
+  /// No description provided for @qqErrQrHttp.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'获取 QQ 登录二维码失败: HTTP {status}'**
+  String qqErrQrHttp({required int status});
+
+  /// No description provided for @qqErrQrNoQrsig.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'未能获取到 QQ 登录 qrsig'**
+  String get qqErrQrNoQrsig;
+
+  /// No description provided for @qqErrQrBadJump.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'无效的跳转链接: {jump}'**
+  String qqErrQrBadJump({required String jump});
+
+  /// No description provided for @qqErrQrNoPSkey.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'获取 p_skey 失败'**
+  String get qqErrQrNoPSkey;
+
+  /// No description provided for @qqErrQrNoAuthCode.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'获取 QQ 授权 code 失败'**
+  String get qqErrQrNoAuthCode;
+
+  /// No description provided for @qqErrQrNoCredential.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'QQ登录响应缺少有效凭据'**
+  String get qqErrQrNoCredential;
+
+  /// No description provided for @qqErrQrMissingKey.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'缺少二维码 key'**
+  String get qqErrQrMissingKey;
+
+  /// No description provided for @kgErrRiskVerify20028.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'酷狗要求完成安全验证（20028），请在酷狗官方客户端完成验证后重试。'**
+  String get kgErrRiskVerify20028;
+
+  /// No description provided for @kgErrRiskVerifyLater.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'酷狗要求完成安全验证，请稍后重试。'**
+  String get kgErrRiskVerifyLater;
+
+  /// No description provided for @kgErrRiskVerifyInfoFailed.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'获取酷狗安全验证信息失败，请稍后重试或在酷狗官方客户端完成验证。'**
+  String get kgErrRiskVerifyInfoFailed;
+
+  /// No description provided for @kgErrRiskVerifyCancelled.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'已取消安全验证，操作未完成。'**
+  String get kgErrRiskVerifyCancelled;
+
+  /// No description provided for @kgErrRiskVerifyCaptcha.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'酷狗要求腾讯人机验证（TCaptcha），请打开酷狗官方客户端完成安全验证后重试。'**
+  String get kgErrRiskVerifyCaptcha;
+
+  /// No description provided for @kgErrRiskVerifyType.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'酷狗要求完成安全验证（类型 {type}），请在酷狗官方客户端完成后重试。'**
+  String kgErrRiskVerifyType({required String type});
+
+  /// No description provided for @kgErrRiskVerifyFailed.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'安全验证未通过，请在酷狗官方客户端完成验证后重试。'**
+  String get kgErrRiskVerifyFailed;
+
+  /// No description provided for @kgErrRiskVerifyStillBlocked.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'安全验证已通过，但操作仍被拦截。请在酷狗官方客户端完成验证后再试。'**
+  String get kgErrRiskVerifyStillBlocked;
+
+  /// No description provided for @kgErrDailyRecommendLogin.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'每日推荐需要登录KG账号'**
+  String get kgErrDailyRecommendLogin;
+
+  /// No description provided for @kgErrArtistIdEmpty.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'KG 歌手 id 为空'**
+  String get kgErrArtistIdEmpty;
+
+  /// No description provided for @kgErrArtistNotFound.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'KG 歌手「{name}」不存在或不可访问'**
+  String kgErrArtistNotFound({required String name});
+
+  /// No description provided for @kgErrPlaylistNotFound.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'KG 歌单 {id} 不存在或不可访问'**
+  String kgErrPlaylistNotFound({required String id});
+
+  /// No description provided for @kgErrLoginRequired.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'需要登录KG账号'**
+  String get kgErrLoginRequired;
+
+  /// No description provided for @kgErrNoLikedPlaylist.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'未找到「我喜欢」歌单'**
+  String get kgErrNoLikedPlaylist;
+
+  /// No description provided for @kgErrMissingHashAdd.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'缺少歌曲 hash，无法添加'**
+  String get kgErrMissingHashAdd;
+
+  /// No description provided for @kgErrMissingHashRemove.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'缺少歌曲 hash，无法移除'**
+  String get kgErrMissingHashRemove;
+
+  /// No description provided for @kgErrMissingFileIdRemove.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'缺少歌曲 fileid，无法移除'**
+  String get kgErrMissingFileIdRemove;
+
+  /// No description provided for @kgErrMissingHashComment.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'缺少歌曲 hash，无法获取评论'**
+  String get kgErrMissingHashComment;
+
+  /// No description provided for @kgErrRegisterDevRetry.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'register_dev 失败，暂缓重试'**
+  String get kgErrRegisterDevRetry;
+
+  /// No description provided for @kgErrQrKeyMissing.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'login_qr_key 未返回 key: {body}'**
+  String kgErrQrKeyMissing({required String body});
+
+  /// No description provided for @kgErrSmsSendFailed.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'验证码发送失败：{err}'**
+  String kgErrSmsSendFailed({required String err});
+
+  /// No description provided for @kgErrLoginBadResponse.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'登录响应异常'**
+  String get kgErrLoginBadResponse;
+
+  /// No description provided for @kgErrWrongPassword.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'账号或密码错误'**
+  String get kgErrWrongPassword;
+
+  /// No description provided for @kgErrWrongSmsCode.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'验证码错误'**
+  String get kgErrWrongSmsCode;
+
+  /// No description provided for @kgErrRegisterBadResponse.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'KG register_dev 响应异常（{bytes} bytes）'**
+  String kgErrRegisterBadResponse({required int bytes});
+
+  /// No description provided for @kgErrRegisterFailed.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'KG register_dev 失败: {decoded}'**
+  String kgErrRegisterFailed({required String decoded});
+
+  /// No description provided for @kgErrListIncomplete.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'KG 列表数据不完整，请重试'**
+  String get kgErrListIncomplete;
+
+  /// No description provided for @kgErrResponseBadShape.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'KG 响应异常: {type}'**
+  String kgErrResponseBadShape({required String type});
+
+  /// No description provided for @kgErrNotJson.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'KG {path} 响应不是 JSON: {preview}'**
+  String kgErrNotJson({required String path, required String preview});
+
+  /// No description provided for @kgErrAlbumNotFound.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'KG 专辑不存在或不可访问'**
+  String get kgErrAlbumNotFound;
+
+  /// No description provided for @kgErrCommentBadResponse.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'KG 评论响应异常'**
+  String get kgErrCommentBadResponse;
+
+  /// No description provided for @kgErrCommentApi.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'KG 评论 error_code={code}: {msg}'**
+  String kgErrCommentApi({required int code, required String msg});
+
+  /// No description provided for @kgErrQrKeyEmpty.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'KG 二维码 key 缺失'**
+  String get kgErrQrKeyEmpty;
+
+  /// No description provided for @kgErrPlaylistUnavailable.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'KG 歌单不存在或不可访问'**
+  String get kgErrPlaylistUnavailable;
+
+  /// No description provided for @kgErrLoginRequiredModule.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'需要登录 KG 账号'**
+  String get kgErrLoginRequiredModule;
+
+  /// No description provided for @kgErrHttp.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'KG HTTP {status}'**
+  String kgErrHttp({required int status});
+
+  /// No description provided for @kgErrPostHttp.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'KG POST HTTP {status}'**
+  String kgErrPostHttp({required int status});
+
+  /// No description provided for @kgErrCommentHttp.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'KG comment HTTP {status}'**
+  String kgErrCommentHttp({required int status});
+
+  /// No description provided for @kgErrCommentBadBody.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'KG comment 响应异常: {body}'**
+  String kgErrCommentBadBody({required String body});
+
+  /// No description provided for @kgErrRiskEvent.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'KG 要求安全验证（eventid={eventId}）'**
+  String kgErrRiskEvent({required String eventId});
+
+  /// No description provided for @kgErrGateStatus.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'{label} status=0{codeText}: {detail}'**
+  String kgErrGateStatus({
+    required String label,
+    required String codeText,
+    required String detail,
+  });
+
+  /// No description provided for @kgErrGateCode.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'{label} error_code={code}: {detail}'**
+  String kgErrGateCode({
+    required String label,
+    required int code,
+    required String detail,
+  });
+
+  /// No description provided for @ntErrSendCommentFailed.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'发送评论失败 code={code}'**
+  String ntErrSendCommentFailed({required int code});
+
+  /// No description provided for @ntErrOpFailed.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'{op} 失败 code={code}'**
+  String ntErrOpFailed({required String op, required int code});
+
+  /// No description provided for @ntErrParseFailed.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'网易云响应解析失败'**
+  String get ntErrParseFailed;
+
+  /// No description provided for @ntErrWrongPassword.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'账号或密码错误'**
+  String get ntErrWrongPassword;
+
+  /// No description provided for @playbackErrResolveSource.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'解析播放源异常'**
+  String get playbackErrResolveSource;
+
+  /// No description provided for @playbackErrNoSource.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'无可用播放源'**
+  String get playbackErrNoSource;
+
+  /// No description provided for @playbackErrLoadFailed.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'播放加载失败'**
+  String get playbackErrLoadFailed;
+
+  /// No description provided for @playbackErrRepeatOneNoSource.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'单曲循环无可用播放源'**
+  String get playbackErrRepeatOneNoSource;
+
+  /// No description provided for @playbackErrRepeatOneFailed.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'单曲循环播放失败'**
+  String get playbackErrRepeatOneFailed;
+
+  /// No description provided for @playbackErrEngineStartTimeout.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'引擎启动超时（30s），已停止该会话'**
+  String get playbackErrEngineStartTimeout;
+
+  /// No description provided for @downloadUnknownSong.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'未知名歌曲'**
+  String get downloadUnknownSong;
+
+  /// No description provided for @downloadErrEngineInitCode.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'下载引擎初始化失败（code={code}）'**
+  String downloadErrEngineInitCode({required int code});
+
+  /// No description provided for @downloadErrEngineInit.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'下载引擎初始化失败：{err}'**
+  String downloadErrEngineInit({required String err});
+
+  /// No description provided for @weatherErrDataEmpty.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'天气数据为空'**
+  String get weatherErrDataEmpty;
+
+  /// No description provided for @weatherErrCityNotFound.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'城市未找到: {name}'**
+  String weatherErrCityNotFound({required String name});
+
+  /// No description provided for @weatherErrIpLocateFailed.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'IP 定位失败'**
+  String get weatherErrIpLocateFailed;
+
+  /// No description provided for @weatherErrBadResponse.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'响应格式错误'**
+  String get weatherErrBadResponse;
+
+  /// No description provided for @weatherLocalNameSystem.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'系统定位'**
+  String get weatherLocalNameSystem;
+
+  /// No description provided for @weatherUnknownPlace.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'未知'**
+  String get weatherUnknownPlace;
+
+  /// No description provided for @searchIndexBuildFailed.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'索引构建失败'**
+  String get searchIndexBuildFailed;
+
+  /// No description provided for @searchIndexRebuildFailed.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'索引重建失败'**
+  String get searchIndexRebuildFailed;
+
+  /// No description provided for @searchIndexIncrementalFailed.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'索引增量更新失败'**
+  String get searchIndexIncrementalFailed;
+
+  /// No description provided for @searchIndexerModuleMissing.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'未找到索引器模块'**
+  String get searchIndexerModuleMissing;
+
+  /// No description provided for @searchIndexUnavailable.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'EraStore 索引不可用（缺失或元数据不符）'**
+  String get searchIndexUnavailable;
+
+  /// No description provided for @searchIndexerNotLoaded.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'索引器模块未加载'**
+  String get searchIndexerNotLoaded;
+
+  /// No description provided for @searchIndexRunExit.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'era_index_run 退出码 {code}'**
+  String searchIndexRunExit({required int code});
+
+  /// No description provided for @searchQueryRunExit.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'era_search_run 失败（exit {code}）'**
+  String searchQueryRunExit({required int code});
+
+  /// No description provided for @scrapeErrRunFailed.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'archoera_scraper_run 失败'**
+  String get scrapeErrRunFailed;
+
+  /// No description provided for @fpsNoSamples.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'UI/R 无样本'**
+  String get fpsNoSamples;
+
+  /// No description provided for @fpsTierSuffixFull.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **' · 满'**
+  String get fpsTierSuffixFull;
+
+  /// No description provided for @fpsTierSuffixBalanced.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **' · 中'**
+  String get fpsTierSuffixBalanced;
+
+  /// No description provided for @fpsTierSuffixPerformance.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **' · 降'**
+  String get fpsTierSuffixPerformance;
+
+  /// No description provided for @fpsQueueMs.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'队列 {queue}{tier} ms（p50/p95）'**
+  String fpsQueueMs({required String queue, required String tier});
+
+  /// No description provided for @commentAnonymousUser.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'匿名用户'**
+  String get commentAnonymousUser;
+
+  /// No description provided for @kwErrEmptyPreview.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'(空)'**
+  String get kwErrEmptyPreview;
+
+  /// No description provided for @libraryErrNoDb.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'曲库尚未建立（缺少 {path}）：请先扫描本地音乐'**
+  String libraryErrNoDb({required String path});
+
+  /// No description provided for @libraryErrBadDb.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'曲库结构缺失（{path}）：请重新扫描本地音乐'**
+  String libraryErrBadDb({required String path});
+
+  /// No description provided for @libraryErrScanInProgress.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'已有扫描在进行中'**
+  String get libraryErrScanInProgress;
+
+  /// No description provided for @libraryErrScanFailed.
+  ///
+  /// In zh_CN, this message translates to:
+  /// **'扫描失败（exit={code}）'**
+  String libraryErrScanFailed({required int code});
 }
 
 class _AppLocalizationsDelegate

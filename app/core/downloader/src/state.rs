@@ -157,7 +157,7 @@ pub(crate) fn http_client() -> reqwest::Client {
         .unwrap()
         .client
         .clone()
-        .expect("archoera_downloader_init 未调用")
+        .expect("archoera_downloader_init not called")
 }
 
 pub(crate) fn kugou_mid() -> String {

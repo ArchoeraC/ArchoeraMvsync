@@ -50,8 +50,8 @@ extension _PlaybackBuildSections on _PlaybackSectionState {
       children: [
         _EngineOptionTile(
           icon: EtaIcons.stopwatchOutline,
-          title: 'Stable',
-          desc: l10n.settingsEngineStableDesc,
+          title: 'FFmpeg',
+          desc: l10n.settingsEngineFfmpegDesc,
           selected: prefs.engine == 'stable',
           busy: _engineBusy,
           onTap: () => _selectEngine('stable'),
@@ -61,7 +61,7 @@ extension _PlaybackBuildSections on _PlaybackSectionState {
           title: 'EraAudio',
           desc: l10n.settingsEngineEraAudioDesc,
           badges: [
-            (text: l10n.settingsEngineExperimental, color: scheme.error),
+            (text: l10n.settingsEngineBeta, color: scheme.error),
           ],
           selected: prefs.engine == 'eraudio',
           busy: _engineBusy,
@@ -217,6 +217,21 @@ extension _PlaybackBuildSections on _PlaybackSectionState {
               ),
             ],
           ),
+        ),
+        SettingSliderTile(
+          icon: EtaIcons.stopwatchOutline,
+          title: l10n.settingsShutdownNotice,
+          subtitle: l10n.settingsShutdownNoticeDesc,
+          value: prefs.shutdownNoticeSeconds.toDouble(),
+          min: kShutdownNoticeMin.toDouble(),
+          max: kShutdownNoticeMax.toDouble(),
+          divisions: kShutdownNoticeMax - kShutdownNoticeMin,
+          label: l10n.settingsShutdownNoticeValue(
+            seconds: prefs.shutdownNoticeSeconds,
+          ),
+          onChanged: (v) => ref
+              .read(appPrefsProvider.notifier)
+              .setShutdownNoticeSeconds(v.round()),
         ),
       ],
     );

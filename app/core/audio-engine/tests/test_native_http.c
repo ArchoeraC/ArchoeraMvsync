@@ -49,7 +49,7 @@ static int g_fail = 0;
 
 int main(void)
 {
-    printf("SKIP 原生 HTTP 测试（Windows 无 POSIX socket）\n");
+    printf("SKIP native HTTP test (no POSIX socket on Windows)\n");
     printf("ALL PASS\n");
     return 0;
 }
@@ -318,12 +318,12 @@ int main(int argc, char **argv)
     char eb[512];
     int pst = 0;
     NativeDecoder *pd = native_decoder_open(argv[1], &pinfo, &pst, eb, (int)sizeof(eb));
-    CHECK(pd != NULL, "路径后端打开成功");
+    CHECK(pd != NULL, "path backend opened");
     if (!pd) { free(file); return 1; }
 
     Srv srv;
     memset(&srv, 0, sizeof(srv));
-    CHECK(srv_start(&srv, file, file_len) == 0, "本地 Range 服务端启动");
+    CHECK(srv_start(&srv, file, file_len) == 0, "local range server started");
 
     char url[256];
     snprintf(url, sizeof(url), "http://127.0.0.1:%d/fixture", srv.port);
@@ -332,31 +332,31 @@ int main(int argc, char **argv)
     NativeInfo uinfo;
     int ust = 0;
     NativeDecoder *ud = native_decoder_open_url(url, NULL, &uinfo, &ust, eb, (int)sizeof(eb));
-    CHECK(ud != NULL, "native_decoder_open_url 打开成功");
+    CHECK(ud != NULL, "native_decoder_open_url opened successfully");
     if (ud) {
-        CHECK(uinfo.sample_rate == pinfo.sample_rate, "URL 后端采样率一致");
-        CHECK(uinfo.channels == pinfo.channels, "URL 后端声道一致");
-        CHECK(uinfo.bits_per_sample == pinfo.bits_per_sample, "URL 后端位深一致");
-        CHECK(uinfo.duration_us == pinfo.duration_us, "URL 后端时长一致");
+        CHECK(uinfo.sample_rate == pinfo.sample_rate, "URL backend sample rate match");
+        CHECK(uinfo.channels == pinfo.channels, "URL backend channels match");
+        CHECK(uinfo.bits_per_sample == pinfo.bits_per_sample, "URL backend bit depth match");
+        CHECK(uinfo.duration_us == pinfo.duration_us, "URL backend duration match");
 
         Pcm pa = {0}, pu = {0};
         long fp = drain(pd, &pa);
         long fu = drain(ud, &pu);
-        CHECK(fp > 0, "路径后端全量解码非空");
-        CHECK(fu == fp, "URL 后端帧数与路径后端一致");
+        CHECK(fp > 0, "path backend full decode not empty");
+        CHECK(fu == fp, "URL backend frame count matches path backend");
         CHECK(pa.n == pu.n && pa.n > 0 && memcmp(pa.data, pu.data, pa.n * sizeof(float)) == 0,
-              "URL 后端 PCM 与路径后端逐字节一致");
+              "URL backend PCM matches path backend byte for byte");
         pcm_free(&pu);
 
         /* seek：Range 重发定位后继续解码 */
         if (pinfo.sample_rate > 0) {
             long mid_ms = (long)(pinfo.duration_us / 2000); /* 半程 */
             int rc = native_decoder_seek_ms(ud, mid_ms);
-            CHECK(rc == 0, "URL 后端 seek 成功");
+            CHECK(rc == 0, "URL backend seek ok");
             static float tmp[4096 * 8];
             int ch = 0;
             int n = native_decoder_read(ud, tmp, 1024, &ch);
-            CHECK(n > 0, "seek 后仍能解码出帧");
+            CHECK(n > 0, "still decodes frames after seek");
         }
         native_decoder_close(ud);
 
@@ -367,14 +367,14 @@ int main(int argc, char **argv)
         NativeInfo dinfo;
         int dst = 0;
         NativeDecoder *dd = native_decoder_open_url(urld, NULL, &dinfo, &dst, eb, (int)sizeof(eb));
-        CHECK(dd != NULL, "断流续传：URL 打开成功");
+        CHECK(dd != NULL, "stream drop resume: URL opened");
         if (dd) {
             Pcm pd2 = {0};
             long fd2 = drain(dd, &pd2);
-            CHECK(fd2 == fp, "断流续传：帧数与路径后端一致");
+            CHECK(fd2 == fp, "stream drop resume: frame count matches path backend");
             CHECK(pa.n == pd2.n && pa.n > 0 &&
                       memcmp(pa.data, pd2.data, pa.n * sizeof(float)) == 0,
-                  "断流续传：PCM 与路径后端逐字节一致");
+                  "stream drop resume: PCM matches path backend byte for byte");
             pcm_free(&pd2);
             native_decoder_close(dd);
         }
@@ -387,22 +387,22 @@ int main(int argc, char **argv)
             NativeInfo uinfo2;
             int ust2 = 0;
             NativeDecoder *dp = native_decoder_open_url(url, NULL, &uinfo2, &ust2, eb, (int)sizeof(eb));
-            CHECK(dp != NULL, "池 URL 打开成功");
+            CHECK(dp != NULL, "pooled URL opened");
             if (dp) {
-                CHECK(uinfo2.sample_rate == pinfo.sample_rate, "池 URL 后端采样率一致");
+                CHECK(uinfo2.sample_rate == pinfo.sample_rate, "pooled URL sample rate match");
                 Pcm pp = {0};
                 long fpp = drain(dp, &pp);
-                CHECK(fpp == fp, "池 URL 帧数与路径后端一致");
+                CHECK(fpp == fp, "pooled URL frame count matches path backend");
                 CHECK(pa.n == pp.n && pa.n > 0 &&
                           memcmp(pa.data, pp.data, pa.n * sizeof(float)) == 0,
-                      "池 URL PCM 与路径后端逐字节一致");
+                      "pooled URL PCM matches path backend byte for byte");
                 pcm_free(&pp);
                 native_decoder_close(dp);
             }
-            CHECK(native_decoder_stream_opens() > b2, "池路径命中");
+            CHECK(native_decoder_stream_opens() > b2, "pool path hit");
             native_decoder_pool_end();
         } else {
-            CHECK(0, "池启动失败");
+            CHECK(0, "pool start failed");
         }
 
         pcm_free(&pa);
@@ -414,14 +414,14 @@ int main(int argc, char **argv)
          * （本文件远不足 200000 帧）以确保 open 成功后**读阶段**才阻塞。 */
         {
             srv.stall_prefix = file_len > 4096 ? (file_len - 4096) : (file_len / 2);
-            CHECK(native_decoder_pool_begin(1, 2, 8) == 0, "中断测试池启动");
+            CHECK(native_decoder_pool_begin(1, 2, 8) == 0, "abort test pool started");
 
             char urls[256];
             snprintf(urls, sizeof(urls), "http://127.0.0.1:%d/stall", srv.port);
             NativeInfo ainfo;
             int ast = 0;
             NativeDecoder *ap = native_decoder_open_url(urls, NULL, &ainfo, &ast, eb, (int)sizeof(eb));
-            CHECK(ap != NULL, "停滞 URL 池打开成功");
+            CHECK(ap != NULL, "stalled URL pool opened");
             if (!ap) fprintf(stderr, "  stall open status=%d err=%s\n", ast, eb + 4);
             if (ap) {
                 AbortArg aa = { ap };
@@ -436,10 +436,10 @@ int main(int argc, char **argv)
                     long ms = (long)(t1.tv_sec - t0.tv_sec) * 1000 +
                               (long)(t1.tv_nsec - t0.tv_nsec) / 1000000;
                     pthread_join(th, NULL);
-                    CHECK(an < 200000, "停滞读在 abort 后返回（未凑满请求帧）");
-                    CHECK(ms < 3000, "abort 在读超时前解阻塞（<3s）");
+                    CHECK(an < 200000, "stalled read returns after abort (requested frames not filled)");
+                    CHECK(ms < 3000, "abort unblocks read before read timeout (<3 s)");
                 } else {
-                    CHECK(0, "abort 线程创建");
+                    CHECK(0, "abort thread created");
                 }
                 native_decoder_close(ap);
             }
@@ -447,7 +447,7 @@ int main(int argc, char **argv)
             native_decoder_pool_end();
         }
     } else {
-        fprintf(stderr, "  URL 打开失败 status=%d err=%s\n", ust, eb + 4);
+        fprintf(stderr, "  URL open failed status=%d err=%s\n", ust, eb + 4);
     }
 
     /* 失败契约：不可达地址 → NULL + 非 0 状态码（供上层回退） */
@@ -456,8 +456,8 @@ int main(int argc, char **argv)
         int bst = 0;
         NativeDecoder *bd = native_decoder_open_url(
             "http://127.0.0.1:1/none", NULL, &bad, &bst, eb, (int)sizeof(eb));
-        CHECK(bd == NULL, "不可达地址返回 NULL");
-        CHECK(bst != 0, "不可达地址写非 0 状态码");
+        CHECK(bd == NULL, "unreachable address returns NULL");
+        CHECK(bst != 0, "unreachable address sets non-zero status");
         if (bd) native_decoder_close(bd);
     }
     /* 非 http(s) 协议 → NULL */
@@ -466,7 +466,7 @@ int main(int argc, char **argv)
         int bst = 0;
         NativeDecoder *bd = native_decoder_open_url(
             "ftp://127.0.0.1/x", NULL, &bad, &bst, eb, (int)sizeof(eb));
-        CHECK(bd == NULL, "非 http(s) 协议返回 NULL");
+        CHECK(bd == NULL, "non-http(s) scheme returns NULL");
         if (bd) native_decoder_close(bd);
     }
 

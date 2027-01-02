@@ -117,7 +117,7 @@ Future<String> _writeCover() async {
 
 void main() {
   group('coverToneColors', () {
-    test('同一基色推导稳定，暗端更暗、亮端更亮', () {
+    test('derivation from one base color is stable: darker dark end, lighter light end', () {
       final first = coverToneColors(_base);
       final second = coverToneColors(_base);
       expect(first.dark, second.dark);
@@ -127,29 +127,29 @@ void main() {
       expect(
         first.dark.computeLuminance(),
         lessThan(baseLum),
-        reason: '暗端应比基色暗',
+        reason: 'the dark end must be darker than the base',
       );
       expect(
         first.light.computeLuminance(),
         greaterThan(baseLum),
-        reason: '亮端应比基色亮',
+        reason: 'the light end must be lighter than the base',
       );
       expect(first.dark.a, 1.0);
       expect(first.light.a, 1.0);
     });
 
-    test('亮端色相向负方向偏移约 30°（矩阵法近似）', () {
+    test('the light end shifts its hue about -30 degrees (matrix approximation)', () {
       final tone = coverToneColors(_base);
       final baseHue = HSVColor.fromColor(_base).hue;
       final lightHue = HSVColor.fromColor(tone.light).hue;
       // 归一化到 (-180, 180]，比较偏移方向与幅度。
       var delta = (lightHue - baseHue) % 360;
       if (delta > 180) delta -= 360;
-      expect(delta, lessThan(0), reason: '应朝负方向旋转色相');
+      expect(delta, lessThan(0), reason: 'the hue must rotate in the negative direction');
       expect(delta, closeTo(kCoverToneHueShift, 12));
     });
 
-    test('灰色基色旋转色相后仍是灰', () {
+    test('a gray base stays gray after a hue rotation', () {
       const gray = Color(0xFF808080);
       final tone = coverToneColors(gray);
       final hsv = HSVColor.fromColor(tone.light);
@@ -160,7 +160,7 @@ void main() {
       );
     });
 
-    test('渐变方向为右下 → 左上（对应 CSS to top left）', () {
+    test('the gradient runs from bottom right to top left (CSS to top left)', () {
       final gradient = coverToneGradient(_base);
       expect(gradient.begin, Alignment.bottomRight);
       expect(gradient.end, Alignment.topLeft);
@@ -170,7 +170,7 @@ void main() {
   });
 
   group('CoverToneBackground', () {
-    testWidgets('无封面时回退默认渐变且不抛异常', (tester) async {
+    testWidgets('falls back to the default gradient without artwork and does not throw', (tester) async {
       // stub 故意返回颜色：无封面时也必须忽略它、走兜底渐变。
       await tester.pumpWidget(_wrap(const CoverToneBackground(cover: null)));
       expect(tester.takeException(), isNull);
@@ -184,7 +184,7 @@ void main() {
       expect(gradient.end, expected.end);
     });
 
-    testWidgets('有封面且取到主色时使用主色低对比渐变', (tester) async {
+    testWidgets('uses a low-contrast gradient of the dominant color when resolved from artwork', (tester) async {
       await tester.pumpWidget(
         _wrap(const CoverToneBackground(cover: 'file:///tmp/cover.png')),
       );
@@ -192,7 +192,7 @@ void main() {
       expect(_gradientOf(tester).colors, coverToneGradient(_base).colors);
     });
 
-    testWidgets('切歌换色过渡期间不抛异常', (tester) async {
+    testWidgets('does not throw during the color transition on a track switch', (tester) async {
       await tester.pumpWidget(
         _wrap(const CoverToneBackground(cover: 'file:///a.png')),
       );
@@ -216,7 +216,7 @@ void main() {
     });
   });
 
-  testWidgets('取色不受 themeSource / followCoverColor 门控，切走样式后清空', (tester) async {
+  testWidgets('color extraction ignores the themeSource / followCoverColor gates and clears after switching styles', (tester) async {
     late final String path;
     await tester.runAsync(() async => path = await _writeCover());
 
@@ -249,7 +249,7 @@ void main() {
       addTearDown(sub.close);
       return done.future.timeout(const Duration(seconds: 10));
     });
-    expect(color, isNotNull, reason: '默认主题下 coverTone 也必须取到封面色');
+    expect(color, isNotNull, reason: 'coverTone must resolve an artwork color under the default theme');
 
     // 切到其它背景样式 → 颜色清空（避免常驻旧色），但缓存保留。
     final prefs = container.read(appPrefsProvider.notifier) as _StubPrefs;

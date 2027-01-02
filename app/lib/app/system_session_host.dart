@@ -11,8 +11,9 @@
 /// 保存播放现场 → flush 凭据队列 → 平台桥接收尾 → exit(0)。
 ///
 /// 事件边界（见 `archoera_platform.h` 的 `APL_EVENT_SESSION_END`）：
-/// - Linux：SIGTERM（systemd/logind 终止用户会话时投递）；
-/// - Windows：WM_QUERYENDSESSION / WM_ENDSESSION；
+/// - Linux：logind PrepareForShutdown(true) / SIGTERM·SIGHUP·SIGINT；
+/// - Windows：WM_ENDSESSION(wParam=TRUE)（WM_QUERYENDSESSION 只回 TRUE，会话被
+///   其它应用/用户取消时不产生该事件）；
 /// - macOS：NSWorkspaceWillPowerOffNotification。
 /// **休眠 / 待机 / 锁屏 / 熄屏不产生该事件**，仍由节能服务降频处理。
 library;
@@ -23,10 +24,13 @@ import 'dart:io' show exit;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../l10n/l10n.dart';
 import '../services/log/log.dart';
 import '../services/platform/platform_bindings.dart' show AplSessionEndEvent;
 import '../services/platform/platform_capabilities.dart';
+import '../stores/app_prefs.dart';
 import 'app_quit.dart';
+import 'shutdown_countdown.dart';
 
 class SystemSessionHost extends ConsumerStatefulWidget {
   const SystemSessionHost({super.key, required this.child});
@@ -40,8 +44,15 @@ class SystemSessionHost extends ConsumerStatefulWidget {
 class _SystemSessionHostState extends ConsumerState<SystemSessionHost> {
   StreamSubscription<AplSessionEndEvent>? _sub;
 
-  /// 防止 WM_QUERYENDSESSION + WM_ENDSESSION 双事件重复进入退出流程。
+  /// 防止同一会话结束在多条来源上重复进入退出流程（Linux 的 logind 通知与
+  /// TERM/HUP/INT 信号、macOS 的多路通知都可能各投递一次）。
   bool _quitting = false;
+
+  /// 关机/注销倒计时剩余秒数（null = 不在倒计时）。
+  int? _countdownSeconds;
+
+  /// 倒计时结束信号：[_showExitCountdown] 等它，退出流程据此继续。
+  Completer<void>? _countdownDone;
 
   @override
   void initState() {
@@ -55,24 +66,72 @@ class _SystemSessionHostState extends ConsumerState<SystemSessionHost> {
   Future<void> _onSessionEnd() async {
     if (_quitting) return;
     _quitting = true;
-    Log.i('lifecycle', '收到系统关机/注销信号，保存状态后主动退出');
+    // 提示秒数只在系统结束会话时生效；0 = 不提示，保存后直接退出。
+    final seconds = ref.read(appPrefsProvider).shutdownNoticeSeconds;
+    Log.i(
+      'lifecycle',
+      'received system shutdown/logout signal (notice: ${seconds}s), '
+      'saving state then quitting',
+    );
     try {
-      await quitApplication(ref, reason: '系统关机/注销');
+      await quitApplication(
+        ref,
+        reason: 'system shutdown/logout',
+        // 倒计时排在落盘/桥接收尾之后：提示期间数据已经安全，等待不会伤到保存。
+        beforeExit: seconds > 0 ? () => _showExitCountdown(seconds) : null,
+      );
     } catch (e, st) {
       // 落盘/桥接收尾失败也不能把进程留在关机流程里：系统随后会 SIGKILL，
       // 这里主动结束，至少保证不再弹窗阻塞关机。
-      Log.e('lifecycle', '会话结束退出失败，强制结束：$e\n$st');
+      Log.e('lifecycle', 'session end quit failed, forcing exit: $e\n$st');
       exit(0);
     }
+  }
+
+  /// 展示「即将退出」倒计时，等它走完再返回（提示只告知，不提供取消）。
+  Future<void> _showExitCountdown(int seconds) {
+    if (!mounted) return Future<void>.value();
+    final done = Completer<void>();
+    _countdownDone = done;
+    setState(() => _countdownSeconds = seconds);
+    return done.future;
+  }
+
+  void _onCountdownFinished() {
+    if (mounted) setState(() => _countdownSeconds = null);
+    final done = _countdownDone;
+    _countdownDone = null;
+    if (done != null && !done.isCompleted) done.complete();
   }
 
   @override
   void dispose() {
     unawaited(_sub?.cancel());
     _sub = null;
+    // 卸载时不能让退出流程一直等一个再也不会结束的倒计时。
+    final done = _countdownDone;
+    _countdownDone = null;
+    if (done != null && !done.isCompleted) done.complete();
     super.dispose();
   }
 
   @override
-  Widget build(BuildContext context) => widget.child;
+  Widget build(BuildContext context) {
+    final countdown = _countdownSeconds;
+    if (countdown == null) return widget.child;
+    final l10n = ref.watch(l10nProvider);
+    return Stack(
+      children: [
+        widget.child,
+        Positioned.fill(
+          child: ShutdownCountdownBanner(
+            seconds: countdown,
+            label: (remaining) =>
+                l10n.shutdownNoticeCountdown(seconds: remaining),
+            onDone: _onCountdownFinished,
+          ),
+        ),
+      ],
+    );
+  }
 }

@@ -135,7 +135,7 @@ class _KugouCollection extends CollectionPlatform with StoreBackedLiked {
     CoverItem item,
   ) {
     final lib = _libraryItems[item.id];
-    if (lib?.isLiked ?? item.title == '我喜欢') {
+    if (lib?.isLiked ?? item.title == context.l10n.sidebarLiked) {
       showKugouTracksDialog(
         context,
         title: item.title,

@@ -35,7 +35,7 @@ class _FakeAuth extends NeteaseAuthNotifier {
 }
 
 void main() {
-  testWidgets('PlaylistHeaderActions 首帧不修改 provider', (tester) async {
+  testWidgets('PlaylistHeaderActions does not modify the provider on its first frame', (tester) async {
     final container = ProviderContainer(
       overrides: [
         neteaseAuthProvider.overrideWith(_FakeAuth.new),

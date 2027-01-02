@@ -20,6 +20,7 @@ import 'cookie.dart';
 import 'crypto.dart' as nm;
 import 'device.dart';
 import 'xeapi.dart' as xeapi;
+import '../../../l10n/l10n.dart' show currentL10n;
 
 /// 调用方传入的可选参数
 class NeteaseRequestOptions {
@@ -444,7 +445,7 @@ Future<NeteaseResponse> createRequest(
   } catch (_) {
     // 解析/解密失败一律视为上游 5xx，避免把坏响应伪装成 code=200 成功。
     final status = response.statusCode >= 400 ? response.statusCode : 502;
-    parsed = {'code': status, 'msg': '网易云响应解析失败'};
+    parsed = {'code': status, 'msg': currentL10n().ntErrParseFailed};
   }
 
   if (parsed['code'] != null) parsed['code'] = (parsed['code'] as num).toInt();

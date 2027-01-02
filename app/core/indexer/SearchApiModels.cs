@@ -28,10 +28,10 @@ internal static class SearchApiCodes
     /// <summary>IO / 磁盘满 / 只读。</summary>
     public const int Io = 5;
 
-    /// <summary>内存不足。</summary>
+    /// <summary>out of memory。</summary>
     public const int OutOfMemory = 6;
 
-    /// <summary>已取消（正常路径，不告警）。</summary>
+    /// <summary>canceled（正常路径，不告警）。</summary>
     public const int Canceled = 7;
 
     /// <summary>内部错误（bug）。</summary>
@@ -74,7 +74,7 @@ internal sealed class SearchApiError
         => new()
         {
             Code = SearchApiCodes.InvalidRequest,
-            Message = $"请求字段 {field} 在 ABI v2 已废弃（不要传旧字段，语义由 api:2 定义）",
+            Message = $"request field {field} was removed in ABI v2 (do not send legacy fields, semantics are defined by api:2)",
             Reason = "deprecated_field",
             Field = field,
         };
@@ -83,7 +83,7 @@ internal sealed class SearchApiError
         => new()
         {
             Code = SearchApiCodes.InvalidRequest,
-            Message = "请求 api 必须为 2（不做 api:1 兼容）",
+            Message = "request api must be 2 (no api:1 compatibility)",
             Reason = "unsupported_api",
             Field = "api",
             Expected = SearchApiRequest.ApiVersion,
@@ -100,10 +100,10 @@ internal sealed class SearchApiError
         => new() { Code = SearchApiCodes.Io, Message = message, Reason = "io_error" };
 
     public static SearchApiError OutOfMemory()
-        => new() { Code = SearchApiCodes.OutOfMemory, Message = "内存不足", Reason = "out_of_memory" };
+        => new() { Code = SearchApiCodes.OutOfMemory, Message = "out of memory", Reason = "out_of_memory" };
 
     public static SearchApiError Canceled()
-        => new() { Code = SearchApiCodes.Canceled, Message = "已取消", Reason = "canceled" };
+        => new() { Code = SearchApiCodes.Canceled, Message = "canceled", Reason = "canceled" };
 
     public static SearchApiError Internal(string message)
         => new() { Code = SearchApiCodes.Internal, Message = message, Reason = "internal_error" };

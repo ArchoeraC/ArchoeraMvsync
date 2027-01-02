@@ -24,11 +24,11 @@ internal static class Program
 {
     private const string Usage =
         """
-        用法: EraStoreBench [--profile quick|30k|full] [--out <目录>] [--only build|open|query|merge|verify]
-          --profile  语料规模（默认 quick：5,000 docs；30k：30,000 docs（约 1 分钟）；
-                     full：50,000 docs，需 ALLOW_LONG_BENCH=1）
-          --out      输出目录（默认当前目录下的 out/）
-          --only     只跑一个子命令（仍会先构建索引作夹具）
+        usage: EraStoreBench [--profile quick|30k|full] [--out <dir>] [--only build|open|query|merge|verify]
+          --profile  corpus size (default quick: 5,000 docs; 30k: 30,000 docs (~1 minute);
+                     full: 50,000 docs, needs ALLOW_LONG_BENCH=1)
+          --out      output directory (default out/ under the current directory)
+          --only     run a single subcommand (still builds the index as a fixture first)
         """;
 
     /// <summary>固定 file_uuid / created_ms：同输入必得同字节。</summary>
@@ -57,15 +57,15 @@ internal static class Program
             switch (args[i])
             {
                 case "--profile":
-                    if (++i >= args.Length) return Fail("--profile 缺少取值");
+                    if (++i >= args.Length) return Fail("--profile is missing a value");
                     profile = args[i];
                     break;
                 case "--out":
-                    if (++i >= args.Length) return Fail("--out 缺少取值");
+                    if (++i >= args.Length) return Fail("--out is missing a value");
                     outDir = args[i];
                     break;
                 case "--only":
-                    if (++i >= args.Length) return Fail("--only 缺少取值");
+                    if (++i >= args.Length) return Fail("--only is missing a value");
                     only = args[i];
                     break;
                 case "-h":
@@ -73,22 +73,22 @@ internal static class Program
                     Console.Error.WriteLine(Usage);
                     return 0;
                 default:
-                    return Fail($"未知参数 {args[i]}");
+                    return Fail($"unknown argument {args[i]}");
             }
         }
 
         if (profile is not ("quick" or "30k" or "full"))
-            return Fail($"--profile 只接受 quick / 30k / full（收到 {profile}）");
+            return Fail($"--profile only accepts quick / 30k / full (got {profile})");
 
         if (profile == "full" && Environment.GetEnvironmentVariable("ALLOW_LONG_BENCH") != "1")
         {
             Console.Error.WriteLine(
-                "PROFILE=full 是约 15 分钟的满负载基准；确需运行请显式设置 ALLOW_LONG_BENCH=1。");
+                "PROFILE=full is a ~15 minute full-load benchmark; set ALLOW_LONG_BENCH=1 explicitly to run it.");
             return 2;
         }
 
         if (only is not null && only is not ("build" or "open" or "query" or "merge" or "verify"))
-            return Fail($"--only 只接受 build|open|query|merge|verify（收到 {only}）");
+            return Fail($"--only only accepts build|open|query|merge|verify (got {only})");
 
         var phases = new HashSet<string>(StringComparer.Ordinal);
         if (only is not null) phases.Add(only);
@@ -147,7 +147,7 @@ internal static class Program
                     $"[build] {docCount} docs / {build.SegmentCount} segments in"
                     + $" {buildWatch.Elapsed.TotalSeconds:F2}s, {build.Manifest.FileBytes / 1024.0 / 1024.0:F2} MB"
                     + $", rss peak {rssMb:F1} MB (managed {managedMb:F1} MB) -> build.json / footprint.json"
-                    + $"（{footprint.BytesPerTrack:F0} B/doc）");
+                    + $"({footprint.BytesPerTrack:F0} B/doc)");
             }
 
             if (Wants("open"))
@@ -194,7 +194,7 @@ internal static class Program
         }
         catch (Exception e)
         {
-            Console.Error.WriteLine($"[bench] 失败: {e.GetType().Name}: {e.Message}");
+            Console.Error.WriteLine($"[bench] failed: {e.GetType().Name}: {e.Message}");
             return 1;
         }
         finally
@@ -373,7 +373,7 @@ internal static class Program
                 var next = i + 1 < terms.Count ? (long)terms[i + 1].PostOffset : postingsLength;
                 if (next <= offset)
                     throw new InvalidDataException(
-                        $"seg={segmentId} 词条 PostOffset 非严格递增（{offset} -> {next}），格式假设已被破坏");
+                        $"seg={segmentId} term PostOffset not strictly increasing ({offset} -> {next}), format assumption broken");
 
                 var target = f.Fields[terms[i].Field];
                 target.Terms++;
@@ -466,7 +466,7 @@ internal static class Program
         var raw = File.ReadAllBytes(indexPath);
         Manifest manifest;
         using (var file = IndexFile.Open(indexPath))
-            manifest = file.Current ?? throw new InvalidDataException("索引没有有效提交");
+            manifest = file.Current ?? throw new InvalidDataException("index has no valid commit");
         var readers = OpenReaders(raw, manifest);
         var term = corpus.Vocabulary[0];
         var start = Stopwatch.GetTimestamp();
@@ -507,7 +507,7 @@ internal static class Program
             coldCount = file.Current?.DocCount ?? 0;
         coldWatch.Stop();
         if (coldCount != expected.DocCount)
-            throw new InvalidDataException($"冷开文档数 {coldCount} != 构建结果 {expected.DocCount}");
+            throw new InvalidDataException($"cold open doc count {coldCount} != build result {expected.DocCount}");
 
         var warm = new List<double>(5);
         for (var i = 0; i < 5; i++)
@@ -566,7 +566,7 @@ internal static class Program
         var raw = File.ReadAllBytes(indexPath);
         Manifest manifest;
         using (var file = IndexFile.Open(indexPath))
-            manifest = file.Current ?? throw new InvalidDataException("索引没有有效提交");
+            manifest = file.Current ?? throw new InvalidDataException("index has no valid commit");
 
         var readers = OpenReaders(raw, manifest);
 
@@ -764,7 +764,7 @@ internal static class Program
     {
         Manifest manifest;
         using (var file = IndexFile.Open(indexPath))
-            manifest = file.Current ?? throw new InvalidDataException("索引没有有效提交");
+            manifest = file.Current ?? throw new InvalidDataException("index has no valid commit");
 
         var segments = SegmentIds(manifest);
         var inputs = segments.Take(2).ToArray();
@@ -799,7 +799,7 @@ internal static class Program
         var body = Tombstones.Write(dead);
 
         using var file = IndexFile.Open(indexPath);
-        var manifest = file.Current ?? throw new InvalidDataException("索引没有有效提交");
+        var manifest = file.Current ?? throw new InvalidDataException("index has no valid commit");
         var appended = file.AppendSection(SectionKind.Tombs, body, (uint)dead.Count);
         manifest.Sections.Add(new SectionRef
         {
@@ -906,7 +906,7 @@ internal static class Program
 
     private static SectionRef Section(Manifest manifest, SectionKind kind, ushort segmentId) =>
         FindSection(manifest, kind, segmentId)
-        ?? throw new InvalidDataException($"缺少 {kind} 段（seg={segmentId}）");
+        ?? throw new InvalidDataException($"missing {kind} segment (seg={segmentId})");
 
     private static SectionRef? FindSection(Manifest manifest, SectionKind kind, ushort segmentId)
     {

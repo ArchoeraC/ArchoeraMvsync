@@ -5,14 +5,47 @@
 part of '../playback_slider.dart';
 
 class _PlaybackSliderState extends State<PlaybackSlider>
-    with SingleTickerProviderStateMixin {
+    with TickerProviderStateMixin {
   /// 细条状态圆点直径（与主题 thumb（半径 6）一致，悬停切换不跳动）。
   static const double _barThumbSize = 12;
+
+  /// 拖动态轨道加粗到的系数（相对静止轨道粗细）。
+  static const double _dragTrackScale = 2.0;
 
   bool _hovered = false;
   bool _dragging = false;
   bool _barDragging = false;
+  bool _pressing = false;
   double _barValue = 0;
+
+  /// 交互态进度（0 = 静止简洁细条，1 = 悬停/拖动展开）。
+  /// 轨道粗细、圆点直径与滑块圆点都由它平滑驱动，避免细条 ↔ 拖动
+  /// 之间「瞬间跳变」的硬切观感。
+  late final AnimationController _activeCtrl = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 180),
+    reverseDuration: const Duration(milliseconds: 240),
+  );
+
+  /// 当前是否应处于展开态：
+  /// - 任意拖动（含 `showThumb=false` 的纯条，拖动时轨道同样平滑加粗）；
+  /// - 或允许显示滑块（[PlaybackSlider.showThumb]）且指针悬停。
+  bool get _active =>
+      _dragging || _barDragging || (widget.showThumb && _hovered);
+
+  /// 依当前 [_active] 启停展开动画（性能模式下直切）。
+  void _syncActive() {
+    final target = _active ? 1.0 : 0.0;
+    if (noAnim(context)) {
+      _activeCtrl.value = target;
+      return;
+    }
+    if (target == 1) {
+      _activeCtrl.forward();
+    } else {
+      _activeCtrl.reverse();
+    }
+  }
 
   /// 过渡发光呼吸（对齐 SPlayer `s-slider-breathe`：1.4s 往返）；仅
   /// [PlaybackSlider.glow] 为真时运转，性能模式（noAnim）下停在中间值。
@@ -29,12 +62,15 @@ class _PlaybackSliderState extends State<PlaybackSlider>
   void didChangeDependencies() {
     super.didChangeDependencies();
     _syncGlow();
+    // 性能模式切换后按当前交互态直切（不影响已在进行中的悬停/拖动）。
+    _syncActive();
   }
 
   @override
   void didUpdateWidget(covariant PlaybackSlider oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.glow != widget.glow) _syncGlow();
+    if (oldWidget.showThumb != widget.showThumb) _syncActive();
   }
 
   /// 依当前 [PlaybackSlider.glow] 启停呼吸动画。
@@ -59,6 +95,7 @@ class _PlaybackSliderState extends State<PlaybackSlider>
   @override
   void dispose() {
     _glowCtrl.dispose();
+    _activeCtrl.dispose();
     super.dispose();
   }
 
@@ -110,10 +147,12 @@ class _PlaybackSliderState extends State<PlaybackSlider>
       child: MouseRegion(
         onEnter: (_) {
           setState(() => _hovered = true);
+          _syncActive();
           _syncTip();
         },
         onExit: (_) {
           setState(() => _hovered = false);
+          _syncActive();
           _syncTip();
         },
         onHover: (e) => setState(() => _hoverDx = e.localPosition.dx),
@@ -128,11 +167,22 @@ class _PlaybackSliderState extends State<PlaybackSlider>
                 c.maxWidth,
                 c.maxHeight,
               );
-              return widget.showThumb &&
+              return AnimatedBuilder(
+                animation: _activeCtrl,
+                builder: (context, _) {
+                  final t = Curves.easeOutCubic.transform(_activeCtrl.value);
+                  // 悬停/拖动展开 Material Slider；其余保持简洁细条。
+                  // （showThumb=false 纯条永不展开 Slider，只走细条路径。）
+                  final expanded =
+                      widget.showThumb &&
                       (_hovered || _dragging) &&
-                      !_barDragging
-                  ? _buildSlider(scheme, rect)
-                  : _buildBar(scheme, rect);
+                      !_barDragging;
+                  if (!expanded) {
+                    return _buildBar(scheme, rect, t);
+                  }
+                  return _buildSlider(scheme, rect, t);
+                },
+              );
             },
           ),
         ),
@@ -205,28 +255,43 @@ class _PlaybackSliderState extends State<PlaybackSlider>
     );
   }
 
-  Widget _buildSlider(ColorScheme scheme, Rect rect) {
+  Widget _buildSlider(ColorScheme scheme, Rect rect, double t) {
+    // 展开态：轨道随 t 平滑加粗、圆点随 t 平滑放大；静止时回落到基础值。
+    final st = SliderTheme.of(context);
+    final baseTrack = widget.trackHeight ?? st.trackHeight;
+    final baseThumb = st.thumbShape is RoundSliderThumbShape
+        ? (st.thumbShape! as RoundSliderThumbShape).enabledThumbRadius
+        : 6.0;
+    // 圆点：静止细条无圆点，展开时从 0 长到基础半径，收起时缩回。
+    final thumbRadius = baseThumb * t;
     return Stack(
       alignment: Alignment.center,
       clipBehavior: Clip.none,
       children: [
         _maybeMirror(
           SliderTheme(
-            data: SliderTheme.of(context).copyWith(
-              trackHeight: widget.trackHeight,
+            data: st.copyWith(
+              trackHeight: baseTrack == null
+                  ? null
+                  : baseTrack * (1.0 + (_dragTrackScale - 1.0) * t),
               activeTrackColor: widget.buffering
                   ? scheme.primary.withValues(alpha: 0.35)
                   : null,
+              thumbShape: RoundSliderThumbShape(
+                enabledThumbRadius: thumbRadius,
+              ),
             ),
             child: Slider(
               value: widget.value,
               max: widget.max,
               onChangeStart: (v) {
                 setState(() => _dragging = true);
+                _syncActive();
                 _syncTip();
               },
               onChangeEnd: (v) {
                 setState(() => _dragging = false);
+                _syncActive();
                 _syncTip();
                 widget.onChangeEnd?.call(v);
               },
@@ -251,7 +316,7 @@ class _PlaybackSliderState extends State<PlaybackSlider>
     );
   }
 
-  Widget _buildBar(ColorScheme scheme, Rect rect) {
+  Widget _buildBar(ColorScheme scheme, Rect rect, double t) {
     final max = widget.max <= 0 ? 1.0 : widget.max;
     final ratio = (widget.value / max).clamp(0.0, 1.0);
     final trackColor = scheme.onSurface.withValues(alpha: 0.12);
@@ -264,11 +329,22 @@ class _PlaybackSliderState extends State<PlaybackSlider>
       return (_prank ? 1.0 - t : t) * max;
     }
 
-    // 进度填充矩形：奇怪的特效下从右缘向左生长。
+    // 拖动/展开态：轨道相对静止高度平滑加粗（居中放大，不改变轨道位
+    // 置与进度映射），避免细条 → 拖动粗条之间硬切跳变。
+    final barTrack = rect.height * (1.0 + (_dragTrackScale - 1.0) * t);
+    final barRect = Rect.fromLTWH(
+      rect.left,
+      rect.center.dy - barTrack / 2,
+      rect.width,
+      barTrack,
+    );
+
+    // 进度填充矩形：跟随当前（可能加粗后的）轨道矩形；奇怪的特效下从
+    // 右缘向左生长。
     Rect progressRect() {
       final filled = rect.width * ratio;
       final left = _prank ? rect.left + rect.width - filled : rect.left;
-      return Rect.fromLTWH(left, rect.top, filled, rect.height);
+      return Rect.fromLTWH(left, barRect.top, filled, barRect.height);
     }
 
     // 当前进度的横向位置（拖动圆点用）。
@@ -279,16 +355,22 @@ class _PlaybackSliderState extends State<PlaybackSlider>
     void endBarDrag(double v) {
       if (!_barDragging) return;
       setState(() => _barDragging = false);
+      _syncActive();
       _syncTip();
       widget.onChangeEnd?.call(v);
     }
+
+    // 拖动圆点：直径与展开态 Slider 圆点（基础半径 × t，直径 12×t）
+    // 严格一致，随 t 从 0 渐显并放大，收起时同步缩回 —— 避免悬停离开
+    // 切回细条时圆点反而比展开态更大。
+    final thumbSize = _barThumbSize * t;
 
     final stack = Stack(
       alignment: Alignment.center,
       clipBehavior: Clip.none,
       children: [
         Positioned.fromRect(
-          rect: rect,
+          rect: barRect,
           child: ClipRRect(
             borderRadius: BorderRadius.circular(2),
             child: ColoredBox(color: trackColor),
@@ -332,23 +414,26 @@ class _PlaybackSliderState extends State<PlaybackSlider>
             child: ColoredBox(color: progressColor),
           ),
         ),
-        if (widget.buffering) _bufferLayer(scheme, rect),
+        if (widget.buffering) _bufferLayer(scheme, barRect),
         // 触摸拖动：细条无滑块，补一个跟随的圆点（时间提示走 Overlay）。
         // showThumb=false（Vutron 纯条）时连这个圆点也不画。
-        if (widget.showThumb && _barDragging)
+        if (widget.showThumb && (_barDragging || t > 0.001))
           Positioned(
-            left: (valueDx() - _barThumbSize / 2).clamp(
+            left: (valueDx() - thumbSize / 2).clamp(
               rect.left,
-              rect.right - _barThumbSize,
+              rect.right - thumbSize,
             ),
-            top: rect.center.dy - _barThumbSize / 2,
+            top: rect.center.dy - thumbSize / 2,
             child: IgnorePointer(
-              child: Container(
-                width: _barThumbSize,
-                height: _barThumbSize,
-                decoration: BoxDecoration(
-                  color: scheme.primary,
-                  shape: BoxShape.circle,
+              child: Opacity(
+                opacity: (t * 2).clamp(0.0, 1.0),
+                child: Container(
+                  width: thumbSize,
+                  height: thumbSize,
+                  decoration: BoxDecoration(
+                    color: scheme.primary,
+                    shape: BoxShape.circle,
+                  ),
                 ),
               ),
             ),
@@ -356,30 +441,53 @@ class _PlaybackSliderState extends State<PlaybackSlider>
       ],
     );
     if (widget.onChanged == null && widget.onChangeEnd == null) return stack;
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTapUp: (d) {
-        final v = valueAt(d.localPosition.dx);
-        widget.onChanged?.call(v);
-        widget.onChangeEnd?.call(v);
-      },
-      onHorizontalDragStart: (d) {
-        _hoverDx = d.localPosition.dx;
-        _barValue = valueAt(d.localPosition.dx);
-        setState(() => _barDragging = true);
-        _syncTip();
-        widget.onChanged?.call(_barValue);
-      },
-      onHorizontalDragUpdate: (d) {
-        _hoverDx = d.localPosition.dx;
-        _barValue = valueAt(d.localPosition.dx);
-        // 拖动位置变化需让 Overlay 气泡跟随：更新即触发重建。
-        setState(() {});
-        widget.onChanged?.call(_barValue);
-      },
-      onHorizontalDragEnd: (d) => endBarDrag(valueAt(d.localPosition.dx)),
-      onHorizontalDragCancel: () => endBarDrag(_barValue),
-      child: stack,
+    // 细条交互：点按/拖动都有可见反馈（按下色层 + 拖动加粗）。
+    final bandTop = (rect.center.dy - 14).clamp(0.0, double.infinity);
+    final bandBottom = (widget.height - rect.center.dy - 14).clamp(
+      0.0,
+      double.infinity,
+    );
+    return SStateOverlay(
+      pressed: _pressing || _barDragging,
+      hovered: _hovered,
+      borderRadius: BorderRadius.circular(8),
+      overlayPadding: EdgeInsets.only(top: bandTop, bottom: bandBottom),
+      stateColor: scheme.primary,
+      pressedColor: scheme.primary.withValues(alpha: 0.08),
+      hoverColor: scheme.primary.withValues(alpha: 0.04),
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTapDown: (_) {
+          if (!_pressing) setState(() => _pressing = true);
+        },
+        onTapUp: (d) {
+          if (_pressing) setState(() => _pressing = false);
+          final v = valueAt(d.localPosition.dx);
+          widget.onChanged?.call(v);
+          widget.onChangeEnd?.call(v);
+        },
+        onTapCancel: () {
+          if (_pressing) setState(() => _pressing = false);
+        },
+        onHorizontalDragStart: (d) {
+          _hoverDx = d.localPosition.dx;
+          _barValue = valueAt(d.localPosition.dx);
+          setState(() => _barDragging = true);
+          _syncActive();
+          _syncTip();
+          widget.onChanged?.call(_barValue);
+        },
+        onHorizontalDragUpdate: (d) {
+          _hoverDx = d.localPosition.dx;
+          _barValue = valueAt(d.localPosition.dx);
+          // 拖动位置变化需让 Overlay 气泡跟随：更新即触发重建。
+          setState(() {});
+          widget.onChanged?.call(_barValue);
+        },
+        onHorizontalDragEnd: (d) => endBarDrag(valueAt(d.localPosition.dx)),
+        onHorizontalDragCancel: () => endBarDrag(_barValue),
+        child: stack,
+      ),
     );
   }
 

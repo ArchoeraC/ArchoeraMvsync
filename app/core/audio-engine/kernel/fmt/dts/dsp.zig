@@ -74,22 +74,24 @@ pub inline fn clip23(a: i32) i32 {
 // dcadct.c —— 32/64 点"半 IMDCT"（定点）
 // ---------------------------------------------------------------------------
 
+// sum_a/b/c/d 的输出在 imdctHalf32/64 中紧随 clp_v；把 clip23 融进写入侧，
+// 省去随后对整段缓冲的二次读改写（数值与先写后逐元素 clamp 完全一致）。
 fn sum_a(input: []const i32, output: []i32, len: usize) void {
-    for (0..len) |i| output[i] = input[2 * i] + input[2 * i + 1];
+    for (0..len) |i| output[i] = clip23(input[2 * i] + input[2 * i + 1]);
 }
 
 fn sum_b(input: []const i32, output: []i32, len: usize) void {
-    output[0] = input[0];
-    for (1..len) |i| output[i] = input[2 * i] + input[2 * i - 1];
+    output[0] = clip23(input[0]);
+    for (1..len) |i| output[i] = clip23(input[2 * i] + input[2 * i - 1]);
 }
 
 fn sum_c(input: []const i32, output: []i32, len: usize) void {
-    for (0..len) |i| output[i] = input[2 * i];
+    for (0..len) |i| output[i] = clip23(input[2 * i]);
 }
 
 fn sum_d(input: []const i32, output: []i32, len: usize) void {
-    output[0] = input[1];
-    for (1..len) |i| output[i] = input[2 * i - 1] + input[2 * i + 1];
+    output[0] = clip23(input[1]);
+    for (1..len) |i| output[i] = clip23(input[2 * i - 1] + input[2 * i + 1]);
 }
 
 const cos_a = [8][8]i32{
@@ -137,23 +139,54 @@ const cos_e = [32]i32{
     -6133390, -8566050, -14253820, -42727120,
 };
 
-fn dct_a(input: []const i32, output: []i32) void {
-    for (0..8) |i| {
+fn dct_a(input: *const [8]i32, output: *[8]i32) void {
+    // 输入一次性符号扩展到 i64；8×8 矩阵乘按常量下标全展开（i64 累加无溢出，重排逐位等价）。
+    var x: [8]i64 = undefined;
+    inline for (0..8) |j| x[j] = input[j];
+    inline for (0..8) |i| {
         var res: i64 = 0;
-        for (0..8) |j| res += @as(i64, cos_a[i][j]) * input[j];
+        inline for (0..8) |j| res += @as(i64, cos_a[i][j]) * x[j];
         output[i] = norm23(res);
     }
 }
 
-fn dct_b(input: []const i32, output: []i32) void {
-    for (0..8) |i| {
-        var res: i64 = @as(i64, input[0]) * (@as(i64, 1) << 23);
-        for (0..7) |j| res += @as(i64, cos_b[i][j]) * input[1 + j];
-        output[i] = norm23(res);
+// cos_b 行对关系：cos_b[7-i][j] == (-1)^(j+1) * cos_b[i][j]（j 偶取负、j 奇取正）。
+// 构建期断言锁定该性质，避免表被换掉后静默改变结果。
+comptime {
+    for (0..4) |i| {
+        for (0..7) |j| {
+            const expect: i32 = if (j & 1 == 0) -cos_b[i][j] else cos_b[i][j];
+            std.debug.assert(cos_b[7 - i][j] == expect);
+        }
     }
 }
 
-fn mod_a(input: []const i32, output: []i32) void {
+fn dct_b(input: *const [8]i32, output: *[8]i32) void {
+    var x: [8]i64 = undefined;
+    inline for (0..8) |j| x[j] = input[j];
+    // 直流量（input[0]<<23）与 i 无关，提到行循环外
+    const dc: i64 = x[0] * (@as(i64, 1) << 23);
+    // 行对 (i, 7-i) 共享同一组 7 个乘积（符号按 (-1)^(j+1) 复用）：
+    // i64 精确累加无溢出，乘法由 8×7 降到 4×7，结果逐位一致。
+    // 偶数位乘积先各自求和（s_even）再与 s_odd 组合：两条输出行共用同一组
+    // 部分和，加法次数由 14 降到 9（整数加法结合律，i64 无溢出，逐位一致）。
+    inline for (0..4) |i| {
+        var s_even: i64 = 0;
+        var s_odd: i64 = 0;
+        inline for (0..7) |j| {
+            const p = @as(i64, cos_b[i][j]) * x[1 + j];
+            if (j & 1 == 0) {
+                s_even += p;
+            } else {
+                s_odd += p;
+            }
+        }
+        output[i] = norm23(dc + s_odd + s_even);
+        output[7 - i] = norm23(dc + s_odd - s_even);
+    }
+}
+
+fn mod_a(input: *const [16]i32, output: *[16]i32) void {
     for (0..8) |i| output[i] = mul23(cos_c[i], input[i] + input[8 + i]);
     for (8..16) |i| {
         const k = 15 - i;
@@ -161,7 +194,7 @@ fn mod_a(input: []const i32, output: []i32) void {
     }
 }
 
-fn mod_b(input: []i32, output: []i32) void {
+fn mod_b(input: *[16]i32, output: *[16]i32) void {
     for (0..8) |i| input[8 + i] = mul23(cos_d[i], input[8 + i]);
     for (0..8) |i| output[i] = input[i] + input[8 + i];
     for (8..16) |i| {
@@ -170,7 +203,7 @@ fn mod_b(input: []i32, output: []i32) void {
     }
 }
 
-fn mod_c(input: []const i32, output: []i32) void {
+fn mod_c(input: *const [32]i32, output: *[32]i32) void {
     for (0..16) |i| output[i] = mul23(cos_e[i], input[i] + input[16 + i]);
     for (16..32) |i| {
         const k = 31 - i;
@@ -195,13 +228,11 @@ pub fn imdctHalf32(output: *[32]i32, input: *const [32]i32) void {
 
     sum_a(&buf_a, buf_b[0..16], 16);
     sum_b(&buf_a, buf_b[16..32], 16);
-    clp_v(&buf_b);
 
     sum_a(buf_b[0..16], buf_a[0..8], 8);
     sum_b(buf_b[0..16], buf_a[8..16], 8);
     sum_c(buf_b[16..32], buf_a[16..24], 8);
     sum_d(buf_b[16..32], buf_a[24..32], 8);
-    clp_v(&buf_a);
 
     dct_a(buf_a[0..8], buf_b[0..8]);
     dct_b(buf_a[8..16], buf_b[8..16]);
@@ -261,7 +292,7 @@ const mod64_c_cos = [64]i32{
     -8641940, -12091426, -20144284, -60420720,
 };
 
-fn mod64_a(input: []const i32, output: []i32) void {
+fn mod64_a(input: *const [32]i32, output: *[32]i32) void {
     for (0..16) |i| output[i] = mul23(mod64_a_cos[i], input[i] + input[16 + i]);
     for (16..32) |i| {
         const k = 31 - i;
@@ -269,7 +300,7 @@ fn mod64_a(input: []const i32, output: []i32) void {
     }
 }
 
-fn mod64_b(input: []i32, output: []i32) void {
+fn mod64_b(input: *[32]i32, output: *[32]i32) void {
     for (0..16) |i| input[16 + i] = mul23(mod64_b_cos[i], input[16 + i]);
     for (0..16) |i| output[i] = input[i] + input[16 + i];
     for (16..32) |i| {
@@ -278,7 +309,7 @@ fn mod64_b(input: []i32, output: []i32) void {
     }
 }
 
-fn mod64_c(input: []const i32, output: []i32) void {
+fn mod64_c(input: *const [64]i32, output: *[64]i32) void {
     for (0..32) |i| output[i] = mul23(mod64_c_cos[i], input[i] + input[32 + i]);
     for (32..64) |i| {
         const k = 63 - i;
@@ -299,13 +330,11 @@ pub fn imdctHalf64(output: *[64]i32, input: *const [64]i32) void {
 
     sum_a(&buf_a, buf_b[0..32], 32);
     sum_b(&buf_a, buf_b[32..64], 32);
-    clp_v(&buf_b);
 
     sum_a(buf_b[0..32], buf_a[0..16], 16);
     sum_b(buf_b[0..32], buf_a[16..32], 16);
     sum_c(buf_b[32..64], buf_a[32..48], 16);
     sum_d(buf_b[32..64], buf_a[48..64], 16);
-    clp_v(&buf_a);
 
     sum_a(buf_a[0..16], buf_b[0..8], 8);
     sum_b(buf_a[0..16], buf_b[8..16], 8);
@@ -315,7 +344,6 @@ pub fn imdctHalf64(output: *[64]i32, input: *const [64]i32) void {
     sum_d(buf_a[32..48], buf_b[40..48], 8);
     sum_c(buf_a[48..64], buf_b[48..56], 8);
     sum_d(buf_a[48..64], buf_b[56..64], 8);
-    clp_v(&buf_b);
 
     dct_a(buf_b[0..8], buf_a[0..8]);
     dct_b(buf_b[8..16], buf_a[8..16]);
@@ -352,11 +380,6 @@ pub fn imdctHalf64(output: *[64]i32, input: *const [64]i32) void {
 // synth_filter.c —— synth_filter_fixed（32 子带窗口 FIR）
 // ---------------------------------------------------------------------------
 
-inline fn ringAt(h: *const [1024]i32, base: usize, idx: isize) i32 {
-    const p: isize = @as(isize, @intCast(base)) + idx + 2048;
-    return h[@intCast(@mod(p, 1024))];
-}
-
 /// 一次子带样本 → 32 个时域样本。hist1 为 1024 环形缓冲（offset 0..511），
 /// 每步先由 imdct_half_32 写入 hist1[offset..offset+32)，再对窗口 512 抽头求和。
 pub fn synthFilterFixed(
@@ -371,42 +394,93 @@ pub fn synthFilterFixed(
 
     var tmp: [32]i32 = undefined;
     imdctHalf32(&tmp, in);
-    for (tmp, 0..) |v, j| hist1[(off + j) & 1023] = v;
+    // off 的类型 u9 保证 < 512，故 off + 32 ≤ 543 < 1024：环形回绕不可能发生，
+    // 直接用定长区间拷贝代替逐元素的 (off + j) & 1023。
+    @memcpy(hist1[off..][0..32], &tmp);
 
-    for (0..16) |i| {
-        var a: i64 = @as(i64, hist2[i]) * (@as(i64, 1) << 21);
-        var b: i64 = @as(i64, hist2[i + 16]) * (@as(i64, 1) << 21);
-        var c: i64 = 0;
-        var d: i64 = 0;
+    // 两段循环的抽头下标原为 ringAt 的 (off + idx + 2048) @mod 1024：
+    // 该值恒非负且范围 < 1024，直接等于第一段 off+j+抽头、第二段 off+j-512+抽头
+    // （不越界由 off<512、j<512、i<16 保证，最大 542 / 511）。去掉逐抽头的取模
+    // 与有符号转换，并用多元素指针免去逐次边界检查；两段循环保持原结构。
+    const h: [*]const i32 = hist1;
+    const w: [*]const i32 = window;
+    const split = 512 - off;
+    // 镜像配对：抽头位置 i 与 15-i 互为镜像（16+i 与 31-i 亦然），因此
+    //   a[i] 用 h[k+i]  而 b[15-i] 用 h[k+15-(15-i)] = h[k+i]
+    //   c[i] 用 h[k+16+i] 而 d[15-i] 用 h[k+31-(15-i)] = h[k+16+i]
+    // 成对处理后每 8 次乘加只需 4 次 h 载入（原来 8 次）。为控制活跃累加器
+    // 数量（避免寄存器溢出），a/b 与 c/d 分两趟累加：两趟用的 w 抽头互不重叠，
+    // 总量不变，而每趟只有 4 个累加器。每个输出仍是同一组乘积在 i64 中的精确
+    // 累加（|h|,|w| < 2^23，最多 8 项 → 无溢出），重排后结果逐位一致。
+    for (0..8) |i| {
+        const m = 15 - i;
+        var a0: i64 = @as(i64, hist2[i]) * (@as(i64, 1) << 21);
+        var b0: i64 = @as(i64, hist2[i + 16]) * (@as(i64, 1) << 21);
+        var a1: i64 = @as(i64, hist2[m]) * (@as(i64, 1) << 21);
+        var b1: i64 = @as(i64, hist2[m + 16]) * (@as(i64, 1) << 21);
 
         var j: usize = 0;
-        while (j < 512 - off) : (j += 64) {
-            const ji: isize = @intCast(j);
-            a += @as(i64, window[i + j]) * ringAt(hist1, off, @as(isize, @intCast(i)) + ji);
-            b += @as(i64, window[i + j + 16]) * ringAt(hist1, off, @as(isize, @intCast(15)) - @as(isize, @intCast(i)) + ji);
-            c += @as(i64, window[i + j + 32]) * ringAt(hist1, off, @as(isize, @intCast(16)) + @as(isize, @intCast(i)) + ji);
-            d += @as(i64, window[i + j + 48]) * ringAt(hist1, off, @as(isize, @intCast(31)) - @as(isize, @intCast(i)) + ji);
+        while (j < split) : (j += 64) {
+            const k = off + j;
+            const h0: i64 = h[k + i];
+            const h1: i64 = h[k + m];
+            a0 += @as(i64, w[i + j]) * h0;
+            b1 += @as(i64, w[m + 16 + j]) * h0;
+            a1 += @as(i64, w[m + j]) * h1;
+            b0 += @as(i64, w[i + 16 + j]) * h1;
         }
         while (j < 512) : (j += 64) {
-            const ji: isize = @intCast(j);
-            a += @as(i64, window[i + j]) * ringAt(hist1, off, @as(isize, @intCast(i)) + ji - 512);
-            b += @as(i64, window[i + j + 16]) * ringAt(hist1, off, @as(isize, @intCast(15)) - @as(isize, @intCast(i)) + ji - 512);
-            c += @as(i64, window[i + j + 32]) * ringAt(hist1, off, @as(isize, @intCast(16)) + @as(isize, @intCast(i)) + ji - 512);
-            d += @as(i64, window[i + j + 48]) * ringAt(hist1, off, @as(isize, @intCast(31)) - @as(isize, @intCast(i)) + ji - 512);
+            const k = off + j - 512;
+            const h0: i64 = h[k + i];
+            const h1: i64 = h[k + m];
+            a0 += @as(i64, w[i + j]) * h0;
+            b1 += @as(i64, w[m + 16 + j]) * h0;
+            a1 += @as(i64, w[m + j]) * h1;
+            b0 += @as(i64, w[i + 16 + j]) * h1;
         }
 
-        out[i] = clip23(norm21(a));
-        out[i + 16] = clip23(norm21(b));
-        hist2[i] = norm21(c);
-        hist2[i + 16] = norm21(d);
+        out[i] = norm21(a0);
+        out[i + 16] = norm21(b0);
+        out[m] = norm21(a1);
+        out[m + 16] = norm21(b1);
     }
+    for (0..8) |i| {
+        const m = 15 - i;
+        var c0: i64 = 0;
+        var d0: i64 = 0;
+        var c1: i64 = 0;
+        var d1: i64 = 0;
+
+        var j: usize = 0;
+        while (j < split) : (j += 64) {
+            const k = off + j;
+            const h2: i64 = h[k + 16 + i];
+            const h3: i64 = h[k + 16 + m];
+            c0 += @as(i64, w[i + 32 + j]) * h2;
+            d1 += @as(i64, w[m + 48 + j]) * h2;
+            c1 += @as(i64, w[m + 32 + j]) * h3;
+            d0 += @as(i64, w[i + 48 + j]) * h3;
+        }
+        while (j < 512) : (j += 64) {
+            const k = off + j - 512;
+            const h2: i64 = h[k + 16 + i];
+            const h3: i64 = h[k + 16 + m];
+            c0 += @as(i64, w[i + 32 + j]) * h2;
+            d1 += @as(i64, w[m + 48 + j]) * h2;
+            c1 += @as(i64, w[m + 32 + j]) * h3;
+            d0 += @as(i64, w[i + 48 + j]) * h3;
+        }
+
+        hist2[i] = norm21(c0);
+        hist2[i + 16] = norm21(d0);
+        hist2[m] = norm21(c1);
+        hist2[m + 16] = norm21(d1);
+    }
+    // clip23 幂等：先写未 clamp 值、循环后整段 clamp，可让 32 个 clamp 合并成
+    // 紧凑的批量比较（原逐元素 clamp 是 2 次 cmp+2 次 cmov 的标量序列）。
+    clp_v(out);
 
     offset.* = @intCast((@as(u16, @intCast(off)) -% 32) & 511);
-}
-
-inline fn ringAt1024(h: *const [1024]i32, base: usize, idx: isize) i32 {
-    const p: isize = @as(isize, @intCast(base)) + idx;
-    return h[@intCast(@mod(p, 1024))];
 }
 
 /// 64 子带合成（synth_filter_fixed_64，X96 96k/192k）。hist1 环形 1024，
@@ -424,24 +498,59 @@ pub fn synthFilterFixed64(
     imdctHalf64(&tmp, in);
     for (tmp, 0..) |v, j| hist1[(off + j) & 1023] = v;
 
-    for (0..32) |i| {
-        var a: i64 = @as(i64, hist2[i]) * (@as(i64, 1) << 20);
-        var b: i64 = @as(i64, hist2[i + 32]) * (@as(i64, 1) << 20);
-        var c: i64 = 0;
-        var d: i64 = 0;
+    // 原 ringAt1024 的 @mod(off + idx, 1024) 中 off + idx 恒非负，
+    // 用无符号 & 1023 等价替换；k=(off+j)&1023 每个 j 只算一次。
+    const h: [*]const i32 = hist1;
+    const w: [*]const i32 = window;
+    // 与 32 子带同法做镜像配对：i 与 31-i 的抽头互为镜像，
+    //   a[i] 用 h[k+i]，b[31-i] 用 h[k+31-(31-i)] = h[k+i]
+    //   c[i] 用 h[k+32+i]，d[31-i] 用 h[k+63-(31-i)] = h[k+32+i]
+    // 每 8 次乘加的 h 载入（含各自的 & 1023 掩码）由 8 次降到 4 次；
+    // a/b 与 c/d 分两趟以控制活跃累加器数量。i64 精确累加，逐位一致。
+    for (0..16) |i| {
+        const m = 31 - i;
+        var a0: i64 = @as(i64, hist2[i]) * (@as(i64, 1) << 20);
+        var b0: i64 = @as(i64, hist2[i + 32]) * (@as(i64, 1) << 20);
+        var a1: i64 = @as(i64, hist2[m]) * (@as(i64, 1) << 20);
+        var b1: i64 = @as(i64, hist2[m + 32]) * (@as(i64, 1) << 20);
         var j: usize = 0;
         while (j < 1024) : (j += 128) {
-            const ji: isize = @intCast(j);
-            a += @as(i64, window[i + j]) * ringAt1024(hist1, off, @as(isize, @intCast(i)) + ji);
-            b += @as(i64, window[i + j + 32]) * ringAt1024(hist1, off, @as(isize, @intCast(31)) - @as(isize, @intCast(i)) + ji);
-            c += @as(i64, window[i + j + 64]) * ringAt1024(hist1, off, @as(isize, @intCast(32)) + @as(isize, @intCast(i)) + ji);
-            d += @as(i64, window[i + j + 96]) * ringAt1024(hist1, off, @as(isize, @intCast(63)) - @as(isize, @intCast(i)) + ji);
+            const k = (off + j) & 1023;
+            const h0: i64 = h[(k + i) & 1023];
+            const h1: i64 = h[(k + m) & 1023];
+            a0 += @as(i64, w[i + j]) * h0;
+            b1 += @as(i64, w[m + 32 + j]) * h0;
+            a1 += @as(i64, w[m + j]) * h1;
+            b0 += @as(i64, w[i + 32 + j]) * h1;
         }
-        out[i] = clip23(norm20(a));
-        out[i + 32] = clip23(norm20(b));
-        hist2[i] = norm20(c);
-        hist2[i + 32] = norm20(d);
+        out[i] = norm20(a0);
+        out[i + 32] = norm20(b0);
+        out[m] = norm20(a1);
+        out[m + 32] = norm20(b1);
     }
+    for (0..16) |i| {
+        const m = 31 - i;
+        var c0: i64 = 0;
+        var d0: i64 = 0;
+        var c1: i64 = 0;
+        var d1: i64 = 0;
+        var j: usize = 0;
+        while (j < 1024) : (j += 128) {
+            const k = (off + j) & 1023;
+            const h2: i64 = h[(k + 32 + i) & 1023];
+            const h3: i64 = h[(k + 32 + m) & 1023];
+            c0 += @as(i64, w[i + 64 + j]) * h2;
+            d1 += @as(i64, w[m + 96 + j]) * h2;
+            c1 += @as(i64, w[m + 64 + j]) * h3;
+            d0 += @as(i64, w[i + 96 + j]) * h3;
+        }
+        hist2[i] = norm20(c0);
+        hist2[i + 32] = norm20(d0);
+        hist2[m] = norm20(c1);
+        hist2[m + 32] = norm20(d1);
+    }
+    // 同 32 子带：clip23 幂等，整段批量 clamp。
+    clp_v(out);
     offset.* = @intCast((@as(u16, @intCast(off)) -% 64) & 1023);
 }
 
@@ -479,7 +588,7 @@ pub fn lfeX96Fixed(dst: []i32, src: []const i32, hist: *i32, len: usize) void {
     hist.* = prev;
 }
 
-test "dsp: imdctHalf32 输出有界" {
+test "dsp: imdctHalf32 output stays bounded" {
     var in: [32]i32 = @splat(1000);
     var out: [32]i32 = undefined;
     imdctHalf32(&out, &in);

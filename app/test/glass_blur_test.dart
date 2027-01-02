@@ -59,14 +59,14 @@ Finder _tintBox() => find.descendant(
 );
 
 void main() {
-  testWidgets('正常模式：存在 BackdropFilter，child 保留', (tester) async {
+  testWidgets('normal mode: a BackdropFilter exists and child is kept', (tester) async {
     await tester.pumpWidget(_wrap(performanceMode: false));
 
     expect(find.byType(BackdropFilter), findsOneWidget);
     expect(find.byKey(_childKey), findsOneWidget);
   });
 
-  testWidgets('正常模式：tint 不参与输出（不叠加填充层）', (tester) async {
+  testWidgets('normal mode: tint does not affect the output (no fill layer)', (tester) async {
     await tester.pumpWidget(_wrap(performanceMode: false, tint: _tint));
 
     expect(find.byType(BackdropFilter), findsOneWidget);
@@ -74,7 +74,7 @@ void main() {
     expect(_tintBox(), findsNothing);
   });
 
-  testWidgets('性能模式：无 BackdropFilter，child 保留', (tester) async {
+  testWidgets('performance mode: no BackdropFilter and child is kept', (tester) async {
     await tester.pumpWidget(_wrap(performanceMode: true));
 
     expect(find.byType(BackdropFilter), findsNothing);
@@ -82,7 +82,7 @@ void main() {
     expect(_tintBox(), findsNothing);
   });
 
-  testWidgets('性能模式：提供 tint 时叠加半透明填充', (tester) async {
+  testWidgets('performance mode: a translucent fill is layered when tint is given', (tester) async {
     await tester.pumpWidget(_wrap(performanceMode: true, tint: _tint));
 
     expect(find.byType(BackdropFilter), findsNothing);
@@ -91,7 +91,7 @@ void main() {
     expect(tester.widget<ColoredBox>(_tintBox()).color, _tint);
   });
 
-  testWidgets('共享模糊输入：正常模式下也不创建 BackdropFilter', (tester) async {
+  testWidgets('shared blur input: no BackdropFilter is created in normal mode either', (tester) async {
     // 背后只有预烘焙模糊背景（停靠播放条）：复用背景那次模糊，
     // 不再付每帧整条离屏 pass。
     await tester.pumpWidget(
@@ -104,7 +104,7 @@ void main() {
     expect(_tintBox(), findsNothing);
   });
 
-  testWidgets('共享模糊输入：性能模式下行为与普通降级一致', (tester) async {
+  testWidgets('shared blur input: performance mode behaves like the plain fallback', (tester) async {
     await tester.pumpWidget(
       _wrap(performanceMode: true, tint: _tint, backdropIsBakedBlur: true),
     );

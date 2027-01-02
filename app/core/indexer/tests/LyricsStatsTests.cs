@@ -56,7 +56,7 @@ internal static class LyricsStatsTests
         }
 
         var code = RunStats(db, outJson);
-        Program.Check("lyrics stats 新库 exit 0", code == 0, code.ToString(CultureInfo.InvariantCulture));
+        Program.Check("lyrics stats on a new library exits 0", code == 0, code.ToString(CultureInfo.InvariantCulture));
 
         var json = Load(outJson);
         Program.Check("lyrics stats tracks == 3", IntAt(json, "library/tracks") == 3,
@@ -72,7 +72,7 @@ internal static class LyricsStatsTests
             Str(IntAt(json, "library/guard/bytes")));
 
         // generatedAt 是 UTC ISO（Replay 同格式）。
-        Program.Check("lyrics stats generatedAt 可解析",
+        Program.Check("lyrics stats generatedAt is parseable",
             DateTime.TryParse(StrAt(json, "generatedAt"), CultureInfo.InvariantCulture,
                 DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal, out _),
             StrAt(json, "generatedAt"));
@@ -146,7 +146,7 @@ internal static class LyricsStatsTests
         Program.Check("romaji tracksWithLayer == 0",
             IntAt(json, "layers/romaji/tracksWithLayer") == 0,
             Str(IntAt(json, "layers/romaji/tracksWithLayer")));
-        Program.Check("romaji 空层分位为 0",
+        Program.Check("romaji: an empty layer yields zero quartiles",
             IntAt(json, "layers/romaji/lines/p95") == 0
                 && IntAt(json, "layers/romaji/bytes/p95") == 0,
             $"{IntAt(json, "layers/romaji/lines/p95")}/{IntAt(json, "layers/romaji/bytes/p95")}");
@@ -158,7 +158,7 @@ internal static class LyricsStatsTests
             StrDouble(DoubleAt(json, "layers/romaji/emptyRatio")));
 
         // ---- 正常数据不触发 V6 ----
-        Program.Check("正常数据 guardTriggers 全 0",
+        Program.Check("healthy data reports every guardTriggers as 0",
             IntAt(json, "layers/original/guardTriggers/lines") == 0
                 && IntAt(json, "layers/original/guardTriggers/bytes") == 0
                 && IntAt(json, "layers/original/guardTriggers/any") == 0
@@ -169,11 +169,11 @@ internal static class LyricsStatsTests
 
         // ---- 隐私：完整 JSON 只含文件名，不含绝对路径 ----
         var raw = File.ReadAllText(outJson);
-        Program.Check("pathName 只写文件名", StrAt(json, "library/pathName") == "new.db",
+        Program.Check("pathName writes only the file name", StrAt(json, "library/pathName") == "new.db",
             StrAt(json, "library/pathName"));
-        Program.Check("输出 JSON 不含曲库绝对路径",
+        Program.Check("the output JSON contains no absolute library path",
             !raw.Contains(Path.GetFullPath(db), StringComparison.Ordinal),
-            raw.Contains(Path.GetFullPath(db), StringComparison.Ordinal) ? "含绝对路径" : raw.Length.ToString());
+            raw.Contains(Path.GetFullPath(db), StringComparison.Ordinal) ? "contains an absolute path" : raw.Length.ToString());
 
         // ---- --no-lrc：只看内嵌（A 原文 5/3；B 无内嵌 → 无层） ----
         var noLrcCode = RunStats(db, noLrcJson, noLrc: true);
@@ -181,7 +181,7 @@ internal static class LyricsStatsTests
             noLrcCode.ToString(CultureInfo.InvariantCulture));
         var noLrc = Load(noLrcJson);
         Program.Check("--no-lrc includeSidecar == false", !BoolAt(noLrc, "library/includeSidecar"));
-        Program.Check("--no-lrc lrcColumns == true（库仍有侧车列）", BoolAt(noLrc, "library/lrcColumns"));
+        Program.Check("--no-lrc keeps lrcColumns == true (the library still has sidecar columns)", BoolAt(noLrc, "library/lrcColumns"));
         Program.Check("--no-lrc original tracksWithLayer == 1",
             IntAt(noLrc, "layers/original/tracksWithLayer") == 1,
             Str(IntAt(noLrc, "layers/original/tracksWithLayer")));
@@ -215,26 +215,26 @@ internal static class LyricsStatsTests
         }
 
         var code = RunStats(db, outJson);
-        Program.Check("旧库 stats exit 0", code == 0, code.ToString(CultureInfo.InvariantCulture));
+        Program.Check("stats on the old library exits 0", code == 0, code.ToString(CultureInfo.InvariantCulture));
 
         var json = Load(outJson);
-        Program.Check("旧库 lrcColumns == false", !BoolAt(json, "library/lrcColumns"));
-        Program.Check("旧库 includeSidecar == false", !BoolAt(json, "library/includeSidecar"));
-        Program.Check("旧库只统计 original tracksWithLayer == 1",
+        Program.Check("the old library has lrcColumns == false", !BoolAt(json, "library/lrcColumns"));
+        Program.Check("the old library has includeSidecar == false", !BoolAt(json, "library/includeSidecar"));
+        Program.Check("the old library only counts original with tracksWithLayer == 1",
             IntAt(json, "layers/original/tracksWithLayer") == 1,
             Str(IntAt(json, "layers/original/tracksWithLayer")));
-        Program.Check("旧库 original rawTotal/uniqueTotal == 5/3",
+        Program.Check("the old library original gives rawTotal/uniqueTotal == 5/3",
             IntAt(json, "layers/original/rawTotal") == 5
                 && IntAt(json, "layers/original/uniqueTotal") == 3,
             $"{IntAt(json, "layers/original/rawTotal")}/{IntAt(json, "layers/original/uniqueTotal")}");
-        Program.Check("旧库 original dedupeRatio == 0.4000",
+        Program.Check("the old library original gives dedupeRatio == 0.4000",
             Near(DoubleAt(json, "layers/original/dedupeRatio"), 0.4),
             StrDouble(DoubleAt(json, "layers/original/dedupeRatio")));
-        Program.Check("旧库 translation 无样本",
+        Program.Check("the old library has no translation samples",
             IntAt(json, "layers/translation/tracksWithLayer") == 0
                 && IntAt(json, "layers/translation/rawTotal") == 0,
             Str(IntAt(json, "layers/translation/tracksWithLayer")));
-        Program.Check("旧库 romaji 无样本",
+        Program.Check("the old library has no romaji samples",
             IntAt(json, "layers/romaji/tracksWithLayer") == 0
                 && IntAt(json, "layers/romaji/rawTotal") == 0,
             Str(IntAt(json, "layers/romaji/tracksWithLayer")));
@@ -266,42 +266,42 @@ internal static class LyricsStatsTests
         }
 
         var code = RunStats(db, outJson);
-        Program.Check("护栏 stats exit 0", code == 0, code.ToString(CultureInfo.InvariantCulture));
+        Program.Check("stats on the guard fixture exits 0", code == 0, code.ToString(CultureInfo.InvariantCulture));
 
         var json = Load(outJson);
-        Program.Check("护栏 original lines 触发 1 首",
+        Program.Check("guard fixture: the lines guard trips on 1 track",
             IntAt(json, "layers/original/guardTriggers/lines") == 1,
             Str(IntAt(json, "layers/original/guardTriggers/lines")));
-        Program.Check("护栏 original bytes 触发 1 首",
+        Program.Check("guard fixture: the bytes guard trips on 1 track",
             IntAt(json, "layers/original/guardTriggers/bytes") == 1,
             Str(IntAt(json, "layers/original/guardTriggers/bytes")));
-        Program.Check("护栏 original any 触发 2 首",
+        Program.Check("guard fixture: any guard trips on 2 tracks",
             IntAt(json, "layers/original/guardTriggers/any") == 2,
             Str(IntAt(json, "layers/original/guardTriggers/any")));
-        Program.Check("护栏 combined 按曲目计（1/1/2）",
+        Program.Check("guard fixture: combined counts per track (1/1/2)",
             IntAt(json, "layers/combined/guardTriggers/lines") == 1
                 && IntAt(json, "layers/combined/guardTriggers/bytes") == 1
                 && IntAt(json, "layers/combined/guardTriggers/any") == 2,
             $"{IntAt(json, "layers/combined/guardTriggers/lines")}/"
                 + $"{IntAt(json, "layers/combined/guardTriggers/bytes")}/"
                 + $"{IntAt(json, "layers/combined/guardTriggers/any")}");
-        Program.Check("护栏 rawTotal/uniqueTotal == 8193/8193",
+        Program.Check("guard fixture: rawTotal/uniqueTotal == 8193/8193",
             IntAt(json, "layers/original/rawTotal") == 8193
                 && IntAt(json, "layers/original/uniqueTotal") == 8193,
             $"{IntAt(json, "layers/original/rawTotal")}/{IntAt(json, "layers/original/uniqueTotal")}");
-        Program.Check("护栏无重复行 → dedupeRatio == 0.0000",
+        Program.Check("guard fixture with no duplicate lines -> dedupeRatio == 0.0000",
             Near(DoubleAt(json, "layers/original/dedupeRatio"), 0.0),
             StrDouble(DoubleAt(json, "layers/original/dedupeRatio")));
         // 护栏判定在**去重后**：长行曲目 dedupedBytes == 143,359（> 131,072）。
-        Program.Check("护栏 dedupedBytes max == 143359",
+        Program.Check("guard fixture: the largest dedupedBytes == 143359",
             IntAt(json, "layers/original/dedupedBytes/max") == 143359,
             Str(IntAt(json, "layers/original/dedupedBytes/max")));
         // nearest-rank：[4096, 4097] → p50 = 4096，p95 = 4097。
-        Program.Check("护栏 lines p50 == 4096 / p95 == 4097",
+        Program.Check("guard fixture: lines p50 == 4096 and p95 == 4097",
             IntAt(json, "layers/original/lines/p50") == 4096
                 && IntAt(json, "layers/original/lines/p95") == 4097,
             $"{IntAt(json, "layers/original/lines/p50")}/{IntAt(json, "layers/original/lines/p95")}");
-        Program.Check("护栏 translation/romaji 不触发",
+        Program.Check("guard fixture: translation and romaji never trip a guard",
             IntAt(json, "layers/translation/guardTriggers/any") == 0
                 && IntAt(json, "layers/romaji/guardTriggers/any") == 0,
             $"{IntAt(json, "layers/translation/guardTriggers/any")}/"

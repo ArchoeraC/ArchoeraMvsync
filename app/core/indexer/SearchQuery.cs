@@ -135,7 +135,7 @@ internal static partial class SearchQuery
     /// <para>与 <see cref="MinPrefixTokenLength"/> 分开：后者是字面末词 / 模糊变体的前缀门槛，
     /// 本轮不动；本门槛只作用于「一个音节就是整个查询」的拼音支。3 字符完整音节
     /// （<c>wan</c> / <c>shi</c>）加前缀会扩到**另一个音节**（<c>wang</c> / <c>shine</c>），
-    /// 5k 合成库实测 df 约翻倍（见 <c>docs/local-search-indexer-t314-gate.md</c> Q3）；
+    /// 5k 合成库实测 df 约翻倍（见 <c>docs/archive/local-search-indexer-t314-gate.md</c> Q3）；
     /// 但同一个门槛也是「边打边搜」3 字符部分拼音（<c>zho</c> → <c>zhong</c>）的召回来源，
     /// 默认保持 3，抬高门槛属产品决策。</para>
     /// </summary>

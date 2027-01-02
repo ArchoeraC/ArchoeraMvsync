@@ -30,7 +30,7 @@ mixin _KugouLibraryMixin on _KugouApiBase, _KugouPlaybackMixin {
         : null;
     final gid = raw?.toString().trim() ?? '';
     if (gid.isEmpty) {
-      throw KgApiException('KG 歌单 $trimmed 不存在或不可访问');
+      throw KgApiException(currentL10n().kgErrPlaylistNotFound(id: trimmed));
     }
     _globalCollectionIds[trimmed] = gid;
     return gid;
@@ -455,12 +455,13 @@ mixin _KugouLibraryMixin on _KugouApiBase, _KugouPlaybackMixin {
   /// scene:'false;null', data:[{number, name, hash, size, sort, timelen,
   /// bitrate, album_id, mixsongid}]`，query 带 `last_time/last_area`。
   Future<void> addToLike(Track track) async {
+    final l10n = currentL10n();
     final s = session;
-    if (s == null) throw KgApiException('需要登录KG账号');
+    if (s == null) throw KgApiException(l10n.kgErrLoginRequired);
     final listid = await likeListId();
-    if (listid == null) throw KgApiException('未找到「我喜欢」歌单');
+    if (listid == null) throw KgApiException(l10n.kgErrNoLikedPlaylist);
     final hash = track.kugou?.hash ?? '';
-    if (hash.isEmpty) throw KgApiException('缺少歌曲 hash，无法添加');
+    if (hash.isEmpty) throw KgApiException(l10n.kgErrMissingHashAdd);
     final clienttime = DateTime.now().millisecondsSinceEpoch ~/ 1000;
     await _gateway(
       '/cloudlist.service/v6/add_song',
@@ -503,15 +504,16 @@ mixin _KugouLibraryMixin on _KugouApiBase, _KugouPlaybackMixin {
   /// （playlistTracksAllNew 返回的 Track.kugou.fileid）。搜索结果等来源的
   /// 曲目无 fileid 字段，此时按 hash 从「我喜欢」歌单反查补全。
   Future<void> removeFromLike(Track track) async {
+    final l10n = currentL10n();
     final s = session;
-    if (s == null) throw KgApiException('需要登录KG账号');
+    if (s == null) throw KgApiException(l10n.kgErrLoginRequired);
     final listid = await likeListId();
-    if (listid == null) throw KgApiException('未找到「我喜欢」歌单');
+    if (listid == null) throw KgApiException(l10n.kgErrNoLikedPlaylist);
     var fileid = track.kugou?.fileid;
     if (fileid == null) {
       // 搜索结果无 fileid：反查「我喜欢」歌单，用 hash 匹配补全
       final hash = track.kugou?.hash ?? '';
-      if (hash.isEmpty) throw KgApiException('缺少歌曲 hash，无法移除');
+      if (hash.isEmpty) throw KgApiException(l10n.kgErrMissingHashRemove);
       final liked = await playlistTracksAllNew(listid);
       // 大小写不敏感比较：搜索结果 hash 为小写（mobilecdn），歌单存大写
       // FileHash——与红心匹配键（[songLikeKey]）一致，否则永远找不到 fileid
@@ -524,7 +526,7 @@ mixin _KugouLibraryMixin on _KugouApiBase, _KugouPlaybackMixin {
           break;
         }
       }
-      if (fileid == null) throw KgApiException('缺少歌曲 fileid，无法移除');
+      if (fileid == null) throw KgApiException(l10n.kgErrMissingFileIdRemove);
     }
     await _gateway(
       '/v4/delete_songs',

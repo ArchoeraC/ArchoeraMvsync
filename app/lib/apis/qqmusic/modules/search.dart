@@ -27,6 +27,7 @@ import '../core/request.dart';
 import '../core/sign.dart';
 import '../core/song_map.dart';
 import '../core/types.dart';
+import '../../../l10n/l10n.dart' show currentL10n;
 
 /// 搜索响应带封面（`album.mid`/`pmid`），且 `size_hires` 优先于 `size_new`；
 /// 封面字段保持重构前「排在音质字段之后」的键顺序。
@@ -108,7 +109,7 @@ Future<Map<String, dynamic>> _desktopSearch(
   final cooling = qmRiskCooldownRemaining();
   if (cooling > Duration.zero) {
     throw QmRequestException(
-      'QM已触发风控，冷却中（剩余 ${(cooling.inSeconds + 1)}s），请稍后再试',
+      currentL10n().qqErrRiskCooling(seconds: cooling.inSeconds + 1),
       kind: QmErrorKind.risk,
       inner: qmRiskInnerCode,
     );
@@ -159,7 +160,7 @@ Future<Map<String, dynamic>> _desktopSearch(
         if (filter is num && filter.toInt() < 0) {
           qmNoteRisk();
           throw QmRequestException(
-            'QM搜索触发额外验证/风控过滤（meta.is_filter=$filter），已停止自动重试',
+            currentL10n().qqErrSearchRiskFilter(filter: filter.toInt()),
             kind: QmErrorKind.risk,
             outer: outer,
             inner: qmRiskInnerCode,
@@ -172,8 +173,8 @@ Future<Map<String, dynamic>> _desktopSearch(
       if (risk) qmNoteRisk();
       throw QmRequestException(
         risk
-            ? 'QM搜索被拦截：请求过于频繁或触发风控（outer=$outer inner=$inner）'
-            : 'QM搜索失败（outer=$outer inner=$inner）',
+            ? currentL10n().qqErrSearchBlocked(outer: outer, inner: inner)
+            : currentL10n().qqErrSearchFailed(outer: outer, inner: inner),
         kind: risk ? QmErrorKind.risk : QmErrorKind.code,
         outer: outer,
         inner: inner,
@@ -190,7 +191,7 @@ Future<Map<String, dynamic>> _desktopSearch(
     await _delay(_retryBackoffMs * (attempt + 1));
   }
   throw QmRequestException(
-    'QM搜索网络请求失败: $lastErr',
+    currentL10n().qqErrSearchNetwork(err: '$lastErr'),
     kind: QmErrorKind.transient,
     retryable: false,
   );

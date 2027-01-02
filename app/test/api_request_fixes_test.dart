@@ -19,8 +19,8 @@ import 'package:archoera_mvsync/services/kugou/kugou_request.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  group('NT form-urlencode 保留空值', () {
-    test('空值不被丢成裸键（反爬接口靠 k= 判定，缺 = 会 400）', () {
+  group('NT form-urlencode keeps empty values', () {
+    test('empty values are not collapsed into bare keys (anti-crawl endpoints key off k= and a missing = returns 400)', () {
       final encoded = nmFormUrlEncode({
         'appVersion': '9.1.65',
         'currentKeyVersion': '',
@@ -37,18 +37,18 @@ void main() {
       expect(encoded.split('&').every((p) => p.contains('=')), isTrue);
     });
 
-    test('特殊字符被正确编码', () {
+    test('special characters are encoded correctly', () {
       expect(nmFormUrlEncode({'k': 'a+b/c='}), 'k=a%2Bb%2Fc%3D');
     });
   });
 
-  test('NT deviceId 为 52 位大写 hex（对齐服务端设备标识）', () {
+  test('NT deviceId is 52 uppercase hex chars (matches the server device id)', () {
     final id = nmGetDeviceId();
     expect(id.length, 52);
     expect(RegExp(r'^[0-9A-F]{52}$').hasMatch(id), isTrue);
   });
 
-  test('NT 客户端 OS 标识跟随宿主平台（配置表覆盖真实平台）', () {
+  test('the NT client OS flag follows the host platform (the config table overrides the real platform)', () {
     expect(nmHostOsKey, anyOf('linux', 'osx', 'pc'));
     expect(nmOsMap[nmHostOsKey], isNotNull);
     expect(nmHostOsVersion, isNotEmpty);
@@ -62,7 +62,7 @@ void main() {
     if (prefix.isNotEmpty) expect(nmHostOsVersion, startsWith(prefix));
   });
 
-  test('NT song_url 走 xeapi（eapi 在 NMTID 探测期会 -460，需多次点击）', () async {
+  test('NT song_url uses xeapi (eapi returns -460 while probing NMTID and needs repeated clicks)', () async {
     String? uri;
     NeteaseRequestOptions? options;
     await modules['song_url']!({'id': '1330348068', 'level': 'exhigh'}, (
@@ -82,12 +82,12 @@ void main() {
     expect(
       options!.crypto,
       'xeapi',
-      reason: 'song_url 必须使用客户端反爬通道，避免 eapi -460 风控',
+      reason: 'song_url must use the client anti-crawl channel to avoid eapi -460 risk control',
     );
   });
 
-  group('KG 响应清洗', () {
-    test('剥离 KG_TAG 包裹注释后再 JSON 解析', () {
+  group('KG response cleanup', () {
+    test('strips the KG_TAG wrapper comment before JSON parsing', () {
       const raw =
           '<!--KG_TAG_RES_START-->{"status":1,"data":{}}<!--KG_TAG_RES_END-->';
       expect(kgCleanResponse(raw), '{"status":1,"data":{}}');
@@ -96,8 +96,8 @@ void main() {
     });
   });
 
-  group('QQ 登录类型与凭据映射', () {
-    test('qmLoginType 优先 cookie，其次 musickey 前缀', () {
+  group('QQ login type and credential mapping', () {
+    test('qmLoginType prefers the cookie, then the musickey prefix', () {
       qmMergeQQMusicCookies({
         'tmeLoginType': '1',
         'qm_keyst': 'W_Xabc',
@@ -120,7 +120,7 @@ void main() {
       expect(qmLoginType(), 2);
     });
 
-    test('微信登录（loginType=1）映射到 wx* 字段', () {
+    test('WeChat login (loginType=1) maps to the wx* fields', () {
       final session = qmCredentialToSession({
         'musickey': 'W_Xkey',
         'str_musicid': 'o12345',
@@ -137,7 +137,7 @@ void main() {
       expect(session['tmeLoginType'], '1');
     });
 
-    test('QQ 登录（loginType=2）映射到 psrf_qq* 字段', () {
+    test('QQ login (loginType=2) maps to the psrf_qq* fields', () {
       final session = qmCredentialToSession({
         'musickey': 'key',
         'str_musicid': '67890',

@@ -42,7 +42,7 @@ Widget _host({required void Function(BuildContext) open}) {
 }
 
 void main() {
-  testWidgets('自定义分钟数：非法输入报错，合法输入返回并回填', (tester) async {
+  testWidgets('custom minutes: illegal input errors, valid input returns and is filled back', (tester) async {
     int? result;
     await tester.pumpWidget(
       _host(
@@ -72,7 +72,7 @@ void main() {
     expect(result, 45);
   });
 
-  testWidgets('自定义分钟数：取消返回 null', (tester) async {
+  testWidgets('custom minutes: cancel returns null', (tester) async {
     var called = false;
     int? result;
     await tester.pumpWidget(
@@ -91,7 +91,7 @@ void main() {
     expect(result, isNull);
   });
 
-  testWidgets('预设编辑：添加/去重/删除后返回新列表', (tester) async {
+  testWidgets('preset editing: add/dedup/delete return a new list', (tester) async {
     List<int>? result;
     await tester.pumpWidget(
       _host(
@@ -137,7 +137,7 @@ void main() {
     expect(result, [30, 45]);
   });
 
-  testWidgets('预设编辑：删光后返回空列表', (tester) async {
+  testWidgets('preset editing: deleting everything returns an empty list', (tester) async {
     List<int>? result;
     await tester.pumpWidget(
       _host(

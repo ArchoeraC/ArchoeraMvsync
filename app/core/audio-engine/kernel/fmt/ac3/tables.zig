@@ -245,6 +245,24 @@ pub var bap1_mantissas: [32][3]i32 = undefined;
 pub var bap2_mantissas: [128][3]i32 = undefined;
 pub var bap4_mantissas: [128][2]i32 = undefined;
 
+/// 上述尾数表的 f32 镜像：组内取值都是 |v| <= 2^24 的整数，i32→f32 精确，
+/// 与整数表逐值等价（单测覆盖），供反量化路径直接取用以免每次 cvtsi2ss。
+pub var bap1_mantissas_f: [32][3]f32 = undefined;
+pub var bap2_mantissas_f: [128][3]f32 = undefined;
+pub var bap4_mantissas_f: [128][2]f32 = undefined;
+
+/// bap3/bap5 尾数的 f32 镜像（表本身为 comptime 常量）
+pub const bap3_mantissas_f: [8]f32 = blk: {
+    var a: [8]f32 = undefined;
+    for (0..8) |i| a[i] = @floatFromInt(bap3_mantissas[i]);
+    break :blk a;
+};
+pub const bap5_mantissas_f: [15 + 1]f32 = blk: {
+    var a: [15 + 1]f32 = undefined;
+    for (0..15 + 1) |i| a[i] = @floatFromInt(bap5_mantissas[i]);
+    break :blk a;
+};
+
 /// 3 值 7 位解组（运行时生成）
 pub var ungroup_3_in_7_bits_tab: [128][3]u8 = undefined;
 
@@ -257,14 +275,18 @@ pub fn initStatic() void {
     for (0..32) |i| {
         for (0..3) |j| {
             bap1_mantissas[i][j] = symmetricDequant(ungroup_3_in_5_bits_tab[i][j], 3);
+            bap1_mantissas_f[i][j] = @floatFromInt(bap1_mantissas[i][j]);
         }
     }
     for (0..128) |i| {
         for (0..3) |j| {
             bap2_mantissas[i][j] = symmetricDequant(ungroup_3_in_7_bits_tab[i][j], 5);
+            bap2_mantissas_f[i][j] = @floatFromInt(bap2_mantissas[i][j]);
         }
         bap4_mantissas[i][0] = symmetricDequant(@intCast(i / 11), 11);
         bap4_mantissas[i][1] = symmetricDequant(@intCast(i % 11), 11);
+        bap4_mantissas_f[i][0] = @floatFromInt(bap4_mantissas[i][0]);
+        bap4_mantissas_f[i][1] = @floatFromInt(bap4_mantissas[i][1]);
     }
 }
 

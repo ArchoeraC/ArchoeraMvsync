@@ -165,30 +165,21 @@ const SpeexCtx = struct {
     }
 };
 
-/// round-half-to-even（对齐 llrintf/cvtps2dq 的 RNE；x 为有限值）
-fn rintEven(x: f32) f32 {
-    if (@abs(x) >= 8388608.0) return x; // ≥2^23 已是整数域
-    const t = @trunc(x);
-    if (@abs(x - t) == 0.5) {
-        // 平局：@round 远离零，取偶侧（trunc 与 round 奇偶必相异）
-        const r = @round(x);
-        if (@rem(r, 2.0) != 0) return t;
-        return r;
-    }
-    return @round(x);
-}
-
-/// f32 → s16（swresample flt→s16 语义：llrintf 偶舍入 + packssdw 饱和；
-/// ×2^-15、×2^15 为幂次精确运算，等价对原值偶舍入）
+/// f32 → s16（swresample flt→s16 语义：llrintf 偶舍入 + packssdw 饱和）。
+/// 快路径用「加 1.5*2^23 再减回」的魔数完成 RNE 整数化（x ∈ (-2^22,2^22) 时
+/// 中间值落在 [2^23,2^24) 段、ULP 恰为 1，加法即偶舍入），并且把入口判据收紧到
+/// |x| < 32767.5：该区间内 RNE 结果必落在 [-32767,32767]，无需再做饱和判断，
+/// 整条快路径只剩一次比较与一次取整。
+/// 原实现的 ×2^-15、×2^15 为幂次精确缩放且互为逆变换，故 v ≡ x（仅次正规区
+/// 可能不等，但两侧都舍入到 0），一并省略。
 inline fn toS16(x: f32) i16 {
-    const y = x * 3.0517578125e-05; // ×2^-15（精确）
-    const v = y * 32768.0; // ×2^15（精确还原）
-    if (std.math.isNan(v)) return -32768; // cvtps2dq: NaN → INT32_MIN
-    const r = rintEven(v);
-    if (!(r >= -2147483648.0 and r <= 2147483647.0)) return -32768;
-    if (r >= 32767.0) return 32767; // packssdw 饱和
-    if (r <= -32768.0) return -32768;
-    return @intFromFloat(r);
+    const ax = @abs(x);
+    if (ax < 32767.5) { // 该区间内 RNE(x) ⊆ [-32767, 32767]
+        return @intFromFloat((x + 12582912.0) - 12582912.0); // 1.5*2^23 → RNE 整数化
+    }
+    // 越界 / NaN / ±Inf：NaN 与 +Inf、超出 int32 上限 → INT32_MIN（cvtps2dq 路径）
+    if (!(x <= 2147483647.0)) return -32768;
+    return if (x > 0) 32767 else -32768;
 }
 
 /// speex_decode_stereo（单声道帧原位展开为立体声强度声道）
@@ -200,13 +191,19 @@ fn decodeStereo(data: []f32, frame_size: usize, stereo: *spx.StereoState) void {
     const e_left = @sqrt(balance) * e_right;
 
     var i: isize = @intCast(frame_size - 1);
+    // 平滑增益留在寄存器：写 data[] 可能与 stereo 别名，留在结构体里就每样本一次
+    // store→load 往返；两个声道互相独立，同一循环体内交错推进。
+    var sl = stereo.smooth_left;
+    var sr = stereo.smooth_right;
     while (i >= 0) : (i -= 1) {
         const tmp = data[@intCast(i)];
-        stereo.smooth_left = stereo.smooth_left * 0.98 + e_left * 0.02;
-        stereo.smooth_right = stereo.smooth_right * 0.98 + e_right * 0.02;
-        data[2 * @as(usize, @intCast(i))] = stereo.smooth_left * tmp;
-        data[2 * @as(usize, @intCast(i)) + 1] = stereo.smooth_right * tmp;
+        sl = sl * 0.98 + e_left * 0.02;
+        sr = sr * 0.98 + e_right * 0.02;
+        data[2 * @as(usize, @intCast(i))] = sl * tmp;
+        data[2 * @as(usize, @intCast(i)) + 1] = sr * tmp;
     }
+    stereo.smooth_left = sl;
+    stereo.smooth_right = sr;
 }
 
 /// 解码单个 Ogg packet（frames_per_packet × 20ms 帧 → 交错 s16 缓冲）。
@@ -214,12 +211,14 @@ fn decodeStereo(data: []f32, frame_size: usize, stereo: *spx.StereoState) void {
 fn decodePacket(f: *SpeexCtx, data: []const u8) Error!usize {
     const channels: usize = @intCast(f.hdr.nb_channels);
     const fs: usize = @intCast(f.hdr.frame_size);
+    const fpp: usize = @intCast(f.hdr.frames_per_packet);
+    const stp = &f.fc.st[@intCast(f.hdr.mode)];
     var gb = spx.BitReader.init(data);
-    var nframes: usize = @intCast(f.hdr.frames_per_packet);
+    var nframes: usize = fpp;
 
-    for (0..@intCast(f.hdr.frames_per_packet)) |i| {
+    for (0..fpp) |i| {
         const out = f.frame_f[i * fs ..][0..fs];
-        spx.decodeLayer(&f.fc, &f.fc.st[@intCast(f.hdr.mode)], &gb, out, @intCast(@as(i64, @intCast(f.hdr.frames_per_packet)) - @as(i64, @intCast(i))), null) catch {
+        spx.decodeLayer(&f.fc, stp, &gb, out, @intCast(fpp - i), null) catch {
             return 0; // ffmpeg：帧解码错误 → 整包无输出，继续下一包
         };
         // 包尾 terminator 检查（剩余 <5 位或下 5 位 = 15）
@@ -229,23 +228,25 @@ fn decodePacket(f: *SpeexCtx, data: []const u8) Error!usize {
         }
     }
 
-    // f32 ×(1/32768) → 交错 s16（stereo 逐帧展开）
-    var w: usize = 0;
+    // f32 ×(1/32768) → 交错 s16（stereo 逐帧展开）；写指针直推，省去逐样本切片越界检查
+    const f32p = f.frame_f.ptr;
+    var dst: [*]u8 = f.pkt_s16.ptr;
     for (0..nframes) |i| {
         if (channels == 2) {
-            @memcpy(f.frame_s[0..fs], f.frame_f[i * fs ..][0..fs]);
-            @memcpy(f.frame_s[fs..][0..fs], f.frame_f[i * fs ..][0..fs]);
+            const src0 = f32p[i * fs ..][0..fs];
+            @memcpy(f.frame_s[0..fs], src0);
+            @memcpy(f.frame_s[fs..][0..fs], src0);
             decodeStereo(f.frame_s, fs, &f.stereo);
+            const sp = f.frame_s.ptr;
             for (0..2 * fs) |k| {
-                const v = toS16(f.frame_s[k]);
-                std.mem.writeInt(i16, f.pkt_s16[w..][0..2], v, .little);
-                w += 2;
+                std.mem.writeInt(i16, dst[0..2], toS16(sp[k]), .little);
+                dst += 2;
             }
         } else {
+            const src0 = f32p[i * fs ..][0..fs];
             for (0..fs) |k| {
-                const v = toS16(f.frame_f[i * fs + k]);
-                std.mem.writeInt(i16, f.pkt_s16[w..][0..2], v, .little);
-                w += 2;
+                std.mem.writeInt(i16, dst[0..2], toS16(src0[k]), .little);
+                dst += 2;
             }
         }
     }
@@ -277,7 +278,7 @@ fn addTag(f: *SpeexCtx, key: []const u8, value: []const u8) Error!void {
     if (map.get(kbuf)) |slot| {
         const dup = try f.allocator.dupeSentinel(u8, vbuf, 0);
         errdefer f.allocator.free(dup);
-        try f.meta_strings.append(f.allocator, dup[0 .. dup.len]);
+        try f.meta_strings.append(f.allocator, dup[0..dup.len]);
         const field: *?[:0]const u8 = switch (slot) {
             0 => &f.meta.title,
             1 => &f.meta.artist,
@@ -628,11 +629,12 @@ pub fn openMeta(allocator: Allocator, reader: *io.Reader, info: *decoder.Info) E
     return .{ .ctx = @ptrCast(ctx), .deinit_fn = metaDeinit };
 }
 
-fn readImpl(ctx: *anyopaque, out: []u8, max_samples: usize, out_channels: *u8) Error!usize {    const f: *SpeexCtx = @ptrCast(@alignCast(ctx));
-    out_channels.* = @intCast(f.hdr.nb_channels);
+fn readImpl(ctx: *anyopaque, out: []u8, max_samples: usize, out_channels: *u8) Error!usize {
+    const f: *SpeexCtx = @ptrCast(@alignCast(ctx));
+    const ch: usize = @intCast(f.hdr.nb_channels);
+    out_channels.* = @intCast(ch);
     if (max_samples == 0 or out.len == 0) return 0;
 
-    const ch: usize = @intCast(f.hdr.nb_channels);
     const frame_bytes = ch * 2;
     const cap = @min(max_samples, out.len / frame_bytes);
     var produced: usize = 0;
@@ -645,22 +647,27 @@ fn readImpl(ctx: *anyopaque, out: []u8, max_samples: usize, out_channels: *u8) E
                 continue;
             }
             const frames = try decodePacket(f, pkt.data);
-            f.pkt_len = frames * ch * 2;
+            f.pkt_len = frames * frame_bytes;
             f.pkt_pos = 0;
             if (f.pkt_len == 0) continue;
         }
-        while (produced < cap and f.pkt_pos < f.pkt_len) {
-            if (f.skip_left > 0) {
-                // seek 起始丢弃：不计入 samples_done（位置保持在目标）
-                f.skip_left -= 1;
-                f.pkt_pos += frame_bytes;
-                continue;
-            }
-            @memcpy(out[produced * frame_bytes ..][0..frame_bytes], f.pkt_s16[f.pkt_pos..][0..frame_bytes]);
-            f.pkt_pos += frame_bytes;
-            f.samples_done += 1;
-            produced += 1;
+        // 整帧批量搬运：跳过段整块丢弃，其余按剩余需求一次 memcpy
+        if (f.skip_left > 0) {
+            // seek 起始丢弃：不计入 samples_done（位置保持在目标）
+            const avail = (f.pkt_len - f.pkt_pos) / frame_bytes;
+            const skip: usize = @intCast(@min(f.skip_left, @as(u64, avail)));
+            f.skip_left -= skip;
+            f.pkt_pos += skip * frame_bytes;
+            if (f.pkt_pos >= f.pkt_len) continue;
         }
+        const avail = (f.pkt_len - f.pkt_pos) / frame_bytes;
+        if (avail == 0) break; // 残帧不对齐（正常包不会出现）
+        const n = @min(cap - produced, avail);
+        const bytes = n * frame_bytes;
+        @memcpy(out[produced * frame_bytes ..][0..bytes], f.pkt_s16[f.pkt_pos..][0..bytes]);
+        f.pkt_pos += bytes;
+        f.samples_done += @intCast(n);
+        produced += n;
     }
     return produced;
 }
@@ -791,30 +798,30 @@ fn goldenCase(allocator: Allocator, name: []const u8, data: []const u8, ref: []c
     try testing.expectEqual(ng, out.items.len);
     const r = compare(out.items, ref);
     std.debug.print("  spx {s}: sr={d} n={d} corr={d:.8} max_abs={d} equal {d}/{d} = {d:.4}%\n", .{
-        name, info.sample_rate, r.n, r.corr, r.max_abs, r.equal, r.n,
+        name,                                                                    info.sample_rate, r.n, r.corr, r.max_abs, r.equal, r.n,
         100.0 * @as(f64, @floatFromInt(r.equal)) / @as(f64, @floatFromInt(r.n)),
     });
     try testing.expect(r.corr >= 0.9999);
     if (bit_exact) try testing.expectEqual(r.n, r.equal);
 }
 
-test "spx golden: NB q6 8k（验收基准 native speex 对拍）" {
+test "spx golden: NB q6 8k (against the baseline native speex)" {
     try goldenCase(testing.allocator, "q6_8k", q6_spx, q6_ref, 8000, 24160, true);
 }
 
-test "spx golden: WB q8 16k（验收基准 libspeex 参考）" {
+test "spx golden: WB q8 16k (baseline libspeex reference)" {
     try goldenCase(testing.allocator, "q8_16k", q8_spx, q8_ref, 16000, 48320, false);
 }
 
-test "spx golden: UWB q10 32k（三层；验收基准 libspeex 参考）" {
+test "spx golden: UWB q10 32k (three layers; baseline libspeex reference)" {
     try goldenCase(testing.allocator, "q10_32k", q10_spx, q10_ref, 32000, 64640, false);
 }
 
-test "spx golden: VBR vbr3 16k（验收基准 libspeex 参考）" {
+test "spx golden: VBR vbr3 16k (baseline libspeex reference)" {
     try goldenCase(testing.allocator, "vbr3_16k", vbr_spx, vbr_ref, 16000, 48320, false);
 }
 
-test "spx golden: WB 立体声（inband 强度立体声；验收基准 libspeex 参考）" {
+test "spx golden: WB stereo (inband intensity stereo; baseline libspeex reference)" {
     var out = std.ArrayList(i16).empty;
     defer out.deinit(testing.allocator);
     const info = try decodeAll(testing.allocator, st_spx, &out);
@@ -822,27 +829,27 @@ test "spx golden: WB 立体声（inband 强度立体声；验收基准 libspeex 
     try testing.expectEqual(@as(u8, 2), info.channels);
     const r = compare(out.items, st_ref);
     std.debug.print("  spx st_q8: ch=2 n={d} corr={d:.8} max_abs={d} equal {d}/{d} = {d:.4}%\n", .{
-        r.n, r.corr, r.max_abs, r.equal, r.n,
+        r.n,                                                                     r.corr, r.max_abs, r.equal, r.n,
         100.0 * @as(f64, @floatFromInt(r.equal)) / @as(f64, @floatFromInt(r.n)),
     });
     try testing.expect(r.corr >= 0.9999);
 }
 
-test "spx golden: NB 4帧/包（terminator + 多帧包）" {
+test "spx golden: NB 4 frames per packet (terminator + multi-frame packets)" {
     var out = std.ArrayList(i16).empty;
     defer out.deinit(testing.allocator);
     const info = try decodeAll(testing.allocator, fpp4_spx, &out);
     try testing.expectEqual(@as(u32, 8000), info.sample_rate);
     const r = compare(out.items, fpp4_ref);
     std.debug.print("  spx fpp4_q6: n={d} corr={d:.8} max_abs={d} bit-exact {d}/{d} = {d:.4}%\n", .{
-        r.n, r.corr, r.max_abs, r.equal, r.n,
+        r.n,                                                                     r.corr, r.max_abs, r.equal, r.n,
         100.0 * @as(f64, @floatFromInt(r.equal)) / @as(f64, @floatFromInt(r.n)),
     });
     try testing.expect(r.corr >= 0.9999);
     try testing.expectEqual(r.n, r.equal);
 }
 
-test "spx: seek_ms 冒烟（granule 定位 + 状态重建 + 位置推进）" {
+test "spx: seek_ms smoke (granule lookup + state rebuild + position advance)" {
     var info: decoder.Info = undefined;
     var reader = io.Reader.openMem(q8_spx);
     var dec = try open(testing.allocator, &reader, &info);
@@ -868,7 +875,7 @@ fn repeatByte(comptime byte: u8, comptime n: usize) [n]u8 {
     return @splat(byte);
 }
 
-test "spx: SpeexHeader 解析（q6_8k 头）" {
+test "spx: SpeexHeader parse (q6_8k header)" {
     const h = try parseHeader(q6_spx[27 + 1 ..][0..80]);
     try testing.expectEqual(@as(i32, 8000), h.rate);
     try testing.expectEqual(@as(i32, 0), h.mode);
@@ -882,7 +889,7 @@ test "spx: SpeexHeader 解析（q6_8k 头）" {
     try testing.expectError(error.Corrupt, parseHeader("OggSxxxx" ++ repeatByte('x', 72)));
 }
 
-test "spx: 头部包与 comment 跳过后首帧可解（open 全链路 Info）" {
+test "spx: first frame decodes after skipping header and comment packets (open info path)" {
     var info: decoder.Info = undefined;
     var reader = io.Reader.openMem(q6_spx);
     var dec = try open(testing.allocator, &reader, &info);
@@ -899,7 +906,7 @@ test "spx: 头部包与 comment 跳过后首帧可解（open 全链路 Info）" 
     try testing.expectEqual(@as(usize, 160), n);
 }
 
-test "spx: EOS 页缺失 → estimate 降级（退前一音频页 granule）" {
+test "spx: missing EOS page -> estimate fallback (previous audio page granule)" {
     // 截掉末页（EOS）：前一音频页 granule 23480 → 23480 − first_pts(−40)
     // = 23520 样本 @8k = 2.94s
     const cut = lastPageStart(q6_spx);
@@ -912,7 +919,7 @@ test "spx: EOS 页缺失 → estimate 降级（退前一音频页 granule）" {
     try testing.expectEqual(@as(i64, 2_940_000), info.duration_us);
 }
 
-test "spx: 尾页损坏 → estimate 降级" {
+test "spx: corrupted last page -> estimate fallback" {
     const corrupted = try testing.allocator.dupe(u8, q6_spx);
     defer testing.allocator.free(corrupted);
     corrupted[corrupted.len - 10] ^= 0xFF; // 破坏末页 CRC → parsePage 拒绝
@@ -929,7 +936,7 @@ test "spx: 尾页损坏 → estimate 降级" {
     try testing.expectEqual(@as(usize, 160), n);
 }
 
-test "spx: toS16 偶舍入与饱和（s16 域输入）" {
+test "spx: toS16 rounds to even and saturates (s16 input)" {
     try testing.expectEqual(@as(i16, 0), toS16(0));
     try testing.expectEqual(@as(i16, 1), toS16(1.0)); // s16 域原值还原
     try testing.expectEqual(@as(i16, -1), toS16(-1.0));

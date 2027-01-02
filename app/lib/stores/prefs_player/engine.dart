@@ -7,7 +7,7 @@ part of '../prefs_player.dart';
 extension PlayerPrefs on AppPrefs {
   bool get passthrough => data[passthroughKey] as bool? ?? defaultPassthrough;
 
-  /// 解码引擎（'stable' FFmpeg 稳定默认 / 'eraudio' 自研实验性；非法值回退）。
+  /// 解码引擎（'stable' FFmpeg 默认 / 'eraudio' 自研 Beta；非法值回退）。
   String get engine {
     final v = data[engineKey];
     if (engineModes.contains(v)) return v as String;

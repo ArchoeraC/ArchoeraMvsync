@@ -704,7 +704,7 @@ fn synthSmcPayload(w: *BitWriter, payload_len: usize) void {
     w.put(0, 32);
 }
 
-test "LOAS 帧头: 同步字 + audioMuxLengthBytes 解析" {
+test "LOAS frame header: sync word + audioMuxLengthBytes parse" {
     // 0x2B7<<13 | 0x0140 → 56 E1 40；整帧 = 3 + 0x140 = 323
     const hdr = [_]u8{ 0x56, 0xe1, 0x40 };
     try testing.expectEqual(@as(?usize, 323), loasFrameTotal(&hdr));
@@ -718,7 +718,7 @@ test "LOAS 帧头: 同步字 + audioMuxLengthBytes 解析" {
     try testing.expectEqual(@as(?usize, 4), findLoasSync(&data, 0));
 }
 
-test "SMC 解析: 合成 StreamMuxConfig + PayloadLengthInfo 位对齐" {
+test "SMC parse: synthetic StreamMuxConfig + PayloadLengthInfo bit alignment" {
     var w: BitWriter = .{};
     synthSmcPayload(&w, 235);
 
@@ -742,7 +742,7 @@ test "SMC 解析: 合成 StreamMuxConfig + PayloadLengthInfo 位对齐" {
     try testing.expectEqual(@as(u32, 0), try br.readBits(8));
 }
 
-test "SMC 解析: 变长 PayloadLengthInfo 跨 255 续传" {
+test "SMC parse: variable-length PayloadLengthInfo continues across 255" {
     // payload_len = 700 = 255 + 255 + 190
     var w: BitWriter = .{};
     synthSmcPayload(&w, 700);
@@ -755,7 +755,7 @@ test "SMC 解析: 变长 PayloadLengthInfo 跨 255 续传" {
     try testing.expectEqual(@as(u32, 700), try readPayloadLengthInfo(&ctx, &br));
 }
 
-test "SMC 解析: 多节目/多层/变体 → UnsupportedFormat" {
+test "SMC parse: multiple programs, layers or variants -> UnsupportedFormat" {
     // numProgram = 1 → 拒绝
     var w: BitWriter = .{};
     w.put(0, 1); // use_same
@@ -821,7 +821,7 @@ fn runE2e(input: []const u8, golden: []const u8) !E2e {
     };
 }
 
-test "latm e2e: mono 44.1kHz == 验收基准（含重复 StreamMuxConfig）" {
+test "latm e2e: mono 44.1kHz == baseline (with a repeated StreamMuxConfig)" {
     const r = try runE2e(e2e_mono, e2e_mono_golden);
     try std.testing.expectEqual(@as(u32, 44100), r.sr);
     try std.testing.expectEqual(@as(u8, 1), r.ch);
@@ -829,7 +829,7 @@ test "latm e2e: mono 44.1kHz == 验收基准（含重复 StreamMuxConfig）" {
     try testing.expect(r.bit_exact > 99.9);
 }
 
-test "latm e2e: stereo 48kHz == 验收基准" {
+test "latm e2e: stereo 48kHz == baseline" {
     const r = try runE2e(e2e_stereo, e2e_stereo_golden);
     try std.testing.expectEqual(@as(u32, 48000), r.sr);
     try std.testing.expectEqual(@as(u8, 2), r.ch);
@@ -837,7 +837,7 @@ test "latm e2e: stereo 48kHz == 验收基准" {
     try testing.expect(r.bit_exact > 99.9);
 }
 
-test "latm e2e: probe 识别 + Info 元数据" {
+test "latm e2e: probe detection + info metadata" {
     var info: decoder.Info = undefined;
     var reader = io.Reader.openMem(e2e_mono);
     var dec = try open(testing.allocator, &reader, &info);
@@ -851,7 +851,7 @@ test "latm e2e: probe 识别 + Info 元数据" {
     try testing.expectEqual(@as(i64, 650_158), info.duration_us);
 }
 
-test "latm e2e: seek 300ms → 余量解码 ≈ 未 seek 全量 − 目标" {
+test "latm e2e: seek 300ms -> remaining decode ~= full decode minus the target" {
     const total = blk: {
         var info: decoder.Info = undefined;
         var reader = io.Reader.openMem(e2e_mono);

@@ -201,7 +201,7 @@ fn rmsOf(buf: []const f32) f64 {
     return @sqrt(s / @as(f64, @floatFromInt(buf.len)));
 }
 
-test "era_lowfreq: 默认禁用为逐位旁通" {
+test "era_lowfreq: disabled by default (bit-accurate bypass)" {
     const lf = try era_lowfreq_create(testing.allocator, 48000, 2);
     defer era_lowfreq_destroy(lf);
 
@@ -212,7 +212,7 @@ test "era_lowfreq: 默认禁用为逐位旁通" {
     try testing.expectEqualSlices(f32, &orig, &buf);
 }
 
-test "era_lowfreq: HPF 衰减 DC/10Hz，1kHz 近似不变" {
+test "era_lowfreq: the HPF attenuates DC and 10Hz and leaves 1kHz almost unchanged" {
     const lf = try era_lowfreq_create(testing.allocator, 48000, 1);
     defer era_lowfreq_destroy(lf);
     era_lowfreq_set_hpf(lf, 20.0, 2);
@@ -236,7 +236,7 @@ test "era_lowfreq: HPF 衰减 DC/10Hz，1kHz 近似不变" {
     try testing.expect(r > 0.65 and r < 0.75); // ≈0.707，未明显衰减
 }
 
-test "era_lowfreq: bass shelf 抬升低频；一阶 HPF 亦衰减 DC" {
+test "era_lowfreq: the bass shelf lifts the low end; the first-order HPF also attenuates DC" {
     const lf = try era_lowfreq_create(testing.allocator, 48000, 1);
     defer era_lowfreq_destroy(lf);
     era_lowfreq_set_bass(lf, 9.0, 100.0);
@@ -258,7 +258,7 @@ test "era_lowfreq: bass shelf 抬升低频；一阶 HPF 亦衰减 DC" {
     try testing.expect(@abs(dc[n - 1]) < 1e-3);
 }
 
-test "era_lowfreq: 非法参数（NaN/负数/越界）不产生 NaN/Inf" {
+test "era_lowfreq: invalid params (NaN, negative, out of range) produce no NaN or Inf" {
     const lf = try era_lowfreq_create(testing.allocator, 48000, 2);
     defer era_lowfreq_destroy(lf);
     era_lowfreq_set_hpf(lf, std.math.nan(f32), 9);
@@ -276,7 +276,7 @@ test "era_lowfreq: 非法参数（NaN/负数/越界）不产生 NaN/Inf" {
     for (buf) |v| try testing.expect(std.math.isFinite(v));
 }
 
-test "era_lowfreq: stage 派发与直调一致" {
+test "era_lowfreq: stage dispatch matches direct calls" {
     const a = try era_lowfreq_create(testing.allocator, 48000, 2);
     defer era_lowfreq_destroy(a);
     const b = try era_lowfreq_create(testing.allocator, 48000, 2);

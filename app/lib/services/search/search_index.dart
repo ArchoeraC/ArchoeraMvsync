@@ -12,6 +12,7 @@ import 'indexer_ffi.dart';
 import 'query_log.dart';
 import 'search_models.dart';
 import 'search_wire.dart';
+import '../../l10n/l10n.dart' show currentL10n;
 
 /// 本地搜索索引（`search.era/`）的只读查询视图（**薄 FFI 客户端**）。
 ///
@@ -148,7 +149,7 @@ class SearchIndex {
     final (code, text) = _lib.search(handle, request);
     if (code != 0) {
       throw StateError(
-        responseErrorMessage(text, 'era_search_run 失败（exit $code）'),
+        responseErrorMessage(text, currentL10n().searchQueryRunExit(code: code)),
       );
     }
 

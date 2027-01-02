@@ -195,11 +195,11 @@ internal static class Varint
         var i = 0;
         while (value >= 0x80)
         {
-            if (i >= dst.Length) throw new ArgumentException("varint 目标缓冲区不足", nameof(dst));
+            if (i >= dst.Length) throw new ArgumentException("varint target buffer too small", nameof(dst));
             dst[i++] = (byte)(value | 0x80);
             value >>= 7;
         }
-        if (i >= dst.Length) throw new ArgumentException("varint 目标缓冲区不足", nameof(dst));
+        if (i >= dst.Length) throw new ArgumentException("varint target buffer too small", nameof(dst));
         dst[i++] = (byte)value;
         return i;
     }
@@ -239,14 +239,14 @@ internal static class Varint
         {
             if (pos >= src.Length)
             {
-                error = "varint 截断";
+                error = "varint truncated";
                 return false;
             }
 
             var b = src[pos++];
             if (i == MaxBytes - 1 && (b & 0xFE) != 0)
             {
-                error = "varint 溢出（超过 64 位）";
+                error = "varint overflow (more than 64 bits)";
                 return false;
             }
 
@@ -259,7 +259,7 @@ internal static class Varint
             shift += 7;
         }
 
-        error = "varint 过长";
+        error = "varint too long";
         return false;
     }
 }
@@ -397,7 +397,7 @@ internal ref struct ByteReader
 
     public ByteReader(ReadOnlySpan<byte> src, int start = 0)
     {
-        if ((uint)start > (uint)src.Length) throw new InvalidDataException("读取起点越界");
+        if ((uint)start > (uint)src.Length) throw new InvalidDataException("read start out of range");
         _src = src;
         _pos = start;
     }
@@ -407,13 +407,13 @@ internal ref struct ByteReader
 
     public byte ReadByte()
     {
-        if (Remaining < 1) throw new InvalidDataException("读取越界（byte）");
+        if (Remaining < 1) throw new InvalidDataException("read out of range (byte)");
         return _src[_pos++];
     }
 
     public ushort ReadUInt16()
     {
-        if (Remaining < 2) throw new InvalidDataException("读取越界（u16）");
+        if (Remaining < 2) throw new InvalidDataException("read out of range (u16)");
         var v = BinaryPrimitives.ReadUInt16LittleEndian(_src[_pos..]);
         _pos += 2;
         return v;
@@ -421,7 +421,7 @@ internal ref struct ByteReader
 
     public uint ReadUInt32()
     {
-        if (Remaining < 4) throw new InvalidDataException("读取越界（u32）");
+        if (Remaining < 4) throw new InvalidDataException("read out of range (u32)");
         var v = BinaryPrimitives.ReadUInt32LittleEndian(_src[_pos..]);
         _pos += 4;
         return v;
@@ -429,7 +429,7 @@ internal ref struct ByteReader
 
     public ulong ReadUInt64()
     {
-        if (Remaining < 8) throw new InvalidDataException("读取越界（u64）");
+        if (Remaining < 8) throw new InvalidDataException("read out of range (u64)");
         var v = BinaryPrimitives.ReadUInt64LittleEndian(_src[_pos..]);
         _pos += 8;
         return v;
@@ -439,7 +439,7 @@ internal ref struct ByteReader
 
     public ReadOnlySpan<byte> ReadBytes(int count)
     {
-        if (count < 0 || Remaining < count) throw new InvalidDataException("读取越界（bytes）");
+        if (count < 0 || Remaining < count) throw new InvalidDataException("read out of range (bytes)");
         var slice = _src.Slice(_pos, count);
         _pos += count;
         return slice;
@@ -447,7 +447,7 @@ internal ref struct ByteReader
 
     public void Skip(int count)
     {
-        if (count < 0 || Remaining < count) throw new InvalidDataException("读取越界（skip）");
+        if (count < 0 || Remaining < count) throw new InvalidDataException("read out of range (skip)");
         _pos += count;
     }
 }

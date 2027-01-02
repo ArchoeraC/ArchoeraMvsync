@@ -288,12 +288,12 @@ pub fn open(allocator: std.mem.Allocator, reader: *io.Reader, info: *decoder.Inf
 // ---------------------------------------------------------------------------
 const testing = std.testing;
 
-test "frameBytes：各 mode 帧长（含头字节）与 验收基准 cf_sizes_wb+1 对齐" {
+test "frameBytes: per-mode frame length (including header byte) matches baseline cf_sizes_wb+1" {
     const expect = [_]?usize{ 18, 24, 33, 37, 41, 47, 51, 59, 61, 6, null, null, null, null, null, null };
     for (0..16) |m| try testing.expectEqual(expect[m], frameBytes(@intCast(m)));
 }
 
-test "FrameScanner：6k60 fixture 帧数与时长" {
+test "FrameScanner: 6k60 fixture frame count and duration" {
     const fx = @embedFile("tiny/seed-6k60.awb");
     var s = FrameScanner.init(fx);
     var n: usize = 0;
@@ -307,7 +307,7 @@ test "FrameScanner：6k60 fixture 帧数与时长" {
     try testing.expectEqual(@as(usize, fx.len), bytes + 9);
 }
 
-test "findMdat：3gp 容器识别（真实 3gp 头样本）" {
+test "findMdat: 3gp container detection (real 3gp header sample)" {
     // 从 raw fixture 构造：ftyp + mdat（载荷 = 去掉 #!AMR-WB 头的帧流）
     const fx = @embedFile("tiny/seed-6k60.awb"); // raw 带 #!AMR-WB
     const mp4 = blk: {
@@ -333,7 +333,7 @@ test "findMdat：3gp 容器识别（真实 3gp 头样本）" {
     try testing.expectEqual(@as(usize, 4), n);
 }
 
-test "decodeAll：6k60/12k65/23k85 fixture 解码输出基本一致（帧数 ×320 s16）" {
+test "decodeAll: 6k60/12k65/23k85 fixture decode output roughly agrees (frames x 320 s16)" {
     const Case = struct { path: []const u8, frames: usize };
     const cases = [_]Case{
         .{ .path = @embedFile("tiny/seed-6k60.awb"), .frames = 4 },

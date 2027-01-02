@@ -410,6 +410,23 @@ class AppLocalizationsJa extends AppLocalizations {
   String get settingsCloseBehaviorQuit => 'すぐに終了';
 
   @override
+  String get settingsShutdownNotice => 'シャットダウン / ログアウト時の通知';
+
+  @override
+  String get settingsShutdownNoticeDesc =>
+      'システムのシャットダウンやログアウト時に、終了までのカウントダウンを表示します（0 = 保存後すぐに終了）';
+
+  @override
+  String settingsShutdownNoticeValue({required Object seconds}) {
+    return '$seconds 秒';
+  }
+
+  @override
+  String shutdownNoticeCountdown({required Object seconds}) {
+    return 'セッションが終了します。アプリは $seconds 秒後に終了します';
+  }
+
+  @override
   String get commonCloseConfirmTitle => 'アプリを終了';
 
   @override
@@ -2132,18 +2149,18 @@ class AppLocalizationsJa extends AppLocalizations {
       'デコードエンジンはアプリ起動時に読み込まれるため、変更はコールド再起動後に反映されます。';
 
   @override
-  String get settingsEngineStableDesc => 'FFmpeg デコードカーネル。実績があり既定です。';
+  String get settingsEngineFfmpegDesc => 'FFmpeg デコードカーネル。実績があり既定です。';
 
   @override
   String get settingsEngineEraAudioDesc =>
       '自社開発のデコードカーネル。新しく、性能・メモリはベンチマーク中です。';
 
   @override
-  String get settingsEngineExperimental => '実験的';
+  String get settingsEngineBeta => 'Beta';
 
   @override
   String get settingsEngineEraAudioNote =>
-      '実験的カーネル：性能とメモリ使用量はまだベンチマーク中で、一部のフォーマット・端末で問題が起きる可能性があります。問題があればこの設定から Stable に戻せます。';
+      'Beta カーネル：性能とメモリ使用量はまだベンチマーク中で、一部のフォーマット・端末で問題が起きる可能性があります。問題があればこの設定から FFmpeg に戻せます。';
 
   @override
   String get settingsEngineRestartTitle => '再起動が必要です';
@@ -3042,7 +3059,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get settingsSecurityNote =>
-      '本機の全アカウント資格情報とログインセッション（ストリーミングサーバーのパスワード、網易雲/KGのログイン状態、ローカル Subsonic アカウント）を不可逆に削除し、プラットフォームのトークンを無効化します。ライブラリ・履歴・ダウンロードファイルには影響しません。';
+      '本機の全アカウント資格情報とログインセッション（ストリーミングサーバーのパスワード、網易雲/KG のログイン状態）を不可逆に削除し、プラットフォームのトークンを無効化します。ライブラリ・履歴・ダウンロードファイルには影響しません。';
 
   @override
   String get settingsSecurityStreaming => 'ストリーミングサーバー資格情報';
@@ -3062,10 +3079,16 @@ class AppLocalizationsJa extends AppLocalizations {
   String get settingsSecuritySessionDesc => '網易雲 / KG のログイン状態';
 
   @override
-  String get settingsSecurityUserDb => 'ローカルユーザーデータベース';
+  String get settingsSecurityIntegrityHashOnly =>
+      'ネイティブライブラリの整合性: ダイジェストのみ（マニフェストに署名がありません）';
 
   @override
-  String get settingsSecurityUserDbDesc => 'Subsonic アカウントとお気に入り';
+  String get settingsSecurityIntegrityMissing =>
+      'ネイティブライブラリの整合性チェックが無効です: このインストールには整合性マニフェストがありません。再インストールを推奨します。';
+
+  @override
+  String get settingsSecurityIntegrityTampered =>
+      'ネイティブライブラリの整合性チェックに失敗しました: マニフェストの署名が無効です。再インストールを推奨します。';
 
   @override
   String get settingsSecurityLoggedIn => 'ログイン中';
@@ -3417,6 +3440,13 @@ class AppLocalizationsJa extends AppLocalizations {
   String get vaultCrashDismiss => '了解';
 
   @override
+  String get vaultDegradedTitle => '資格情報ボールトが利用できません';
+
+  @override
+  String get vaultDegradedDesc =>
+      '資格情報ボールトのコンポーネントが見つからないか、実行できず、セキュリティソフトにブロックされています。現在のログイン状態は今回のセッションのみ保持され、再起動後は再ログインが必要です。アプリを再インストールするか、native/archoera-vault が隔離されていないか、実行権限があるかを確認してください。';
+
+  @override
   String get vaultVersionTitle => '認証情報 vault のバージョン異常';
 
   @override
@@ -3473,12 +3503,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get settingsAudioEngineDesc => 'ビルトインCエンジン（miniaudio）· ネイティブFFI';
-
-  @override
-  String get settingsSubsonicServer => 'Subsonicサーバー';
-
-  @override
-  String get settingsSubsonicDesc => 'Go FFI · セルフホスト音楽ライブラリ';
 
   @override
   String get settingsAboutDesc =>
@@ -4040,9 +4064,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get settingsSearchStorageSubtitle => 'メディアライブラリ · ユーザーDBパス';
 
   @override
-  String get settingsSearchAboutSubtitle => 'オーディオエンジン · Subsonicサーバー';
-
-  @override
   String get repeatModeList => 'リストリピート';
 
   @override
@@ -4207,7 +4228,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get streamingHintDetail =>
-      'ストリーミングサーバーを追加して、サーバー上の音楽を閲覧・再生します（Subsonic 系 / Jellyfin / Emby、内蔵ローカル Subsonic サーバーを含む）。';
+      'ストリーミングサーバーを追加して、サーバー上の音楽を閲覧・再生します（Subsonic 系 / Jellyfin / Emby / Songloft）。';
 
   @override
   String get streamingServerAdd => 'サーバーを追加';
@@ -4303,12 +4324,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String streamingServerPortNote({required Object port, required Object type}) {
     return '既定のポート：$port（$type）。空欄の場合はプロトコルの既定ポートを使用します。';
   }
-
-  @override
-  String get streamingServerLocalTitle => '内蔵ローカルサーバー';
-
-  @override
-  String get streamingServerLocalDesc => '内蔵 Subsonic サーバー（ローカルライブラリ）を使用';
 
   @override
   String get streamingServerUsername => 'ユーザー名';
@@ -5961,378 +5976,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get settingsMcpLanAddress => 'LAN アドレス';
 
   @override
-  String get settingsMcpShell => 'コマンドライン shell';
-
-  @override
-  String get settingsMcpShellDesc =>
-      '有効にするとターミナルで `<exe> archoerashell …` を使用（ウィンドウは開きません）。無効にするとサブコマンドはエラー終了します';
-
-  @override
-  String get settingsMcpShellUsage => 'コマンド例';
-
-  @override
-  String get settingsMcpShellCopy => 'コピー';
-
-  @override
-  String get settingsMcpShellCopied => 'コマンド例をコピーしました';
-
-  @override
-  String get mcpShellUsage =>
-      'archoerashell — ArchoeraMvsync コマンドライン制御（Unix 風）\n\n使い方:\n  archoera_mvsync archoerashell [グローバルオプション] <コマンド> [引数...]\n\nヒント:\n  <コマンド> --help または help <コマンド> で個別の使い方を表示。\n\nグローバルオプション:\n  -h, --help            このヘルプを表示\n  -V, --version         バージョンを表示\n  -j, --json            JSON 出力（スクリプト向け）\n  -q, --quiet           エラーのみ出力\n      --host <host>     サーバーアドレス（既定 127.0.0.1）\n  -p, --port <port>     サーバーポート（既定はアプリ設定）\n  -k, --key  <key>      アクセスキー（既定はアプリ設定）\n\n再生:\n  status / now-playing / play|pause|toggle|stop|next|prev\n  seek <ms> / volume <0..1> / repeat <off|list|one> / shuffle <on|off>\n  quality <lq|sq|hq|lossless|hi-res> / play-track <ref>\n\nキュー:\n  queue [list|play <index>|add <ref>...|rm <index>|move <from> <to>|clear]\n\n検索 / ライブラリ:\n  search <source> <キーワード> [-n n] [-p page]\n  search-all <キーワード> [-n n]\n  library [キーワード] [-n n] [--offset n] / library-random / library-stats\n\nお気に入り / 履歴 / 歌詞:\n  like|unlike|like-status <ref> / list-liked <source> [-n n]\n  history [-n n] / history-clear / lyrics\n\nダウンロード:\n  download [list|add <ref>... [--quality <q>]|cancel <id>|remove <id>]\n\nその他:\n  theme <light|dark|system> / sleep <分>|--end / sleep-cancel\n  prefs [キー...] / tools / info / call <ツール> [--json <json>]\n\n例:\n  archoera_mvsync archoerashell status\n  archoera_mvsync archoerashell search netease 周杰倫 -n 10\n  archoera_mvsync archoerashell play-track netease:186016\n  archoera_mvsync archoerashell --json library 周杰倫';
-
-  @override
-  String get mcpShellHint =>
-      '<コマンド> --help または help <コマンド> で個別の使い方を表示（例: archoerashell search --help）。';
-
-  @override
-  String get mcpShellUsageError => '使い方エラー';
-
-  @override
-  String get mcpShellErrorPrefix => 'エラー';
-
-  @override
-  String get mcpShellDisabled =>
-      'archoerashell は設定で無効になっています（MCP 連携 → コマンドライン shell）。';
-
-  @override
-  String get mcpShellElevatedRefused =>
-      'archoerashell を root / 管理者として実行することを拒否しました。CLI と MCP の認証情報に管理者権限は不要で、昇格すると設定・ログの所有者リスクが大きくなります。通常のユーザーで再実行してください。コンテナ / CI で本当に必要な場合のみ ARCHOERA_ALLOW_ELEVATED=1 を明示してください。';
-
-  @override
-  String get mcpShellHelpStatus =>
-      '使い方: archoerashell status\n\n再生状態を表示：再生/一時停止・曲・位置・音量・リピート/シャッフル。';
-
-  @override
-  String get mcpShellHelpNowPlaying =>
-      '使い方: archoerashell now-playing\n\n現在の曲と位置のみ表示。';
-
-  @override
-  String get mcpShellHelpPlay => '使い方: archoerashell play\n\n再生を開始/再開。';
-
-  @override
-  String get mcpShellHelpPause => '使い方: archoerashell pause\n\n一時停止。';
-
-  @override
-  String get mcpShellHelpToggle => '使い方: archoerashell toggle\n\n再生/一時停止を切替。';
-
-  @override
-  String get mcpShellHelpStop => '使い方: archoerashell stop\n\n再生を停止。';
-
-  @override
-  String get mcpShellHelpNext => '使い方: archoerashell next\n\n次の曲へ。';
-
-  @override
-  String get mcpShellHelpPrev =>
-      '使い方: archoerashell prev\n\n前の曲へ（previous と同じ）。';
-
-  @override
-  String get mcpShellHelpPrevious =>
-      '使い方: archoerashell previous\n\n前の曲へ（prev と同じ）。';
-
-  @override
-  String get mcpShellHelpSeek =>
-      '使い方: archoerashell seek <ms>\n\n指定位置へシーク。\n例: archoerashell seek 30000';
-
-  @override
-  String get mcpShellHelpVolume =>
-      '使い方: archoerashell volume <0..1>\n\n音量を設定。\n例: archoerashell volume 0.6';
-
-  @override
-  String get mcpShellHelpRepeat =>
-      '使い方: archoerashell repeat <off|list|one>\n\nリピートモードを設定。';
-
-  @override
-  String get mcpShellHelpShuffle =>
-      '使い方: archoerashell shuffle <on|off>\n\nシャッフルを切替。';
-
-  @override
-  String get mcpShellHelpQuality =>
-      '使い方: archoerashell quality <lq|sq|hq|lossless|hi-res>\n\n音質を切替。';
-
-  @override
-  String get mcpShellHelpPlayTrack =>
-      '使い方: archoerashell play-track <ref>\n\n指定した曲を再生（ref は source:id）。\n例: archoerashell play-track netease:186016';
-
-  @override
-  String get mcpShellHelpSearch =>
-      '使い方: archoerashell search <音源> <キーワード> [-n 件数] [-p ページ]\n\n指定音源で曲を検索。\n  音源: netease | kugou | qqmusic\n  -n, --limit <n>   件数（1〜50、既定 20）\n  -p, --page <n>    ページ（1 から）\n例: archoerashell search netease 周杰倫 -n 10';
-
-  @override
-  String get mcpShellHelpSearchAll =>
-      '使い方: archoerashell search-all <キーワード> [-n 各音源件数]\n\n有効な全音源を検索し、音源ごとにグループ表示。\n  -n, --limit <n>   音源ごとの件数（1〜30、既定 10）';
-
-  @override
-  String get mcpShellHelpQueue =>
-      '使い方: archoerashell queue [サブコマンド]\n\n  queue                     キューを表示\n  queue play <index>        指定項目を再生\n  queue add <ref>...        追加（--position next|end、既定 next）\n  queue rm <index>          項目を削除\n  queue move <from> <to>    並べ替え\n  queue clear               キューを消去';
-
-  @override
-  String get mcpShellHelpLibrary =>
-      '使い方: archoerashell library [キーワード] [-n 件数] [--offset n]\n\nローカルライブラリを検索。キーワード省略で全件。';
-
-  @override
-  String get mcpShellHelpLibraryRandom =>
-      '使い方: archoerashell library-random [-n 件数]\n\nローカル曲をランダム抽出（既定 20）。';
-
-  @override
-  String get mcpShellHelpLibraryStats =>
-      '使い方: archoerashell library-stats\n\nローカルライブラリ統計：曲数 / 合計サイズ / 合計時間。';
-
-  @override
-  String get mcpShellHelpPrefs =>
-      '使い方: archoerashell prefs [キー...]\n\nアプリ設定を読み取り（読み取り専用・機密キーは除外）。キー省略で全件。';
-
-  @override
-  String get mcpShellHelpTheme =>
-      '使い方: archoerashell theme <light|dark|system>\n\nテーマモードを切替。';
-
-  @override
-  String get mcpShellHelpLike =>
-      '使い方: archoerashell like <ref>\n\n指定した曲をお気に入りに追加。';
-
-  @override
-  String get mcpShellHelpUnlike =>
-      '使い方: archoerashell unlike <ref>\n\n指定した曲をお気に入りから削除。';
-
-  @override
-  String get mcpShellHelpLikeStatus =>
-      '使い方: archoerashell like-status <ref>\n\n指定した曲のお気に入り状態を照会。';
-
-  @override
-  String get mcpShellHelpListLiked =>
-      '使い方: archoerashell list-liked <音源> [-n 件数]\n\nその音源のお気に入り一覧（未ログイン時は空）。';
-
-  @override
-  String get mcpShellHelpHistory =>
-      '使い方: archoerashell history [-n 件数]\n\n再生履歴（新しい順、既定 50）。';
-
-  @override
-  String get mcpShellHelpHistoryClear =>
-      '使い方: archoerashell history-clear\n\n再生履歴を消去。';
-
-  @override
-  String get mcpShellHelpLyrics => '使い方: archoerashell lyrics\n\n現在の曲の歌詞行。';
-
-  @override
-  String get mcpShellHelpDownload =>
-      '使い方: archoerashell download [サブコマンド]\n\n  download [list] [-n 件数]            ダウンロード一覧\n  download add <ref>... [--quality]     ダウンロードに追加\n  download cancel <taskId>              タスクをキャンセル\n  download remove <taskId>              記録を削除（ファイルは残す）';
-
-  @override
-  String get mcpShellHelpSleep =>
-      '使い方: archoerashell sleep <分> | sleep --end\n\nスリープタイマー：分指定、または --end で現在の曲の後に一時停止。';
-
-  @override
-  String get mcpShellHelpSleepCancel =>
-      '使い方: archoerashell sleep-cancel\n\nスリープタイマーを解除。';
-
-  @override
-  String get mcpShellHelpInfo =>
-      '使い方: archoerashell info\n\nサービス情報：アプリ版・ポート・エンドポイント・有効な機能。';
-
-  @override
-  String get mcpShellHelpTools =>
-      '使い方: archoerashell tools\n\n有効なツール一覧（名前 / 機能 / 説明）。';
-
-  @override
-  String get mcpShellHelpCall =>
-      '使い方: archoerashell call <ツール> [--json <json>]\n\n任意の有効ツールを直接呼び出す。引数は JSON オブジェクト。';
-
-  @override
-  String mcpShellErrUnknownCommand({required String command}) {
-    return '不明なコマンド: $command';
-  }
-
-  @override
-  String mcpShellErrUnknownOption({required String option}) {
-    return '不明なオプション: $option';
-  }
-
-  @override
-  String mcpShellErrNeedValue({required String option}) {
-    return 'オプション $option には値が必要です';
-  }
-
-  @override
-  String mcpShellErrBadPort({required String value}) {
-    return '無効なポート: $value';
-  }
-
-  @override
-  String mcpShellErrConnect({
-    required String host,
-    required int port,
-    required String reason,
-  }) {
-    return '$host:$port に接続できません（$reason）';
-  }
-
-  @override
-  String get mcpShellErrConnectHint =>
-      'アプリが起動しており、設定で MCP アクセスが有効になっているか確認してください。';
-
-  @override
-  String mcpShellErrHttp({required String message}) {
-    return 'HTTP エラー: $message';
-  }
-
-  @override
-  String mcpShellErrTimeout({required String host, required int port}) {
-    return '接続がタイムアウトしました: $host:$port';
-  }
-
-  @override
-  String get mcpShellLblPlaying => '再生中';
-
-  @override
-  String get mcpShellLblPaused => '一時停止中';
-
-  @override
-  String get mcpShellLblBuffering => 'バッファリング中';
-
-  @override
-  String get mcpShellLblVolume => '音量';
-
-  @override
-  String get mcpShellLblQuality => '音質';
-
-  @override
-  String get mcpShellLblRepeat => 'リピート';
-
-  @override
-  String get mcpShellLblShuffleOn => 'シャッフルON';
-
-  @override
-  String get mcpShellLblShuffleOff => 'シャッフルOFF';
-
-  @override
-  String get mcpShellLblNowPlaying => '再生';
-
-  @override
-  String get mcpShellLblTotal => '合計';
-
-  @override
-  String get mcpShellLblEmpty => 'なし';
-
-  @override
-  String get mcpShellLblColTitle => 'タイトル';
-
-  @override
-  String get mcpShellLblColArtist => 'アーティスト';
-
-  @override
-  String get mcpShellLblColRef => '参照';
-
-  @override
-  String get mcpShellLblColWhen => '日時';
-
-  @override
-  String get mcpShellLblSearch => '検索';
-
-  @override
-  String get mcpShellLblQuery => 'クエリ';
-
-  @override
-  String get mcpShellLblPage => 'ページ';
-
-  @override
-  String get mcpShellLblQueue => 'キュー';
-
-  @override
-  String get mcpShellLblIndex => 'インデックス';
-
-  @override
-  String get mcpShellLblLiked => 'お気に入り';
-
-  @override
-  String get mcpShellLblNotLiked => 'お気に入り未登録';
-
-  @override
-  String get mcpShellLblUnliked => 'お気に入り解除';
-
-  @override
-  String get mcpShellLblVersion => 'バージョン';
-
-  @override
-  String get mcpShellLblPlatform => 'プラットフォーム';
-
-  @override
-  String get mcpShellLblPort => 'ポート';
-
-  @override
-  String get mcpShellLblProtocol => 'プロトコル';
-
-  @override
-  String get mcpShellLblEndpoints => 'エンドポイント';
-
-  @override
-  String get mcpShellLblCaps => '機能';
-
-  @override
-  String get mcpShellLblLoopback => 'ループバック';
-
-  @override
-  String get mcpShellLblLan => 'LAN';
-
-  @override
-  String get mcpShellLblLibrary => 'ライブラリ';
-
-  @override
-  String get mcpShellLblTracks => 'トラック';
-
-  @override
-  String get mcpShellLblSize => 'サイズ';
-
-  @override
-  String get mcpShellLblDuration => '再生時間';
-
-  @override
-  String get mcpShellLblSleep => 'スリープ';
-
-  @override
-  String get mcpShellLblEndOfTrack => '再生後停止';
-
-  @override
-  String get mcpShellLblTask => 'タスク';
-
-  @override
-  String get mcpShellLblQueued => 'キュー追加済み';
-
-  @override
-  String get mcpShellLblCount => '件数';
-
-  @override
-  String get mcpShellLblTheme => 'テーマ';
-
-  @override
-  String get mcpShellLblOk => '完了';
-
-  @override
-  String get mcpShellLblToolName => '名前';
-
-  @override
-  String get mcpShellLblToolCap => '機能';
-
-  @override
-  String get mcpShellLblToolTitle => '説明';
-
-  @override
-  String get mcpShellLblLoggedIn => 'ログイン済み';
-
-  @override
-  String get mcpShellLblLoggedOut => '未ログイン';
-
-  @override
-  String get mcpShellLblRef => '参照';
-
-  @override
-  String get mcpShellLblError => 'エラー';
-
-  @override
-  String get mcpShellLblTagPlaying => '[再生中]';
-
-  @override
-  String get mcpShellLblTagPaused => '[一時停止]';
-
-  @override
   String get playlistCreateTitle => 'プレイリストを作成';
 
   @override
@@ -6547,6 +6190,52 @@ class AppLocalizationsJa extends AppLocalizations {
   String get vaultUnlockNeedRecovery => 'デバイスキーがありません。復旧コードで解錠してください';
 
   @override
+  String get vaultErrNotFound => '認証情報モジュールが見つかりません。アプリを再インストールしてください';
+
+  @override
+  String get vaultErrUnavailable => '資格情報ボールトが利用できません（起動チェックに失敗）';
+
+  @override
+  String get vaultErrStartTimeout => '認証情報モジュールの起動がタイムアウトしました';
+
+  @override
+  String get vaultErrStartFailed => '認証情報モジュールの起動に失敗しました';
+
+  @override
+  String get vaultErrCommTimeout => '認証情報モジュールが応答しません';
+
+  @override
+  String get vaultErrCommFailed => '認証情報モジュールとの通信に失敗しました';
+
+  @override
+  String get vaultErrHandshake => '資格情報ボールトのハンドシェイクに失敗しました';
+
+  @override
+  String get vaultErrPasswordRequired => 'このモードにはパスワードが必要です';
+
+  @override
+  String get vaultErrRecoveryRequired => 'このモードにはパスワードまたは復旧コードが必要です';
+
+  @override
+  String get vaultErrAnchorInvalid => '資格情報ボールトのアンカーファイルが異常なため、サービスを拒否しました';
+
+  @override
+  String get vaultErrAnchorMismatch =>
+      '資格情報ボールトがローカルアンカーと一致しません。置き換えられた可能性があるため、サービスを拒否しました';
+
+  @override
+  String get vaultErrProcessExited => '認証情報モジュールが異常終了しました';
+
+  @override
+  String get vaultErrSelfVerify => '新しいボールトの自己検証に失敗しました。ロールバック済みで、旧ボールトは未変更です';
+
+  @override
+  String get vaultErrInitResponse => '資格情報ボールトの初期化応答が異常です';
+
+  @override
+  String get vaultErrGeneric => '資格情報ボールトの操作に失敗しました';
+
+  @override
   String get settingsKdfTitle => 'Argon2id 強度';
 
   @override
@@ -6743,6 +6432,18 @@ class AppLocalizationsJa extends AppLocalizations {
   String get settingsPlayerBgFluidRendererIsolation => 'Isolation Gradient';
 
   @override
+  String get settingsPlayerBgFluidRendererTwist => 'Twist Swirl';
+
+  @override
+  String get settingsPlayerBgFluidRendererAurora => 'Aurora Bands';
+
+  @override
+  String get settingsPlayerBgFluidRendererMetaball => 'Metaball Liquid';
+
+  @override
+  String get settingsPlayerBgFluidRendererMarbling => 'Marbling Ink';
+
+  @override
   String get settingsPlayerBgHybridEffectTitanium => 'Titanium Sand';
 
   @override
@@ -6913,4 +6614,679 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get settingsAppearancePresetDeleted => 'Preset deleted';
+
+  @override
+  String kwErrHttp({required int code}) {
+    return 'KW リクエスト失敗（HTTP $code）';
+  }
+
+  @override
+  String kwNetErr({required String reason}) {
+    return 'ネットワークを利用できません（$reason）';
+  }
+
+  @override
+  String kwErrNotJson({required String preview}) {
+    return 'レスポンスが JSON ではありません：$preview';
+  }
+
+  @override
+  String kwErrBadShape({required String type}) {
+    return 'レスポンスの構造が不正です（$type）';
+  }
+
+  @override
+  String get kwErrLegacyNotJson => '旧形式レスポンスの解析に失敗しました';
+
+  @override
+  String kwErrLegacyBadShape({required String type}) {
+    return '旧形式レスポンスの構造が不正です（$type）';
+  }
+
+  @override
+  String get kwErrCloudNotJson => '新クラウドのレスポンスが JSON ではありません';
+
+  @override
+  String kwErrCloudBadShape({required String type}) {
+    return '新クラウドのレスポンス構造が不正です（$type）';
+  }
+
+  @override
+  String get kwErrLikedMissingRid => 'お気に入り書き込みに有効な rid がありません';
+
+  @override
+  String get kwErrLikedBadPid => '「いいね」リストの pid が無効なため書き込めません';
+
+  @override
+  String kwErrCommentApi({required int code}) {
+    return 'コメント API が $code を返しました';
+  }
+
+  @override
+  String get kwErrQrTokenEmpty => 'QR トークンが空です';
+
+  @override
+  String kwErrSmsSendFailed({required String result}) {
+    return '認証コードの送信に失敗しました（$result）';
+  }
+
+  @override
+  String loginFailedWithMsg({required String msg}) {
+    return 'ログインに失敗しました：$msg';
+  }
+
+  @override
+  String get kwErrLikedNotLoggedIn => 'KW にログインしていないため「いいね」を同期できません';
+
+  @override
+  String get kwErrMissingRid => 'KW 曲目の rid がないため書き込めません';
+
+  @override
+  String get kwErrLoginExpired => 'ログイン状態が無効になりました。再度ログインしてください';
+
+  @override
+  String kwErrFavPlaylistFetch({required String error}) {
+    return 'お気に入りプレイリストの取得に失敗しました（$error）';
+  }
+
+  @override
+  String kwErrLikedSyncFailed({required int errcode, required String reason}) {
+    return '「いいね」の同期に失敗しました（errcode=$errcode$reason）';
+  }
+
+  @override
+  String get kwErrNoLikedList => 'クラウドに「いいね」リストがないため書き込めません';
+
+  @override
+  String kwErrLikedWriteFailed({
+    required String action,
+    required int errcode,
+    required String reason,
+  }) {
+    return '「いいね」の$actionに失敗しました（errcode=$errcode$reason）';
+  }
+
+  @override
+  String kwErrLikedFetchFailed({required int errcode, required String reason}) {
+    return '「いいね」の取得に失敗しました（errcode=$errcode$reason）';
+  }
+
+  @override
+  String kwErrLikedPageFetchFailed({required int page, required int errcode}) {
+    return '「いいね」の $page ページ目の取得に失敗しました（errcode=$errcode）';
+  }
+
+  @override
+  String kwArtistSubtitleWithAlbums({
+    required String songs,
+    required String albums,
+  }) {
+    return '$songs / $albums';
+  }
+
+  @override
+  String streamingErrUnsupportedType({required String type}) {
+    return '未対応のサーバー種類: $type';
+  }
+
+  @override
+  String streamingErrNoTokenAuth({required String type}) {
+    return '$type は accessToken 認証を必要としません';
+  }
+
+  @override
+  String get streamingErrNotJson => 'レスポンスが有効な JSON ではありません';
+
+  @override
+  String get streamingErrMissingSubsonicWrap =>
+      'レスポンスに subsonic-response ラッパーがありません';
+
+  @override
+  String streamingErrTimeout({required int ms}) {
+    return 'リクエストがタイムアウトしました (${ms}ms)';
+  }
+
+  @override
+  String get streamingErrMissingJellyfinAuth =>
+      'ログインレスポンスに AccessToken/UserId がありません';
+
+  @override
+  String get streamingErrMissingToken => 'accessToken / userId がありません';
+
+  @override
+  String httpErrorWithStatus({required int code}) {
+    return 'HTTP $code';
+  }
+
+  @override
+  String get songloftErrSessionCreateFailed =>
+      'Songloft セッションの作成に失敗しました（サーバーアドレスを確認してください）';
+
+  @override
+  String get songloftErrSessionClosed => 'Songloft セッションは閉じられました';
+
+  @override
+  String songloftErrEnqueueFailed({required int code}) {
+    return 'Songloft リクエストのキュー登録に失敗しました（$code）';
+  }
+
+  @override
+  String get songloftErrTimeout => 'Songloft リクエストがタイムアウトしました';
+
+  @override
+  String get songloftErrConnectFailed => 'Songloft への接続に失敗しました';
+
+  @override
+  String get songloftErrSessionDisconnected => 'Songloft セッションが切断されました';
+
+  @override
+  String songloftErrBadPlaylistId({required String id}) {
+    return '無効な Songloft プレイリスト id: $id';
+  }
+
+  @override
+  String songloftErrBadSongId({required String id}) {
+    return '無効な Songloft 曲 id: $id';
+  }
+
+  @override
+  String get songloftErrNoStreamUrl => 'Songloft が再生 URL を返しませんでした';
+
+  @override
+  String get qqErrLoginRequired => 'QM アカウントへのログインが必要です';
+
+  @override
+  String get qqErrNotLoggedIn => 'QM アカウントに未ログインです';
+
+  @override
+  String get qqErrLikedListBadResponse => 'QM：お気に入りリストのレスポンスが不正です';
+
+  @override
+  String qqErrFavListWithMsg({required String msg}) {
+    return 'QM お気に入り：$msg';
+  }
+
+  @override
+  String qqErrFavReadFailed({required int code}) {
+    return 'QM お気に入り：読み取り失敗 code=$code';
+  }
+
+  @override
+  String get qqErrMissingSongMidFav => 'QM：songmid がありません。お気に入りに追加できません';
+
+  @override
+  String get qqErrMissingSongIdFav => 'QM：曲の数値 id（songId）がありません。お気に入りに追加できません';
+
+  @override
+  String get qqErrMissingSongIdUnfav =>
+      'QM：曲の数値 id（songId）がありません。お気に入りから削除できません';
+
+  @override
+  String get qqErrFavOpBadResponse => 'QM：お気に入り操作のレスポンスが不正です';
+
+  @override
+  String qqErrFavFailedWithMsg({required String msg}) {
+    return 'QM お気に入り失敗：$msg';
+  }
+
+  @override
+  String get qqErrFavFailedUnconfirmed => 'QM お気に入り失敗（実験 API 未確認）';
+
+  @override
+  String get qqErrMissingSongMidPlay => 'QM：songmid がありません。再生 URL を解析できません';
+
+  @override
+  String get qqErrPlayResolveFailed => 'QM：再生 URL の解析に失敗しました';
+
+  @override
+  String qqErrWithMsg({required String msg}) {
+    return 'QM：$msg';
+  }
+
+  @override
+  String get qqErrNoPlayableUrl => 'QM：再生可能な URL を取得できませんでした';
+
+  @override
+  String get qqErrNoPlayableUrlHint =>
+      'QM：再生可能な URL を取得できません（ログイン/VIP または著作権が必要な場合があります）';
+
+  @override
+  String get qqErrQrFetchFailed => 'QR コードの取得に失敗しました';
+
+  @override
+  String qqErrQrFetchFailedWith({required String msg}) {
+    return 'QR コードの取得に失敗しました: $msg';
+  }
+
+  @override
+  String get qqErrQrBadContent => 'QR レスポンスに key/content がありません';
+
+  @override
+  String get qqErrQrCheckFailed => 'QR コードの状態確認に失敗しました';
+
+  @override
+  String get qqErrQrFormat => 'QR コード内容の形式が不正です';
+
+  @override
+  String qqErrRiskCooling({required int seconds}) {
+    return 'QM でリスク制御が作動しました。クールダウン中（残り ${seconds}s）。しばらくしてから再試行してください';
+  }
+
+  @override
+  String qqErrRiskFilter({required int filter}) {
+    return 'QM API で追加認証/リスクフィルタが発生しました（meta.is_filter=$filter、結果は空にフィルタ）。自動再試行を停止しました';
+  }
+
+  @override
+  String qqErrRiskBlocked({required int outer, required int inner}) {
+    return 'QM API ブロック：リクエスト過多またはリスク制御（outer=$outer inner=$inner）';
+  }
+
+  @override
+  String qqErrApiCode({required int outer, required int inner}) {
+    return 'QM API エラー: outer=$outer inner=$inner';
+  }
+
+  @override
+  String qqErrRequestFailed({required String err}) {
+    return 'QM リクエスト失敗: $err';
+  }
+
+  @override
+  String qqErrSearchRiskFilter({required int filter}) {
+    return 'QM 検索で追加認証/リスクフィルタが発生しました（meta.is_filter=$filter）。自動再試行を停止しました';
+  }
+
+  @override
+  String qqErrSearchBlocked({required int outer, required int inner}) {
+    return 'QM 検索がブロックされました：リクエスト過多またはリスク制御（outer=$outer inner=$inner）';
+  }
+
+  @override
+  String qqErrSearchFailed({required int outer, required int inner}) {
+    return 'QM 検索失敗（outer=$outer inner=$inner）';
+  }
+
+  @override
+  String qqErrSearchNetwork({required String err}) {
+    return 'QM 検索のネットワークリクエスト失敗: $err';
+  }
+
+  @override
+  String qqErrResponseNotJson({required int status}) {
+    return 'QM レスポンスが有効な JSON ではありません（HTTP $status）';
+  }
+
+  @override
+  String qqErrResponseBadShape({required int status}) {
+    return 'QM レスポンスの構造が不正です（HTTP $status）';
+  }
+
+  @override
+  String qqErrNetworkFailed({required String err}) {
+    return 'QM ネットワークリクエスト失敗: $err';
+  }
+
+  @override
+  String qqErrHttp({required int status}) {
+    return 'QM HTTP $status';
+  }
+
+  @override
+  String get qqErrMissingSongIdParam =>
+      '有効な songId がありません（QQ お気に入り書き込み API は songmid ではなく songid を使用）';
+
+  @override
+  String get qqErrFavWriteUnconfirmed =>
+      'QM お気に入り書き込み API 未確認（result.updateTime なし）';
+
+  @override
+  String get qqErrMatchNotFound => '一致する曲が見つかりません';
+
+  @override
+  String qqErrPlaylistNotFound({required String err}) {
+    return 'プレイリストが存在しないか取得に失敗しました：$err';
+  }
+
+  @override
+  String get qqErrNoPlayUrlVip => '再生 URL を取得できません。VIP または著作権が必要な場合があります';
+
+  @override
+  String qqErrQrHttp({required int status}) {
+    return 'QQ ログイン QR コードの取得に失敗: HTTP $status';
+  }
+
+  @override
+  String get qqErrQrNoQrsig => 'QQ ログインの qrsig を取得できませんでした';
+
+  @override
+  String qqErrQrBadJump({required String jump}) {
+    return '無効なリダイレクト URL: $jump';
+  }
+
+  @override
+  String get qqErrQrNoPSkey => 'p_skey の取得に失敗しました';
+
+  @override
+  String get qqErrQrNoAuthCode => 'QQ 認証 code の取得に失敗しました';
+
+  @override
+  String get qqErrQrNoCredential => 'QQ ログインレスポンスに有効な認証情報がありません';
+
+  @override
+  String get qqErrQrMissingKey => 'QR コード key がありません';
+
+  @override
+  String get kgErrRiskVerify20028 =>
+      '酷狗（Kugou）はセキュリティ認証（20028）を要求しています。公式クライアントで認証してから再試行してください。';
+
+  @override
+  String get kgErrRiskVerifyLater =>
+      '酷狗（Kugou）はセキュリティ認証を要求しています。しばらくしてから再試行してください。';
+
+  @override
+  String get kgErrRiskVerifyInfoFailed =>
+      '酷狗（Kugou）のセキュリティ認証情報を取得できませんでした。しばらくしてから再試行するか、公式クライアントで認証してください。';
+
+  @override
+  String get kgErrRiskVerifyCancelled => 'セキュリティ認証がキャンセルされました。操作は完了していません。';
+
+  @override
+  String get kgErrRiskVerifyCaptcha =>
+      '酷狗（Kugou）は Tencent CAPTCHA（TCaptcha）を要求しています。公式クライアントを開いて認証してから再試行してください。';
+
+  @override
+  String kgErrRiskVerifyType({required String type}) {
+    return '酷狗（Kugou）はセキュリティ認証（種類 $type）を要求しています。公式クライアントで完了してから再試行してください。';
+  }
+
+  @override
+  String get kgErrRiskVerifyFailed =>
+      'セキュリティ認証に失敗しました。公式クライアントで認証してから再試行してください。';
+
+  @override
+  String get kgErrRiskVerifyStillBlocked =>
+      'セキュリティ認証は通過しましたが、操作はまだブロックされています。公式クライアントで認証してから再試行してください。';
+
+  @override
+  String get kgErrDailyRecommendLogin => 'デイリーおすすめには KG アカウントへのログインが必要です';
+
+  @override
+  String get kgErrArtistIdEmpty => 'KG アーティスト id が空です';
+
+  @override
+  String kgErrArtistNotFound({required String name}) {
+    return 'KG アーティスト「$name」は存在しないかアクセスできません';
+  }
+
+  @override
+  String kgErrPlaylistNotFound({required String id}) {
+    return 'KG プレイリスト $id は存在しないかアクセスできません';
+  }
+
+  @override
+  String get kgErrLoginRequired => 'KG アカウントへのログインが必要です';
+
+  @override
+  String get kgErrNoLikedPlaylist => '「お気に入り」プレイリストが見つかりません';
+
+  @override
+  String get kgErrMissingHashAdd => '曲の hash がありません。追加できません';
+
+  @override
+  String get kgErrMissingHashRemove => '曲の hash がありません。削除できません';
+
+  @override
+  String get kgErrMissingFileIdRemove => '曲の fileid がありません。削除できません';
+
+  @override
+  String get kgErrMissingHashComment => '曲の hash がありません。コメントを取得できません';
+
+  @override
+  String get kgErrRegisterDevRetry => 'register_dev 失敗、再試行を保留';
+
+  @override
+  String kgErrQrKeyMissing({required String body}) {
+    return 'login_qr_key が key を返しませんでした: $body';
+  }
+
+  @override
+  String kgErrSmsSendFailed({required String err}) {
+    return '認証コードの送信に失敗しました：$err';
+  }
+
+  @override
+  String get kgErrLoginBadResponse => 'ログインレスポンスが不正です';
+
+  @override
+  String get kgErrWrongPassword => 'アカウントまたはパスワードが正しくありません';
+
+  @override
+  String get kgErrWrongSmsCode => '認証コードが正しくありません';
+
+  @override
+  String kgErrRegisterBadResponse({required int bytes}) {
+    return 'KG register_dev レスポンスが不正です（$bytes bytes）';
+  }
+
+  @override
+  String kgErrRegisterFailed({required String decoded}) {
+    return 'KG register_dev 失敗: $decoded';
+  }
+
+  @override
+  String get kgErrListIncomplete => 'KG リストデータが不完全です。再試行してください';
+
+  @override
+  String kgErrResponseBadShape({required String type}) {
+    return 'KG レスポンスが不正です: $type';
+  }
+
+  @override
+  String kgErrNotJson({required String path, required String preview}) {
+    return 'KG $path レスポンスが JSON ではありません: $preview';
+  }
+
+  @override
+  String get kgErrAlbumNotFound => 'KG アルバムが存在しないかアクセスできません';
+
+  @override
+  String get kgErrCommentBadResponse => 'KG コメントレスポンスが不正です';
+
+  @override
+  String kgErrCommentApi({required int code, required String msg}) {
+    return 'KG コメント error_code=$code: $msg';
+  }
+
+  @override
+  String get kgErrQrKeyEmpty => 'KG QR コード key がありません';
+
+  @override
+  String get kgErrPlaylistUnavailable => 'KG プレイリストが存在しないかアクセスできません';
+
+  @override
+  String get kgErrLoginRequiredModule => 'KG アカウントへのログインが必要です';
+
+  @override
+  String kgErrHttp({required int status}) {
+    return 'KG HTTP $status';
+  }
+
+  @override
+  String kgErrPostHttp({required int status}) {
+    return 'KG POST HTTP $status';
+  }
+
+  @override
+  String kgErrCommentHttp({required int status}) {
+    return 'KG comment HTTP $status';
+  }
+
+  @override
+  String kgErrCommentBadBody({required String body}) {
+    return 'KG コメントレスポンスが不正です: $body';
+  }
+
+  @override
+  String kgErrRiskEvent({required String eventId}) {
+    return 'KG はセキュリティ認証を要求しています（eventid=$eventId）';
+  }
+
+  @override
+  String kgErrGateStatus({
+    required String label,
+    required String codeText,
+    required String detail,
+  }) {
+    return '$label status=0$codeText: $detail';
+  }
+
+  @override
+  String kgErrGateCode({
+    required String label,
+    required int code,
+    required String detail,
+  }) {
+    return '$label error_code=$code: $detail';
+  }
+
+  @override
+  String ntErrSendCommentFailed({required int code}) {
+    return 'コメント送信失敗 code=$code';
+  }
+
+  @override
+  String ntErrOpFailed({required String op, required int code}) {
+    return '$op 失敗 code=$code';
+  }
+
+  @override
+  String get ntErrParseFailed => '網易雲（NetEase）レスポンスの解析に失敗しました';
+
+  @override
+  String get ntErrWrongPassword => 'アカウントまたはパスワードが正しくありません';
+
+  @override
+  String get playbackErrResolveSource => '再生ソースの解析中にエラー';
+
+  @override
+  String get playbackErrNoSource => '利用可能な再生ソースがありません';
+
+  @override
+  String get playbackErrLoadFailed => '再生の読み込みに失敗しました';
+
+  @override
+  String get playbackErrRepeatOneNoSource => 'リピート1：利用可能な再生ソースがありません';
+
+  @override
+  String get playbackErrRepeatOneFailed => 'リピート1の再生に失敗しました';
+
+  @override
+  String get playbackErrEngineStartTimeout =>
+      'エンジン起動がタイムアウトしました（30s）。このセッションを停止しました';
+
+  @override
+  String get downloadUnknownSong => '不明な曲';
+
+  @override
+  String downloadErrEngineInitCode({required int code}) {
+    return 'ダウンロードエンジンの初期化に失敗しました（code=$code）';
+  }
+
+  @override
+  String downloadErrEngineInit({required String err}) {
+    return 'ダウンロードエンジンの初期化に失敗しました：$err';
+  }
+
+  @override
+  String get weatherErrDataEmpty => '天気データが空です';
+
+  @override
+  String weatherErrCityNotFound({required String name}) {
+    return '都市が見つかりません: $name';
+  }
+
+  @override
+  String get weatherErrIpLocateFailed => 'IP 位置情報の取得に失敗しました';
+
+  @override
+  String get weatherErrBadResponse => 'レスポンス形式が不正です';
+
+  @override
+  String get weatherLocalNameSystem => 'システム位置情報';
+
+  @override
+  String get weatherUnknownPlace => '不明';
+
+  @override
+  String get searchIndexBuildFailed => 'インデックス構築に失敗しました';
+
+  @override
+  String get searchIndexRebuildFailed => 'インデックス再構築に失敗しました';
+
+  @override
+  String get searchIndexIncrementalFailed => 'インデックスの増分更新に失敗しました';
+
+  @override
+  String get searchIndexerModuleMissing => 'インデクサーモジュールが見つかりません';
+
+  @override
+  String get searchIndexUnavailable => 'EraStore インデックスを利用できません（欠落またはメタデータ不一致）';
+
+  @override
+  String get searchIndexerNotLoaded => 'インデクサーモジュールが読み込まれていません';
+
+  @override
+  String searchIndexRunExit({required int code}) {
+    return 'era_index_run 終了コード $code';
+  }
+
+  @override
+  String searchQueryRunExit({required int code}) {
+    return 'era_search_run 失敗（exit $code）';
+  }
+
+  @override
+  String get scrapeErrRunFailed => 'archoera_scraper_run 失敗';
+
+  @override
+  String get fpsNoSamples => 'UI/R サンプルなし';
+
+  @override
+  String get fpsTierSuffixFull => ' · 高';
+
+  @override
+  String get fpsTierSuffixBalanced => ' · 中';
+
+  @override
+  String get fpsTierSuffixPerformance => ' · 低';
+
+  @override
+  String fpsQueueMs({required String queue, required String tier}) {
+    return 'キュー $queue$tier ms（p50/p95）';
+  }
+
+  @override
+  String get commentAnonymousUser => '匿名ユーザー';
+
+  @override
+  String get kwErrEmptyPreview => '(空)';
+
+  @override
+  String libraryErrNoDb({required String path}) {
+    return 'ライブラリ DB が未作成です（$path がありません）：先にローカル音楽をスキャンしてください';
+  }
+
+  @override
+  String libraryErrBadDb({required String path}) {
+    return 'ライブラリ DB の構造がありません（$path）：ローカル音楽を再スキャンしてください';
+  }
+
+  @override
+  String get libraryErrScanInProgress => 'スキャンはすでに実行中です';
+
+  @override
+  String libraryErrScanFailed({required int code}) {
+    return 'スキャン失敗（exit=$code）';
+  }
 }

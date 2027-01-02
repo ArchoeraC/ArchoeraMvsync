@@ -8,6 +8,7 @@ import 'dart:math';
 
 import 'package:sqlite3/sqlite3.dart';
 
+import '../../l10n/l10n.dart' show currentL10n;
 import 'library_scanner.dart';
 
 /// 本地曲目行（对应 tracks 表 schema）。
@@ -128,7 +129,7 @@ class TracksDb {
   static TracksDb open([String? dbPath]) {
     final path = dbPath ?? LibraryScanner.defaultDbPath();
     if (!File(path).existsSync()) {
-      throw StateError('曲库尚未建立（缺少 $path）：请先扫描本地音乐');
+      throw StateError(currentL10n().libraryErrNoDb(path: path));
     }
     final db = sqlite3.open(path);
     final hasTracks = db
@@ -138,7 +139,7 @@ class TracksDb {
         .isNotEmpty;
     if (!hasTracks) {
       db.close();
-      throw StateError('曲库结构缺失（$path）：请重新扫描本地音乐');
+      throw StateError(currentL10n().libraryErrBadDb(path: path));
     }
     return TracksDb._(db);
   }

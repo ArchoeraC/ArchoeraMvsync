@@ -129,7 +129,7 @@ static int run_case(const char *path)
     size_t len = 0;
     unsigned char *buf = read_all(path, &len);
     if (!buf) {
-        fprintf(stderr, "SKIP: 读取失败 %s\n", path);
+        fprintf(stderr, "SKIP: read failed %s\n", path);
         return 0;
     }
 
@@ -140,7 +140,7 @@ static int run_case(const char *path)
     /* 路径后端（参照系）；未接管 → 跳过（该格式由 FFmpeg 负责） */
     NativeDecoder *pd = native_decoder_open(path, &mi, &st, err, sizeof(err));
     if (!pd) {
-        fprintf(stderr, "SKIP: 内核未接管 %s (status=%d %s)\n", path, st, err);
+        fprintf(stderr, "SKIP: kernel did not take over %s (status=%d %s)\n", path, st, err);
         free(buf);
         return 0;
     }
@@ -159,7 +159,7 @@ static int run_case(const char *path)
     NativeDecoder *cd = native_decoder_open_cb(&ctx, cb_read, cb_seek,
                                                (unsigned long long)len,
                                                &mi2, &st2, err2, sizeof(err2));
-    CHECK(cd != NULL, "native_decoder_open_cb 打开成功");
+    CHECK(cd != NULL, "native_decoder_open_cb opened successfully");
     if (!cd) {
         fprintf(stderr, "    status=%d %s\n", st2, err2);
         pcm_free(&pb);
@@ -171,17 +171,17 @@ static int run_case(const char *path)
     int crate = native_decoder_sample_rate(cd);
     int cch = native_decoder_channels(cd);
 
-    CHECK(cf > 0, "回调源解码帧数 > 0");
-    CHECK(cf == pf, "回调源帧数与路径后端一致");
-    CHECK(crate == prate && cch == pch, "采样率/声道与路径后端一致");
-    CHECK(pcm_equal(&pb, &cb), "解码 PCM 与路径后端逐样本一致");
+    CHECK(cf > 0, "callback source decoded frame count > 0");
+    CHECK(cf == pf, "callback source frame count matches path backend");
+    CHECK(crate == prate && cch == pch, "sample rate/channels match path backend");
+    CHECK(pcm_equal(&pb, &cb), "decoded PCM matches path backend sample by sample");
 
     /* seek 后仍可继续解码（EOF 后 seek 回起点 → 应重新产出帧） */
-    CHECK(native_decoder_seek_ms(cd, 0) == 0, "回调源 seek 到 0ms 成功");
+    CHECK(native_decoder_seek_ms(cd, 0) == 0, "callback source seek to 0 ms ok");
     static float one[4096 * 8];
     int ch = 0;
     int n = native_decoder_read(cd, one, 4096, &ch);
-    CHECK(n > 0, "回调源 seek 后仍能解码出帧");
+    CHECK(n > 0, "callback source still decodes frames after seek");
 
     native_decoder_close(cd);
     pcm_free(&cb);

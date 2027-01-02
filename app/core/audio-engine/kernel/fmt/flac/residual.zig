@@ -13,21 +13,100 @@ const bitreader = @import("bitreader.zig");
 
 const BitReader = bitreader.BitReader;
 
+/// 常遇 Rice 参数上限：k ≤ 12 走 comptime 特化，更大的 k 保留变量移位通用路径。
+const k_specialized_max: u8 = 12;
+
 /// 解码单个 FLAC Rice 码（有符号）。
 /// k ∈ 0..30（rice_esc 已在外层排除）。
-pub fn readGolombFlac(br: *BitReader, k: u8) Error!i32 {
+/// `k_fixed` 非空时 k 在 comptime 固定：尾部位宽/掩码、`k > 0` 分支与
+/// `0xFFFFFFFF >> k` 溢出上限都变成常量，消除每样本的变量移位与分支。
+inline fn readGolombImpl(br: *BitReader, k: u8, comptime k_fixed: ?u5) Error!i32 {
     // 前缀：i 个 0 后跟 1 停止位（缓存内批量数零；逐样本一致）
     const i: u32 = try br.readUnary1(63);
     if (i > 63) return error.Corrupt; // 恶意长前缀上限
-    const kk: u5 = @intCast(k); // k ≤ 30（rice_esc 已排除）
-    var value: u32 = 0;
-    if (k > 0) value = try br.readBits(kk);
-    // 防 (i << k) 溢出 u32
+    const kk: u5 = if (k_fixed) |kf| kf else @intCast(k); // k ≤ 30（rice_esc 已排除）
+    // k=0 无尾部；k 为 comptime 常量时该分支被直接消除
+    const tail: u32 = if (kk == 0) @as(u32, 0) else try br.readBits(kk);
+    // 防 (i << k) 溢出 u32（k 固定时上限为 comptime 常量）
     if (i > (@as(u32, 0xFFFFFFFF) >> kk)) return error.Corrupt;
-    value |= i << kk;
-    // 符号折叠（golomb.h）：(v >> 1) ^ -(v & 1)
-    const neg: i32 = if (value & 1 != 0) -1 else 0;
-    return @as(i32, @intCast(value >> 1)) ^ neg;
+    const value: u32 = tail | (i << kk);
+    // 符号折叠（golomb.h）：(v >> 1) ^ -(v & 1)（无符号取补，等价且无分支）
+    return @as(i32, @bitCast((value >> 1) ^ (@as(u32, 0) -% (value & 1))));
+}
+
+/// 解码单个 FLAC Rice 码（有符号），通用入口（k 运行时变量）。
+pub inline fn readGolombFlac(br: *BitReader, k: u8) Error!i32 {
+    return readGolombImpl(br, k, null);
+}
+
+/// 解码一个 Rice 分区到 `dst`，k 在 comptime 固定。
+/// 位缓存常驻局部变量（不逐样本读写 BitReader 字段），仅 refill 时同步；
+/// 一元前缀与 K 位尾部的消费/符号折叠合并为一条热路径。
+noinline fn decodeRiceFixed(comptime K: u5, br: *BitReader, dst: []i32) Error!void {
+    const maskK: u64 = if (K == 0) 0 else (@as(u64, 1) << K) - 1;
+    const ku: u8 = @as(u8, K);
+    var cache: u64 = br.cache;
+    var avail: u8 = @intCast(br.bits_avail);
+    // 指针递增遍历目标切片：区间边界只在进入循环时校验一次
+    var slot = dst.ptr;
+    const end = dst.ptr + dst.len;
+    while (slot != end) : (slot += 1) {
+        // ---- 一元前缀（stop=1）：数首个 1 之前的 0 ----
+        var i: u32 = 0;
+        const bits0: u64 = cache & BitReader.MASKS[avail];
+        if (bits0 != 0) {
+            // 快路径：当前缓存内即遇停止位（avail==0 时掩码为 0，必走慢路径）
+            const hb: u32 = 63 - @as(u32, @clz(bits0)); // 首个被读到的 1（最高置位）
+            i = @as(u32, avail) - 1 - hb; // ≤ 63
+            avail = @intCast(hb); // 消费 0…0 + 停止位，余下 hb 位
+        } else {
+            // 慢路径：缓存空/全 0，可能跨多次 refill 累加前缀
+            i = avail;
+            avail = 0;
+            while (true) {
+                if (i > 63) return error.Corrupt; // 恶意长前缀上限
+                br.cache = cache;
+                br.bits_avail = @intCast(avail);
+                if (try br.fillCacheFast() == 0) return error.Corrupt;
+                cache = br.cache;
+                avail = @intCast(br.bits_avail);
+                const bits: u64 = cache & BitReader.MASKS[avail];
+                if (bits != 0) {
+                    const hb: u32 = 63 - @as(u32, @clz(bits));
+                    i += @as(u32, avail) - 1 - hb;
+                    avail = @intCast(hb);
+                    if (i > 63) return error.Corrupt;
+                    break;
+                }
+                i += avail;
+                avail = 0;
+            }
+        }
+        // i ≤ 63 且 K ≤ 12 → (i << K) 在 u32 内必不溢出，免去逐样本上限检查
+        // ---- K 位尾部 ----
+        var tail: u32 = 0;
+        if (K > 0) {
+            if (avail < ku) {
+                br.cache = cache;
+                br.bits_avail = @intCast(avail);
+                try br.fillTo(@as(u7, K));
+                cache = br.cache;
+                avail = @intCast(br.bits_avail);
+            }
+            avail -= ku;
+            tail = @intCast((cache >> @intCast(avail)) & maskK);
+        }
+        const value: u32 = tail | (i << K);
+        // 符号折叠（golomb.h）：(v >> 1) ^ -(v & 1)
+        slot[0] = @bitCast((value >> 1) ^ (@as(u32, 0) -% (value & 1)));
+    }
+    br.cache = cache;
+    br.bits_avail = @intCast(avail);
+}
+
+/// 通用分区路径（k > k_specialized_max）：k 为运行时变量。
+fn decodeRiceGeneric(br: *BitReader, dst: []i32, k: u8) Error!void {
+    for (dst) |*slot| slot.* = try readGolombImpl(br, k, null);
 }
 
 /// 解码一帧全部残差到 `out[0..blocksize]`。
@@ -57,18 +136,18 @@ pub fn decodeResiduals(
     while (partition < partition_count) : (partition += 1) {
         const k = try br.readBits(rice_bits);
         const count = if (partition == 0) samples - pred_order else samples;
+        // 分区目标切片：pos..pos+count 的边界与下标计算只做一次，
+        // 内层改用指针递增写入（与逐样本 out[pos+j] 等价，越界条件一致）
+        const dst = out[pos..][0..count];
         if (k == rice_esc) {
             // escape：5 位原始位宽，读 count 个有符号原始值
             const raw_bits: u5 = @intCast(try br.readBits(5));
-            var j: usize = 0;
-            while (j < count) : (j += 1) {
-                out[pos + j] = try br.readBitsSigned(raw_bits);
-            }
+            for (dst) |*slot| slot.* = try br.readBitsSigned(raw_bits);
         } else {
-            const kk: u8 = @intCast(k);
-            var j: usize = 0;
-            while (j < count) : (j += 1) {
-                out[pos + j] = try readGolombFlac(br, kk);
+            // 常见 k ≤ 12 按 comptime 固定移位特化，其余走通用变量路径
+            switch (k) {
+                inline 0...k_specialized_max => |kv| try decodeRiceFixed(kv, br, dst),
+                else => try decodeRiceGeneric(br, dst, @intCast(k)),
             }
         }
         pos += count;
@@ -137,7 +216,7 @@ fn decodeResidualsBytes(bytes: []const u8, pred_order: usize, blocksize: usize) 
     return out;
 }
 
-test "residual: k=0 基本解码与符号折叠" {
+test "residual: k=0 basic decode and sign folding" {
     // 残差 [0,1,-1,2,-2,3,-3,0] → u=[0,2,1,4,3,6,5,0]（k=0：q=u，无尾部）
     var w = TestBits.init();
     defer w.deinit();
@@ -153,7 +232,7 @@ test "residual: k=0 基本解码与符号折叠" {
     try testing.expectEqualSlices(i32, &.{ 0, 1, -1, 2, -2, 3, -3, 0 }, out);
 }
 
-test "residual: k=1 带尾部解码" {
+test "residual: k=1 decode with tail bits" {
     // 残差 [0,1,-1,2] → u=[0,2,1,4]（k=1：q=u>>1）
     var w = TestBits.init();
     defer w.deinit();
@@ -169,7 +248,7 @@ test "residual: k=1 带尾部解码" {
     try testing.expectEqualSlices(i32, &.{ 0, 1, -1, 2 }, out);
 }
 
-test "residual: 多分区（rice_order=1，两分区各 samples）" {
+test "residual: multiple partitions (rice_order=1, one partition per sample group)" {
     // blocksize=8，rice_order=1 → 2 分区 × 4 样本
     var w = TestBits.init();
     defer w.deinit();
@@ -187,7 +266,7 @@ test "residual: 多分区（rice_order=1，两分区各 samples）" {
     try testing.expectEqualSlices(i32, &.{ 0, 1, -1, 2, 3, -3, 4, -4 }, out);
 }
 
-test "residual: 第一分区跳过 pred_order 个 warm-up" {
+test "residual: first partition skips pred_order warm-up samples" {
     // blocksize=8，pred_order=2：warm-up 占 out[0..2)，
     // 分区 0 写 out[2..4)（samples-pred_order=2），分区 1 写 out[4..8)
     var w = TestBits.init();
@@ -212,7 +291,7 @@ test "residual: 第一分区跳过 pred_order 个 warm-up" {
     try testing.expectEqualSlices(i32, &.{ 5, 6, 10, 11, 1, 2, 3, 4 }, out);
 }
 
-test "residual: escape 编码（原始有符号位宽）" {
+test "residual: escape encoding (raw signed bit width)" {
     // method 0, order 0, k=rice_esc=15，raw_bits=4，4 个 4 位有符号值
     var w = TestBits.init();
     defer w.deinit();
@@ -229,7 +308,7 @@ test "residual: escape 编码（原始有符号位宽）" {
     try testing.expectEqualSlices(i32, &.{ -8, 7, -1, 0 }, out);
 }
 
-test "residual: 非法输入 → Corrupt" {
+test "residual: invalid input -> Corrupt" {
     // method_type = 3
     var w1 = TestBits.init();
     defer w1.deinit();

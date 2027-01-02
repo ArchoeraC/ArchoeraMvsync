@@ -206,7 +206,7 @@ const Error = @import("../../error.zig").Error;
 
 const testing = std.testing;
 
-test "tables: predictor_sizes / xcodes 长度" {
+test "tables: predictor_sizes and xcodes lengths" {
     try testing.expectEqual(@as(usize, 16), predictor_sizes.len);
     try testing.expectEqual(@as(usize, 50), xcodes.len);
     try testing.expectEqual(@as(u16, 0), predictor_sizes[15]);
@@ -226,7 +226,7 @@ test "tables: tak_get_nb_samples（44.1k ftype=3 → 11025；8k ftype=3 → 2000
     try testing.expectError(error.Corrupt, getNbSamples(44100, 10));
 }
 
-test "tables: CRC-24 与真实 luckynight 元数据块吻合" {
+test "tables: CRC-24 matches the real luckynight metadata block" {
     // luckynight-partial.tak：STREAMINFO 块 payload（10 字节）+ BE CRC cd 59 b8
     const si = [_]u8{ 0x02, 0x8D, 0x21, 0x99, 0x01, 0x00, 0x40, 0x4D, 0x09, 0x0A, 0xCD, 0x59, 0xB8 };
     try testing.expect(checkMetaCrc(&si));
@@ -240,7 +240,7 @@ test "tables: CRC-24 与真实 luckynight 元数据块吻合" {
     try testing.expect(!checkMetaCrc(&bad));
 }
 
-test "tables: 帧头 CRC 校验（luckynight 首帧 19 字节头，尾 3 字节 CRC）" {
+test "tables: frame header CRC check (19-byte luckynight first header, 3 trailing CRC bytes)" {
     const tak = @embedFile("samples/luckynight-partial.tak");
     // 帧区起点 = 110；首帧头 19 字节
     const hdr = tak[110 .. 110 + 19];

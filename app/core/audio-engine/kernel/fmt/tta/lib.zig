@@ -428,7 +428,7 @@ fn runE2e(embedded: []const u8, golden: []const u8) !struct { sr: u32, ch: u8, b
     return .{ .sr = info.sample_rate, .ch = info.channels, .bits = info.bits_per_sample, .bytes = ns, .equal = equal };
 }
 
-test "tta e2e: inside.tta (44.1k/16bit 2ch, 12 帧含 17397 尾帧) == 验收基准 s16le" {
+test "tta e2e: inside.tta (44.1k/16-bit 2ch, 12 frames with a 17397-sample tail) == baseline s16le" {
     const r = try runE2e(inside_tta, inside_golden);
     try testing.expectEqual(@as(u32, 44100), r.sr);
     try testing.expectEqual(@as(u8, 2), r.ch);
@@ -437,7 +437,7 @@ test "tta e2e: inside.tta (44.1k/16bit 2ch, 12 帧含 17397 尾帧) == 验收基
     try testing.expectEqual(inside_golden.len, r.equal);
 }
 
-test "tta e2e: mono.tta (44.1k/16bit 1ch, 验收基准 编码 3 帧) == 验收基准 s16le" {
+test "tta e2e: mono.tta (44.1k/16-bit 1ch, baseline encoded 3 frames) == baseline s16le" {
     const r = try runE2e(mono_tta, mono_golden);
     try testing.expectEqual(@as(u32, 44100), r.sr);
     try testing.expectEqual(@as(u8, 1), r.ch);
@@ -449,7 +449,7 @@ test "tta e2e: mono.tta (44.1k/16bit 1ch, 验收基准 编码 3 帧) == 验收�
 const bit24_tta = @embedFile("samples/bit24.tta"); // ffmpeg 编码 44.1k 立体声 24bit 粉噪
 const bit24_golden = @embedFile("samples/bit24.s32");
 
-test "tta e2e: bit24.tta (44.1k/24bit 2ch) == 验收基准 s32le（24bit<<8）" {
+test "tta e2e: bit24.tta (44.1k/24-bit 2ch) == baseline s32le (24-bit << 8)" {
     const r = try runE2e(bit24_tta, bit24_golden);
     try testing.expectEqual(@as(u32, 44100), r.sr);
     try testing.expectEqual(@as(u8, 2), r.ch);
@@ -461,7 +461,7 @@ test "tta e2e: bit24.tta (44.1k/24bit 2ch) == 验收基准 s32le（24bit<<8）" 
 const bit8_tta = @embedFile("samples/bit8.tta"); // ffmpeg 编码 48k 单声道 8bit
 const bit8_golden = @embedFile("samples/bit8.u8");
 
-test "tta e2e: bit8.tta (48k/8bit 1ch) == 验收基准 u8（样本+0x80）" {
+test "tta e2e: bit8.tta (48k/8-bit 1ch) == baseline u8 (sample + 0x80)" {
     const r = try runE2e(bit8_tta, bit8_golden);
     try testing.expectEqual(@as(u32, 48000), r.sr);
     try testing.expectEqual(@as(u8, 1), r.ch);
@@ -470,7 +470,7 @@ test "tta e2e: bit8.tta (48k/8bit 1ch) == 验收基准 u8（样本+0x80）" {
     try testing.expectEqual(bit8_golden.len, r.equal);
 }
 
-test "tta 结构: 头/帧表解析与帧独立 seek（7000ms → 帧 6 中段解码 == 全流同区段）" {
+test "tta structure: header and frame table parse with independent frame seek (7000ms -> middle of frame 6 == the same segment of the full stream)" {
     const a = testing.allocator;
     var r = io.Reader.openMem(inside_tta);
     var info: decoder.Info = undefined;
@@ -509,7 +509,7 @@ test "tta 结构: 头/帧表解析与帧独立 seek（7000ms → 帧 6 中段解
     try testing.expectEqualSlices(u8, inside_golden[target_sample * 4 .. target_sample * 4 + seg.items.len], seg.items);
 }
 
-test "tta 健壮性: 截断/非法头 → Corrupt，format=2/非法位深 → UnsupportedFormat" {
+test "tta robustness: truncation or bad header -> Corrupt; format=2 or invalid bit depth -> UnsupportedFormat" {
     // 截断（不足 22 字节）
     var r0 = io.Reader.openMem(inside_tta[0..10]);
     var info: decoder.Info = undefined;
@@ -549,7 +549,7 @@ test "tta 健壮性: 截断/非法头 → Corrupt，format=2/非法位深 → Un
     try testing.expectError(error.UnsupportedFormat, open(testing.allocator, &r3, &info));
 }
 
-test "tta openMeta: 流式头+seek 表（probe-only，不整读音频）" {
+test "tta openMeta: streaming header + seek table (probe only, no full audio read)" {
     const a = testing.allocator;
     var r = io.Reader.openMem(inside_tta);
     var info: decoder.Info = undefined;
@@ -563,7 +563,7 @@ test "tta openMeta: 流式头+seek 表（probe-only，不整读音频）" {
     try testing.expectEqual(@as(i64, 11_888_367), info.duration_us); // 524277/44100
 }
 
-test "tta 纯函数: 帧解码独立性与位深输出布局" {
+test "tta pure fn: frame decode independence and bit-depth output layout" {
     const a = testing.allocator;
     // mono.tta 首帧解码 == golden 前 46080×2 字节
     var fd = try core.FrameDecoder.init(a, 1, 2);

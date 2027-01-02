@@ -11,7 +11,7 @@ import 'package:archoera_mvsync/services/lyrics/engine/lyric_pipeline.dart';
 import 'package:archoera_mvsync/services/lyrics/lyric_line.dart';
 
 void main() {
-  test('isAdMetadataText：命中站点推广，放过正规歌词', () {
+  test('isAdMetadataText: flags site promotion and passes regular lyrics', () {
     expect(isAdMetadataText('资源来自某音乐站'), isTrue);
     expect(isAdMetadataText('获取更多无损音乐https://example.com/'), isTrue);
     expect(isAdMetadataText('更多免费无损音乐就关注公众号'), isTrue);
@@ -21,7 +21,7 @@ void main() {
     expect(isAdMetadataText(''), isFalse);
   });
 
-  test('AdLyricProcessor：删除广告行，保留正文（强内置，无需开关）', () {
+  test('AdLyricProcessor: drops ad lines and keeps the body (always on, no toggle)', () {
     final groups = [
       LyricGroup(original: LyricLine(timeMs: 50, text: '资源来自某音乐站')),
       LyricGroup(

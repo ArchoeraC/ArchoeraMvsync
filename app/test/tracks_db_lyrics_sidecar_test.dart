@@ -59,7 +59,7 @@ void main() {
     return path;
   }
 
-  test('内嵌优先，空则回退 .lrc 侧车原始文本（保时间轴）', () {
+  test('embedded first, empty falls back to the raw .lrc sidecar text (timeline kept)', () {
     final db = TracksDb.open(buildDb(withLrcColumn: true));
     addTearDown(db.close);
 
@@ -67,13 +67,13 @@ void main() {
     expect(
       db.lyricsById('t2'),
       '[00:01.00]侧车独有\n',
-      reason: '内嵌为空 → 回退 lyrics_lrc',
+      reason: 'empty embedded lyrics -> fall back to lyrics_lrc',
     );
-    expect(db.lyricsById('t3'), isNull, reason: '两者皆空 → null（空白也算空）');
+    expect(db.lyricsById('t3'), isNull, reason: 'both empty -> null (whitespace counts as empty)');
     expect(db.lyricsById('missing'), isNull);
   });
 
-  test('按路径同样回退；批量查询包含侧车独有曲目', () {
+  test('falls back by path too; the batch query includes sidecar-only tracks', () {
     final db = TracksDb.open(buildDb(withLrcColumn: true));
     addTearDown(db.close);
 
@@ -81,16 +81,16 @@ void main() {
 
     final batch = db.lyricsByIds(['t1', 't2', 't3', 'missing']);
     expect(batch['t1'], '[00:01.00]内嵌歌词\n');
-    expect(batch['t2'], '[00:01.00]侧车独有\n', reason: '歌词片段 / 播放取词都要看到侧车');
-    expect(batch.containsKey('t3'), isFalse, reason: '空歌词不入结果');
+    expect(batch['t2'], '[00:01.00]侧车独有\n', reason: 'both lyric snippets and playback lyric lookup see the sidecar');
+    expect(batch.containsKey('t3'), isFalse, reason: 'empty lyrics are excluded');
   });
 
-  test('旧库（无 lyrics_lrc 列）不报错：退回只读 lyrics', () {
+  test('legacy DB (no lyrics_lrc column) does not error: falls back to lyrics only', () {
     final db = TracksDb.open(buildDb(withLrcColumn: false));
     addTearDown(db.close);
 
     expect(db.lyricsById('t1'), '[00:01.00]内嵌歌词\n');
-    expect(db.lyricsById('t2'), isNull, reason: '旧库没有侧车列 → 无歌词');
+    expect(db.lyricsById('t2'), isNull, reason: 'legacy DB without the sidecar column -> no lyrics');
     expect(db.lyricsByIds(['t1']), {'t1': '[00:01.00]内嵌歌词\n'});
   });
 }

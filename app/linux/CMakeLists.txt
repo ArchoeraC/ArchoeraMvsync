@@ -93,65 +93,23 @@ add_custom_target(downloader_cargo ALL
 # 二进制 target 构建/安装前先完成 Rust 编译。
 add_dependencies(${BINARY_NAME} downloader_cargo)
 
-# === ArchoeraMvsync archoerashell：内嵌 cargo staticlib（一键构建） ===
-# 以 staticlib 形式链入 runner：main() 检测到 `archoerashell` 子命令时直接调用
-# Rust 入口，命令行调用完全不初始化 Flutter/Dart（见 app/core/shell）。
-#
-# 该 .a 是**可执行文件的链接输入**，必须作为 `add_custom_command(OUTPUT ...)` 的
-# 真实产物声明：只写 `add_custom_target` 时 Ninja 在规划阶段找不到产出规则，会报
-# “missing and no known rule to make it”（本地因 target/ 已有旧产物而不炸，
-# CI 干净检出 / Nix 沙箱必炸）。
-set(SHELL_CRATE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../core/shell")
-if(CMAKE_BUILD_TYPE MATCHES "Debug")
-  set(SHELL_TARGET_DIR "${SHELL_CRATE_DIR}/target/debug")
-  set(SHELL_CARGO_FLAGS "")
-else()
-  set(SHELL_TARGET_DIR "${SHELL_CRATE_DIR}/target/release")
-  set(SHELL_CARGO_FLAGS "--release")
-endif()
-set(SHELL_STATIC_LIB "${SHELL_TARGET_DIR}/libarchoera_shell.a")
-# Rust 源码 / 清单 / build.rs / ARB 文案（build.rs 从中生成 help_strings.rs）/ 内置素材
-# （`assets/` 经 include_str! 编入，任一变化都要重编；Cargo 自身增量，无变更时仅 ~0.1s）。
-file(GLOB_RECURSE SHELL_RUST_SOURCES CONFIGURE_DEPENDS "${SHELL_CRATE_DIR}/src/*.rs")
-file(GLOB SHELL_ARB_SOURCES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/../lib/l10n/*.arb")
-file(GLOB_RECURSE SHELL_ASSET_SOURCES CONFIGURE_DEPENDS "${SHELL_CRATE_DIR}/assets/*")
-add_custom_command(
-  OUTPUT "${SHELL_STATIC_LIB}"
-  COMMAND ${CARGO} build ${SHELL_CARGO_FLAGS}
-  WORKING_DIRECTORY "${SHELL_CRATE_DIR}"
-  DEPENDS
-    "${SHELL_CRATE_DIR}/Cargo.toml"
-    "${SHELL_CRATE_DIR}/Cargo.lock"
-    "${SHELL_CRATE_DIR}/build.rs"
-    ${SHELL_RUST_SOURCES}
-    ${SHELL_ARB_SOURCES}
-    ${SHELL_ASSET_SOURCES}
-  COMMENT "cargo build archoera-shell"
-  VERBATIM
-)
-add_custom_target(shell_cargo ALL DEPENDS "${SHELL_STATIC_LIB}")
-add_dependencies(${BINARY_NAME} shell_cargo)
-target_link_libraries(${BINARY_NAME} PRIVATE "${SHELL_STATIC_LIB}")
-# Rust std 在 Linux 上的系统依赖。
-target_link_libraries(${BINARY_NAME} PRIVATE pthread dl m rt util)
-
-# === ArchoeraMvsync subsonic：内嵌 Go + cargo 构建链（一键构建）===
-# flutter build / flutter run 时自动调用 build.sh（cargo cdylib 转码器 +
-# go build -buildmode=c-shared 服务端库 + 产物拷贝到 subsonic/build/），
-# 与 downloader 一致，无需手动预构建；go/cargo 自身增量，无变更时仅 ~0.1s。
-# 产物路径固定 subsonic/build/（Go c-shared 不分构建模式），供下方 OPTIONAL
-# install 拷贝进 bundle（subsonic_bindings.dart 按 exe 祖先链 dlopen）。
+# === ArchoeraMvsync songloft：内嵌 Go 构建链（一键构建）===
+# flutter build / flutter run 时自动调用 build.sh（go build -buildmode=c-shared
+# 产出 libarchoera_songloft.so 到 songloft/build/），与 downloader 一致，
+# 无需手动预构建；go 自身增量，无变更时仅 ~0.1s。
+# 产物路径固定 songloft/build/（Go c-shared 不分构建模式），供下方 OPTIONAL
+# install 拷贝进 bundle（songloft_bindings.dart 按 exe 祖先链 dlopen）。
 # GO 缺失时跳过自动构建，保持原 OPTIONAL 语义（现成产物仍可打包）。
 find_program(GO go)
 find_program(BASH bash REQUIRED)
-set(SUBSONIC_BUILD_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/../core/subsonic/build.sh")
+set(SONGLOFT_BUILD_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/../core/songloft/build.sh")
 if(GO)
-  add_custom_target(subsonic_go ALL
-    COMMAND ${BASH} "${SUBSONIC_BUILD_SCRIPT}"
-    COMMENT "build archoera-subsonic (cargo transcoder + go c-shared)"
+  add_custom_target(songloft_go ALL
+    COMMAND ${BASH} "${SONGLOFT_BUILD_SCRIPT}"
+    COMMENT "build archoera-songloft (go c-shared)"
     VERBATIM
   )
-  add_dependencies(${BINARY_NAME} subsonic_go)
+  add_dependencies(${BINARY_NAME} songloft_go)
 endif()
 
 # === ArchoeraMvsync audio-engine：内嵌 CMake 构建链（一键构建）===
@@ -253,24 +211,24 @@ if(NOT CMAKE_BUILD_TYPE MATCHES "Debug")
 endif()
 
 # === ArchoeraMvsync 原生产物打包（FFI 直连，降低运行时依赖）===
-# 引擎模块位于 app/core/{audio-engine,scanner,indexer,scraper,subsonic}（app 内部，
+# 引擎模块位于 app/core/{audio-engine,scanner,indexer,scraper,songloft}（app 内部，
 # 路径关系固定，可随 app 独立部署），产物统一安装进 bundle/native/ 平铺（对齐
 # ffi-libs-layout 计划；NativeLibPaths 祖先链优先查 native/，随后回退旧 <module>/build 布局）：
 #   bundle/native/{archoera-audio-engine,libarchoera_mediaengine.so}
 #   bundle/native/{scanner-ffi.so,libe_sqlite3.so}
 #   bundle/native/{indexer-ffi.so}（libe_sqlite3.so 已由 scanner 提供，indexer 仅兜底）
 #   bundle/native/{libarchoera_scraper.so}
-#   bundle/native/{libarchoera_subsonic.so,libarchoera_transcoder.so}
+#   bundle/native/libarchoera_songloft.so
 #   bundle/native/{archoera-vault}
 #   bundle/native/libarchoera_downloader.so
 # 产物由独立构建链产出（audio-engine/scraper: cmake; scanner/indexer: dotnet publish;
-# subsonic: build.sh 即 cargo + go; downloader: cargo; vault(Linux): cargo vault-rs）。
-# OPTIONAL：源产物缺失时跳过（如未构建 subsonic 仍可跑 Flutter 构建）。
+# songloft: build.sh 即 go; downloader: cargo; vault(Linux): cargo vault-rs）。
+# OPTIONAL：源产物缺失时跳过（如未构建 songloft 仍可跑 Flutter 构建）。
 set(ENGINE_SRC_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../core/audio-engine/build")
 set(SCANNER_SRC_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../core/scanner/build")
 set(INDEXER_SRC_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../core/indexer/build")
 set(SCRAPER_SRC_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../core/scraper/build")
-set(SUBSONIC_SRC_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../core/subsonic/build")
+set(SONGLOFT_SRC_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../core/songloft/build")
 
 install(PROGRAMS "${ENGINE_SRC_DIR}/archoera-audio-engine"
   DESTINATION "${CMAKE_INSTALL_PREFIX}/native" COMPONENT Runtime OPTIONAL)
@@ -278,8 +236,51 @@ install(FILES "${ENGINE_SRC_DIR}/libarchoera_mediaengine.so"
   DESTINATION "${CMAKE_INSTALL_PREFIX}/native" COMPONENT Runtime OPTIONAL)
 # FFmpeg 内嵌运行库（audio-engine 构建时自系统 FFmpeg 拷入其 build/ffmpeg/；
 # 与引擎同装 native/，引擎 RUNPATH=$ORIGIN 优先解析，系统 FFmpeg 升级不影响）。
-install(DIRECTORY "${ENGINE_SRC_DIR}/ffmpeg/"
-  DESTINATION "${CMAKE_INSTALL_PREFIX}/native" COMPONENT Runtime OPTIONAL)
+# 只装常规文件（实体）；跳过 SONAME 符号链接与 `.tmp` 残留——链接目标实体
+# 已以实体名（如 libavcodec.so.63.24.100）装入，加载器按 DT_NEEDED 的 SONAME
+# 名解析到它；装链接会让 `file(COPY)` 把链接解引用成重复实体（清单重复条目）。
+# 实体名与 SONAME 不同名时补一个同目录符号链接，打包脚本（prepare）会实体化。
+if(EXISTS "${ENGINE_SRC_DIR}/ffmpeg")
+  file(GLOB _FFMPEG_BUNDLE_FILES "${ENGINE_SRC_DIR}/ffmpeg/*")
+  set(_FFMPEG_REAL_FILES "")
+  set(_FFMPEG_NAMES "")
+  foreach(_ff IN LISTS _FFMPEG_BUNDLE_FILES)
+    if(IS_SYMLINK "${_ff}")
+      continue()
+    endif()
+    get_filename_component(_ff_base "${_ff}" NAME)
+    if(_ff_base MATCHES "\\.tmp")
+      continue()
+    endif()
+    list(APPEND _FFMPEG_REAL_FILES "${_ff}")
+    list(APPEND _FFMPEG_NAMES "${_ff_base}")
+  endforeach()
+  if(_FFMPEG_REAL_FILES)
+    install(FILES ${_FFMPEG_REAL_FILES}
+      DESTINATION "${CMAKE_INSTALL_PREFIX}/native" COMPONENT Runtime)
+    # 为每个已装实体补 SONAME 名：FFmpeg 的实体名带完整版本号
+    # （libavcodec.so.63.24.100），而 DT_NEEDED 只写 SONAME（libavcodec.so.63）。
+    # 从实体名前缀推断 SONAME（去掉最后两段版本号）；目标实体名写入
+    # `.ffmpeg-soname-links` 清单，由 packaging/linux/build-release.sh prepare
+    # 在生成完整性清单前实体化（链接本身无法进清单，且 artifact 传输可能丢链接）。
+    set(_FFMPEG_SONAME_LINKS "")
+    foreach(_ff_base IN LISTS _FFMPEG_NAMES)
+      if(_ff_base MATCHES "^(lib[^.]+\\.[^.]+\\.[^.]+)\\.[0-9]+\\.[0-9]+$")
+        set(_soname "${CMAKE_MATCH_1}")
+        if(NOT "${_soname}" STREQUAL "${_ff_base}")
+          list(APPEND _FFMPEG_SONAME_LINKS "${_soname} ${_ff_base}")
+        endif()
+      endif()
+    endforeach()
+    if(_FFMPEG_SONAME_LINKS)
+      string(REPLACE ";" "\n" _ffmpeg_soname_text "${_FFMPEG_SONAME_LINKS}")
+      file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/ffmpeg-soname-links.txt"
+        "${_ffmpeg_soname_text}\n")
+      install(FILES "${CMAKE_CURRENT_BINARY_DIR}/ffmpeg-soname-links.txt"
+        DESTINATION "${CMAKE_INSTALL_PREFIX}" COMPONENT Runtime)
+    endif()
+  endif()
+endif()
 install(FILES "${SCANNER_SRC_DIR}/scanner-ffi.so"
   DESTINATION "${CMAKE_INSTALL_PREFIX}/native" COMPONENT Runtime OPTIONAL)
 # 自研内核元数据桥动态库：scanner-ffi 经 $ORIGIN 加载（zk_metadata_* 无 JSON）；
@@ -300,9 +301,7 @@ if(NOT EXISTS "${SCANNER_SRC_DIR}/libe_sqlite3.so")
 endif()
 install(FILES "${SCRAPER_SRC_DIR}/libarchoera_scraper.so"
   DESTINATION "${CMAKE_INSTALL_PREFIX}/native" COMPONENT Runtime OPTIONAL)
-install(FILES "${SUBSONIC_SRC_DIR}/libarchoera_subsonic.so"
-  DESTINATION "${CMAKE_INSTALL_PREFIX}/native" COMPONENT Runtime OPTIONAL)
-install(FILES "${SUBSONIC_SRC_DIR}/libarchoera_transcoder.so"
+install(FILES "${SONGLOFT_SRC_DIR}/libarchoera_songloft.so"
   DESTINATION "${CMAKE_INSTALL_PREFIX}/native" COMPONENT Runtime OPTIONAL)
 
 # vault（凭据保险库）：Linux 用 vault-rs 的 **Rust 静态单文件**（+crt-static，CI 走

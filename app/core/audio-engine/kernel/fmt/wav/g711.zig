@@ -37,7 +37,7 @@ pub fn mulawDecode(u: u8) i16 {
 
 const testing = std.testing;
 
-test "g711: A-LAW 标准锚点值（16-bit 尺度，ITU-T G.711 表）" {
+test "g711: A-LAW reference anchor values (16-bit scale, ITU-T G.711 table)" {
     // 对照 ITU 表 / 验收基准 alaw2linear（输出为 16-bit 尺度，max = ±32256 = 4032*8）：
     //   - A-law 为"中平"量化：无精确 0，静音码 0x55 解码为 -8；
     //   - 最小码 0x00 → -5504，最大正 0xAA → +32256，最大负 0x2A → -32256。
@@ -49,7 +49,7 @@ test "g711: A-LAW 标准锚点值（16-bit 尺度，ITU-T G.711 表）" {
     try testing.expectEqual(@as(i16, -32256), alawDecode(0x2A));
 }
 
-test "g711: mu-LAW 标准锚点值（16-bit 尺度）" {
+test "g711: mu-LAW reference anchor values (16-bit scale)" {
     // 对照 ITU 表 / 验收基准 ulaw2linear：
     //   - mu-law 为"中阶"量化：0xFF 与 0x7F 都解码为 0（静音死区）；
     //   - 最小码 0x00 → -32124（最大负），0x80 → +32124（最大正）。
@@ -61,7 +61,7 @@ test "g711: mu-LAW 标准锚点值（16-bit 尺度）" {
     try testing.expectEqual(@as(i16, -8), mulawDecode(0x7E));
 }
 
-test "g711: 符号对称（码值 XOR 0x80 互为相反数）" {
+test "g711: sign symmetry (codes XOR 0x80 are negations)" {
     // 两编码的符号位都在码值 bit7；翻转 bit7 仅取反输出（幅度不变）。
     var i: usize = 0;
     while (i < 256) : (i += 1) {
@@ -71,7 +71,7 @@ test "g711: 符号对称（码值 XOR 0x80 互为相反数）" {
     }
 }
 
-test "g711: 全表单调（排序后无逆序；mu-law 恰有一对静音重复）" {
+test "g711: whole table is monotonic (no inversions after sorting; mu-law has one duplicated silence pair)" {
     // A-law 为双射：256 码值 → 256 个互异输出，排序后必须严格递增。
     // mu-law 为"中阶"量化：0xFF 与 0x7F 都解码为 0，其余 254 个互异 ——
     // 排序后非递减，且相等相邻对恰好 1 个（静音死区）。

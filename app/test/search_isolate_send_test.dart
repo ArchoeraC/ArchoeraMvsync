@@ -45,7 +45,7 @@ String? _realIndexerSoPath() {
 void main() {
   final realSoPath = _realIndexerSoPath();
 
-  test('isolate 入口：消息可发送（不连带捕获调用方现场）', () async {
+  test('isolate entry: the message is sendable (no caller state captured along)', () async {
     final tmp = await Directory.systemTemp.createTemp('search_isolate_send');
     addTearDown(() => tmp.deleteSync(recursive: true));
 
@@ -64,22 +64,22 @@ void main() {
     }
 
     // 消息已送达子 isolate：失败来自库加载，而非发送阶段。
-    expect(error, isNotNull, reason: '库不存在，必须在子 isolate 内加载失败');
+    expect(error, isNotNull, reason: 'the library is missing, so the child isolate must fail to load');
     final text = '$error';
     expect(
       text,
       isNot(contains('Illegal argument in isolate message')),
-      reason: 'isolate 消息不得含不可发送对象（曾因连带捕获实例现场而必然失败）',
+      reason: 'isolate messages must not contain unsendable objects (capturing instance state used to break this)',
     );
     expect(text, isNot(contains(_unsendableMarker)));
     expect(
       text,
       contains('indexer-ffi.so'),
-      reason: '失败应指向真实加载错误（证明子 isolate 确实执行）',
+      reason: 'the failure points at the real load error (proving the child isolate ran)',
     );
   });
 
-  test('真实构建路径：失败原因来自 indexer 本身（而非 isolate 传输）', () async {
+  test('real build path: the failure comes from the indexer itself, not the isolate transport', () async {
     final tmp = await Directory.systemTemp.createTemp('search_isolate_real');
     addTearDown(() => tmp.deleteSync(recursive: true));
 
@@ -96,17 +96,17 @@ void main() {
 
     final index = await service.ensureIndex();
 
-    expect(index, isNull, reason: '源曲库缺失：构建失败');
+    expect(index, isNull, reason: 'source library missing: the build fails');
     expect(service.status.isError, isTrue);
     expect(
       service.status.message,
-      contains('源曲库不存在'),
-      reason: '状态须反映 indexer 的具体失败原因（错误 JSON 的 error.message）',
+      contains('source library not found'),
+      reason: 'the status reflects the concrete indexer failure (error.message of the error JSON)',
     );
     expect(
       service.status.message,
       isNot(contains(_unsendableMarker)),
-      reason: '不得因 isolate 消息不可发送而失败',
+      reason: 'must not fail because the isolate message is unsendable',
     );
   }, skip: realSoPath == null ? '缺少 indexer-ffi 产物（本地未构建）' : null);
 }

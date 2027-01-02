@@ -215,7 +215,7 @@ pub fn couplingCoordinates(s: *Ctx, blk: i32) bool {
 // ---------------------------------------------------------------------------
 // 单元测试
 // ---------------------------------------------------------------------------
-test "decodeBandStructure：blk0 用默认带结构" {
+test "decodeBandStructure: blk0 uses the default band structure" {
     t.initStatic();
     var buf = [_]u8{ 0x00, 0x00 };
     var gb = BitReader.init(&buf);
@@ -230,7 +230,7 @@ test "decodeBandStructure：blk0 用默认带结构" {
     try std.testing.expectEqual(@as(u8, 72), band_sizes[9]);
 }
 
-test "couplingStrategy：立体声启用耦合" {
+test "couplingStrategy: coupling enabled for stereo" {
     t.initStatic();
     var buf = [_]u8{ 0xF1, 0x54, 0x80 };
     var ctx: Ctx = .{};
@@ -251,7 +251,7 @@ test "couplingStrategy：立体声启用耦合" {
     try std.testing.expectEqual(@as(i32, 5), ctx.num_cpl_bands);
 }
 
-test "couplingCoordinates：立体声双声道坐标" {
+test "couplingCoordinates: coordinates for both stereo channels" {
     t.initStatic();
     var buf = [_]u8{ 0xC2, 0x5E, 0x65, 0xE0, 0x11, 0x14, 0x85, 0x0B, 0xFC, 0x44, 0x3A, 0xA0 };
     var ctx: Ctx = .{};
@@ -272,7 +272,7 @@ test "couplingCoordinates：立体声双声道坐标" {
     try std.testing.expectEqual(@as(i32, 0), ctx.phase_flags[1]);
 }
 
-test "couplingStrategy：耦合未使用（cpl_in_use=0）" {
+test "couplingStrategy: coupling unused (cpl_in_use=0)" {
     t.initStatic();
     var buf = [_]u8{ 0x00, 0x00 };
     var ctx: Ctx = .{};

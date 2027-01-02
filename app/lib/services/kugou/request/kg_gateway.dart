@@ -19,7 +19,7 @@ void _checkKgStatus(dynamic body, {String? path}) {
   final code = raw is num ? raw.toInt() : int.tryParse('$raw') ?? 0;
   // 20028 为账号级风控（即使没有 ssa-code 头）。
   if (code == 20028) {
-    throw KgRiskVerifyRequiredException('酷狗要求完成安全验证（20028），请在酷狗官方客户端完成验证后重试。');
+    throw KgRiskVerifyRequiredException(currentL10n().kgErrRiskVerify20028);
   }
   final label = path == null ? 'KG' : 'KG $path';
   final msg = body['error_msg'] ?? body['errmsg'] ?? body['msg'];
@@ -27,10 +27,14 @@ void _checkKgStatus(dynamic body, {String? path}) {
   final status = body['status'];
   if (status is num && status == 0) {
     final codeText = code != 0 ? ' (error_code=$code)' : '';
-    throw KgApiException('$label status=0$codeText: $detail');
+    throw KgApiException(
+      currentL10n().kgErrGateStatus(label: label, codeText: codeText, detail: detail),
+    );
   }
   if (code != 0 && code != 200) {
-    throw KgApiException('$label error_code=$code: $detail');
+    throw KgApiException(
+      currentL10n().kgErrGateCode(label: label, code: code, detail: detail),
+    );
   }
 }
 

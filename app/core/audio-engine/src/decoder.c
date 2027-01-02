@@ -261,7 +261,7 @@ Decoder* decoder_open_headers(const char *url, const char *headers)
     int ret = avformat_open_input(&d->fmt_ctx, url, NULL, &fmt_opts);
     av_dict_free(&fmt_opts);
     if (ret < 0) {
-        ERA_LOGE(NULL, "%s avformat_open_input 失败: %s\n", LOG_TAG, av_err2str(ret));
+        ERA_LOGE(NULL, "%s avformat_open_input failed: %s\n", LOG_TAG, av_err2str(ret));
         goto fail;
     }
 
@@ -272,14 +272,14 @@ Decoder* decoder_open_headers(const char *url, const char *headers)
     /* 2. 获取流信息 */
     ret = avformat_find_stream_info(d->fmt_ctx, NULL);
     if (ret < 0) {
-        ERA_LOGE(NULL, "%s avformat_find_stream_info 失败: %s\n", LOG_TAG, av_err2str(ret));
+        ERA_LOGE(NULL, "%s avformat_find_stream_info failed: %s\n", LOG_TAG, av_err2str(ret));
         goto fail;
     }
 
     /* 3. 找到最佳音频流 */
     ret = av_find_best_stream(d->fmt_ctx, AVMEDIA_TYPE_AUDIO, -1, -1, NULL, 0);
     if (ret < 0) {
-        ERA_LOGE(NULL, "%s 未找到音频流: %s\n", LOG_TAG, av_err2str(ret));
+        ERA_LOGE(NULL, "%s audio stream not found: %s\n", LOG_TAG, av_err2str(ret));
         goto fail;
     }
     d->stream_index = ret;
@@ -288,7 +288,7 @@ Decoder* decoder_open_headers(const char *url, const char *headers)
     const AVCodec *codec = avcodec_find_decoder(
         d->fmt_ctx->streams[d->stream_index]->codecpar->codec_id);
     if (!codec) {
-        ERA_LOGE(NULL, "%s 未找到解码器\n", LOG_TAG);
+        ERA_LOGE(NULL, "%s decoder not found\n", LOG_TAG);
         goto fail;
     }
 
@@ -298,7 +298,7 @@ Decoder* decoder_open_headers(const char *url, const char *headers)
     ret = avcodec_parameters_to_context(d->dec_ctx,
             d->fmt_ctx->streams[d->stream_index]->codecpar);
     if (ret < 0) {
-        ERA_LOGE(NULL, "%s avcodec_parameters_to_context 失败: %s\n", LOG_TAG, av_err2str(ret));
+        ERA_LOGE(NULL, "%s avcodec_parameters_to_context failed: %s\n", LOG_TAG, av_err2str(ret));
         goto fail;
     }
 
@@ -309,7 +309,7 @@ Decoder* decoder_open_headers(const char *url, const char *headers)
     ret = avcodec_open2(d->dec_ctx, codec, &opts);
     av_dict_free(&opts);
     if (ret < 0) {
-        ERA_LOGE(NULL, "%s avcodec_open2 失败: %s\n", LOG_TAG, av_err2str(ret));
+        ERA_LOGE(NULL, "%s avcodec_open2 failed: %s\n", LOG_TAG, av_err2str(ret));
         goto fail;
     }
 
@@ -356,7 +356,7 @@ Decoder* decoder_open_mem(AVIOContext *avio)
     int ret = avformat_open_input(&d->fmt_ctx, "", NULL, &fmt_opts);
     av_dict_free(&fmt_opts);
     if (ret < 0) {
-        ERA_LOGE(NULL, "%s avformat_open_input(自定义IO) 失败: %s\n",
+        ERA_LOGE(NULL, "%s avformat_open_input(custom io) failed: %s\n",
                 LOG_TAG, av_err2str(ret));
         goto fail;
     }
@@ -467,12 +467,12 @@ int decoder_read_frame(Decoder *d, AVFrame **out_frame)
              * 注意：不能 continue，否则会无限循环调用 avcodec_receive_frame
              * （解码器内部状态未改变，仍返回相同错误） */
             if (consecutive_errors == 0) {
-                ERA_LOGW(NULL, "%s avcodec_receive_frame 错误: %s — 跳过\n",
+                ERA_LOGW(NULL, "%s avcodec_receive_frame error: %s — skip\n",
                         LOG_TAG, av_err2str(ret));
             }
             consecutive_errors++;
             if (consecutive_errors >= MAX_CONSECUTIVE_ERRORS) {
-                ERA_LOGE(NULL, "%s 连续 %d 次解码失败，放弃\n",
+                ERA_LOGE(NULL, "%s decode failed %d times in a row, giving up\n",
                         LOG_TAG, consecutive_errors);
                 return ret;
             }
@@ -494,7 +494,7 @@ int decoder_read_frame(Decoder *d, AVFrame **out_frame)
                 if (ret == AVERROR_EXIT) {
                     return 0;
                 }
-                ERA_LOGE(NULL, "%s av_read_frame 错误: %s\n", LOG_TAG, av_err2str(ret));
+                ERA_LOGE(NULL, "%s av_read_frame error: %s\n", LOG_TAG, av_err2str(ret));
                 return ret;
             }
 
@@ -508,7 +508,7 @@ int decoder_read_frame(Decoder *d, AVFrame **out_frame)
             av_packet_unref(d->pkt);
             if (ret < 0 && ret != AVERROR(EAGAIN)) {
                 /* 坏包 — 跳过继续 */
-                ERA_LOGW(NULL, "%s avcodec_send_packet 错误: %s — 跳过该包\n", LOG_TAG, av_err2str(ret));
+                ERA_LOGW(NULL, "%s avcodec_send_packet error: %s — skip packet\n", LOG_TAG, av_err2str(ret));
                 d->packet_sent = false;
                 continue;
             }
@@ -542,7 +542,7 @@ int decoder_seek_ms(Decoder *d, int64_t offset_ms)
     /* 用 AVSEEK_FLAG_BACKWARD 保证跳到目标之前的关键帧 */
     ret = av_seek_frame(d->fmt_ctx, -1, ts, AVSEEK_FLAG_BACKWARD);
     if (ret < 0) {
-        ERA_LOGE(NULL, "%s av_seek_frame 失败 (offset=%ldms, ts=%lldus): %s\n",
+        ERA_LOGE(NULL, "%s av_seek_frame failed (offset=%ldms, ts=%lldus): %s\n",
                 LOG_TAG, (long)offset_ms, (long long)ts, av_err2str(ret));
         return ret;
     }
@@ -556,7 +556,7 @@ int decoder_seek_ms(Decoder *d, int64_t offset_ms)
        frame->pts 的比较口径一致。 */
     d->seek_trim_us = ts;
 
-    ERA_LOGW(NULL, "%s 跳过 %ldms（绝对 %.3fs，start=%.3fs）\n", LOG_TAG,
+    ERA_LOGW(NULL, "%s skip %ldms (absolute %.3fs, start=%.3fs)\n", LOG_TAG,
              (long)offset_ms, (double)ts / 1000000.0,
              (double)start_us / 1000000.0);
     return 0;

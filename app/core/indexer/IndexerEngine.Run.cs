@@ -20,7 +20,7 @@ public sealed partial class IndexerEngine
     {
         var stopwatch = Stopwatch.StartNew();
         if (!File.Exists(libraryPath))
-            throw new FileNotFoundException("源曲库不存在", libraryPath);
+            throw new FileNotFoundException("source library not found", libraryPath);
 
         // §5.5.6 基础表硬门禁：nfkc / accent_fold / variant_fold 缺一即拒绝构建。
         // 这三张表影响**所有**词元，缺了就不能「降级成可用的索引」——宁可报错让用户重装。
@@ -30,8 +30,8 @@ public sealed partial class IndexerEngine
         if (options.IndexLrc && !LibraryHasLrcColumns(libraryPath))
         {
             Log.LogWarn("indexer",
-                "library.db 无 .lrc 侧车列（lyrics_lrc/lrc_mtime）：本次按「无侧车」构建。"
-                + "请先运行一次媒体扫描（扫描器会把侧车解析入库），再重跑索引。");
+                "library.db has no .lrc sidecar columns (lyrics_lrc/lrc_mtime): this build assumes no sidecars. "
+                + "run a media scan first (the scanner parses sidecars into the library), then rerun the indexer");
         }
 
         var eraDir = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(indexPath)) ?? ".", EraStoreDirName);
@@ -55,7 +55,7 @@ public sealed partial class IndexerEngine
                 }
                 catch (Exception ex)
                 {
-                    Log.LogWarn("indexer", $"读取 EraStore 增量状态失败，按全量重建: {ex.Message}");
+                    Log.LogWarn("indexer", $"read EraStore incremental state failed, rebuilding fully: {ex.Message}");
                     manifest = null;
                     state.Clear();
                 }
@@ -74,8 +74,8 @@ public sealed partial class IndexerEngine
                     : $" meta={manifest.MetaVersion} analyzer={manifest.Anchors.AnalyzerVersion}"
                         + $" bits={manifest.OptionsBits} dataPack={manifest.Anchors.DataPackId}"
                         + $" pack={dataPack.Id}");
-            if (full) Log.LogInfo("indexer", $"EraStore 全量重建: {detail}");
-            else Log.LogWarn("indexer", $"EraStore 未就绪 / 元数据不符，全量重建: {detail}");
+            if (full) Log.LogInfo("indexer", $"EraStore full rebuild: {detail}");
+            else Log.LogWarn("indexer", $"EraStore not ready / metadata mismatch, rebuilding fully: {detail}");
             manifest = null;
             state.Clear();
         }
@@ -149,7 +149,7 @@ public sealed partial class IndexerEngine
                     cancellationToken.ThrowIfCancellationRequested();
                     if (!contents.TryGetValue(item.Id, out var track))
                     {
-                        Log.LogWarn("indexer", $"曲目在索引过程中消失，跳过: {item.Id}");
+                        Log.LogWarn("indexer", $"track disappeared during indexing, skipped: {item.Id}");
                         continue;
                     }
                     var (tokens, truncatedLayers, lyricLines) = BuildTokens(track, options, generation);
@@ -263,7 +263,7 @@ public sealed partial class IndexerEngine
             else if (eraDocs.Count > 0 || deletes.Count > 0)
             {
                 if (eraPath is null || !File.Exists(eraPath))
-                    throw new InvalidDataException("EraStore CURRENT 缺失，回退全量构建");
+                    throw new InvalidDataException("EraStore CURRENT missing, falling back to a full build");
                 var meta = MetaFromProfile(profile, options);
                 // 关闭派生列只写偏好、不重建：增量新段的选项位必须与旧 Manifest 取并集，
                 // 否则旧段里仍在的列会被误报为“不存在”，查询会直接跳过它们。
@@ -314,7 +314,7 @@ public sealed partial class IndexerEngine
                     Fire("maintain", maintained.SegmentCount.ToString(
                         System.Globalization.CultureInfo.InvariantCulture));
                     Log.LogInfo("indexer",
-                        $"EraStore 无脏曲维护: 合并后 {maintained.SegmentCount} 段");
+                        $"EraStore no-dirty maintenance: {maintained.SegmentCount} segments after merge");
                 }
             }
 
@@ -323,7 +323,7 @@ public sealed partial class IndexerEngine
         }
         catch (Exception ex)
         {
-            Log.LogWarn("indexer", $"EraStore 写入失败，回退全量重建: {ex.Message}");
+            Log.LogWarn("indexer", $"EraStore write failed, falling back to a full rebuild: {ex.Message}");
             try
             {
                 var built = BuildFullNow();
@@ -336,7 +336,7 @@ public sealed partial class IndexerEngine
             }
             catch (Exception inner)
             {
-                Log.LogWarn("indexer", $"EraStore 全量重建也失败，下次运行重试: {inner.Message}");
+                Log.LogWarn("indexer", $"EraStore full rebuild failed too, retried on the next run: {inner.Message}");
             }
         }
 

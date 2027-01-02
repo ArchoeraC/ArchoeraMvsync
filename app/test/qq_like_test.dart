@@ -49,8 +49,8 @@ void main() {
 
   // ── 红心键路由 ────────────────────────────────────────────────────
 
-  group('QQ 红心键（songmid）', () {
-    test('QqLikedStore.qqLikeKey 以 songmid 为键，缺失回退数字 id', () {
+  group('QQ like key (songmid)', () {
+    test('QqLikedStore.qqLikeKey keys on songmid and falls back to the numeric id', () {
       expect(
         qqLikeKey(_qqTrack('1162906679', '004Z8Ihr0JIu5s')),
         '004Z8Ihr0JIu5s',
@@ -64,7 +64,7 @@ void main() {
       expect(qqLikeKey(noMid), '1162906679');
     });
 
-    test('SongRow.songLikeKey 与 LikeController 路由键一致（songmid）', () {
+    test('SongRow.songLikeKey matches the LikeController routing key (songmid)', () {
       final t = _qqTrack('1162906679', '004Z8Ihr0JIu5s');
       expect(songLikeKey(t), '004Z8Ihr0JIu5s');
       // NT仍用数字 id（避免被 QQ songmid 串扰）
@@ -75,8 +75,8 @@ void main() {
 
   // ── 本机持久化（离线始终可用） ────────────────────────────────────
 
-  group('QqLikedStore 本机红心持久化', () {
-    test('add 幂等/remove/mergeOnline add-only + 重载持久化', () async {
+  group('QqLikedStore persists local likes', () {
+    test('add is idempotent / remove / mergeOnline add-only + persisted across reload', () async {
       final store = QqLikedStore(dir: tmp.path);
       await store.ensureLoaded();
       final a = _qqTrack('1', 'midA', title: 'A');
@@ -121,10 +121,10 @@ void main() {
 
   // ── QqMusicApi 在线收藏护栏（不联网） ─────────────────────────────
 
-  group('QqMusicApi 收藏参数 / 登录护栏（离线）', () {
+  group('QqMusicApi like params / sign-in guards (offline)', () {
     final api = QqMusicApi();
 
-    test('like 缺 songId（写接口按 songid 操作）抛可读异常', () async {
+    test('like throws a readable error when songId is missing (write APIs act on songid)', () async {
       await expectLater(
         api.like('midX', like: true),
         throwsA(
@@ -137,34 +137,34 @@ void main() {
       );
     });
 
-    test('like songId 非数字抛可读异常', () async {
+    test('like throws a readable error when songId is not numeric', () async {
       await expectLater(
         api.like('midX', like: true, songId: 'abc'),
         throwsA(isA<QqApiException>()),
       );
     });
 
-    test('like 未登录 QQ 时抛「需要登录」（不触发网络）', () async {
+    test('like throws sign-in required when QQ is signed out (no network access)', () async {
       await expectLater(
         api.like('midX', like: true, songId: '1162906679'),
         throwsA(
           isA<QqApiException>().having(
-            (e) => e.message,
-            'message',
-            contains('登录'),
+            (e) => e.loginRequired,
+            'loginRequired',
+            isTrue,
           ),
         ),
       );
     });
 
-    test('likedSongmids / likedSongs 未登录抛「需要登录」', () async {
+    test('likedSongmids / likedSongs throw sign-in required when signed out', () async {
       await expectLater(
         api.likedSongmids(),
         throwsA(
           isA<QqApiException>().having(
-            (e) => e.message,
-            'message',
-            contains('登录'),
+            (e) => e.loginRequired,
+            'loginRequired',
+            isTrue,
           ),
         ),
       );
@@ -172,9 +172,9 @@ void main() {
         api.likedSongs(),
         throwsA(
           isA<QqApiException>().having(
-            (e) => e.message,
-            'message',
-            contains('登录'),
+            (e) => e.loginRequired,
+            'loginRequired',
+            isTrue,
           ),
         ),
       );
@@ -183,8 +183,8 @@ void main() {
 
   // ── LikeController 离线本地红心（不登录，始终可用） ───────────────
 
-  group('LikeController QQ 本地红心（离线）', () {
-    test('未登录 QQ 时 toggle 走本机库：点亮/熄灭 + store 同步', () async {
+  group('LikeController QQ local likes (offline)', () {
+    test('toggle with QQ signed out uses the local library: on/off + store sync', () async {
       final container = ProviderContainer(
         overrides: [
           qqMusicApiProvider.overrideWith((_) => QqMusicApi()),

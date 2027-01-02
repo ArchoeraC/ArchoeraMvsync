@@ -56,7 +56,7 @@ Loudness* loudness_create(int sample_rate, int channels)
     }
 #endif
 
-    ERA_LOGI(NULL, "%s 创建: %dHz / %dch / 目标 %.1f LUFS\n",
+    ERA_LOGI(NULL, "%s created: %d Hz / %d ch / target %.1f LUFS\n",
             LOG_TAG, sample_rate, channels, loud->target_lufs);
     return loud;
 }
@@ -68,7 +68,7 @@ void loudness_set_enabled(Loudness *loud, bool enabled)
 #if defined(HAS_ARCHOERA_KERNEL)
     if (loud->zk) zk_dsp_loudness_set_enabled(loud->zk, enabled ? 1 : 0);
 #endif
-    ERA_LOGI(NULL, "%s %s\n", LOG_TAG, enabled ? "启用" : "禁用");
+    ERA_LOGI(NULL, "%s %s\n", LOG_TAG, enabled ? "enabled" : "disabled");
 }
 
 void loudness_set_target(Loudness *loud, float target_lufs)
@@ -88,7 +88,7 @@ void loudness_set_gain(Loudness *loud, float gain_db)
 #if defined(HAS_ARCHOERA_KERNEL)
     if (loud->zk) zk_dsp_loudness_set_gain(loud->zk, gain_db);
 #endif
-    ERA_LOGI(NULL, "%s 设置增益: %.2f dB (%.3fx)\n",
+    ERA_LOGI(NULL, "%s gain set: %.2f dB (%.3fx)\n",
             LOG_TAG, gain_db, loud->gain_linear);
 }
 

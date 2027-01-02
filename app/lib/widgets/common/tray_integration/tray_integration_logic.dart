@@ -13,29 +13,36 @@ const int _menuQuit = 5;
 
 extension _TrayIntegrationLogic on _TrayIntegrationState {
   Future<void> _setup() async {
+    // 关闭拦截与托盘**互不依赖**：桥接只要订阅了窗口事件就拦截系统关闭请求
+    // （delete-event 返回 TRUE 阻止销毁），此时若没有消费方，窗口会变成
+    // 「点关闭毫无反应」。因此先装关闭订阅，再初始化托盘。
+    await _setupWindowClose();
     try {
       await _initTray();
       _trayReady = true;
     } catch (e) {
-      Log.w('tray', '初始化失败，降级为正常关闭退出: $e');
+      Log.w('tray', 'init failed, degrading to normal close and exit: $e');
       _trayReady = false;
       _disposeTray();
-      return;
     }
-    // 关闭拦截是托盘常驻的附加能力：窗口关闭请求经原生桥接上报（桥接已
-    // 拦截系统关闭，不会自行退出），失败只降级为直接关闭，不影响托盘本身
-    // （例如无窗口环境 / 原生库不可用）。
+  }
+
+  /// 订阅桥接上报的关闭请求（系统关闭按钮 / Alt+F4）。
+  ///
+  /// 与托盘成败无关：无 StatusNotifier 面板的桌面托盘会初始化失败，但关闭
+  /// 按钮必须照常可用（失败时按「直接退出」降级，见 [_handleWindowClose]）。
+  Future<void> _setupWindowClose() async {
     try {
       final window = ref.read(platformCapabilitiesProvider).window;
       _window = window;
       if (!await window.setEvents(true)) {
-        Log.w('tray', '窗口状态订阅不可用（关闭请求将无法拦截）');
+        Log.w('tray', 'window state subscription unavailable (close requests cannot be intercepted)');
       }
       _closeSub = window.closeRequests.listen((request) {
         unawaited(_onCloseRequest(request));
       });
     } catch (e) {
-      Log.w('tray', '窗口关闭拦截不可用，关闭将直接退出: $e');
+      Log.w('tray', 'window close interception unavailable, close will exit directly: $e');
     }
   }
 
@@ -143,7 +150,7 @@ extension _TrayIntegrationLogic on _TrayIntegrationState {
     final window = _window;
     if (window == null) return;
     if (!window.setVisible(false)) {
-      Log.w('tray', '窗口隐藏失败（桥接无控制能力），保持窗口可见');
+      Log.w('tray', 'window hide failed (bridge has no control), keeping window visible');
       return;
     }
     // 隐藏到托盘后进程会长期常驻，可能被系统直接杀掉而走不到统一退出；
@@ -175,6 +182,13 @@ extension _TrayIntegrationLogic on _TrayIntegrationState {
   }
 
   Future<void> _handleWindowClose() async {
+    // 托盘不可用（无 StatusNotifier 面板 / 创建失败）：隐藏到托盘会把窗口藏到
+    // 找不回的地方，也没有托盘菜单可退出，直接走退出（与托盘初始化失败时
+    // 「降级为正常关闭退出」的既有语义一致）。
+    if (!_trayReady) {
+      await _quit();
+      return;
+    }
     final behavior = ref.read(appPrefsProvider).closeBehavior;
     switch (behavior) {
       case 'quit':
@@ -218,10 +232,11 @@ extension _TrayIntegrationLogic on _TrayIntegrationState {
                 'quit',
               ),
               const SizedBox(height: 12),
-              InkWell(
+              SStateLayer(
                 borderRadius: BorderRadius.circular(6),
                 onTap: () =>
                     setDialogState(() => _closeRemember = !_closeRemember),
+                excludeFromSemantics: true,
                 child: Padding(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 2,
@@ -276,12 +291,16 @@ extension _TrayIntegrationLogic on _TrayIntegrationState {
     String value,
   ) {
     final scheme = Theme.of(dialogContext).colorScheme;
-    return Material(
-      color: scheme.onSurface.withValues(alpha: 0.06),
+    return SStateLayer(
+      onTap: () => Navigator.of(dialogContext).pop((value, _closeRemember)),
       borderRadius: BorderRadius.circular(10),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(10),
-        onTap: () => Navigator.of(dialogContext).pop((value, _closeRemember)),
+      stateColor: scheme.onSurface,
+      excludeFromSemantics: true,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: scheme.onSurface.withValues(alpha: 0.06),
+          borderRadius: BorderRadius.circular(10),
+        ),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           child: Row(

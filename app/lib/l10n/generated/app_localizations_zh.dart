@@ -407,6 +407,23 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsCloseBehaviorQuit => '直接退出';
 
   @override
+  String get settingsShutdownNotice => '关机 / 注销提示';
+
+  @override
+  String get settingsShutdownNoticeDesc =>
+      '系统关机或注销时，先显示倒计时再退出（0 = 保存后立即退出，不提示）';
+
+  @override
+  String settingsShutdownNoticeValue({required Object seconds}) {
+    return '$seconds 秒';
+  }
+
+  @override
+  String shutdownNoticeCountdown({required Object seconds}) {
+    return '系统会话即将结束，应用将在 $seconds 秒后退出';
+  }
+
+  @override
   String get commonCloseConfirmTitle => '退出应用';
 
   @override
@@ -2112,17 +2129,17 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsEngineNote => '解码引擎在应用启动时加载；此处切换需冷启动后生效。';
 
   @override
-  String get settingsEngineStableDesc => 'FFmpeg 解码内核，久经验证，默认推荐。';
+  String get settingsEngineFfmpegDesc => 'FFmpeg 解码内核，久经验证，默认推荐。';
 
   @override
   String get settingsEngineEraAudioDesc => '自研解码内核，新一代；性能与内存仍在基准测试中。';
 
   @override
-  String get settingsEngineExperimental => '实验性';
+  String get settingsEngineBeta => 'Beta';
 
   @override
   String get settingsEngineEraAudioNote =>
-      '实验性内核：性能与内存占用仍在基准中，个别格式或设备可能出现异常；如遇问题可在本设置切回 Stable。';
+      'Beta 内核：性能与内存占用仍在基准中，个别格式或设备可能出现异常；如遇问题可在本设置切回 FFmpeg。';
 
   @override
   String get settingsEngineRestartTitle => '需要重启应用';
@@ -3009,7 +3026,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get settingsSecurityNote =>
-      '不可逆删除本机全部账号凭据与登录会话（流媒体服务器密码、NT/KG登录态、本地 Subsonic 账号），并主动失效平台 token；不影响曲库、历史与下载文件。';
+      '不可逆删除本机全部账号凭据与登录会话（流媒体服务器密码、NT/KG登录态），并主动失效平台 token；不影响曲库、历史与下载文件。';
 
   @override
   String get settingsSecurityStreaming => '流媒体服务器凭据';
@@ -3029,10 +3046,14 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsSecuritySessionDesc => 'NT / KG 登录状态';
 
   @override
-  String get settingsSecurityUserDb => '本地用户库';
+  String get settingsSecurityIntegrityHashOnly => '原生库完整性校验：仅摘要（清单未附带签名）';
 
   @override
-  String get settingsSecurityUserDbDesc => 'Subsonic 账号与收藏数据';
+  String get settingsSecurityIntegrityMissing =>
+      '原生库完整性校验未生效：安装包缺少完整性清单，建议重新安装';
+
+  @override
+  String get settingsSecurityIntegrityTampered => '原生库完整性校验未通过：清单签名无效，建议重新安装';
 
   @override
   String get settingsSecurityLoggedIn => '已登录';
@@ -3377,6 +3398,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get vaultCrashDismiss => '知道了';
 
   @override
+  String get vaultDegradedTitle => '凭据保险库不可用';
+
+  @override
+  String get vaultDegradedDesc =>
+      '凭据保险库组件缺失、权限不足或被安全软件拦截，当前登录态仅保留在本次会话，重启后需要重新登录。请重新安装应用，或检查安装目录中 native/archoera-vault 是否被隔离、是否具有执行权限。';
+
+  @override
   String get vaultVersionTitle => '凭据保险库版本异常';
 
   @override
@@ -3431,12 +3459,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get settingsAudioEngineDesc => '内置 C 引擎（miniaudio）· 原生 FFI';
-
-  @override
-  String get settingsSubsonicServer => 'Subsonic 服务端';
-
-  @override
-  String get settingsSubsonicDesc => 'Go FFI · 曲库自托管';
 
   @override
   String get settingsAboutDesc => '自研音乐播放器：本地曲库、直连音源、自托管 Subsonic、原生音频引擎。';
@@ -3989,9 +4011,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsSearchStorageSubtitle => '媒体库 · 用户数据库路径';
 
   @override
-  String get settingsSearchAboutSubtitle => '音频引擎 · Subsonic 服务端';
-
-  @override
   String get repeatModeList => '列表循环';
 
   @override
@@ -4155,7 +4174,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get streamingHintDetail =>
-      '添加流媒体服务器，浏览并播放服务器上的音乐（支持 Subsonic 家族 / Jellyfin / Emby，含本机内置 Subsonic 服务端）。';
+      '添加流媒体服务器，浏览并播放服务器上的音乐（支持 Subsonic 家族 / Jellyfin / Emby / Songloft）。';
 
   @override
   String get streamingServerAdd => '添加服务器';
@@ -4251,12 +4270,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String streamingServerPortNote({required Object port, required Object type}) {
     return '默认端口：$port（$type）；留空则使用协议默认端口。';
   }
-
-  @override
-  String get streamingServerLocalTitle => '本机内置服务端';
-
-  @override
-  String get streamingServerLocalDesc => '使用内置 Subsonic 服务端（本机媒体库）';
 
   @override
   String get streamingServerUsername => '用户名';
@@ -5859,375 +5872,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsMcpLanAddress => '局域网地址';
 
   @override
-  String get settingsMcpShell => '命令行 shell';
-
-  @override
-  String get settingsMcpShellDesc =>
-      '启用后可在终端用 `<exe> archoerashell …` 操作（不打开窗口）；关闭后该子命令直接报错退出';
-
-  @override
-  String get settingsMcpShellUsage => '命令示例';
-
-  @override
-  String get settingsMcpShellCopy => '复制';
-
-  @override
-  String get settingsMcpShellCopied => '命令示例已复制';
-
-  @override
-  String get mcpShellUsage =>
-      'archoerashell — ArchoeraMvsync 命令行控制（类 Unix 语法）\n\n用法:\n  archoera_mvsync archoerashell [全局选项] <命令> [参数...]\n\n提示:\n  「<命令> --help」或「help <命令>」查看单命令用法。\n\n全局选项:\n  -h, --help            显示本帮助\n  -V, --version         显示版本\n  -j, --json            以 JSON 输出（便于脚本处理）\n  -q, --quiet           只输出错误\n      --host <host>     服务地址（默认 127.0.0.1）\n  -p, --port <port>     服务端口（默认取应用设置）\n  -k, --key  <key>      访问密钥（默认取应用设置）\n\n播放:\n  status / now-playing / play|pause|toggle|stop|next|prev\n  seek <ms> / volume <0..1> / repeat <off|list|one> / shuffle <on|off>\n  quality <lq|sq|hq|lossless|hi-res> / play-track <ref>\n\n队列:\n  queue [list|play <index>|add <ref>...|rm <index>|move <from> <to>|clear]\n\n搜索 / 曲库:\n  search <source> <关键词> [-n n] [-p page]\n  search-all <关键词> [-n n]\n  library [关键词] [-n n] [--offset n] / library-random / library-stats\n\n收藏 / 历史 / 歌词:\n  like|unlike|like-status <ref> / list-liked <source> [-n n]\n  history [-n n] / history-clear / lyrics\n\n下载:\n  download [list|add <ref>... [--quality <档>]|cancel <id>|remove <id>]\n\n其它:\n  theme <light|dark|system> / sleep <分钟>|--end / sleep-cancel\n  prefs [键...] / tools / info / call <工具名> [--json <参数JSON>]\n\n示例:\n  archoera_mvsync archoerashell status\n  archoera_mvsync archoerashell search netease 周杰伦 -n 10\n  archoera_mvsync archoerashell play-track netease:186016\n  archoera_mvsync archoerashell --json library 周杰伦';
-
-  @override
-  String get mcpShellHint =>
-      '「<命令> --help」或「help <命令>」查看单命令用法，如 archoerashell search --help。';
-
-  @override
-  String get mcpShellUsageError => '用法错误';
-
-  @override
-  String get mcpShellErrorPrefix => '错误';
-
-  @override
-  String get mcpShellDisabled =>
-      'archoerashell 已在设置中禁用（设置 → MCP 接入 → 命令行 shell）。';
-
-  @override
-  String get mcpShellElevatedRefused =>
-      '拒绝以 root / 管理员身份运行 archoerashell：命令行与 MCP 凭据都不需要提权，提权会放大配置/日志的属主风险。请以普通用户重新运行；容器/CI 确需提权时显式设置 ARCHOERA_ALLOW_ELEVATED=1。';
-
-  @override
-  String get mcpShellHelpStatus =>
-      '用法: archoerashell status\n\n显示当前播放状态：播放/暂停、当前曲目、进度、音量、循环/随机。';
-
-  @override
-  String get mcpShellHelpNowPlaying =>
-      '用法: archoerashell now-playing\n\n只显示当前曲目与进度。';
-
-  @override
-  String get mcpShellHelpPlay => '用法: archoerashell play\n\n开始/继续播放。';
-
-  @override
-  String get mcpShellHelpPause => '用法: archoerashell pause\n\n暂停播放。';
-
-  @override
-  String get mcpShellHelpToggle => '用法: archoerashell toggle\n\n播放/暂停切换。';
-
-  @override
-  String get mcpShellHelpStop => '用法: archoerashell stop\n\n停止播放。';
-
-  @override
-  String get mcpShellHelpNext => '用法: archoerashell next\n\n切到下一首。';
-
-  @override
-  String get mcpShellHelpPrev => '用法: archoerashell prev\n\n切到上一首（同 previous）。';
-
-  @override
-  String get mcpShellHelpPrevious =>
-      '用法: archoerashell previous\n\n切到上一首（同 prev）。';
-
-  @override
-  String get mcpShellHelpSeek =>
-      '用法: archoerashell seek <毫秒>\n\n跳转到指定位置。\n示例: archoerashell seek 30000';
-
-  @override
-  String get mcpShellHelpVolume =>
-      '用法: archoerashell volume <0..1>\n\n设置音量。\n示例: archoerashell volume 0.6';
-
-  @override
-  String get mcpShellHelpRepeat =>
-      '用法: archoerashell repeat <off|list|one>\n\n设置循环模式。';
-
-  @override
-  String get mcpShellHelpShuffle =>
-      '用法: archoerashell shuffle <on|off>\n\n开关随机播放。';
-
-  @override
-  String get mcpShellHelpQuality =>
-      '用法: archoerashell quality <lq|sq|hq|lossless|hi-res>\n\n切换音质档位。';
-
-  @override
-  String get mcpShellHelpPlayTrack =>
-      '用法: archoerashell play-track <ref>\n\n播放指定曲目（ref 形如 source:id）。\n示例: archoerashell play-track netease:186016';
-
-  @override
-  String get mcpShellHelpSearch =>
-      '用法: archoerashell search <音源> <关键词> [-n 条数] [-p 页码]\n\n在指定音源搜索歌曲。\n  音源: netease | kugou | qqmusic\n  -n, --limit <n>   返回条数（1~50，默认 20）\n  -p, --page <n>    页码（从 1 开始）\n示例: archoerashell search netease 周杰伦 -n 10';
-
-  @override
-  String get mcpShellHelpSearchAll =>
-      '用法: archoerashell search-all <关键词> [-n 每源条数]\n\n在全部已启用音源同时搜索，并按音源分组展示。\n  -n, --limit <n>   每个音源条数（1~30，默认 10）';
-
-  @override
-  String get mcpShellHelpQueue =>
-      '用法: archoerashell queue [子命令]\n\n  queue                     查看队列\n  queue play <index>        播放指定队列项\n  queue add <ref>...        入队（--position next|end，默认 next）\n  queue rm <index>          移除队列项\n  queue move <from> <to>    调整顺序\n  queue clear               清空队列';
-
-  @override
-  String get mcpShellHelpLibrary =>
-      '用法: archoerashell library [关键词] [-n 条数] [--offset n]\n\n搜索本地曲库；省略关键词则列出全部。';
-
-  @override
-  String get mcpShellHelpLibraryRandom =>
-      '用法: archoerashell library-random [-n 条数]\n\n随机抽取本地曲目（默认 20）。';
-
-  @override
-  String get mcpShellHelpLibraryStats =>
-      '用法: archoerashell library-stats\n\n本地曲库统计：曲目数 / 总大小 / 总时长。';
-
-  @override
-  String get mcpShellHelpPrefs =>
-      '用法: archoerashell prefs [键...]\n\n读取应用偏好（只读，敏感键剔除）；省略键则返回全部。';
-
-  @override
-  String get mcpShellHelpTheme =>
-      '用法: archoerashell theme <light|dark|system>\n\n切换主题模式。';
-
-  @override
-  String get mcpShellHelpLike => '用法: archoerashell like <ref>\n\n收藏（红心）指定曲目。';
-
-  @override
-  String get mcpShellHelpUnlike =>
-      '用法: archoerashell unlike <ref>\n\n取消收藏指定曲目。';
-
-  @override
-  String get mcpShellHelpLikeStatus =>
-      '用法: archoerashell like-status <ref>\n\n查询指定曲目的收藏状态。';
-
-  @override
-  String get mcpShellHelpListLiked =>
-      '用法: archoerashell list-liked <音源> [-n 条数]\n\n列出该音源「我喜欢的」（未登录为空）。';
-
-  @override
-  String get mcpShellHelpHistory =>
-      '用法: archoerashell history [-n 条数]\n\n播放历史（最近在前，默认 50）。';
-
-  @override
-  String get mcpShellHelpHistoryClear =>
-      '用法: archoerashell history-clear\n\n清空播放历史。';
-
-  @override
-  String get mcpShellHelpLyrics => '用法: archoerashell lyrics\n\n当前曲目的歌词行。';
-
-  @override
-  String get mcpShellHelpDownload =>
-      '用法: archoerashell download [子命令]\n\n  download [list] [-n 条数]           下载任务列表\n  download add <ref>... [--quality]    加入下载\n  download cancel <taskId>             取消任务\n  download remove <taskId>             移除记录（不删文件）';
-
-  @override
-  String get mcpShellHelpSleep =>
-      '用法: archoerashell sleep <分钟> | sleep --end\n\n设置睡眠定时：倒计时分钟数，或 --end 在当前曲播完后暂停。';
-
-  @override
-  String get mcpShellHelpSleepCancel =>
-      '用法: archoerashell sleep-cancel\n\n取消睡眠定时。';
-
-  @override
-  String get mcpShellHelpInfo =>
-      '用法: archoerashell info\n\n服务信息：应用版本、端口、端点、已启用能力。';
-
-  @override
-  String get mcpShellHelpTools =>
-      '用法: archoerashell tools\n\n列出已启用的工具（名称 / 能力组 / 说明）。';
-
-  @override
-  String get mcpShellHelpCall =>
-      '用法: archoerashell call <工具名> [--json <参数JSON>]\n\n直接调用任意已启用工具，参数为 JSON 对象。';
-
-  @override
-  String mcpShellErrUnknownCommand({required String command}) {
-    return '未知命令: $command';
-  }
-
-  @override
-  String mcpShellErrUnknownOption({required String option}) {
-    return '未知选项: $option';
-  }
-
-  @override
-  String mcpShellErrNeedValue({required String option}) {
-    return '选项 $option 需要参数';
-  }
-
-  @override
-  String mcpShellErrBadPort({required String value}) {
-    return '端口非法: $value';
-  }
-
-  @override
-  String mcpShellErrConnect({
-    required String host,
-    required int port,
-    required String reason,
-  }) {
-    return '无法连接 $host:$port（$reason）';
-  }
-
-  @override
-  String get mcpShellErrConnectHint => '请确认应用正在运行，且已在「设置 → MCP 接入」中启用服务。';
-
-  @override
-  String mcpShellErrHttp({required String message}) {
-    return 'HTTP 错误: $message';
-  }
-
-  @override
-  String mcpShellErrTimeout({required String host, required int port}) {
-    return '连接超时: $host:$port';
-  }
-
-  @override
-  String get mcpShellLblPlaying => '播放中';
-
-  @override
-  String get mcpShellLblPaused => '已暂停';
-
-  @override
-  String get mcpShellLblBuffering => '缓冲中';
-
-  @override
-  String get mcpShellLblVolume => '音量';
-
-  @override
-  String get mcpShellLblQuality => '音质';
-
-  @override
-  String get mcpShellLblRepeat => '循环';
-
-  @override
-  String get mcpShellLblShuffleOn => '随机开';
-
-  @override
-  String get mcpShellLblShuffleOff => '随机关';
-
-  @override
-  String get mcpShellLblNowPlaying => '正在播放';
-
-  @override
-  String get mcpShellLblTotal => '总计';
-
-  @override
-  String get mcpShellLblEmpty => '空';
-
-  @override
-  String get mcpShellLblColTitle => '标题';
-
-  @override
-  String get mcpShellLblColArtist => '歌手';
-
-  @override
-  String get mcpShellLblColRef => '引用';
-
-  @override
-  String get mcpShellLblColWhen => '时间';
-
-  @override
-  String get mcpShellLblSearch => '搜索';
-
-  @override
-  String get mcpShellLblQuery => '查询';
-
-  @override
-  String get mcpShellLblPage => '页码';
-
-  @override
-  String get mcpShellLblQueue => '队列';
-
-  @override
-  String get mcpShellLblIndex => '序号';
-
-  @override
-  String get mcpShellLblLiked => '已收藏';
-
-  @override
-  String get mcpShellLblNotLiked => '未收藏';
-
-  @override
-  String get mcpShellLblUnliked => '已取消收藏';
-
-  @override
-  String get mcpShellLblVersion => '版本';
-
-  @override
-  String get mcpShellLblPlatform => '平台';
-
-  @override
-  String get mcpShellLblPort => '端口';
-
-  @override
-  String get mcpShellLblProtocol => '协议';
-
-  @override
-  String get mcpShellLblEndpoints => '端点';
-
-  @override
-  String get mcpShellLblCaps => '能力';
-
-  @override
-  String get mcpShellLblLoopback => '回环';
-
-  @override
-  String get mcpShellLblLan => '局域网';
-
-  @override
-  String get mcpShellLblLibrary => '曲库';
-
-  @override
-  String get mcpShellLblTracks => '曲目';
-
-  @override
-  String get mcpShellLblSize => '大小';
-
-  @override
-  String get mcpShellLblDuration => '时长';
-
-  @override
-  String get mcpShellLblSleep => '睡眠';
-
-  @override
-  String get mcpShellLblEndOfTrack => '播完暂停';
-
-  @override
-  String get mcpShellLblTask => '任务';
-
-  @override
-  String get mcpShellLblQueued => '已入队';
-
-  @override
-  String get mcpShellLblCount => '数量';
-
-  @override
-  String get mcpShellLblTheme => '主题';
-
-  @override
-  String get mcpShellLblOk => '完成';
-
-  @override
-  String get mcpShellLblToolName => '名称';
-
-  @override
-  String get mcpShellLblToolCap => '能力';
-
-  @override
-  String get mcpShellLblToolTitle => '说明';
-
-  @override
-  String get mcpShellLblLoggedIn => '已登录';
-
-  @override
-  String get mcpShellLblLoggedOut => '未登录';
-
-  @override
-  String get mcpShellLblRef => '引用';
-
-  @override
-  String get mcpShellLblError => '错误';
-
-  @override
-  String get mcpShellLblTagPlaying => '[播放]';
-
-  @override
-  String get mcpShellLblTagPaused => '[暂停]';
-
-  @override
   String get playlistCreateTitle => '新建歌单';
 
   @override
@@ -6440,6 +6084,51 @@ class AppLocalizationsZh extends AppLocalizations {
   String get vaultUnlockNeedRecovery => '设备密钥缺失，需使用恢复码解锁';
 
   @override
+  String get vaultErrNotFound => '未找到凭据模块，请重新安装应用';
+
+  @override
+  String get vaultErrUnavailable => '凭据保险库不可用（启动校验未通过）';
+
+  @override
+  String get vaultErrStartTimeout => '凭据模块启动超时';
+
+  @override
+  String get vaultErrStartFailed => '凭据模块启动失败';
+
+  @override
+  String get vaultErrCommTimeout => '凭据模块无响应';
+
+  @override
+  String get vaultErrCommFailed => '凭据模块通信失败';
+
+  @override
+  String get vaultErrHandshake => '凭据保险库握手失败';
+
+  @override
+  String get vaultErrPasswordRequired => '此模式需要输入口令';
+
+  @override
+  String get vaultErrRecoveryRequired => '此模式需要输入口令或恢复码';
+
+  @override
+  String get vaultErrAnchorInvalid => '凭据保险库锚点文件异常，已拒绝服务';
+
+  @override
+  String get vaultErrAnchorMismatch => '凭据保险库与本地锚点不一致，可能已被替换，已拒绝服务';
+
+  @override
+  String get vaultErrProcessExited => '凭据模块异常退出';
+
+  @override
+  String get vaultErrSelfVerify => '新库自验证失败，已回滚，旧库未改动';
+
+  @override
+  String get vaultErrInitResponse => '凭据保险库初始化响应异常';
+
+  @override
+  String get vaultErrGeneric => '凭据保险库操作失败';
+
+  @override
   String get settingsKdfTitle => 'Argon2id 强度';
 
   @override
@@ -6635,6 +6324,18 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsPlayerBgFluidRendererIsolation => 'Isolation 四色渐变';
 
   @override
+  String get settingsPlayerBgFluidRendererTwist => 'Twist 涡旋';
+
+  @override
+  String get settingsPlayerBgFluidRendererAurora => 'Aurora 极光带';
+
+  @override
+  String get settingsPlayerBgFluidRendererMetaball => 'Metaball 液态球';
+
+  @override
+  String get settingsPlayerBgFluidRendererMarbling => 'Marbling 墨流';
+
+  @override
   String get settingsPlayerBgHybridEffectTitanium => '流沙';
 
   @override
@@ -6800,6 +6501,669 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get settingsAppearancePresetDeleted => '已删除预设';
+
+  @override
+  String kwErrHttp({required int code}) {
+    return 'KW 请求失败（HTTP $code）';
+  }
+
+  @override
+  String kwNetErr({required String reason}) {
+    return '网络不可用（$reason）';
+  }
+
+  @override
+  String kwErrNotJson({required String preview}) {
+    return '响应不是 JSON：$preview';
+  }
+
+  @override
+  String kwErrBadShape({required String type}) {
+    return '响应结构异常（$type）';
+  }
+
+  @override
+  String get kwErrLegacyNotJson => '旧版响应解析失败';
+
+  @override
+  String kwErrLegacyBadShape({required String type}) {
+    return '旧版响应结构异常（$type）';
+  }
+
+  @override
+  String get kwErrCloudNotJson => '新云响应不是 JSON';
+
+  @override
+  String kwErrCloudBadShape({required String type}) {
+    return '新云响应结构异常（$type）';
+  }
+
+  @override
+  String get kwErrLikedMissingRid => '红心写入缺少有效 rid';
+
+  @override
+  String get kwErrLikedBadPid => '「我喜欢」列表 pid 无效，无法写入';
+
+  @override
+  String kwErrCommentApi({required int code}) {
+    return '评论接口返回 $code';
+  }
+
+  @override
+  String get kwErrQrTokenEmpty => '扫码 token 为空';
+
+  @override
+  String kwErrSmsSendFailed({required String result}) {
+    return '验证码发送失败（$result）';
+  }
+
+  @override
+  String loginFailedWithMsg({required String msg}) {
+    return '登录失败：$msg';
+  }
+
+  @override
+  String get kwErrLikedNotLoggedIn => '未登录 KW，无法同步「我喜欢」';
+
+  @override
+  String get kwErrMissingRid => '缺少 KW 曲目 rid，无法写入';
+
+  @override
+  String get kwErrLoginExpired => '登录状态已失效，请重新登录';
+
+  @override
+  String kwErrFavPlaylistFetch({required String error}) {
+    return '收藏歌单获取失败（$error）';
+  }
+
+  @override
+  String kwErrLikedSyncFailed({required int errcode, required String reason}) {
+    return '「我喜欢」同步失败（errcode=$errcode$reason）';
+  }
+
+  @override
+  String get kwErrNoLikedList => '云端没有「我喜欢」列表，无法写入';
+
+  @override
+  String kwErrLikedWriteFailed({
+    required String action,
+    required int errcode,
+    required String reason,
+  }) {
+    return '「我喜欢」$action失败（errcode=$errcode$reason）';
+  }
+
+  @override
+  String kwErrLikedFetchFailed({required int errcode, required String reason}) {
+    return '「我喜欢」拉取失败（errcode=$errcode$reason）';
+  }
+
+  @override
+  String kwErrLikedPageFetchFailed({required int page, required int errcode}) {
+    return '「我喜欢」第 $page 页拉取失败（errcode=$errcode）';
+  }
+
+  @override
+  String kwArtistSubtitleWithAlbums({
+    required String songs,
+    required String albums,
+  }) {
+    return '$songs / $albums';
+  }
+
+  @override
+  String streamingErrUnsupportedType({required String type}) {
+    return '不支持的服务器类型: $type';
+  }
+
+  @override
+  String streamingErrNoTokenAuth({required String type}) {
+    return '$type 不需要 accessToken 鉴权';
+  }
+
+  @override
+  String get streamingErrNotJson => '响应不是合法 JSON';
+
+  @override
+  String get streamingErrMissingSubsonicWrap => '响应缺少 subsonic-response 包装';
+
+  @override
+  String streamingErrTimeout({required int ms}) {
+    return '请求超时 (${ms}ms)';
+  }
+
+  @override
+  String get streamingErrMissingJellyfinAuth => '登录响应缺少 AccessToken/UserId';
+
+  @override
+  String get streamingErrMissingToken => '缺少 accessToken / userId';
+
+  @override
+  String httpErrorWithStatus({required int code}) {
+    return 'HTTP $code';
+  }
+
+  @override
+  String get songloftErrSessionCreateFailed => 'Songloft 会话创建失败（请检查服务器地址）';
+
+  @override
+  String get songloftErrSessionClosed => 'Songloft 会话已关闭';
+
+  @override
+  String songloftErrEnqueueFailed({required int code}) {
+    return 'Songloft 请求入队失败（$code）';
+  }
+
+  @override
+  String get songloftErrTimeout => 'Songloft 请求超时';
+
+  @override
+  String get songloftErrConnectFailed => 'Songloft 连接失败';
+
+  @override
+  String get songloftErrSessionDisconnected => 'Songloft 会话已断开';
+
+  @override
+  String songloftErrBadPlaylistId({required String id}) {
+    return '无效的 Songloft 歌单 id: $id';
+  }
+
+  @override
+  String songloftErrBadSongId({required String id}) {
+    return '无效的 Songloft 歌曲 id: $id';
+  }
+
+  @override
+  String get songloftErrNoStreamUrl => 'Songloft 未返回播放地址';
+
+  @override
+  String get qqErrLoginRequired => '需要登录 QM 账号';
+
+  @override
+  String get qqErrNotLoggedIn => '未登录 QM 账号';
+
+  @override
+  String get qqErrLikedListBadResponse => 'QM：收藏列表响应异常';
+
+  @override
+  String qqErrFavListWithMsg({required String msg}) {
+    return 'QM收藏：$msg';
+  }
+
+  @override
+  String qqErrFavReadFailed({required int code}) {
+    return 'QM收藏：读取失败 code=$code';
+  }
+
+  @override
+  String get qqErrMissingSongMidFav => 'QM：缺少 songmid，无法收藏';
+
+  @override
+  String get qqErrMissingSongIdFav => 'QM：缺少歌曲数字 id（songId），无法收藏';
+
+  @override
+  String get qqErrMissingSongIdUnfav => 'QM：缺少歌曲数字 id（songId），无法取消收藏';
+
+  @override
+  String get qqErrFavOpBadResponse => 'QM：收藏操作响应异常';
+
+  @override
+  String qqErrFavFailedWithMsg({required String msg}) {
+    return 'QM收藏失败：$msg';
+  }
+
+  @override
+  String get qqErrFavFailedUnconfirmed => 'QM收藏失败（实验接口未确认）';
+
+  @override
+  String get qqErrMissingSongMidPlay => 'QM：缺少 songmid，无法解析播放链接';
+
+  @override
+  String get qqErrPlayResolveFailed => 'QM：播放链接解析失败';
+
+  @override
+  String qqErrWithMsg({required String msg}) {
+    return 'QM：$msg';
+  }
+
+  @override
+  String get qqErrNoPlayableUrl => 'QM：未能获取可播放链接';
+
+  @override
+  String get qqErrNoPlayableUrlHint => 'QM：未能获取可播放链接（可能需要登录/VIP 或无版权）';
+
+  @override
+  String get qqErrQrFetchFailed => '获取二维码失败';
+
+  @override
+  String qqErrQrFetchFailedWith({required String msg}) {
+    return '获取二维码失败: $msg';
+  }
+
+  @override
+  String get qqErrQrBadContent => '二维码响应缺少 key/content';
+
+  @override
+  String get qqErrQrCheckFailed => '二维码状态轮询失败';
+
+  @override
+  String get qqErrQrFormat => '二维码内容格式异常';
+
+  @override
+  String qqErrRiskCooling({required int seconds}) {
+    return 'QM已触发风控，冷却中（剩余 ${seconds}s），请稍后再试';
+  }
+
+  @override
+  String qqErrRiskFilter({required int filter}) {
+    return 'QM接口触发额外验证/风控过滤（meta.is_filter=$filter，结果被过滤为空），已停止自动重试';
+  }
+
+  @override
+  String qqErrRiskBlocked({required int outer, required int inner}) {
+    return 'QM接口拦截：请求过于频繁或触发风控（outer=$outer inner=$inner）';
+  }
+
+  @override
+  String qqErrApiCode({required int outer, required int inner}) {
+    return 'QM API 错误: outer=$outer inner=$inner';
+  }
+
+  @override
+  String qqErrRequestFailed({required String err}) {
+    return 'QM请求失败: $err';
+  }
+
+  @override
+  String qqErrSearchRiskFilter({required int filter}) {
+    return 'QM搜索触发额外验证/风控过滤（meta.is_filter=$filter），已停止自动重试';
+  }
+
+  @override
+  String qqErrSearchBlocked({required int outer, required int inner}) {
+    return 'QM搜索被拦截：请求过于频繁或触发风控（outer=$outer inner=$inner）';
+  }
+
+  @override
+  String qqErrSearchFailed({required int outer, required int inner}) {
+    return 'QM搜索失败（outer=$outer inner=$inner）';
+  }
+
+  @override
+  String qqErrSearchNetwork({required String err}) {
+    return 'QM搜索网络请求失败: $err';
+  }
+
+  @override
+  String qqErrResponseNotJson({required int status}) {
+    return 'QM 响应不是合法 JSON（HTTP $status）';
+  }
+
+  @override
+  String qqErrResponseBadShape({required int status}) {
+    return 'QM 响应结构异常（HTTP $status）';
+  }
+
+  @override
+  String qqErrNetworkFailed({required String err}) {
+    return 'QM 网络请求失败: $err';
+  }
+
+  @override
+  String qqErrHttp({required int status}) {
+    return 'QM HTTP $status';
+  }
+
+  @override
+  String get qqErrMissingSongIdParam =>
+      '缺少有效 songId（QQ 红心写接口按 songid 而非 songmid 操作）';
+
+  @override
+  String get qqErrFavWriteUnconfirmed => 'QM收藏写接口未确认（result.updateTime 缺失）';
+
+  @override
+  String get qqErrMatchNotFound => '未找到匹配的歌曲';
+
+  @override
+  String qqErrPlaylistNotFound({required String err}) {
+    return '歌单不存在或获取失败：$err';
+  }
+
+  @override
+  String get qqErrNoPlayUrlVip => '无法获取播放链接，可能需要 VIP 或无版权';
+
+  @override
+  String qqErrQrHttp({required int status}) {
+    return '获取 QQ 登录二维码失败: HTTP $status';
+  }
+
+  @override
+  String get qqErrQrNoQrsig => '未能获取到 QQ 登录 qrsig';
+
+  @override
+  String qqErrQrBadJump({required String jump}) {
+    return '无效的跳转链接: $jump';
+  }
+
+  @override
+  String get qqErrQrNoPSkey => '获取 p_skey 失败';
+
+  @override
+  String get qqErrQrNoAuthCode => '获取 QQ 授权 code 失败';
+
+  @override
+  String get qqErrQrNoCredential => 'QQ登录响应缺少有效凭据';
+
+  @override
+  String get qqErrQrMissingKey => '缺少二维码 key';
+
+  @override
+  String get kgErrRiskVerify20028 => '酷狗要求完成安全验证（20028），请在酷狗官方客户端完成验证后重试。';
+
+  @override
+  String get kgErrRiskVerifyLater => '酷狗要求完成安全验证，请稍后重试。';
+
+  @override
+  String get kgErrRiskVerifyInfoFailed => '获取酷狗安全验证信息失败，请稍后重试或在酷狗官方客户端完成验证。';
+
+  @override
+  String get kgErrRiskVerifyCancelled => '已取消安全验证，操作未完成。';
+
+  @override
+  String get kgErrRiskVerifyCaptcha =>
+      '酷狗要求腾讯人机验证（TCaptcha），请打开酷狗官方客户端完成安全验证后重试。';
+
+  @override
+  String kgErrRiskVerifyType({required String type}) {
+    return '酷狗要求完成安全验证（类型 $type），请在酷狗官方客户端完成后重试。';
+  }
+
+  @override
+  String get kgErrRiskVerifyFailed => '安全验证未通过，请在酷狗官方客户端完成验证后重试。';
+
+  @override
+  String get kgErrRiskVerifyStillBlocked => '安全验证已通过，但操作仍被拦截。请在酷狗官方客户端完成验证后再试。';
+
+  @override
+  String get kgErrDailyRecommendLogin => '每日推荐需要登录KG账号';
+
+  @override
+  String get kgErrArtistIdEmpty => 'KG 歌手 id 为空';
+
+  @override
+  String kgErrArtistNotFound({required String name}) {
+    return 'KG 歌手「$name」不存在或不可访问';
+  }
+
+  @override
+  String kgErrPlaylistNotFound({required String id}) {
+    return 'KG 歌单 $id 不存在或不可访问';
+  }
+
+  @override
+  String get kgErrLoginRequired => '需要登录KG账号';
+
+  @override
+  String get kgErrNoLikedPlaylist => '未找到「我喜欢」歌单';
+
+  @override
+  String get kgErrMissingHashAdd => '缺少歌曲 hash，无法添加';
+
+  @override
+  String get kgErrMissingHashRemove => '缺少歌曲 hash，无法移除';
+
+  @override
+  String get kgErrMissingFileIdRemove => '缺少歌曲 fileid，无法移除';
+
+  @override
+  String get kgErrMissingHashComment => '缺少歌曲 hash，无法获取评论';
+
+  @override
+  String get kgErrRegisterDevRetry => 'register_dev 失败，暂缓重试';
+
+  @override
+  String kgErrQrKeyMissing({required String body}) {
+    return 'login_qr_key 未返回 key: $body';
+  }
+
+  @override
+  String kgErrSmsSendFailed({required String err}) {
+    return '验证码发送失败：$err';
+  }
+
+  @override
+  String get kgErrLoginBadResponse => '登录响应异常';
+
+  @override
+  String get kgErrWrongPassword => '账号或密码错误';
+
+  @override
+  String get kgErrWrongSmsCode => '验证码错误';
+
+  @override
+  String kgErrRegisterBadResponse({required int bytes}) {
+    return 'KG register_dev 响应异常（$bytes bytes）';
+  }
+
+  @override
+  String kgErrRegisterFailed({required String decoded}) {
+    return 'KG register_dev 失败: $decoded';
+  }
+
+  @override
+  String get kgErrListIncomplete => 'KG 列表数据不完整，请重试';
+
+  @override
+  String kgErrResponseBadShape({required String type}) {
+    return 'KG 响应异常: $type';
+  }
+
+  @override
+  String kgErrNotJson({required String path, required String preview}) {
+    return 'KG $path 响应不是 JSON: $preview';
+  }
+
+  @override
+  String get kgErrAlbumNotFound => 'KG 专辑不存在或不可访问';
+
+  @override
+  String get kgErrCommentBadResponse => 'KG 评论响应异常';
+
+  @override
+  String kgErrCommentApi({required int code, required String msg}) {
+    return 'KG 评论 error_code=$code: $msg';
+  }
+
+  @override
+  String get kgErrQrKeyEmpty => 'KG 二维码 key 缺失';
+
+  @override
+  String get kgErrPlaylistUnavailable => 'KG 歌单不存在或不可访问';
+
+  @override
+  String get kgErrLoginRequiredModule => '需要登录 KG 账号';
+
+  @override
+  String kgErrHttp({required int status}) {
+    return 'KG HTTP $status';
+  }
+
+  @override
+  String kgErrPostHttp({required int status}) {
+    return 'KG POST HTTP $status';
+  }
+
+  @override
+  String kgErrCommentHttp({required int status}) {
+    return 'KG comment HTTP $status';
+  }
+
+  @override
+  String kgErrCommentBadBody({required String body}) {
+    return 'KG comment 响应异常: $body';
+  }
+
+  @override
+  String kgErrRiskEvent({required String eventId}) {
+    return 'KG 要求安全验证（eventid=$eventId）';
+  }
+
+  @override
+  String kgErrGateStatus({
+    required String label,
+    required String codeText,
+    required String detail,
+  }) {
+    return '$label status=0$codeText: $detail';
+  }
+
+  @override
+  String kgErrGateCode({
+    required String label,
+    required int code,
+    required String detail,
+  }) {
+    return '$label error_code=$code: $detail';
+  }
+
+  @override
+  String ntErrSendCommentFailed({required int code}) {
+    return '发送评论失败 code=$code';
+  }
+
+  @override
+  String ntErrOpFailed({required String op, required int code}) {
+    return '$op 失败 code=$code';
+  }
+
+  @override
+  String get ntErrParseFailed => '网易云响应解析失败';
+
+  @override
+  String get ntErrWrongPassword => '账号或密码错误';
+
+  @override
+  String get playbackErrResolveSource => '解析播放源异常';
+
+  @override
+  String get playbackErrNoSource => '无可用播放源';
+
+  @override
+  String get playbackErrLoadFailed => '播放加载失败';
+
+  @override
+  String get playbackErrRepeatOneNoSource => '单曲循环无可用播放源';
+
+  @override
+  String get playbackErrRepeatOneFailed => '单曲循环播放失败';
+
+  @override
+  String get playbackErrEngineStartTimeout => '引擎启动超时（30s），已停止该会话';
+
+  @override
+  String get downloadUnknownSong => '未知名歌曲';
+
+  @override
+  String downloadErrEngineInitCode({required int code}) {
+    return '下载引擎初始化失败（code=$code）';
+  }
+
+  @override
+  String downloadErrEngineInit({required String err}) {
+    return '下载引擎初始化失败：$err';
+  }
+
+  @override
+  String get weatherErrDataEmpty => '天气数据为空';
+
+  @override
+  String weatherErrCityNotFound({required String name}) {
+    return '城市未找到: $name';
+  }
+
+  @override
+  String get weatherErrIpLocateFailed => 'IP 定位失败';
+
+  @override
+  String get weatherErrBadResponse => '响应格式错误';
+
+  @override
+  String get weatherLocalNameSystem => '系统定位';
+
+  @override
+  String get weatherUnknownPlace => '未知';
+
+  @override
+  String get searchIndexBuildFailed => '索引构建失败';
+
+  @override
+  String get searchIndexRebuildFailed => '索引重建失败';
+
+  @override
+  String get searchIndexIncrementalFailed => '索引增量更新失败';
+
+  @override
+  String get searchIndexerModuleMissing => '未找到索引器模块';
+
+  @override
+  String get searchIndexUnavailable => 'EraStore 索引不可用（缺失或元数据不符）';
+
+  @override
+  String get searchIndexerNotLoaded => '索引器模块未加载';
+
+  @override
+  String searchIndexRunExit({required int code}) {
+    return 'era_index_run 退出码 $code';
+  }
+
+  @override
+  String searchQueryRunExit({required int code}) {
+    return 'era_search_run 失败（exit $code）';
+  }
+
+  @override
+  String get scrapeErrRunFailed => 'archoera_scraper_run 失败';
+
+  @override
+  String get fpsNoSamples => 'UI/R 无样本';
+
+  @override
+  String get fpsTierSuffixFull => ' · 满';
+
+  @override
+  String get fpsTierSuffixBalanced => ' · 中';
+
+  @override
+  String get fpsTierSuffixPerformance => ' · 降';
+
+  @override
+  String fpsQueueMs({required String queue, required String tier}) {
+    return '队列 $queue$tier ms（p50/p95）';
+  }
+
+  @override
+  String get commentAnonymousUser => '匿名用户';
+
+  @override
+  String get kwErrEmptyPreview => '(空)';
+
+  @override
+  String libraryErrNoDb({required String path}) {
+    return '曲库尚未建立（缺少 $path）：请先扫描本地音乐';
+  }
+
+  @override
+  String libraryErrBadDb({required String path}) {
+    return '曲库结构缺失（$path）：请重新扫描本地音乐';
+  }
+
+  @override
+  String get libraryErrScanInProgress => '已有扫描在进行中';
+
+  @override
+  String libraryErrScanFailed({required int code}) {
+    return '扫描失败（exit=$code）';
+  }
 }
 
 /// The translations for Chinese, as used in China (`zh_CN`).
@@ -7202,6 +7566,23 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
 
   @override
   String get settingsCloseBehaviorQuit => '直接退出';
+
+  @override
+  String get settingsShutdownNotice => '关机 / 注销提示';
+
+  @override
+  String get settingsShutdownNoticeDesc =>
+      '系统关机或注销时，先显示倒计时再退出（0 = 保存后立即退出，不提示）';
+
+  @override
+  String settingsShutdownNoticeValue({required Object seconds}) {
+    return '$seconds 秒';
+  }
+
+  @override
+  String shutdownNoticeCountdown({required Object seconds}) {
+    return '系统会话即将结束，应用将在 $seconds 秒后退出';
+  }
 
   @override
   String get commonCloseConfirmTitle => '退出应用';
@@ -8909,17 +9290,17 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String get settingsEngineNote => '解码引擎在应用启动时加载；此处切换需冷启动后生效。';
 
   @override
-  String get settingsEngineStableDesc => 'FFmpeg 解码内核，久经验证，默认推荐。';
+  String get settingsEngineFfmpegDesc => 'FFmpeg 解码内核，久经验证，默认推荐。';
 
   @override
   String get settingsEngineEraAudioDesc => '自研解码内核，新一代；性能与内存仍在基准测试中。';
 
   @override
-  String get settingsEngineExperimental => '实验性';
+  String get settingsEngineBeta => 'Beta';
 
   @override
   String get settingsEngineEraAudioNote =>
-      '实验性内核：性能与内存占用仍在基准中，个别格式或设备可能出现异常；如遇问题可在本设置切回 Stable。';
+      'Beta 内核：性能与内存占用仍在基准中，个别格式或设备可能出现异常；如遇问题可在本设置切回 FFmpeg。';
 
   @override
   String get settingsEngineRestartTitle => '需要重启应用';
@@ -9806,7 +10187,7 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
 
   @override
   String get settingsSecurityNote =>
-      '不可逆删除本机全部账号凭据与登录会话（流媒体服务器密码、NT/KG登录态、本地 Subsonic 账号），并主动失效平台 token；不影响曲库、历史与下载文件。';
+      '不可逆删除本机全部账号凭据与登录会话（流媒体服务器密码、NT/KG登录态），并主动失效平台 token；不影响曲库、历史与下载文件。';
 
   @override
   String get settingsSecurityStreaming => '流媒体服务器凭据';
@@ -9826,10 +10207,14 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String get settingsSecuritySessionDesc => 'NT / KG 登录状态';
 
   @override
-  String get settingsSecurityUserDb => '本地用户库';
+  String get settingsSecurityIntegrityHashOnly => '原生库完整性校验：仅摘要（清单未附带签名）';
 
   @override
-  String get settingsSecurityUserDbDesc => 'Subsonic 账号与收藏数据';
+  String get settingsSecurityIntegrityMissing =>
+      '原生库完整性校验未生效：安装包缺少完整性清单，建议重新安装';
+
+  @override
+  String get settingsSecurityIntegrityTampered => '原生库完整性校验未通过：清单签名无效，建议重新安装';
 
   @override
   String get settingsSecurityLoggedIn => '已登录';
@@ -10174,6 +10559,13 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String get vaultCrashDismiss => '知道了';
 
   @override
+  String get vaultDegradedTitle => '凭据保险库不可用';
+
+  @override
+  String get vaultDegradedDesc =>
+      '凭据保险库组件缺失、权限不足或被安全软件拦截，当前登录态仅保留在本次会话，重启后需要重新登录。请重新安装应用，或检查安装目录中 native/archoera-vault 是否被隔离、是否具有执行权限。';
+
+  @override
   String get vaultVersionTitle => '凭据保险库版本异常';
 
   @override
@@ -10228,12 +10620,6 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
 
   @override
   String get settingsAudioEngineDesc => '内置 C 引擎（miniaudio）· 原生 FFI';
-
-  @override
-  String get settingsSubsonicServer => 'Subsonic 服务端';
-
-  @override
-  String get settingsSubsonicDesc => 'Go FFI · 曲库自托管';
 
   @override
   String get settingsAboutDesc => '自研音乐播放器：本地曲库、直连音源、自托管 Subsonic、原生音频引擎。';
@@ -10786,9 +11172,6 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String get settingsSearchStorageSubtitle => '媒体库 · 用户数据库路径';
 
   @override
-  String get settingsSearchAboutSubtitle => '音频引擎 · Subsonic 服务端';
-
-  @override
   String get repeatModeList => '列表循环';
 
   @override
@@ -10952,7 +11335,7 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
 
   @override
   String get streamingHintDetail =>
-      '添加流媒体服务器，浏览并播放服务器上的音乐（支持 Subsonic 家族 / Jellyfin / Emby，含本机内置 Subsonic 服务端）。';
+      '添加流媒体服务器，浏览并播放服务器上的音乐（支持 Subsonic 家族 / Jellyfin / Emby / Songloft）。';
 
   @override
   String get streamingServerAdd => '添加服务器';
@@ -11048,12 +11431,6 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String streamingServerPortNote({required Object port, required Object type}) {
     return '默认端口：$port（$type）；留空则使用协议默认端口。';
   }
-
-  @override
-  String get streamingServerLocalTitle => '本机内置服务端';
-
-  @override
-  String get streamingServerLocalDesc => '使用内置 Subsonic 服务端（本机媒体库）';
 
   @override
   String get streamingServerUsername => '用户名';
@@ -12656,375 +13033,6 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String get settingsMcpLanAddress => '局域网地址';
 
   @override
-  String get settingsMcpShell => '命令行 shell';
-
-  @override
-  String get settingsMcpShellDesc =>
-      '启用后可在终端用 `<exe> archoerashell …` 操作（不打开窗口）；关闭后该子命令直接报错退出';
-
-  @override
-  String get settingsMcpShellUsage => '命令示例';
-
-  @override
-  String get settingsMcpShellCopy => '复制';
-
-  @override
-  String get settingsMcpShellCopied => '命令示例已复制';
-
-  @override
-  String get mcpShellUsage =>
-      'archoerashell — ArchoeraMvsync 命令行控制（类 Unix 语法）\n\n用法:\n  archoera_mvsync archoerashell [全局选项] <命令> [参数...]\n\n提示:\n  「<命令> --help」或「help <命令>」查看单命令用法。\n\n全局选项:\n  -h, --help            显示本帮助\n  -V, --version         显示版本\n  -j, --json            以 JSON 输出（便于脚本处理）\n  -q, --quiet           只输出错误\n      --host <host>     服务地址（默认 127.0.0.1）\n  -p, --port <port>     服务端口（默认取应用设置）\n  -k, --key  <key>      访问密钥（默认取应用设置）\n\n播放:\n  status / now-playing / play|pause|toggle|stop|next|prev\n  seek <ms> / volume <0..1> / repeat <off|list|one> / shuffle <on|off>\n  quality <lq|sq|hq|lossless|hi-res> / play-track <ref>\n\n队列:\n  queue [list|play <index>|add <ref>...|rm <index>|move <from> <to>|clear]\n\n搜索 / 曲库:\n  search <source> <关键词> [-n n] [-p page]\n  search-all <关键词> [-n n]\n  library [关键词] [-n n] [--offset n] / library-random / library-stats\n\n收藏 / 历史 / 歌词:\n  like|unlike|like-status <ref> / list-liked <source> [-n n]\n  history [-n n] / history-clear / lyrics\n\n下载:\n  download [list|add <ref>... [--quality <档>]|cancel <id>|remove <id>]\n\n其它:\n  theme <light|dark|system> / sleep <分钟>|--end / sleep-cancel\n  prefs [键...] / tools / info / call <工具名> [--json <参数JSON>]\n\n示例:\n  archoera_mvsync archoerashell status\n  archoera_mvsync archoerashell search netease 周杰伦 -n 10\n  archoera_mvsync archoerashell play-track netease:186016\n  archoera_mvsync archoerashell --json library 周杰伦';
-
-  @override
-  String get mcpShellHint =>
-      '「<命令> --help」或「help <命令>」查看单命令用法，如 archoerashell search --help。';
-
-  @override
-  String get mcpShellUsageError => '用法错误';
-
-  @override
-  String get mcpShellErrorPrefix => '错误';
-
-  @override
-  String get mcpShellDisabled =>
-      'archoerashell 已在设置中禁用（设置 → MCP 接入 → 命令行 shell）。';
-
-  @override
-  String get mcpShellElevatedRefused =>
-      '拒绝以 root / 管理员身份运行 archoerashell：命令行与 MCP 凭据都不需要提权，提权会放大配置/日志的属主风险。请以普通用户重新运行；容器/CI 确需提权时显式设置 ARCHOERA_ALLOW_ELEVATED=1。';
-
-  @override
-  String get mcpShellHelpStatus =>
-      '用法: archoerashell status\n\n显示当前播放状态：播放/暂停、当前曲目、进度、音量、循环/随机。';
-
-  @override
-  String get mcpShellHelpNowPlaying =>
-      '用法: archoerashell now-playing\n\n只显示当前曲目与进度。';
-
-  @override
-  String get mcpShellHelpPlay => '用法: archoerashell play\n\n开始/继续播放。';
-
-  @override
-  String get mcpShellHelpPause => '用法: archoerashell pause\n\n暂停播放。';
-
-  @override
-  String get mcpShellHelpToggle => '用法: archoerashell toggle\n\n播放/暂停切换。';
-
-  @override
-  String get mcpShellHelpStop => '用法: archoerashell stop\n\n停止播放。';
-
-  @override
-  String get mcpShellHelpNext => '用法: archoerashell next\n\n切到下一首。';
-
-  @override
-  String get mcpShellHelpPrev => '用法: archoerashell prev\n\n切到上一首（同 previous）。';
-
-  @override
-  String get mcpShellHelpPrevious =>
-      '用法: archoerashell previous\n\n切到上一首（同 prev）。';
-
-  @override
-  String get mcpShellHelpSeek =>
-      '用法: archoerashell seek <毫秒>\n\n跳转到指定位置。\n示例: archoerashell seek 30000';
-
-  @override
-  String get mcpShellHelpVolume =>
-      '用法: archoerashell volume <0..1>\n\n设置音量。\n示例: archoerashell volume 0.6';
-
-  @override
-  String get mcpShellHelpRepeat =>
-      '用法: archoerashell repeat <off|list|one>\n\n设置循环模式。';
-
-  @override
-  String get mcpShellHelpShuffle =>
-      '用法: archoerashell shuffle <on|off>\n\n开关随机播放。';
-
-  @override
-  String get mcpShellHelpQuality =>
-      '用法: archoerashell quality <lq|sq|hq|lossless|hi-res>\n\n切换音质档位。';
-
-  @override
-  String get mcpShellHelpPlayTrack =>
-      '用法: archoerashell play-track <ref>\n\n播放指定曲目（ref 形如 source:id）。\n示例: archoerashell play-track netease:186016';
-
-  @override
-  String get mcpShellHelpSearch =>
-      '用法: archoerashell search <音源> <关键词> [-n 条数] [-p 页码]\n\n在指定音源搜索歌曲。\n  音源: netease | kugou | qqmusic\n  -n, --limit <n>   返回条数（1~50，默认 20）\n  -p, --page <n>    页码（从 1 开始）\n示例: archoerashell search netease 周杰伦 -n 10';
-
-  @override
-  String get mcpShellHelpSearchAll =>
-      '用法: archoerashell search-all <关键词> [-n 每源条数]\n\n在全部已启用音源同时搜索，并按音源分组展示。\n  -n, --limit <n>   每个音源条数（1~30，默认 10）';
-
-  @override
-  String get mcpShellHelpQueue =>
-      '用法: archoerashell queue [子命令]\n\n  queue                     查看队列\n  queue play <index>        播放指定队列项\n  queue add <ref>...        入队（--position next|end，默认 next）\n  queue rm <index>          移除队列项\n  queue move <from> <to>    调整顺序\n  queue clear               清空队列';
-
-  @override
-  String get mcpShellHelpLibrary =>
-      '用法: archoerashell library [关键词] [-n 条数] [--offset n]\n\n搜索本地曲库；省略关键词则列出全部。';
-
-  @override
-  String get mcpShellHelpLibraryRandom =>
-      '用法: archoerashell library-random [-n 条数]\n\n随机抽取本地曲目（默认 20）。';
-
-  @override
-  String get mcpShellHelpLibraryStats =>
-      '用法: archoerashell library-stats\n\n本地曲库统计：曲目数 / 总大小 / 总时长。';
-
-  @override
-  String get mcpShellHelpPrefs =>
-      '用法: archoerashell prefs [键...]\n\n读取应用偏好（只读，敏感键剔除）；省略键则返回全部。';
-
-  @override
-  String get mcpShellHelpTheme =>
-      '用法: archoerashell theme <light|dark|system>\n\n切换主题模式。';
-
-  @override
-  String get mcpShellHelpLike => '用法: archoerashell like <ref>\n\n收藏（红心）指定曲目。';
-
-  @override
-  String get mcpShellHelpUnlike =>
-      '用法: archoerashell unlike <ref>\n\n取消收藏指定曲目。';
-
-  @override
-  String get mcpShellHelpLikeStatus =>
-      '用法: archoerashell like-status <ref>\n\n查询指定曲目的收藏状态。';
-
-  @override
-  String get mcpShellHelpListLiked =>
-      '用法: archoerashell list-liked <音源> [-n 条数]\n\n列出该音源「我喜欢的」（未登录为空）。';
-
-  @override
-  String get mcpShellHelpHistory =>
-      '用法: archoerashell history [-n 条数]\n\n播放历史（最近在前，默认 50）。';
-
-  @override
-  String get mcpShellHelpHistoryClear =>
-      '用法: archoerashell history-clear\n\n清空播放历史。';
-
-  @override
-  String get mcpShellHelpLyrics => '用法: archoerashell lyrics\n\n当前曲目的歌词行。';
-
-  @override
-  String get mcpShellHelpDownload =>
-      '用法: archoerashell download [子命令]\n\n  download [list] [-n 条数]           下载任务列表\n  download add <ref>... [--quality]    加入下载\n  download cancel <taskId>             取消任务\n  download remove <taskId>             移除记录（不删文件）';
-
-  @override
-  String get mcpShellHelpSleep =>
-      '用法: archoerashell sleep <分钟> | sleep --end\n\n设置睡眠定时：倒计时分钟数，或 --end 在当前曲播完后暂停。';
-
-  @override
-  String get mcpShellHelpSleepCancel =>
-      '用法: archoerashell sleep-cancel\n\n取消睡眠定时。';
-
-  @override
-  String get mcpShellHelpInfo =>
-      '用法: archoerashell info\n\n服务信息：应用版本、端口、端点、已启用能力。';
-
-  @override
-  String get mcpShellHelpTools =>
-      '用法: archoerashell tools\n\n列出已启用的工具（名称 / 能力组 / 说明）。';
-
-  @override
-  String get mcpShellHelpCall =>
-      '用法: archoerashell call <工具名> [--json <参数JSON>]\n\n直接调用任意已启用工具，参数为 JSON 对象。';
-
-  @override
-  String mcpShellErrUnknownCommand({required String command}) {
-    return '未知命令: $command';
-  }
-
-  @override
-  String mcpShellErrUnknownOption({required String option}) {
-    return '未知选项: $option';
-  }
-
-  @override
-  String mcpShellErrNeedValue({required String option}) {
-    return '选项 $option 需要参数';
-  }
-
-  @override
-  String mcpShellErrBadPort({required String value}) {
-    return '端口非法: $value';
-  }
-
-  @override
-  String mcpShellErrConnect({
-    required String host,
-    required int port,
-    required String reason,
-  }) {
-    return '无法连接 $host:$port（$reason）';
-  }
-
-  @override
-  String get mcpShellErrConnectHint => '请确认应用正在运行，且已在「设置 → MCP 接入」中启用服务。';
-
-  @override
-  String mcpShellErrHttp({required String message}) {
-    return 'HTTP 错误: $message';
-  }
-
-  @override
-  String mcpShellErrTimeout({required String host, required int port}) {
-    return '连接超时: $host:$port';
-  }
-
-  @override
-  String get mcpShellLblPlaying => '播放中';
-
-  @override
-  String get mcpShellLblPaused => '已暂停';
-
-  @override
-  String get mcpShellLblBuffering => '缓冲中';
-
-  @override
-  String get mcpShellLblVolume => '音量';
-
-  @override
-  String get mcpShellLblQuality => '音质';
-
-  @override
-  String get mcpShellLblRepeat => '循环';
-
-  @override
-  String get mcpShellLblShuffleOn => '随机开';
-
-  @override
-  String get mcpShellLblShuffleOff => '随机关';
-
-  @override
-  String get mcpShellLblNowPlaying => '正在播放';
-
-  @override
-  String get mcpShellLblTotal => '总计';
-
-  @override
-  String get mcpShellLblEmpty => '空';
-
-  @override
-  String get mcpShellLblColTitle => '标题';
-
-  @override
-  String get mcpShellLblColArtist => '歌手';
-
-  @override
-  String get mcpShellLblColRef => '引用';
-
-  @override
-  String get mcpShellLblColWhen => '时间';
-
-  @override
-  String get mcpShellLblSearch => '搜索';
-
-  @override
-  String get mcpShellLblQuery => '查询';
-
-  @override
-  String get mcpShellLblPage => '页码';
-
-  @override
-  String get mcpShellLblQueue => '队列';
-
-  @override
-  String get mcpShellLblIndex => '序号';
-
-  @override
-  String get mcpShellLblLiked => '已收藏';
-
-  @override
-  String get mcpShellLblNotLiked => '未收藏';
-
-  @override
-  String get mcpShellLblUnliked => '已取消收藏';
-
-  @override
-  String get mcpShellLblVersion => '版本';
-
-  @override
-  String get mcpShellLblPlatform => '平台';
-
-  @override
-  String get mcpShellLblPort => '端口';
-
-  @override
-  String get mcpShellLblProtocol => '协议';
-
-  @override
-  String get mcpShellLblEndpoints => '端点';
-
-  @override
-  String get mcpShellLblCaps => '能力';
-
-  @override
-  String get mcpShellLblLoopback => '回环';
-
-  @override
-  String get mcpShellLblLan => '局域网';
-
-  @override
-  String get mcpShellLblLibrary => '曲库';
-
-  @override
-  String get mcpShellLblTracks => '曲目';
-
-  @override
-  String get mcpShellLblSize => '大小';
-
-  @override
-  String get mcpShellLblDuration => '时长';
-
-  @override
-  String get mcpShellLblSleep => '睡眠';
-
-  @override
-  String get mcpShellLblEndOfTrack => '播完暂停';
-
-  @override
-  String get mcpShellLblTask => '任务';
-
-  @override
-  String get mcpShellLblQueued => '已入队';
-
-  @override
-  String get mcpShellLblCount => '数量';
-
-  @override
-  String get mcpShellLblTheme => '主题';
-
-  @override
-  String get mcpShellLblOk => '完成';
-
-  @override
-  String get mcpShellLblToolName => '名称';
-
-  @override
-  String get mcpShellLblToolCap => '能力';
-
-  @override
-  String get mcpShellLblToolTitle => '说明';
-
-  @override
-  String get mcpShellLblLoggedIn => '已登录';
-
-  @override
-  String get mcpShellLblLoggedOut => '未登录';
-
-  @override
-  String get mcpShellLblRef => '引用';
-
-  @override
-  String get mcpShellLblError => '错误';
-
-  @override
-  String get mcpShellLblTagPlaying => '[播放]';
-
-  @override
-  String get mcpShellLblTagPaused => '[暂停]';
-
-  @override
   String get playlistCreateTitle => '新建歌单';
 
   @override
@@ -13237,6 +13245,51 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String get vaultUnlockNeedRecovery => '设备密钥缺失，需使用恢复码解锁';
 
   @override
+  String get vaultErrNotFound => '未找到凭据模块，请重新安装应用';
+
+  @override
+  String get vaultErrUnavailable => '凭据保险库不可用（启动校验未通过）';
+
+  @override
+  String get vaultErrStartTimeout => '凭据模块启动超时';
+
+  @override
+  String get vaultErrStartFailed => '凭据模块启动失败';
+
+  @override
+  String get vaultErrCommTimeout => '凭据模块无响应';
+
+  @override
+  String get vaultErrCommFailed => '凭据模块通信失败';
+
+  @override
+  String get vaultErrHandshake => '凭据保险库握手失败';
+
+  @override
+  String get vaultErrPasswordRequired => '此模式需要输入口令';
+
+  @override
+  String get vaultErrRecoveryRequired => '此模式需要输入口令或恢复码';
+
+  @override
+  String get vaultErrAnchorInvalid => '凭据保险库锚点文件异常，已拒绝服务';
+
+  @override
+  String get vaultErrAnchorMismatch => '凭据保险库与本地锚点不一致，可能已被替换，已拒绝服务';
+
+  @override
+  String get vaultErrProcessExited => '凭据模块异常退出';
+
+  @override
+  String get vaultErrSelfVerify => '新库自验证失败，已回滚，旧库未改动';
+
+  @override
+  String get vaultErrInitResponse => '凭据保险库初始化响应异常';
+
+  @override
+  String get vaultErrGeneric => '凭据保险库操作失败';
+
+  @override
   String get settingsKdfTitle => 'Argon2id 强度';
 
   @override
@@ -13432,6 +13485,18 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String get settingsPlayerBgFluidRendererIsolation => 'Isolation 四色渐变';
 
   @override
+  String get settingsPlayerBgFluidRendererTwist => 'Twist 涡旋';
+
+  @override
+  String get settingsPlayerBgFluidRendererAurora => 'Aurora 极光带';
+
+  @override
+  String get settingsPlayerBgFluidRendererMetaball => 'Metaball 液态球';
+
+  @override
+  String get settingsPlayerBgFluidRendererMarbling => 'Marbling 墨流';
+
+  @override
   String get settingsPlayerBgHybridEffectTitanium => '流沙';
 
   @override
@@ -13597,6 +13662,669 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
 
   @override
   String get settingsAppearancePresetDeleted => '已删除预设';
+
+  @override
+  String kwErrHttp({required int code}) {
+    return 'KW 请求失败（HTTP $code）';
+  }
+
+  @override
+  String kwNetErr({required String reason}) {
+    return '网络不可用（$reason）';
+  }
+
+  @override
+  String kwErrNotJson({required String preview}) {
+    return '响应不是 JSON：$preview';
+  }
+
+  @override
+  String kwErrBadShape({required String type}) {
+    return '响应结构异常（$type）';
+  }
+
+  @override
+  String get kwErrLegacyNotJson => '旧版响应解析失败';
+
+  @override
+  String kwErrLegacyBadShape({required String type}) {
+    return '旧版响应结构异常（$type）';
+  }
+
+  @override
+  String get kwErrCloudNotJson => '新云响应不是 JSON';
+
+  @override
+  String kwErrCloudBadShape({required String type}) {
+    return '新云响应结构异常（$type）';
+  }
+
+  @override
+  String get kwErrLikedMissingRid => '红心写入缺少有效 rid';
+
+  @override
+  String get kwErrLikedBadPid => '「我喜欢」列表 pid 无效，无法写入';
+
+  @override
+  String kwErrCommentApi({required int code}) {
+    return '评论接口返回 $code';
+  }
+
+  @override
+  String get kwErrQrTokenEmpty => '扫码 token 为空';
+
+  @override
+  String kwErrSmsSendFailed({required String result}) {
+    return '验证码发送失败（$result）';
+  }
+
+  @override
+  String loginFailedWithMsg({required String msg}) {
+    return '登录失败：$msg';
+  }
+
+  @override
+  String get kwErrLikedNotLoggedIn => '未登录 KW，无法同步「我喜欢」';
+
+  @override
+  String get kwErrMissingRid => '缺少 KW 曲目 rid，无法写入';
+
+  @override
+  String get kwErrLoginExpired => '登录状态已失效，请重新登录';
+
+  @override
+  String kwErrFavPlaylistFetch({required String error}) {
+    return '收藏歌单获取失败（$error）';
+  }
+
+  @override
+  String kwErrLikedSyncFailed({required int errcode, required String reason}) {
+    return '「我喜欢」同步失败（errcode=$errcode$reason）';
+  }
+
+  @override
+  String get kwErrNoLikedList => '云端没有「我喜欢」列表，无法写入';
+
+  @override
+  String kwErrLikedWriteFailed({
+    required String action,
+    required int errcode,
+    required String reason,
+  }) {
+    return '「我喜欢」$action失败（errcode=$errcode$reason）';
+  }
+
+  @override
+  String kwErrLikedFetchFailed({required int errcode, required String reason}) {
+    return '「我喜欢」拉取失败（errcode=$errcode$reason）';
+  }
+
+  @override
+  String kwErrLikedPageFetchFailed({required int page, required int errcode}) {
+    return '「我喜欢」第 $page 页拉取失败（errcode=$errcode）';
+  }
+
+  @override
+  String kwArtistSubtitleWithAlbums({
+    required String songs,
+    required String albums,
+  }) {
+    return '$songs / $albums';
+  }
+
+  @override
+  String streamingErrUnsupportedType({required String type}) {
+    return '不支持的服务器类型: $type';
+  }
+
+  @override
+  String streamingErrNoTokenAuth({required String type}) {
+    return '$type 不需要 accessToken 鉴权';
+  }
+
+  @override
+  String get streamingErrNotJson => '响应不是合法 JSON';
+
+  @override
+  String get streamingErrMissingSubsonicWrap => '响应缺少 subsonic-response 包装';
+
+  @override
+  String streamingErrTimeout({required int ms}) {
+    return '请求超时 (${ms}ms)';
+  }
+
+  @override
+  String get streamingErrMissingJellyfinAuth => '登录响应缺少 AccessToken/UserId';
+
+  @override
+  String get streamingErrMissingToken => '缺少 accessToken / userId';
+
+  @override
+  String httpErrorWithStatus({required int code}) {
+    return 'HTTP $code';
+  }
+
+  @override
+  String get songloftErrSessionCreateFailed => 'Songloft 会话创建失败（请检查服务器地址）';
+
+  @override
+  String get songloftErrSessionClosed => 'Songloft 会话已关闭';
+
+  @override
+  String songloftErrEnqueueFailed({required int code}) {
+    return 'Songloft 请求入队失败（$code）';
+  }
+
+  @override
+  String get songloftErrTimeout => 'Songloft 请求超时';
+
+  @override
+  String get songloftErrConnectFailed => 'Songloft 连接失败';
+
+  @override
+  String get songloftErrSessionDisconnected => 'Songloft 会话已断开';
+
+  @override
+  String songloftErrBadPlaylistId({required String id}) {
+    return '无效的 Songloft 歌单 id: $id';
+  }
+
+  @override
+  String songloftErrBadSongId({required String id}) {
+    return '无效的 Songloft 歌曲 id: $id';
+  }
+
+  @override
+  String get songloftErrNoStreamUrl => 'Songloft 未返回播放地址';
+
+  @override
+  String get qqErrLoginRequired => '需要登录 QM 账号';
+
+  @override
+  String get qqErrNotLoggedIn => '未登录 QM 账号';
+
+  @override
+  String get qqErrLikedListBadResponse => 'QM：收藏列表响应异常';
+
+  @override
+  String qqErrFavListWithMsg({required String msg}) {
+    return 'QM收藏：$msg';
+  }
+
+  @override
+  String qqErrFavReadFailed({required int code}) {
+    return 'QM收藏：读取失败 code=$code';
+  }
+
+  @override
+  String get qqErrMissingSongMidFav => 'QM：缺少 songmid，无法收藏';
+
+  @override
+  String get qqErrMissingSongIdFav => 'QM：缺少歌曲数字 id（songId），无法收藏';
+
+  @override
+  String get qqErrMissingSongIdUnfav => 'QM：缺少歌曲数字 id（songId），无法取消收藏';
+
+  @override
+  String get qqErrFavOpBadResponse => 'QM：收藏操作响应异常';
+
+  @override
+  String qqErrFavFailedWithMsg({required String msg}) {
+    return 'QM收藏失败：$msg';
+  }
+
+  @override
+  String get qqErrFavFailedUnconfirmed => 'QM收藏失败（实验接口未确认）';
+
+  @override
+  String get qqErrMissingSongMidPlay => 'QM：缺少 songmid，无法解析播放链接';
+
+  @override
+  String get qqErrPlayResolveFailed => 'QM：播放链接解析失败';
+
+  @override
+  String qqErrWithMsg({required String msg}) {
+    return 'QM：$msg';
+  }
+
+  @override
+  String get qqErrNoPlayableUrl => 'QM：未能获取可播放链接';
+
+  @override
+  String get qqErrNoPlayableUrlHint => 'QM：未能获取可播放链接（可能需要登录/VIP 或无版权）';
+
+  @override
+  String get qqErrQrFetchFailed => '获取二维码失败';
+
+  @override
+  String qqErrQrFetchFailedWith({required String msg}) {
+    return '获取二维码失败: $msg';
+  }
+
+  @override
+  String get qqErrQrBadContent => '二维码响应缺少 key/content';
+
+  @override
+  String get qqErrQrCheckFailed => '二维码状态轮询失败';
+
+  @override
+  String get qqErrQrFormat => '二维码内容格式异常';
+
+  @override
+  String qqErrRiskCooling({required int seconds}) {
+    return 'QM已触发风控，冷却中（剩余 ${seconds}s），请稍后再试';
+  }
+
+  @override
+  String qqErrRiskFilter({required int filter}) {
+    return 'QM接口触发额外验证/风控过滤（meta.is_filter=$filter，结果被过滤为空），已停止自动重试';
+  }
+
+  @override
+  String qqErrRiskBlocked({required int outer, required int inner}) {
+    return 'QM接口拦截：请求过于频繁或触发风控（outer=$outer inner=$inner）';
+  }
+
+  @override
+  String qqErrApiCode({required int outer, required int inner}) {
+    return 'QM API 错误: outer=$outer inner=$inner';
+  }
+
+  @override
+  String qqErrRequestFailed({required String err}) {
+    return 'QM请求失败: $err';
+  }
+
+  @override
+  String qqErrSearchRiskFilter({required int filter}) {
+    return 'QM搜索触发额外验证/风控过滤（meta.is_filter=$filter），已停止自动重试';
+  }
+
+  @override
+  String qqErrSearchBlocked({required int outer, required int inner}) {
+    return 'QM搜索被拦截：请求过于频繁或触发风控（outer=$outer inner=$inner）';
+  }
+
+  @override
+  String qqErrSearchFailed({required int outer, required int inner}) {
+    return 'QM搜索失败（outer=$outer inner=$inner）';
+  }
+
+  @override
+  String qqErrSearchNetwork({required String err}) {
+    return 'QM搜索网络请求失败: $err';
+  }
+
+  @override
+  String qqErrResponseNotJson({required int status}) {
+    return 'QM 响应不是合法 JSON（HTTP $status）';
+  }
+
+  @override
+  String qqErrResponseBadShape({required int status}) {
+    return 'QM 响应结构异常（HTTP $status）';
+  }
+
+  @override
+  String qqErrNetworkFailed({required String err}) {
+    return 'QM 网络请求失败: $err';
+  }
+
+  @override
+  String qqErrHttp({required int status}) {
+    return 'QM HTTP $status';
+  }
+
+  @override
+  String get qqErrMissingSongIdParam =>
+      '缺少有效 songId（QQ 红心写接口按 songid 而非 songmid 操作）';
+
+  @override
+  String get qqErrFavWriteUnconfirmed => 'QM收藏写接口未确认（result.updateTime 缺失）';
+
+  @override
+  String get qqErrMatchNotFound => '未找到匹配的歌曲';
+
+  @override
+  String qqErrPlaylistNotFound({required String err}) {
+    return '歌单不存在或获取失败：$err';
+  }
+
+  @override
+  String get qqErrNoPlayUrlVip => '无法获取播放链接，可能需要 VIP 或无版权';
+
+  @override
+  String qqErrQrHttp({required int status}) {
+    return '获取 QQ 登录二维码失败: HTTP $status';
+  }
+
+  @override
+  String get qqErrQrNoQrsig => '未能获取到 QQ 登录 qrsig';
+
+  @override
+  String qqErrQrBadJump({required String jump}) {
+    return '无效的跳转链接: $jump';
+  }
+
+  @override
+  String get qqErrQrNoPSkey => '获取 p_skey 失败';
+
+  @override
+  String get qqErrQrNoAuthCode => '获取 QQ 授权 code 失败';
+
+  @override
+  String get qqErrQrNoCredential => 'QQ登录响应缺少有效凭据';
+
+  @override
+  String get qqErrQrMissingKey => '缺少二维码 key';
+
+  @override
+  String get kgErrRiskVerify20028 => '酷狗要求完成安全验证（20028），请在酷狗官方客户端完成验证后重试。';
+
+  @override
+  String get kgErrRiskVerifyLater => '酷狗要求完成安全验证，请稍后重试。';
+
+  @override
+  String get kgErrRiskVerifyInfoFailed => '获取酷狗安全验证信息失败，请稍后重试或在酷狗官方客户端完成验证。';
+
+  @override
+  String get kgErrRiskVerifyCancelled => '已取消安全验证，操作未完成。';
+
+  @override
+  String get kgErrRiskVerifyCaptcha =>
+      '酷狗要求腾讯人机验证（TCaptcha），请打开酷狗官方客户端完成安全验证后重试。';
+
+  @override
+  String kgErrRiskVerifyType({required String type}) {
+    return '酷狗要求完成安全验证（类型 $type），请在酷狗官方客户端完成后重试。';
+  }
+
+  @override
+  String get kgErrRiskVerifyFailed => '安全验证未通过，请在酷狗官方客户端完成验证后重试。';
+
+  @override
+  String get kgErrRiskVerifyStillBlocked => '安全验证已通过，但操作仍被拦截。请在酷狗官方客户端完成验证后再试。';
+
+  @override
+  String get kgErrDailyRecommendLogin => '每日推荐需要登录KG账号';
+
+  @override
+  String get kgErrArtistIdEmpty => 'KG 歌手 id 为空';
+
+  @override
+  String kgErrArtistNotFound({required String name}) {
+    return 'KG 歌手「$name」不存在或不可访问';
+  }
+
+  @override
+  String kgErrPlaylistNotFound({required String id}) {
+    return 'KG 歌单 $id 不存在或不可访问';
+  }
+
+  @override
+  String get kgErrLoginRequired => '需要登录KG账号';
+
+  @override
+  String get kgErrNoLikedPlaylist => '未找到「我喜欢」歌单';
+
+  @override
+  String get kgErrMissingHashAdd => '缺少歌曲 hash，无法添加';
+
+  @override
+  String get kgErrMissingHashRemove => '缺少歌曲 hash，无法移除';
+
+  @override
+  String get kgErrMissingFileIdRemove => '缺少歌曲 fileid，无法移除';
+
+  @override
+  String get kgErrMissingHashComment => '缺少歌曲 hash，无法获取评论';
+
+  @override
+  String get kgErrRegisterDevRetry => 'register_dev 失败，暂缓重试';
+
+  @override
+  String kgErrQrKeyMissing({required String body}) {
+    return 'login_qr_key 未返回 key: $body';
+  }
+
+  @override
+  String kgErrSmsSendFailed({required String err}) {
+    return '验证码发送失败：$err';
+  }
+
+  @override
+  String get kgErrLoginBadResponse => '登录响应异常';
+
+  @override
+  String get kgErrWrongPassword => '账号或密码错误';
+
+  @override
+  String get kgErrWrongSmsCode => '验证码错误';
+
+  @override
+  String kgErrRegisterBadResponse({required int bytes}) {
+    return 'KG register_dev 响应异常（$bytes bytes）';
+  }
+
+  @override
+  String kgErrRegisterFailed({required String decoded}) {
+    return 'KG register_dev 失败: $decoded';
+  }
+
+  @override
+  String get kgErrListIncomplete => 'KG 列表数据不完整，请重试';
+
+  @override
+  String kgErrResponseBadShape({required String type}) {
+    return 'KG 响应异常: $type';
+  }
+
+  @override
+  String kgErrNotJson({required String path, required String preview}) {
+    return 'KG $path 响应不是 JSON: $preview';
+  }
+
+  @override
+  String get kgErrAlbumNotFound => 'KG 专辑不存在或不可访问';
+
+  @override
+  String get kgErrCommentBadResponse => 'KG 评论响应异常';
+
+  @override
+  String kgErrCommentApi({required int code, required String msg}) {
+    return 'KG 评论 error_code=$code: $msg';
+  }
+
+  @override
+  String get kgErrQrKeyEmpty => 'KG 二维码 key 缺失';
+
+  @override
+  String get kgErrPlaylistUnavailable => 'KG 歌单不存在或不可访问';
+
+  @override
+  String get kgErrLoginRequiredModule => '需要登录 KG 账号';
+
+  @override
+  String kgErrHttp({required int status}) {
+    return 'KG HTTP $status';
+  }
+
+  @override
+  String kgErrPostHttp({required int status}) {
+    return 'KG POST HTTP $status';
+  }
+
+  @override
+  String kgErrCommentHttp({required int status}) {
+    return 'KG comment HTTP $status';
+  }
+
+  @override
+  String kgErrCommentBadBody({required String body}) {
+    return 'KG comment 响应异常: $body';
+  }
+
+  @override
+  String kgErrRiskEvent({required String eventId}) {
+    return 'KG 要求安全验证（eventid=$eventId）';
+  }
+
+  @override
+  String kgErrGateStatus({
+    required String label,
+    required String codeText,
+    required String detail,
+  }) {
+    return '$label status=0$codeText: $detail';
+  }
+
+  @override
+  String kgErrGateCode({
+    required String label,
+    required int code,
+    required String detail,
+  }) {
+    return '$label error_code=$code: $detail';
+  }
+
+  @override
+  String ntErrSendCommentFailed({required int code}) {
+    return '发送评论失败 code=$code';
+  }
+
+  @override
+  String ntErrOpFailed({required String op, required int code}) {
+    return '$op 失败 code=$code';
+  }
+
+  @override
+  String get ntErrParseFailed => '网易云响应解析失败';
+
+  @override
+  String get ntErrWrongPassword => '账号或密码错误';
+
+  @override
+  String get playbackErrResolveSource => '解析播放源异常';
+
+  @override
+  String get playbackErrNoSource => '无可用播放源';
+
+  @override
+  String get playbackErrLoadFailed => '播放加载失败';
+
+  @override
+  String get playbackErrRepeatOneNoSource => '单曲循环无可用播放源';
+
+  @override
+  String get playbackErrRepeatOneFailed => '单曲循环播放失败';
+
+  @override
+  String get playbackErrEngineStartTimeout => '引擎启动超时（30s），已停止该会话';
+
+  @override
+  String get downloadUnknownSong => '未知名歌曲';
+
+  @override
+  String downloadErrEngineInitCode({required int code}) {
+    return '下载引擎初始化失败（code=$code）';
+  }
+
+  @override
+  String downloadErrEngineInit({required String err}) {
+    return '下载引擎初始化失败：$err';
+  }
+
+  @override
+  String get weatherErrDataEmpty => '天气数据为空';
+
+  @override
+  String weatherErrCityNotFound({required String name}) {
+    return '城市未找到: $name';
+  }
+
+  @override
+  String get weatherErrIpLocateFailed => 'IP 定位失败';
+
+  @override
+  String get weatherErrBadResponse => '响应格式错误';
+
+  @override
+  String get weatherLocalNameSystem => '系统定位';
+
+  @override
+  String get weatherUnknownPlace => '未知';
+
+  @override
+  String get searchIndexBuildFailed => '索引构建失败';
+
+  @override
+  String get searchIndexRebuildFailed => '索引重建失败';
+
+  @override
+  String get searchIndexIncrementalFailed => '索引增量更新失败';
+
+  @override
+  String get searchIndexerModuleMissing => '未找到索引器模块';
+
+  @override
+  String get searchIndexUnavailable => 'EraStore 索引不可用（缺失或元数据不符）';
+
+  @override
+  String get searchIndexerNotLoaded => '索引器模块未加载';
+
+  @override
+  String searchIndexRunExit({required int code}) {
+    return 'era_index_run 退出码 $code';
+  }
+
+  @override
+  String searchQueryRunExit({required int code}) {
+    return 'era_search_run 失败（exit $code）';
+  }
+
+  @override
+  String get scrapeErrRunFailed => 'archoera_scraper_run 失败';
+
+  @override
+  String get fpsNoSamples => 'UI/R 无样本';
+
+  @override
+  String get fpsTierSuffixFull => ' · 满';
+
+  @override
+  String get fpsTierSuffixBalanced => ' · 中';
+
+  @override
+  String get fpsTierSuffixPerformance => ' · 降';
+
+  @override
+  String fpsQueueMs({required String queue, required String tier}) {
+    return '队列 $queue$tier ms（p50/p95）';
+  }
+
+  @override
+  String get commentAnonymousUser => '匿名用户';
+
+  @override
+  String get kwErrEmptyPreview => '(空)';
+
+  @override
+  String libraryErrNoDb({required String path}) {
+    return '曲库尚未建立（缺少 $path）：请先扫描本地音乐';
+  }
+
+  @override
+  String libraryErrBadDb({required String path}) {
+    return '曲库结构缺失（$path）：请重新扫描本地音乐';
+  }
+
+  @override
+  String get libraryErrScanInProgress => '已有扫描在进行中';
+
+  @override
+  String libraryErrScanFailed({required int code}) {
+    return '扫描失败（exit=$code）';
+  }
 }
 
 /// The translations for Chinese, as used in Taiwan (`zh_TW`).
@@ -13999,6 +14727,22 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get settingsCloseBehaviorQuit => '直接結束';
+
+  @override
+  String get settingsShutdownNotice => '關機 / 登出提示';
+
+  @override
+  String get settingsShutdownNoticeDesc => '系統關機或登出時，先顯示倒數再結束（0 = 儲存後立即結束，不提示）';
+
+  @override
+  String settingsShutdownNoticeValue({required Object seconds}) {
+    return '$seconds 秒';
+  }
+
+  @override
+  String shutdownNoticeCountdown({required Object seconds}) {
+    return '系統工作階段即將結束，應用將在 $seconds 秒後結束';
+  }
 
   @override
   String get commonCloseConfirmTitle => '結束應用程式';
@@ -15706,17 +16450,17 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get settingsEngineNote => '解碼引擎在應用程式啟動時載入；在此切換需冷啟動後生效。';
 
   @override
-  String get settingsEngineStableDesc => 'FFmpeg 解碼核心，久經驗證，預設推薦。';
+  String get settingsEngineFfmpegDesc => 'FFmpeg 解碼核心，久經驗證，預設推薦。';
 
   @override
   String get settingsEngineEraAudioDesc => '自研解碼核心，新一代；效能與記憶體仍在基準測試中。';
 
   @override
-  String get settingsEngineExperimental => '實驗性';
+  String get settingsEngineBeta => 'Beta';
 
   @override
   String get settingsEngineEraAudioNote =>
-      '實驗性核心：效能與記憶體佔用仍在基準中，部分格式或裝置可能出現異常；如遇問題可在本設定切回 Stable。';
+      'Beta 核心：效能與記憶體佔用仍在基準中，部分格式或裝置可能出現異常；如遇問題可在本設定切回 FFmpeg。';
 
   @override
   String get settingsEngineRestartTitle => '需要重新啟動應用程式';
@@ -16603,7 +17347,7 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get settingsSecurityNote =>
-      '不可逆地刪除本機全部帳號憑證與登入會話（串流伺服器密碼、網易雲/KG登入態、本機 Subsonic 帳號），並主動失效平台 token；不影響曲庫、歷史與下載檔案。';
+      '不可逆地刪除本機全部帳號憑證與登入會話（串流伺服器密碼、網易雲/KG登入態），並主動失效平台 token；不影響曲庫、歷史與下載檔案。';
 
   @override
   String get settingsSecurityStreaming => '串流伺服器憑證';
@@ -16623,10 +17367,14 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get settingsSecuritySessionDesc => '網易雲 / KG 登入狀態';
 
   @override
-  String get settingsSecurityUserDb => '本機使用者庫';
+  String get settingsSecurityIntegrityHashOnly => '原生庫完整性校驗：僅摘要（清單未附帶簽章）';
 
   @override
-  String get settingsSecurityUserDbDesc => 'Subsonic 帳號與收藏資料';
+  String get settingsSecurityIntegrityMissing =>
+      '原生庫完整性校驗未生效：安裝包缺少完整性清單，建議重新安裝';
+
+  @override
+  String get settingsSecurityIntegrityTampered => '原生庫完整性校驗未通過：清單簽章無效，建議重新安裝';
 
   @override
   String get settingsSecurityLoggedIn => '已登入';
@@ -17025,12 +17773,6 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get settingsAudioEngineDesc => '內建 C 引擎（miniaudio）· 原生 FFI';
-
-  @override
-  String get settingsSubsonicServer => 'Subsonic 伺服端';
-
-  @override
-  String get settingsSubsonicDesc => 'Go FFI · 曲庫自託管';
 
   @override
   String get settingsAboutDesc => '自研音樂播放器：本機曲庫、直連音源、自託管 Subsonic、原生音訊引擎。';
@@ -17583,9 +18325,6 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get settingsSearchStorageSubtitle => '媒體庫 · 使用者資料庫路徑';
 
   @override
-  String get settingsSearchAboutSubtitle => '音訊引擎 · Subsonic 伺服端';
-
-  @override
   String get repeatModeList => '列表循環';
 
   @override
@@ -17749,7 +18488,7 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get streamingHintDetail =>
-      '新增串流媒體伺服器，瀏覽並播放伺服器上的音樂（支援 Subsonic 家族 / Jellyfin / Emby，含本機內建 Subsonic 伺服器）。';
+      '新增串流媒體伺服器，瀏覽並播放伺服器上的音樂（支援 Subsonic 家族 / Jellyfin / Emby / Songloft）。';
 
   @override
   String get streamingServerAdd => '新增伺服器';
@@ -17845,12 +18584,6 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String streamingServerPortNote({required Object port, required Object type}) {
     return '預設連接埠：$port（$type）；留空則使用協定預設連接埠。';
   }
-
-  @override
-  String get streamingServerLocalTitle => '本機內建伺服器';
-
-  @override
-  String get streamingServerLocalDesc => '使用內建 Subsonic 伺服器（本機媒體庫）';
 
   @override
   String get streamingServerUsername => '使用者名稱';
@@ -19454,375 +20187,6 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get settingsMcpLanAddress => '區域網路位址';
 
   @override
-  String get settingsMcpShell => '命令列 shell';
-
-  @override
-  String get settingsMcpShellDesc =>
-      '啟用後可在終端機使用 `<exe> archoerashell …`（不開啟視窗）；關閉後該子命令直接報錯結束';
-
-  @override
-  String get settingsMcpShellUsage => '指令範例';
-
-  @override
-  String get settingsMcpShellCopy => '複製';
-
-  @override
-  String get settingsMcpShellCopied => '指令範例已複製';
-
-  @override
-  String get mcpShellUsage =>
-      'archoerashell — ArchoeraMvsync 命令列控制（類 Unix 語法）\n\n用法:\n  archoera_mvsync archoerashell [全域選項] <命令> [參數...]\n\n提示:\n  「<命令> --help」或「help <命令>」查看單一命令用法。\n\n全域選項:\n  -h, --help            顯示本說明\n  -V, --version         顯示版本\n  -j, --json            以 JSON 輸出（便於指令碼處理）\n  -q, --quiet           只輸出錯誤\n      --host <host>     服務位址（預設 127.0.0.1）\n  -p, --port <port>     服務連接埠（預設取應用程式設定）\n  -k, --key  <key>      存取金鑰（預設取應用程式設定）\n\n播放:\n  status / now-playing / play|pause|toggle|stop|next|prev\n  seek <ms> / volume <0..1> / repeat <off|list|one> / shuffle <on|off>\n  quality <lq|sq|hq|lossless|hi-res> / play-track <ref>\n\n佇列:\n  queue [list|play <index>|add <ref>...|rm <index>|move <from> <to>|clear]\n\n搜尋 / 曲庫:\n  search <source> <關鍵字> [-n n] [-p page]\n  search-all <關鍵字> [-n n]\n  library [關鍵字] [-n n] [--offset n] / library-random / library-stats\n\n收藏 / 歷史 / 歌詞:\n  like|unlike|like-status <ref> / list-liked <source> [-n n]\n  history [-n n] / history-clear / lyrics\n\n下載:\n  download [list|add <ref>... [--quality <檔>]|cancel <id>|remove <id>]\n\n其它:\n  theme <light|dark|system> / sleep <分鐘>|--end / sleep-cancel\n  prefs [鍵...] / tools / info / call <工具名> [--json <參數JSON>]\n\n範例:\n  archoera_mvsync archoerashell status\n  archoera_mvsync archoerashell search netease 周杰倫 -n 10\n  archoera_mvsync archoerashell play-track netease:186016\n  archoera_mvsync archoerashell --json library 周杰倫';
-
-  @override
-  String get mcpShellHint =>
-      '「<命令> --help」或「help <命令>」查看單一命令用法，如 archoerashell search --help。';
-
-  @override
-  String get mcpShellUsageError => '用法錯誤';
-
-  @override
-  String get mcpShellErrorPrefix => '錯誤';
-
-  @override
-  String get mcpShellDisabled =>
-      'archoerashell 已在設定中停用（設定 → MCP 接入 → 命令列 shell）。';
-
-  @override
-  String get mcpShellElevatedRefused =>
-      '拒絕以 root / 系統管理員身分執行 archoerashell：命令列與 MCP 憑證都不需要提權，提權會放大設定/日誌的擁有者風險。請以一般使用者重新執行；容器/CI 確需提權時請明確設定 ARCHOERA_ALLOW_ELEVATED=1。';
-
-  @override
-  String get mcpShellHelpStatus =>
-      '用法: archoerashell status\n\n顯示目前播放狀態：播放/暫停、目前曲目、進度、音量、循環/隨機。';
-
-  @override
-  String get mcpShellHelpNowPlaying =>
-      '用法: archoerashell now-playing\n\n只顯示目前曲目與進度。';
-
-  @override
-  String get mcpShellHelpPlay => '用法: archoerashell play\n\n開始/繼續播放。';
-
-  @override
-  String get mcpShellHelpPause => '用法: archoerashell pause\n\n暫停播放。';
-
-  @override
-  String get mcpShellHelpToggle => '用法: archoerashell toggle\n\n播放/暫停切換。';
-
-  @override
-  String get mcpShellHelpStop => '用法: archoerashell stop\n\n停止播放。';
-
-  @override
-  String get mcpShellHelpNext => '用法: archoerashell next\n\n切到下一首。';
-
-  @override
-  String get mcpShellHelpPrev => '用法: archoerashell prev\n\n切到上一首（同 previous）。';
-
-  @override
-  String get mcpShellHelpPrevious =>
-      '用法: archoerashell previous\n\n切到上一首（同 prev）。';
-
-  @override
-  String get mcpShellHelpSeek =>
-      '用法: archoerashell seek <毫秒>\n\n跳轉到指定位置。\n範例: archoerashell seek 30000';
-
-  @override
-  String get mcpShellHelpVolume =>
-      '用法: archoerashell volume <0..1>\n\n設定音量。\n範例: archoerashell volume 0.6';
-
-  @override
-  String get mcpShellHelpRepeat =>
-      '用法: archoerashell repeat <off|list|one>\n\n設定循環模式。';
-
-  @override
-  String get mcpShellHelpShuffle =>
-      '用法: archoerashell shuffle <on|off>\n\n開關隨機播放。';
-
-  @override
-  String get mcpShellHelpQuality =>
-      '用法: archoerashell quality <lq|sq|hq|lossless|hi-res>\n\n切換音質檔位。';
-
-  @override
-  String get mcpShellHelpPlayTrack =>
-      '用法: archoerashell play-track <ref>\n\n播放指定曲目（ref 形如 source:id）。\n範例: archoerashell play-track netease:186016';
-
-  @override
-  String get mcpShellHelpSearch =>
-      '用法: archoerashell search <音源> <關鍵字> [-n 數量] [-p 頁碼]\n\n在指定音源搜尋歌曲。\n  音源: netease | kugou | qqmusic\n  -n, --limit <n>   回傳數量（1~50，預設 20）\n  -p, --page <n>    頁碼（從 1 開始）\n範例: archoerashell search netease 周杰倫 -n 10';
-
-  @override
-  String get mcpShellHelpSearchAll =>
-      '用法: archoerashell search-all <關鍵字> [-n 每源數量]\n\n在全部已啟用音源同時搜尋，並依音源分組顯示。\n  -n, --limit <n>   每個音源數量（1~30，預設 10）';
-
-  @override
-  String get mcpShellHelpQueue =>
-      '用法: archoerashell queue [子命令]\n\n  queue                     查看佇列\n  queue play <index>        播放指定佇列項目\n  queue add <ref>...        加入佇列（--position next|end，預設 next）\n  queue rm <index>          移除佇列項目\n  queue move <from> <to>    調整順序\n  queue clear               清空佇列';
-
-  @override
-  String get mcpShellHelpLibrary =>
-      '用法: archoerashell library [關鍵字] [-n 數量] [--offset n]\n\n搜尋本機曲庫；省略關鍵字則列出全部。';
-
-  @override
-  String get mcpShellHelpLibraryRandom =>
-      '用法: archoerashell library-random [-n 數量]\n\n隨機抽取本機曲目（預設 20）。';
-
-  @override
-  String get mcpShellHelpLibraryStats =>
-      '用法: archoerashell library-stats\n\n本機曲庫統計：曲目數 / 總大小 / 總時長。';
-
-  @override
-  String get mcpShellHelpPrefs =>
-      '用法: archoerashell prefs [鍵...]\n\n讀取應用程式偏好（唯讀，敏感鍵剔除）；省略鍵則回傳全部。';
-
-  @override
-  String get mcpShellHelpTheme =>
-      '用法: archoerashell theme <light|dark|system>\n\n切換主題模式。';
-
-  @override
-  String get mcpShellHelpLike => '用法: archoerashell like <ref>\n\n收藏（紅心）指定曲目。';
-
-  @override
-  String get mcpShellHelpUnlike =>
-      '用法: archoerashell unlike <ref>\n\n取消收藏指定曲目。';
-
-  @override
-  String get mcpShellHelpLikeStatus =>
-      '用法: archoerashell like-status <ref>\n\n查詢指定曲目的收藏狀態。';
-
-  @override
-  String get mcpShellHelpListLiked =>
-      '用法: archoerashell list-liked <音源> [-n 數量]\n\n列出該音源「我喜歡的」（未登入為空）。';
-
-  @override
-  String get mcpShellHelpHistory =>
-      '用法: archoerashell history [-n 數量]\n\n播放歷史（最近在前，預設 50）。';
-
-  @override
-  String get mcpShellHelpHistoryClear =>
-      '用法: archoerashell history-clear\n\n清空播放歷史。';
-
-  @override
-  String get mcpShellHelpLyrics => '用法: archoerashell lyrics\n\n目前曲目的歌詞行。';
-
-  @override
-  String get mcpShellHelpDownload =>
-      '用法: archoerashell download [子命令]\n\n  download [list] [-n 數量]           下載任務清單\n  download add <ref>... [--quality]    加入下載\n  download cancel <taskId>             取消任務\n  download remove <taskId>             移除記錄（不刪檔案）';
-
-  @override
-  String get mcpShellHelpSleep =>
-      '用法: archoerashell sleep <分鐘> | sleep --end\n\n設定睡眠定時：倒數分鐘數，或 --end 在目前曲播完後暫停。';
-
-  @override
-  String get mcpShellHelpSleepCancel =>
-      '用法: archoerashell sleep-cancel\n\n取消睡眠定時。';
-
-  @override
-  String get mcpShellHelpInfo =>
-      '用法: archoerashell info\n\n服務資訊：應用程式版本、連接埠、端點、已啟用能力。';
-
-  @override
-  String get mcpShellHelpTools =>
-      '用法: archoerashell tools\n\n列出已啟用的工具（名稱 / 能力組 / 說明）。';
-
-  @override
-  String get mcpShellHelpCall =>
-      '用法: archoerashell call <工具名> [--json <參數JSON>]\n\n直接呼叫任意已啟用工具，參數為 JSON 物件。';
-
-  @override
-  String mcpShellErrUnknownCommand({required String command}) {
-    return '未知命令: $command';
-  }
-
-  @override
-  String mcpShellErrUnknownOption({required String option}) {
-    return '未知選項: $option';
-  }
-
-  @override
-  String mcpShellErrNeedValue({required String option}) {
-    return '選項 $option 需要參數';
-  }
-
-  @override
-  String mcpShellErrBadPort({required String value}) {
-    return '連接埠不合法: $value';
-  }
-
-  @override
-  String mcpShellErrConnect({
-    required String host,
-    required int port,
-    required String reason,
-  }) {
-    return '無法連線 $host:$port（$reason）';
-  }
-
-  @override
-  String get mcpShellErrConnectHint => '請確認應用程式正在執行，且已在「設定 → MCP 接入」中啟用服務。';
-
-  @override
-  String mcpShellErrHttp({required String message}) {
-    return 'HTTP 錯誤: $message';
-  }
-
-  @override
-  String mcpShellErrTimeout({required String host, required int port}) {
-    return '連線逾時: $host:$port';
-  }
-
-  @override
-  String get mcpShellLblPlaying => '播放中';
-
-  @override
-  String get mcpShellLblPaused => '已暫停';
-
-  @override
-  String get mcpShellLblBuffering => '緩衝中';
-
-  @override
-  String get mcpShellLblVolume => '音量';
-
-  @override
-  String get mcpShellLblQuality => '音質';
-
-  @override
-  String get mcpShellLblRepeat => '循環';
-
-  @override
-  String get mcpShellLblShuffleOn => '隨機開';
-
-  @override
-  String get mcpShellLblShuffleOff => '隨機關';
-
-  @override
-  String get mcpShellLblNowPlaying => '正在播放';
-
-  @override
-  String get mcpShellLblTotal => '總計';
-
-  @override
-  String get mcpShellLblEmpty => '空';
-
-  @override
-  String get mcpShellLblColTitle => '標題';
-
-  @override
-  String get mcpShellLblColArtist => '歌手';
-
-  @override
-  String get mcpShellLblColRef => '引用';
-
-  @override
-  String get mcpShellLblColWhen => '時間';
-
-  @override
-  String get mcpShellLblSearch => '搜尋';
-
-  @override
-  String get mcpShellLblQuery => '查詢';
-
-  @override
-  String get mcpShellLblPage => '頁碼';
-
-  @override
-  String get mcpShellLblQueue => '佇列';
-
-  @override
-  String get mcpShellLblIndex => '序號';
-
-  @override
-  String get mcpShellLblLiked => '已收藏';
-
-  @override
-  String get mcpShellLblNotLiked => '未收藏';
-
-  @override
-  String get mcpShellLblUnliked => '已取消收藏';
-
-  @override
-  String get mcpShellLblVersion => '版本';
-
-  @override
-  String get mcpShellLblPlatform => '平台';
-
-  @override
-  String get mcpShellLblPort => '連接埠';
-
-  @override
-  String get mcpShellLblProtocol => '協定';
-
-  @override
-  String get mcpShellLblEndpoints => '端點';
-
-  @override
-  String get mcpShellLblCaps => '能力';
-
-  @override
-  String get mcpShellLblLoopback => '回環';
-
-  @override
-  String get mcpShellLblLan => '區域網路';
-
-  @override
-  String get mcpShellLblLibrary => '曲庫';
-
-  @override
-  String get mcpShellLblTracks => '曲目';
-
-  @override
-  String get mcpShellLblSize => '大小';
-
-  @override
-  String get mcpShellLblDuration => '時長';
-
-  @override
-  String get mcpShellLblSleep => '睡眠';
-
-  @override
-  String get mcpShellLblEndOfTrack => '播完暫停';
-
-  @override
-  String get mcpShellLblTask => '任務';
-
-  @override
-  String get mcpShellLblQueued => '已入列';
-
-  @override
-  String get mcpShellLblCount => '數量';
-
-  @override
-  String get mcpShellLblTheme => '主題';
-
-  @override
-  String get mcpShellLblOk => '完成';
-
-  @override
-  String get mcpShellLblToolName => '名稱';
-
-  @override
-  String get mcpShellLblToolCap => '能力';
-
-  @override
-  String get mcpShellLblToolTitle => '說明';
-
-  @override
-  String get mcpShellLblLoggedIn => '已登入';
-
-  @override
-  String get mcpShellLblLoggedOut => '未登入';
-
-  @override
-  String get mcpShellLblRef => '引用';
-
-  @override
-  String get mcpShellLblError => '錯誤';
-
-  @override
-  String get mcpShellLblTagPlaying => '[播放]';
-
-  @override
-  String get mcpShellLblTagPaused => '[暫停]';
-
-  @override
   String get playlistCreateTitle => '建立歌單';
 
   @override
@@ -20035,6 +20399,51 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get vaultUnlockNeedRecovery => '裝置金鑰遺失，需使用復原碼解鎖';
 
   @override
+  String get vaultErrNotFound => '找不到憑證模組，請重新安裝應用';
+
+  @override
+  String get vaultErrUnavailable => '憑證保險庫不可用（啟動校驗未通過）';
+
+  @override
+  String get vaultErrStartTimeout => '憑證模組啟動逾時';
+
+  @override
+  String get vaultErrStartFailed => '憑證模組啟動失敗';
+
+  @override
+  String get vaultErrCommTimeout => '憑證模組無回應';
+
+  @override
+  String get vaultErrCommFailed => '憑證模組通訊失敗';
+
+  @override
+  String get vaultErrHandshake => '憑證保險庫握手失敗';
+
+  @override
+  String get vaultErrPasswordRequired => '此模式需要輸入口令';
+
+  @override
+  String get vaultErrRecoveryRequired => '此模式需要輸入口令或復原碼';
+
+  @override
+  String get vaultErrAnchorInvalid => '憑證保險庫錨點檔案異常，已拒絕服務';
+
+  @override
+  String get vaultErrAnchorMismatch => '憑證保險庫與本機錨點不一致，可能已被替換，已拒絕服務';
+
+  @override
+  String get vaultErrProcessExited => '憑證模組異常結束';
+
+  @override
+  String get vaultErrSelfVerify => '新庫自校驗失敗，已回復，舊庫未更動';
+
+  @override
+  String get vaultErrInitResponse => '憑證保險庫初始化回應異常';
+
+  @override
+  String get vaultErrGeneric => '憑證保險庫操作失敗';
+
+  @override
   String get settingsKdfTitle => 'Argon2id 強度';
 
   @override
@@ -20230,6 +20639,18 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get settingsPlayerBgFluidRendererIsolation => 'Isolation 四色渐变';
 
   @override
+  String get settingsPlayerBgFluidRendererTwist => 'Twist 渦旋';
+
+  @override
+  String get settingsPlayerBgFluidRendererAurora => 'Aurora 極光帶';
+
+  @override
+  String get settingsPlayerBgFluidRendererMetaball => 'Metaball 液態球';
+
+  @override
+  String get settingsPlayerBgFluidRendererMarbling => 'Marbling 墨流';
+
+  @override
   String get settingsPlayerBgHybridEffectTitanium => '流沙';
 
   @override
@@ -20395,4 +20816,667 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get settingsAppearancePresetDeleted => '已删除预设';
+
+  @override
+  String kwErrHttp({required int code}) {
+    return 'KW 請求失敗（HTTP $code）';
+  }
+
+  @override
+  String kwNetErr({required String reason}) {
+    return '網路不可用（$reason）';
+  }
+
+  @override
+  String kwErrNotJson({required String preview}) {
+    return '回應不是 JSON：$preview';
+  }
+
+  @override
+  String kwErrBadShape({required String type}) {
+    return '回應結構異常（$type）';
+  }
+
+  @override
+  String get kwErrLegacyNotJson => '舊版回應解析失敗';
+
+  @override
+  String kwErrLegacyBadShape({required String type}) {
+    return '舊版回應結構異常（$type）';
+  }
+
+  @override
+  String get kwErrCloudNotJson => '新雲回應不是 JSON';
+
+  @override
+  String kwErrCloudBadShape({required String type}) {
+    return '新雲回應結構異常（$type）';
+  }
+
+  @override
+  String get kwErrLikedMissingRid => '紅心寫入缺少有效 rid';
+
+  @override
+  String get kwErrLikedBadPid => '「我喜歡」清單 pid 無效，無法寫入';
+
+  @override
+  String kwErrCommentApi({required int code}) {
+    return '留言介面回傳 $code';
+  }
+
+  @override
+  String get kwErrQrTokenEmpty => '掃碼 token 為空';
+
+  @override
+  String kwErrSmsSendFailed({required String result}) {
+    return '驗證碼發送失敗（$result）';
+  }
+
+  @override
+  String loginFailedWithMsg({required String msg}) {
+    return '登入失敗：$msg';
+  }
+
+  @override
+  String get kwErrLikedNotLoggedIn => '未登入 KW，無法同步「我喜歡」';
+
+  @override
+  String get kwErrMissingRid => '缺少 KW 曲目 rid，無法寫入';
+
+  @override
+  String get kwErrLoginExpired => '登入狀態已失效，請重新登入';
+
+  @override
+  String kwErrFavPlaylistFetch({required String error}) {
+    return '收藏歌單取得失敗（$error）';
+  }
+
+  @override
+  String kwErrLikedSyncFailed({required int errcode, required String reason}) {
+    return '「我喜歡」同步失敗（errcode=$errcode$reason）';
+  }
+
+  @override
+  String get kwErrNoLikedList => '雲端沒有「我喜歡」清單，無法寫入';
+
+  @override
+  String kwErrLikedWriteFailed({
+    required String action,
+    required int errcode,
+    required String reason,
+  }) {
+    return '「我喜歡」$action失敗（errcode=$errcode$reason）';
+  }
+
+  @override
+  String kwErrLikedFetchFailed({required int errcode, required String reason}) {
+    return '「我喜歡」取得失敗（errcode=$errcode$reason）';
+  }
+
+  @override
+  String kwErrLikedPageFetchFailed({required int page, required int errcode}) {
+    return '「我喜歡」第 $page 頁取得失敗（errcode=$errcode）';
+  }
+
+  @override
+  String kwArtistSubtitleWithAlbums({
+    required String songs,
+    required String albums,
+  }) {
+    return '$songs / $albums';
+  }
+
+  @override
+  String streamingErrUnsupportedType({required String type}) {
+    return '不支援的伺服器類型: $type';
+  }
+
+  @override
+  String streamingErrNoTokenAuth({required String type}) {
+    return '$type 不需要 accessToken 驗證';
+  }
+
+  @override
+  String get streamingErrNotJson => '回應不是合法 JSON';
+
+  @override
+  String get streamingErrMissingSubsonicWrap => '回應缺少 subsonic-response 包裝';
+
+  @override
+  String streamingErrTimeout({required int ms}) {
+    return '請求逾時 (${ms}ms)';
+  }
+
+  @override
+  String get streamingErrMissingJellyfinAuth => '登入回應缺少 AccessToken/UserId';
+
+  @override
+  String get streamingErrMissingToken => '缺少 accessToken / userId';
+
+  @override
+  String httpErrorWithStatus({required int code}) {
+    return 'HTTP $code';
+  }
+
+  @override
+  String get songloftErrSessionCreateFailed => 'Songloft 工作階段建立失敗（請檢查伺服器位址）';
+
+  @override
+  String get songloftErrSessionClosed => 'Songloft 工作階段已關閉';
+
+  @override
+  String songloftErrEnqueueFailed({required int code}) {
+    return 'Songloft 請求入佇列失敗（$code）';
+  }
+
+  @override
+  String get songloftErrTimeout => 'Songloft 請求逾時';
+
+  @override
+  String get songloftErrConnectFailed => 'Songloft 連線失敗';
+
+  @override
+  String get songloftErrSessionDisconnected => 'Songloft 工作階段已中斷';
+
+  @override
+  String songloftErrBadPlaylistId({required String id}) {
+    return '無效的 Songloft 歌單 id: $id';
+  }
+
+  @override
+  String songloftErrBadSongId({required String id}) {
+    return '無效的 Songloft 歌曲 id: $id';
+  }
+
+  @override
+  String get songloftErrNoStreamUrl => 'Songloft 未回傳播放位址';
+
+  @override
+  String get qqErrLoginRequired => '需要登入 QM 帳號';
+
+  @override
+  String get qqErrNotLoggedIn => '未登入 QM 帳號';
+
+  @override
+  String get qqErrLikedListBadResponse => 'QM：收藏列表回應異常';
+
+  @override
+  String qqErrFavListWithMsg({required String msg}) {
+    return 'QM收藏：$msg';
+  }
+
+  @override
+  String qqErrFavReadFailed({required int code}) {
+    return 'QM收藏：讀取失敗 code=$code';
+  }
+
+  @override
+  String get qqErrMissingSongMidFav => 'QM：缺少 songmid，無法收藏';
+
+  @override
+  String get qqErrMissingSongIdFav => 'QM：缺少歌曲數字 id（songId），無法收藏';
+
+  @override
+  String get qqErrMissingSongIdUnfav => 'QM：缺少歌曲數字 id（songId），無法取消收藏';
+
+  @override
+  String get qqErrFavOpBadResponse => 'QM：收藏操作回應異常';
+
+  @override
+  String qqErrFavFailedWithMsg({required String msg}) {
+    return 'QM收藏失敗：$msg';
+  }
+
+  @override
+  String get qqErrFavFailedUnconfirmed => 'QM收藏失敗（實驗介面未確認）';
+
+  @override
+  String get qqErrMissingSongMidPlay => 'QM：缺少 songmid，無法解析播放連結';
+
+  @override
+  String get qqErrPlayResolveFailed => 'QM：播放連結解析失敗';
+
+  @override
+  String qqErrWithMsg({required String msg}) {
+    return 'QM：$msg';
+  }
+
+  @override
+  String get qqErrNoPlayableUrl => 'QM：未能取得可播放連結';
+
+  @override
+  String get qqErrNoPlayableUrlHint => 'QM：未能取得可播放連結（可能需要登入/VIP 或無版權）';
+
+  @override
+  String get qqErrQrFetchFailed => '取得 QR 碼失敗';
+
+  @override
+  String qqErrQrFetchFailedWith({required String msg}) {
+    return '取得 QR 碼失敗: $msg';
+  }
+
+  @override
+  String get qqErrQrBadContent => 'QR 碼回應缺少 key/content';
+
+  @override
+  String get qqErrQrCheckFailed => 'QR 碼狀態輪詢失敗';
+
+  @override
+  String get qqErrQrFormat => 'QR 碼內容格式異常';
+
+  @override
+  String qqErrRiskCooling({required int seconds}) {
+    return 'QM已觸發風控，冷卻中（剩餘 ${seconds}s），請稍後再試';
+  }
+
+  @override
+  String qqErrRiskFilter({required int filter}) {
+    return 'QM介面觸發額外驗證/風控過濾（meta.is_filter=$filter，結果被過濾為空），已停止自動重試';
+  }
+
+  @override
+  String qqErrRiskBlocked({required int outer, required int inner}) {
+    return 'QM介面攔截：請求過於頻繁或觸發風控（outer=$outer inner=$inner）';
+  }
+
+  @override
+  String qqErrApiCode({required int outer, required int inner}) {
+    return 'QM API 錯誤: outer=$outer inner=$inner';
+  }
+
+  @override
+  String qqErrRequestFailed({required String err}) {
+    return 'QM請求失敗: $err';
+  }
+
+  @override
+  String qqErrSearchRiskFilter({required int filter}) {
+    return 'QM搜尋觸發額外驗證/風控過濾（meta.is_filter=$filter），已停止自動重試';
+  }
+
+  @override
+  String qqErrSearchBlocked({required int outer, required int inner}) {
+    return 'QM搜尋被攔截：請求過於頻繁或觸發風控（outer=$outer inner=$inner）';
+  }
+
+  @override
+  String qqErrSearchFailed({required int outer, required int inner}) {
+    return 'QM搜尋失敗（outer=$outer inner=$inner）';
+  }
+
+  @override
+  String qqErrSearchNetwork({required String err}) {
+    return 'QM搜尋網路請求失敗: $err';
+  }
+
+  @override
+  String qqErrResponseNotJson({required int status}) {
+    return 'QM 回應不是合法 JSON（HTTP $status）';
+  }
+
+  @override
+  String qqErrResponseBadShape({required int status}) {
+    return 'QM 回應結構異常（HTTP $status）';
+  }
+
+  @override
+  String qqErrNetworkFailed({required String err}) {
+    return 'QM 網路請求失敗: $err';
+  }
+
+  @override
+  String qqErrHttp({required int status}) {
+    return 'QM HTTP $status';
+  }
+
+  @override
+  String get qqErrMissingSongIdParam =>
+      '缺少有效 songId（QQ 紅心寫介面按 songid 而非 songmid 操作）';
+
+  @override
+  String get qqErrFavWriteUnconfirmed => 'QM收藏寫介面未確認（result.updateTime 缺失）';
+
+  @override
+  String get qqErrMatchNotFound => '找不到符合的歌曲';
+
+  @override
+  String qqErrPlaylistNotFound({required String err}) {
+    return '歌單不存在或取得失敗：$err';
+  }
+
+  @override
+  String get qqErrNoPlayUrlVip => '無法取得播放連結，可能需要 VIP 或無版權';
+
+  @override
+  String qqErrQrHttp({required int status}) {
+    return '取得 QQ 登入 QR 碼失敗: HTTP $status';
+  }
+
+  @override
+  String get qqErrQrNoQrsig => '未能取得 QQ 登入 qrsig';
+
+  @override
+  String qqErrQrBadJump({required String jump}) {
+    return '無效的跳轉連結: $jump';
+  }
+
+  @override
+  String get qqErrQrNoPSkey => '取得 p_skey 失敗';
+
+  @override
+  String get qqErrQrNoAuthCode => '取得 QQ 授權 code 失敗';
+
+  @override
+  String get qqErrQrNoCredential => 'QQ登入回應缺少有效憑證';
+
+  @override
+  String get qqErrQrMissingKey => '缺少 QR 碼 key';
+
+  @override
+  String get kgErrRiskVerify20028 => '酷狗要求完成安全驗證（20028），請在酷狗官方用戶端完成驗證後重試。';
+
+  @override
+  String get kgErrRiskVerifyLater => '酷狗要求完成安全驗證，請稍後重試。';
+
+  @override
+  String get kgErrRiskVerifyInfoFailed => '取得酷狗安全驗證資訊失敗，請稍後重試或在酷狗官方用戶端完成驗證。';
+
+  @override
+  String get kgErrRiskVerifyCancelled => '已取消安全驗證，操作未完成。';
+
+  @override
+  String get kgErrRiskVerifyCaptcha =>
+      '酷狗要求騰訊人機驗證（TCaptcha），請開啟酷狗官方用戶端完成安全驗證後重試。';
+
+  @override
+  String kgErrRiskVerifyType({required String type}) {
+    return '酷狗要求完成安全驗證（類型 $type），請在酷狗官方用戶端完成後重試。';
+  }
+
+  @override
+  String get kgErrRiskVerifyFailed => '安全驗證未通過，請在酷狗官方用戶端完成驗證後重試。';
+
+  @override
+  String get kgErrRiskVerifyStillBlocked => '安全驗證已通過，但操作仍被攔截。請在酷狗官方用戶端完成驗證後再試。';
+
+  @override
+  String get kgErrDailyRecommendLogin => '每日推薦需要登入KG帳號';
+
+  @override
+  String get kgErrArtistIdEmpty => 'KG 歌手 id 為空';
+
+  @override
+  String kgErrArtistNotFound({required String name}) {
+    return 'KG 歌手「$name」不存在或無法存取';
+  }
+
+  @override
+  String kgErrPlaylistNotFound({required String id}) {
+    return 'KG 歌單 $id 不存在或無法存取';
+  }
+
+  @override
+  String get kgErrLoginRequired => '需要登入KG帳號';
+
+  @override
+  String get kgErrNoLikedPlaylist => '找不到「我喜歡」歌單';
+
+  @override
+  String get kgErrMissingHashAdd => '缺少歌曲 hash，無法新增';
+
+  @override
+  String get kgErrMissingHashRemove => '缺少歌曲 hash，無法移除';
+
+  @override
+  String get kgErrMissingFileIdRemove => '缺少歌曲 fileid，無法移除';
+
+  @override
+  String get kgErrMissingHashComment => '缺少歌曲 hash，無法取得評論';
+
+  @override
+  String get kgErrRegisterDevRetry => 'register_dev 失敗，暫緩重試';
+
+  @override
+  String kgErrQrKeyMissing({required String body}) {
+    return 'login_qr_key 未回傳 key: $body';
+  }
+
+  @override
+  String kgErrSmsSendFailed({required String err}) {
+    return '驗證碼傳送失敗：$err';
+  }
+
+  @override
+  String get kgErrLoginBadResponse => '登入回應異常';
+
+  @override
+  String get kgErrWrongPassword => '帳號或密碼錯誤';
+
+  @override
+  String get kgErrWrongSmsCode => '驗證碼錯誤';
+
+  @override
+  String kgErrRegisterBadResponse({required int bytes}) {
+    return 'KG register_dev 回應異常（$bytes bytes）';
+  }
+
+  @override
+  String kgErrRegisterFailed({required String decoded}) {
+    return 'KG register_dev 失敗: $decoded';
+  }
+
+  @override
+  String get kgErrListIncomplete => 'KG 列表資料不完整，請重試';
+
+  @override
+  String kgErrResponseBadShape({required String type}) {
+    return 'KG 回應異常: $type';
+  }
+
+  @override
+  String kgErrNotJson({required String path, required String preview}) {
+    return 'KG $path 回應不是 JSON: $preview';
+  }
+
+  @override
+  String get kgErrAlbumNotFound => 'KG 專輯不存在或無法存取';
+
+  @override
+  String get kgErrCommentBadResponse => 'KG 評論回應異常';
+
+  @override
+  String kgErrCommentApi({required int code, required String msg}) {
+    return 'KG 評論 error_code=$code: $msg';
+  }
+
+  @override
+  String get kgErrQrKeyEmpty => 'KG QR 碼 key 缺失';
+
+  @override
+  String get kgErrPlaylistUnavailable => 'KG 歌單不存在或無法存取';
+
+  @override
+  String get kgErrLoginRequiredModule => '需要登入 KG 帳號';
+
+  @override
+  String kgErrHttp({required int status}) {
+    return 'KG HTTP $status';
+  }
+
+  @override
+  String kgErrPostHttp({required int status}) {
+    return 'KG POST HTTP $status';
+  }
+
+  @override
+  String kgErrCommentHttp({required int status}) {
+    return 'KG comment HTTP $status';
+  }
+
+  @override
+  String kgErrCommentBadBody({required String body}) {
+    return 'KG comment 回應異常: $body';
+  }
+
+  @override
+  String kgErrRiskEvent({required String eventId}) {
+    return 'KG 要求安全驗證（eventid=$eventId）';
+  }
+
+  @override
+  String kgErrGateStatus({
+    required String label,
+    required String codeText,
+    required String detail,
+  }) {
+    return '$label status=0$codeText: $detail';
+  }
+
+  @override
+  String kgErrGateCode({
+    required String label,
+    required int code,
+    required String detail,
+  }) {
+    return '$label error_code=$code: $detail';
+  }
+
+  @override
+  String ntErrSendCommentFailed({required int code}) {
+    return '傳送評論失敗 code=$code';
+  }
+
+  @override
+  String ntErrOpFailed({required String op, required int code}) {
+    return '$op 失敗 code=$code';
+  }
+
+  @override
+  String get ntErrParseFailed => '網易雲回應解析失敗';
+
+  @override
+  String get ntErrWrongPassword => '帳號或密碼錯誤';
+
+  @override
+  String get playbackErrResolveSource => '解析播放來源異常';
+
+  @override
+  String get playbackErrNoSource => '無可用播放來源';
+
+  @override
+  String get playbackErrLoadFailed => '播放載入失敗';
+
+  @override
+  String get playbackErrRepeatOneNoSource => '單曲循環無可用播放來源';
+
+  @override
+  String get playbackErrRepeatOneFailed => '單曲循環播放失敗';
+
+  @override
+  String get playbackErrEngineStartTimeout => '引擎啟動逾時（30s），已停止該工作階段';
+
+  @override
+  String get downloadUnknownSong => '未知名歌曲';
+
+  @override
+  String downloadErrEngineInitCode({required int code}) {
+    return '下載引擎初始化失敗（code=$code）';
+  }
+
+  @override
+  String downloadErrEngineInit({required String err}) {
+    return '下載引擎初始化失敗：$err';
+  }
+
+  @override
+  String get weatherErrDataEmpty => '天氣資料為空';
+
+  @override
+  String weatherErrCityNotFound({required String name}) {
+    return '找不到城市: $name';
+  }
+
+  @override
+  String get weatherErrIpLocateFailed => 'IP 定位失敗';
+
+  @override
+  String get weatherErrBadResponse => '回應格式錯誤';
+
+  @override
+  String get weatherLocalNameSystem => '系統定位';
+
+  @override
+  String get weatherUnknownPlace => '未知';
+
+  @override
+  String get searchIndexBuildFailed => '索引建置失敗';
+
+  @override
+  String get searchIndexRebuildFailed => '索引重建失敗';
+
+  @override
+  String get searchIndexIncrementalFailed => '索引增量更新失敗';
+
+  @override
+  String get searchIndexerModuleMissing => '找不到索引器模組';
+
+  @override
+  String get searchIndexUnavailable => 'EraStore 索引不可用（缺失或中繼資料不符）';
+
+  @override
+  String get searchIndexerNotLoaded => '索引器模組未載入';
+
+  @override
+  String searchIndexRunExit({required int code}) {
+    return 'era_index_run 結束碼 $code';
+  }
+
+  @override
+  String searchQueryRunExit({required int code}) {
+    return 'era_search_run 失敗（exit $code）';
+  }
+
+  @override
+  String get scrapeErrRunFailed => 'archoera_scraper_run 失敗';
+
+  @override
+  String get fpsNoSamples => 'UI/R 無樣本';
+
+  @override
+  String get fpsTierSuffixFull => ' · 滿';
+
+  @override
+  String get fpsTierSuffixBalanced => ' · 中';
+
+  @override
+  String get fpsTierSuffixPerformance => ' · 降';
+
+  @override
+  String fpsQueueMs({required String queue, required String tier}) {
+    return '佇列 $queue$tier ms（p50/p95）';
+  }
+
+  @override
+  String get commentAnonymousUser => '匿名使用者';
+
+  @override
+  String get kwErrEmptyPreview => '(空)';
+
+  @override
+  String libraryErrNoDb({required String path}) {
+    return '曲庫尚未建立（缺少 $path）：請先掃描本機音樂';
+  }
+
+  @override
+  String libraryErrBadDb({required String path}) {
+    return '曲庫結構缺失（$path）：請重新掃描本機音樂';
+  }
+
+  @override
+  String get libraryErrScanInProgress => '已有掃描進行中';
+
+  @override
+  String libraryErrScanFailed({required int code}) {
+    return '掃描失敗（exit=$code）';
+  }
 }

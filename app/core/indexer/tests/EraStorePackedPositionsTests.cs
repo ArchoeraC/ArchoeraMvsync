@@ -90,23 +90,23 @@ internal static class EraStorePackedPositionsTests
         var (autoPost, autoPos) = Write(entries);
         var (varPost, varPos) = WriteForced(false, entries);
 
-        Program.Check("O8 密集: 自动选位打包", BlockIsPacked(autoPos),
+        Program.Check("O8 dense: packs automatically by width", BlockIsPacked(autoPos),
             $"flags=0x{autoPos[6]:X2}");
-        Program.Check("O8 密集: 打包块体小于 varint",
+        Program.Check("O8 dense: the packed body is smaller than varint",
             autoPos.Length < varPos.Length, $"{autoPos.Length}/{varPos.Length}");
 
         var decoded = Decode(autoPost, autoPos, 1);
-        Program.Check("O8 密集: DecodeAll 位置逐项一致",
+        Program.Check("O8 dense: DecodeAll positions match entry by entry",
             Same(decoded, new[] { dense }), Show(decoded));
 
         var cursor = new PostingsReader(autoPost, autoPos).Open(0, 1);
-        Program.Check("O8 密集: 游标 CurrentPositions 一致",
+        Program.Check("O8 dense: cursor CurrentPositions match",
             cursor.Next() && cursor.CurrentPositions.SequenceEqual(dense),
             cursor.CurrentPositions.Length.ToString());
 
         var forcedPackedOut = WriteForced(true, entries);
         var forcedPacked = Decode(forcedPackedOut.Postings, forcedPackedOut.Positions, 1);
-        Program.Check("O8 密集: 强制打包往返一致",
+        Program.Check("O8 dense: forced packing round trips",
             Same(forcedPacked, new[] { dense }), Show(forcedPacked));
     }
 
@@ -119,14 +119,14 @@ internal static class EraStorePackedPositionsTests
         var (autoPost, autoPos) = Write(entries);
         var (packedPost, packedPos) = WriteForced(true, entries);
 
-        Program.Check("O8 稀疏: 自动保留 varint（flags 仅 bit0）", !BlockIsPacked(autoPos),
+        Program.Check("O8 sparse: varint is kept automatically (flags only carry bit0)", !BlockIsPacked(autoPos),
             $"flags=0x{autoPos[6]:X2}");
-        Program.Check("O8 稀疏: varint 块体更小",
+        Program.Check("O8 sparse: the varint body is smaller",
             autoPos.Length < packedPos.Length, $"{autoPos.Length}/{packedPos.Length}");
-        Program.Check("O8 稀疏: varint 解码一致",
+        Program.Check("O8 sparse: varint decoding matches",
             Same(Decode(autoPost, autoPos, 1), new[] { sparse }),
             Show(Decode(autoPost, autoPos, 1)));
-        Program.Check("O8 稀疏: 强制打包解码一致",
+        Program.Check("O8 sparse: forced packing decodes identically",
             Same(Decode(packedPost, packedPos, 1), new[] { sparse }),
             Show(Decode(packedPost, packedPos, 1)));
     }
@@ -137,18 +137,18 @@ internal static class EraStorePackedPositionsTests
         var entries = new[] { new PostingEntry(0, 1, new[] { 0 }) };
         var (postings, positions) = Write(entries);
 
-        Program.Check("O8 单点 0: 平局保留 varint", !BlockIsPacked(positions),
+        Program.Check("O8 single zero: a tie keeps varint", !BlockIsPacked(positions),
             $"flags=0x{positions[6]:X2}");
-        Program.Check("O8 单点 0: 块体 00 01 00",
+        Program.Check("O8 single zero: the body is 00 01 00",
             Convert.ToHexString(positions.AsSpan(12)) == "000100",
             Convert.ToHexString(positions.AsSpan(12)));
-        Program.Check("O8 单点 0: 解码一致",
+        Program.Check("O8 single zero: decoding matches",
             Same(Decode(postings, positions, 1), new[] { new[] { 0 } }),
             Show(Decode(postings, positions, 1)));
 
         // width=0 的唯一合法来源：强制打包时也必须写出 0 字节打包体并可解回 [0]。
         var (packedPost, packedPos) = WriteForced(true, entries);
-        Program.Check("O8 单点 0: 强制打包 width=0 往返",
+        Program.Check("O8 single zero: forced packing with width=0 round trips",
             BlockIsPacked(packedPos)
             && Same(Decode(packedPost, packedPos, 1), new[] { new[] { 0 } }),
             $"flags=0x{packedPos[6]:X2} body={Convert.ToHexString(packedPos.AsSpan(12))}");
@@ -159,14 +159,14 @@ internal static class EraStorePackedPositionsTests
     {
         const int step = 200_000_000;
         var wide = Enumerable.Range(0, 10).Select(i => i * step).ToArray();
-        Program.Check("O8 大 Δ: 最后一个位置 < int.MaxValue", wide[^1] < int.MaxValue,
+        Program.Check("O8 large delta: the final position is below int.MaxValue", wide[^1] < int.MaxValue,
             wide[^1].ToString());
 
         var entries = new[] { new PostingEntry(0, wide.Length, wide) };
         var (postings, positions) = Write(entries);
-        Program.Check("O8 大 Δ: 自动选位打包", BlockIsPacked(positions),
+        Program.Check("O8 large delta: packs automatically by width", BlockIsPacked(positions),
             $"flags=0x{positions[6]:X2}");
-        Program.Check("O8 大 Δ: 解码一致",
+        Program.Check("O8 large delta: decoding matches",
             Same(Decode(postings, positions, 1), new[] { wide }),
             Show(Decode(postings, positions, 1)));
     }
@@ -200,7 +200,7 @@ internal static class EraStorePackedPositionsTests
         foreach (var (name, postings, positions) in encodings)
         {
             var decoded = Decode(postings, positions, docCount);
-            Program.Check($"O8 多 doc({name}): DecodeAll 一致",
+            Program.Check($"O8 multi doc ({name}): DecodeAll matches",
                 Same(decoded, expected), $"{decoded.Count}/{docCount}");
 
             var cursor = new PostingsReader(postings, positions).Open(0, docCount);
@@ -216,12 +216,12 @@ internal static class EraStorePackedPositionsTests
                 }
                 seen++;
             }
-            Program.Check($"O8 多 doc({name}): 逐 doc CurrentPositions 一致",
+            Program.Check($"O8 multi doc ({name}): CurrentPositions match per doc",
                 ok && seen == docCount, $"seen={seen} ok={ok}");
         }
 
         var auto = encodings[0];
-        Program.Check("O8 多 doc: 自动首块 flags 打包",
+        Program.Check("O8 multi doc: the first block is packed automatically",
             (auto.Positions[6] & 0x02) != 0, $"flags=0x{auto.Positions[6]:X2}");
     }
 
@@ -244,7 +244,7 @@ internal static class EraStorePackedPositionsTests
         var reader = new PostingsReader(postings.ToArray(), positions.ToArray());
         var termDict = new TermDictReader(dictBytes, indexBytes);
 
-        Program.Check("O8 短语: 位置块 flags 打包",
+        Program.Check("O8 phrases: the position block flags mark packing",
             (positions.Span[6] & 0x02) != 0, $"flags=0x{positions.Span[6]:X2}");
 
         IDocIter[] AB() => new IDocIter[]
@@ -255,10 +255,10 @@ internal static class EraStorePackedPositionsTests
 
         using (var phrase = new PhraseIter(AB(), true))
         {
-            Program.Check("O8 短语: [A,B] 命中 doc0 / Positioned=true",
+            Program.Check("O8 phrases: [A,B] hits doc0 with Positioned=true",
                 phrase.Next() && phrase.Current == 0 && phrase.Positioned,
                 $"{phrase.Current}/{phrase.Positioned}");
-            Program.Check("O8 短语: 只命中 doc0", !phrase.Next() && phrase.Current == -1,
+            Program.Check("O8 phrases: only doc0 matches", !phrase.Next() && phrase.Current == -1,
                 phrase.Current.ToString());
         }
 
@@ -268,7 +268,7 @@ internal static class EraStorePackedPositionsTests
                    new TermIter(termDict, reader, FieldId.Title, "a"),
                }, true))
         {
-            Program.Check("O8 短语: [B,A] 不命中", !reversed.Next() && reversed.Current == -1,
+            Program.Check("O8 phrases: [B,A] does not match", !reversed.Next() && reversed.Current == -1,
                 reversed.Current.ToString());
         }
     }
@@ -287,41 +287,41 @@ internal static class EraStorePackedPositionsTests
         bool Corrupt(byte[] positions) => ThrowsInvalidData(
             () => _ = new PostingsReader(densePostings, positions).DecodeAll(0, 1));
 
-        Program.Check("O8 损坏: 夹具位打包 width=1",
+        Program.Check("O8 corruption: the fixture packs with width=1",
             packed[widthOffset] == 1, packed[widthOffset].ToString());
 
         // width > 31：结构检查必须在 CRC 之前拒绝。
         var badWidth = (byte[])packed.Clone();
         badWidth[widthOffset] = 32;
         RefreshCrc(badWidth);
-        Program.Check("O8 损坏: width=32 抛 InvalidDataException", Corrupt(badWidth), "未抛");
+        Program.Check("O8 corruption: width=32 throws InvalidDataException", Corrupt(badWidth), "no throw");
 
         // 截断打包字节：ReadBytes 必须拒绝。
         var truncated = packed.AsSpan(0, packed.Length - 1).ToArray();
-        Program.Check("O8 损坏: 打包字节截断抛 InvalidDataException", Corrupt(truncated), "未抛");
+        Program.Check("O8 corruption: truncated packed bytes throw InvalidDataException", Corrupt(truncated), "no throw");
 
         // 后续 Δ=0：width=1、全 1 的打包体里制造一个 0 位。
         var zeroDelta = (byte[])packed.Clone();
         zeroDelta[dataOffset + 1] = 0xFE;
         RefreshCrc(zeroDelta);
-        Program.Check("O8 损坏: 非首个 Δ=0 抛 InvalidDataException", Corrupt(zeroDelta), "未抛");
+        Program.Check("O8 corruption: a non-first delta of 0 throws InvalidDataException", Corrupt(zeroDelta), "no throw");
 
         // 未知 flags 位仍拒绝（只允许 0x01 | 0x02）。
         var badFlags = (byte[])packed.Clone();
         badFlags[6] |= 0x04;
-        Program.Check("O8 损坏: 未知 flags 位抛 InvalidDataException", Corrupt(badFlags), "未抛");
+        Program.Check("O8 corruption: unknown flag bits throw InvalidDataException", Corrupt(badFlags), "no throw");
 
         // CRC 不符：Δ=2（width=2）时把首个 Δ 从 0 改成 1，结构仍合法，只能由 CRC 拦下。
         var even = Enumerable.Range(0, 100).Select(i => i * 2).ToArray();
         var (evenPostings, evenPacked) = Write(new[] { new PostingEntry(0, even.Length, even) });
         var evenWidthOffset = FirstPackedWidthOffset(evenPacked);
-        Program.Check("O8 损坏: 夹具位打包 width=2",
+        Program.Check("O8 corruption: the fixture packs with width=2",
             evenPacked[evenWidthOffset] == 2, evenPacked[evenWidthOffset].ToString());
         var badCrc = (byte[])evenPacked.Clone();
         badCrc[evenWidthOffset + 1] |= 0x01; // Δ0: 0 → 1，结构合法
-        Program.Check("O8 损坏: CRC 不符抛 InvalidDataException",
+        Program.Check("O8 corruption: a CRC mismatch throws InvalidDataException",
             ThrowsInvalidData(() => _ = new PostingsReader(evenPostings, badCrc).DecodeAll(0, 1)),
-            "未抛");
+            "no throw");
     }
 
     private static int FirstPackedWidthOffset(byte[] positions)
@@ -378,7 +378,7 @@ internal static class EraStorePackedPositionsTests
                 TokenizerVersion = 2,
             });
 
-            Program.Check("O8 verify: 位打包索引 verify 通过",
+            Program.Check("O8 verify: a bit-packed index passes verify",
                 IndexVerifier.Verify(path).Ok,
                 string.Join(" | ", IndexVerifier.Verify(path).Errors));
 
@@ -386,7 +386,7 @@ internal static class EraStorePackedPositionsTests
             {
                 var section = file.Current!.Sections.Single(s => s.Kind == SectionKind.Positions);
                 var raw = File.ReadAllBytes(path);
-                Program.Check("O8 verify: 位置段首块 flags 打包",
+                Program.Check("O8 verify: the first position block flag marks packing",
                     (raw[(int)section.Offset + 6] & 0x02) != 0,
                     $"flags=0x{raw[(int)section.Offset + 6]:X2}");
 
@@ -394,7 +394,7 @@ internal static class EraStorePackedPositionsTests
                 raw[(int)section.Offset + 12] ^= 0xFF;
                 File.WriteAllBytes(corrupt, raw);
                 var report = IndexVerifier.Verify(corrupt);
-                Program.Check("O8 verify: 位置段损坏仍被检出", !report.Ok
+                Program.Check("O8 verify: a corrupted position segment is still detected", !report.Ok
                     && report.Errors.Any(e => e.Contains("Positions") && e.Contains("crc")),
                     string.Join(" | ", report.Errors));
             }

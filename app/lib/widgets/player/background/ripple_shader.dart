@@ -85,7 +85,7 @@ class RippleShaderLoader {
     try {
       _program = await ui.FragmentProgram.fromAsset(kRippleShaderAsset);
     } catch (e) {
-      Log.w('ripple', 'GLSL 着色器不可用，回退 CPU 自绘: $e');
+      Log.w('ripple', 'GLSL shader unavailable, falling back to CPU drawing: $e');
       _program = null;
     }
     return _program;

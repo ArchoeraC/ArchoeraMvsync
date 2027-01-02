@@ -18,7 +18,7 @@ class _NoSideEffectPrefs extends AppPrefsNotifier {
 }
 
 void main() {
-  testWidgets('隔离区：无隔离目录时渲染「空」且不卡加载', (tester) async {
+  testWidgets('quarantine: renders empty without a quarantine directory and does not get stuck loading', (tester) async {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [appPrefsProvider.overrideWith(_NoSideEffectPrefs.new)],
@@ -38,13 +38,13 @@ void main() {
     expect(
       find.byType(LinearProgressIndicator),
       findsNothing,
-      reason: '无隔离目录时应结束加载态，不残留 loading',
+      reason: 'without a quarantine directory the loading state ends and no spinner remains',
     );
     // 空状态文案（测试默认 en locale）
     expect(
       find.text('No quarantined files'),
       findsOneWidget,
-      reason: '应展示隔离区空状态而非一直加载',
+      reason: 'shows the quarantine empty state instead of loading forever',
     );
   });
 }

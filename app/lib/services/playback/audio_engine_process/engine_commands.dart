@@ -77,6 +77,14 @@ mixin _EngineCommandsMixin on _AudioEngineProcessBase, _EngineIoMixin {
           }
         }),
       );
+      // M7：引擎线程已结束（C 侧 pool_end_ex(1) 可能武装空闲温存）→ 若
+      // warm_info 显示 armed，挂单个一次性定时器到剩余时间，到点驱动回收。
+      // 未开启温存/池已停时为空操作（默认行为不变）。
+      try {
+        EraWarmKeeper.instance.onEngineStopped();
+      } catch (_) {
+        // 温存挂载失败不得影响会话收尾。
+      }
       // 事件泵自退（已收 -1）：有界等其完全退场，避免停用后还有事件串在途
       await _awaitPumpExit();
     }

@@ -22,6 +22,7 @@ import '../../stores/app_prefs.dart';
 import '../dialogs/s_context_menu.dart';
 import '../dialogs/s_dialog.dart';
 import '../player/s_controls.dart';
+import 'press_feedback.dart';
 import 'toast.dart';
 
 import 'package:archoera_mvsync/eta/icon/eta_icons.dart';

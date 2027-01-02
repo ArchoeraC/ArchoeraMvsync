@@ -85,22 +85,22 @@ static int run_case(const char *file)
     unsigned char *abuf = NULL;
     long flen = 0;
 
-    fprintf(stderr, "-- 用例: %s --\n", file);
+    fprintf(stderr, "-- case: %s --\n", file);
 
     FILE *f = fopen(file, "rb");
-    CHECK(f != NULL, "fopen（可读）");
+    CHECK(f != NULL, "fopen (readable)");
     if (!f) goto out;
 
     fseek(f, 0, SEEK_END);
     flen = ftell(f);
     fseek(f, 0, SEEK_SET);
-    CHECK(flen > 0, "文件非空");
+    CHECK(flen > 0, "file not empty");
     if (flen <= 0) { fclose(f); goto out; }
 
     bytes = (unsigned char *)malloc((size_t)flen);
-    CHECK(bytes != NULL, "malloc 读缓冲");
+    CHECK(bytes != NULL, "malloc read buffer");
     if (!bytes || fread(bytes, 1, (size_t)flen, f) != (size_t)flen) {
-        CHECK(bytes && 0, "fread 读入完整");
+        CHECK(bytes && 0, "fread read fully");
         fclose(f);
         goto out;
     }
@@ -109,7 +109,7 @@ static int run_case(const char *file)
     st = segstore_new((uint64_t)flen, 0, 0);
     CHECK(st != NULL, "segstore_new");
     if (!st || segstore_fill(st, 0, bytes, (size_t)flen) != 0) {
-        CHECK(0, "segstore_fill（整曲预填）");
+        CHECK(0, "segstore_fill (full-track prefill)");
         goto out;
     }
 
@@ -124,24 +124,24 @@ static int run_case(const char *file)
     if (avio) abuf = NULL;   /* avio 接管 buffer，随 avio_context_free 释放 */
 
     dm = decoder_open_mem(avio);
-    CHECK(dm != NULL, "decoder_open_mem（Store 源）");
+    CHECK(dm != NULL, "decoder_open_mem (store source)");
     df = decoder_open(file);
-    CHECK(df != NULL, "decoder_open（磁盘参照）");
+    CHECK(df != NULL, "decoder_open (disk reference)");
 
     if (dm && df) {
         long nm = count_frames(dm);
         long nf = count_frames(df);
         if (nm == 0 && nf == 0) {
             fprintf(stderr,
-                    "      （跳过）内存与磁盘参照均解出 0 帧："
-                    "fixture 过短/损坏，无可对拍内容\n");
+                    "      (skipped) in-memory and disk reference both decoded 0 frames:"
+                    "fixture too short/corrupted, nothing to compare\n");
             goto out;
         }
-        CHECK(nm > 0, "内存源解码产出帧");
-        CHECK(nm == nf, "内存源帧数与磁盘一致");
-        CHECK(decoder_sample_rate(dm) == decoder_sample_rate(df), "采样率一致");
-        CHECK(decoder_channels(dm) == decoder_channels(df), "声道一致");
-        CHECK(decoder_duration_us(dm) == decoder_duration_us(df), "时长一致");
+        CHECK(nm > 0, "in-memory source decoded frames");
+        CHECK(nm == nf, "in-memory source frame count matches disk");
+        CHECK(decoder_sample_rate(dm) == decoder_sample_rate(df), "sample rate match");
+        CHECK(decoder_channels(dm) == decoder_channels(df), "channels match");
+        CHECK(decoder_duration_us(dm) == decoder_duration_us(df), "duration match");
         fprintf(stderr, "      codec=%s frames=%ld sr=%d ch=%d dur=%lldus\n",
                 decoder_codec_name(dm), nm, decoder_sample_rate(dm),
                 decoder_channels(dm), (long long)decoder_duration_us(dm));
@@ -156,7 +156,7 @@ out:
     if (abuf) av_free(abuf);
 
     if (g_fail > fails0) {
-        fprintf(stderr, "case FAILED  %s（本用例失败 %d）\n", file, g_fail - fails0);
+        fprintf(stderr, "case FAILED  %s (this case failed %d)\n", file, g_fail - fails0);
     } else {
         fprintf(stderr, "case PASS    %s\n", file);
     }
@@ -175,7 +175,7 @@ int main(int argc, char **argv)
     }
 
     if (g_fail) {
-        fprintf(stderr, "test_store_decode: FAILED（累计失败 %d）\n", g_fail);
+        fprintf(stderr, "test_store_decode: FAILED (%d total failures)\n", g_fail);
         return 1;
     }
     fprintf(stderr, "test_store_decode: ALL PASS\n");

@@ -22,7 +22,7 @@ const Map<String, int> _typeFloats = {
 };
 
 void main() {
-  test('titanium.frag 的浮点 uniform 偏移与 TitaniumUniforms 一致', () {
+  test('the float uniform offsets in titanium.frag match TitaniumUniforms', () {
     final src = File('shaders/titanium.frag').readAsStringSync();
     final re = RegExp(r'uniform\s+(\w+)\s+(\w+)\s*(?:\[(\d+)\])?\s*;');
 
@@ -33,7 +33,7 @@ void main() {
       if (m == null) continue;
       final type = m.group(1)!;
       final name = m.group(2)!;
-      expect(type, isNot('sampler2D'), reason: '流沙着色器不应采样纹理');
+      expect(type, isNot('sampler2D'), reason: 'the quicksand shader must not sample textures');
       final count = int.tryParse(m.group(3) ?? '1') ?? 1;
       floatOffsets[name] = fOff;
       fOff += count * (_typeFloats[type] ?? 1);

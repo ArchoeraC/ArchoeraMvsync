@@ -95,7 +95,7 @@ internal sealed class PostingsWriter
         ArgumentNullException.ThrowIfNull(postings);
         ArgumentNullException.ThrowIfNull(positions);
         ArgumentNullException.ThrowIfNull(entries);
-        if (entries.Count == 0) throw new ArgumentException("词条至少需要一个 posting", nameof(entries));
+        if (entries.Count == 0) throw new ArgumentException("term needs at least one posting", nameof(entries));
 
         var hasPositions = entries[0].Positions is not null;
         var prevDoc = -1;
@@ -103,20 +103,20 @@ internal sealed class PostingsWriter
         foreach (var entry in entries)
         {
             if (entry.Doc <= prevDoc)
-                throw new ArgumentException("doc 必须严格递增且非负", nameof(entries));
+                throw new ArgumentException("doc must be strictly increasing and non-negative", nameof(entries));
             if (entry.Tf < 1 || entry.Tf > ushort.MaxValue)
-                throw new ArgumentException("tf 必须在 1..65535", nameof(entries));
+                throw new ArgumentException("tf must be in 1..65535", nameof(entries));
             if ((entry.Positions is not null) != hasPositions)
-                throw new ArgumentException("同一词条的位置要么全有要么全无", nameof(entries));
+                throw new ArgumentException("positions of the same term must be all present or all absent", nameof(entries));
             if (entry.Positions is not null)
             {
                 if (entry.Positions.Length != entry.Tf)
-                    throw new ArgumentException("位置数量必须等于 tf", nameof(entries));
+                    throw new ArgumentException("position count must equal tf", nameof(entries));
                 var prevPos = -1;
                 foreach (var pos in entry.Positions)
                 {
                     if (pos < 0 || pos <= prevPos)
-                        throw new ArgumentException("位置必须非负且严格递增", nameof(entries));
+                        throw new ArgumentException("positions must be non-negative and strictly increasing", nameof(entries));
                     prevPos = pos;
                 }
                 flat.AddRange(entry.Positions);
@@ -161,37 +161,37 @@ internal sealed class PostingsWriter
     {
         ArgumentNullException.ThrowIfNull(postings);
         ArgumentNullException.ThrowIfNull(positions);
-        if (docs.Length == 0) throw new ArgumentException("词条至少需要一个 posting", nameof(docs));
+        if (docs.Length == 0) throw new ArgumentException("term needs at least one posting", nameof(docs));
         if (tfs.Length != docs.Length || posStart.Length != docs.Length || posCount.Length != docs.Length)
-            throw new ArgumentException("docs / tfs / posStart / posCount 长度必须一致");
+            throw new ArgumentException("docs / tfs / posStart / posCount lengths must match");
 
         var prevDoc = -1;
         for (var i = 0; i < docs.Length; i++)
         {
             if (docs[i] <= prevDoc)
-                throw new ArgumentException("doc 必须严格递增且非负", nameof(docs));
+                throw new ArgumentException("doc must be strictly increasing and non-negative", nameof(docs));
             if (tfs[i] < 1 || tfs[i] > ushort.MaxValue)
-                throw new ArgumentException("tf 必须在 1..65535", nameof(tfs));
+                throw new ArgumentException("tf must be in 1..65535", nameof(tfs));
             if (hasPositions)
             {
                 if (posStart[i] < 0 || posCount[i] != tfs[i] || posStart[i] > posFlat.Length - posCount[i])
-                    throw new ArgumentException("位置区间与 tf 不一致", nameof(posCount));
+                    throw new ArgumentException("position range does not match tf", nameof(posCount));
                 var prevPos = -1;
                 foreach (var pos in posFlat.Slice(posStart[i], posCount[i]))
                 {
                     if (pos < 0 || pos <= prevPos)
-                        throw new ArgumentException("位置必须非负且严格递增", nameof(posFlat));
+                        throw new ArgumentException("positions must be non-negative and strictly increasing", nameof(posFlat));
                     prevPos = pos;
                 }
             }
             else if (posStart[i] != 0 || posCount[i] != 0)
             {
-                throw new ArgumentException("无位置词条的 posStart / posCount 必须为 0", nameof(posCount));
+                throw new ArgumentException("posStart / posCount of a position-less term must be 0", nameof(posCount));
             }
             prevDoc = docs[i];
         }
         if (!hasPositions && posFlat.Length != 0)
-            throw new ArgumentException("无位置词条不能携带位置数据", nameof(posFlat));
+            throw new ArgumentException("a position-less term must not carry position data", nameof(posFlat));
 
         return WriteTermCore(postings, positions, docs, tfs, posStart, posCount, posFlat, hasPositions);
     }
@@ -451,7 +451,7 @@ internal sealed class PostingsReader
     /// <summary>从 <paramref name="blockOffset"/> 起解码 <paramref name="df"/> 条记录（跨多块）。</summary>
     public List<PostingEntry> DecodeAll(uint blockOffset, uint df)
     {
-        if (df > int.MaxValue) throw new InvalidDataException("df 超过 int 上限");
+        if (df > int.MaxValue) throw new InvalidDataException("df exceeds the int limit");
         var result = new List<PostingEntry>((int)Math.Min(df, 4096u));
         if (df == 0) return result;
 
@@ -464,7 +464,7 @@ internal sealed class PostingsReader
                 cursor.HasPositions ? cursor.CurrentPositions.ToArray() : null));
         }
         if (result.Count != (int)df)
-            throw new InvalidDataException("倒排 doc 数与 df 不符");
+            throw new InvalidDataException("postings doc count does not match df");
         return result;
     }
 
@@ -516,7 +516,7 @@ internal sealed class PostingsCursor
     internal PostingsCursor(
         ReadOnlyMemory<byte> postings, ReadOnlyMemory<byte> positions, uint blockOffset, uint df)
     {
-        if (df > int.MaxValue) throw new InvalidDataException("df 超过 int 上限");
+        if (df > int.MaxValue) throw new InvalidDataException("df exceeds the int limit");
         _postings = postings;
         _positions = positions;
         _nextBlockOffset = blockOffset;
@@ -625,7 +625,7 @@ internal sealed class PostingsCursor
     {
         var span = _postings.Span;
         if (_nextBlockOffset > (uint)span.Length)
-            throw new InvalidDataException("倒排块偏移越界");
+            throw new InvalidDataException("postings block offset out of range");
 
         var reader = new ByteReader(span, (int)_nextBlockOffset);
         var blockStart = reader.Position;
@@ -637,13 +637,13 @@ internal sealed class PostingsCursor
         int excCount = reader.ReadByte();
 
         if (docCount == 0 || docCount > EraFormat.PostingsBlockDocs)
-            throw new InvalidDataException("倒排块 doc 数非法");
+            throw new InvalidDataException("invalid postings block doc count");
         if ((flags & ~PostingsFlagsMask) != 0)
-            throw new InvalidDataException("倒排块 flags 非法");
+            throw new InvalidDataException("invalid postings block flags");
         if (docCount > _remainingDocs)
-            throw new InvalidDataException("倒排块 doc 数超过 df");
+            throw new InvalidDataException("postings block doc count exceeds df");
         if (maxTf == 0)
-            throw new InvalidDataException("倒排块 max_tf 非法");
+            throw new InvalidDataException("invalid postings block max_tf");
 
         var bitmapBytes = (flags & FlagTrimmedBitmap) != 0 ? (docCount + 7) / 8 : 16;
         var bitmap = reader.ReadBytes(bitmapBytes);
@@ -654,7 +654,7 @@ internal sealed class PostingsCursor
         {
             var width = reader.ReadByte();
             if (width > 31)
-                throw new InvalidDataException("倒排块打包位宽非法");
+                throw new InvalidDataException("invalid postings block packing width");
             var byteCount = (int)(((long)docCount * width + 7) / 8);
             DecodePackedDocs(reader.ReadBytes(byteCount), width, docCount);
             prevDoc = _docs[docCount - 1];
@@ -665,16 +665,16 @@ internal sealed class PostingsCursor
             {
                 var delta = reader.ReadVarint();
                 if (i > 0 && delta == 0)
-                    throw new InvalidDataException("倒排 doc 未严格递增");
+                    throw new InvalidDataException("postings docs not strictly increasing");
                 var doc = i == 0 ? (long)delta : prevDoc + (long)delta;
                 if (doc > int.MaxValue)
-                    throw new InvalidDataException("倒排 doc 越界");
+                    throw new InvalidDataException("postings doc out of range");
                 prevDoc = (int)doc;
                 _docs[i] = prevDoc;
             }
         }
         if (prevDoc != lastDoc)
-            throw new InvalidDataException("倒排块 last_doc 与解码结果不符");
+            throw new InvalidDataException("postings block last_doc does not match the decoded result");
 
         // 位图：bit=1 → tf=1；doc_count 之后的位必须为 0（规范形式）。
         for (var i = 0; i < docCount; i++)
@@ -682,7 +682,7 @@ internal sealed class PostingsCursor
         for (var i = docCount; i < bitmapBytes * 8; i++)
         {
             if ((bitmap[i >> 3] & (1 << (i & 7))) != 0)
-                throw new InvalidDataException("倒排块 tf 位图越界位置被置位");
+                throw new InvalidDataException("postings block tf bitmap has a bit set beyond range");
         }
 
         Array.Clear(_tfSeen, 0, _tfSeen.Length);
@@ -691,42 +691,42 @@ internal sealed class PostingsCursor
         {
             int index = reader.ReadByte();
             if (index >= docCount || _tfSeen[index])
-                throw new InvalidDataException("倒排 tf 例外下标非法");
+                throw new InvalidDataException("invalid postings tf exception index");
             _tfSeen[index] = true;
 
             var tf = reader.ReadVarint();
             if (tf < 2 || tf > ushort.MaxValue)
-                throw new InvalidDataException("倒排 tf 例外值非法");
+                throw new InvalidDataException("invalid postings tf exception value");
             if (_tfs[index] != 0)
-                throw new InvalidDataException("倒排 tf 位图与例外表冲突");
+                throw new InvalidDataException("postings tf bitmap conflicts with the exception table");
             _tfs[index] = (int)tf;
             if (tf > (ulong)maxSeen) maxSeen = (int)tf;
         }
         for (var i = 0; i < docCount; i++)
         {
-            if (_tfs[i] == 0) throw new InvalidDataException("倒排 doc 缺少 tf");
+            if (_tfs[i] == 0) throw new InvalidDataException("postings doc missing tf");
             if (_tfs[i] > maxSeen) maxSeen = _tfs[i];
         }
         if (maxTf != maxSeen)
-            throw new InvalidDataException("倒排块 max_tf 与解码结果不符");
+            throw new InvalidDataException("postings block max_tf does not match the decoded result");
 
         var posOff = reader.ReadUInt32();
         var blockEnd = reader.Position;
 
         var bodyStart = blockStart + 14;
         if (Crc32C.Compute(span.Slice(bodyStart, blockEnd - bodyStart)) != crc)
-            throw new InvalidDataException("倒排块 CRC 不符");
+            throw new InvalidDataException("postings block CRC mismatch");
 
         var hasPositions = (flags & FlagHasPositions) != 0;
         if (hasPositions)
         {
             if (posOff > (uint)_positions.Length
                 || _positions.Length - (int)posOff < PositionsHeaderSize)
-                throw new InvalidDataException("位置块偏移越界");
+                throw new InvalidDataException("position block offset out of range");
         }
         else if (posOff != 0)
         {
-            throw new InvalidDataException("无位置块时 pos_off 必须为 0");
+            throw new InvalidDataException("pos_off must be 0 when there is no position block");
         }
 
         _docCount = docCount;
@@ -751,7 +751,7 @@ internal sealed class PostingsCursor
             while (accBits < width)
             {
                 if (byteIndex >= packed.Length)
-                    throw new InvalidDataException("倒排 doc 打包字节截断");
+                    throw new InvalidDataException("postings doc packed bytes truncated");
                 acc |= (ulong)packed[byteIndex++] << accBits;
                 accBits += 8;
             }
@@ -760,10 +760,10 @@ internal sealed class PostingsCursor
             acc >>= width;
             accBits -= width;
             if (i > 0 && delta == 0)
-                throw new InvalidDataException("倒排 doc 未严格递增");
+                throw new InvalidDataException("postings docs not strictly increasing");
             var doc = i == 0 ? delta : prevDoc + delta;
             if (doc > int.MaxValue)
-                throw new InvalidDataException("倒排 doc 越界");
+                throw new InvalidDataException("postings doc out of range");
             _docs[i] = prevDoc = (int)doc;
         }
     }
@@ -783,9 +783,9 @@ internal sealed class PostingsCursor
         var crc = reader.ReadUInt32();
 
         if (docCount != _docCount || lastDoc != (uint)_lastDoc)
-            throw new InvalidDataException("位置块与倒排块 doc 序列不匹配");
+            throw new InvalidDataException("position block doc sequence does not match the postings block");
         if ((flags & FlagHasPositions) == 0 || (flags & ~PositionsFlagsMask) != 0 || reserved != 0)
-            throw new InvalidDataException("位置块 flags / reserved 非法");
+            throw new InvalidDataException("invalid position block flags / reserved");
         var packed = (flags & FlagPositionsPacked) != 0;
 
         var flat = 0;
@@ -794,15 +794,15 @@ internal sealed class PostingsCursor
         {
             var delta = reader.ReadVarint();
             if (i > 0 && delta == 0)
-                throw new InvalidDataException("位置块 doc 未严格递增");
+                throw new InvalidDataException("position block docs not strictly increasing");
             var doc = i == 0 ? (long)delta : prevDoc + (long)delta;
             if (doc != _docs[i])
-                throw new InvalidDataException("位置块 doc 序列与倒排不一致");
+                throw new InvalidDataException("position block doc sequence does not match postings");
             prevDoc = (int)doc;
 
             var count = reader.ReadVarint();
             if (count != (ulong)_tfs[i])
-                throw new InvalidDataException("位置块 pos_count 与 tf 不符");
+                throw new InvalidDataException("position block pos_count does not match tf");
 
             EnsurePosCapacity(flat + (int)count);
             _posStart[i] = flat;
@@ -811,7 +811,7 @@ internal sealed class PostingsCursor
             {
                 var width = reader.ReadByte();
                 if (width > 31)
-                    throw new InvalidDataException("位置块打包位宽非法");
+                    throw new InvalidDataException("invalid position block packing width");
                 var byteCount = (int)(((long)count * width + 7) / 8);
                 DecodePackedPositions(reader.ReadBytes(byteCount), width, (int)count, flat);
                 flat += (int)count;
@@ -823,10 +823,10 @@ internal sealed class PostingsCursor
                 {
                     var posDelta = reader.ReadVarint();
                     if (j > 0 && posDelta == 0)
-                        throw new InvalidDataException("位置未严格递增");
+                        throw new InvalidDataException("positions not strictly increasing");
                     var pos = prevPos + (long)posDelta;
                     if (pos > int.MaxValue)
-                        throw new InvalidDataException("位置越界");
+                        throw new InvalidDataException("position out of range");
                     prevPos = (int)pos;
                     _posFlat[flat++] = prevPos;
                 }
@@ -835,7 +835,7 @@ internal sealed class PostingsCursor
 
         var bodyStart = start + PositionsHeaderSize;
         if (Crc32C.Compute(span.Slice(bodyStart, reader.Position - bodyStart)) != crc)
-            throw new InvalidDataException("位置块 CRC 不符");
+            throw new InvalidDataException("position block CRC mismatch");
 
         _positionsLoaded = true;
     }
@@ -854,7 +854,7 @@ internal sealed class PostingsCursor
             while (accBits < width)
             {
                 if (byteIndex >= packed.Length)
-                    throw new InvalidDataException("位置打包字节截断");
+                    throw new InvalidDataException("position packed bytes truncated");
                 acc |= (ulong)packed[byteIndex++] << accBits;
                 accBits += 8;
             }
@@ -863,10 +863,10 @@ internal sealed class PostingsCursor
             acc >>= width;
             accBits -= width;
             if (j > 0 && delta == 0)
-                throw new InvalidDataException("位置未严格递增");
+                throw new InvalidDataException("positions not strictly increasing");
             var pos = prevPos + delta;
             if (pos > int.MaxValue)
-                throw new InvalidDataException("位置越界");
+                throw new InvalidDataException("position out of range");
             prevPos = (int)pos;
             _posFlat[flat++] = prevPos;
         }

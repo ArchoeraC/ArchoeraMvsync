@@ -15,6 +15,7 @@ import 'library_search_rank.dart';
 import 'local_track.dart';
 import 'tracks_db.dart';
 import '../../stores/app_prefs.dart';
+import '../../l10n/l10n.dart' show currentL10n;
 import '../log/log.dart';
 import '../netease/track.dart';
 import '../search/search_models.dart';

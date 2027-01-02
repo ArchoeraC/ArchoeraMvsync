@@ -16,7 +16,7 @@ internal static class ResourceTests
     {
         if (!OperatingSystem.IsLinux())
         {
-            Program.Check("资源: StoreReader 句柄释放（非 Linux 跳过）", true);
+            Program.Check("resources: StoreReader handles are released (skipped outside Linux)", true);
             return;
         }
 
@@ -44,7 +44,7 @@ internal static class ResourceTests
                 _ = reader.Manifest;
             }
             var after = CountFds();
-            Program.Check("资源: StoreReader 反复打开不泄漏文件句柄",
+            Program.Check("resources: opening StoreReader repeatedly leaks no file handles",
                 after <= before + 2, $"fds {before} -> {after}");
         }
         finally

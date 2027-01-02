@@ -26,8 +26,8 @@ void main() {
     duration: const Duration(seconds: 1),
   );
 
-  group('页面事件推进阶段', () {
-    test('绑定动画 → opening；动画走完 → open；路由卸载 → closed', () {
+  group('page event phases', () {
+    test('animation bound -> opening, animation finished -> open, route unmounted -> closed', () {
       final route = newAnimation();
       addTearDown(route.dispose);
 
@@ -48,7 +48,7 @@ void main() {
       expect(controller.isOpen, isFalse);
     });
 
-    test('旧实例的卸载 / 收起事件不会清掉新实例（身份守卫）', () {
+    test('unmount / collapse events from the old instance do not clear the new one (identity guard)', () {
       final oldRoute = newAnimation();
       final newRoute = newAnimation();
       addTearDown(oldRoute.dispose);
@@ -63,7 +63,7 @@ void main() {
       expect(
         controller.animation,
         same(newRoute),
-        reason: '旧实例清空后壳层会拿到 0 动画，永久停在折叠/停绘态',
+        reason: 'after the old instance clears the shell gets a zero animation and stays collapsed / stopped forever',
       );
       expect(controller.phase, PlayerRoutePhase.opening);
 
@@ -75,7 +75,7 @@ void main() {
       expect(controller.phase, PlayerRoutePhase.closed);
     });
 
-    test('重复绑定同一动画只通知一次（幂等）', () async {
+    test('binding the same animation twice notifies once (idempotent)', () async {
       final route = newAnimation();
       addTearDown(route.dispose);
       var notifications = 0;
@@ -92,7 +92,7 @@ void main() {
       expect(notifications, 1);
     });
 
-    test('路由卸载后补发收起期间挂起的打开请求', () async {
+    test('a pending open request from the collapse phase is replayed after the route unmounts', () async {
       // 事件顺序：打开 →（收起命令由路由测试覆盖）→ 卸载。
       // 这里只验证「卸载事件会把状态收敛干净」，挂起补发在
       // player_route_open_close_test 里做端到端验证。
@@ -105,8 +105,8 @@ void main() {
     });
   });
 
-  group('通知时机', () {
-    test('状态同步生效、通知延后到微任务', () async {
+  group('notification timing', () {
+    test('state syncs immediately while the notification is deferred to a microtask', () async {
       final route = newAnimation();
       addTearDown(route.dispose);
       var seen = -1;
@@ -115,13 +115,13 @@ void main() {
       controller.routeAttached(route, null);
       // 事件当帧即可读到最新阶段（命令守卫依赖这一点）。
       expect(controller.phase, PlayerRoutePhase.opening);
-      expect(seen, -1, reason: '通知必须离开当前调用栈（构建期安全）');
+      expect(seen, -1, reason: 'the notification must leave the current stack (build-safe)');
 
       await pumpEventQueue();
       expect(seen, PlayerRoutePhase.opening.index);
     });
 
-    testWidgets('在 build 期上报事件不抛「构建期修改」异常', (tester) async {
+    testWidgets('reporting events during build does not throw a build-phase mutation error', (tester) async {
       final route = newAnimation();
       addTearDown(route.dispose);
       var reported = false;

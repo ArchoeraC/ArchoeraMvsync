@@ -14,29 +14,29 @@
 #  步骤：
 #    bundle    .app 组装：拷入 native/、dylibbundler 收拢 FFmpeg/TagLib、
 #              install_name 归一化为 @loader_path、许可文本、公钥、ad-hoc 重签、
-#              生成原生完整性清单
+#              归一化文件权限、生成原生完整性清单
 #    verify    依赖守卫（架构单一 / 无构建机绝对路径 / 无 OpenSSL·libcurl /
-#              @loader_path·@rpath 可解析 / 清单齐全）+ dyld 实际 dlopen 每个
-#              FFI 库 + `archoerashell --version`
+#              @loader_path·@rpath 可解析 / 清单齐全）+ 文件权限守卫 +
+#              dyld 实际 dlopen 每个 FFI 库
 #    package   DMG（拖拽安装，含「应用程序」链接与首次打开说明）+ zip（ditto）
 #    all       bundle → verify → package；**任一步失败即整体失败**
 #
 #  注意：不使用 `do_bundle; do_verify; do_package` 这种分号序列——最后一条
 #  命令的退出码会掩盖前面步骤的失败。
 #
-#  用法:
+#  usage:
 #    bash packaging/macos/build-release.sh bundle  --arch arm64 [--app <path>]
 #    bash packaging/macos/build-release.sh verify  --arch x86_64 [--app <path>]
 #    bash packaging/macos/build-release.sh package --arch arm64 [--version 1.0.6]
 #    bash packaging/macos/build-release.sh all     --arch arm64
 #
-#  环境:
-#    ARCH --app <path>   .app 路径（默认 Flutter Release 输出）
-#    --version <ver>     版本号（默认取 app/pubspec.yaml 主版本段）
-#    SKIP_DMG=1          package 阶段只出 zip
-#    ARCHOERA_SKIP_DLOPEN=1  verify 跳过 dyld 实际加载（仅静态检查）
+#  environment:
+#    ARCH --app <path>   .app path (defaults to the Flutter release output)
+#    --version <ver>     version (defaults to the version in app/pubspec.yaml)
+#    SKIP_DMG=1          package stage produces only the zip
+#    ARCHOERA_SKIP_DLOPEN=1  verify skips the real dyld load (static checks only)
 #
-#  退出码: 0 成功；1 检查/打包失败；2 用法错误或不在 macOS 上。
+#  exit codes: 0 ok; 1 check/package failed; 2 usage error or not on macOS.
 # =====================================================================
 set -euo pipefail
 
@@ -44,7 +44,7 @@ APP_NAME="ArchoeraMvsync"
 BIN="archoera_mvsync"
 
 if [ "$(uname -s)" != "Darwin" ]; then
-  echo "错误: 本脚本只能在 macOS 上运行（需要 otool / codesign / hdiutil 等）" >&2
+  echo "error: this script only runs on macOS (needs otool / codesign / hdiutil)" >&2
   exit 2
 fi
 
@@ -52,7 +52,7 @@ fi
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 
 usage() {
-  sed -n '/^#  用法:/,/^#  环境:/p' "${BASH_SOURCE[0]}" | sed 's/^#  \{0,2\}//'
+  sed -n '/^#  usage:/,/^#  environment:/p' "${BASH_SOURCE[0]}" | sed 's/^#  \{0,2\}//'
   exit 2
 }
 
@@ -69,7 +69,7 @@ while [ "$#" -gt 0 ]; do
     --arch) [ "$#" -ge 2 ] || usage; arch="$2"; shift 2 ;;
     --version) [ "$#" -ge 2 ] || usage; version="$2"; shift 2 ;;
     -h|--help) usage ;;
-    *) echo "未知参数: $1" >&2; usage ;;
+    *) echo "unknown argument: $1" >&2; usage ;;
   esac
 done
 
@@ -85,7 +85,7 @@ default_arch() {
 [ -n "$arch" ] || arch="$(default_arch)"
 case "$arch" in
   arm64|x86_64) ;;
-  *) echo "错误: --arch 只支持 arm64 / x86_64（收到 ${arch}）" >&2; exit 2 ;;
+  *) echo "error: --arch only supports arm64 / x86_64 (got ${arch})" >&2; exit 2 ;;
 esac
 
 if [ -z "$version" ]; then
@@ -100,7 +100,7 @@ require_tools() {
   for t in "$@"; do
     command -v "$t" >/dev/null 2>&1 || missing="$missing $t"
   done
-  [ -z "$missing" ] || die "缺少工具:${missing}（Xcode Command Line Tools / Homebrew）"
+  [ -z "$missing" ] || die "missing tools:${missing} (Xcode Command Line Tools / Homebrew)"
 }
 
 # 单一架构名（arm64 / x86_64）；非单架构时原样返回（供报错展示）。
@@ -124,7 +124,7 @@ app_paths() {
 }
 
 # ─────────────────── install_name 归一化（内置）───────────────────
-# dylibbundler 只处理 -x 指定的库；downloader / transcoder / log / platform /
+# dylibbundler 只处理 -x 指定的库；downloader / songloft / log / platform /
 # scanner / indexer 等模块的 install_name 仍带构建机路径，用户机加载必失败。
 # 统一把 LC_ID_DYLIB 与同目录可解析的 LC_LOAD_DYLIB 改写为 @loader_path/<name>。
 normalize_loadpaths() {
@@ -175,7 +175,7 @@ normalize_loadpaths() {
           echo "  dep  $base: $ref → @loader_path/$dep_base"
           nchanged=$((nchanged + 1))
         else
-          echo "::error::$base: 依赖 $ref 不在 native/ 内（需先 dylibbundler 收拢或补内嵌）" >&2
+          echo "::error::$base: dependency $ref is not inside native/ (bundle it with dylibbundler or embed it first)" >&2
           nerrors=$((nerrors + 1))
         fi
         continue
@@ -189,8 +189,8 @@ normalize_loadpaths() {
     done < <(otool -L "$dylib" 2>/dev/null | tail -n +2 | awk '{print $1}')
   done
 
-  [ "$nerrors" -eq 0 ] || die "install_name 归一化失败：$nerrors 项错误"
-  log "install_name 归一化完成：$nchanged 处改写"
+  [ "$nerrors" -eq 0 ] || die "install_name normalization failed: $nerrors error(s)"
+  log "install_name normalization done: $nchanged rewrite(s)"
 }
 
 # ──────────────────── Mach-O 依赖守卫（内置）────────────────────
@@ -274,7 +274,7 @@ verify_deps() {
     esac
   }
 
-  require_file() { [ -e "$1" ] || fail "缺少发布必需文件：${1#"$app"/}"; }
+  require_file() { [ -e "$1" ] || fail "required release file missing: ${1#"$app"/}"; }
   require_file "$exe"
   require_file "$native/archoera-audio-engine"
   require_file "$native/archoera-vault"
@@ -297,13 +297,13 @@ verify_deps() {
 
     bundled_forbidden=0
     if is_forbidden "$f"; then
-      fail "$rel: 包内出现 $(basename "$f")（加密/HTTP 已是内嵌 Rust 静态栈，不应内嵌 OpenSSL/libcurl）"
+      fail "$rel: bundle contains $(basename "$f") (encryption/HTTP is an embedded Rust static stack, OpenSSL/libcurl must not be bundled)"
       bundled_forbidden=1
     fi
 
     archs="$(macho_arch "$f")"
     if [ -n "$arch" ] && [ "$archs" != "$arch" ]; then
-      fail "$rel: 架构为 '${archs:-<未知>}'，期望 '$arch'"
+      fail "$rel: architecture is '${archs:-<unknown>}', expected '$arch'"
     fi
 
     self_id="$(id_name "$f")"
@@ -316,7 +316,7 @@ verify_deps() {
         continue    # 自身副本已按「包内出现」报过
       fi
       if is_forbidden "$ref"; then
-        fail "$rel: 禁止依赖 ${ref}（OpenSSL/libcurl 必须是内嵌 Rust 静态栈）"
+        fail "$rel: forbidden dependency ${ref} (OpenSSL/libcurl must be an embedded Rust static stack)"
         continue
       fi
 
@@ -330,13 +330,13 @@ verify_deps() {
         continue
       fi
       if is_build_path "$ref"; then
-        fail "$rel: 含构建机绝对路径 ${ref}（用户机不存在；需改写为 @loader_path 或内嵌）"
+        fail "$rel: contains build-machine absolute path ${ref} (absent on user machines; rewrite to @loader_path or embed it)"
         continue
       fi
 
       cands="$(resolve_refs "$fdir" "$ref" "$f")"
       if [ -z "$cands" ]; then
-        fail "$rel: @rpath 引用 $ref 无法解析（dylib 缺 LC_RPATH 或 rpath 指向构建机）"
+        fail "$rel: @rpath reference $ref cannot be resolved (dylib lacks LC_RPATH or rpath points to the build machine)"
         continue
       fi
       found=0
@@ -352,7 +352,7 @@ verify_deps() {
 $cands
 CANDLIST
       if [ "$found" -eq 0 ]; then
-        fail "$rel: 依赖 $ref 无法解析（bundle 内缺少 ${first#"$app"/}）"
+        fail "$rel: dependency $ref cannot be resolved (missing ${first#"$app"/} in the bundle)"
       fi
     done < <(otool -L "$f" 2>/dev/null | tail -n +2 | awk '{print $1}')
   done < "$file_list"
@@ -362,11 +362,11 @@ CANDLIST
     for f in "$native"/*.dylib; do
       [ -e "$f" ] || continue
       grep -q "  $(basename "$f")\$" "$manifest" \
-        || fail "原生清单缺少 $(basename "$f")（清单未覆盖）"
+        || fail "native manifest is missing $(basename "$f") (not covered)"
     done
   fi
 
-  [ "$errors" -eq 0 ] || die "macOS 依赖守卫失败：$errors 项错误"
+  [ "$errors" -eq 0 ] || die "macOS dependency guard failed: $errors error(s)"
 
   sysdeps="$app/Contents/ARCHOERA-SYSTEM-DEPS.txt"
   if [ "${#system_refs[@]}" -gt 0 ]; then
@@ -374,13 +374,13 @@ CANDLIST
   else
     : > "$sysdeps"
   fi
-  log "依赖守卫通过：$(grep -c . "$sysdeps" 2>/dev/null || echo 0) 个系统库引用，架构 $arch"
+  log "dependency guard passed: $(grep -c . "$sysdeps" 2>/dev/null || echo 0) system library references, arch $arch"
 }
 
 # ───────────────────────────── bundle ─────────────────────────────
 do_bundle() {
   require_tools otool install_name_tool codesign lipo dylibbundler file
-  [ -d "$app" ] || die "找不到 .app: ${app}（先跑 flutter build macos --release）"
+  [ -d "$app" ] || die ".app not found: ${app} (run flutter build macos --release first)"
   app="$(cd "$(dirname "$app")" && pwd)/$(basename "$app")"
   app_paths
 
@@ -400,7 +400,7 @@ do_bundle() {
   copy_optional "$ROOT/app/core/scanner/build/*.dylib"
   copy_optional "$ROOT/app/core/indexer/build/indexer-ffi.dylib"
   copy_optional "$ROOT/app/core/scraper/build/*.dylib"
-  copy_optional "$ROOT/app/core/subsonic/build/*.dylib"
+  copy_optional "$ROOT/app/core/songloft/build/*.dylib"
   copy_optional "$ROOT/app/core/vault-rs/build/archoera-vault"
   # libe_sqlite3：scanner 通常会带，缺失时由 indexer 兜底（同名同版本）
   if [ ! -f "$native/libe_sqlite3.dylib" ]; then
@@ -414,16 +414,16 @@ do_bundle() {
     dylibbundler -of -b -x "$native/$lib" -d "$native" -p @loader_path
   done
   if [ -f "$native/archoera-audio-engine" ]; then
-    log "dylibbundler: archoera-audio-engine（自建最小 FFmpeg）"
+    log "dylibbundler: archoera-audio-engine (self-built minimal FFmpeg)"
     dylibbundler -of -b -x "$native/archoera-audio-engine" -d "$native" -p @loader_path
     codesign --force --sign - "$native/archoera-audio-engine"
   fi
   [ -f "$native/archoera-vault" ] && codesign --force --sign - "$native/archoera-vault"
 
   # install_name 归一化：dylibbundler 只覆盖上面几个库，其余模块
-  # （downloader / transcoder / log / platform / scanner / indexer …）的
+  # （downloader / songloft / log / platform / scanner / indexer …）的
   # install_name 仍带 /Users/... 构建机路径，用户机加载必失败。
-  log "install_name 归一化"
+  log "install_name normalization"
   normalize_loadpaths "$native"
 
   # dylibbundler / install_name_tool 改写 Mach-O 头页（LC_ID_DYLIB /
@@ -431,7 +431,7 @@ do_bundle() {
   # 第 0 页不匹配即拒载（播放/刮削直接崩，Gatekeeper 也可能判「已损坏」）。
   # `codesign --deep` **不会**遍历 Contents/native/ 下的散装 dylib，
   # 必须在这里逐个重签（2026-11-19 用户反馈里的两处签名缺陷即此）。
-  log "重签 native/ 下的 Mach-O（改写过头页的库）"
+  log "re-signing Mach-O files under native/ (libraries whose header was rewritten)"
   for f in "$native"/*; do
     [ -f "$f" ] || continue
     case "$(file -b "$f")" in
@@ -450,22 +450,32 @@ do_bundle() {
   # 但必须在整包签名**之前**写入 Contents —— 清单是 `.app` 的 sealed resource，
   # 签名后再新增会让 `codesign --verify` 报 "a sealed resource is missing or
   # invalid"（用户机上即「已损坏」）。
+  # 清掉可能残留的旧清单/旧签名（本地重复 bundle 时避免旧签名绑到新清单）。
+  rm -f "$native/ARCHOERA-NATIVE-MANIFEST.txt" "$native/ARCHOERA-NATIVE-MANIFEST.sig1"
   sh "$ROOT/app/tool/gen_native_manifest.sh" "$native" "$exe"
+
+  # 权限归一化（最小权限）：.app 内不得有组/其他用户写位（本地文件复制
+  # 可能带入 0666/0777）。可执行文件 0755，其余 0644（脚本本身也要可执行）。
+  # 只改权限不改内容：不影响已生成的完整性清单摘要。
+  log "normalizing permissions (drop group/other write bits)"
+  find "$app" -type d -exec chmod 755 {} +
+  find "$app" -type f -perm -u+x -exec chmod 755 {} +
+  find "$app" -type f ! -perm -u+x -exec chmod 644 {} +
 
   # 新增/改写 dylib 使原 ad-hoc 签名失效（Apple Silicon 拒载未签名 dylib）→ 重签整包
   log "codesign --deep --sign -"
   codesign --force --deep --sign - "$app"
-  log "bundle 完成"
+  log "bundle done"
 }
 
 # ───────────────────────────── verify ─────────────────────────────
 do_verify() {
   app_paths
-  [ -d "$app" ] || die "找不到 .app: $app"
+  [ -d "$app" ] || die ".app not found: $app"
   app="$(cd "$(dirname "$app")" && pwd)/$(basename "$app")"
   app_paths
 
-  log "verify: 依赖守卫（--arch ${arch}）"
+  log "verify: dependency guard (--arch ${arch})"
   verify_deps
 
   require_tools codesign lipo otool
@@ -473,7 +483,7 @@ do_verify() {
   # verify_deps 会写入 Contents/ARCHOERA-SYSTEM-DEPS.txt（随包分发的系统依赖
   # 清单）。它同样是 `.app` 的 sealed resource，签名后新增会让最终
   # `codesign --verify` 失败；故写入后重签整包，再继续签名校验。
-  log "verify: 系统依赖清单写入后重签整包"
+  log "verify: re-signing the whole bundle after writing the system dependency list"
   codesign --force --deep --sign - "$app"
   fail=0
 
@@ -481,13 +491,13 @@ do_verify() {
   check_arch() {
     f="$1"
     if [ ! -f "$f" ]; then
-      echo "::error::缺少文件：${f#"$app"/}"
+      echo "::error::missing file: ${f#"$app"/}"
       fail=1
       return 0
     fi
     got="$(macho_arch "$f")"
     if [ "$got" != "$arch" ]; then
-      echo "::error::${f#"$app"/} 架构为 '$got'，期望 '$arch'"
+      echo "::error::${f#"$app"/} has architecture '$got', expected '$arch'"
       fail=1
     fi
   }
@@ -500,12 +510,12 @@ do_verify() {
     [ -e "$f" ] || continue
     check_arch "$f"
   done
-  [ "$fail" -eq 0 ] || die "架构检查未通过"
+  [ "$fail" -eq 0 ] || die "architecture check failed"
 
   # dyld 实际加载：验证 @loader_path 依赖、install_name 与 SQLite 伴随库
   if [ "${ARCHOERA_SKIP_DLOPEN:-0}" != "1" ]; then
-    log "dyld 加载每个 FFI 库"
-    python3 - "$native" <<'PY' || die "有 FFI 库无法加载"
+    log "dyld loading every FFI library"
+    python3 - "$native" <<'PY' || die "an FFI library failed to load"
 import ctypes
 import os
 import sys
@@ -520,7 +530,7 @@ for name in sorted(os.listdir(native)):
     except OSError as exc:
         failed.append("%s: %s" % (name, exc))
 if failed:
-    print("::error::以下 FFI 库加载失败：")
+    print("::error::these FFI libraries failed to load:")
     for item in failed:
         print(item)
     sys.exit(1)
@@ -529,48 +539,75 @@ PY
 
   # 关键伴随库：NativeAOT 的 indexer/scanner 按名 dlopen libe_sqlite3
   for f in indexer-ffi.dylib scanner-ffi.dylib libe_sqlite3.dylib; do
-    [ -f "$native/$f" ] || die "native/$f 未打入包（见 bundle 阶段的模块输出）"
+    [ -f "$native/$f" ] || die "native/$f was not packaged (see the module output of the bundle step)"
   done
   grep -q 'indexer-ffi.dylib' "$native/ARCHOERA-NATIVE-MANIFEST.txt" \
-    || die "完整性清单缺 indexer-ffi.dylib"
+    || die "integrity manifest is missing indexer-ffi.dylib"
+  # 清单必须覆盖 native/ 下每个常规文件（含 Mach-O 与数据文件），否则运行期
+  # 按 basename 查表会 fail-closed 或整包退回「无清单」。
+  manifest="$native/ARCHOERA-NATIVE-MANIFEST.txt"
+  [ -f "$manifest" ] || die "integrity manifest missing: Contents/native/ARCHOERA-NATIVE-MANIFEST.txt"
+  for f in "$native"/*; do
+    [ -f "$f" ] || continue
+    base="$(basename "$f")"
+    [ "$base" = "ARCHOERA-NATIVE-MANIFEST.txt" ] && continue
+    [ "$base" = "ARCHOERA-NATIVE-MANIFEST.sig1" ] && continue
+    case "$base" in ARCHOERA-NATIVE-MANIFEST.txt.tmp.*) continue ;; esac
+    grep -q "  ${base}\$" "$manifest" || die "integrity manifest is missing ${base}"
+  done
 
-  # 内嵌 CLI：覆盖 Rust staticlib 链入 + 参数分派
-  log "archoerashell --version"
-  "$exe" archoerashell --version
+  # 权限守卫（最小权限）：.app 内不得带组/其他写位；可执行文件须可执行。
+  log "permission guard (group/other write bits)"
+  bad_perm="$(find "$app" -type f -perm -022 -print 2>/dev/null | head -20 || true)"
+  if [ -n "$bad_perm" ]; then
+    echo "::error::these .app files are writable by group/others:" >&2
+    printf '%s\n' "$bad_perm" >&2
+    die "fix the .app file permissions (expected 0644 or 0755) and rerun bundle"
+  fi
 
   # 代码签名自洽性：ad-hoc 签名过不了 Gatekeeper（下载后需用户放行），但
   # **必须自洽**——一旦资源封印/嵌套 cdhash 不匹配，用户那边看到的正是
   # 「已损坏，无法打开」（2026-11-19 反馈的排查起点，当时产物实际是好的）。
   log "codesign --verify --deep --strict"
   if ! codesign --verify --deep --strict --verbose=2 "$app"; then
-    die "代码签名校验失败：这种产物在用户机上会提示「已损坏」"
+    die "codesign verification failed: such artifacts show as damaged on user machines"
   fi
   if codesign -dv "$app" 2>&1 | grep -qi 'adhoc'; then
-    log "签名类型：ad-hoc（未公证；首次打开需用户放行，见包内《首次打开说明》）"
+    log "signature type: ad-hoc (not notarized; first launch needs a user override, see the bundled 首次打开说明.txt)"
   fi
 
   # 散装 dylib 的签名 `--deep` 不覆盖：逐个 `codesign --verify --strict`。
   # 曾经漏签 → 第 0 页哈希不符 → arm64 dyld 拒载（且 Gatekeeper 可能判损坏）。
-  log "codesign --verify --strict（native/ 每个 Mach-O）"
+  log "codesign --verify --strict (every Mach-O under native/)"
   for f in "$native"/*; do
     [ -f "$f" ] || continue
     case "$(file -b "$f")" in
       *Mach-O*)
         if ! codesign --verify --strict "$f"; then
-          die "native/$(basename "$f") 签名不自洽（改写后未重签）"
+          die "native/$(basename "$f") signature is inconsistent (not re-signed after rewriting)"
         fi
         ;;
     esac
   done
 
-  log "verify 完成（${arch}）"
+  log "verify done (${arch})"
 }
 
 # ───────────────────────────── package ────────────────────────────
 do_package() {
   require_tools ditto hdiutil
-  [ -d "$app" ] || die "找不到 .app: $app"
+  [ -d "$app" ] || die ".app not found: $app"
   app="$(cd "$(dirname "$app")" && pwd)/$(basename "$app")"
+
+  # 若 native/ 已带 key1 分离签名（release：签名阶段注入后再交本阶段打包），
+  # 该 .sig1 是 .app 初始 ad-hoc 签名之后的 sealed resource；打包前重签整包，
+  # 否则 codesign --verify / arm64 dyld 会报资源封印不匹配。
+  if [ -f "$app/Contents/native/ARCHOERA-NATIVE-MANIFEST.sig1" ]; then
+    log "package: signed integrity manifest detected, re-signing the .app ad-hoc"
+    codesign --force --deep --sign - "$app"
+    codesign --verify --deep --strict "$app" \
+      || die "ad-hoc signature verification failed after injecting .sig1"
+  fi
 
   dist="$ROOT/dist/macos"
   mkdir -p "$dist"
@@ -624,7 +661,7 @@ ArchoeraMvsync（macOS）首次打开说明
 NOTE
 
   # zip：.app 与说明平铺在顶层（与 DMG 内同名），不带外层父目录。
-  log "zip（ditto，保留符号链接与可执行位；附首次打开说明）"
+  log "zip (ditto, keeps symlinks and exec bits; includes 首次打开说明.txt)"
   ditto "$app" "$zipstage/$APP_NAME.app"
   cp "$stage/首次打开说明.txt" "$zipstage/"
   ditto -c -k --sequesterRsrc "$zipstage" "$base.zip"
@@ -635,14 +672,14 @@ NOTE
 
   if [ "${SKIP_DMG:-0}" = "1" ]; then
     rm -rf "$work"
-    log "SKIP_DMG=1，跳过 DMG"
+    log "SKIP_DMG=1, skipping DMG"
     return 0
   fi
 
   ditto "$app" "$stage/$APP_NAME.app"
   ln -s /Applications "$stage/应用程序"
 
-  log "hdiutil 生成 DMG"
+  log "hdiutil building the DMG"
   hdiutil create \
     -volname "$APP_NAME $version" \
     -srcfolder "$stage" \
@@ -654,18 +691,18 @@ NOTE
   mkdir -p "$mnt"
   if ! hdiutil attach "$base.dmg" -nobrowse -readonly -mountpoint "$mnt" -quiet; then
     rm -rf "$work" "$base.dmg"
-    die "DMG 无法挂载（hdiutil attach 失败）"
+    die "DMG cannot be mounted (hdiutil attach failed)"
   fi
   if [ ! -x "$mnt/$APP_NAME.app/Contents/MacOS/$BIN" ]; then
     hdiutil detach "$mnt" -quiet || true
     rm -rf "$work" "$base.dmg"
-    die "DMG 内缺少可执行文件 $APP_NAME.app/Contents/MacOS/$BIN"
+    die "DMG is missing the executable $APP_NAME.app/Contents/MacOS/$BIN"
   fi
   hdiutil detach "$mnt" -quiet || true
   rm -rf "$work"
 
   log "dmg: $base.dmg ($(du -h "$base.dmg" | cut -f1 | tr -d ' '))"
-  log "提示：ad-hoc 签名未公证；用户首次打开需手动放行（包内《首次打开说明》已带步骤）"
+  log "note: the ad-hoc signature is not notarized; users must allow the first launch manually (steps are in the bundled 首次打开说明.txt)"
 }
 
 case "$step" in

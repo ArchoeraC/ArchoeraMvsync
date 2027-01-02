@@ -1479,7 +1479,7 @@ pub fn getSignedBits(gb: *Bits, n: usize) i32 {
     return @intCast(v);
 }
 
-test "getSignedBits 符号扩展" {
+test "getSignedBits sign extension" {
     var buf: [1]u8 = @splat(0);
     var w = BitWriter{ .buf = &buf };
     w.write(6, 0x20); // -32

@@ -11,6 +11,7 @@ import 'package:ffi/ffi.dart';
 import 'package:flutter/foundation.dart' show ValueNotifier, visibleForTesting;
 
 import '../../stores/app_prefs.dart';
+import '../../l10n/l10n.dart' show currentL10n;
 import '../log/log.dart';
 import '../scanner/library_scanner.dart';
 import 'data_pack_check.dart';
@@ -28,7 +29,7 @@ part 'search_service/lifecycle.dart';
 
 /// 本地曲库搜索索引服务（单例编排器，**总开关门控**）。
 ///
-/// 设计文档 `docs/local-search-index-plan.md` §2.4 / §9.3：
+/// 设计文档 `docs/archive/local-search-index-plan.md` §2.4 / §9.3：
 ///   - 总开关 `enableLocalSearchIndex` **默认关**；关闭时**不解析 / 不加载**
 ///     indexer 模块、**不建库**、**不查询**，[search] 直接返回 null（调用方
 ///     回退现有 `LIKE`），零成本；

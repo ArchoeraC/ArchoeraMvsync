@@ -12,7 +12,7 @@ namespace Archoera.Indexer;
 internal static partial class Replay
 {
     private const string Usage = """
-        用法: indexer replay run --index <search.db> --queries <queries.jsonl> --out <run.json>
+        usage: indexer replay run --index <search.db> --queries <queries.jsonl> --out <run.json>
                                  [--limit <n>] [--repeats <n>] [--commit <sha>] [--corpus-hash <hex>]
               indexer replay corpus --library <library.db> --tracks <n> --out <subset.db>
               indexer replay sample --log <queries-log.jsonl> --out <queries.jsonl>

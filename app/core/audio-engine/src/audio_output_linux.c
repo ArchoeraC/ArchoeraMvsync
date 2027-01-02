@@ -461,8 +461,8 @@ static void ao_pin_runtime_modules(void)
     }
     pthread_mutex_unlock(&lock);
     if (added > 0) {
-        ERA_LOGD(NULL, "[audio-output] 已固定 %d 个运行期音频插件模块"
-                       "（避免会话切换 unmap data-loop 线程代码）\n", added);
+        ERA_LOGD(NULL, "[audio-output] pinned %d runtime audio plugin modules"
+                       " (avoid unmap of data-loop thread code on session switch)\n", added);
     }
 }
 

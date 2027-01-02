@@ -75,7 +75,7 @@ void main() {
   });
 
   group('SearchIndexDiagnostics.fromHealth', () {
-    test('未就绪载荷 → null（设置页不显示诊断块）', () {
+    test('not-ready payload -> null (no diagnostics block on the settings page)', () {
       expect(
         SearchIndexDiagnostics.fromHealth({'api': 2, 'ready': false}),
         isNull,
@@ -83,7 +83,7 @@ void main() {
       expect(SearchIndexDiagnostics.fromHealth(null), isNull);
     });
 
-    test('缺键载荷 → 字段为空、行可省略', () {
+    test('payloads missing keys -> empty fields, rows omittable', () {
       final d = SearchIndexDiagnostics.fromHealth({'ready': true})!;
       expect(d.generation, isNull);
       expect(d.schemaVersion, isNull);
@@ -99,7 +99,7 @@ void main() {
       expect(d.confidenceTotal, 0);
     });
 
-    test('完整载荷 → 解析世代 / 版本 / 数据包 / 置信度', () {
+    test('full payload -> parsed generation / version / data pack / confidence', () {
       final d = SearchIndexDiagnostics.fromHealth(_readyHealth())!;
       expect(d.generation, 7);
       expect(d.schemaVersion, 4);
@@ -114,13 +114,13 @@ void main() {
       expect(d.confidenceTotal, 10);
     });
 
-    test('数据包短 id：去掉 sha256: 前缀后取前 12 个十六进制字符', () {
+    test('short data pack id: strips the sha256: prefix and takes the first 12 hex chars', () {
       final d = SearchIndexDiagnostics.fromHealth(_readyHealth())!;
       expect(d.dataPackId, _packId);
       expect(d.shortDataPackId, '3583c58d4fc8');
     });
 
-    test('非 sha256 前缀 / 非十六进制 id 安全退化', () {
+    test('non-sha256 prefixes / non-hex ids degrade safely', () {
       final d = SearchIndexDiagnostics.fromHealth({
         'ready': true,
         'dataPack': {'id': 'pack-2026-11-26-abcdef'},
@@ -134,7 +134,7 @@ void main() {
       expect(shortId.shortDataPackId, 'abc');
     });
 
-    test('歌词置信度全 0 → 不显示分布行（total == 0）', () {
+    test('all-zero lyrics confidence -> no distribution row (total == 0)', () {
       final d = SearchIndexDiagnostics.fromHealth(
         _readyHealth(high: 0, medium: 0, low: 0, none: 0),
       )!;
@@ -142,7 +142,7 @@ void main() {
       expect(d.confidenceHigh, 0);
     });
 
-    test('降级能力按去重后的数量统计，并回退顶层 missing', () {
+    test('degraded capabilities count after dedup and fall back to the top-level missing', () {
       final d = SearchIndexDiagnostics.fromHealth(
         _readyHealth(
           degraded: const ['cross_lingual', 'cross_lingual', 'pinyin'],
@@ -161,7 +161,7 @@ void main() {
       expect(onlyTopLevel.capabilityIssueCount, 2);
     });
 
-    test('dataPack 状态 false 也完整保留（由 UI 显示为缺失 / 不同源）', () {
+    test('dataPack status false is still preserved verbatim (the UI shows it as missing / different source)', () {
       final d = SearchIndexDiagnostics.fromHealth(
         _readyHealth(match: false, present: false, foundationOk: false),
       )!;
@@ -171,8 +171,8 @@ void main() {
     });
   });
 
-  group('SearchService 健康快照', () {
-    test('refreshHealth 用 debug seam 填充缓存，不触碰 FFI', () async {
+  group('SearchService health snapshot', () {
+    test('refreshHealth fills the cache through the debug seam without touching FFI', () async {
       SearchService.instance.debugDataPackHealthOverride = _readyHealth;
       final snapshot = await SearchService.instance.refreshHealth();
       expect(snapshot, isNotNull);
@@ -180,7 +180,7 @@ void main() {
       expect(SearchIndexDiagnostics.fromHealth(snapshot!)!.generation, 7);
     });
 
-    test('refreshHealth 接缝抛异常 → 保留旧快照且不抛到调用方', () async {
+    test('refreshHealth seam throws -> keeps the old snapshot and does not rethrow to the caller', () async {
       SearchService.instance.debugDataPackHealthOverride = _readyHealth;
       await SearchService.instance.refreshHealth();
       expect(SearchService.instance.healthSnapshot, isNotNull);
@@ -188,11 +188,11 @@ void main() {
       SearchService.instance.debugDataPackHealthOverride = () =>
           throw StateError('boom');
       final snapshot = await SearchService.instance.refreshHealth();
-      expect(snapshot, isNotNull, reason: '失败时返回旧缓存');
+      expect(snapshot, isNotNull, reason: 'returns the stale cache on failure');
       expect(SearchService.instance.healthSnapshot, isNotNull);
     });
 
-    test('refreshHealth 接缝返回 null → 清空缓存（旧原生库 / 未就绪）', () async {
+    test('refreshHealth seam returns null -> cache cleared (old native library / not ready)', () async {
       SearchService.instance.debugDataPackHealthOverride = _readyHealth;
       await SearchService.instance.refreshHealth();
       SearchService.instance.debugDataPackHealthOverride = () => null;
@@ -202,7 +202,7 @@ void main() {
     });
   });
 
-  group('SearchSection 诊断块', () {
+  group('SearchSection diagnostics block', () {
     Widget wrap() => ProviderScope(
       overrides: [
         appPrefsProvider.overrideWith(
@@ -218,7 +218,7 @@ void main() {
       ),
     );
 
-    testWidgets('索引就绪 + 快照 → 显示版本 / 数据包 / 置信度行', (tester) async {
+    testWidgets('index ready + snapshot -> shows version / data pack / confidence rows', (tester) async {
       SearchService.instance.debugSetStatus(LocalSearchStatus.ready);
       SearchService.instance.debugDataPackHealthOverride = () =>
           _readyHealth(degraded: const ['cross_lingual']);
@@ -238,7 +238,7 @@ void main() {
       expect(find.textContaining('High 3'), findsOneWidget);
     });
 
-    testWidgets('快照为 null / 未就绪 → 诊断行整块省略', (tester) async {
+    testWidgets('snapshot null / not ready -> the whole diagnostics block is omitted', (tester) async {
       SearchService.instance.debugSetStatus(LocalSearchStatus.ready);
       // 未就绪载荷：formatter 返回 null。
       SearchService.instance.debugDataPackHealthOverride = () => {

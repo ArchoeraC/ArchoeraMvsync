@@ -12,22 +12,25 @@ mixin _QqLibraryMixin on _QqMusicApiBase {
   /// `modules/user_playlist.dart`），提升可用性。
   Future<Map<String, dynamic>> _favoritePage(int page, int num) async {
     try {
+      final l10n = currentL10n();
       final body = await qmCall('favorite_list', {'page': page, 'num': num});
-      if (body is! Map) throw QqApiException('QM：收藏列表响应异常');
+      if (body is! Map) throw QqApiException(l10n.qqErrLikedListBadResponse);
       final map = Map<String, dynamic>.from(body);
       final code = map['code'];
       if (code == 301 || map['loggedIn'] == false) {
-        throw QqApiException('需要登录 QM账号');
+        throw QqApiException(l10n.qqErrLoginRequired, loginRequired: true);
       }
       if (code != 200) {
         final msg = map['message']?.toString();
         throw QqApiException(
-          msg?.isNotEmpty == true ? 'QM收藏：$msg' : 'QM收藏：读取失败 code=$code',
+          msg?.isNotEmpty == true
+              ? l10n.qqErrFavListWithMsg(msg: msg!)
+              : l10n.qqErrFavReadFailed(code: int.tryParse('$code') ?? 0),
         );
       }
       return map;
     } on QqApiException catch (e) {
-      if (e.message.contains('需要登录')) rethrow;
+      if (e.loginRequired) rethrow;
       return _favoritePageViaFcg(page, num);
     } catch (_) {
       // 传输 / 超时 / 非 JSON 等异常也回退 fcg 稳定 GET（此前只捕获
@@ -46,12 +49,18 @@ mixin _QqLibraryMixin on _QqMusicApiBase {
         : const <String, dynamic>{};
     final code = raw['code'];
     if (code == 301 || raw['loggedIn'] == false) {
-      throw QqApiException('需要登录 QM账号');
+      throw QqApiException(
+        currentL10n().qqErrLoginRequired,
+        loginRequired: true,
+      );
     }
     if (code != 200) {
+      final l10n = currentL10n();
       final msg = raw['message']?.toString();
       throw QqApiException(
-        msg?.isNotEmpty == true ? 'QM收藏：$msg' : 'QM收藏：读取失败 code=$code',
+        msg?.isNotEmpty == true
+            ? l10n.qqErrFavListWithMsg(msg: msg!)
+            : l10n.qqErrFavReadFailed(code: int.tryParse('$code') ?? 0),
       );
     }
     final songs = (raw['songs'] as List?) ?? const [];
@@ -181,26 +190,31 @@ mixin _QqLibraryMixin on _QqMusicApiBase {
   ///   缺失时抛可读错误（不猜测、不静默跳过）。
   /// - 失败抛 [QqApiException]（message 可展示；由红心控制器回滚本地）。
   Future<void> like(String mid, {required bool like, String? songId}) async {
+    final l10n = currentL10n();
     if (mid.trim().isEmpty) {
-      throw QqApiException('QM：缺少 songmid，无法收藏');
+      throw QqApiException(l10n.qqErrMissingSongMidFav);
     }
     final sid = songId?.trim() ?? '';
     if (sid.isEmpty || int.tryParse(sid) == null) {
-      throw QqApiException('QM：缺少歌曲数字 id（songId），无法${like ? '收藏' : '取消收藏'}');
+      throw QqApiException(
+        like ? l10n.qqErrMissingSongIdFav : l10n.qqErrMissingSongIdUnfav,
+      );
     }
     final body = await qmCall(like ? 'favorite_add' : 'favorite_remove', {
       'songId': sid,
       'mid': mid,
     });
-    if (body is! Map) throw QqApiException('QM：收藏操作响应异常');
+    if (body is! Map) throw QqApiException(l10n.qqErrFavOpBadResponse);
     final code = body['code'];
     if (code == 301 || body['loggedIn'] == false) {
-      throw QqApiException('需要登录 QM账号');
+      throw QqApiException(l10n.qqErrLoginRequired, loginRequired: true);
     }
     if (code != 200 || body['ok'] != true) {
       final msg = body['message']?.toString();
       throw QqApiException(
-        msg?.isNotEmpty == true ? 'QM收藏失败：$msg' : 'QM收藏失败（实验接口未确认）',
+        msg?.isNotEmpty == true
+            ? l10n.qqErrFavFailedWithMsg(msg: msg!)
+            : l10n.qqErrFavFailedUnconfirmed,
       );
     }
   }

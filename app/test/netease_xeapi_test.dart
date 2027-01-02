@@ -100,7 +100,7 @@ Map<String, dynamic> _unpackC(String c, Uint8List sessionKey) {
 }
 
 void main() {
-  test('xeapi：C 为无填充 base64url，form 正文走 content', () {
+  test('xeapi: C is unpadded base64url and the form body goes through content', () {
     final sessionKey = Uint8List.fromList(
       utf8.encode('12345678901234567890123456789012'),
     );
@@ -129,7 +129,7 @@ void main() {
     expect(metadata, 'test-version|session');
   });
 
-  test('xeapi：空正文不添加 content/body', () {
+  test('xeapi: an empty body adds no content/body', () {
     final sessionKey = Uint8List.fromList(
       utf8.encode('12345678901234567890123456789012'),
     );
@@ -145,7 +145,7 @@ void main() {
     expect(fields, {'queryString': 'e_r=true'});
   });
 
-  test('xeapi：登出后的迟到会话密钥不能恢复', () {
+  test('xeapi: a late session key after logout cannot restore the session', () {
     final old = nmGetXeapiSession();
     nmResetXeapiKey();
     nmUpdateXeapiSession('old-id', 'old-key', old.generation);

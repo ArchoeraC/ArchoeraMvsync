@@ -28,7 +28,7 @@ Widget _host(double value, {bool disableAnimations = false}) => Directionality(
 
 void main() {
   group('playerBarExitProgress', () {
-    test('相位外：0 时刻完全可见，相位结束即完全让开', () {
+    test('outside the phase: fully visible at time 0 and fully yielded once the phase ends', () {
       expect(playerBarExitProgress(0), 0);
       expect(playerBarExitProgress(kPlayerBarPhase), 1);
       expect(playerBarExitProgress(1), 1);
@@ -38,18 +38,18 @@ void main() {
       );
     });
 
-    test('展开相位确实短于整段转场（播放页主体动作留给后半段）', () {
+    test('the expand phase is indeed shorter than the whole transition (the player body moves in the second half)', () {
       expect(kPlayerBarPhase, inExclusiveRange(0, 0.5));
       expect(
         kPlayerRouteTransitionDuration,
         kPlayerBarExitDuration + kPlayerRouteSlideDuration,
-        reason: '总时长必须等于「播放条让出 + 播放页滑动」，否则相位比例会漂移',
+        reason: 'the total duration must equal bar yield + player slide, otherwise the phase ratios drift',
       );
     });
   });
 
   group('PlayerBarExitTransition', () {
-    testWidgets('折叠态（动画值 0）完全可见且可点击', (tester) async {
+    testWidgets('collapsed state (animation value 0) is fully visible and tappable', (tester) async {
       await tester.pumpWidget(_host(0));
       expect(find.text('bar'), findsOneWidget);
       expect(tester.widget<Opacity>(find.byType(Opacity)).opacity, 1);
@@ -65,7 +65,7 @@ void main() {
       );
     });
 
-    testWidgets('播放条相位内滑出并淡出，且不再截获点击', (tester) async {
+    testWidgets('the player bar slides out and fades within the phase and no longer captures taps', (tester) async {
       await tester.pumpWidget(_host(kPlayerBarPhase));
       expect(tester.widget<Opacity>(find.byType(Opacity)).opacity, 0);
       expect(
@@ -80,7 +80,7 @@ void main() {
       );
     });
 
-    testWidgets('页面滑动段（动画值 1）保持让开状态', (tester) async {
+    testWidgets('the page slide segment (animation value 1) keeps the yielded state', (tester) async {
       await tester.pumpWidget(_host(1));
       expect(tester.widget<Opacity>(find.byType(Opacity)).opacity, 0);
       expect(
@@ -89,7 +89,7 @@ void main() {
       );
     });
 
-    testWidgets('性能模式直切：不演让出（播放页第一帧已盖住）', (tester) async {
+    testWidgets('performance mode hard cut: no yield animation (the player already covers on the first frame)', (tester) async {
       await tester.pumpWidget(_host(1, disableAnimations: true));
       expect(tester.widget<Opacity>(find.byType(Opacity)).opacity, 1);
       expect(

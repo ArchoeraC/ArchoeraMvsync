@@ -2,11 +2,10 @@
 // Copyright (C) 2026 Archoera && BetaStudio2
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-/// Songloft 客户端 FFI 绑定（与 Subsonic 服务端共用
-/// `libarchoera_subsonic` c-shared 库）。
+/// Songloft 客户端 FFI 绑定（`libarchoera_songloft` c-shared 库）。
 ///
-/// 导出符号由 `app/core/subsonic/lib_songloft.go` 提供；加载走统一
-/// [NativeLibPaths] / ffi 注册表，与 [SubsonicBindings] 使用同一个库。
+/// 导出符号由 `app/core/songloft/lib_songloft.go` 提供；加载走统一
+/// [NativeLibPaths] / ffi 注册表。
 library;
 
 import 'dart:ffi';
@@ -67,18 +66,18 @@ class SongloftBindings {
   static SongloftBindings get instance => _instance ??= _load();
 
   static SongloftBindings _load() {
-    final path = NativeLibPaths.resolve(NativeModule.subsonic);
+    final path = NativeLibPaths.resolve(NativeModule.songloft);
     if (path == null) {
-      throw StateError('未找到 libarchoera_subsonic（Songloft 客户端依赖同一 FFI 库）');
+      throw StateError('未找到 libarchoera_songloft（Songloft 客户端 FFI 库）');
     }
     return SongloftBindings._(
-      ffi_registry.acquire(NativeModule.subsonic, path: path),
+      ffi_registry.acquire(NativeModule.songloft, path: path),
     );
   }
 
   /// 释放本 isolate 的引用（不主动卸载：Go runtime 线程常驻）。
   static void release() {
     _instance = null;
-    ffi_registry.release(NativeModule.subsonic);
+    ffi_registry.release(NativeModule.songloft);
   }
 }

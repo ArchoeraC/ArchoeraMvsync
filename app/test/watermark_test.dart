@@ -10,13 +10,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:archoera_mvsync/app/watermark.dart';
 
 void main() {
-  test('官方负载验签通过', () {
+  test('the official payload verifies', () {
     expect(archoeraWatermark, 'ARCHOERA DESIGNED');
     expect(archoeraWatermarkPayload, contains('ARCHOERA DESIGNED'));
     expect(verifyArchoeraWatermark(), isTrue);
   });
 
-  test('篡改负载后验签失败（无官方私钥无法伪造）', () {
+  test('verification fails on a tampered payload (it cannot be forged without the private key)', () {
     expect(
       verifyWatermarkData(
         payload: 'ARCHOERA DESIGNED|ArchoeraMvsync|EvilFork|MIT',
@@ -27,7 +27,7 @@ void main() {
     );
   });
 
-  test('非法/他人公钥验签失败（不抛异常）', () {
+  test('verification fails for illegal / foreign public keys (no throw)', () {
     expect(
       verifyWatermarkData(
         payload: archoeraWatermarkPayload,

@@ -24,16 +24,16 @@ internal static class EraStoreQueryEngineTests
     /// <summary>表达式清单：名称用于断言标签。</summary>
     private static readonly (string Name, string Expr)[] Expressions =
     {
-        ("单词", "\"晴天\""),
-        ("单词-低频", "\"moonstone\""),
-        ("前缀", "\"moon\"*"),
-        ("短语", "\"晴天 晚安\""),
+        ("word", "\"晴天\""),
+        ("word - rare", "\"moonstone\""),
+        ("prefix", "\"moon\"*"),
+        ("phrase", "\"晴天 晚安\""),
         ("AND", "\"晴天\" AND \"晚安\""),
         ("OR", "\"晴天\" OR \"月亮\""),
-        ("列作用域", "{title_tok} : (\"晴天\" AND \"晚安\")"),
-        ("列作用域+AND", "{artist_tok} : \"晴天\" OR \"月亮\""),
-        ("嵌套作用域交集", "{title_tok artist_tok} : \"晴天\""),
-        ("空命中", "\"未登录词\""),
+        ("column scope", "{title_tok} : (\"晴天\" AND \"晚安\")"),
+        ("column scope + AND", "{artist_tok} : \"晴天\" OR \"月亮\""),
+        ("nested scope intersection", "{title_tok artist_tok} : \"晴天\""),
+        ("empty hit", "\"未登录词\""),
     };
 
     public static void Run()
@@ -61,13 +61,13 @@ internal static class EraStoreQueryEngineTests
         var one = IndexBuilder.Build(onePath, docs, Options(docs.Count + 1));
         var multi = IndexBuilder.Build(multiPath, docs, Options(SegmentDocs));
 
-        Program.Check("QueryEngine 语料: 单段 1 段 / 多段 4 段",
+        Program.Check("QueryEngine corpus: the single-segment build has 1 segment and the multi-segment one has 4",
             one.SegmentCount == 1 && multi.SegmentCount == 4,
             $"{one.SegmentCount}/{multi.SegmentCount}");
 
         using var singleReader = new StoreReader(onePath);
         using var multiReader = new StoreReader(multiPath);
-        Program.Check("QueryEngine 语料: TotalDocs 一致",
+        Program.Check("QueryEngine corpus: TotalDocs agrees",
             singleReader.TotalDocs == (uint)docs.Count
                 && multiReader.TotalDocs == singleReader.TotalDocs,
             $"{singleReader.TotalDocs}/{multiReader.TotalDocs}");
@@ -76,7 +76,7 @@ internal static class EraStoreQueryEngineTests
         {
             var single = EraQueryPlan.Execute(singleReader, expr, 0);
             var segmented = EraQueryPlan.Execute(multiReader, expr, 0);
-            CheckSameSequence($"QueryEngine 单段/多段一致: {name}", single, segmented);
+            CheckSameSequence($"QueryEngine single and multi segment agree: {name}", single, segmented);
         }
 
         CheckEmptyHit(multiReader);
@@ -94,7 +94,7 @@ internal static class EraStoreQueryEngineTests
     private static void CheckEmptyHit(StoreReader reader)
     {
         var result = EraQueryPlan.Execute(reader, "\"未登录词\"", 0);
-        Program.Check("QueryEngine 空命中返回空列表", result.Count == 0, result.Count.ToString());
+        Program.Check("QueryEngine: a miss returns an empty list", result.Count == 0, result.Count.ToString());
     }
 
     private static void CheckSyntaxError(StoreReader reader)
@@ -110,7 +110,7 @@ internal static class EraStoreQueryEngineTests
             threw = true;
             result = new List<EraCandidate>();
         }
-        Program.Check("QueryEngine 语法错误不抛异常且返回空列表",
+        Program.Check("QueryEngine: a syntax error neither throws nor returns results",
             !threw && result.Count == 0, threw ? "threw" : result.Count.ToString());
     }
 
@@ -119,7 +119,7 @@ internal static class EraStoreQueryEngineTests
     {
         var scoped = EraQueryPlan.Execute(reader, "{artist_tok} : \"晴天\"", 0);
         var expected = new[] { Track(docs[0]), Track(docs[5]) };
-        Program.Check("QueryEngine 列作用域只命中 artist 列",
+        Program.Check("QueryEngine: a column scope only hits the artist column",
             scoped.Count == expected.Length
                 && scoped.All(c => expected.Contains(c.TrackIdHex)),
             string.Join(',', scoped.Select(c => c.TrackIdHex)));
@@ -134,11 +134,11 @@ internal static class EraStoreQueryEngineTests
         var precedence = EraQueryPlan.Execute(reader, "{title_tok} : \"晴天\" AND \"月亮\"", 0);
         var grouped = EraQueryPlan.Execute(reader, "{title_tok} : (\"晴天\" AND \"月亮\")", 0);
 
-        Program.Check("QueryEngine 作用域只绑定紧随其后的 primary",
+        Program.Check("QueryEngine: a scope only binds the immediately following primary",
             precedence.Any(c => c.TrackIdHex == Track(docs[22]))
                 && grouped.All(c => c.TrackIdHex != Track(docs[22])),
             $"{precedence.Count}/{grouped.Count}");
-        Program.Check("QueryEngine 括号作用域限定整体",
+        Program.Check("QueryEngine: a parenthesised scope covers the whole group",
             grouped.Count == 2
                 && grouped.Any(c => c.TrackIdHex == Track(docs[1]))
                 && grouped.Any(c => c.TrackIdHex == Track(docs[3])),
@@ -162,14 +162,14 @@ internal static class EraStoreQueryEngineTests
         var qingDoc0 = ScoreOf(qing, doc0);
         var bothDoc0 = ScoreOf(both, doc0);
 
-        Program.Check("QueryEngine 门控: 未满足 AND 分支不计分（= 仅 c 的分数）",
+        Program.Check("QueryEngine gating: an unsatisfied AND branch does not score (equals the c-only score)",
             gateDoc0 is { } g && wanDoc0 is { } w && Close(g, w),
             $"{gateDoc0}/{wanDoc0}");
-        Program.Check("QueryEngine 门控: a AND c 两词都计分（严格低于单词分数）",
+        Program.Check("QueryEngine gating: a AND c scores both terms (strictly below the single-term score)",
             bothDoc0 is { } b && wanDoc0 is { } w2 && qingDoc0 is { } q
                 && b < w2 - 1e-12 && b < q - 1e-12,
             $"{bothDoc0}/{wanDoc0}/{qingDoc0}");
-        Program.Check("QueryEngine 门控: OR 分支都满足时全部累加（= 三词 AND 分数）",
+        Program.Check("QueryEngine gating: satisfied OR branches all add up (equals the three-term AND score)",
             ScoreOf(gate, doc1) is { } g1 && ScoreOf(all, doc1) is { } a1 && Close(g1, a1),
             $"{ScoreOf(gate, doc1)}/{ScoreOf(all, doc1)}");
     }
@@ -183,14 +183,14 @@ internal static class EraStoreQueryEngineTests
         var topSingle = EraQueryPlan.Execute(single, expr, 3);
         var topMulti = EraQueryPlan.Execute(multi, expr, 3);
 
-        Program.Check("QueryEngine 截断: 两段构建 top-3 长度一致",
+        Program.Check("QueryEngine truncation: both builds give the same top-3 length",
             topSingle.Count == 3 && topMulti.Count == 3,
             $"{topSingle.Count}/{topMulti.Count}");
-        Program.Check("QueryEngine 截断: top-3 分数序列一致",
+        Program.Check("QueryEngine truncation: the top-3 score sequences agree",
             topSingle.Count == topMulti.Count
                 && topSingle.Zip(topMulti).All(p => Close(p.First.Score, p.Second.Score)),
             string.Join(',', topSingle.Select(c => c.Score.ToString("R"))));
-        Program.Check("QueryEngine 截断: 两段构建 top-3 均为全量最高分",
+        Program.Check("QueryEngine truncation: both builds put the full-scan top score in the top-3",
             topSingle.All(c => fullSingle.Any(f => f.TrackIdHex == c.TrackIdHex && Close(f.Score, c.Score)))
                 && topMulti.All(c => fullMulti.Any(f => f.TrackIdHex == c.TrackIdHex && Close(f.Score, c.Score))));
     }

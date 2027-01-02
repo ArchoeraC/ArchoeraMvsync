@@ -63,7 +63,7 @@ Future<void> main(List<String> args) async {
   }
   sb.writeln('];');
   File(_output).writeAsStringSync(sb.toString());
-  stdout.writeln('wrote $_output（${rows.length} 行）');
+  stdout.writeln('wrote $_output (${rows.length} rows)');
 }
 
 /// 用 iconv 把一个 GBK 字节对转成 Unicode 码点（未定义 → 0）。

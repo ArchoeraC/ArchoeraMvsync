@@ -53,7 +53,7 @@ MPL-1.1 / 公有领域）。
 许可均为宽松或 weak-copyleft，与 AGPL-3.0 聚合分发兼容；逐项说明与源码获取方式见对应模块的
 `THIRD-PARTY-LICENSES.md`。各模块的**逐项清单（含传递依赖）**随包分发为
 `licenses/<模块>-THIRD-PARTY-LICENSES.md`（如 `audio-engine-THIRD-PARTY-LICENSES.md`、
-`scraper-THIRD-PARTY-LICENSES.md`、`subsonic-THIRD-PARTY-LICENSES.md` 等）。
+`scraper-THIRD-PARTY-LICENSES.md`、`songloft-THIRD-PARTY-LICENSES.md` 等）。
 
 | 模块 | 组件 | 许可 | 说明 |
 |---|---|---|---|
@@ -66,6 +66,7 @@ MPL-1.1 / 公有领域）。
 | indexer（C#） | `SQLitePCLRaw` 3.0.5 | **Apache-2.0** | SQLite 托管绑定；原生库随 FFI 分发 |
 | indexer（C#） | `SQLite` 3.55.0 | **Public Domain** | 原生 SQLite（含 FTS5，公有领域），随 FFI 分发 |
 | scraper（C++） | Rust 后端（加密：`aes` / `md-5` / `sha1` / `num-bigint` / `getrandom`；HTTP：`reqwest` / `rustls` / `aws-lc-rs` 等） | MIT OR Apache-2.0（TLS 部分含 ISC） | 替代系统 OpenSSL 与 libcurl；staticlib **静态合并**进 `libarchoera_scraper`，逐项见 `app/core/scraper-crypto/THIRD-PARTY-LICENSES.md` |
+| songloft（Go） | Go 运行时 / 标准库 | **BSD-3-Clause** | Songloft 流媒体客户端 FFI（`libarchoera_songloft` c-shared）；无第三方 Go module，见 `app/core/songloft/THIRD-PARTY-LICENSES.md` |
 
 > 本地曲库搜索索引器另内嵌一组离线查询表：
 >

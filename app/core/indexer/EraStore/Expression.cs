@@ -93,12 +93,12 @@ internal static class FtsExpression
                 return node;
             }
             if (c == '"') return ParseQuoted();
-            if (_pos >= _text.Length) throw new FormatException("表达式意外结束");
+            if (_pos >= _text.Length) throw new FormatException("unexpected end of expression");
 
             // 编译器总是给词元加引号；这里仅做容错解析（裸词 + 可选前缀）。
             var start = _pos;
             while (_pos < _text.Length && !IsDelimiter(_text[_pos])) _pos++;
-            if (_pos == start) throw new FormatException($"无法解析字符 '{_text[_pos]}'（位置 {_pos}）");
+            if (_pos == start) throw new FormatException($"cannot parse character '{_text[_pos]}' (position {_pos})");
             var token = _text[start.._pos];
             var prefix = _pos < _text.Length && _text[_pos] == '*';
             if (prefix) _pos++;
@@ -111,7 +111,7 @@ internal static class FtsExpression
             var builder = new StringBuilder();
             while (true)
             {
-                if (_pos >= _text.Length) throw new FormatException("引号未闭合");
+                if (_pos >= _text.Length) throw new FormatException("unterminated quote");
                 var c = _text[_pos++];
                 if (c != '"')
                 {
@@ -133,7 +133,7 @@ internal static class FtsExpression
 
             var tokens = builder.ToString().Split(
                 (char[]?)null, StringSplitOptions.RemoveEmptyEntries);
-            if (tokens.Length == 0) throw new FormatException("空短语");
+            if (tokens.Length == 0) throw new FormatException("empty phrase");
             return tokens.Length == 1
                 ? new FtsTerm(tokens[0], prefix)
                 : new FtsPhrase(tokens, prefix);
@@ -151,14 +151,14 @@ internal static class FtsExpression
                     _pos++;
                     break;
                 }
-                if (_pos >= _text.Length) throw new FormatException("列作用域未闭合");
+                if (_pos >= _text.Length) throw new FormatException("unterminated column scope");
                 var start = _pos;
                 while (_pos < _text.Length && !char.IsWhiteSpace(_text[_pos]) && _text[_pos] != '}')
                     _pos++;
-                if (_pos == start) throw new FormatException($"列作用域解析失败（位置 {_pos}）");
+                if (_pos == start) throw new FormatException($"column scope parse failed (position {_pos})");
                 columns.Add(_text[start.._pos]);
             }
-            if (columns.Count == 0) throw new FormatException("空列作用域");
+            if (columns.Count == 0) throw new FormatException("empty column scope");
             return columns;
         }
 
@@ -179,7 +179,7 @@ internal static class FtsExpression
         {
             SkipWhitespace();
             if (_pos != _text.Length)
-                throw new FormatException($"表达式尾部有多余内容（位置 {_pos}）");
+                throw new FormatException($"trailing content after expression (position {_pos})");
         }
 
         private void Expect(char expected)
@@ -187,7 +187,7 @@ internal static class FtsExpression
             SkipWhitespace();
             if (_pos >= _text.Length || _text[_pos] != expected)
                 throw new FormatException(
-                    $"期望 '{expected}'，实际 {(_pos >= _text.Length ? "结束" : $"'{_text[_pos]}'")}（位置 {_pos}）");
+                    $"expected '{expected}', got {(_pos >= _text.Length ? "结束" : $"'{_text[_pos]}'")} (position {_pos})");
             _pos++;
         }
 

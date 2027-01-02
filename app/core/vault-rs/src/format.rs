@@ -79,7 +79,7 @@ impl SlotKind {
             2 => Ok(Self::Device),
             3 => Ok(Self::Recovery),
             4 => Ok(Self::PasswordDevice),
-            _ => Err(VaultError::invalid_data(format!("未知槽位类型 {b}"))),
+            _ => Err(VaultError::invalid_data(format!("unknown slot kind {b}"))),
         }
     }
     pub fn as_byte(self) -> u8 {
@@ -91,17 +91,17 @@ impl SlotKind {
 pub fn validate_kdf(m: u32, t: u32, p: u32) -> Result<()> {
     if p < MIN_KDF_PARALLELISM || p > MAX_KDF_PARALLELISM {
         return Err(VaultError::invalid_data(format!(
-            "KDF 并行度参数异常（p={p}），拒绝加载"
+            "invalid KDF parallelism (p={p}), refusing to load"
         )));
     }
     if m < MIN_KDF_MEMORY_KIB || m > MAX_KDF_MEMORY_KIB {
         return Err(VaultError::invalid_data(format!(
-            "KDF 内存参数异常（m={m} KiB），拒绝加载"
+            "invalid KDF memory (m={m} KiB), refusing to load"
         )));
     }
     if t < MIN_KDF_ITERATIONS || t > MAX_KDF_ITERATIONS {
         return Err(VaultError::invalid_data(format!(
-            "KDF 迭代次数异常（t={t}），拒绝加载"
+            "invalid KDF iterations (t={t}), refusing to load"
         )));
     }
     Ok(())
@@ -111,17 +111,17 @@ pub fn validate_kdf(m: u32, t: u32, p: u32) -> Result<()> {
 pub fn validate_kdf_signed(m: i64, t: i64, p: i64) -> Result<(u32, u32, u32)> {
     if p < MIN_KDF_PARALLELISM as i64 || p > MAX_KDF_PARALLELISM as i64 {
         return Err(VaultError::invalid_data(format!(
-            "KDF 并行度参数异常（p={p}），拒绝加载"
+            "invalid KDF parallelism (p={p}), refusing to load"
         )));
     }
     if m < MIN_KDF_MEMORY_KIB as i64 || m > MAX_KDF_MEMORY_KIB as i64 {
         return Err(VaultError::invalid_data(format!(
-            "KDF 内存参数异常（m={m} KiB），拒绝加载"
+            "invalid KDF memory (m={m} KiB), refusing to load"
         )));
     }
     if t < MIN_KDF_ITERATIONS as i64 || t > MAX_KDF_ITERATIONS as i64 {
         return Err(VaultError::invalid_data(format!(
-            "KDF 迭代次数异常（t={t}），拒绝加载"
+            "invalid KDF iterations (t={t}), refusing to load"
         )));
     }
     Ok((m as u32, t as u32, p as u32))
@@ -206,7 +206,7 @@ impl<'a> Cur<'a> {
     }
     fn take(&mut self, n: usize) -> Result<&'a [u8]> {
         if self.pos + n > self.b.len() {
-            return Err(VaultError::invalid_data("vault 文件头损坏（读取越界）"));
+            return Err(VaultError::invalid_data("corrupted vault header (read out of bounds)"));
         }
         let s = &self.b[self.pos..self.pos + n];
         self.pos += n;
@@ -263,7 +263,7 @@ fn read_slot(cur: &mut Cur) -> Result<Slot> {
     let wrapped_len = cur.u16le()? as usize;
     if wrapped_len < KEY_SIZE {
         return Err(VaultError::invalid_data(
-            "槽位封装长度异常（小于主密钥），拒绝加载",
+            "invalid slot wrap length (smaller than master key), refusing to load",
         ));
     }
     let wrapped = cur.take(wrapped_len)?.to_vec();
@@ -280,7 +280,7 @@ fn read_entries(cur: &mut Cur, file: &mut VaultFile, raw_len: usize) -> Result<(
     let count = cur.u32le()?;
     if count > MAX_ENTRIES {
         return Err(VaultError::invalid_data(
-            "vault 条目数异常（可能被恶意构造），拒绝加载",
+            "invalid vault entry count (possibly malicious), refusing to load",
         ));
     }
     for _ in 0..count {
@@ -292,7 +292,7 @@ fn read_entries(cur: &mut Cur, file: &mut VaultFile, raw_len: usize) -> Result<(
                 || value_len > raw_len.saturating_sub(cur.pos)
             {
                 return Err(VaultError::invalid_data(
-                    "vault 明文条目长度异常（可能被恶意构造），拒绝加载",
+                    "invalid vault plaintext entry length (possibly malicious), refusing to load",
                 ));
             }
             let value = cur.take(value_len)?.to_vec();
@@ -309,7 +309,7 @@ fn read_entries(cur: &mut Cur, file: &mut VaultFile, raw_len: usize) -> Result<(
         let ct_len = cur.u32le()?;
         if ct_len > MAX_ENTRY_BYTES || (ct_len as usize) > raw_len.saturating_sub(cur.pos) {
             return Err(VaultError::invalid_data(
-                "vault 条目长度异常（可能被恶意构造），拒绝加载",
+                "invalid vault entry length (possibly malicious), refusing to load",
             ));
         }
         let ciphertext = cur.take(ct_len as usize)?.to_vec();
@@ -331,13 +331,13 @@ fn read_all(path: &str) -> Result<Vec<u8>> {
         None => {
             return Err(VaultError::from(std::io::Error::new(
                 std::io::ErrorKind::NotFound,
-                format!("vault 文件不存在：{path}"),
+                format!("vault file not found: {path}"),
             )))
         }
     };
     if raw.len() as u64 > MAX_FILE_SIZE {
         return Err(VaultError::invalid_data(
-            "vault 文件过大（可能被恶意填充），拒绝加载",
+            "vault file too large (possibly maliciously padded), refusing to load",
         ));
     }
     Ok(raw)
@@ -348,7 +348,7 @@ pub fn read_header(path: &str) -> Result<VaultHeader> {
     let raw = read_all(path)?;
     let mut cur = Cur::new(&raw);
     if cur.u32le()? != MAGIC {
-        return Err(VaultError::invalid_data("vault 文件头损坏（magic 不符）"));
+        return Err(VaultError::invalid_data("corrupted vault header (magic mismatch)"));
     }
     match cur.u8()? {
         MODE_CRYPTO => {
@@ -394,7 +394,7 @@ pub fn read_header(path: &str) -> Result<VaultHeader> {
                 kdf: None,
             })
         }
-        _ => Err(VaultError::invalid_data("vault 版本不兼容")),
+        _ => Err(VaultError::invalid_data("incompatible vault version")),
     }
 }
 
@@ -403,7 +403,7 @@ pub fn load(path: &str) -> Result<VaultFile> {
     let raw = read_all(path)?;
     let mut cur = Cur::new(&raw);
     if cur.u32le()? != MAGIC {
-        return Err(VaultError::invalid_data("vault 文件头损坏（magic 不符）"));
+        return Err(VaultError::invalid_data("corrupted vault header (magic mismatch)"));
     }
     let version = cur.u8()?;
     let mut file = match version {
@@ -459,13 +459,13 @@ pub fn load(path: &str) -> Result<VaultFile> {
                 mac_input: None,
             }
         }
-        _ => return Err(VaultError::invalid_data("vault 版本不兼容")),
+        _ => return Err(VaultError::invalid_data("incompatible vault version")),
     };
     read_entries(&mut cur, &mut file, raw.len())?;
     if file.mode == VaultMode::Slots {
         if raw.len() < TRAILER_SIZE {
             return Err(VaultError::invalid_data(
-                "slots vault 缺少尾部 HMAC，拒绝加载",
+                "slots vault missing trailing HMAC, refusing to load",
             ));
         }
         file.trailer = Some(raw[raw.len() - TRAILER_SIZE..].to_vec());
@@ -484,7 +484,7 @@ fn write_slot(out: &mut Vec<u8>, slot: &Slot) -> Result<()> {
     out.extend_from_slice(&slot.salt);
     out.extend_from_slice(&slot.nonce);
     if slot.wrapped.len() > u16::MAX as usize {
-        return Err(VaultError::invalid_data("槽位封装过长"));
+        return Err(VaultError::invalid_data("slot wrap too long"));
     }
     out.extend_from_slice(&(slot.wrapped.len() as u16).to_le_bytes());
     out.extend_from_slice(&slot.wrapped);
@@ -500,7 +500,7 @@ fn write_body_core(file: &VaultFile) -> Result<Vec<u8>> {
             let vid = file
                 .vault_id
                 .as_ref()
-                .ok_or_else(|| VaultError::invalid_data("slots vault 缺少 vaultId"))?;
+                .ok_or_else(|| VaultError::invalid_data("slots vault missing vaultId"))?;
             out.extend_from_slice(vid);
             out.extend_from_slice(&file.created_at_ms.to_le_bytes());
             out.push(file.alg);
@@ -516,7 +516,7 @@ fn write_body_core(file: &VaultFile) -> Result<Vec<u8>> {
             let backend = file.backend.clone().unwrap_or_default();
             let bytes = backend.as_bytes();
             if bytes.len() > u8::MAX as usize {
-                return Err(VaultError::invalid_data("后端指纹过长"));
+                return Err(VaultError::invalid_data("backend fingerprint too long"));
             }
             out.push(bytes.len() as u8);
             out.extend_from_slice(bytes);
@@ -532,7 +532,7 @@ fn write_body_core(file: &VaultFile) -> Result<Vec<u8>> {
         if file.mode == VaultMode::Plain {
             let value = &e.ciphertext;
             if value.len() > MAX_PLAIN_ENTRY_BYTES {
-                return Err(VaultError::invalid_data("明文条目过大"));
+                return Err(VaultError::invalid_data("plaintext entry too large"));
             }
             out.push(uid.len() as u8);
             out.extend_from_slice(uid);
@@ -560,11 +560,11 @@ pub fn save(path: &str, file: &VaultFile, master_key: Option<&[u8]>) -> Result<(
     let mut content = body.clone();
     if file.mode == VaultMode::Slots {
         let mk = master_key.ok_or_else(|| {
-            VaultError::invalid_data("slots 模式写入缺少主密钥（无法计算尾部 HMAC）")
+            VaultError::invalid_data("slots mode write missing master key (cannot compute trailing HMAC)")
         })?;
         if mk.len() != KEY_SIZE {
             return Err(VaultError::invalid_data(
-                "slots 模式写入缺少主密钥（无法计算尾部 HMAC）",
+                "slots mode write missing master key (cannot compute trailing HMAC)",
             ));
         }
         let mac = compute_slots_mac(mk, &body);
@@ -575,7 +575,7 @@ pub fn save(path: &str, file: &VaultFile, master_key: Option<&[u8]>) -> Result<(
     // 属可用性自毁），故在落盘前拒绝，磁盘保持原样。
     if content.len() as u64 > MAX_FILE_SIZE {
         return Err(VaultError::argument(format!(
-            "凭据库已达容量上限（{} B，含尾部校验）：本次写入 {} B 会被拒绝；请删除不再需要的条目",
+            "vault reached capacity limit ({} B incl. trailing checksum): write of {} B rejected, delete unneeded entries",
             MAX_FILE_SIZE,
             content.len()
         )));
@@ -596,7 +596,7 @@ pub fn save(path: &str, file: &VaultFile, master_key: Option<&[u8]>) -> Result<(
 pub fn encrypt_entry(uid: &str, plaintext: &[u8], master_key: &[u8]) -> Result<Entry> {
     if plaintext.len() + TAG_SIZE > MAX_ENTRY_BYTES as usize {
         return Err(VaultError::argument(format!(
-            "单条凭据过大：密文上限 {} B（明文上限 {} B，含 {} B GCM 认证标签），当前明文 {} B",
+            "credential too large: ciphertext limit {} B (plaintext limit {} B incl. {} B GCM tag), current plaintext {} B",
             MAX_ENTRY_BYTES,
             MAX_ENTRY_BYTES as usize - TAG_SIZE,
             TAG_SIZE,

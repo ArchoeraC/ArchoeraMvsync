@@ -13,24 +13,24 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  test('Linux runner 在 software 渲染器下自动关闭 Impeller', () {
+  test('Linux runner disables Impeller under the software renderer', () {
     final source = File('linux/runner/my_application.cc').readAsStringSync();
     expect(
       source,
       contains('FLUTTER_LINUX_RENDERER'),
-      reason: 'runner 必须识别 FLUTTER_LINUX_RENDERER 以匹配 Flutter 的软件渲染器选择',
+      reason: 'runner must honor FLUTTER_LINUX_RENDERER to match Flutter software renderer selection',
     );
     expect(
       source,
       contains('"software"'),
-      reason: '仅 FLUTTER_LINUX_RENDERER=software 会走 kSoftware 的 Skia backing store',
+      reason: 'only FLUTTER_LINUX_RENDERER=software uses the kSoftware Skia backing store',
     );
     expect(
       RegExp(
         r'fl_dart_project_set_enable_impeller\(project,\s*FALSE\)',
       ).hasMatch(source),
       isTrue,
-      reason: '软件渲染器下必须保留项目级 Impeller opt-out（release 忽略 env switches）',
+      reason: 'software renderer must keep the project-level Impeller opt-out (release ignores env switches)',
     );
     expect(
       RegExp(
@@ -38,7 +38,7 @@ void main() {
         r'|ARCHOERA_IMPELLER[\s\S]{0,160}software_renderer\s*\|\|',
       ).hasMatch(source),
       isTrue,
-      reason: 'software_renderer 必须与既有 ARCHOERA_IMPELLER=0 开关一起触发 opt-out',
+      reason: 'software_renderer must trigger the opt-out together with the existing ARCHOERA_IMPELLER=0 switch',
     );
   });
 }

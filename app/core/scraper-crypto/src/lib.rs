@@ -63,7 +63,7 @@ fn aes128_ecb_pkcs7(key: &[u8], input: &[u8]) -> Option<Vec<u8>> {
     let cipher = Aes128::new_from_slice(key).ok()?;
     let mut out = pkcs7_pad(input);
     for chunk in out.chunks_exact_mut(AES_BLOCK) {
-        cipher.encrypt_block(chunk.try_into().expect("16 字节 AES 块"));
+        cipher.encrypt_block(chunk.try_into().expect("16-byte AES block"));
     }
     Some(out)
 }
@@ -81,7 +81,7 @@ fn aes128_cbc_pkcs7(key: &[u8], iv: &[u8], input: &[u8]) -> Option<Vec<u8>> {
         for (byte, chain) in chunk.iter_mut().zip(prev.iter()) {
             *byte ^= *chain;
         }
-        cipher.encrypt_block(chunk.try_into().expect("16 字节 AES 块"));
+        cipher.encrypt_block(chunk.try_into().expect("16-byte AES block"));
         prev.copy_from_slice(chunk);
     }
     Some(out)

@@ -17,7 +17,7 @@ import 'package:archoera_mvsync/services/security/vault_process.dart';
 ///     （`dart analyze` 覆盖其编译；此处断言 debug 下 `kDebugMode` 为真，
 ///     测试即 debug 构建）。
 void main() {
-  test('sanitizedEnvironment 剔除注入变量并保留其余环境', () {
+  test('sanitizedEnvironment strips injected vars and keeps the rest', () {
     final input = <String, String>{
       'LD_PRELOAD': '/tmp/evil.so',
       'LD_AUDIT': '/tmp/evil-audit.so',
@@ -31,7 +31,7 @@ void main() {
     };
     final out = VaultProcess.sanitizedEnvironment(input);
     for (final key in VaultProcess.loaderInjectionVars) {
-      expect(out.containsKey(key), isFalse, reason: '$key 应从净化环境剔除');
+      expect(out.containsKey(key), isFalse, reason: '$key should be stripped from the sanitized environment');
     }
     // 其余变量必须原样保留（locale / D-Bus / PATH 等不能丢）。
     expect(out['PATH'], '/usr/bin:/bin');
@@ -41,7 +41,7 @@ void main() {
     expect(input['LD_PRELOAD'], '/tmp/evil.so');
   });
 
-  test('loaderInjectionVars 覆盖两平台载荷；真实环境净化后不含注入变量', () {
+  test('loaderInjectionVars covers both platform payloads; the sanitized real environment has no injected vars', () {
     expect(VaultProcess.loaderInjectionVars, contains('LD_PRELOAD'));
     expect(VaultProcess.loaderInjectionVars, contains('LD_AUDIT'));
     expect(VaultProcess.loaderInjectionVars, contains('DYLD_INSERT_LIBRARIES'));
@@ -58,7 +58,7 @@ void main() {
     expect(sanitized.length, original.length - removed);
   });
 
-  test('kDebugMode 门控在测试（debug）构建下编译并生效', () {
+  test('the kDebugMode gate compiles and applies in the test (debug) build', () {
     // 门控逻辑：`kDebugMode || const bool.fromEnvironment(...)`。测试以 debug
     // 运行，故 kDebugMode 为真 → `ARCHOERA_VAULT_BIN` 在本环境被信任（CI 依赖）。
     expect(kDebugMode, isTrue);

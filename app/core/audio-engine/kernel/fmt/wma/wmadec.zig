@@ -823,7 +823,7 @@ fn mkParams(v: u8, ch: u8, sr: u32, kbps: u32) Params {
     return .{ .version = v, .channels = ch, .sample_rate = sr, .bit_rate = br, .block_align = ba, .flags2 = 1 };
 }
 
-test "frameLenBits 依采样率/版本（ff_wma_get_frame_len_bits）" {
+test "frameLenBits depends on sample rate and version (ff_wma_get_frame_len_bits)" {
     // wmav2
     try testing.expectEqual(@as(u8, 11), frameLenBits(48000, 2));
     try testing.expectEqual(@as(u8, 11), frameLenBits(44100, 2));
@@ -839,7 +839,7 @@ test "frameLenBits 依采样率/版本（ff_wma_get_frame_len_bits）" {
     try testing.expectEqual(@as(u8, 9), frameLenBits(16000, 1));
 }
 
-test "use_noise_coding 依 sample_rate1/bps 规则（wma.c）" {
+test "use_noise_coding follows the sample_rate1/bps rules (wma.c)" {
     const cases = [_]struct { v: u8, ch: u8, sr: u32, kbps: u32, fl: usize, noise: bool }{
         // wmav2（sample_rate1 归一化）
         .{ .v = 2, .ch = 1, .sr = 44100, .kbps = 48, .fl = 2048, .noise = false },
@@ -866,7 +866,7 @@ test "use_noise_coding 依 sample_rate1/bps 规则（wma.c）" {
     }
 }
 
-test "bit_reservoir / variable_block_len flag 保持拒绝" {
+test "bit_reservoir and variable_block_len flags are still rejected" {
     var p = mkParams(2, 1, 44100, 128);
     p.flags2 = 0x2; // use_bit_reservoir
     try testing.expectError(error.UnsupportedFormat, WmaDec.open(p));

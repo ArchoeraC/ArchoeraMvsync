@@ -62,8 +62,8 @@ Map<String, dynamic> _viewData({List<Map<String, dynamic>>? pages}) => {
 };
 
 void main() {
-  group('Bilibili 视频详情：分P', () {
-    test('pages 存在：直接解析，不发 pagelist 请求', () async {
+  group('Bilibili video detail: parts', () {
+    test('pages present: parsed directly without a pagelist request', () async {
       final request = _FakeRequest({
         '/x/web-interface/view': _viewData(
           pages: [
@@ -86,7 +86,7 @@ void main() {
       expect(detail.parts.last.durationMs, 120000);
     });
 
-    test('pages 缺失：请求 /x/player/pagelist 并解析多个分P', () async {
+    test('pages missing: requests /x/player/pagelist and parses multiple parts', () async {
       final request = _FakeRequest({
         '/x/web-interface/view': _viewData(),
         '/x/player/pagelist': const {
@@ -110,7 +110,7 @@ void main() {
       expect(detail.parts.map((p) => p.durationMs), [20000, 95000]);
     });
 
-    test('pagelist 为空：回退顶层 cid 单一分段，不抛错', () async {
+    test('empty pagelist: falls back to the single top-level cid segment without throwing', () async {
       final request = _FakeRequest({
         '/x/web-interface/view': _viewData(),
         '/x/player/pagelist': const {'code': 0, 'data': <Object?>[]},
@@ -129,7 +129,7 @@ void main() {
       expect(part.durationMs, 300000);
     });
 
-    test('pagelist 抛异常：吞掉并回退顶层 cid 单一分段', () async {
+    test('pagelist throws: swallowed and falls back to the single top-level cid segment', () async {
       final request = _FakeRequest(
         {'/x/web-interface/view': _viewData()},
         throwPaths: {'/x/player/pagelist'},
@@ -142,7 +142,7 @@ void main() {
       expect(detail.parts.single.title, '测试视频');
     });
 
-    test('pagelist 失败且无顶层 cid：仍抛不可用，不返回空分P列表', () async {
+    test('a pagelist failure without a top-level cid still throws unsupported instead of returning an empty part list', () async {
       final request = _FakeRequest(
         {
           '/x/web-interface/view': const {

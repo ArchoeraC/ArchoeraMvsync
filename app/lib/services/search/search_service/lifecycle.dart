@@ -26,7 +26,7 @@ mixin _SearchLifecycle on _SearchServiceCore, _SearchBuild {
       try {
         _healthSnapshot = override();
       } catch (err) {
-        Log.w('search', '健康快照接缝失败（保留旧值）: $err');
+        Log.w('search', 'health snapshot override failed (keeping old value): $err');
       }
       return _healthSnapshot;
     }
@@ -43,7 +43,7 @@ mixin _SearchLifecycle on _SearchServiceCore, _SearchBuild {
       _healthSnapshot = snapshot;
       return snapshot;
     } catch (err) {
-      Log.w('search', '健康快照刷新失败（保留旧值）: $err');
+      Log.w('search', 'health snapshot refresh failed (keeping old value): $err');
       return _healthSnapshot;
     }
   }

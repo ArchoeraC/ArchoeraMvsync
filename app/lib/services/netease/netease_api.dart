@@ -16,6 +16,7 @@ import 'dart:math' as math;
 import '../../apis/lyric/types.dart';
 import '../../apis/lyric/utils.dart';
 import '../../apis/netease/api.dart' show nmClearNeteaseCookies;
+import '../../l10n/l10n.dart' show currentL10n;
 import 'comment.dart';
 import 'track.dart';
 

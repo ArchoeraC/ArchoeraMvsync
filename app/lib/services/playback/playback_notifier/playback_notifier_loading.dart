@@ -43,8 +43,8 @@ mixin _PlaybackNotifierLoading
     _resetShuffleState();
     if (state.shuffle) _refillShuffleBag(excludeIndex: idx);
     _log(
-      '恢复会话: ${queue.length} 首 @${posMs}ms '
-      '${autoPlay ? '自动续播' : '暂停'}',
+      'restore session: ${queue.length} tracks @${posMs}ms '
+      '${autoPlay ? 'auto resume' : 'paused'}',
     );
     if (!autoPlay) return;
     await _resumeFrom(track, offsetMs: posMs, quality: snapshot.quality);
@@ -64,12 +64,12 @@ mixin _PlaybackNotifierLoading
     try {
       final url = await _resolveSource(track, quality: q);
       if (url == null || url.isEmpty) {
-        _log('恢复播放失败：无法解析播放源 ${track.title}');
+        _log('resume playback failed: cannot resolve playback source ${track.title}');
         return;
       }
       await _playTrackMeta(url, track, quality: q, offsetMs: offsetMs);
     } catch (e) {
-      _log('恢复播放异常: ${track.title}: $e');
+      _log('resume playback error: ${track.title}: $e');
     }
   }
 
@@ -126,7 +126,7 @@ mixin _PlaybackNotifierLoading
     unawaited(_stopEngine());
     final task = _loadChain.then((_) async {
       if (gen != _loadGen) {
-        _log('load 被新会话取代（排队中）: $source');
+        _log('load superseded by new session (while queued): $source');
         return;
       }
       // 切歌瞬间即把时间基准归零（否则缓冲/预加载期间进度条仍停在上一首的
@@ -166,7 +166,7 @@ mixin _PlaybackNotifierLoading
           // 无并发写同一句柄；被取代的下载完成后经下方 gen 校验销毁（浪费一次
           // 拉取，不影响正确性）。
           if (store != 0 && gen != _loadGen) {
-            _log('内存源下载期间被新 load 取代，丢弃 store');
+            _log('superseded by new load during memory source download, dropping store');
             _destroyStore(store);
             return;
           }
@@ -187,7 +187,7 @@ mixin _PlaybackNotifierLoading
             // store 会话启动失败 → 记日志并按旧路径（URL 直接给引擎）重试一次，
             // 不弹窗（内存门禁弹窗属后续 M3/§13 UI）。失败引擎与关联 store 的
             // 清理由重试 _startSession 入口的 _stopEngine 完成。
-            _log('内存源会话启动失败，回退 URL 直连重试一次: $e');
+            _log('memory source session start failed, retrying once with direct URL: $e');
             await _startSession(
               source,
               headers: engineHeaders,
@@ -201,7 +201,7 @@ mixin _PlaybackNotifierLoading
             // 同一份系统信任库，换解码引擎必然同样失败。改走 Dart 整曲下载——
             // Dart SDK 内置 Mozilla 根证书，与系统 CA 布局/更新完全无关。
             final status = (e as EngineStartError).status;
-            _log('引擎 TLS 信任失败（status=$status）→ 整曲下载后重试');
+            _log('engine TLS trust failed (status=$status) -> retry after full-track download');
             final r = await _fetchWholeTrackStore(source, track, quiet: true);
             if (r.abort || r.store == 0 || gen != _loadGen) {
               _destroyStore(r.store);
@@ -222,14 +222,14 @@ mixin _PlaybackNotifierLoading
           }
         }
         if (gen != _loadGen) {
-          _log('load 被新会话取代: $source');
+          _log('load superseded by new session: $source');
           return;
         }
-        _log('load ok: ${store != 0 ? 'store 内存源' : source}');
+        _log('load ok: ${store != 0 ? 'store memory source' : source}');
         _consecutiveFailures = 0;
         _fallbackAttempted.clear();
       } catch (e, s) {
-        _log('load 失败: $e\n$s');
+        _log('load failed: $e\n$s');
         state = state.copyWith(buffering: false);
         rethrow;
       }
@@ -244,7 +244,7 @@ mixin _PlaybackNotifierLoading
   /// `ARCHOERA_STREAM_DIRECT` 取值（**默认不设 = 保持现状，零行为变化**）：
   ///   - 未设 / `0` / `false`：现状（在线源由 [engineMemoryPlay] 决定是否整首 SegStore）；
   ///   - `1` / `true` / `yes` / `all`：所有在线 http(s) 源跳过整首预下载，直接交引擎
-  ///     流式（EraAudio 下经宿主 AVIO 回调路径；Stable 下 FFmpeg 直连）；
+  ///     流式（EraAudio 下经宿主 AVIO 回调路径；FFmpeg 下直连）；
   ///   - 逗号分隔 source 列表（如 `netease,kugou`）：仅这些源直连。
   static bool _preferStreamDirect(String? source) {
     final raw = Platform.environment['ARCHOERA_STREAM_DIRECT'];
@@ -317,11 +317,11 @@ mixin _PlaybackNotifierLoading
       if (_storeFetch == fetch) _storeFetch = null;
       if (r.cancelled) {
         // M2.3b：会话被取代（新 load 已取消本下载）→ 放弃本次，不启动/不回退。
-        _log('内存源下载已取消（会话被取代），放弃本次加载');
+        _log('memory source download canceled (session superseded), abandoning this load');
         return (store: 0, abort: true);
       }
       if (r.ok) {
-        _log('内存源整首下载完成，驻留 ${r.bytes} 字节（SegStore）');
+        _log('memory source full-track download done, ${r.bytes} bytes resident (SegStore)');
         return (store: r.store, abort: false);
       }
       if (quiet) return (store: 0, abort: false);
@@ -329,12 +329,12 @@ mixin _PlaybackNotifierLoading
       // true=在线直连回退（仍可播）；false=停止本次播放。
       final proceed = await confirmMemoryFallback(r.fail, rawReason: r.error);
       _log(
-        '内存源不可用（${r.error ?? r.fail?.kind}）→ '
-        '${proceed ? '在线直连回退' : '停止播放'}',
+        'memory source unavailable (${r.error ?? r.fail?.kind}) -> '
+        '${proceed ? 'fallback to direct online' : 'stop playback'}',
       );
       return (store: 0, abort: !proceed);
     } catch (e) {
-      _log('内存源整首下载异常，回退 URL 直连: $e');
+      _log('memory source full-track download error, fallback to direct URL: $e');
       return (store: 0, abort: false);
     }
   }
@@ -343,7 +343,7 @@ mixin _PlaybackNotifierLoading
     final s = state;
     final src = s.source;
     if (src == null) return;
-    _log('设置变更，重载当前曲目: ${s.title ?? src}');
+    _log('settings changed, reloading current track: ${s.title ?? src}');
     await load(
       src,
       bitrate: qualityBitrate[s.quality] ?? 128000,

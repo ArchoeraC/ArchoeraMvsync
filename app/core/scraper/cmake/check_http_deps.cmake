@@ -7,7 +7,7 @@
 # 系统 curl/OpenSSL 加回来，这里会在构建期直接失败。
 
 if(NOT EXISTS "${LIBRARY}")
-  message(FATAL_ERROR "check_http_deps: 找不到产物 ${LIBRARY}")
+  message(FATAL_ERROR "check_http_deps: artifact not found ${LIBRARY}")
 endif()
 
 execute_process(
@@ -16,7 +16,7 @@ execute_process(
   ERROR_VARIABLE _err
   RESULT_VARIABLE _rc)
 if(NOT _rc EQUAL 0)
-  message(FATAL_ERROR "check_http_deps: readelf 失败: ${_err}")
+  message(FATAL_ERROR "check_http_deps: readelf failed: ${_err}")
 endif()
 
 string(REGEX MATCHALL "\\(NEEDED\\)[^[]*\\[([^]]+)\\]" _needed "${_dyn}")

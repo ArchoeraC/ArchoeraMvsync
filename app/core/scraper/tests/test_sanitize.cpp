@@ -49,6 +49,6 @@ int main() {
     sanitizeResult(onlyAds);
     assert(!onlyAds.lyrics.has_value());
 
-    std::cout << "sanitize 广告清洗：全部通过\n";
+    std::cout << "sanitize ad cleanup: all passed\n";
     return 0;
 }

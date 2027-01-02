@@ -139,11 +139,11 @@ internal static class IndexBuilder
         ArgumentNullException.ThrowIfNull(docs);
         var opt = options ?? new BuildOptions();
         if (opt.DocsPerSegment < 1 || opt.DocsPerSegment > 1_000_000)
-            throw new ArgumentOutOfRangeException(nameof(options), "DocsPerSegment 必须在 1..1000000");
+            throw new ArgumentOutOfRangeException(nameof(options), "DocsPerSegment must be in 1..1000000");
         if (opt.MaxSegmentBytes < 1)
-            throw new ArgumentOutOfRangeException(nameof(options), "MaxSegmentBytes 必须大于 0");
+            throw new ArgumentOutOfRangeException(nameof(options), "MaxSegmentBytes must be greater than 0");
         if (opt.FileUuid is null || opt.FileUuid.Length != EraFormat.FileUuidBytes)
-            throw new ArgumentException($"FileUuid 必须是 {EraFormat.FileUuidBytes} 字节", nameof(options));
+            throw new ArgumentException($"FileUuid must be {EraFormat.FileUuidBytes} bytes", nameof(options));
 
         var directory = Path.GetDirectoryName(Path.GetFullPath(path)) ?? ".";
         var fileName = Path.GetFileName(path);
@@ -160,7 +160,7 @@ internal static class IndexBuilder
         foreach (var doc in docs)
         {
             if (total >= EraFormat.MaxDocCount)
-                throw new InvalidOperationException($"doc 数超过 {EraFormat.MaxDocCount}");
+                throw new InvalidOperationException($"doc count exceeds {EraFormat.MaxDocCount}");
             segmentDocs.Add(MakeRecord(doc));
             accumulator.Add(segmentDocs.Count - 1, doc.Tokens, opt.NoPositionFields);
             total++;
@@ -176,7 +176,7 @@ internal static class IndexBuilder
         {
             if (segmentDocs.Count == 0) return;
             if (segmentId > ushort.MaxValue)
-                throw new InvalidOperationException("段号超过 ushort 上限");
+                throw new InvalidOperationException("segment id exceeds the ushort limit");
             Report(opt, PhaseWrite, (int)total, segmentId);
             liveBytes += WriteSegment(
                 file, segmentDocs, accumulator.SortedTerms(), (ushort)segmentId, sections);
@@ -233,9 +233,9 @@ internal static class IndexBuilder
         ArgumentNullException.ThrowIfNull(noPositionFields);
         ArgumentNullException.ThrowIfNull(sections);
         if (docsPerSegment < 1 || docsPerSegment > 1_000_000)
-            throw new ArgumentOutOfRangeException(nameof(docsPerSegment), "DocsPerSegment 必须在 1..1000000");
+            throw new ArgumentOutOfRangeException(nameof(docsPerSegment), "DocsPerSegment must be in 1..1000000");
         if (maxSegmentBytes < 1)
-            throw new ArgumentOutOfRangeException(nameof(maxSegmentBytes), "MaxSegmentBytes 必须大于 0");
+            throw new ArgumentOutOfRangeException(nameof(maxSegmentBytes), "MaxSegmentBytes must be greater than 0");
 
         var records = new List<DocRecord>(Math.Min(docsPerSegment, 4096));
         var accumulator = new SegmentAccumulator();
@@ -257,7 +257,7 @@ internal static class IndexBuilder
         {
             if (records.Count == 0) return;
             if (segmentId > ushort.MaxValue)
-                throw new InvalidOperationException("段号超过 ushort 上限，需全量重建");
+                throw new InvalidOperationException("segment id exceeds the ushort limit, a full rebuild is required");
             bytes += WriteSegment(file, records, accumulator.SortedTerms(), (ushort)segmentId, sections);
             records.Clear();
             accumulator.Reset();
@@ -426,11 +426,11 @@ internal static class IndexBuilder
     private static DocRecord MakeRecord(AnalyzedDoc doc)
     {
         if (doc.Track is null || doc.Track.Length != EraFormat.TrackIdBytes)
-            throw new ArgumentException($"track 必须是 {EraFormat.TrackIdBytes} 字节", nameof(doc));
+            throw new ArgumentException($"track must be {EraFormat.TrackIdBytes} bytes", nameof(doc));
         if (doc.Rev is null || doc.Rev.Length != EraFormat.TrackIdBytes)
-            throw new ArgumentException($"rev 必须是 {EraFormat.TrackIdBytes} 字节", nameof(doc));
+            throw new ArgumentException($"rev must be {EraFormat.TrackIdBytes} bytes", nameof(doc));
         if (doc.Tokens is null)
-            throw new ArgumentException("tokens 不能为 null", nameof(doc));
+            throw new ArgumentException("tokens must not be null", nameof(doc));
 
         var record = new DocRecord
         {
@@ -462,20 +462,20 @@ internal static class IndexBuilder
         {
             var index = (int)field - 1;
             if (index < 0 || index >= record.DocLen.Length)
-                throw new ArgumentException($"字段 {field} 超出 1..12", nameof(doc));
+                throw new ArgumentException($"field {field} out of range 1..12", nameof(doc));
             if (raw is null)
-                throw new ArgumentException($"字段 {field} 的 token 数组为 null", nameof(doc));
+                throw new ArgumentException($"token array of field {field} is null", nameof(doc));
 
             var count = 0;
             foreach (var term in raw)
             {
                 if (term is null)
-                    throw new ArgumentException("token 不能为 null", nameof(doc));
+                    throw new ArgumentException("token must not be null", nameof(doc));
                 count++;
             }
             // doc_len 是位置空间长度：空 token 也占位（与 Postings 的数组下标语义一致）。
             if (count > ushort.MaxValue)
-                throw new ArgumentException($"字段 {field} token 数超过 {ushort.MaxValue}", nameof(doc));
+                throw new ArgumentException($"token count of field {field} exceeds {ushort.MaxValue}", nameof(doc));
             record.DocLen[index] = (ushort)count;
         }
         return record;

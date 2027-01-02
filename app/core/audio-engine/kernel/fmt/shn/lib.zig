@@ -222,7 +222,7 @@ fn decodeAll(shn: []const u8) !struct { bytes: std.ArrayList(u8), info: decoder.
     return .{ .bytes = out, .info = info };
 }
 
-test "shn e2e: luckynight-partial.shn (44.1k/16bit 2ch) == 验收基准 s16le（逐位）" {
+test "shn e2e: luckynight-partial.shn (44.1k/16-bit 2ch) == baseline s16le (bit exact)" {
     var era_res = try decodeAll(luckynight_shn);
     defer era_res.bytes.deinit(testing.allocator);
     const info = era_res.info;
@@ -255,7 +255,7 @@ test "shn e2e: luckynight-partial.shn (44.1k/16bit 2ch) == 验收基准 s16le（
     try testing.expectEqualSlices(u8, luckynight_golden, era_res.bytes.items);
 }
 
-test "shn seek: 4000ms 快进重解码 == golden 同区段（随机访问正确性）" {
+test "shn seek: re-decode after a 4000ms jump == the same golden segment (random access correctness)" {
     const a = testing.allocator;
     var r = io.Reader.openMem(luckynight_shn);
     var info: decoder.Info = undefined;
@@ -289,7 +289,7 @@ test "shn seek: 4000ms 快进重解码 == golden 同区段（随机访问正确�
     try testing.expectEqualSlices(u8, luckynight_golden, full.items);
 }
 
-test "shn 健壮性: 坏魔数/截断头 → Corrupt；非 RIFF/FORM verbatim → UnsupportedFormat" {
+test "shn robustness: bad magic or truncated header -> Corrupt; non-RIFF/FORM verbatim -> UnsupportedFormat" {
     var info: decoder.Info = undefined;
 
     // 坏魔数
@@ -345,7 +345,7 @@ fn expectGolden(shn: []const u8, golden: []const u8, width: usize) !void {
     try testing.expectEqualSlices(u8, golden, out.items);
 }
 
-test "shn 合成: v2 QLPC+DIFF0..3+ZERO+BITSHIFT2+BLOCKSIZE 缩+VERBATIM (2ch) == 验收基准 s16le" {
+test "shn synthetic: v2 QLPC+DIFF0..3+ZERO+BITSHIFT2+BLOCKSIZE narrowed+VERBATIM (2ch) == baseline s16le" {
     var r = io.Reader.openMem(synth_v2_qlpc);
     var info: decoder.Info = undefined;
     var d = try open(testing.allocator, &r, &info);
@@ -356,7 +356,7 @@ test "shn 合成: v2 QLPC+DIFF0..3+ZERO+BITSHIFT2+BLOCKSIZE 缩+VERBATIM (2ch) =
     try expectGolden(synth_v2_qlpc, synth_v2_qlpc_golden, 2);
 }
 
-test "shn 合成: v1 DIFF0 (1ch, 无 lpcqoffset/均值无移位) == 验收基准 s16le" {
+test "shn synthetic: v1 DIFF0 (1ch, no lpcqoffset and mean unshifted) == baseline s16le" {
     var r = io.Reader.openMem(synth_v1_diff);
     var info: decoder.Info = undefined;
     var d = try open(testing.allocator, &r, &info);
@@ -366,7 +366,7 @@ test "shn 合成: v1 DIFF0 (1ch, 无 lpcqoffset/均值无移位) == 验收基准
     try expectGolden(synth_v1_diff, synth_v1_diff_golden, 2);
 }
 
-test "shn 合成: v0 U8 (k=字段-1 hack, coffset=0) == 验收基准 u8" {
+test "shn synthetic: v0 U8 (k = field-1 hack, coffset=0) == baseline u8" {
     var r = io.Reader.openMem(synth_v0_u8);
     var info: decoder.Info = undefined;
     var d = try open(testing.allocator, &r, &info);
@@ -377,7 +377,7 @@ test "shn 合成: v0 U8 (k=字段-1 hack, coffset=0) == 验收基准 u8" {
     try expectGolden(synth_v0_u8, synth_v0_u8_golden, 1);
 }
 
-test "shn 合成: v2 AIFF 头 4ch == 验收基准 s16le（FORM/COMM 80bit 采样率 + 多声道交错）" {
+test "shn synthetic: v2 AIFF header 4ch == baseline s16le (FORM/COMM 80-bit sample rate + interleaved channels)" {
     var r = io.Reader.openMem(synth_v2_aiff4);
     var info: decoder.Info = undefined;
     var d = try open(testing.allocator, &r, &info);
@@ -387,7 +387,7 @@ test "shn 合成: v2 AIFF 头 4ch == 验收基准 s16le（FORM/COMM 80bit 采样
     try expectGolden(synth_v2_aiff4, synth_v2_aiff4_golden, 2);
 }
 
-test "shn 合成: v2 AIFF-C swap（值字节交换）== 验收基准 s16le" {
+test "shn synthetic: v2 AIFF-C swap (value byte swap) == baseline s16le" {
     var r = io.Reader.openMem(synth_v2_aifc);
     var info: decoder.Info = undefined;
     var d = try open(testing.allocator, &r, &info);
@@ -397,7 +397,7 @@ test "shn 合成: v2 AIFF-C swap（值字节交换）== 验收基准 s16le" {
     try expectGolden(synth_v2_aifc, synth_v2_aifc_golden, 2);
 }
 
-test "shn 流式: 逐样本读取（max_samples=1/7 奇异缓冲）== 全量输出（队列切片正确性）" {
+test "shn streaming: per-sample reads (odd max_samples of 1/7) == full output (queue slice correctness)" {
     const a = testing.allocator;
     var r = io.Reader.openMem(luckynight_shn);
     var info: decoder.Info = undefined;

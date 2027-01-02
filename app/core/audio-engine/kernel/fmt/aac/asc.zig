@@ -226,7 +226,7 @@ const BitWriter = struct {
     }
 };
 
-test "ASC: AAC-LC 立体声 44.1kHz" {
+test "ASC: AAC-LC stereo 44.1kHz" {
     var w: BitWriter = .{};
     w.put(2, 5); // object_type = LC
     w.put(4, 4); // sampling_index = 4 (44100)
@@ -246,7 +246,7 @@ test "ASC: AAC-LC 立体声 44.1kHz" {
     try testing.expectEqual(@as(usize, 13), r.payload_bit_offset); // 5+4+4
 }
 
-test "ASC: escape 对象类型 + 24 位显式采样率" {
+test "ASC: escape object type + explicit 24-bit sample rate" {
     var w: BitWriter = .{};
     w.put(AOT_ESCAPE, 5);
     w.put(2, 6); // 32 + 2 = 34 (XHE-AAC 等)
@@ -260,7 +260,7 @@ test "ASC: escape 对象类型 + 24 位显式采样率" {
     try testing.expectEqual(@as(u4, 0xF), r.cfg.sampling_index);
 }
 
-test "ASC: 显式 SBR 信令（sync extension）" {
+test "ASC: explicit SBR signalling (sync extension)" {
     var w: BitWriter = .{};
     w.put(2, 5); // LC
     w.put(4, 4); // 44100
@@ -283,7 +283,7 @@ test "ASC: 显式 SBR 信令（sync extension）" {
     try testing.expectEqual(@as(u32, 48000), r.cfg.ext_sample_rate);
 }
 
-test "ASC: 隐式 SBR 前置（AOT 5 开头）" {
+test "ASC: implicit SBR prefix (AOT starts with 5)" {
     // 字段顺序（验收基准 mpeg4audio.c 解析序）：
     // AOT(5)=SBR → sf_index(4) → chan_cfg(4) → ext_sf_index(4) → 真实 AOT(5) → frameLengthFlag
     var w: BitWriter = .{};
@@ -304,7 +304,7 @@ test "ASC: 隐式 SBR 前置（AOT 5 开头）" {
     try testing.expectEqual(@as(u16, 1024), r.cfg.frame_length);
 }
 
-test "ADTS: 合成帧头往返" {
+test "ADTS: synthesize frame header round trip" {
     var w: BitWriter = .{};
     w.put(0xfff, 12); // syncword
     w.put(0, 1); // MPEG-4
@@ -331,7 +331,7 @@ test "ADTS: 合成帧头往返" {
     try testing.expectEqual(@as(u16, 200), hdr.frame_length);
 }
 
-test "ADTS: 同步字错误拒绝" {
+test "ADTS: reject bad sync word" {
     const bad = [_]u8{ 0x12, 0x34, 0x56, 0x78, 0x9a, 0xbc, 0xde };
     try testing.expectError(error.Corrupt, parseAdts(&bad));
 }

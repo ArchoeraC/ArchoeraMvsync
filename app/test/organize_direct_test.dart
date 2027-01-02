@@ -42,10 +42,10 @@ Future<String?> _findMp3Sample(String base) async {
 }
 
 void main() {
-  test('仅整理：源文件移入 目标目录/{artist}/{album}/', () async {
+  test('organize only: source files move into target/{artist}/{album}/', () async {
     final so = ScraperBindings.resolveSoPath();
     if (so == null) {
-      markTestSkipped('libarchoera_scraper 未构建，跳过');
+      markTestSkipped('libarchoera_scraper not built, skipping');
       return;
     }
     // 找一份真实音频样本，确定性优先：
@@ -72,7 +72,7 @@ void main() {
       if (found != null) seeds.add(found);
     }
     if (seeds.isEmpty) {
-      markTestSkipped('无可用音频样本');
+      markTestSkipped('no audio sample available');
       return;
     }
 
@@ -105,10 +105,10 @@ void main() {
     await Future<void>.delayed(const Duration(milliseconds: 500));
     final st = c.read(scrapeControllerProvider);
     expect(st.scraping, isFalse);
-    expect(st.error, isNull, reason: 'organize 不应报错: ${st.error}');
+    expect(st.error, isNull, reason: 'organize should not error: ${st.error}');
 
     // 源文件应被移动（不再位于 src 根）
-    expect(sample.existsSync(), isFalse, reason: '源文件应被移走');
+    expect(sample.existsSync(), isFalse, reason: 'the source file should be moved away');
     // 目标目录树应有非空子目录文件
     final moved = <File>[];
     if (Directory(out).existsSync()) {
@@ -116,14 +116,14 @@ void main() {
         if (e is File) moved.add(e);
       }
     }
-    expect(moved, isNotEmpty, reason: '整理后目标目录应有文件');
+    expect(moved, isNotEmpty, reason: 'the target directory should contain files after organizing');
 
     // dismissResult：完成后可关闭结果视图回到空闲态（表单可再编辑）
     c.read(scrapeControllerProvider.notifier).dismissResult();
     final after = c.read(scrapeControllerProvider);
     expect(after.scraping, isFalse);
-    expect(after.organize, isFalse, reason: 'dismiss 后 organize 标志复位');
-    expect(after.hasActivity, isFalse, reason: 'dismiss 后结果快照清空');
+    expect(after.organize, isFalse, reason: 'the organize flag resets after dismiss');
+    expect(after.hasActivity, isFalse, reason: 'the result snapshot is cleared after dismiss');
     expect(after.error, isNull);
   });
 }

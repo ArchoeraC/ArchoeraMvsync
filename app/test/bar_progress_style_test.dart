@@ -79,8 +79,8 @@ Future<_FillPlayback> _pumpFillBar(WidgetTester tester) async {
 }
 
 void main() {
-  group('播放条进度样式偏好', () {
-    test('默认细条；非法值回退；合法值可持久化', () {
+  group('player bar progress style prefs', () {
+    test('thin bar by default; illegal values fall back; legal values persist', () {
       expect(AppPrefs().barProgressStyle, 'track');
       expect(
         AppPrefs(initialData: const {barProgressStyleKey: 'fill'})
@@ -94,7 +94,7 @@ void main() {
       );
     });
 
-    test('copyWithProgressDisplay 只写入合法值，null 不覆盖', () {
+    test('copyWithProgressDisplay writes legal values only and null does not overwrite', () {
       expect(
         AppPrefs()
             .copyWithProgressDisplay(barProgressStyle: 'fill')
@@ -115,7 +115,7 @@ void main() {
       );
     });
 
-    test('播放条高度：细条 = 进度行 + 主体行，整条填充 = 主体行', () {
+    test('player bar height: thin = progress row + body row, full fill = body row', () {
       expect(
         kDockedPlayerBarHeight,
         kPlayerBarProgressHeight + kPlayerBarMainRowHeight,
@@ -125,8 +125,8 @@ void main() {
     });
   });
 
-  group('整条填充样式', () {
-    testWidgets('去掉顶部细进度条，渲染整条填充（高度只有主体行）', (tester) async {
+  group('full fill style', () {
+    testWidgets('drops the thin progress row and renders full fill (body row only)', (tester) async {
       await _pumpFillBar(tester);
 
       expect(find.byType(PlaybackProgressSlider), findsNothing);
@@ -151,7 +151,7 @@ void main() {
       expect(fill.height, closeTo(bar.height, 1));
     });
 
-    testWidgets('点按整条空白处按落点 seek', (tester) async {
+    testWidgets('tapping empty space in the bar seeks to that point', (tester) async {
       final playback = await _pumpFillBar(tester);
       final bar = tester.getRect(find.byType(PlayerBar));
 
@@ -162,7 +162,7 @@ void main() {
       expect(playback.seeked, const Duration(seconds: 5));
     });
 
-    testWidgets('悬停显示时间气泡（与细进度条共用样式）', (tester) async {
+    testWidgets('hover shows the time bubble (shared style with the thin bar)', (tester) async {
       await _pumpFillBar(tester);
       final bar = tester.getRect(find.byType(PlayerBar));
       final target = Offset(bar.left + bar.width * 0.5, bar.center.dy);
@@ -174,7 +174,7 @@ void main() {
       await tester.pumpAndSettle();
 
       final tip = tester.getRect(find.text('00:10'));
-      expect(tip.bottom, lessThan(bar.top), reason: '气泡应渲染在播放条上方');
+      expect(tip.bottom, lessThan(bar.top), reason: 'the bubble must render above the player bar');
       await mouse.removePointer();
     });
   });

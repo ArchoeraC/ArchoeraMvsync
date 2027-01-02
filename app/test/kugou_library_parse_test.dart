@@ -18,7 +18,7 @@ import 'package:archoera_mvsync/services/kugou/kugou_types.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  test('收藏歌单：优先本人副本 global_collection_id，保留 listid', () {
+  test('favorite playlists: prefer the own-copy global_collection_id and keep listid', () {
     final item = kgLibraryItemFromKg({
       'listid': 3,
       'global_collection_id': 'collection_3_10001_3_0',
@@ -39,7 +39,7 @@ void main() {
     expect(item.trackCount, 93);
   });
 
-  test('无 global_collection_id 时回落原作者 list_create_gid', () {
+  test('falls back to the author\'s list_create_gid without global_collection_id', () {
     final item = kgLibraryItemFromKg({
       'listid': 3,
       'name': '旧数据收藏歌单',
@@ -50,7 +50,7 @@ void main() {
     expect(item.type, KugouLibraryType.collectedPlaylist);
   });
 
-  test('is_def=2 识别「我喜欢」（名称不是关键）', () {
+  test('is_def=2 identifies the liked list (the name is not the key)', () {
     final item = kgLibraryItemFromKg({
       'listid': 2,
       'name': '我的红心',
@@ -63,7 +63,7 @@ void main() {
     expect(item.listid, '2');
   });
 
-  test('「我喜欢」缺公开 id 时用 listid 兜底', () {
+  test('the liked list falls back to listid when the public id is missing', () {
     final item = kgLibraryItemFromKg({
       'listid': 2,
       'name': '我喜欢',
@@ -73,7 +73,7 @@ void main() {
     expect(item.id, '2');
   });
 
-  test('authors 存在 → 收藏的专辑', () {
+  test('authors present -> a collected album', () {
     final item = kgLibraryItemFromKg({
       'listid': 7,
       'name': '某专辑',
@@ -86,7 +86,7 @@ void main() {
     expect(item!.type, KugouLibraryType.collectedAlbum);
   });
 
-  test('字段别名 globalCollectionId / gid 兼容', () {
+  test('the field aliases globalCollectionId / gid are supported', () {
     final a = kgLibraryItemFromKg({
       'listid': 5,
       'name': '别名',
@@ -103,7 +103,7 @@ void main() {
     expect(b!.id, 'collection_3_10001_6_0');
   });
 
-  test('缺名称或缺 id 返回 null（调用方跳过）', () {
+  test('returns null without a name or id (the caller skips it)', () {
     expect(kgLibraryItemFromKg({'listid': 9}, myUserid: '1'), isNull);
     expect(
       kgLibraryItemFromKg({

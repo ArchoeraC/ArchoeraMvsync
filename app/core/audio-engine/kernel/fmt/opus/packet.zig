@@ -238,7 +238,7 @@ test "opus packet: samplesPerFrame（RFC 6716 Table 2）" {
     try testing.expectEqual(@as(u32, 960), samplesPerFrame(31 << 3));
 }
 
-test "opus packet: 模式 / 带宽判定" {
+test "opus packet: mode and bandwidth detection" {
     try testing.expectEqual(MODE_SILK, modeOf(0 << 3));
     try testing.expectEqual(MODE_SILK, modeOf(11 << 3));
     try testing.expectEqual(MODE_HYBRID, modeOf(12 << 3));
@@ -254,7 +254,7 @@ test "opus packet: 模式 / 带宽判定" {
     try testing.expectEqual(Bandwidth.fb, bandwidthOf(31 << 3));
 }
 
-test "opus packet: 单帧 / 两帧等长 / 两帧变长 / 任意帧数" {
+test "opus packet: one frame, two equal frames, two unequal frames, arbitrary count" {
     // 单帧（code=0）：config 28（CELT FB 2.5ms），stereo，1 帧 = 全部数据
     const p1 = try parse(&[_]u8{ (28 << 3) | 0x04, 1, 2, 3, 4 });
     try testing.expectEqual(@as(usize, 1), p1.count);
@@ -290,7 +290,7 @@ test "opus packet: 单帧 / 两帧等长 / 两帧变长 / 任意帧数" {
     try testing.expectEqual(@as(usize, 1), p5.sizes[2]);
 }
 
-test "opus packet: 非法输入" {
+test "opus packet: invalid input" {
     try testing.expectError(error.Corrupt, parse(&[_]u8{}));
     // code=3 count=0 → Corrupt
     try testing.expectError(error.Corrupt, parse(&[_]u8{ (28 << 3) | 0x03, 0, 1 }));

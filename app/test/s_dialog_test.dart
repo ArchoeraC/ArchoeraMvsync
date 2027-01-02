@@ -23,7 +23,7 @@ class _FakeAppPrefsNotifier extends AppPrefsNotifier {
 }
 
 void main() {
-  testWidgets('矮窗口 + 超高内容：按钮行仍在屏幕内且可点击', (tester) async {
+  testWidgets('short window + very tall content: the button row stays on screen and clickable', (tester) async {
     tester.view.physicalSize = const Size(900, 620);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);

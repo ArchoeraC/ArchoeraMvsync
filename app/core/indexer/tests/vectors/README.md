@@ -5,8 +5,7 @@
 > 加载器分别等 S2 / S1 归因接线。
 > 另有一份**代码级负例对照基线**（`tests/NegativeBaselineTests.cs`，见 §2.3.1），
 > 不属于本目录的向量文件。
-> 规格正文见 [SearchSpec v1](../../../../../docs/search-spec-v1.md)；
-> 阶段与验收只认 [rewrite-plan §5](../../../../../docs/local-search-indexer-rewrite-plan.md)。
+> 规格与阶段验收只认 [SearchSpec v1](../../../../../docs/search-spec-v1.md)。
 
 ---
 

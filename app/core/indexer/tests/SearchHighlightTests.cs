@@ -74,7 +74,7 @@ internal static class SearchHighlightTests
     private static void LiteralTitle(string db)
     {
         var ranges = Highlight(db, "h1", "晴天", includeLyrics: false);
-        Program.Check("高亮: 标题字面 [0,2) literal",
+        Program.Check("highlight: the title literal [0,2)",
             HasRange(ranges, "title", 0, 2, "literal"), Describe(ranges));
     }
 
@@ -82,14 +82,14 @@ internal static class SearchHighlightTests
     {
         var ranges = Highlight(db, "h2", "晴天", includeLyrics: false);
         // 🌞 占 2 个 UTF-16 code unit，晴天从下标 2 开始。
-        Program.Check("高亮: emoji 后区间按 UTF-16 偏移",
+        Program.Check("highlight: ranges after an emoji use UTF-16 offsets",
             HasRange(ranges, "title", 2, 4, "literal"), Describe(ranges));
     }
 
     private static void ArtistLiteral(string db)
     {
         var ranges = Highlight(db, "h1", "周杰伦", includeLyrics: false);
-        Program.Check("高亮: 歌手字面 [0,3) literal",
+        Program.Check("highlight: the artist literal [0,3)",
             HasRange(ranges, "artist", 0, 3, "literal"), Describe(ranges));
     }
 
@@ -97,27 +97,27 @@ internal static class SearchHighlightTests
     {
         var ranges = Highlight(db, "h6", "B", includeLyrics: false);
         // 高亮展示文本与 Dart 一致按 " / " 连接：A / B → B 在 [4,5)。
-        Program.Check("高亮: 多歌手按 \" / \" 连接定位",
+        Program.Check("highlight: multiple artists joined by \" / \" are located",
             HasRange(ranges, "artist", 4, 5, "literal"), Describe(ranges));
     }
 
     private static void PageCapConstant()
     {
-        Program.Check("高亮: 覆盖上限与分页容量一致（300）",
+        Program.Check("highlight: the coverage cap matches the paging capacity (300)",
             SearchHighlight.MaxRows == 300, SearchHighlight.MaxRows.ToString());
     }
 
     private static void ReadingMode(string db)
     {
         var ranges = Highlight(db, "h1", "qing", includeLyrics: false);
-        Program.Check("高亮: 拉丁查询命中汉字 → reading",
+        Program.Check("highlight: a latin query hitting Han characters gives reading",
             HasRange(ranges, "title", 0, 1, "reading"), Describe(ranges));
     }
 
     private static void InitialMode(string db)
     {
         var ranges = Highlight(db, "h1", "qt", includeLyrics: false);
-        Program.Check("高亮: 首字母查询 → initial",
+        Program.Check("highlight: an initials query gives initial",
             HasRange(ranges, "title", 0, 2, "initial"), Describe(ranges));
     }
 
@@ -125,12 +125,12 @@ internal static class SearchHighlightTests
     {
         var off = SearchHighlight.Build(
             db, new[] { new SearchHit("h5", 0, "lexical") }, "晴天", includeLyrics: false);
-        Program.Check("高亮: snippet=false 不返回歌词高亮", !off.ContainsKey("h5"),
+        Program.Check("highlight: snippet=false returns no lyrics highlight", !off.ContainsKey("h5"),
             string.Join(',', off.Keys));
 
         var on = SearchHighlight.Build(
             db, new[] { new SearchHit("h5", 0, "lexical") }, "晴天", includeLyrics: true);
-        Program.Check("高亮: snippet=true 返回歌词 literal",
+        Program.Check("highlight: snippet=true returns the lyrics as literal",
             on.TryGetValue("h5", out var track)
             && track.Ranges.Any(range => range.Field == "lyrics" && range.Mode == "literal"),
             on.TryGetValue("h5", out var t) ? Describe(t.Ranges) : "missing");
@@ -140,7 +140,7 @@ internal static class SearchHighlightTests
     {
         var result = SearchHighlight.Build(
             db, new[] { new SearchHit("h3", 0, "lexical") }, "晴", includeLyrics: false);
-        Program.Check("高亮: 单字段 40 段截到 32 且 truncated",
+        Program.Check("highlight: 40 ranges in one field truncate to 32 with truncated set",
             result.TryGetValue("h3", out var track)
             && track.Truncated
             && track.Ranges.Count(range => range.Field == "title") == SearchHighlight.MaxRangesPerField,
@@ -154,7 +154,7 @@ internal static class SearchHighlightTests
         var fields = result.TryGetValue("h4", out var track)
             ? track.Ranges.Select(range => range.Field).Distinct().ToList()
             : new List<string>();
-        Program.Check("高亮: 最多 4 个字段并置 truncated",
+        Program.Check("highlight: at most 4 fields, with truncated set",
             fields.Count == SearchHighlight.MaxFields
             && !fields.Contains("lyrics")
             && result["h4"].Truncated,
@@ -166,7 +166,7 @@ internal static class SearchHighlightTests
         var result = SearchHighlight.Build(
             Path.Combine(root, "does-not-exist.db"),
             new[] { new SearchHit("h1", 0, "lexical") }, "晴天", includeLyrics: true);
-        Program.Check("高亮: 库缺失失败开放", result.Count == 0, result.Count.ToString());
+        Program.Check("highlight: a missing library fails open", result.Count == 0, result.Count.ToString());
     }
 
     private static void CacheKeySeparatesFlag(string db, string index)
@@ -190,7 +190,7 @@ internal static class SearchHighlightTests
             MinExact = 1,
             Highlight = false,
         }, db);
-        Program.Check("高亮: 缓存键区分 highlight 开关",
+        Program.Check("highlight: the cache key distinguishes the highlight switch",
             afterFirst == 1 && SearchSession.DebugCacheMisses == 2,
             $"{afterFirst} → {SearchSession.DebugCacheMisses}");
     }

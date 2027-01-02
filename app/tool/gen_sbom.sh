@@ -27,17 +27,17 @@
 # =====================================================================
 set -euo pipefail
 
-ART="${1:?用法: gen_sbom.sh <artifacts_dir> <repo_root> <version> <out_file>}"
-ROOT="${2:?缺少 repo_root}"
-VER="${3:?缺少 version}"
-OUT="${4:?缺少 out_file}"
+ART="${1:?usage: gen_sbom.sh <artifacts_dir> <repo_root> <version> <out_file>}"
+ROOT="${2:?missing repo_root}"
+VER="${3:?missing version}"
+OUT="${4:?missing out_file}"
 
-[ -d "$ART" ] || { echo "产物目录不存在: $ART" >&2; exit 1; }
+[ -d "$ART" ] || { echo "artifact directory not found: $ART" >&2; exit 1; }
 command -v syft >/dev/null 2>&1 || {
-  echo "缺少 syft（>=1.54）：https://github.com/anchore/syft/releases" >&2
+  echo "missing syft (>=1.54): https://github.com/anchore/syft/releases" >&2
   exit 1
 }
-command -v python3 >/dev/null 2>&1 || { echo "缺少 python3（SBOM 归一化用）" >&2; exit 1; }
+command -v python3 >/dev/null 2>&1 || { echo "missing python3 (used for SBOM normalization)" >&2; exit 1; }
 
 # 暂存目录放在产物同级（同一文件系统）→ 硬链接可用，避免复制数百 MB；
 # 产物目录本身不会被改动（只读取）。
@@ -61,25 +61,23 @@ copy_manifest() {
     cp "$src" "$STAGE/src/$dir/"
   else
     # 缺失不致命，但要显式提示：对应生态会从 SBOM 里消失（回归信号）。
-    echo "[gen_sbom] 提示：缺少依赖清单 ${src}（该生态将不出现在 SBOM）" >&2
+    echo "[gen_sbom] note: missing dependency manifest ${src} (this ecosystem will not appear in the SBOM)" >&2
   fi
 }
 copy_manifest "$ROOT/app/pubspec.lock"                            dart
 copy_manifest "$ROOT/app/core/downloader/Cargo.lock"              rust/downloader
-copy_manifest "$ROOT/app/core/shell/Cargo.lock"                   rust/shell
 copy_manifest "$ROOT/app/core/vault-rs/Cargo.lock"                rust/vault
 copy_manifest "$ROOT/app/core/audio-engine/tempo-rs/Cargo.lock"   rust/tempo
-copy_manifest "$ROOT/app/core/subsonic/transcoder/Cargo.lock"     rust/transcoder
 copy_manifest "$ROOT/app/core/scraper-crypto/Cargo.lock"          rust/scraper-crypto
-copy_manifest "$ROOT/app/core/subsonic/go.mod"                    go/subsonic
-copy_manifest "$ROOT/app/core/subsonic/go.sum"                    go/subsonic
+copy_manifest "$ROOT/app/core/songloft/go.mod"                    go/songloft
+copy_manifest "$ROOT/app/core/songloft/go.sum"                    go/songloft
 copy_manifest "$ROOT/app/core/scanner/packages.lock.json"         nuget/scanner
 copy_manifest "$ROOT/app/core/indexer/packages.lock.json"         nuget/indexer
 
 # ── 3) 扫描 + 归一化 ────────────────────────────────────────────────
 # `--source-name/--source-version` 决定 SBOM 主体（metadata.component），
 # 否则 syft 会把扫描目录名（如 artifacts）当成产品名、且没有版本。
-echo "[gen_sbom] syft 扫描中（产物 + 锁文件）…"
+echo "[gen_sbom] syft scanning (artifacts + lock files)..."
 syft scan "dir:$STAGE" \
   --source-name ArchoeraMvsync \
   --source-version "$VER" \
@@ -87,4 +85,4 @@ syft scan "dir:$STAGE" \
   --quiet
 
 python3 "$ROOT/app/tool/sbom_normalize.py" "$RAW" "$OUT" "$VER"
-echo "[gen_sbom] 完成：$OUT"
+echo "[gen_sbom] done: $OUT"

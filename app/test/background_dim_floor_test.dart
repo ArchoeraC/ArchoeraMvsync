@@ -12,14 +12,14 @@ import 'package:archoera_mvsync/services/render/image_luminance.dart';
 import 'package:archoera_mvsync/stores/app_prefs.dart';
 
 void main() {
-  group('图片背景遮罩下限', () {
-    test('未测量时沿用用户设置', () {
+  group('image background dim floor', () {
+    test('keeps the user setting before measurement', () {
       final prefs = AppPrefs();
       expect(prefs.backgroundDimFloor, kBackgroundDimMin);
       expect(prefs.effectiveBackgroundDim, closeTo(0.4, 1e-9));
     });
 
-    test('亮图抬高生效遮罩，但不改写用户意图', () {
+    test('a bright image raises the effective dim without rewriting the user intent', () {
       final prefs = AppPrefs(
         initialData: {
           backgroundImageKey: '/tmp/bright.png',
@@ -31,7 +31,7 @@ void main() {
       expect(prefs.effectiveBackgroundDim, closeTo(0.58, 0.01));
     });
 
-    test('用户设置高于下限时保持用户值', () {
+    test('keeps the user value when it is above the floor', () {
       final prefs = AppPrefs(
         initialData: {
           backgroundImageKey: '/tmp/bright.png',
@@ -42,7 +42,7 @@ void main() {
       expect(prefs.effectiveBackgroundDim, closeTo(0.8, 1e-9));
     });
 
-    test('滑块值低于下限时收敛到下限', () {
+    test('a slider value below the floor clamps to the floor', () {
       final prefs = AppPrefs(
         initialData: {
           backgroundImageKey: '/tmp/bright.png',
@@ -53,7 +53,7 @@ void main() {
       expect(lowered.backgroundDim, closeTo(prefs.backgroundDimFloor, 1e-9));
     });
 
-    test('换图保留旧下限直到新采样到达（避免遮罩闪动）', () {
+    test('an image change keeps the old floor until new samples arrive (avoids dim flicker)', () {
       final prefs = AppPrefs(
         initialData: {
           backgroundImageKey: '/tmp/bright.png',
@@ -66,7 +66,7 @@ void main() {
       expect(switched.backgroundDimFloor, closeTo(0.58, 0.01));
     });
 
-    test('采样结果可清空，亮度值收敛到 0~1', () {
+    test('samples can be cleared and the luminance clamps to 0..1', () {
       final bright = AppPrefs(
         initialData: {
           backgroundImageKey: '/tmp/bright.png',
@@ -81,7 +81,7 @@ void main() {
       expect(overRange.backgroundLuminance, 1.0);
     });
 
-    test('清除背景图同时清掉亮度缓存', () {
+    test('clearing the background image also clears the luminance cache', () {
       final prefs = AppPrefs(
         initialData: {
           backgroundImageKey: '/tmp/bright.png',

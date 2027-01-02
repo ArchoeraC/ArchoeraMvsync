@@ -16,7 +16,7 @@ PROFILE="${PROFILE:-quick}"
 OUT="${OUT:-$here/out}"
 
 if [ "$PROFILE" = "full" ] && [ "${ALLOW_LONG_BENCH:-0}" != "1" ]; then
-  echo "PROFILE=full 是约 15 分钟的满负载基准；确需运行请显式 ALLOW_LONG_BENCH=1。" >&2
+  echo "PROFILE=full is a ~15 minute full-load benchmark; set ALLOW_LONG_BENCH=1 explicitly to run it." >&2
   exit 2
 fi
 

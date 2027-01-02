@@ -24,6 +24,7 @@ import '../../l10n/l10n.dart';
 import '../../licenses/bundled_font_licenses.dart';
 import '../../licenses/bundled_third_party_licenses.dart';
 import '../common/anim.dart';
+import '../common/press_feedback.dart';
 import '../common/smooth_wheel_scroll_controller.dart';
 import '../layout/adaptive_layout.dart';
 import 's_dialog.dart';
@@ -496,9 +497,12 @@ class _LicenseRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return InkWell(
+    return SStateLayer(
       onTap: onTap,
       borderRadius: BorderRadius.circular(8),
+      stateColor: scheme.onSurface,
+      selected: selected,
+      excludeFromSemantics: true,
       child: AnimatedContainer(
         duration: animDuration(context, const Duration(milliseconds: 180)),
         curve: Curves.easeOutCubic,

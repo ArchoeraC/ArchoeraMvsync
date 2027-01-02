@@ -49,7 +49,7 @@ class _FakeSource implements LyricSource {
 
 void main() {
   group('pickLyricFormat', () {
-    test('逐字优先时选富格式', () {
+    test('rich format chosen when syllable lyrics come first', () {
       final picked = pickLyricFormat([
         const LyricFormatCandidate(
           content: 'rich',
@@ -62,7 +62,7 @@ void main() {
       expect(picked?.format, 'yrc');
     });
 
-    test('标准优先时选 LRC', () {
+    test('LRC chosen when standard lyrics come first', () {
       final picked = pickLyricFormat([
         const LyricFormatCandidate(
           content: 'rich',
@@ -75,7 +75,7 @@ void main() {
       expect(picked?.format, 'lrc');
     });
 
-    test('偏好格式缺失时回退另一类；全空返回 null', () {
+    test('falls back to the other kind when the preferred format is missing; null when all empty', () {
       final onlyPlain = pickLyricFormat([
         const LyricFormatCandidate(
           content: '  ',
@@ -88,14 +88,14 @@ void main() {
       expect(pickLyricFormat(const [], preferRich: true), isNull);
     });
 
-    test('缓存平台键：标准优先用独立命名空间', () {
+    test('cache platform key: standard-first uses a separate namespace', () {
       expect(lyricCachePlatform('netease', preferRich: true), 'netease');
       expect(lyricCachePlatform('netease', preferRich: false), 'netease#lrc');
     });
   });
 
   group('LyricsEngine.orderedSources', () {
-    test('在线平台曲目：本平台优先，其后按用户来源顺序', () {
+    test('online platform track: own platform first, then the user source order', () {
       final engine = LyricsEngine([
         _FakeSource('netease'),
         _FakeSource('qqmusic'),
@@ -108,7 +108,7 @@ void main() {
       expect(order, ['qqmusic', 'netease', 'kugou']);
     });
 
-    test('本地/流媒体曲目：只用自身源，不做在线回退', () {
+    test('local / streaming track: own source only, no online fallback', () {
       final engine = LyricsEngine([
         _FakeSource('netease'),
         _FakeSource('local', online: false),
@@ -122,7 +122,7 @@ void main() {
       ]);
     });
 
-    test('未知来源 / 无专属歌词源的视频源：按用户来源顺序在线补全', () {
+    test('unknown source / video source without a dedicated lyrics source: filled online in user source order', () {
       final engine = LyricsEngine([
         _FakeSource('netease'),
         _FakeSource('kugou'),
@@ -141,7 +141,7 @@ void main() {
   });
 
   group('LyricsEngine.resolve', () {
-    test('首选无结果时回退到下一个来源并解码', () async {
+    test('falls back to the next source and decodes when the first returns nothing', () async {
       final empty = _FakeSource('netease');
       final hit = _FakeSource(
         'qqmusic',
@@ -159,7 +159,7 @@ void main() {
       expect(hit.calls, 1);
     });
 
-    test('来源抛异常不阻塞回退', () async {
+    test('a throwing source does not block the fallback', () async {
       final boom = _FakeSource('netease', throws: true);
       final hit = _FakeSource('qqmusic', result: _match('[00:01.000]ok'));
       final engine = LyricsEngine([boom, hit]);
@@ -171,7 +171,7 @@ void main() {
       expect(groups.single.original.text, 'ok');
     });
 
-    test('纯文本仅本地源降级为静态行；在线源不降级', () async {
+    test('plain text degrades to a static line only for local sources, not for online sources', () async {
       final local = _FakeSource(
         'local',
         online: false,
@@ -197,7 +197,7 @@ void main() {
       expect(onlineGroups, isEmpty);
     });
 
-    test('启用后 AMLL DB TTML 覆盖优先于平台来源（命中缓存）', () async {
+    test('AMLL DB TTML override takes priority over platform sources once enabled (cache hit)', () async {
       final prev = getRuntime();
       setRuntime(
         runtime: ApisRuntime(
@@ -231,7 +231,7 @@ void main() {
       }
     });
 
-    test('未启用时忽略 TTML 覆盖、照常走平台来源', () async {
+    test('ignores the TTML override and uses platform sources while disabled', () async {
       final prev = getRuntime();
       setRuntime(runtime: ApisRuntime(getSetting: (_) => null));
       getRuntime().lyricTtmlCache.set(
@@ -260,7 +260,7 @@ void main() {
       }
     });
 
-    test('平台歌词带说话人标记时用 TTML 声部校准（开关关闭也取元数据，保留平台歌词）', () async {
+    test('calibrates vocal sides from TTML when platform lyrics carry speaker markers (metadata taken even while disabled, platform lyrics kept)', () async {
       final prev = getRuntime();
       setRuntime(runtime: ApisRuntime(getSetting: (_) => null));
       const ttml =
@@ -302,7 +302,7 @@ void main() {
       }
     });
 
-    test('非 TTML 平台借 QQ 匹配到的 mid 取 TTML 声部校准', () async {
+    test('a non-TTML platform borrows the QQ-matched mid to calibrate vocal sides from TTML', () async {
       final prev = getRuntime();
       setRuntime(runtime: ApisRuntime(getSetting: (_) => null));
       const ttml =
@@ -349,7 +349,7 @@ void main() {
       }
     });
 
-    test('amll:meta 校验通过并回写跨平台 id 别名缓存', () async {
+    test('passing amll:meta validation writes the cross-platform id alias cache back', () async {
       final prev = getRuntime();
       setRuntime(runtime: ApisRuntime(getSetting: (_) => null));
       const ttml =
@@ -413,7 +413,7 @@ void main() {
       }
     });
 
-    test('amll:meta 与曲目不匹配的 TTML 被拒绝，继续跨源取正确声部', () async {
+    test('TTML whose amll:meta does not match the track is rejected and the correct vocal side is still fetched cross-source', () async {
       final prev = getRuntime();
       setRuntime(runtime: ApisRuntime(getSetting: (_) => null));
       const wrongTtml =
@@ -483,7 +483,7 @@ void main() {
       }
     });
 
-    test('非 TTML 平台启用覆盖也不请求（直接平台回退）', () async {
+    test('a non-TTML platform does not request the override even when enabled (straight platform fallback)', () async {
       final prev = getRuntime();
       setRuntime(
         runtime: ApisRuntime(
@@ -514,7 +514,7 @@ void main() {
         LyricGroup(original: LyricLine(timeMs: 0, text: t)),
     ];
 
-    test('排除规则按关键词丢弃匹配行', () {
+    test('exclusion rules drop matching lines by keyword', () {
       final out = LyricPipeline.standard.process(
         groups(['keep', 'drop me', 'also keep']),
         const LyricProcessContext(
@@ -525,7 +525,7 @@ void main() {
       expect(out.map((g) => g.original.text).toList(), ['keep', 'also keep']);
     });
 
-    test('排除关闭时不处理', () {
+    test('nothing is filtered while exclusion is off', () {
       final input = groups(['a', 'b']);
       final out = LyricPipeline.standard.process(
         input,
@@ -537,7 +537,7 @@ void main() {
       expect(out.length, 2);
     });
 
-    test('脏话还原保持行数与结束时间，并保留声部字段', () {
+    test('profanity restore keeps the line count and end times and preserves the vocal side fields', () {
       final input = [
         LyricGroup(
           original: const LyricLine(timeMs: 100, text: 'f**k'),

@@ -139,7 +139,7 @@ pub const FrameInfo = struct {
 
 const testing = std.testing;
 
-test "MPEG1 Layer III 帧头解析" {
+test "MPEG1 layer III header parse" {
     const h = [_]u8{ 0xFF, 0xFB, 0x90, 0x00 }; // MPEG1, Layer III, 128kbps, 44100, stereo
     try testing.expect(hdrValid(&h));
     try testing.expect(hdrTestMPEG1(&h));
@@ -153,7 +153,7 @@ test "MPEG1 Layer III 帧头解析" {
     try testing.expectEqual(@as(usize, 0), hdrPadding(&h));
 }
 
-test "MPEG2 Layer III 帧头解析" {
+test "MPEG2 layer III header parse" {
     const h = [_]u8{ 0xFF, 0xF3, 0x90, 0x00 }; // MPEG2, Layer III, 64kbps(?), 22050, stereo
     try testing.expect(hdrValid(&h));
     try testing.expect(!hdrTestMPEG1(&h));
@@ -164,7 +164,7 @@ test "MPEG2 Layer III 帧头解析" {
     try testing.expectEqual(@as(usize, 576), hdrFrameSamples(&h));
 }
 
-test "MPEG2.5 Layer III 帧头解析" {
+test "MPEG2.5 layer III header parse" {
     const h = [_]u8{ 0xFF, 0xE3, 0x90, 0x00 }; // MPEG2.5, Layer III, 11025, stereo
     try testing.expect(hdrValid(&h));
     try testing.expect(!hdrTestMPEG1(&h));
@@ -173,7 +173,7 @@ test "MPEG2.5 Layer III 帧头解析" {
     try testing.expectEqual(@as(usize, 576), hdrFrameSamples(&h));
 }
 
-test "MPEG1 Layer I 帧头" {
+test "MPEG1 layer I header" {
     const h = [_]u8{ 0xFF, 0xFE, 0xC0, 0x00 }; // MPEG1, Layer I, 384kbps, 44100
     try testing.expect(hdrValid(&h));
     try testing.expectEqual(LAYER_I, hdrGetLayer(&h));
@@ -181,7 +181,7 @@ test "MPEG1 Layer I 帧头" {
     try testing.expectEqual(@as(usize, 384), hdrFrameSamples(&h));
 }
 
-test "无效帧头拒绝" {
+test "invalid header rejected" {
     const bad = [_]u8{ 0x41, 0x42, 0x43, 0x44 };
     try testing.expect(!hdrValid(&bad));
     const bad_rate = [_]u8{ 0xFF, 0xFB, 0xFC, 0x00 }; // bitrate=15 无效

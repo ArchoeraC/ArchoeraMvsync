@@ -11,6 +11,7 @@ import 'dart:isolate';
 import 'package:ffi/ffi.dart';
 
 import '../../stores/data_dir.dart';
+import '../../l10n/l10n.dart' show currentL10n;
 import 'scanner_ffi.dart';
 
 /// 扫描进度（对齐 C# ScanProgress JSON：type=progress）。
@@ -144,7 +145,7 @@ class LibraryScanner {
     bool analyzeLoudness = false,
   }) async {
     if (_scanning) {
-      throw StateError('已有扫描在进行中');
+      throw StateError(currentL10n().libraryErrScanInProgress);
     }
     _scanning = true;
 
@@ -190,7 +191,9 @@ class LibraryScanner {
       });
 
       if (code != 0) {
-        throw ScannerException(text.isEmpty ? '扫描失败（exit=$code）' : text);
+        throw ScannerException(
+          text.isEmpty ? currentL10n().libraryErrScanFailed(code: code) : text,
+        );
       }
       return ScanResult.fromJson(jsonDecode(text) as Map<String, dynamic>);
     } finally {

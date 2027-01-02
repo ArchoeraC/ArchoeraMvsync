@@ -162,7 +162,7 @@ test {
 
 const testing = std.testing;
 
-test "registry: 未登记/未来标签分派安全返回 UnsupportedFormat（不 panic）" {
+test "registry: unregistered or future tags dispatch safely to UnsupportedFormat (no panic)" {
     // 覆盖 .unknown 及任何未来新增但未登记到 modules 的 Format 标签
     for (std.enums.values(probe.Format)) |f| {
         var dispatched = false;

@@ -45,7 +45,7 @@ Widget _host({VoidCallback? onOpenDaily}) => ProviderScope(
 );
 
 void main() {
-  testWidgets('挂载与加载阶段不抛异常', (tester) async {
+  testWidgets('mount and load phases do not throw', (tester) async {
     await tester.pumpWidget(_host());
     // 首帧 → 触发 ensure（post-frame）；多帧推进让异步来源汇总完成。
     for (var i = 0; i < 8; i++) {
@@ -54,7 +54,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('窄屏渲染不溢出（预览区隐藏）', (tester) async {
+  testWidgets('narrow screens do not overflow (the preview area hides)', (tester) async {
     tester.view.physicalSize = const Size(420, 800);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -65,7 +65,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('大池子 4 位序号预览行不溢出（编号自适应宽度）', (tester) async {
+  testWidgets('the 4-digit index preview row does not overflow on a large pool (index width adapts)', (tester) async {
     tester.view.physicalSize = const Size(1000, 800);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);

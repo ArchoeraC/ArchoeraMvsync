@@ -52,7 +52,7 @@ public:
                     return true;
                 }
             } catch (const json::exception& e) {
-                lastError_ = std::string("歌词 JSON 解析失败: ") + e.what();
+                lastError_ = std::string("lyrics JSON parse failed: ") + e.what();
             }
         }
         return false;
@@ -67,7 +67,7 @@ private:
         std::string err;
         const bool ok = http_.perform("GET", url, cfg_.userAgent,
                                       cfg_.requestTimeoutMs, {}, nullptr, body, code, err);
-        if (!ok) lastError_ = "GET 失败: " + err;
+        if (!ok) lastError_ = "GET failed: " + err;
         return ok;
     }
 

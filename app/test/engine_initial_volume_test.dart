@@ -13,7 +13,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:archoera_mvsync/services/playback/engine_bindings.dart';
 
 void main() {
-  test('初始音量：默认 1.0、按参数透传、越界夹取到 0~1', () {
+  test('initial volume: defaults to 1.0, passes through by param and clamps to 0..1', () {
     double read(double? value) {
       final cfg = engineConfigFromParams(initialVolume: value ?? 1.0);
       try {

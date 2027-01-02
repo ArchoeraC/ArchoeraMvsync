@@ -124,21 +124,21 @@ fn checkL(comptime L: usize) !void {
     try testing.expectEqual(@as(usize, 0), mismatches);
 }
 
-test "WMA Pro inv-MDCT 2048 == av_tx 位精确" {
+test "WMA Pro inv-MDCT 2048 == av_tx bit exact" {
     try checkL(2048);
 }
-test "WMA Pro inv-MDCT 1024 == av_tx 位精确" {
+test "WMA Pro inv-MDCT 1024 == av_tx bit exact" {
     try checkL(1024);
 }
-test "WMA Pro inv-MDCT 512 == av_tx 位精确" {
+test "WMA Pro inv-MDCT 512 == av_tx bit exact" {
     try checkL(512);
 }
-test "WMA Pro inv-MDCT 256 == av_tx 位精确" {
+test "WMA Pro inv-MDCT 256 == av_tx bit exact" {
     try checkL(256);
 }
-test "WMA Pro inv-MDCT 128 == av_tx 位精确" {
+test "WMA Pro inv-MDCT 128 == av_tx bit exact" {
     try checkL(128);
 }
-test "WMA Pro inv-MDCT 64 == av_tx 位精确" {
+test "WMA Pro inv-MDCT 64 == av_tx bit exact" {
     try checkL(64);
 }

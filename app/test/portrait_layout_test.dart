@@ -76,8 +76,8 @@ void _ignoreTestFontOverflow() {
 }
 
 void main() {
-  group('竖屏布局判定', () {
-    test('竖屏优先走紧凑壳', () {
+  group('portrait layout detection', () {
+    test('portrait prefers the compact shell', () {
       expect(isPortraitSize(const Size(1080, 1920)), isTrue);
       expect(isPortraitSize(const Size(1920, 1080)), isFalse);
       expect(usesCompactShell(const Size(1080, 1920)), isTrue);
@@ -85,14 +85,14 @@ void main() {
       expect(usesCompactShell(const Size(900, 1200)), isTrue);
     });
 
-    test('横向窄窗与内容宽度判定', () {
+    test('landscape narrow window and content width detection', () {
       expect(usesCompactShell(const Size(640, 420)), isTrue);
       expect(usesCompactShell(const Size(1200, 720)), isFalse);
       expect(isNarrowContentWidth(719), isTrue);
       expect(isNarrowContentWidth(720), isFalse);
     });
 
-    test('手机竖屏档与页面标题排版参数', () {
+    test('phone portrait tier and page title typography params', () {
       expect(isPhoneWidth(320), isTrue);
       expect(isPhoneWidth(480), isTrue);
       expect(isPhoneWidth(520), isFalse);
@@ -103,7 +103,7 @@ void main() {
     });
   });
 
-  testWidgets('底部导航栏按偏好排序/隐藏并回调分支 index', (tester) async {
+  testWidgets('the bottom nav sorts / hides by preference and reports the branch index', (tester) async {
     final selected = <int>[];
     await tester.pumpWidget(
       ProviderScope(
@@ -152,7 +152,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('极窄播放条收敛为单行且不溢出', (tester) async {
+  testWidgets('the player bar collapses to a single line in very narrow windows without overflowing', (tester) async {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
@@ -202,7 +202,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('竖屏设置弹窗使用顶部横向分类条', (tester) async {
+  testWidgets('the portrait settings dialog uses a top horizontal category bar', (tester) async {
     _ignoreTestFontOverflow();
     tester.view.physicalSize = const Size(420, 800);
     tester.view.devicePixelRatio = 1.0;
@@ -270,7 +270,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('手机竖屏设置项：滑块换行并撑满卡片内宽', (tester) async {
+  testWidgets('phone portrait setting row: the slider wraps and fills the card inner width', (tester) async {
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
@@ -303,7 +303,7 @@ void main() {
     expect(tester.getSize(slider).width, closeTo(320 - 2 - 28, 1));
   });
 
-  testWidgets('手机竖屏（320dp）聚光卡片紧凑排版不溢出', (tester) async {
+  testWidgets('phone portrait (320 dp) spotlight card stays compact without overflow', (tester) async {
     tester.view.physicalSize = const Size(320, 568);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
@@ -341,7 +341,7 @@ void main() {
     expect(find.textContaining('手机测试曲'), findsWidgets);
   });
 
-  testWidgets('手机竖屏歌曲行隐藏专辑/时长列且不溢出', (tester) async {
+  testWidgets('phone portrait track rows hide the album / duration columns without overflowing', (tester) async {
     tester.view.physicalSize = const Size(360, 640);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
@@ -375,7 +375,7 @@ void main() {
     expect(find.text('4:00'), findsNothing);
   });
 
-  testWidgets('手机竖屏封面网格收紧边距与列间距', (tester) async {
+  testWidgets('phone portrait artwork grid tightens margins and column gaps', (tester) async {
     tester.view.physicalSize = const Size(360, 640);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);

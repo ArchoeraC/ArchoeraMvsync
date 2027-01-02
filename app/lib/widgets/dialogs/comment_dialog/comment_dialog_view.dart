@@ -189,8 +189,11 @@ class _CommentThumb extends StatelessWidget {
     final width = (ratioW * k).clamp(48.0, maxWidth);
     final height = (ratioH * k).clamp(48.0, maxHeight);
     final scheme = Theme.of(context).colorScheme;
-    return GestureDetector(
+    return SStateLayer(
       onTap: () => _preview(context),
+      borderRadius: BorderRadius.circular(6),
+      stateColor: scheme.onSurface,
+      excludeFromSemantics: true,
       child: ClipRRect(
         borderRadius: BorderRadius.circular(6),
         child: Image.network(

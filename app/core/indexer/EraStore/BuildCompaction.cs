@@ -116,7 +116,7 @@ internal static class BuildCompactor
 
         var path = IndexPaths.Resolve(indexPath);
         var dir = Path.GetDirectoryName(Path.GetFullPath(path))
-            ?? throw new InvalidDataException($"无法确定索引目录: {indexPath}");
+            ?? throw new InvalidDataException($"cannot determine index directory: {indexPath}");
         var result = new BuildCompactionResult();
         var before = StoreReader.TryReadManifest(path);
         if (before is null) return result; // 无有效提交：交给调用方按构建失败处理

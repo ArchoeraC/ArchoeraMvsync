@@ -95,7 +95,7 @@ public:
             
             return true;
         } catch (const std::exception& e) {
-            lastError_ = std::string("标签写入异常: ") + e.what();
+            lastError_ = std::string("tag write exception: ") + e.what();
             return false;
         }
     }
@@ -109,13 +109,13 @@ private:
         const auto fileP = utf8ToPath(filePath);
         TagLib::MPEG::File f(fileP.c_str());
         if (!f.isValid()) {
-            lastError_ = "无法打开 MP3 文件: " + filePath;
+            lastError_ = "cannot open MP3 file: " + filePath;
             return false;
         }
         
         TagLib::Tag* tag = f.tag();
         if (!tag) {
-            lastError_ = "MP3 文件不支持标签写入";
+            lastError_ = "MP3 file does not support tag write";
             return false;
         }
         
@@ -136,7 +136,7 @@ private:
         
         // 4. 保存文件
         if (!f.save()) {
-            lastError_ = "保存 MP3 标签失败";
+            lastError_ = "save MP3 tags failed";
             return false;
         }
         
@@ -149,13 +149,13 @@ private:
         const auto fileP = utf8ToPath(filePath);
         TagLib::FLAC::File f(fileP.c_str());
         if (!f.isValid()) {
-            lastError_ = "无法打开 FLAC 文件: " + filePath;
+            lastError_ = "cannot open FLAC file: " + filePath;
             return false;
         }
         
         TagLib::Tag* tag = f.tag();
         if (!tag) {
-            lastError_ = "FLAC 文件不支持标签写入";
+            lastError_ = "FLAC file does not support tag write";
             return false;
         }
         
@@ -176,7 +176,7 @@ private:
         
         // 4. 保存文件
         if (!f.save()) {
-            lastError_ = "保存 FLAC 标签失败";
+            lastError_ = "save FLAC tags failed";
             return false;
         }
         
@@ -201,14 +201,14 @@ private:
         
         if (!filePtr || !filePtr->isValid()) {
             delete filePtr;
-            lastError_ = "无法打开 OGG/Opus 文件: " + filePath;
+            lastError_ = "cannot open OGG/Opus file: " + filePath;
             return false;
         }
         
         TagLib::Tag* tag = filePtr->tag();
         if (!tag) {
             delete filePtr;
-            lastError_ = "OGG/Opus 文件不支持标签写入";
+            lastError_ = "OGG/Opus file does not support tag write";
             return false;
         }
         
@@ -230,7 +230,7 @@ private:
         // 4. 保存文件
         if (!filePtr->save()) {
             delete filePtr;
-            lastError_ = "保存 OGG/Opus 标签失败";
+            lastError_ = "save OGG/Opus tags failed";
             return false;
         }
         
@@ -244,13 +244,13 @@ private:
         const auto fileP = utf8ToPath(filePath);
         TagLib::RIFF::WAV::File f(fileP.c_str());
         if (!f.isValid()) {
-            lastError_ = "无法打开 WAV 文件: " + filePath;
+            lastError_ = "cannot open WAV file: " + filePath;
             return false;
         }
 
         TagLib::Tag* tag = f.tag();
         if (!tag) {
-            lastError_ = "WAV 文件不支持标签写入";
+            lastError_ = "WAV file does not support tag write";
             return false;
         }
 
@@ -265,7 +265,7 @@ private:
         }
 
         if (!f.save()) {
-            lastError_ = "保存 WAV 标签失败";
+            lastError_ = "save WAV tags failed";
             return false;
         }
 
@@ -278,13 +278,13 @@ private:
         const auto fileP = utf8ToPath(filePath);
         TagLib::RIFF::AIFF::File f(fileP.c_str());
         if (!f.isValid()) {
-            lastError_ = "无法打开 AIFF 文件: " + filePath;
+            lastError_ = "cannot open AIFF file: " + filePath;
             return false;
         }
 
         TagLib::Tag* tag = f.tag();
         if (!tag) {
-            lastError_ = "AIFF 文件不支持标签写入";
+            lastError_ = "AIFF file does not support tag write";
             return false;
         }
 
@@ -299,7 +299,7 @@ private:
         }
 
         if (!f.save()) {
-            lastError_ = "保存 AIFF 标签失败";
+            lastError_ = "save AIFF tags failed";
             return false;
         }
 
@@ -312,13 +312,13 @@ private:
         const auto fileP = utf8ToPath(filePath);
         TagLib::MP4::File f(fileP.c_str());
         if (!f.isValid()) {
-            lastError_ = "无法打开 MP4/M4A 文件: " + filePath;
+            lastError_ = "cannot open MP4/M4A file: " + filePath;
             return false;
         }
         
         TagLib::Tag* tag = f.tag();
         if (!tag) {
-            lastError_ = "MP4/M4A 文件不支持标签写入";
+            lastError_ = "MP4/M4A file does not support tag write";
             return false;
         }
         
@@ -341,7 +341,7 @@ private:
         
         // 4. 保存文件
         if (!f.save()) {
-            lastError_ = "保存 MP4/M4A 标签失败";
+            lastError_ = "save MP4/M4A tags failed";
             return false;
         }
         
@@ -354,13 +354,13 @@ private:
         const auto fileP = utf8ToPath(filePath);
         TagLib::FileRef f(fileP.c_str());
         if (f.isNull() || !f.file()) {
-            lastError_ = "无法打开文件: " + filePath;
+            lastError_ = "cannot open file: " + filePath;
             return false;
         }
         
         TagLib::Tag* tag = f.tag();
         if (!tag) {
-            lastError_ = "文件不支持标签写入";
+            lastError_ = "format does not support tag write";
             return false;
         }
         
@@ -381,7 +381,7 @@ private:
         
         // 4. 保存文件
         if (!f.save()) {
-            lastError_ = "保存标签失败";
+            lastError_ = "save tags failed";
             return false;
         }
         
@@ -779,7 +779,7 @@ private:
         std::string coverMime = tag_image::normalizedMime(result.coverMime);
 
         if (coverMime != "image/png" && coverMime != "image/jpeg") {
-            SCRAPER_LOGW(NULL, "[tag_writer] MP4 不支持 %s 格式封面，跳过封面嵌入（仅 JPEG/PNG 支持）",
+            SCRAPER_LOGW(NULL, "[tag_writer] MP4 does not support %s cover format, skip cover embed (JPEG/PNG only)",
                          result.coverMime.c_str());
             return true;  // 返回 true 表示标签写入成功（仅是封面没嵌入，元数据仍可正常写入）
         }

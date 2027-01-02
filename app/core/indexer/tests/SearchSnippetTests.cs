@@ -39,7 +39,7 @@ internal static class SearchSnippetTests
             }
 
             var built = EndToEnd.RunEngine(db, index, full: true, lrc: false);
-            Program.Check("片段: 建库 306 首", built.Indexed == 306, built.Indexed.ToString());
+            Program.Check("snippets: the library is built with 306 tracks", built.Indexed == 306, built.Indexed.ToString());
 
             TopTen(index, db);
             NoFlag(index, db);
@@ -64,12 +64,12 @@ internal static class SearchSnippetTests
     private static void TopTen(string index, string db)
     {
         var result = Query(index, db, "晴天", snippet: true);
-        Program.Check("片段: 查询命中 305 首", result.Items.Count == 305, result.Items.Count.ToString());
-        Program.Check("片段: 只前 300 条有片段", result.Snippets.Count == 300,
+        Program.Check("snippets: the query hits 305 tracks", result.Items.Count == 305, result.Items.Count.ToString());
+        Program.Check("snippets: only the first 300 entries carry a snippet", result.Snippets.Count == 300,
             result.Snippets.Count.ToString());
 
         var firstPage = result.Items.Take(300).Select(hit => hit.TrackId).ToList();
-        Program.Check("片段: 片段键恰为前 300 条",
+        Program.Check("snippets: the snippet keys are exactly the first 300",
             firstPage.All(id => result.Snippets.ContainsKey(id))
             && result.Items.Skip(300).All(hit => !result.Snippets.ContainsKey(hit.TrackId)),
             string.Join(',', result.Snippets.Keys));
@@ -90,8 +90,8 @@ internal static class SearchSnippetTests
                 break;
             }
         }
-        Program.Check("片段: 文本 ≤512 / 区间在文本内 / 窗口含查询", allOk, detail);
-        Program.Check("片段: field==lyrics",
+        Program.Check("snippets: the text is at most 512, ranges stay inside it and the window contains the query", allOk, detail);
+        Program.Check("snippets: field==lyrics",
             result.Snippets.Values.All(snippet => snippet.Field == "lyrics"),
             string.Join(',', result.Snippets.Values.Select(snippet => snippet.Field).Distinct()));
     }
@@ -99,17 +99,17 @@ internal static class SearchSnippetTests
     private static void NoFlag(string index, string db)
     {
         var result = Query(index, db, "晴天", snippet: false);
-        Program.Check("片段: snippet=false 不构造", result.Snippets.Count == 0,
+        Program.Check("snippets: snippet=false builds none", result.Snippets.Count == 0,
             result.Snippets.Count.ToString());
     }
 
     private static void MetadataOnlyNoSnippet(string index, string db)
     {
         var result = Query(index, db, "UniqueTitle", snippet: true);
-        Program.Check("片段: 元数据命中仍能返回结果",
+        Program.Check("snippets: a metadata hit still returns results",
             result.Items.Any(hit => hit.TrackId == "m1"),
             string.Join(',', result.Items.Select(hit => hit.TrackId)));
-        Program.Check("片段: 歌词不含查询 → 无片段",
+        Program.Check("snippets: lyrics without the query -> no snippet",
             !result.Snippets.ContainsKey("m1"), result.Snippets.Count.ToString());
     }
 
@@ -120,10 +120,10 @@ internal static class SearchSnippetTests
         var hitsBefore = SearchSession.DebugCacheHits;
         var second = Query(index, db, "晴天", snippet: true);
 
-        Program.Check("片段: 第二次查询命中缓存",
+        Program.Check("snippets: the second query hits the cache",
             SearchSession.DebugCacheHits == hitsBefore + 1,
             $"{hitsBefore} → {SearchSession.DebugCacheHits}");
-        Program.Check("片段: 缓存命中仍带片段",
+        Program.Check("snippets: cache hits still carry snippets",
             second.Snippets.Count == first.Snippets.Count && second.Snippets.Count == 300,
             $"{first.Snippets.Count}/{second.Snippets.Count}");
     }
@@ -132,9 +132,9 @@ internal static class SearchSnippetTests
     {
         var missing = Path.Combine(root, "does-not-exist.db");
         var result = Query(index, missing, "晴天", snippet: true);
-        Program.Check("片段: 库缺失失败开放（结果仍在）", result.Items.Count == 305,
+        Program.Check("snippets: a missing library fails open (results still come back)", result.Items.Count == 305,
             result.Items.Count.ToString());
-        Program.Check("片段: 库缺失时无片段、不报错", result.Snippets.Count == 0,
+        Program.Check("snippets: with no library there are no snippets and no error", result.Snippets.Count == 0,
             result.Snippets.Count.ToString());
     }
 

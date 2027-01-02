@@ -300,7 +300,7 @@ fn runE2e(embedded: []const u8, golden: []const u8) !struct { sr: u32, ch: u8, b
 const sample_lucky = @embedFile("sample_lucky.wma");
 const golden_lucky = @embedFile("golden_lucky.s16");
 
-test "wmalossless e2e: 44.1k/16bit 2ch（LMS+inter+ac filter，210 帧）== 验收基准" {
+test "wmalossless e2e: 44.1k/16-bit 2ch (LMS+inter+ac filter, 210 frames) == baseline" {
     const r = try runE2e(sample_lucky, golden_lucky);
     try std.testing.expectEqual(@as(u32, 44100), r.sr);
     try std.testing.expectEqual(@as(u8, 2), r.ch);
@@ -311,7 +311,7 @@ test "wmalossless e2e: 44.1k/16bit 2ch（LMS+inter+ac filter，210 帧）== 验�
 const sample_g2 = @embedFile("sample_g2.wma");
 const golden_g2 = @embedFile("golden_g2.s32");
 
-test "wmalossless e2e: 44.1k/24bit 2ch（rawpcm tile + 尾帧截断）== 验收基准 s32le" {
+test "wmalossless e2e: 44.1k/24-bit 2ch (rawpcm tile + truncated tail frame) == baseline s32le" {
     const r = try runE2e(sample_g2, golden_g2);
     try std.testing.expectEqual(@as(u32, 44100), r.sr);
     try std.testing.expectEqual(@as(u8, 2), r.ch);
@@ -322,7 +322,7 @@ test "wmalossless e2e: 44.1k/24bit 2ch（rawpcm tile + 尾帧截断）== 验收�
 const sample_master = @embedFile("sample_master.wma");
 const golden_master = @embedFile("golden_master.s32");
 
-test "wmalossless e2e: 48k/24bit 2ch（LMS 45 帧）== 验收基准 s32le" {
+test "wmalossless e2e: 48k/24-bit 2ch (LMS 45 frames) == baseline s32le" {
     const r = try runE2e(sample_master, golden_master);
     try std.testing.expectEqual(@as(u32, 48000), r.sr);
     try std.testing.expectEqual(@as(u8, 2), r.ch);
@@ -333,7 +333,7 @@ test "wmalossless e2e: 48k/24bit 2ch（LMS 45 帧）== 验收基准 s32le" {
 const sample_mega = @embedFile("sample_mega.wma");
 const golden_mega = @embedFile("golden_mega.s32");
 
-test "wmalossless e2e: 48k/24bit 2ch（9 帧，末帧越界截断）== 验收基准 s32le" {
+test "wmalossless e2e: 48k/24-bit 2ch (9 frames, tail frame truncated past the end) == baseline s32le" {
     const r = try runE2e(sample_mega, golden_mega);
     try std.testing.expectEqual(@as(u32, 48000), r.sr);
     try std.testing.expectEqual(@as(u8, 2), r.ch);
@@ -341,7 +341,7 @@ test "wmalossless e2e: 48k/24bit 2ch（9 帧，末帧越界截断）== 验收基
     try std.testing.expectEqual(@as(usize, golden_mega.len), r.equal);
 }
 
-test "wmalossless 配置: 各样本 extradata/帧长推导" {
+test "wmalossless config: extradata and frame length derivation per sample" {
     {
         var d = try core.Dec.init(std.testing.allocator, .{
             .sample_rate = 44100, .bits_per_sample = 16, .channels = 2,

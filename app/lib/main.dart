@@ -15,10 +15,6 @@ import 'app/startup/startup_phases.dart';
 /// + 窗口/托盘后台常驻。播放链路由 C 引擎内置 miniaudio 承担
 /// （无 libmpv/media_kit 依赖）。
 Future<void> main(List<String> args) async {
-  // 说明：CLI（`archoerashell`）由各平台 runner 在 Flutter 初始化前拦截
-  // `archoera_mvsync archoerashell …` 子命令（见 app/core/shell）；Windows 转交
-  // 同目录的 `archoerashell.exe`，不经过本 Dart 入口（Dart 版 CLI 已删除）。
-
   // preflight：Flutter binding / 水印锚点 / 数据目录 / 偏好。
   final prefs = await initHostEnvironment();
   // 统一日志 / 崩溃捕获 / 未捕获异常纳入日志。

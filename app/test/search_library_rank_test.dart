@@ -12,23 +12,23 @@ import 'package:archoera_mvsync/services/search/search_models.dart';
 /// 覆盖：总开关关闭 / 空查询一律回退 `LIKE`；命中 → 有序 id；
 /// 失败（null）→ 回退；真实空结果（[]）→ 不回退。
 void main() {
-  group('shouldUseSearchIndex（关闭 / 空查询即回退 LIKE）', () {
-    test('总开关关闭：即使查询非空也走 LIKE', () {
+  group('shouldUseSearchIndex (disabled / empty query falls back to LIKE)', () {
+    test('master switch off: even non-empty queries go through LIKE', () {
       expect(shouldUseSearchIndex('周杰伦', false), isFalse);
     });
 
-    test('总开关开启：查询非空才走索引', () {
+    test('master switch on: only non-empty queries use the index', () {
       expect(shouldUseSearchIndex('周杰伦', true), isTrue);
     });
 
-    test('空 / 纯空白查询：走 LIKE（等于原列表）', () {
+    test('empty / whitespace-only query: goes through LIKE (same as the original list)', () {
       expect(shouldUseSearchIndex('', true), isFalse);
       expect(shouldUseSearchIndex('   ', true), isFalse);
     });
   });
 
-  group('resolveRankedSearch（命中 → 有序 id；失败 → null 回退）', () {
-    test('保持命中顺序', () async {
+  group('resolveRankedSearch (hit -> ordered ids; failure -> null fallback)', () {
+    test('keeps the hit order', () async {
       final ids = await resolveRankedSearch(
         'q',
         (q, {int limit = kSearchIndexRankLimit}) async => const [
@@ -40,7 +40,7 @@ void main() {
       expect(ids, ['t9', 't1', 't5']);
     });
 
-    test('search 返回 null（未开启 / 未就绪 / 失败）→ null 回退 LIKE', () async {
+    test('search returns null (disabled / not ready / failed) -> null falls back to LIKE', () async {
       final ids = await resolveRankedSearch(
         'q',
         (q, {int limit = kSearchIndexRankLimit}) async => null,
@@ -48,7 +48,7 @@ void main() {
       expect(ids, isNull);
     });
 
-    test('search 返回空列表（真实空结果）→ 不回退，空排行', () async {
+    test('search returns an empty list (a genuinely empty result) -> no fallback, empty ranking', () async {
       final ids = await resolveRankedSearch(
         'q',
         (q, {int limit = kSearchIndexRankLimit}) async => const [],
@@ -57,7 +57,7 @@ void main() {
       expect(ids, isEmpty);
     });
 
-    test('透传 limit', () async {
+    test('limit is passed through', () async {
       int? seen;
       await resolveRankedSearch('q', (
         q, {

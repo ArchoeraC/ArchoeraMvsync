@@ -86,9 +86,11 @@ class ShortcutsSection extends ConsumerWidget {
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          InkWell(
+          SStateLayer(
             borderRadius: BorderRadius.circular(8),
             onTap: () => _capture(context, ref, l10n, action, used, isMac),
+            stateColor: scheme.onSurface,
+            excludeFromSemantics: true,
             child: Container(
               constraints: const BoxConstraints(minWidth: 64),
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),

@@ -79,7 +79,7 @@ class LikedStore extends ChangeNotifier {
     try {
       await _hydrateFromCache(platform);
     } catch (e) {
-      Log.w('liked', '缓存读取失败（降级直接加载）: $e');
+      Log.w('liked', 'cache read failed (loading directly instead): $e');
     }
     await refresh(platform);
   }
@@ -112,11 +112,11 @@ class LikedStore extends ChangeNotifier {
         try {
           await LikedCacheStore.shared.replace(platform, key, tracks);
         } catch (e) {
-          Log.w('liked', '缓存写回失败（不影响展示）: $e');
+          Log.w('liked', 'cache write-back failed (display unaffected): $e');
         }
       }
     } catch (e) {
-      Log.e('liked', '拉取「我喜欢」失败 ($platform): $e');
+      Log.e('liked', 'fetch "liked" failed ($platform): $e');
       // 有缓存时保留旧数据展示；无缓存则显示错误态并允许下次重试
       // （不能无条件 loaded=true：否则视图的 error 分支永不触发，失败被
       // 当成「空列表」显示，与收藏页同款静默问题）。
@@ -148,7 +148,7 @@ class LikedStore extends ChangeNotifier {
             .read(likeControllerProvider)
             .reconcileFromAuthoritative(platform, tracks);
       } catch (e) {
-        Log.w('liked', '红心对账失败（不影响列表展示）: $e');
+        Log.w('liked', 'heart reconcile failed (list display unaffected): $e');
       }
     }
   }
@@ -179,7 +179,7 @@ class LikedStore extends ChangeNotifier {
     try {
       await LikedCacheStore.shared.replace(platform, key, s.tracks);
     } catch (e) {
-      Log.e('liked', '缓存增量写入失败: $e');
+      Log.e('liked', 'cache incremental write failed: $e');
     }
   }
 
@@ -204,7 +204,7 @@ class LikedStore extends ChangeNotifier {
     try {
       await LikedCacheStore.shared.replace(platform, userKey, s.tracks);
     } catch (e) {
-      Log.e('liked', '缓存移除失败: $e');
+      Log.e('liked', 'cache remove failed: $e');
     }
   }
 

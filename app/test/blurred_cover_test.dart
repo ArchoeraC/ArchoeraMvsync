@@ -39,7 +39,7 @@ void main() {
   setUp(() => dir = Directory.systemTemp.createTempSync('blur-cover'));
   tearDown(() => dir.deleteSync(recursive: true));
 
-  testWidgets('软渲染回退渲染无异常', (tester) async {
+  testWidgets('the software rendering fallback renders without exceptions', (tester) async {
     final f = File('${dir.path}/a.png')..writeAsBytesSync(_transparentPng);
     await tester.pumpWidget(_wrap(f.path));
     await tester.pump();
@@ -47,7 +47,7 @@ void main() {
     expect(find.byType(BlurredCover), findsOneWidget);
   });
 
-  testWidgets('封面变更（交叉淡入）无异常', (tester) async {
+  testWidgets('an artwork change (cross fade) raises no exceptions', (tester) async {
     final a = File('${dir.path}/a.png')..writeAsBytesSync(_transparentPng);
     final b = File('${dir.path}/b.png')..writeAsBytesSync(_transparentPng);
     await tester.pumpWidget(_wrap(a.path));

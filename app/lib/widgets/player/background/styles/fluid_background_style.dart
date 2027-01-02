@@ -9,6 +9,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../fluid_background.dart';
 import '../isolation_background.dart';
+import '../palette_fluid_background.dart';
+import '../palette_fluid_shader.dart' show kPaletteFluidRendererIds;
 import '../player_background_style.dart';
 
 class FluidBackgroundStyle extends PlayerBackgroundStyle {
@@ -30,6 +32,26 @@ class FluidBackgroundStyle extends PlayerBackgroundStyle {
         children: [
           c.gradient,
           IsolationBackground(
+            cover: c.cover,
+            playing: c.playing,
+            animate: fluid.animate,
+            flowSpeed: fluid.flowSpeed,
+            renderScale: fluid.renderScale,
+            fps: fluid.fps,
+            freezeOnPause: fluid.freezeOnPause,
+            paletteAlgorithm: fluid.paletteAlgorithm,
+            onReady: c.onReady,
+          ),
+        ],
+      );
+    }
+    if (kPaletteFluidRendererIds.contains(fluid.renderer)) {
+      return Stack(
+        fit: StackFit.expand,
+        children: [
+          c.gradient,
+          PaletteFluidBackground(
+            renderer: fluid.renderer,
             cover: c.cover,
             playing: c.playing,
             animate: fluid.animate,

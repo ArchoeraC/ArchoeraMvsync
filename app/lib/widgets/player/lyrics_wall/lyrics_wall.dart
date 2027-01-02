@@ -7,7 +7,7 @@
 /// 分层：
 /// - [WallTimeline]：预滚 / 间奏 / 高亮 / 锚点；
 /// - [WallGeometry]：按需测量 / 自然中心 / 可见窗口；
-/// - [WallLineMotion]：逐行指数跟随 + 级联延迟 + 可见行视觉过渡；
+/// - [WallSmoother]：整墙指数跟随，可见行独立做视觉过渡；
 /// - [LyricsWallPainter]：逐字扫亮 / 景深 / 上下渐隐。
 ///
 /// 与旧 `AmllPhysicsWall` 并列，通过歌词偏好 `lyrics.engine` 选择
@@ -24,6 +24,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../l10n/l10n.dart';
 import '../../../services/lyrics/lyric_line.dart';
+import '../../common/press_feedback.dart';
 import '../lyrics_shared/lyrics_blur_budget.dart';
 import '../lyrics_shared/lyrics_duet.dart';
 import 'lyrics_wall_painter.dart';
@@ -108,7 +109,7 @@ class LyricsWallState extends State<LyricsWall>
   final LyricsClock _clock = LyricsClock();
   final WallFrame _f = WallFrame();
   final WallRepaint _repaint = WallRepaint();
-  final WallLineMotion _motion = WallLineMotion();
+  final WallSmoother _motion = WallSmoother();
   final WallSmoother _blurStrength = WallSmoother();
   final LyricsBlurBudget _blurBudget = LyricsBlurBudget();
 
@@ -134,6 +135,7 @@ class LyricsWallState extends State<LyricsWall>
   bool _metricsDirty = true;
   bool _hovering = false;
   bool _dragging = false;
+  bool _pressing = false;
   bool _blurDegraded = false;
 
   WallBlurMode? _debugModeOverride;
@@ -198,7 +200,9 @@ class LyricsWallState extends State<LyricsWall>
     } else {
       final last = _lastPosMs ?? widget.positionMs;
       final delta = widget.positionMs - last;
-      if (delta > 2000 || delta < -100) _seekSnap = true;
+      // 小幅倒向也属于正常换行，必须保留整墙平滑过渡；只有明显的
+      // 大跨度回退才按 seek 处理，避免倒向时硬切到上一行。
+      if (delta > 2000 || delta < -2000) _seekSnap = true;
     }
     _lastPosMs = widget.positionMs;
     if (oldWidget.fontSize != widget.fontSize ||
@@ -251,9 +255,10 @@ class LyricsWallState extends State<LyricsWall>
           _f.width = w;
           _f.height = h;
           _rebuildMetrics();
-          _anchorIdx = -1;
           _ever = false;
-          _syncTimeline(force: true);
+          // 尺寸/字号重算后旧运动状态不再对应新中心，立即按新几何对齐，
+          // 避免压缩窗口时出现一帧或数帧的行距不一致。
+          _syncTimeline(force: true, snapNow: true);
         }
         _f.positionMs = _clock.valueMs;
         _syncStyle();
@@ -273,25 +278,41 @@ class LyricsWallState extends State<LyricsWall>
                 _armUserReset();
               }
             },
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTapUp: (d) => _seekAt(d.localPosition.dy),
-              onVerticalDragStart: (d) {
-                _beginUserScroll();
-                _pushUserTargets(snap: true);
-                _armUserReset();
-              },
-              onVerticalDragUpdate: (d) {
-                final delta = d.primaryDelta ?? d.delta.dy;
-                _user = (_user + delta).clamp(_userMin, _userMax);
-                _pushUserTargets(snap: true);
-                _armUserReset();
-              },
-              onVerticalDragEnd: (_) => _armUserReset(),
-              onVerticalDragCancel: () => _armUserReset(),
-              child: CustomPaint(
-                size: Size(w, h),
-                painter: LyricsWallPainter(_f, _repaint),
+            child: SStateOverlay(
+              pressed: _pressing,
+              stateColor: widget.playedColor,
+              pressedColor: widget.playedColor.withValues(alpha: 0.06),
+              hoverColor: Colors.transparent,
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTapDown: (_) {
+                  if (!_pressing) setState(() => _pressing = true);
+                },
+                onTapUp: (d) {
+                  if (_pressing) setState(() => _pressing = false);
+                  _seekAt(d.localPosition.dy);
+                },
+                onTapCancel: () {
+                  if (_pressing) setState(() => _pressing = false);
+                },
+                onVerticalDragStart: (d) {
+                  if (_pressing) setState(() => _pressing = false);
+                  _beginUserScroll();
+                  _pushUserTargets(snap: true);
+                  _armUserReset();
+                },
+                onVerticalDragUpdate: (d) {
+                  final delta = d.primaryDelta ?? d.delta.dy;
+                  _user = (_user + delta).clamp(_userMin, _userMax);
+                  _pushUserTargets(snap: true);
+                  _armUserReset();
+                },
+                onVerticalDragEnd: (_) => _armUserReset(),
+                onVerticalDragCancel: () => _armUserReset(),
+                child: CustomPaint(
+                  size: Size(w, h),
+                  painter: LyricsWallPainter(_f, _repaint),
+                ),
               ),
             ),
           ),
@@ -312,14 +333,16 @@ class LyricsWallState extends State<LyricsWall>
   int debugActive() => _f.active;
 
   @visibleForTesting
-  double debugOffset() =>
-      _geometry == null ? 0 : _motion.offsetFor(_geometry!.centers, _anchorIdx);
+  double debugOffset() => _geometry == null ? 0 : _motion.value;
 
   @visibleForTesting
   double debugFrameOffset() => _f.offset;
 
   @visibleForTesting
-  bool debugMoving() => _motion.moving;
+  bool debugMoving() =>
+      _geometry != null &&
+      _anchorIdx >= 0 &&
+      _motion.value != _targetOffsetFor(_anchorIdx);
 
   @visibleForTesting
   int debugClockMs() => _clock.valueMs;
@@ -342,7 +365,7 @@ class LyricsWallState extends State<LyricsWall>
       List.of(_geometry?.heights ?? const <double>[]);
 
   @visibleForTesting
-  List<double> debugY() => List.of(_motion.y);
+  List<double> debugY() => List.generate(_geometry?.length ?? 0, _f.yAt);
 
   @visibleForTesting
   double debugFade(int index) => _f.visuals.fadeAt(index);

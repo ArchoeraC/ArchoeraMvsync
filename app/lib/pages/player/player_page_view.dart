@@ -260,8 +260,14 @@ extension _PlayerPageView on _PlayerPageState {
       chromeOpacity: data.chromeOpacity,
       buffering: data.buffering,
       hasSource: data.hasSource,
-      onDragChanged: (v) => setState(() => _dragMs = v),
-      onSeekEnd: (_) => setState(() => _dragMs = null),
+      onDragChanged: (v) {
+        _onSeekDragStart(v);
+        setState(() => _dragMs = v);
+      },
+      onSeekEnd: (v) {
+        _onSeekDragEnd(v);
+        setState(() => _dragMs = null);
+      },
       l10n: data.l10n,
       onSeekLyric: data.hasSource
           ? (ms) => data.notifier.seek(Duration(milliseconds: ms))
@@ -373,8 +379,14 @@ extension _PlayerPageView on _PlayerPageState {
       showSpectrum:
           _spectrumPlacement(data.prefs, data.layout) ==
           PlayerSpectrumPlacement.band,
-      onDragChanged: (v) => setState(() => _dragMs = v),
-      onSeekEnd: (_) => setState(() => _dragMs = null),
+      onDragChanged: (v) {
+        _onSeekDragStart(0);
+        setState(() => _dragMs = v);
+      },
+      onSeekEnd: (v) {
+        _onSeekDragEnd(0);
+        setState(() => _dragMs = null);
+      },
       onToggleLike: _toggleLike,
       onShowComments: () {
         if (current != null) {

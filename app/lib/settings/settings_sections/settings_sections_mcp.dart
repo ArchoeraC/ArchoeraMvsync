@@ -134,17 +134,6 @@ class _McpSectionState extends ConsumerState<McpSection> {
     toast(context.l10n.settingsMcpKeyRegenerated, type: ToastType.info);
   }
 
-  /// 命令行示例（用当前可执行文件名，便于直接复制到终端）。
-  String _shellExample() {
-    final exe = Platform.resolvedExecutable.split(Platform.pathSeparator).last;
-    return '$exe archoerashell --help';
-  }
-
-  void _copyShellExample() {
-    unawaited(Clipboard.setData(ClipboardData(text: _shellExample())));
-    toast(context.l10n.settingsMcpShellCopied, type: ToastType.success);
-  }
-
   /// 切换局域网访问：开启前弹安全确认（默认关，需用户显式确认）。
   Future<void> _toggleLan(bool value) async {
     final l10n = context.l10n;
@@ -260,24 +249,6 @@ class _McpSectionState extends ConsumerState<McpSection> {
               value: prefs.mcpAllowLan,
               enabled: enabled,
               onChanged: _toggleLan,
-            ),
-            SettingSwitchTile(
-              icon: EtaIcons.monitorOutline,
-              title: l10n.settingsMcpShell,
-              subtitle: l10n.settingsMcpShellDesc,
-              value: prefs.mcpShellEnabled,
-              onChanged: (v) => notifier.setMcpShellEnabled(v),
-            ),
-            SettingTile(
-              icon: EtaIcons.pluginOutline,
-              title: l10n.settingsMcpShellUsage,
-              subtitle: _shellExample(),
-              enabled: prefs.mcpShellEnabled,
-              trailing: SButton(
-                label: l10n.settingsMcpShellCopy,
-                variant: SButtonVariant.secondary,
-                onPressed: prefs.mcpShellEnabled ? _copyShellExample : null,
-              ),
             ),
           ],
         ),

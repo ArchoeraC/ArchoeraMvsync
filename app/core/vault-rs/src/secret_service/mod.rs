@@ -82,10 +82,10 @@ mod tests {
     #[test]
     fn e2e_store_lookup_delete_against_live_secret_service() {
         if std::env::var("ARCHOERA_SECRET_SERVICE_E2E").as_deref() != Ok("1") {
-            eprintln!("跳过：未设置 ARCHOERA_SECRET_SERVICE_E2E=1");
+            eprintln!("skip: ARCHOERA_SECRET_SERVICE_E2E=1 not set");
             return;
         }
-        let mut bus = SessionBus::connect().expect("连接 session bus");
+        let mut bus = SessionBus::connect().expect("connect session bus");
         // 固定目录（非 pid 派生）：即便上一轮在写后崩溃，预清理也能命中残留条目，
         // 不会在用户钥匙串里堆积测试条目。
         let dir = std::env::temp_dir().join("archoera-vault-e2e");
@@ -95,23 +95,23 @@ mod tests {
         let key = "e2e-master-share";
 
         // 幂等清理（上次残留）
-        delete_secret(&mut bus, LEGACY_SCHEMA, key, &dir).expect("预清理");
+        delete_secret(&mut bus, LEGACY_SCHEMA, key, &dir).expect("pre-clean");
 
         let payload = b"e2e-secret-payload-0123456789".to_vec();
-        store_secret(&mut bus, LEGACY_SCHEMA, key, &dir, &payload).expect("写入钥匙串");
-        let got = lookup_secret(&mut bus, LEGACY_SCHEMA, key, &dir).expect("读取钥匙串");
-        assert_eq!(got.as_deref(), Some(payload.as_slice()), "读回应与写入一致");
+        store_secret(&mut bus, LEGACY_SCHEMA, key, &dir, &payload).expect("store keyring");
+        let got = lookup_secret(&mut bus, LEGACY_SCHEMA, key, &dir).expect("read keyring");
+        assert_eq!(got.as_deref(), Some(payload.as_slice()), "read back should match write");
 
         // 作用域隔离：换一个数据目录（同 key）不应命中
         let other = format!("{dir}-other");
         std::fs::create_dir_all(&other).unwrap();
-        let miss = lookup_secret(&mut bus, LEGACY_SCHEMA, key, &other).expect("跨目录查询");
-        assert!(miss.is_none(), "不同数据目录不应串读份额");
+        let miss = lookup_secret(&mut bus, LEGACY_SCHEMA, key, &other).expect("cross-dir lookup");
+        assert!(miss.is_none(), "different data dirs must not share reads");
         let _ = std::fs::remove_dir_all(&other);
 
-        delete_secret(&mut bus, LEGACY_SCHEMA, key, &dir).expect("删除");
-        let after = lookup_secret(&mut bus, LEGACY_SCHEMA, key, &dir).expect("删除后再查");
-        assert!(after.is_none(), "删除后应查不到");
+        delete_secret(&mut bus, LEGACY_SCHEMA, key, &dir).expect("delete");
+        let after = lookup_secret(&mut bus, LEGACY_SCHEMA, key, &dir).expect("lookup after delete");
+        assert!(after.is_none(), "lookup after delete must miss");
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

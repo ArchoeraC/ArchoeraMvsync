@@ -38,16 +38,16 @@ internal static partial class Replay
         }
 
         if (libraryPath is null || !File.Exists(libraryPath))
-            return Fail($"曲库不存在: {libraryPath ?? "(未指定 --library)"}");
+            return Fail($"library not found: {libraryPath ?? "(未指定 --library)"}");
         if (trackCount is null)
-            return Fail("缺少 / 非法的 --tracks <n>（需正整数）");
+            return Fail("missing / invalid --tracks <n> (needs a positive integer)");
         if (outPath is null)
-            return Fail("缺少 --out <subset.db>");
+            return Fail("missing --out <subset.db>");
 
         try
         {
             var ids = ReadTrackIds(libraryPath);
-            if (ids.Count == 0) return Fail($"曲库没有曲目: {libraryPath}");
+            if (ids.Count == 0) return Fail($"library has no tracks: {libraryPath}");
 
             // 选片与排序都只用 sha256(track_id)：同一 id 集合在任何机器上都得到同一子集。
             var selected = ids
@@ -85,7 +85,7 @@ internal static partial class Replay
         }
         catch (Exception ex) when (ex is SqliteException or IOException or UnauthorizedAccessException or ArgumentException)
         {
-            return Fail($"生成子集失败: {ex.Message}");
+            return Fail($"build subset failed: {ex.Message}");
         }
     }
 
@@ -116,7 +116,7 @@ internal static partial class Replay
         cmd.CommandText = "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'tracks'";
         var ddl = cmd.ExecuteScalar() as string;
         if (string.IsNullOrWhiteSpace(ddl))
-            throw new InvalidOperationException("曲库缺少 tracks 表定义");
+            throw new InvalidOperationException("library is missing the tracks table definition");
         return ddl;
     }
 
@@ -131,7 +131,7 @@ internal static partial class Replay
     private static long WriteSubset(string libraryPath, string outPath, string sourceDdl, List<string> ids)
     {
         var openParen = sourceDdl.IndexOf('(');
-        if (openParen < 0) throw new InvalidOperationException("tracks 表 DDL 缺少列定义");
+        if (openParen < 0) throw new InvalidOperationException("tracks table DDL is missing column definitions");
         // 只保留列定义部分，表名统一为 tracks（新建的独立库，无需前缀）。
         var createSql = "CREATE TABLE tracks " + sourceDdl[openParen..];
 
@@ -148,7 +148,7 @@ internal static partial class Replay
 
         // 列名取自源库 tracks；SELECT * 的列序与 pragma_table_info 的 cid 序一致。
         var columns = ReadColumnNames(srcConn);
-        if (columns.Count == 0) throw new InvalidOperationException("tracks 表没有任何列");
+        if (columns.Count == 0) throw new InvalidOperationException("tracks table has no columns");
         var columnList = string.Join(", ", columns.Select(QuoteIdentifier));
         var valueList = string.Join(", ", Enumerable.Range(0, columns.Count)
             .Select(i => "@p" + i.ToString(CultureInfo.InvariantCulture)));

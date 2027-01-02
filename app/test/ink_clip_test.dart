@@ -15,7 +15,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:archoera_mvsync/widgets/common/ink_clip.dart';
 
 void main() {
-  testWidgets('InkClip 用透明 Material + hardEdge 裁剪包裹子树', (tester) async {
+  testWidgets('InkClip wraps the subtree with a transparent Material and a hardEdge clip', (tester) async {
     await tester.pumpWidget(
       const MaterialApp(
         home: Scaffold(body: InkClip(child: Text('x'))),
@@ -31,7 +31,7 @@ void main() {
     expect(material.shape, isNull);
   });
 
-  testWidgets('InkClip 传 borderRadius 时以圆角形状裁剪', (tester) async {
+  testWidgets('InkClip clips with a rounded shape when given borderRadius', (tester) async {
     const radius = BorderRadius.all(Radius.circular(12));
     await tester.pumpWidget(
       const MaterialApp(

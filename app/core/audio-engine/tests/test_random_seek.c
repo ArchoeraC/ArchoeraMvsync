@@ -43,7 +43,7 @@ static float *decode_reference(const char *path, int *out_ch, long long *out_fra
     ZkInfo info;
     ZkDecoder *d = zk_decoder_open(path, &info, err, sizeof(err));
     if (!d) {
-        fprintf(stderr, "参考解码打开失败: %s\n", err);
+        fprintf(stderr, "reference decoder open failed: %s\n", err);
         return NULL;
     }
     size_t cap = (size_t)(info.duration_us / 1000000.0 * info.sample_rate) + 65536;
@@ -58,7 +58,7 @@ static float *decode_reference(const char *path, int *out_ch, long long *out_fra
         long long n = zk_decoder_read(d, buf + total * (size_t)info.channels,
                                       4096, &ch);
         if (n < 0) {
-            fprintf(stderr, "参考解码错误 %lld\n", n);
+            fprintf(stderr, "reference decode error %lld\n", n);
             free(buf);
             zk_decoder_close(d);
             return NULL;
@@ -144,7 +144,7 @@ int main(int argc, char **argv)
         }
         double base_corr = (da > 0 && db > 0) ? num / sqrt(da * db) : -1;
         fprintf(stderr, "stream full-decode corr=%.6f frames=%lld/%lld\n", base_corr, total, rframes);
-        CHECK(base_corr >= 0.999, "流式整曲解码与参考一致（前提）");
+        CHECK(base_corr >= 0.999, "streaming full-track decode matches reference (precondition)");
     }
 
     srand(seed);
@@ -234,8 +234,8 @@ int main(int argc, char **argv)
                     "(ch=%d sr=%d dur_ms=%lld)\n",
             iters, compared, min_corr, exact_chunks, compared, bad_pos, ch, sr, dur_ms);
     fprintf(stderr, "warmup=%lld frames\n", warmup);
-    CHECK(compared > 0, "至少完成一次有效对比");
-    CHECK(bad_pos == 0, "position_ms 合理");
+    CHECK(compared > 0, "at least one valid comparison completed");
+    CHECK(bad_pos == 0, "position_ms within range");
 
     zk_engine_close(s);
     zk_engine_shutdown(host);

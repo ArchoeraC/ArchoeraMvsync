@@ -19,7 +19,7 @@ namespace Archoera.Indexer;
 ///
 /// 计划里还有「散 bigram 覆盖率高 / 低」两档；但读音趟表达式要求**全部**查询 bigram
 /// 连续出现，散 bigram 命中不会进入该趟，故本实现不产生这两档（见
-/// <c>docs/cross-lingual-search-upgrade-plan.md</c> T1-4 的实施说明）。
+/// <c>docs/archive/cross-lingual-search-upgrade-plan.md</c> T1-4 的实施说明）。
 /// </summary>
 internal static class ReadingRanker
 {

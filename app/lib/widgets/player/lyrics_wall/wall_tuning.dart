@@ -144,43 +144,22 @@ WallSpringPreset wallSpringPresetFrom(String raw) {
   }
 }
 
-/// 级联延迟基准（毫秒）——锚点先行、向两侧逐行扩散。
-const double kWallCascadeStepMs = 24;
-
-/// 级联最多累计的行数（防止屏外行拖长总时长）。
-const int kWallCascadeMaxSteps = 6;
-
-/// 「挤压」允许消耗的视觉行距比例。
-///
-/// 级联延迟期间锚点会先走一段、把相邻行距压小——这是要保留的挤压感；
-/// 但最多只能压掉这一比例，剩余部分留作安全间隙。行高很大（多行歌词 /
-/// 大字号）时位移远超行距，必须缩短步长，否则会压到重叠。
-const double kWallCascadeSqueezeRatio = 0.4;
-
-/// 按换行位移与视觉行距反解安全的级联步长（毫秒）。
-///
-/// 位移为 `shiftPx` 时，延迟 `t` 内锚点最多前进
-/// `shiftPx × (1 - e^(-t/τ))`；令其不超过
-/// `visualGapPx × [kWallCascadeSqueezeRatio]`，即可保留挤压而不压穿行距。
-/// 普通单行歌词（位移 ≈ 2.2em）仍取满 [kWallCascadeStepMs]；多行歌词 /
-/// 大字号会自动缩短，极端情况下为 0（整墙同步，等同无级联）。
-double wallCascadeStepMs({
-  required double shiftPx,
-  required double visualGapPx,
-  required double tau,
-}) {
-  final budget = math.max(0.0, visualGapPx) * kWallCascadeSqueezeRatio;
-  if (shiftPx <= 0 || shiftPx <= budget) return kWallCascadeStepMs;
-  if (budget <= 0 || tau <= 0) return 0;
-  final t = -tau * 1000 * math.log(1 - budget / shiftPx);
-  return t.clamp(0.0, kWallCascadeStepMs);
-}
-
-/// 激活行的轻微放大比例（1 + 该值），营造「高亮行占位」的挤压感。
+/// 激活行放大比例。
 const double kWallActiveScaleBoost = 0.06;
 
-/// 激活行推开相邻行的最大绘制偏移（像素），随距离指数衰减。
-const double kWallActivePushPx = 2.0;
+/// 单行绘制时的最大放大倍数（聚焦/激活峰值，始终生效）。
+///
+/// 排版宽度需按该倍数预留：激活行会整行放大，若仍按未缩放宽度排版，
+/// 原本刚好放下的长行会在聚焦时横向溢出被裁切。
+const double kWallMaxLineScale = 1 + kWallActiveScaleBoost;
+
+/// 歌词墙内容区左右总留白（逻辑像素）。
+///
+/// 几何测量、绘制与缩放锚点共用同一口径，避免多处各自写死。
+const double kWallContentInset = 24;
+
+/// 内容区最小可用宽度（逻辑像素）。
+const double kWallMinContentWidth = 40;
 
 /// 行缩放（未激活 0.97 ↔ 激活 1.0）的水平锚点。
 ///

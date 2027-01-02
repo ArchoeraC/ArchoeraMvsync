@@ -11,8 +11,8 @@ import 'package:archoera_mvsync/services/source/source_platform.dart';
 import 'package:archoera_mvsync/widgets/dialogs/comment_platform.dart';
 
 void main() {
-  group('评论注册表', () {
-    test('有评论的源与 CommentPlatform 注册表一一对应', () {
+  group('comment registry', () {
+    test('comment-capable sources map one-to-one with the CommentPlatform registry', () {
       for (final source in ['netease', 'kugou', 'qqmusic', 'bilibili']) {
         final platform = commentPlatformFor(source);
         expect(platform.source, source);
@@ -20,12 +20,12 @@ void main() {
       }
     });
 
-    test('无评论能力的源不暴露适配器', () {
+    test('sources without comment support expose no adapter', () {
       expect(sourcePlatform('local').comments, isNull);
       expect(sourcePlatform('streaming').comments, isNull);
     });
 
-    test('能力位默认关闭，只有实现的平台打开', () {
+    test('capabilities are off by default and only implemented platforms turn them on', () {
       final netease = commentPlatformFor('netease');
       final kugou = commentPlatformFor('kugou');
       final qq = commentPlatformFor('qqmusic');

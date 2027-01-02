@@ -91,7 +91,7 @@ static void test_sync(const char *path, const unsigned char *full, long fsz)
         for (int i = 0; i < 256; i++) junk[i] = (unsigned char)(i * 7 + 13);
         write_file("/tmp/opencode/mal_junk", junk, sizeof(junk));
         ZkDecoder *d = zk_decoder_open("/tmp/opencode/mal_junk", &info, err, sizeof(err));
-        CHECK(d == NULL, "random junk → open 失败");
+        CHECK(d == NULL, "random junk -> open failed");
         if (d) zk_decoder_close(d);
     }
 

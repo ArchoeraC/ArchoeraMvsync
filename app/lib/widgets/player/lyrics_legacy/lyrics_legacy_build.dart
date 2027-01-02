@@ -105,7 +105,13 @@ extension _LyricsLegacyBuild on _LyricsLegacyState {
         }
         final half = constraints.maxHeight / 2;
         final pad = half - widget.lineHeight / 2;
-        final list = NotificationListener<ScrollNotification>(
+        final viewH = constraints.maxHeight.isFinite
+            ? constraints.maxHeight
+            : 0.0;
+        // 逐行渐隐（零离屏层）：在视口坐标系里按行块外缘取 alpha，
+        // 部分越出视口的行直接隐藏（见 [lyricsRowEdgeAlpha]）。
+        final fadeEdges = widget.fadeEdges;
+        Widget buildList() => NotificationListener<ScrollNotification>(
           onNotification: (notification) {
             // 滚轮弹簧 / 拖拽都会更新用户滚动方向；程序化 animateTo 不会。
             if (notification is UserScrollNotification) {
@@ -129,7 +135,8 @@ extension _LyricsLegacyBuild on _LyricsLegacyState {
               itemBuilder: (context, i) {
                 // 非当前行：命中缓存则返回同一实例——Element 对 identical
                 // widget 直接短路，位置 tick（~20Hz）不再重建/重绘这些行。
-                if (i != index) {
+                // 逐行渐隐时行透明度随滚动变化，必须按当前偏移重建可见行。
+                if (!fadeEdges && i != index) {
                   final cached = _lineCache[i];
                   if (cached != null) return cached;
                 }
@@ -155,17 +162,65 @@ extension _LyricsLegacyBuild on _LyricsLegacyState {
                       ? null
                       : () => widget.onSeek!(group.original.timeMs),
                 );
-                if (i != index) _lineCache[i] = line;
-                return line;
+                if (!fadeEdges) {
+                  if (i != index) _lineCache[i] = line;
+                  return line;
+                }
+                return _fadedLine(
+                  i,
+                  line,
+                  heights,
+                  pad,
+                  viewH,
+                );
               },
             ),
           ),
         );
-        if (!widget.fadeEdges) return list;
-        // 与 SPlayer `.lyric-area` 相同的 10% / 25% 非线性渐隐。
-        return LyricsEdgeFade(child: list);
+        // 逐行渐隐已乘进每行透明度；不再套外层 ShaderMask（会叠两次，且每帧
+        // 多一次面积级离屏层）。行透明度随滚动偏移变化 → 用 ListenableBuilder
+        // 监听滚动并重建 ListView（新 delegate 会重建已挂载的可见行）。
+        if (!fadeEdges) return buildList();
+        return ClipRect(
+          child: ListenableBuilder(
+            listenable: _controller,
+            builder: (context, _) => buildList(),
+          ),
+        );
       },
     );
+  }
+
+  /// 逐行渐隐包装：按当前滚动偏移算行块在视口内的上下缘，乘进行透明度。
+  ///
+  /// 部分越出视口的行直接返回空占位（不画被硬切一半的字形）；完整进入
+  /// 视口后再按 [lyricsRowEdgeAlpha] 的曲线淡入/淡出。
+  Widget _fadedLine(
+    int i,
+    Widget line,
+    List<double> heights,
+    double pad,
+    double viewH,
+  ) {
+    // 与 ListView 的 padding 口径一致（负留白按 0 处理）。
+    var top = pad < 0 ? 0.0 : pad;
+    for (var k = 0; k < i; k++) {
+      top += heights[k];
+    }
+    // 行与行之间按实测行高堆叠；当前偏移只在顶部留白里扣掉。
+    final scroll = _controller.hasClients ? _controller.position.pixels : 0.0;
+    final rowTop = top - scroll;
+    final bottom = rowTop + heights[i];
+    final alpha = lyricsRowEdgeAlpha(
+      top: rowTop,
+      bottom: bottom,
+      viewHeight: viewH,
+      edgeFade: true,
+    );
+    if (alpha <= 0.002) {
+      return SizedBox(height: heights[i]);
+    }
+    return Opacity(opacity: alpha.clamp(0.0, 1.0), child: line);
   }
 
   /// 目标行居中所需的滚动偏移（含 ListView 顶部对称留白）。

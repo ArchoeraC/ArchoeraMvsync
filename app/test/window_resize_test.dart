@@ -12,7 +12,7 @@ void main() {
   const start = WindowRect(x: 100, y: 80, width: 1000, height: 700);
 
   group('resizeWindowRect', () {
-    test('right / bottom 只改尺寸', () {
+    test('right / bottom change size only', () {
       expect(
         resizeWindowRect(
           edge: WindowResizeEdge.right,
@@ -37,7 +37,7 @@ void main() {
       );
     });
 
-    test('left / top 同步移动原点', () {
+    test('left / top move the origin together', () {
       expect(
         resizeWindowRect(
           edge: WindowResizeEdge.left,
@@ -62,7 +62,7 @@ void main() {
       );
     });
 
-    test('触底时对侧坐标保持不动', () {
+    test('the opposite coordinate stays fixed at the bound', () {
       final out = resizeWindowRect(
         edge: WindowResizeEdge.left,
         start: start,
@@ -76,7 +76,7 @@ void main() {
       expect(out.x + out.width, start.x + start.width);
     });
 
-    test('角同时作用两轴', () {
+    test('corners affect both axes', () {
       expect(
         resizeWindowRect(
           edge: WindowResizeEdge.topLeft,
@@ -102,8 +102,8 @@ void main() {
     });
   });
 
-  group('窗口几何偏好', () {
-    test('往返 + 缺省位置', () {
+  group('window geometry prefs', () {
+    test('round trip + default position', () {
       final prefs = AppPrefs().copyWithWindowGeometry(
         width: 1280,
         height: 720,
@@ -115,7 +115,7 @@ void main() {
       expect(noPos.windowGeometry, (width: 900, height: 600, x: null, y: null));
     });
 
-    test('非法 / 越界值忽略', () {
+    test('illegal / out-of-range values are ignored', () {
       final tooSmall = AppPrefs(
         initialData: {
           windowGeometryKey: {'width': 100, 'height': 100},

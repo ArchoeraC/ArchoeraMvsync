@@ -49,7 +49,7 @@ class _FakeDeepLink implements SystemDeepLink {
 }
 
 void main() {
-  test('markReady 之前收到 archoera:// 保持缓冲', () async {
+  test('archoera:// received before markReady stays buffered', () async {
     final fake = _FakeDeepLink();
     addTearDown(fake.dispose);
     final router = DeepLinkRouter(fake);
@@ -58,10 +58,10 @@ void main() {
 
     fake.emit(Uri.parse('archoera://player'));
     await Future<void>.delayed(Duration.zero);
-    expect(fake.activated, 0, reason: '启动完成前不派发页面路由');
+    expect(fake.activated, 0, reason: 'no page route is dispatched before startup completes');
   });
 
-  test('未知 scheme 不置前窗口、不派发', () async {
+  test('unknown schemes neither raise the window nor dispatch', () async {
     final fake = _FakeDeepLink();
     addTearDown(fake.dispose);
     final router = DeepLinkRouter(fake);
@@ -74,7 +74,7 @@ void main() {
     expect(fake.activated, 0);
   });
 
-  test('启动前缓冲的未知 scheme 在 markReady 后安全丢弃', () async {
+  test('unknown schemes buffered before startup are safely dropped after markReady', () async {
     final fake = _FakeDeepLink();
     addTearDown(fake.dispose);
     final router = DeepLinkRouter(fake);

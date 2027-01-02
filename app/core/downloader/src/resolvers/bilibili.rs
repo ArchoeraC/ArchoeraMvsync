@@ -147,11 +147,11 @@ impl SourceResolver for BilibiliResolver {
     ) -> Pin<Box<dyn Future<Output = Result<ResolvedUrl>> + Send + 'a>> {
         Box::pin(async move {
             if cancel.load(Ordering::Relaxed) {
-                bail!("已取消");
+                bail!("canceled");
             }
             let (bvid, cid) = bili_split_id(&request.platform_id);
             if !bili_valid_bvid(&bvid) {
-                bail!("无效的 B 站 BV 号: {bvid}");
+                bail!("invalid bilibili BV id: {bvid}");
             }
 
             let client = crate::http_client();
@@ -162,7 +162,7 @@ impl SourceResolver for BilibiliResolver {
                 None => bili_view_cid(&client, &headers, &bvid).await?,
             };
             if cancel.load(Ordering::Relaxed) {
-                bail!("已取消");
+                bail!("canceled");
             }
 
             let (image_key, sub_key) = bili_wbi_keys(&client, &headers).await?;
@@ -176,7 +176,7 @@ impl SourceResolver for BilibiliResolver {
             params.insert("fourk".to_string(), "0".to_string());
             let timestamp = SystemTime::now()
                 .duration_since(UNIX_EPOCH)
-                .map_err(|e| anyhow!("系统时间异常: {e}"))?
+                .map_err(|e| anyhow!("system time error: {e}"))?
                 .as_secs();
             let query = bili_sign_query_at(&params, &image_key, &sub_key, timestamp)?;
             let url = format!("{BILI_API}/x/player/wbi/playurl?{query}");
@@ -184,7 +184,7 @@ impl SourceResolver for BilibiliResolver {
             let data = bili_check_code(&value)?;
 
             if data.get("is_preview").and_then(|v| v.as_i64()) == Some(1) {
-                bail!("B 站仅提供预览");
+                bail!("bilibili offers preview only");
             }
             let mut candidates = Vec::new();
             bili_collect_audio(
@@ -203,17 +203,17 @@ impl SourceResolver for BilibiliResolver {
                 &mut candidates,
             );
             if candidates.is_empty() {
-                bail!("B 站无可用音频流");
+                bail!("bilibili has no available audio stream");
             }
             let chosen = bili_select_audio(&candidates, request.quality)
-                .ok_or_else(|| anyhow!("B 站无匹配音质档位的音频流"))?;
+                .ok_or_else(|| anyhow!("bilibili has no audio stream matching the quality tier"))?;
             let quality_key = match chosen.kind {
                 BiliAudioKind::Aac => "aac",
                 BiliAudioKind::Flac => "flac",
                 BiliAudioKind::Dolby => "eac3",
             };
             log::debug!(
-                "Bilibili 选择音轨 id={} bandwidth={} kind={:?} urls={}",
+                "bilibili selected track id={} bandwidth={} kind={:?} urls={}",
                 chosen.id,
                 chosen.bandwidth,
                 chosen.kind,
@@ -273,7 +273,7 @@ fn bili_sign_query_at(
     timestamp: u64,
 ) -> Result<String> {
     if !bili_valid_wbi_key(image_key) || !bili_valid_wbi_key(sub_key) {
-        bail!("B 站 WBI key 非法");
+        bail!("invalid bilibili WBI key");
     }
     let mut all = params.clone();
     all.insert("wts".to_string(), timestamp.to_string());
@@ -297,7 +297,7 @@ fn bili_sign_query_at(
         .iter()
         .map(|&index| raw.as_bytes().get(index).copied().map(char::from))
         .collect::<Option<String>>()
-        .ok_or_else(|| anyhow!("B 站 WBI mixin key 越界"))?;
+        .ok_or_else(|| anyhow!("bilibili WBI mixin key out of range"))?;
     let digest = hex::encode(Md5::digest(format!("{query}{mixin}").as_bytes()));
     Ok(format!("{query}&w_rid={digest}"))
 }
@@ -350,13 +350,13 @@ async fn bili_post_json(
 async fn bili_read_json(response: reqwest::Response) -> Result<serde_json::Value> {
     let status = response.status();
     if !status.is_success() {
-        bail!("B 站 HTTP {status}");
+        bail!("bilibili HTTP {status}");
     }
     let bytes = response.bytes().await?;
     if bytes.len() > 4 * 1024 * 1024 {
-        bail!("B 站响应过大");
+        bail!("bilibili response too large");
     }
-    serde_json::from_slice(&bytes).map_err(|e| anyhow!("B 站响应不是有效 JSON: {e}"))
+    serde_json::from_slice(&bytes).map_err(|e| anyhow!("bilibili response is not valid JSON: {e}"))
 }
 
 fn bili_check_code(value: &serde_json::Value) -> Result<&serde_json::Value> {
@@ -365,12 +365,12 @@ fn bili_check_code(value: &serde_json::Value) -> Result<&serde_json::Value> {
         let message = value
             .get("message")
             .and_then(|v| v.as_str())
-            .unwrap_or("B 站内容不可用");
-        bail!("B 站 code={code}: {message}");
+            .unwrap_or("bilibili content unavailable");
+        bail!("bilibili code={code}: {message}");
     }
     value
         .get("data")
-        .ok_or_else(|| anyhow!("B 站响应缺少 data"))
+        .ok_or_else(|| anyhow!("bilibili response missing data"))
 }
 
 fn bili_key_from_url(raw: &str) -> Option<String> {
@@ -424,9 +424,9 @@ async fn bili_wbi_keys(client: &reqwest::Client, headers: &HeaderMap) -> Result<
             if let Some(keys) = bili_keys_from_nav(&value) {
                 return Ok(keys);
             }
-            log::debug!("B 站 nav 未返回 WBI key，改用 Web Ticket");
+            log::debug!("bilibili nav did not return WBI key, falling back to Web Ticket");
         }
-        Err(err) => log::debug!("B 站 nav 取 WBI key 失败，改用 Web Ticket: {err}"),
+        Err(err) => log::debug!("bilibili nav WBI key fetch failed, falling back to Web Ticket: {err}"),
     }
     bili_ticket_wbi_keys(client, headers).await
 }
@@ -437,7 +437,7 @@ async fn bili_ticket_wbi_keys(
 ) -> Result<(String, String)> {
     let timestamp = SystemTime::now()
         .duration_since(UNIX_EPOCH)
-        .map_err(|e| anyhow!("系统时间异常: {e}"))?
+        .map_err(|e| anyhow!("system time error: {e}"))?
         .as_secs()
         .to_string();
     let mut url = reqwest::Url::parse(&format!(
@@ -449,7 +449,7 @@ async fn bili_ticket_wbi_keys(
         .append_pair("hexsign", &bili_ticket_hexsign(&timestamp));
     let value = bili_post_json(client, url.as_str(), headers).await?;
     bili_check_code(&value)?;
-    bili_keys_from_ticket(&value).ok_or_else(|| anyhow!("B 站 Web Ticket 未返回 WBI key"))
+    bili_keys_from_ticket(&value).ok_or_else(|| anyhow!("bilibili Web Ticket did not return WBI key"))
 }
 
 async fn bili_view_cid(
@@ -468,9 +468,9 @@ async fn bili_view_cid(
         .pointer("/pages/0/cid")
         .and_then(|v| v.as_i64())
         .or_else(|| data.get("cid").and_then(|v| v.as_i64()))
-        .ok_or_else(|| anyhow!("B 站视频缺少 cid"))?;
+        .ok_or_else(|| anyhow!("bilibili video missing cid"))?;
     if cid <= 0 {
-        bail!("B 站视频 cid 非法");
+        bail!("invalid bilibili video cid");
     }
     Ok(cid.to_string())
 }

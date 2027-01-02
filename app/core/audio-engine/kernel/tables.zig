@@ -31,11 +31,115 @@ pub const Class = enum(u8) {
     elastic,
 };
 
+/// 任务未执行即终结的原因（§4.2 内部终态映射：资源失败 → IO 失败；主动中止 → Aborted）。
+pub const Cause = enum(u8) {
+    cancelled,
+    timed_out,
+    abandoned,
+    no_executor,
+    shutting_down,
+};
+
+/// 已接收任务（phase ② 通用可执行体）。
+/// `fail` 是「已接收但未运行」的失败通知能力；null 表示旧 Job 无失败通知能力。
+pub const Job = struct {
+    run: *const fn (ctx: *anyopaque) void,
+    ctx: *anyopaque,
+    fail: ?*const fn (ctx: *anyopaque, cause: Cause) void = null,
+    /// 可选合作式取消钩子（§7.1 L2）：必须在调用方生命周期内有效、线程安全、
+    /// 可重复调用、不阻塞。M3 不据此提前释放任何上下文；未提供者仅观察/撤销资格。
+    cancel: ?*const fn (ctx: *anyopaque) void = null,
+};
+
+/// 池代际身份（零保留无效）。
+pub const PoolKey = u64;
+
+/// `TaskKey = (PoolKey, task_slot, sequence)`：每次租出任务记录。
+pub const TaskKey = struct {
+    pool_epoch: PoolKey = 0,
+    task_slot: u32 = 0,
+    sequence: u64 = 0,
+
+    pub fn isValid(self: TaskKey) bool {
+        return self.pool_epoch != 0 and self.sequence != 0;
+    }
+
+    pub fn eql(self: TaskKey, other: TaskKey) bool {
+        return self.pool_epoch == other.pool_epoch and
+            self.task_slot == other.task_slot and
+            self.sequence == other.sequence;
+    }
+};
+
+/// `WorkerKey = (PoolKey, slot, generation)`：每次尝试发布新线程（失败也不回滚旧编号）。
+pub const WorkerKey = struct {
+    pool_epoch: PoolKey = 0,
+    slot: u32 = 0,
+    generation: u64 = 0,
+
+    pub fn isValid(self: WorkerKey) bool {
+        return self.pool_epoch != 0 and self.generation != 0;
+    }
+
+    pub fn eql(self: WorkerKey, other: WorkerKey) bool {
+        return self.pool_epoch == other.pool_epoch and
+            self.slot == other.slot and
+            self.generation == other.generation;
+    }
+};
+
+/// `BindingKey = (WorkerKey, bind_seq)`：每次专属绑定；旧会话 release 对新绑定无效。
+pub const BindingKey = struct {
+    worker: WorkerKey = .{},
+    bind_seq: u64 = 0,
+
+    pub fn isValid(self: BindingKey) bool {
+        return self.worker.isValid() and self.bind_seq != 0;
+    }
+
+    pub fn eql(self: BindingKey, other: BindingKey) bool {
+        return self.worker.eql(other.worker) and self.bind_seq == other.bind_seq;
+    }
+
+    pub fn slotId(self: BindingKey) usize {
+        return @intCast(self.worker.slot);
+    }
+
+    pub fn bindSeq(self: BindingKey) u64 {
+        return self.bind_seq;
+    }
+};
+
+/// `StreamKey = (stream_id, epoch)`：seek/重建/关闭使旧请求失效。
+pub const StreamKey = struct {
+    stream_id: u64 = 0,
+    epoch: u64 = 0,
+
+    pub fn isValid(self: StreamKey) bool {
+        return self.stream_id != 0 and self.epoch != 0;
+    }
+
+    pub fn eql(self: StreamKey, other: StreamKey) bool {
+        return self.stream_id == other.stream_id and self.epoch == other.epoch;
+    }
+};
+
+/// Worker 公开的执行事实（本代 Worker 独占写；外部只读已发布快照）。
+pub const WaitReason = enum(u8) {
+    none,
+    queue,
+    mailbox,
+    retire,
+    shutdown,
+};
+
 /// worker 状态注册表一格（§5：该 worker 独占写，Master 只读聚合）
-pub const WorkerEntry = struct {
+pub const WorkerState = struct {
     state: WState = .idle,
     /// 进入 idle 的时刻（µs 时钟源由调用方定；回收判据之一，§5.1 兜底）
     idle_since_us: u64 = 0,
+    /// 空闲序号（仅关闭超时监管时用于「最老空闲」排序；不读时钟，每轮空闲递增）
+    idle_order: u64 = 0,
     /// 是否可回收（pinned 及总量 ≤ min_floor 之下为 false）
     reclaimable: bool = true,
     /// 当前绑定任务（句柄；长流会话常驻）
@@ -44,6 +148,20 @@ pub const WorkerEntry = struct {
     class: Class = .elastic,
     /// pinned 会话在合法消费等待/暂停中置位（§5.2 层2：停滞判定须排除）
     waiting: bool = false,
+    /// 当前任务身份（领取时发布，完工/让出后清空；仅 Worker 写）。
+    current_task: ?TaskKey = null,
+    /// 已发布开工时刻（单调 ns；0 = 未开工；原子快照供监管只读）。
+    started_at: std.atomic.Value(u64) = std.atomic.Value(u64).init(0),
+    /// 进度序号与最近有效进度时刻（仅由可验证推进刷新）。
+    progress_seq: u64 = 0,
+    progress_at: u64 = 0,
+    /// 等待原因与上限（0 = 无上限）。
+    wait_reason: WaitReason = .none,
+    wait_until: u64 = 0,
+    /// 已确认的 Master 控制序号（Worker 回报，不清主控命令）。
+    ack_seq: u64 = 0,
+    /// 本代线程退出发布（worker 写，Master/回收方原子读；代际校验后写）。
+    exited: std.atomic.Value(bool) = std.atomic.Value(bool).init(false),
 
     /// worker 自提交：开工（§5.1 state 先行更新——先 busy 再执行）
     pub fn beginBusy(self: *WorkerEntry, task_ref: u32, class: Class) void {
@@ -51,33 +169,148 @@ pub const WorkerEntry = struct {
         self.task_ref = task_ref;
         self.class = class;
         self.waiting = false;
+        self.wait_reason = .none;
+        self.wait_until = 0;
     }
 
     /// worker 自提交：开工但未绑定任务句柄（runtime 通用 Job 层用；task 接线后走 beginBusy）
     pub fn markBusy(self: *WorkerEntry) void {
         self.state = .busy;
         self.waiting = false;
+        self.wait_reason = .none;
+        self.wait_until = 0;
     }
 
     /// worker 自提交：转空闲（§5.1：先置 idle + idle_since 再进 cv）
     pub fn beginIdle(self: *WorkerEntry, now_us: u64) void {
         self.state = .idle;
         self.idle_since_us = now_us;
+        self.idle_order = 0;
         self.task_ref = null;
         self.class = .elastic;
         self.waiting = false;
+        self.current_task = null;
+        self.wait_reason = .none;
+        self.wait_until = 0;
+    }
+
+    /// worker 自提交：转空闲但不读时钟（关闭空闲超时监管时用；以单调序号排序「最老空闲」）。
+    pub fn beginIdleOrder(self: *WorkerEntry, order: u64) void {
+        self.state = .idle;
+        self.idle_since_us = 0;
+        self.idle_order = order;
+        self.task_ref = null;
+        self.class = .elastic;
+        self.waiting = false;
+        self.current_task = null;
+        self.wait_reason = .none;
+        self.wait_until = 0;
+    }
+
+    /// 是否有空闲标记（idle_since_us 或 idle_order 非零；两者皆 0 = 尚未记录空闲起点）。
+    pub fn hasIdleMark(self: *const WorkerEntry) bool {
+        return self.idle_since_us != 0 or self.idle_order != 0;
     }
 
     /// worker 自提交：将退役（收尾后从线程函数返回，不自杀；Master join）
     pub fn beginRetiring(self: *WorkerEntry) void {
         self.state = .retiring;
         self.reclaimable = false;
+        self.current_task = null;
+        self.wait_reason = .retire;
+        self.wait_until = 0;
     }
 
     /// Master 只读判定：是否进入回收候选（state==idle 且可回收，busy/pinned 永不入）
     pub fn isReclaimCandidate(self: *const WorkerEntry) bool {
         return self.state == .idle and self.reclaimable;
     }
+};
+
+/// 兼容旧名：WorkerEntry 即公开的 WorkerState。
+pub const WorkerEntry = WorkerState;
+
+/// `WorkerControl`：Master 裁决；提交入口只能发请求。撤销对本代不可逆。
+pub const ShutdownMode = enum(u8) {
+    none,
+    drain,
+};
+
+pub const WorkerControl = struct {
+    command_seq: u64 = 0,
+    retire_requested: bool = false,
+    cancel_key: ?TaskKey = null,
+    /// 已发一次合作式取消（不重复回调）；取消宽限到期后才进入撤销隔离。
+    cancel_requested: bool = false,
+    cancel_deadline_ns: u64 = 0,
+    revoked: bool = false,
+    shutdown_mode: ShutdownMode = .none,
+
+    pub fn requestRetire(self: *WorkerControl) void {
+        self.command_seq +%= 1;
+        if (self.command_seq == 0) self.command_seq = 1;
+        self.retire_requested = true;
+    }
+
+    pub fn revoke(self: *WorkerControl, key: ?TaskKey) void {
+        self.command_seq +%= 1;
+        if (self.command_seq == 0) self.command_seq = 1;
+        self.revoked = true;
+        self.cancel_key = key;
+    }
+
+    pub fn requestShutdown(self: *WorkerControl) void {
+        self.command_seq +%= 1;
+        if (self.command_seq == 0) self.command_seq = 1;
+        self.shutdown_mode = .drain;
+    }
+};
+
+/// `WorkerSlot`：bootstrap 独占创建，交接后 Master 独占生命周期。
+pub const SlotLifecycle = enum(u8) {
+    empty,
+    starting,
+    serving,
+    quarantined,
+    closed,
+};
+
+pub const WorkerSlot = struct {
+    slot_id: u32 = 0,
+    generation: u64 = 0,
+    lifecycle: SlotLifecycle = .empty,
+    /// 可空所有权：取走即置空；join 一次后不恢复。
+    handle: ?std.Thread = null,
+    admission: bool = false,
+    lease: ?BindingKey = null,
+    record_ref: ?*anyopaque = null,
+    bind_seq: u64 = 0,
+
+    /// 递增代际；溢出时封闭槽（返回 false），不允许环绕命中旧对象。
+    pub fn advanceGeneration(self: *WorkerSlot) bool {
+        if (self.generation == std.math.maxInt(u64)) return false;
+        self.generation += 1;
+        return true;
+    }
+
+    pub fn takeHandle(self: *WorkerSlot) ?std.Thread {
+        const h = self.handle;
+        self.handle = null;
+        return h;
+    }
+};
+
+/// `WorkerMailbox`：授权提交入口写入，指定 Worker 取走；单槽不覆盖。
+pub const PendingJob = struct {
+    key: TaskKey,
+    job: Job,
+};
+
+pub const WorkerMailbox = struct {
+    binding_key: ?BindingKey = null,
+    pending: ?PendingJob = null,
+    wake: std.Io.Condition = .init,
+    closed: bool = true,
 };
 
 /// 聚合摘要（Master 每次事件唤醒/带超时到点时的 O(1) 读，§5.5 调节器输入）
@@ -92,11 +325,11 @@ pub const Summary = struct {
 
 /// worker 状态注册表：集中一块，每 worker 一格
 pub const WorkerTable = struct {
-    entries: []WorkerEntry,
+    entries: []WorkerState,
 
     pub fn init(allocator: std.mem.Allocator, cap: usize) !WorkerTable {
-        const entries = try allocator.alloc(WorkerEntry, cap);
-        @memset(entries, .{});
+        const entries = try allocator.alloc(WorkerState, cap);
+        for (entries) |*e| e.* = .{};
         return .{ .entries = entries };
     }
 
@@ -198,7 +431,7 @@ pub const SlotTable = struct {
 
 const testing = std.testing;
 
-test "tables: worker 生命周期过渡与聚合（busy/idle/retiring/pinned）" {
+test "tables: worker lifecycle transitions and aggregation (busy/idle/retiring/pinned)" {
     var wt = try WorkerTable.init(testing.allocator, 4);
     defer wt.deinit(testing.allocator);
 
@@ -236,7 +469,7 @@ test "tables: worker 生命周期过渡与聚合（busy/idle/retiring/pinned）"
     try testing.expectEqual(@as(?usize, 3), wt.summarize().oldest_idle);
 }
 
-test "tables: 槽位 acquire/bind/epoch/unbind 与满即拒" {
+test "tables: slot acquire/bind/epoch/unbind and rejection when full" {
     var st = try SlotTable.init(testing.allocator, 3);
     defer st.deinit(testing.allocator);
 
@@ -256,4 +489,39 @@ test "tables: 槽位 acquire/bind/epoch/unbind 与满即拒" {
     try testing.expectEqual(@as(?u32, 102), st.unbind(a));
     try testing.expect(!st.isBound(a));
     _ = st.acquire().?;
+}
+
+test "tables: M2/M5 WorkerControl revocation is irreversible, WorkerSlot handle and generation, WorkerMailbox single slot" {
+    var c = WorkerControl{};
+    const t = TaskKey{ .pool_epoch = 1, .task_slot = 2, .sequence = 3 };
+    c.revoke(t);
+    try testing.expect(c.revoked);
+    try testing.expectEqual(t, c.cancel_key.?);
+    const seq = c.command_seq;
+    c.requestRetire();
+    try testing.expect(c.revoked); // 撤销后仍保持不可逆
+    try testing.expect(c.retire_requested);
+    try testing.expect(c.command_seq > seq);
+
+    var sl = WorkerSlot{ .slot_id = 7 };
+    try testing.expect(sl.advanceGeneration());
+    try testing.expectEqual(@as(u64, 1), sl.generation);
+    // 代际溢出封闭槽，不环绕命中旧对象。
+    sl.generation = std.math.maxInt(u64);
+    try testing.expect(!sl.advanceGeneration());
+    try testing.expectEqual(std.math.maxInt(u64), sl.generation);
+    try testing.expect(sl.takeHandle() == null); // 空句柄取走仍为空
+
+    var mb = WorkerMailbox{};
+    try testing.expect(mb.closed);
+    try testing.expect(mb.pending == null);
+    const key = BindingKey{ .worker = .{ .pool_epoch = 1, .slot = 0, .generation = 1 }, .bind_seq = 1 };
+    mb.binding_key = key;
+    mb.closed = false;
+    const job = Job{ .run = struct {
+        fn f(_: *anyopaque) void {}
+    }.f, .ctx = undefined };
+    mb.pending = .{ .key = t, .job = job };
+    try testing.expect(mb.pending != null); // 单槽 pending，不覆盖队列
+    try testing.expect(mb.binding_key.?.eql(key));
 }

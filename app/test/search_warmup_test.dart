@@ -34,7 +34,7 @@ void main() {
     tmp.deleteSync(recursive: true);
   });
 
-  test('总开关关闭：不触发构建、不触碰 search.db', () async {
+  test('master switch off: no build triggered and no search.db access', () async {
     var calls = 0;
     service.debugBuildExecutor = ({required bool full}) async {
       calls++;
@@ -47,11 +47,11 @@ void main() {
     await service.warmUpOnStartup();
     await service.warmUpOnStartup();
 
-    expect(calls, 0, reason: '关闭态零成本：不加载模块 / 不建库');
-    expect(File(dbPath).existsSync(), isFalse, reason: '关闭态不得创建 search.db');
+    expect(calls, 0, reason: 'disabled state is free: no module load / no DB creation');
+    expect(File(dbPath).existsSync(), isFalse, reason: 'the disabled state must not create search.db');
   });
 
-  test('快照缺失：同样不触发（默认关）', () async {
+  test('snapshot missing: also not triggered (off by default)', () async {
     var calls = 0;
     service.debugBuildExecutor = ({required bool full}) async {
       calls++;
@@ -64,7 +64,7 @@ void main() {
     expect(calls, 0);
   });
 
-  test('总开关开启：触发一次 ensureIndex 且幂等', () async {
+  test('master switch on: triggers ensureIndex once and is idempotent', () async {
     var calls = 0;
     service.debugBuildExecutor = ({required bool full}) async {
       calls++;
@@ -73,14 +73,14 @@ void main() {
     appPrefsSnapshot = AppPrefs(initialData: {enableLocalSearchIndexKey: true});
 
     await service.warmUpOnStartup();
-    expect(calls, 1, reason: '开启态后台触发一次预构建');
+    expect(calls, 1, reason: 'the enabled state triggers one background prebuild');
 
     // 再次触发（如壳层重建 / 重入）不得重复构建。
     await service.warmUpOnStartup();
-    expect(calls, 1, reason: '幂等：重复触发被门控吸收');
+    expect(calls, 1, reason: 'idempotent: repeated triggers are absorbed by the gate');
   });
 
-  test('并发触发只生效一次（同步置位幂等门）', () async {
+  test('concurrent triggers take effect once (the gate is set synchronously)', () async {
     var calls = 0;
     service.debugBuildExecutor = ({required bool full}) async {
       calls++;

@@ -27,8 +27,8 @@ class _FakeRequest extends BilibiliRequest {
 }
 
 void main() {
-  group('Bilibili 实际音质回填', () {
-    test('播放解析后缓存最高档；未解析时为 null', () async {
+  group('Bilibili actual quality backfill', () {
+    test('caches the top tier after the playback resolve; null before it', () async {
       final request = _FakeRequest({
         'code': 0,
         'data': {

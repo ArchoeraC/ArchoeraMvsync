@@ -102,11 +102,11 @@ internal static class EraStoreIteratorsTests
         });
 
         using var term = new TermIter(dict, postings, FieldId.Title, "alpha");
-        Program.Check("TermIter: 初始 Current = -1", term.Current == -1);
+        Program.Check("TermIter: initial Current = -1", term.Current == -1);
         var docs = Drain(term);
-        Program.Check("TermIter: 单 term 全量遍历", Show(docs) == "0,3,7", Show(docs));
-        Program.Check("TermIter: 耗尽后 Current = -1", term.Current == -1, term.Current.ToString());
-        Program.Check("TermIter: 空位置字段 Positions 为空", term.Positions().IsEmpty);
+        Program.Check("TermIter: full traversal of a single term", Show(docs) == "0,3,7", Show(docs));
+        Program.Check("TermIter: Current = -1 after exhaustion", term.Current == -1, term.Current.ToString());
+        Program.Check("TermIter: an empty position field gives empty Positions", term.Positions().IsEmpty);
     }
 
     private static void TermIterAdvanceAndMiss()
@@ -117,25 +117,25 @@ internal static class EraStoreIteratorsTests
         });
 
         using var term = new TermIter(dict, postings, FieldId.Title, "alpha");
-        Program.Check("TermIter: Advance(2) 跳到 3", term.Advance(2) && term.Current == 3,
+        Program.Check("TermIter: Advance(2) jumps to 3", term.Advance(2) && term.Current == 3,
             term.Current.ToString());
-        Program.Check("TermIter: Advance(3) 已满足不动", term.Advance(3) && term.Current == 3,
+        Program.Check("TermIter: Advance(3) is already satisfied and stays", term.Advance(3) && term.Current == 3,
             term.Current.ToString());
-        Program.Check("TermIter: Advance(9) 耗尽", !term.Advance(9) && term.Current == -1,
+        Program.Check("TermIter: Advance(9) exhausts", !term.Advance(9) && term.Current == -1,
             term.Current.ToString());
-        Program.Check("TermIter: 耗尽后 Next = false", !term.Next());
-        Program.Check("TermIter: 耗尽后 Advance(0) = false", !term.Advance(0));
-        Program.Check("TermIter: Advance(-1) 抛 ArgumentOutOfRangeException",
+        Program.Check("TermIter: Next = false after exhaustion", !term.Next());
+        Program.Check("TermIter: Advance(0) = false after exhaustion", !term.Advance(0));
+        Program.Check("TermIter: Advance(-1) throws ArgumentOutOfRangeException",
             Throws<ArgumentOutOfRangeException>(() => term.Advance(-1)));
 
         // 词典未命中：空迭代器（Current=-1、恒 false、无位置）。
         using var miss = new TermIter(dict, postings, FieldId.Title, "不存在的词");
-        Program.Check("TermIter: 未命中为空迭代器",
+        Program.Check("TermIter: a miss gives an empty iterator",
             miss.Current == -1 && !miss.Next() && !miss.Advance(0) && miss.Positions().IsEmpty);
 
         // 字段族不同也不算命中（键 = field_id || term）。
         using var wrongField = new TermIter(dict, postings, FieldId.Artist, "alpha");
-        Program.Check("TermIter: 其它字段族不命中", !wrongField.Next(), wrongField.Current.ToString());
+        Program.Check("TermIter: other field families do not match", !wrongField.Next(), wrongField.Current.ToString());
     }
 
     private static void AndIterIntersection()
@@ -154,11 +154,11 @@ internal static class EraStoreIteratorsTests
                    new TermIter(dict, postings, FieldId.Title, "b"),
                }))
         {
-            Program.Check("AndIter: 构造后 Current = -1", and.Current == -1);
-            Program.Check("AndIter: 首条为共同 doc 3",
+            Program.Check("AndIter: Current = -1 after construction", and.Current == -1);
+            Program.Check("AndIter: the first entry is the shared doc 3",
                 and.Next() && and.Current == 3 && and.Positions().IsEmpty, and.Current.ToString());
-            Program.Check("AndIter: 只有一条共同 doc", !and.Next(), and.Current.ToString());
-            Program.Check("AndIter: Advance(-1) 抛异常",
+            Program.Check("AndIter: only one shared doc", !and.Next(), and.Current.ToString());
+            Program.Check("AndIter: Advance(-1) throws",
                 Throws<ArgumentOutOfRangeException>(() => and.Advance(-1)));
         }
 
@@ -170,7 +170,7 @@ internal static class EraStoreIteratorsTests
                }))
         {
             var docs = Drain(three);
-            Program.Check("AndIter: 三词交集 = {3}", Show(docs) == "3", Show(docs));
+            Program.Check("AndIter: the three-term intersection = {3}", Show(docs) == "3", Show(docs));
         }
 
         using (var disjoint = new AndIter(new IDocIter[]
@@ -179,12 +179,12 @@ internal static class EraStoreIteratorsTests
                    new TermIter(dict, postings, FieldId.Title, "x"),
                }))
         {
-            Program.Check("AndIter: 无交集为空", !disjoint.Next() && disjoint.Current == -1);
+            Program.Check("AndIter: an empty intersection yields no results", !disjoint.Next() && disjoint.Current == -1);
         }
 
         using (var none = new AndIter(Array.Empty<IDocIter>()))
         {
-            Program.Check("AndIter: 空 children 视为无匹配",
+            Program.Check("AndIter: empty children means no match",
                 !none.Next() && !none.Advance(0) && none.Current == -1);
         }
     }
@@ -209,7 +209,7 @@ internal static class EraStoreIteratorsTests
             new TermIter(dict, postings, FieldId.Title, "q"),
         });
         var docs = Drain(and);
-        Program.Check("AndIter: leapfrog 跨块命中 150..299",
+        Program.Check("AndIter: leapfrog hits 150..299 across blocks",
             docs.Count == 150 && docs[0] == 150 && docs[^1] == 299,
             $"{docs.Count}/{docs.FirstOrDefault()}/{docs.LastOrDefault()}");
 
@@ -225,7 +225,7 @@ internal static class EraStoreIteratorsTests
             new TermIter(dict2, postings2, FieldId.Title, "s"),
         });
         var jumped = Drain(sparse);
-        Program.Check("AndIter: leapfrog 稀疏交集 = {200}", Show(jumped) == "200", Show(jumped));
+        Program.Check("AndIter: leapfrog sparse intersection = {200}", Show(jumped) == "200", Show(jumped));
     }
 
     private static void OrIterUnion()
@@ -245,8 +245,8 @@ internal static class EraStoreIteratorsTests
                }))
         {
             var docs = Drain(or);
-            Program.Check("OrIter: 并集去重且递增", Show(docs) == "0,1,3,4,7,9", Show(docs));
-            Program.Check("OrIter: Advance(-1) 抛异常",
+            Program.Check("OrIter: the union is deduplicated and ascending", Show(docs) == "0,1,3,4,7,9", Show(docs));
+            Program.Check("OrIter: Advance(-1) throws",
                 Throws<ArgumentOutOfRangeException>(() => or.Advance(-1)));
         }
 
@@ -258,7 +258,7 @@ internal static class EraStoreIteratorsTests
                }))
         {
             var docs = Drain(dup);
-            Program.Check("OrIter: 重复子迭代器去重", Show(docs) == "0,3,7", Show(docs));
+            Program.Check("OrIter: duplicated child iterators are deduplicated", Show(docs) == "0,3,7", Show(docs));
         }
 
         using (var jump = new OrIter(new IDocIter[]
@@ -269,11 +269,11 @@ internal static class EraStoreIteratorsTests
         {
             Program.Check("OrIter: Advance(5) → 7", jump.Advance(5) && jump.Current == 7,
                 jump.Current.ToString());
-            Program.Check("OrIter: Positions 为空", jump.Positions().IsEmpty);
+            Program.Check("OrIter: Positions is empty", jump.Positions().IsEmpty);
         }
 
         using (var none = new OrIter(Array.Empty<IDocIter>()))
-            Program.Check("OrIter: 空 children 为空迭代器",
+            Program.Check("OrIter: empty children gives an empty iterator",
                 !none.Next() && !none.Advance(0) && none.Current == -1);
     }
 
@@ -292,40 +292,40 @@ internal static class EraStoreIteratorsTests
         using (var truncated = new PrefixIter(dict, postings, FieldId.Title, "t", 2))
         {
             var docs = Drain(truncated);
-            Program.Check("PrefixIter: maxExp=2 展开前两条", Show(docs) == "0,1,5", Show(docs));
-            Program.Check("PrefixIter: maxExp=2 置 Truncated", truncated.Truncated);
+            Program.Check("PrefixIter: maxExp=2 expands the first two", Show(docs) == "0,1,5", Show(docs));
+            Program.Check("PrefixIter: maxExp=2 sets Truncated", truncated.Truncated);
         }
 
         using (var exact = new PrefixIter(dict, postings, FieldId.Title, "t", 5))
         {
             var docs = Drain(exact);
-            Program.Check("PrefixIter: 恰好 maxExp 条不算截断",
+            Program.Check("PrefixIter: exactly maxExp entries is not truncation",
                 Show(docs) == "0,1,2,3,4,5" && !exact.Truncated,
                 $"{Show(docs)}/{exact.Truncated}");
         }
 
         using (var roomy = new PrefixIter(dict, postings, FieldId.Title, "t", 10))
-            Program.Check("PrefixIter: 余量充足时不截断", !roomy.Truncated);
+            Program.Check("PrefixIter: no truncation with enough headroom", !roomy.Truncated);
 
         using (var zero = new PrefixIter(dict, postings, FieldId.Title, "t", 0))
-            Program.Check("PrefixIter: maxExp=0 直接截断且为空",
+            Program.Check("PrefixIter: maxExp=0 truncates immediately and stays empty",
                 !zero.Next() && zero.Truncated, zero.Truncated.ToString());
 
         using (var single = new PrefixIter(dict, postings, FieldId.Title, "zz", 4))
         {
             var docs = Drain(single);
-            Program.Check("PrefixIter: 单命中前缀", Show(docs) == "6" && !single.Truncated, Show(docs));
+            Program.Check("PrefixIter: a prefix with a single hit", Show(docs) == "6" && !single.Truncated, Show(docs));
         }
 
         using (var absent = new PrefixIter(dict, postings, FieldId.Title, "qw", 4))
-            Program.Check("PrefixIter: 无命中为空迭代器",
+            Program.Check("PrefixIter: no hit gives an empty iterator",
                 !absent.Next() && !absent.Truncated && absent.Current == -1);
 
-        Program.Check("PrefixIter: maxExpansions < 0 抛异常",
+        Program.Check("PrefixIter: maxExpansions < 0 throws",
             Throws<ArgumentOutOfRangeException>(
                 () => new PrefixIter(dict, postings, FieldId.Title, "t", -1)));
         using (var negative = new PrefixIter(dict, postings, FieldId.Title, "t", 4))
-            Program.Check("PrefixIter: Advance(-1) 抛异常",
+            Program.Check("PrefixIter: Advance(-1) throws",
                 Throws<ArgumentOutOfRangeException>(() => negative.Advance(-1)));
     }
 
@@ -361,7 +361,7 @@ internal static class EraStoreIteratorsTests
                 break;
             }
         }
-        Program.Check("Positions: TermIter 转发游标位置", ok, detail);
+        Program.Check("Positions: TermIter forwards cursor positions", ok, detail);
 
         using var noPos = new TermIter(dict, postings, FieldId.Title, "n");
         var empty = true;
@@ -369,7 +369,7 @@ internal static class EraStoreIteratorsTests
         {
             if (!noPos.Positions().IsEmpty) empty = false;
         }
-        Program.Check("Positions: 无位置字段恒为空", empty);
+        Program.Check("Positions: no position field is always empty", empty);
     }
 
     /* ------------------------------------------------------------------ */
@@ -458,7 +458,7 @@ internal static class EraStoreIteratorsTests
         }
 
         var stable = iter.Current == -1 && !iter.Next() && !iter.Advance(0);
-        Program.Check($"{label}: Advance 单调 + 耗尽后恒 false", ok && stable,
+        Program.Check($"{label}: Advance is monotonic and always false after exhaustion", ok && stable,
             $"produced={produced} last={last} current={iter.Current}");
     }
 
@@ -472,11 +472,11 @@ internal static class EraStoreIteratorsTests
         IDocIter Term(string t) => new TermIter(dict, postings, FieldId.Title, t);
 
         var docs = Drain(Term("t0"));
-        Program.Check("朴素比对: Term t0", Show(docs) == Show(NaiveTerm(terms, "t0")),
+        Program.Check("naive comparison: Term t0", Show(docs) == Show(NaiveTerm(terms, "t0")),
             Show(docs));
 
         docs = Drain(Term("t5"));
-        Program.Check("朴素比对: Term t5", Show(docs) == Show(NaiveTerm(terms, "t5")),
+        Program.Check("naive comparison: Term t5", Show(docs) == Show(NaiveTerm(terms, "t5")),
             Show(docs));
 
         using (var and = new AndIter(new IDocIter[] { Term("t0"), Term("t1"), Term("t2") }))
@@ -484,7 +484,7 @@ internal static class EraStoreIteratorsTests
             docs = Drain(and);
             var naive = NaiveAnd(
                 NaiveTerm(terms, "t0"), NaiveTerm(terms, "t1"), NaiveTerm(terms, "t2"));
-            Program.Check("朴素比对: And t0∩t1∩t2", Show(docs) == Show(naive), Show(docs));
+            Program.Check("naive comparison: And t0∩t1∩t2", Show(docs) == Show(naive), Show(docs));
         }
 
         using (var or = new OrIter(new IDocIter[] { Term("t0"), Term("t2"), Term("t4"), Term("t4") }))
@@ -492,14 +492,14 @@ internal static class EraStoreIteratorsTests
             docs = Drain(or);
             var naive = NaiveOr(
                 NaiveTerm(terms, "t0"), NaiveTerm(terms, "t2"), NaiveTerm(terms, "t4"));
-            Program.Check("朴素比对: Or t0∪t2∪t4", Show(docs) == Show(naive), Show(docs));
+            Program.Check("naive comparison: Or t0∪t2∪t4", Show(docs) == Show(naive), Show(docs));
         }
 
         using (var prefix = new PrefixIter(dict, postings, FieldId.Title, "t", 8))
         {
             docs = Drain(prefix);
             var naive = NaivePrefix(terms, "t");
-            Program.Check("朴素比对: Prefix t", Show(docs) == Show(naive) && !prefix.Truncated,
+            Program.Check("naive comparison: Prefix t", Show(docs) == Show(naive) && !prefix.Truncated,
                 Show(docs));
         }
 
@@ -507,7 +507,7 @@ internal static class EraStoreIteratorsTests
         {
             docs = Drain(prefix);
             var naive = NaivePrefix(terms, "t3");
-            Program.Check("朴素比对: Prefix t3", Show(docs) == Show(naive), Show(docs));
+            Program.Check("naive comparison: Prefix t3", Show(docs) == Show(naive), Show(docs));
         }
     }
 

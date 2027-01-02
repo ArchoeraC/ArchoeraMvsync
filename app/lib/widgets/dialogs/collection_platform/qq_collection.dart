@@ -205,6 +205,7 @@ class _QqCollection extends CollectionPlatform {
     String tabId,
   ) async {
     // 同 NT/KG：显式类型，保持 userLibrary 返回的 List<CoverItem> 静态类型。
+    final l10n = currentL10n();
     final QqMusicApi api = ref.read(qqMusicApiProvider);
     final lib = await api.userLibrary();
     return {
@@ -215,7 +216,7 @@ class _QqCollection extends CollectionPlatform {
           : [
               CoverItem(
                 id: 'profile:favorites',
-                title: '我喜欢',
+                title: l10n.sidebarLiked,
                 cover: lib.likedCover.isEmpty ? null : lib.likedCover,
                 trackCount: lib.likedTotal,
                 source: 'qqmusic',

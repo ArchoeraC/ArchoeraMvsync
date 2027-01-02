@@ -85,9 +85,8 @@ pub const Aac = struct {
     sbr_enabled: bool = false,
     /// 最近一个音频元素类型（FIL 的 SBR 关联）
     prev_elem_type: i32 = -1,
-    /// SBR 输出缓冲（每帧 2×1024 样本，双声道）
-    sbr_buf: [2048]f32 = undefined,
-    sbr_buf2: [2048]f32 = undefined,
+    // SBR 输出缓冲复用 Sbr.out_l/out_r（每帧 2×1024 样本，双声道）：
+    // 仅 SBR 启用（self.sbr 已分配）时可达，避免 Aac 本体常驻两份 8KB 缓冲。
 
     out_buf: std.ArrayList(u8) = .empty,
     out_pos: usize = 0, // 已消费输出字节游标
@@ -309,80 +308,85 @@ pub const Aac = struct {
     // ---------------- section data / scalefactors ----------------
 
     fn decodeBandTypes(ch: *ChannelState, br: *BitReader) Error!void {
-                const bits: u6 = if (ch.ics.window_sequence[0] == 2) 3 else 5;
+        const bits: u6 = if (ch.ics.window_sequence[0] == 2) 3 else 5;
         const run_end_val: u32 = (@as(u32, 1) << @intCast(bits)) - 1;
+        // 行首用递增游标：省掉内层反复的 g*max_sfb 乘法与结构体字段重载
+        const max_sfb: usize = ch.ics.max_sfb;
+        const ng: usize = ch.ics.num_window_groups;
+        const bt_all: [*]u8 = &ch.band_type;
+        var row: usize = 0;
         var g: usize = 0;
-        while (g < ch.ics.num_window_groups) : (g += 1) {
+        while (g < ng) : (g += 1) {
             var k: usize = 0;
-            while (k < ch.ics.max_sfb) {
+            while (k < max_sfb) {
                 var sect_end: usize = k;
                 const sect_band_type: u8 = @intCast(try br.readBits(4));
                 if (sect_band_type == RESERVED_BT) return error.Corrupt;
                 while (true) {
                     const incr: u32 = try br.readBits(bits);
                     sect_end += incr;
-                    if (sect_end > ch.ics.max_sfb) return error.Corrupt;
+                    if (sect_end > max_sfb) return error.Corrupt;
                     if (incr != run_end_val) break;
                 }
-                while (k < sect_end) : (k += 1) {
-                    ch.band_type[g * ch.ics.max_sfb + k] = sect_band_type;
-                }
+                // 同一 section 的连续 band 顺序填充（等价原逐项赋值，游标免逐次下标）
+                var p: [*]u8 = bt_all + row + k;
+                const pend: [*]u8 = bt_all + row + sect_end;
+                while (p != pend) : (p += 1) p[0] = sect_band_type;
+                k = sect_end;
             }
+            row += max_sfb;
         }
     }
 
     fn decodeScalefactors(self: *Aac, ch: *ChannelState, br: *BitReader, global_gain: u32) Error!void {
-                var offset = [3]i32{
+        var offset = [3]i32{
             @intCast(global_gain),
             @as(i32, @intCast(global_gain)) - NOISE_OFFSET,
             0,
         };
         var noise_flag = true;
+        // 线性游标（idx = g*max_sfb + sfb）+ 指针化数组访问：避免每组每带重算乘加下标
+        const max_sfb: usize = ch.ics.max_sfb;
+        const ng: usize = ch.ics.num_window_groups;
+        const bt_all: [*]const u8 = &ch.band_type;
+        const sf_all: [*]f32 = &ch.sf;
+        const pow2: [*]const f32 = &rt.pow2sf_tab;
+        const vlc_sf = &self.vlc_sf; // 码表指针提出循环
+        var idx: usize = 0;
         var g: usize = 0;
-        while (g < ch.ics.num_window_groups) : (g += 1) {
+        while (g < ng) : (g += 1) {
             var sfb: usize = 0;
-            while (sfb < ch.ics.max_sfb) : (sfb += 1) {
-                switch (ch.band_type[g * ch.ics.max_sfb + sfb]) {
-                    ZERO_BT => ch.sfo[g * ch.ics.max_sfb + sfb] = 0,
+            while (sfb < max_sfb) : ({
+                sfb += 1;
+                idx += 1;
+            }) {
+                // 标尺差 → 反量化因子一步到位（原 sfo 中间数组 + 二次线性遍历合并，
+                // 取值与 dequantScalefactors 逐项等价：零带 0；强度带正表；其余负表）
+                switch (bt_all[idx]) {
+                    ZERO_BT => sf_all[idx] = 0.0,
                     INTENSITY_BT, INTENSITY_BT2 => {
-                        offset[2] += @as(i32, try self.vlc_sf.decode(br)) - SCALE_DIFF_ZERO;
+                        offset[2] += @as(i32, try decodeSym(vlc_sf, br)) - SCALE_DIFF_ZERO;
                         offset[2] = std.math.clamp(offset[2], -155, 100);
-                        ch.sfo[g * ch.ics.max_sfb + sfb] = offset[2] - 100;
+                        const s = offset[2] - 100;
+                        sf_all[idx] = pow2[@intCast(-s - 100 + rt.pow_sf2_zero)];
                     },
                     NOISE_BT => {
                         if (noise_flag) {
                             noise_flag = false;
                             offset[1] += @as(i32, @intCast(try br.readBits(NOISE_PRE_BITS))) - NOISE_PRE;
                         } else {
-                            offset[1] += @as(i32, try self.vlc_sf.decode(br)) - SCALE_DIFF_ZERO;
+                            offset[1] += @as(i32, try decodeSym(vlc_sf, br)) - SCALE_DIFF_ZERO;
                         }
                         offset[1] = std.math.clamp(offset[1], -100, 155);
-                        ch.sfo[g * ch.ics.max_sfb + sfb] = offset[1];
+                        sf_all[idx] = -pow2[@intCast(offset[1] + rt.pow_sf2_zero)];
                     },
                     else => {
-                        offset[0] += @as(i32, try self.vlc_sf.decode(br)) - SCALE_DIFF_ZERO;
+                        offset[0] += @as(i32, try decodeSym(vlc_sf, br)) - SCALE_DIFF_ZERO;
                         if (offset[0] < 0 or offset[0] > 255) return error.Corrupt;
-                        ch.sfo[g * ch.ics.max_sfb + sfb] = offset[0] - 100;
+                        const s = offset[0] - 100;
+                        sf_all[idx] = -pow2[@intCast(s + rt.pow_sf2_zero)];
                     },
                 }
-            }
-        }
-    }
-
-    fn dequantScalefactors(ch: *ChannelState) void {
-        var idx: usize = 0;
-        var g: usize = 0;
-        while (g < ch.ics.num_window_groups) : (g += 1) {
-            var sfb: usize = 0;
-            while (sfb < ch.ics.max_sfb) : ({
-                sfb += 1;
-                idx += 1;
-            }) {
-                ch.sf[idx] = switch (ch.band_type[g * ch.ics.max_sfb + sfb]) {
-                    ZERO_BT => 0.0,
-                    INTENSITY_BT, INTENSITY_BT2 => rt.pow2sf_tab[@intCast(-ch.sfo[idx] - 100 + rt.pow_sf2_zero)],
-                    else => -rt.pow2sf_tab[@intCast(ch.sfo[idx] + rt.pow_sf2_zero)],
-                };
             }
         }
     }
@@ -442,7 +446,168 @@ pub const Aac = struct {
 
     // ---------------- 频谱解码 + 反量化 ----------------
 
-    inline fn vmul4(dst: [*]f32, vq: []const f32, idx_in: u32, sfv: f32) [*]f32 {
+    /// 符号解码的调用点快速路径：命中 Vlc 的 8 位前缀查表时在调用点内联完成
+    /// （省去每符号一次跨函数调用与重复的状态检查）；长码/尾部不足/非规范表
+    /// 等其余情形原样委托 Vlc.decode，返回值、消耗位数与错误行为完全一致。
+    inline fn decodeSym(vlc: *const Vlc, br: *BitReader) Error!u16 {
+        const bp = br.bit_pos;
+        const byte_pos = bp >> 3;
+        // 条件保证窗口加载不跨界且至少还能读出 8 字节，命中码长 ≤ fast_bits 必然在剩余位内
+        if (vlc.fast_ok and byte_pos + 8 <= br.data.len) {
+            const window: u64 = std.mem.readInt(u64, br.data[byte_pos..][0..8], .big) << @intCast(bp & 7);
+            const e = vlc.fast[@intCast(window >> (64 - Vlc.fast_bits))];
+            const flen: usize = e >> Vlc.fast_len_shift;
+            if (flen != 0) {
+                br.bit_pos = bp + flen;
+                return @truncate(e);
+            }
+        }
+        return vlc.decode(br);
+    }
+
+    /// 频谱内层循环专用的位缓存读取器：把 8 字节窗口缓存进寄存器，符号之间
+    /// 只做移位/查表（刷新每 ~5 个符号一次），避免每个符号重复 movbe 载入 +
+    /// 变移位，把位游标的串行依赖从「载入→移位→查表→回写」缩短到「查表→移位」。
+    /// 语义与逐符号调用 decodeSym 完全一致：尾部不足 8 字节窗口、非规范表、
+    /// 长码回退与错误时的位游标推进都同步回 br 委托原路径。
+    const FastBits = struct {
+        data: []const u8,
+        total: usize,
+        /// bp < safe 时保证 (bp>>3)+8 <= data.len（可整块载入 8 字节）
+        safe: usize,
+        /// 公开的流位游标（与 br.bit_pos 等价，函数出口统一写回）
+        bp: usize,
+        /// 左对齐位缓存：最高位即流位 bp
+        cache: u64 = 0,
+        /// 缓存窗口覆盖到的绝对流位末尾（bp..valid_end 为 cache 中的有效位）
+        valid_end: usize = 0,
+        /// valid_end - fast_bits：解码符号前要求 bp <= limit（等价旧 nbits ≥ fast_bits）。
+        /// 用「绝对上限」代替 nbits 计数，快路径每符号省一次位计数减法。
+        limit: isize = -1,
+
+        inline fn init(data: []const u8, bp: usize) FastBits {
+            return .{
+                .data = data,
+                .total = data.len * 8,
+                .safe = if (data.len >= 7) (data.len - 7) * 8 else 0,
+                .bp = bp,
+            };
+        }
+
+        inline fn invalidate(self: *FastBits) void {
+            self.valid_end = 0;
+            self.limit = -1;
+        }
+
+        /// 从 bp 处重新载入 8 字节窗口（调用前须满足 bp < safe）
+        inline fn refill(self: *FastBits) void {
+            const byte_pos = self.bp >> 3;
+            const off: u6 = @intCast(self.bp & 7);
+            self.cache = std.mem.readInt(u64, self.data[byte_pos..][0..8], .big) << off;
+            const end = self.bp + 64 - @as(usize, off);
+            self.valid_end = end;
+            self.limit = @intCast(end - Vlc.fast_bits);
+        }
+
+        /// 与 decodeSym 等价（快路径走位缓存 + 前缀表；其余委托 Vlc.decode）
+        inline fn decodeSym(self: *FastBits, vlc: *const Vlc, br: *BitReader) Error!u16 {
+            if (@as(isize, @intCast(self.bp)) > self.limit) {
+                if (self.bp < self.safe and vlc.fast_ok) {
+                    self.refill();
+                } else {
+                    // 尾部不足 8 字节窗口 / 非规范表：同步后走原实现
+                    br.bit_pos = self.bp;
+                    const sym = vlc.decode(br) catch |e| {
+                        self.bp = br.bit_pos;
+                        self.invalidate();
+                        return e;
+                    };
+                    self.bp = br.bit_pos;
+                    self.invalidate();
+                    return sym;
+                }
+            }
+            const idx: usize = @intCast(self.cache >> (64 - Vlc.fast_bits));
+            const e = vlc.fast[idx];
+            const flen: usize = e >> Vlc.fast_len_shift;
+            if (flen != 0) {
+                self.cache <<= @intCast(flen);
+                self.bp += flen;
+                return @truncate(e);
+            }
+            // 长码未命中：同步位游标委托 Vlc.decode，返回后缓存作废
+            br.bit_pos = self.bp;
+            const sym = vlc.decode(br) catch |e2| {
+                self.bp = br.bit_pos;
+                self.invalidate();
+                return e2;
+            };
+            self.bp = br.bit_pos;
+            self.invalidate();
+            return sym;
+        }
+
+        /// 与 BitReader.readBits 等价（n 位 MSB-first；越界 → Corrupt 且不推进游标）
+        inline fn readBits(self: *FastBits, n: u6, br: *BitReader) Error!u32 {
+            if (n == 0) return 0;
+            if (self.bp + n > self.total) return error.Corrupt;
+            if (self.bp + n > self.valid_end) {
+                if (self.bp < self.safe) {
+                    self.refill();
+                } else {
+                    br.bit_pos = self.bp;
+                    const v = br.readBits(n) catch |e| {
+                        self.bp = br.bit_pos;
+                        self.invalidate();
+                        return e;
+                    };
+                    self.bp = br.bit_pos;
+                    self.invalidate();
+                    return v;
+                }
+            }
+            const v: u32 = @truncate(self.cache >> @intCast(64 - @as(u7, n)));
+            self.cache <<= @intCast(n);
+            self.bp += n;
+            return v;
+        }
+
+        /// 与 BitReader.showBits(32) 等价（只看不消耗；剩余不足 → Corrupt）
+        inline fn showBits32(self: *FastBits, br: *BitReader) Error!u32 {
+            if (self.bp + 32 > self.total) return error.Corrupt;
+            if (self.bp + 32 > self.valid_end) {
+                if (self.bp < self.safe) {
+                    self.refill();
+                } else {
+                    br.bit_pos = self.bp;
+                    const v = br.showBits(32) catch |e| {
+                        self.bp = br.bit_pos;
+                        self.invalidate();
+                        return e;
+                    };
+                    self.bp = br.bit_pos;
+                    self.invalidate();
+                    return v;
+                }
+            }
+            return @truncate(self.cache >> 32);
+        }
+
+        /// 与 BitReader.skipBits 等价（越界 → Corrupt 且不推进游标）
+        inline fn skipBits(self: *FastBits, n: u32, br: *BitReader) Error!void {
+            _ = br;
+            if (self.bp + n > self.total) return error.Corrupt;
+            if (n <= 32 and self.bp + n <= self.valid_end) {
+                self.cache <<= @intCast(n);
+            } else {
+                self.invalidate();
+            }
+            self.bp += n;
+        }
+    };
+
+    // vq 用多元素指针：下标由掩码保证在表内，省去每种码本每次取值的切片边界检查
+    inline fn vmul4(dst: [*]f32, vq: [*]const f32, idx_in: u32, sfv: f32) [*]f32 {
         dst[0] = vq[idx_in & 3] * sfv;
         dst[1] = vq[(idx_in >> 2) & 3] * sfv;
         dst[2] = vq[(idx_in >> 4) & 3] * sfv;
@@ -450,7 +615,7 @@ pub const Aac = struct {
         return dst + 4;
     }
 
-    inline fn vmul4s(dst: [*]f32, vq: []const f32, idx_in: u32, sign_in: u32, sfv: f32) [*]f32 {
+    inline fn vmul4s(dst: [*]f32, vq: [*]const f32, idx_in: u32, sign_in: u32, sfv: f32) [*]f32 {
         var sign = sign_in;
         var nz: u32 = idx_in >> 12;
         const sbits: u32 = @bitCast(sfv);
@@ -470,13 +635,13 @@ pub const Aac = struct {
         return dst + 4;
     }
 
-    inline fn vmul2(dst: [*]f32, vq: []const f32, idx_in: u32, sfv: f32) [*]f32 {
+    inline fn vmul2(dst: [*]f32, vq: [*]const f32, idx_in: u32, sfv: f32) [*]f32 {
         dst[0] = vq[idx_in & 15] * sfv;
         dst[1] = vq[(idx_in >> 4) & 15] * sfv;
         return dst + 2;
     }
 
-    inline fn vmul2s(dst: [*]f32, vq: []const f32, idx_in: u32, sign_in: u32, sfv: f32) [*]f32 {
+    inline fn vmul2s(dst: [*]f32, vq: [*]const f32, idx_in: u32, sign_in: u32, sfv: f32) [*]f32 {
         const sbits: u32 = @bitCast(sfv);
         const s0: u32 = sbits ^ ((sign_in >> 1) << 31);
         const s1: u32 = sbits ^ ((sign_in & 1) << 31);
@@ -491,150 +656,198 @@ pub const Aac = struct {
         br: *BitReader,
         pulse: ?*const Pulse,
     ) Error!void {
-                const ics = &ch.ics;
-        const c: u16 = @intCast(FRAME_LEN / ics.num_windows);
+        const ics = &ch.ics;
         const offsets = ics.swb_offset;
-        const coef_base = &ch.coeffs;
-
-        {
-            var gw: usize = 0;
-            while (gw < ics.num_windows) : (gw += 1) {
-                const from = gw * 128 + offsets[ics.max_sfb];
-                const to = gw * 128 + c;
-                @memset(coef_base[from..to], 0);
-            }
-        }
+        // 多元素指针 + 滚动带界：去掉每组每带的切片重建与边界检查
+        const coef_base: [*]f32 = &ch.coeffs;
+        const bt_all: [*]const u8 = &ch.band_type;
+        const sf_all: [*]const f32 = &ch.sf;
+        const off_ptr: [*]const u16 = offsets.ptr;
+        const max_sfb: usize = ics.max_sfb;
+        const ng: usize = ics.num_window_groups;
+        // 不变式：所有 decodeIcs 调用点前均已执行 ChannelState.resetFrame()
+        // （整块清零 coeffs），故 max_sfb 之后的丢弃区与 ZERO/INTENSITY 带
+        // 无需再逐带置零——它们本就是全零。省去每帧每窗的丢弃区 memset
+        // 与每个零带 memset。
+        // 位流读取统一走寄存器位缓存 fb；出口（含出错）写回 br.bit_pos，
+        // 语义与逐符号 decodeSym 完全一致（见 FastBits 说明）。
+        var fb = FastBits.init(br.data, br.bit_pos);
+        defer br.bit_pos = fb.bp;
 
         var idx: usize = 0;
         var g: usize = 0;
         var g_off: usize = 0; // 跨组窗口基址累加（对齐 C 的 coef += g_len << 7）
-        while (g < ics.num_window_groups) : (g += 1) {
+        while (g < ng) : (g += 1) {
             const g_len: usize = ics.group_len[g];
+            var b_lo: u16 = off_ptr[0]; // 滚动保存 offsets[sfb]
             var sfb: usize = 0;
-            while (sfb < ics.max_sfb) : ({
+            while (sfb < max_sfb) : ({
                 sfb += 1;
                 idx += 1;
             }) {
-                const bt = ch.band_type[idx];
-                // C 参考为无符号减法：ZERO_BT-1 回绕为大值 → 命中置零分支
+                const b_hi: u16 = off_ptr[sfb + 1];
+                const off_len: usize = b_hi - b_lo;
+                const bt = bt_all[idx];
+                // C 参考为无符号减法：ZERO_BT-1 回绕为大值 → 命中零带/强度带分支
                 const cbt_m1: u32 = @as(u32, bt) -% 1;
-                const sfv = ch.sf[idx];
-                var band_off: usize = g_off + offsets[sfb];
-                const off_len: usize = offsets[sfb + 1] - offsets[sfb];
-
-                var group: usize = 0;
-                while (group < g_len) : ({
-                    group += 1;
-                    band_off += 128;
-                }) {
-                    const cfo: [*]f32 = coef_base[band_off .. band_off + off_len].ptr;
-
-                    if (cbt_m1 >= INTENSITY_BT2 - 1) {
-                        // INTENSITY / ZERO
-                        @memset(coef_base[band_off .. band_off + off_len], 0);
-                    } else if (cbt_m1 == NOISE_BT - 1) {
-                        // PNS
-                        var k: usize = 0;
-                        while (k < off_len) : (k += 1) {
-                            self.random_state = @bitCast(lcgRandom(self.random_state));
-                            // C 参考中 random_state 为 int（有符号）：float 转换保留符号
-                            const rs: i32 = @bitCast(self.random_state);
-                            cfo[k] = @floatFromInt(rs);
+                if (cbt_m1 < INTENSITY_BT2 - 1) {
+                    const sfv = sf_all[idx];
+                    var band_off: usize = g_off + b_lo;
+                    // 码本/噪声分派提到窗口组循环之外：同一带内各窗口共用同一分支，
+                    // 内层系数循环变为单一码本的紧凑循环（位流消耗顺序不变）
+                    if (cbt_m1 == NOISE_BT - 1) {
+                        var group: usize = 0;
+                        while (group < g_len) : ({
+                            group += 1;
+                            band_off += 128;
+                        }) {
+                            const cfo: [*]f32 = coef_base + band_off;
+                            // PNS：随机序列 + 能量归一化（浮点累加次序与原实现一致）
+                            var rs_state: u32 = self.random_state;
+                            var p: [*]f32 = cfo;
+                            const pend: [*]f32 = cfo + off_len;
+                            while (p != pend) : (p += 1) {
+                                rs_state = @bitCast(lcgRandom(rs_state));
+                                // C 参考中 random_state 为 int（有符号）：float 转换保留符号
+                                p[0] = @floatFromInt(@as(i32, @bitCast(rs_state)));
+                            }
+                            self.random_state = rs_state;
+                            var energy: f32 = 0;
+                            p = cfo;
+                            while (p != pend) : (p += 1) energy += p[0] * p[0];
+                            const scale = sfv / @sqrt(energy);
+                            p = cfo;
+                            while (p != pend) : (p += 1) p[0] *= scale;
                         }
-                        var energy: f32 = 0;
-                        k = 0;
-                        while (k < off_len) : (k += 1) energy += cfo[k] * cfo[k];
-                        const scale = sfv / @sqrt(energy);
-                        k = 0;
-                        while (k < off_len) : (k += 1) cfo[k] *= scale;
                     } else {
                         const book: usize = @intCast(cbt_m1);
-                        const vq = h.spectral_vals[book];
-                        var cf: [*]f32 = cfo;
+                        const vq: [*]const f32 = h.spectral_vals[book].ptr;
+                        // 码表指针按带取一次，内层系数循环不再每符号重复索引/边界检查
+                        const vlc = &self.vlc_spec[book];
                         switch (book >> 1) {
                             0 => {
-                                var len = off_len;
-                                while (len > 0) : (len -= 4) {
-                                    const code = try self.vlc_spec[book].decode(br);                                    cf = vmul4(cf, vq, code, sfv);
+                                var group: usize = 0;
+                                while (group < g_len) : ({
+                                    group += 1;
+                                    band_off += 128;
+                                }) {
+                                    var cf: [*]f32 = coef_base + band_off;
+                                    var len = off_len;
+                                    while (len > 0) : (len -= 4) {
+                                        const code = try fb.decodeSym(vlc, br);
+                                        cf = vmul4(cf, vq, code, sfv);
+                                    }
                                 }
                             },
                             1 => {
-                                var len = off_len;
-                                while (len > 0) : (len -= 4) {
-                                    const cb_idx = try self.vlc_spec[book].decode(br);
-                                    const nnz: u32 = (cb_idx >> 8) & 15;
-                                    // C 用 GET_CACHE（左对齐缓存）：符号位须置于位 31 起，
-                                    // 右对齐 readBits 后需左移对齐，否则符号全部丢失
-                                    const sign: u32 = if (nnz != 0)
-                                        (try br.readBits(@intCast(nnz))) << @intCast(32 - @min(nnz, 32))
-                                    else
-                                        0;
-                                    cf = vmul4s(cf, vq, cb_idx, sign, sfv);
+                                var group: usize = 0;
+                                while (group < g_len) : ({
+                                    group += 1;
+                                    band_off += 128;
+                                }) {
+                                    var cf: [*]f32 = coef_base + band_off;
+                                    var len = off_len;
+                                    while (len > 0) : (len -= 4) {
+                                        const cb_idx = try fb.decodeSym(vlc, br);
+                                        const nnz: u32 = (cb_idx >> 8) & 15;
+                                        // C 用 GET_CACHE（左对齐缓存）：符号位须置于位 31 起，
+                                        // 右对齐 readBits 后需左移对齐，否则符号全部丢失
+                                        const sign: u32 = if (nnz != 0)
+                                            (try fb.readBits(@intCast(nnz), br)) << @intCast(32 - @min(nnz, 32))
+                                        else
+                                            0;
+                                        cf = vmul4s(cf, vq, cb_idx, sign, sfv);
+                                    }
                                 }
                             },
                             2 => {
-                                var len = off_len;
-                                while (len > 0) : (len -= 2) {
-                                    const cb_idx = try self.vlc_spec[book].decode(br);
-                                    cf = vmul2(cf, vq, cb_idx, sfv);
+                                var group: usize = 0;
+                                while (group < g_len) : ({
+                                    group += 1;
+                                    band_off += 128;
+                                }) {
+                                    var cf: [*]f32 = coef_base + band_off;
+                                    var len = off_len;
+                                    while (len > 0) : (len -= 2) {
+                                        const cb_idx = try fb.decodeSym(vlc, br);
+                                        cf = vmul2(cf, vq, cb_idx, sfv);
+                                    }
                                 }
                             },
                             3, 4 => {
-                                var len = off_len;
-                                while (len > 0) : (len -= 2) {
-                                    const cb_idx = try self.vlc_spec[book].decode(br);
-                                    const nnz: u32 = (cb_idx >> 8) & 15;
-                                    var sign: u32 = 0;
-                                    if (nnz != 0) {
-                                        sign = (try br.readBits(@intCast(nnz))) << @intCast(cb_idx >> 12);
+                                var group: usize = 0;
+                                while (group < g_len) : ({
+                                    group += 1;
+                                    band_off += 128;
+                                }) {
+                                    var cf: [*]f32 = coef_base + band_off;
+                                    var len = off_len;
+                                    while (len > 0) : (len -= 2) {
+                                        const cb_idx = try fb.decodeSym(vlc, br);
+                                        const nnz: u32 = (cb_idx >> 8) & 15;
+                                        var sign: u32 = 0;
+                                        if (nnz != 0) {
+                                            sign = (try fb.readBits(@intCast(nnz), br)) << @intCast(cb_idx >> 12);
+                                        }
+                                        cf = vmul2s(cf, vq, cb_idx, sign, sfv);
                                     }
-                                    cf = vmul2s(cf, vq, cb_idx, sign, sfv);
                                 }
                             },
                             else => {
                                 // ESC 码本（book 11）：值按位写入，带尾统一乘 sf
-                                var len = off_len;
-                                while (len > 0) : (len -= 2) {
-                                    var cb_idx = try self.vlc_spec[10].decode(br);
-                                    if (cb_idx == 0x0000) {
-                                        cf[0] = 0;
-                                        cf[1] = 0;
-                                        cf += 2;
-                                        continue;
-                                    }
-                                    const nnz: u32 = cb_idx >> 12;
-                                    const nzt: u32 = (cb_idx >> 8) & 15;
-                                    var bits: u32 = 0;
-                                    if (nnz != 0) {
-                                        bits = (try br.readBits(@intCast(nnz))) << @intCast(32 - nnz);
-                                    }
-                                    var j: usize = 0;
-                                    while (j < 2) : (j += 1) {
-                                        if ((nzt & (@as(u32, 1) << @intCast(j))) != 0) {
-                                            const peek: u32 = try br.showBits(32);
-                                            const b_esc: u32 = @clz(~peek);
-                                            if (b_esc > 8) return error.Corrupt;
-                                            try br.skipBits(b_esc + 1);
-                                            const be: u32 = b_esc + 4;
-                                            const n: u32 = (@as(u32, 1) << @intCast(be)) + (try br.readBits(@intCast(be)));
-                                            cf[0] = @bitCast(rt.cbrt_tab[n] | (bits & (@as(u32, 1) << 31)));
-                                            cf += 1;
-                                            bits = @truncate(@as(u64, bits) << 1);
-                                        } else {
-                                            const vv: u32 = @as(u32, @bitCast(vq[cb_idx & 15]));
-                                            cf[0] = @bitCast((bits & (@as(u32, 1) << 31)) | vv);
-                                            cf += 1;
-                                            if (vv != 0) bits = @truncate(@as(u64, bits) << 1);
+                                const vlc_esc = &self.vlc_spec[10];
+                                var group: usize = 0;
+                                while (group < g_len) : ({
+                                    group += 1;
+                                    band_off += 128;
+                                }) {
+                                    const cfo: [*]f32 = coef_base + band_off;
+                                    var cf: [*]f32 = cfo;
+                                    var len = off_len;
+                                    while (len > 0) : (len -= 2) {
+                                        var cb_idx = try fb.decodeSym(vlc_esc, br);
+                                        if (cb_idx == 0x0000) {
+                                            cf[0] = 0;
+                                            cf[1] = 0;
+                                            cf += 2;
+                                            continue;
                                         }
-                                        cb_idx >>= 4;
+                                        const nnz: u32 = cb_idx >> 12;
+                                        const nzt: u32 = (cb_idx >> 8) & 15;
+                                        var bits: u32 = 0;
+                                        if (nnz != 0) {
+                                            bits = (try fb.readBits(@intCast(nnz), br)) << @intCast(32 - nnz);
+                                        }
+                                        var j: usize = 0;
+                                        while (j < 2) : (j += 1) {
+                                            if ((nzt & (@as(u32, 1) << @intCast(j))) != 0) {
+                                                const peek: u32 = try fb.showBits32(br);
+                                                const b_esc: u32 = @clz(~peek);
+                                                if (b_esc > 8) return error.Corrupt;
+                                                try fb.skipBits(b_esc + 1, br);
+                                                const be: u32 = b_esc + 4;
+                                                const n: u32 = (@as(u32, 1) << @intCast(be)) + (try fb.readBits(@intCast(be), br));
+                                                cf[0] = @bitCast(rt.cbrt_tab[n] | (bits & (@as(u32, 1) << 31)));
+                                                cf += 1;
+                                                bits = @truncate(@as(u64, bits) << 1);
+                                            } else {
+                                                const vv: u32 = @as(u32, @bitCast(vq[cb_idx & 15]));
+                                                cf[0] = @bitCast((bits & (@as(u32, 1) << 31)) | vv);
+                                                cf += 1;
+                                                if (vv != 0) bits = @truncate(@as(u64, bits) << 1);
+                                            }
+                                            cb_idx >>= 4;
+                                        }
                                     }
+                                    var p: [*]f32 = cfo;
+                                    const pend: [*]f32 = cfo + off_len;
+                                    while (p != pend) : (p += 1) p[0] *= sfv;
                                 }
-                                var k: usize = 0;
-                                while (k < off_len) : (k += 1) cfo[k] *= sfv;
                             },
                         }
                     }
                 }
+                b_lo = b_hi;
             }
             g_off += g_len * 128;
         }
@@ -643,10 +856,11 @@ pub const Aac = struct {
             var pidx: usize = 0;
             var i: usize = 0;
             while (i < p.num_pulse) : (i += 1) {
-                var co = coef_base[p.pos[i]];
-                while (offsets[pidx + 1] <= p.pos[i]) pidx += 1;
-                const bt = ch.band_type[pidx];
-                const sfv = ch.sf[pidx];
+                const ppos: usize = p.pos[i];
+                var co = coef_base[ppos];
+                while (off_ptr[pidx + 1] <= ppos) pidx += 1;
+                const bt = bt_all[pidx];
+                const sfv = sf_all[pidx];
                 if (bt != NOISE_BT and sfv != 0) {
                     var ico: f32 = -@as(f32, @floatFromInt(p.amp[i]));
                     if (co != 0) {
@@ -654,7 +868,7 @@ pub const Aac = struct {
                         // 验收基准 浮点路径除数是 sqrtf(sqrtf(|co|)) = 4 次根（非 cbrt）
                         ico = co / @sqrt(@sqrt(@abs(co))) + (if (co > 0) @as(f32, -ico) else ico);
                     }
-                    coef_base[p.pos[i]] = std.math.cbrt(@abs(ico)) * ico * sfv;
+                    coef_base[ppos] = std.math.cbrt(@abs(ico)) * ico * sfv;
                 }
             }
         }
@@ -706,30 +920,36 @@ pub const Aac = struct {
                 start += @intCast(w * 128);
 
                 if (decode_mode) {
-                    var m: usize = 0;
-                    while (m < size) : ({
-                        m += 1;
-                        start += inc;
-                    }) {
-                        i = 1;
-                        const lim = @min(m, order);
-                        while (i <= lim) : (i += 1) {
-                            const si: usize = @intCast(start);
-                            buf[si] -= buf[@intCast(@as(isize, @intCast(si)) - @as(isize, @intCast(i)) * inc)] * lpc[i - 1];
-                        }
-                    }
-                } else {
+                    // 多元素指针：去掉内层逐抽头边界检查（系数范围由 swb 偏移保证）
+                    const bp: [*]f32 = buf.ptr;
+                    const lp: [*]const f32 = &lpc;
                     var m: usize = 0;
                     while (m < size) : ({
                         m += 1;
                         start += inc;
                     }) {
                         const si: usize = @intCast(start);
-                        tmp[0] = buf[si];
+                        const base_si: isize = @intCast(si);
                         i = 1;
                         const lim = @min(m, order);
                         while (i <= lim) : (i += 1) {
-                            buf[si] += tmp[i] * lpc[i - 1];
+                            bp[si] -= bp[@intCast(base_si - @as(isize, @intCast(i)) * inc)] * lp[i - 1];
+                        }
+                    }
+                } else {
+                    const bp: [*]f32 = buf.ptr;
+                    const lp: [*]const f32 = &lpc;
+                    var m: usize = 0;
+                    while (m < size) : ({
+                        m += 1;
+                        start += inc;
+                    }) {
+                        const si: usize = @intCast(start);
+                        tmp[0] = bp[si];
+                        i = 1;
+                        const lim = @min(m, order);
+                        while (i <= lim) : (i += 1) {
+                            bp[si] += tmp[i] * lp[i - 1];
                         }
                         i = order;
                         while (i > 0) : (i -= 1) tmp[i] = tmp[i - 1];
@@ -1123,10 +1343,10 @@ pub const Aac = struct {
         if (!common_window) try self.decodeIcsInfo(ch, br);
         try decodeBandTypes(ch, br);
         try self.decodeScalefactors(ch, br, global_gain);
-        dequantScalefactors(ch);
 
-
-        var pulse: Pulse = .{};
+        // 仅在 pulse_bit 置位时由 decodePulses 写入并被 decodeSpectrumAndDequant 读取
+        // （读取范围严格限于 num_pulse 项），无需每声道零初始化 24 字节
+        var pulse: Pulse = undefined;
         var pulse_present = false;
         const pulse_bit = try br.readBits(1);
         if (pulse_bit != 0) {
@@ -1230,7 +1450,7 @@ pub const Aac = struct {
             if (c != 0) {
                 cge = if (coup.coupling_point == 3) 1 else @intCast(try br.readBits(1));
                 if (cge != 0) {
-                    gain = @as(i32, try self.vlc_sf.decode(br)) - 60;
+                    gain = @as(i32, try decodeSym(&self.vlc_sf, br)) - 60;
                 }
                 gain_cache = cceGain(scale, gain);
             }
@@ -1243,7 +1463,7 @@ pub const Aac = struct {
                     while (sfb < sce.ics.max_sfb) : (sfb += 1) {
                         if (sce.band_type[idx] != ZERO_BT) {
                             if (cge == 0) {
-                                const t0 = @as(i32, try self.vlc_sf.decode(br)) - 60;
+                                const t0 = @as(i32, try decodeSym(&self.vlc_sf, br)) - 60;
                                 if (t0 != 0) {
                                     var gain_acc = gain;
                                     gain_acc += t0;
@@ -1691,7 +1911,7 @@ pub const Aac = struct {
             // SBR：对每个 che 的声道做高频重建（HE-AAC 上采样到 2×）
             if (self.sbr_enabled and (le.ty == 0 or le.ty == 1)) {
                 if (self.sbr) |sbr| {
-                    try sbr_mod.apply(sbr, le.ty, che.ch[0].output[0..1024], che.ch[1].output[0..1024], 16, &self.sbr_buf, &self.sbr_buf2, self.frame_seq);
+                    try sbr_mod.apply(sbr, le.ty, che.ch[0].output[0..1024], che.ch[1].output[0..1024], 16, &sbr.out_l, &sbr.out_r, self.frame_seq);
                 }
             }
             // AFTER_IMDCT 耦合（独立：时域相加）
@@ -1711,16 +1931,20 @@ pub const Aac = struct {
         // 每帧一次布局解析 → 每输出声道一个源指针（null = 静音），热循环不再逐样本搜布局。
         var chan_src: [MAX_CH]?[*]const f32 = @splat(null);
         if (ps_mode) {
-            chan_src[0] = &self.sbr_buf;
-            if (chn > 1) chan_src[1] = &self.sbr_buf2;
+            if (self.sbr) |sb| {
+                chan_src[0] = &sb.out_l;
+                if (chn > 1) chan_src[1] = &sb.out_r;
+            }
         } else {
             for (self.layout) |le| {
                 const che = self.che[le.ty][le.id];
                 if (self.sbr_enabled and (le.ty == 0 or le.ty == 1)) {
-                    if (le.out0 < chn and chan_src[le.out0] == null)
-                        chan_src[le.out0] = &self.sbr_buf;
-                    if (le.nch == 2 and le.out0 + 1 < chn and chan_src[le.out0 + 1] == null)
-                        chan_src[le.out0 + 1] = &self.sbr_buf2;
+                    if (self.sbr) |sb| {
+                        if (le.out0 < chn and chan_src[le.out0] == null)
+                            chan_src[le.out0] = &sb.out_l;
+                        if (le.nch == 2 and le.out0 + 1 < chn and chan_src[le.out0 + 1] == null)
+                            chan_src[le.out0 + 1] = &sb.out_r;
+                    }
                 } else if (che) |c| {
                     if (le.out0 < chn and chan_src[le.out0] == null)
                         chan_src[le.out0] = &c.ch[0].output;
@@ -1730,15 +1954,33 @@ pub const Aac = struct {
             }
         }
         const dst = self.out_buf.addManyAsSliceAssumeCapacity(n * chn * 2);
-        var w: usize = 0;
-        for (0..n) |i| {
-            // 按 out0 升序输出各声道（FL FR FC LFE BL BR ...）
-            for (chan_src[0..chn]) |sp| {
-                const v: i16 = if (sp) |p| floatToS16(p[i]) else 0;
-                const vu: u16 = @bitCast(v);
-                dst[2 * w] = @truncate(vu);
-                dst[2 * w + 1] = @truncate(vu >> 8);
-                w += 1;
+        if (chan_src[0] != null and ((chn == 1) or (chn == 2 and chan_src[1] != null))) {
+            // 常见情形特化：单声道 / 双声道且源均非空 → 去掉逐样本的可选指针分派
+            const p0 = chan_src[0].?;
+            var dp: [*]u8 = dst.ptr;
+            if (chn == 2) {
+                const p1 = chan_src[1].?;
+                emitStereoF32ToS16(dst.ptr, p0, p1, n);
+            } else {
+                var i: usize = 0;
+                while (i < n) : (i += 1) {
+                    const v0: u16 = @bitCast(floatToS16(p0[i]));
+                    dp[0] = @truncate(v0);
+                    dp[1] = @truncate(v0 >> 8);
+                    dp += 2;
+                }
+            }
+        } else {
+            var w: usize = 0;
+            for (0..n) |i| {
+                // 按 out0 升序输出各声道（FL FR FC LFE BL BR ...）
+                for (chan_src[0..chn]) |sp| {
+                    const v: i16 = if (sp) |p| floatToS16(p[i]) else 0;
+                    const vu: u16 = @bitCast(v);
+                    dst[2 * w] = @truncate(vu);
+                    dst[2 * w + 1] = @truncate(vu >> 8);
+                    w += 1;
+                }
             }
         }
         self.pos_samples += n;
@@ -1816,7 +2058,6 @@ inline fn cceGain(scale: f32, gain: i32) f32 {
 const ChannelState = struct {
     ics: Ics = .{},
     band_type: [MAX_GROUPS * MAX_SFB]u8 = @splat(0),
-    sfo: [MAX_GROUPS * MAX_SFB]i32 = @splat(0),
     sf: [MAX_GROUPS * MAX_SFB]f32 = @splat(0),
     coeffs: [FRAME_LEN]f32 = @splat(0),
     // output 需 2048：低 1024 为本帧样本，高 1024 供 LTP predTime（对齐 验收基准 sce->output[2048]）
@@ -1954,17 +2195,55 @@ fn lcgRandom(prev: u32) i32 {
 
 extern "c" fn lrintf(x: f32) c_long;
 
+/// floatToS16 的稀有条路径（+Inf / ≥2^63 正溢出）：单独成函数，让热路径直落、
+/// 不必每样本跨过内联的 lrintf 冷块。保留原 libc 调用与夹取行为。
+noinline fn floatToS16Rare(x: f32) i16 {
+    const r: c_long = lrintf(x);
+    return @intCast(std.math.clamp(r, -32768, 32767));
+}
+
+/// 快路径核心：把已缩放到 x = v*32768 的值无分支夹到 [-32768, 32767] 后做魔数
+/// 舍入（2^23 ≤ 和 < 2^24 ⇒ ulp=1，加法即最近偶数舍入）。对任意有限 x，
+/// 「先夹取再舍入」与「先舍入再夹取」逐点等价（半整数进位与上下边界均已核对）；
+/// NaN 经 maxss/minss 操作数次序也落为 -32768，与 lrintf(NaN) 溢出后夹取一致。
+/// 魔数加的结果已是整数，直接转 i32 后做整数减法（省一次浮点回减、缩短依赖链）。
+inline fn scaledToS16(x: f32) i16 {
+    const xc = @min(@max(x, -32768.0), 32767.0);
+    const ti: i32 = @intFromFloat(xc + 12582912.0);
+    return @intCast(ti - 12582912);
+}
+
 inline fn floatToS16(v: f32) i16 {
     // 对齐 验收基准 swresample：av_clip_int16(lrintf(x*32768))（lrintf = 最近偶数舍入）
     const x = v * 32768.0;
-    // 最近偶数舍入快路径：|x| < 2^22 时 (x + 1.5·2^23) − 1.5·2^23 在 IEEE 默认舍入下
-    // 与 lrintf 逐样本一致（2^23 ≤ 和 < 2^24 ⇒ ulp=1，加法即舍入到整数）。
-    // 越界（含 NaN/Inf）回退 libc，语义不变。
-    const r: c_long = if (@abs(x) < 4194304.0)
-        @intFromFloat((x + 12582912.0) - 12582912.0)
-    else
-        lrintf(x);
-    return @intCast(std.math.clamp(r, -32768, 32767));
+    // 仅 +Inf 与 ≥2^63 的正溢出会让 lrintf 返回 LONG_MIN（实际为 -32768），单独回退。
+    if (x >= 9223372036854775808.0) {
+        @branchHint(.cold);
+        return floatToS16Rare(x);
+    }
+    return scaledToS16(x);
+}
+
+/// 双声道 float → interleaved s16 落盘热循环。独立成函数后 dst/p0/p1/n 留在
+/// 寄存器，省掉每轮输出基址与游标的栈往返（原内联进 decodeFrame 时被 5 万余
+/// 字节巨函数的寄存器压力挤到栈上）。取值与存储顺序逐字节一致。
+noinline fn emitStereoF32ToS16(
+    dst: [*]u8,
+    p0: [*]const f32,
+    p1: [*]const f32,
+    n: usize,
+) void {
+    var dp = dst;
+    var i: usize = 0;
+    while (i < n) : (i += 1) {
+        const v0: u16 = @bitCast(floatToS16(p0[i]));
+        const v1: u16 = @bitCast(floatToS16(p1[i]));
+        dp[0] = @truncate(v0);
+        dp[1] = @truncate(v0 >> 8);
+        dp[2] = @truncate(v1);
+        dp[3] = @truncate(v1 >> 8);
+        dp += 4;
+    }
 }
 
 /// chan_config 声道总数（求和布局元素 nch）
@@ -2074,7 +2353,7 @@ fn testDeinit(aac: *Aac, a: std.mem.Allocator) void {
     aac.deinit();
 }
 
-test "AAC Level-2: 结构本体不再内嵌重型网格（< 96KB）" {
+test "AAC level-2: struct no longer embeds a heavy grid (< 96KB)" {
     // 旧布局：64 槽 × ~126KB ChannelState 网格 + 内嵌 SBR ≈ 8.3MB；
     // Level-2 后仅余共享工作区（mdct/temp/vlc/sbr 输出缓冲）
     if (@import("builtin").mode != .fast) {
@@ -2085,7 +2364,7 @@ test "AAC Level-2: 结构本体不再内嵌重型网格（< 96KB）" {
     try testing.expect(@sizeOf(Aac) < 96 * 1024);
 }
 
-test "AAC Level-2: 稀疏元素——首用堆分配、未出现元素零分配" {
+test "AAC level-2: sparse elements, heap allocate on first use and zero alloc for absent ones" {
     const a = testing.allocator;
     var aac: Aac = .{};
     defer testDeinit(&aac, a);
@@ -2112,7 +2391,7 @@ test "AAC Level-2: 稀疏元素——首用堆分配、未出现元素零分配"
     try testing.expectEqual(@as(u64, 2), aac.stat_frames);
 }
 
-test "AAC Level-2: 多元素帧（SCE+CPE+LFE）→ 布局回推 + 全槽位分配" {
+test "AAC level-2: multi-element frame (SCE+CPE+LFE) -> layout recovery + full slot allocation" {
     const a = testing.allocator;
     var aac: Aac = .{};
     defer testDeinit(&aac, a);
@@ -2151,7 +2430,7 @@ test "AAC Level-2: 多元素帧（SCE+CPE+LFE）→ 布局回推 + 全槽位分�
     for (aac.out_buf.items) |b| try testing.expectEqual(@as(u8, 0), b);
 }
 
-test "AAC Level-2: CCE 首用分配 + 耦合目标应用不越界" {
+test "AAC level-2: allocate CCE on first use + apply coupling target without overrun" {
     const a = testing.allocator;
     var aac: Aac = .{};
     defer testDeinit(&aac, a);
@@ -2185,7 +2464,7 @@ test "AAC Level-2: CCE 首用分配 + 耦合目标应用不越界" {
     for (aac.out_buf.items) |b| try testing.expectEqual(@as(u8, 0), b);
 }
 
-test "AAC Level-2: 立体声 CPE 双声道输出 + 跨帧复用不重复分配" {
+test "AAC level-2: stereo CPE fills both channels + reuses across frames without realloc" {
     const a = testing.allocator;
     var aac: Aac = .{};
     defer testDeinit(&aac, a);
@@ -2201,7 +2480,7 @@ test "AAC Level-2: 立体声 CPE 双声道输出 + 跨帧复用不重复分配" 
     for (aac.out_buf.items) |b| try testing.expectEqual(@as(u8, 0), b);
 }
 
-test "AAC Level-2: initCommon 重入释放旧槽位；deinit 全量回收" {
+test "AAC level-2: initCommon re-entry frees old slots; deinit releases everything" {
     const a = testing.allocator;
     var aac: Aac = .{};
     defer testDeinit(&aac, a);
@@ -2221,7 +2500,7 @@ test "AAC Level-2: initCommon 重入释放旧槽位；deinit 全量回收" {
     try testing.expect(aac.che[0][0] != null);
 }
 
-test "AAC Level-2: 槽位分配 OOM → error.OutOfMemory，状态不劣化" {
+test "AAC level-2: slot alloc OOM -> error.OutOfMemory, state not degraded" {
     const a = testing.allocator;
     var aac: Aac = .{};
     defer testDeinit(&aac, a);

@@ -62,14 +62,14 @@ Widget _wrapPrefs(AppPrefs prefs, Widget child) {
 }
 
 void main() {
-  testWidgets('无封面时构建且无异常', (tester) async {
+  testWidgets('builds without artwork and does not throw', (tester) async {
     await tester.pumpWidget(_wrap(const TitaniumBackground()));
     await tester.pump(const Duration(milliseconds: 50));
     expect(tester.takeException(), isNull);
     expect(find.byType(TitaniumBackground), findsOneWidget);
   });
 
-  testWidgets('有封面持续动画无异常', (tester) async {
+  testWidgets('keeps animating with artwork and does not throw', (tester) async {
     late final String path;
     await tester.runAsync(() async {
       path = await _writeTempCover();
@@ -95,7 +95,7 @@ void main() {
     expect(find.byType(CustomPaint), findsWidgets);
   });
 
-  testWidgets('性能模式（animate=false）不启动动画且无异常', (tester) async {
+  testWidgets('performance mode (animate=false) starts no animation and does not throw', (tester) async {
     late final String path;
     await tester.runAsync(() async {
       path = await _writeTempCover();
@@ -109,7 +109,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('暂停冻结时静帧不异常', (tester) async {
+  testWidgets('a still frame does not throw while paused and frozen', (tester) async {
     await tester.pumpWidget(
       _wrap(
         const TitaniumBackground(
@@ -125,7 +125,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('播放页流沙未就绪：先铺模糊封面预览，不挂重效果', (tester) async {
+  testWidgets('player quicksand not ready: shows a blurred artwork preview first without heavy effects', (tester) async {
     await tester.pumpWidget(
       _wrapPrefs(
         AppPrefs(initialData: {playerBgTypeKey: 'titanium'}),
@@ -137,7 +137,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('播放页流沙就绪后：active 延迟两帧挂载重效果', (tester) async {
+  testWidgets('player quicksand ready: heavy effects mount two frames after active', (tester) async {
     await tester.pumpWidget(
       _wrapPrefs(
         AppPrefs(initialData: {playerBgTypeKey: 'titanium'}),

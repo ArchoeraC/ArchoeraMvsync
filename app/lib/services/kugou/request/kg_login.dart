@@ -90,7 +90,7 @@ Future<void> kgCaptchaSent({
     final err = resp is Map
         ? (resp['error'] ?? resp['errmsg'] ?? resp['status'])
         : resp;
-    throw KgApiException('验证码发送失败：$err');
+    throw KgApiException(currentL10n().kgErrSmsSendFailed(err: '$err'));
   }
 }
 
@@ -150,10 +150,15 @@ Future<Map<String, dynamic>> kgLoginByPwd({
     ),
   );
   final resp = jsonDecode(utf8.decode(bytes, allowMalformed: true));
-  if (resp is! Map<String, dynamic>) throw KgApiException('登录响应异常');
+  if (resp is! Map<String, dynamic>) {
+    throw KgApiException(currentL10n().kgErrLoginBadResponse);
+  }
   if ((resp['status'] as num?)?.toInt() != 1) {
     throw KgApiException(
-      (resp['error'] ?? resp['errmsg'] ?? '账号或密码错误').toString(),
+      (resp['error'] ??
+              resp['errmsg'] ??
+              currentL10n().kgErrWrongPassword)
+          .toString(),
     );
   }
   return _kgDecodeLoginData(resp, tempKey);
@@ -236,10 +241,15 @@ Future<Map<String, dynamic>> kgLoginByVerifyCode({
     },
   );
   final resp = jsonDecode(utf8.decode(bytes, allowMalformed: true));
-  if (resp is! Map<String, dynamic>) throw KgApiException('登录响应异常');
+  if (resp is! Map<String, dynamic>) {
+    throw KgApiException(currentL10n().kgErrLoginBadResponse);
+  }
   if ((resp['status'] as num?)?.toInt() != 1) {
     throw KgApiException(
-      (resp['error'] ?? resp['errmsg'] ?? '验证码错误').toString(),
+      (resp['error'] ??
+              resp['errmsg'] ??
+              currentL10n().kgErrWrongSmsCode)
+          .toString(),
     );
   }
   return _kgDecodeLoginData(resp, tempKey);

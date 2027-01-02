@@ -87,7 +87,7 @@ internal static class SearchSnippet
         }
         catch (Exception ex) when (ex is SqliteException or IOException or UnauthorizedAccessException)
         {
-            Log.LogWarn("indexer", $"歌词片段跳过（library.db 不可读）: {ex.Message}");
+            Log.LogWarn("indexer", $"lyrics snippet skipped (library.db unreadable): {ex.Message}");
             return Empty;
         }
     }

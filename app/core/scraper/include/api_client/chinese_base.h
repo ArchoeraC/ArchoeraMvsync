@@ -55,11 +55,11 @@ public:
         if (httpGetBinaryWithHeaders(coverUrl, data, &code, hdrs) && code == 200 && !data.empty()) {
             result.coverData = std::move(data);
             result.coverMime = ::archoera::scraper::detectImageMime(result.coverData);
-            SCRAPER_LOGI(NULL, "[scraper]   中文源封面下载成功: %zu bytes, mime=%s",
+            SCRAPER_LOGI(NULL, "[scraper]   chinese source cover download ok: %zu bytes, mime=%s",
                          result.coverData.size(), result.coverMime.c_str());
             return true;
         }
-        SCRAPER_LOGE(NULL, "[scraper]   中文源封面下载失败: HTTP %ld, 数据大小=%zu%s",
+        SCRAPER_LOGE(NULL, "[scraper]   chinese source cover download failed: HTTP %ld, size=%zu bytes%s",
                      code, data.size(),
                      (referer.empty() ? std::string()
                                       : (", referer=" + referer)).c_str());
@@ -164,8 +164,8 @@ protected:
         const bool ok = http_.perform(method, url, cfg_.userAgent, cfg_.requestTimeoutMs,
                                       headers, postBody, body, code, err);
         if (!ok) {
-            lastError_ = method + " 失败: " + err;
-            SCRAPER_LOGW(NULL, "[scraper] %s 失败: %s (%s)", method.c_str(),
+            lastError_ = method + " failed: " + err;
+            SCRAPER_LOGW(NULL, "[scraper] %s failed: %s (%s)", method.c_str(),
                          err.c_str(), url.c_str());
         }
         return ok;

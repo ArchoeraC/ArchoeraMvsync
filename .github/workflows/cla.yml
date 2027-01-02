@@ -73,7 +73,7 @@ jobs:
         run: |
           set -euo pipefail
           if gh api "repos/$REPO/branches/cla-signatures" >/dev/null 2>&1; then
-            echo "cla-signatures 已存在"
+            echo "cla-signatures already exists"
             exit 0
           fi
           base_sha="$(gh api "repos/$REPO/git/ref/heads/$DEFAULT_BRANCH" --jq .object.sha)"
@@ -81,7 +81,7 @@ jobs:
           gh api -X POST "repos/$REPO/git/refs" \
             -f ref=refs/heads/cla-signatures \
             -f sha="$base_sha" >/dev/null || true
-          echo "cla-signatures 已从 $DEFAULT_BRANCH@$base_sha 创建"
+          echo "cla-signatures created from $DEFAULT_BRANCH@$base_sha"
 
       - name: CLA Assistant
         uses: contributor-assistant/github-action@ca4a40a7d1004f18d9960b404b97e5f30a505a08 # v2.6.1

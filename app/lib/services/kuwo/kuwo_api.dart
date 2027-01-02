@@ -30,6 +30,7 @@ import '../../apis/kuwo/modules/lyric.dart';
 import '../../apis/kuwo/modules/search.dart';
 import '../../apis/kuwo/modules/song_url.dart';
 import '../../apis/lyric/types.dart' show LyricMatchResult;
+import '../../l10n/l10n.dart' show currentL10n;
 import '../netease/comment.dart' show NeteaseComment, NeteaseCommentPage;
 import '../netease/netease_api.dart' show CoverItem, SearchResult;
 import '../netease/track.dart';

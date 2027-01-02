@@ -18,8 +18,8 @@ Track _t(String title, {String artist = 'X', String? album}) => Track(
 );
 
 void main() {
-  group('shouldSkipDjTrack 基础关键词（始终生效）', () {
-    test('DJ / 中文 / 版本号', () {
+  group('shouldSkipDjTrack base keywords (always applied)', () {
+    test('DJ / Chinese / version tags', () {
       expect(shouldSkipDjTrack(_t('DJ版')), isTrue);
       expect(shouldSkipDjTrack(_t('My DJ')), isTrue);
       expect(shouldSkipDjTrack(_t('晴天 (抖音热歌)')), isTrue);
@@ -28,7 +28,7 @@ void main() {
       expect(shouldSkipDjTrack(_t('Song (0.9)')), isTrue);
     });
 
-    test('增强词默认不生效', () {
+    test('enhanced keywords are off by default', () {
       expect(shouldSkipDjTrack(_t('Song (Remix)')), isFalse);
       expect(shouldSkipDjTrack(_t('Nightcore - Song')), isFalse);
       expect(shouldSkipDjTrack(_t('喊麦之王')), isFalse);
@@ -38,8 +38,8 @@ void main() {
     });
   });
 
-  group('shouldSkipDjTrack 增强关键词（enhanced）', () {
-    test('ASCII 增强词', () {
+  group('shouldSkipDjTrack enhanced keywords (enhanced)', () {
+    test('ASCII enhanced keywords', () {
       expect(shouldSkipDjTrack(_t('Song (Remix)'), enhanced: true), isTrue);
       expect(shouldSkipDjTrack(_t('Song (Club Mix)'), enhanced: true), isTrue);
       expect(shouldSkipDjTrack(_t('Nightcore - Song'), enhanced: true), isTrue);
@@ -48,15 +48,15 @@ void main() {
       expect(shouldSkipDjTrack(_t('Hardstyle Anthem'), enhanced: true), isTrue);
     });
 
-    test('中文增强词', () {
+    test('Chinese enhanced keywords', () {
       expect(shouldSkipDjTrack(_t('喊麦之王'), enhanced: true), isTrue);
       expect(shouldSkipDjTrack(_t('电音串烧'), enhanced: true), isTrue);
       expect(shouldSkipDjTrack(_t('车载口水歌'), enhanced: true), isTrue);
     });
   });
 
-  group('shouldSkipDjTrack 自定义关键词', () {
-    test('逗号 / 分号 / 换行分隔', () {
+  group('shouldSkipDjTrack custom keywords', () {
+    test('comma / semicolon / newline separators', () {
       expect(shouldSkipDjTrack(_t('My Cover Song'), custom: 'cover'), isTrue);
       expect(shouldSkipDjTrack(_t('Song (伴奏)'), custom: '翻唱，伴奏'), isTrue);
       expect(
@@ -67,15 +67,15 @@ void main() {
     });
   });
 
-  group('shouldSkipDjTrack 不误伤', () {
-    test('含 dj 的普通词 / 正常数字', () {
+  group('shouldSkipDjTrack false positives', () {
+    test('ordinary words containing dj / plain numbers', () {
       expect(shouldSkipDjTrack(_t('Adjust'), enhanced: true), isFalse);
       expect(shouldSkipDjTrack(_t('Adjacent'), enhanced: true), isFalse);
       expect(shouldSkipDjTrack(_t('Version 10.8'), enhanced: true), isFalse);
       expect(shouldSkipDjTrack(_t('普通歌曲'), enhanced: true), isFalse);
     });
 
-    test('歌手 / 专辑也参与判定', () {
+    test('artist / album take part too', () {
       expect(shouldSkipDjTrack(_t('Song', artist: 'DJ Mike')), isTrue);
       expect(
         shouldSkipDjTrack(_t('Song', album: '车载大碟'), enhanced: true),

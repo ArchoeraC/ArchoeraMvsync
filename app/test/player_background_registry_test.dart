@@ -14,12 +14,12 @@ import 'package:archoera_mvsync/stores/prefs_player.dart';
 import 'package:archoera_mvsync/widgets/player/background/player_background_registry.dart';
 
 void main() {
-  test('注册表 id 与偏好白名单一致', () {
+  test('registry ids match the preference whitelist', () {
     final ids = playerBackgrounds.map((style) => style.id).toSet();
     expect(ids, equals(playerBgTypes));
   });
 
-  test('未知背景回退 gradient', () {
+  test('an unknown background falls back to gradient', () {
     expect(playerBackgroundFor('gradient').id, 'gradient');
     expect(playerBackgroundFor('blur').id, 'blur');
     expect(playerBackgroundFor('ripple').id, 'ripple');
@@ -27,7 +27,7 @@ void main() {
     expect(playerBackgroundFor('').id, 'gradient');
   });
 
-  test('每个背景 id 唯一', () {
+  test('every background id is unique', () {
     final ids = playerBackgrounds.map((style) => style.id).toList();
     expect(ids.toSet().length, ids.length);
   });

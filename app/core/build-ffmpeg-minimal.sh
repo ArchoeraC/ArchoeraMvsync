@@ -48,16 +48,16 @@ if command -v nproc >/dev/null 2>&1; then JOBS="$(nproc)"; else JOBS="$(sysctl -
 TLS_MARKER="$PREFIX/.mbedtls-system-ca"
 if [[ -f "$TLS_MARKER" && "$(cat "$TLS_MARKER" 2>/dev/null)" == "$VER" &&
       ( -f "$PREFIX/lib/libavformat.so" || -f "$PREFIX/lib/libavformat.dylib" ) ]]; then
-  echo "[build-ffmpeg-minimal] 已存在 FFmpeg $VER（含 TLS + 系统 CA 回退），跳过：$PREFIX"
+  echo "[build-ffmpeg-minimal] FFmpeg $VER already exists (with TLS + system CA fallback), skip: $PREFIX"
   exit 0
 fi
 
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 
-echo "[build-ffmpeg-minimal] 准备 FFmpeg $VER 源码…"
+echo "[build-ffmpeg-minimal] preparing FFmpeg $VER source..."
 if [[ -n "${FFMPEG_SRC_ARCHIVE:-}" ]]; then
-  echo "[build-ffmpeg-minimal] 使用预取归档：$FFMPEG_SRC_ARCHIVE"
+  echo "[build-ffmpeg-minimal] using prefetched archive: $FFMPEG_SRC_ARCHIVE"
   cp "$FFMPEG_SRC_ARCHIVE" "$work/ffmpeg.tar.xz"
 else
   curl -fsSL --retry 6 --retry-delay 3 --retry-all-errors \
@@ -70,10 +70,10 @@ cd "$work/ffmpeg-$VER"
 # 版本固定 + 源码现场编译，补丁不会因系统更新失效；升级 FFmpeg 时同步重建该 patch。
 FFMPEG_PATCH="$ROOT/ffmpeg-patches/ffmpeg-$VER-mbedtls-system-ca.patch"
 if [[ -f "$FFMPEG_PATCH" ]]; then
-  echo "[build-ffmpeg-minimal] 应用补丁：$(basename "$FFMPEG_PATCH")"
+  echo "[build-ffmpeg-minimal] applying patch: $(basename "$FFMPEG_PATCH")"
   patch -p1 --batch --forward < "$FFMPEG_PATCH"
 else
-  echo "[build-ffmpeg-minimal] 警告：缺少 $VER 的系统 CA 回退补丁（https 仅认显式 ca_file）" >&2
+  echo "[build-ffmpeg-minimal] warn: missing the system CA fallback patch for $VER (https only accepts an explicit ca_file)" >&2
 fi
 
 # 有 nasm/yasm 则启用 x86 汇编加速；否则退化（仍可正常解码）。
@@ -81,7 +81,7 @@ fi
 # `"${x86asm[@]}"` 会报 unbound variable，导致 configure 直接不执行。
 x86asm_flag=""
 if ! command -v nasm >/dev/null 2>&1 && ! command -v yasm >/dev/null 2>&1; then
-  echo "[build-ffmpeg-minimal] 未找到 nasm/yasm → --disable-x86asm（性能降级，功能不受影响）"
+  echo "[build-ffmpeg-minimal] nasm/yasm not found → --disable-x86asm (slower, functionality unaffected)"
   x86asm_flag="--disable-x86asm"
 fi
 
@@ -115,10 +115,10 @@ PROTOCOLS="file,pipe,http,https,tls,httpproxy,tcp,udp,rtp,srtp,crypto,data,cache
 # "relocation R_X86_64_PC32 ... recompile with -fPIC" 而链接失败。
 # .pic 标记用于让先前「非 PIC」旧前缀失效重建。
 if [[ ! -f "$MBEDTLS_PREFIX/lib/libmbedtls.a" || ! -f "$MBEDTLS_PREFIX/.pic" ]]; then
-  echo "[build-ffmpeg-minimal] 构建自包含 mbedTLS ${MBEDTLS_VER}（PIC 静态库）→ $MBEDTLS_PREFIX"
+  echo "[build-ffmpeg-minimal] building self-contained mbedTLS ${MBEDTLS_VER} (PIC static libs) → $MBEDTLS_PREFIX"
   # 注意：Mbed TLS 的 release tag 形如 `mbedtls-3.6.2`（无 `v` 前缀），资产名同。
   if [[ -n "${MBEDTLS_SRC_ARCHIVE:-}" ]]; then
-    echo "[build-ffmpeg-minimal] 使用预取 mbedTLS 归档：$MBEDTLS_SRC_ARCHIVE"
+    echo "[build-ffmpeg-minimal] using prefetched mbedTLS archive: $MBEDTLS_SRC_ARCHIVE"
     cp "$MBEDTLS_SRC_ARCHIVE" "$work/mbedtls.tar.bz2"
   else
     curl -fsSL --retry 6 --retry-delay 3 --retry-all-errors \
@@ -141,7 +141,7 @@ if [[ ! -f "$MBEDTLS_PREFIX/lib/libmbedtls.a" || ! -f "$MBEDTLS_PREFIX/.pic" ]];
   touch "$MBEDTLS_PREFIX/.pic"
 fi
 
-echo "[build-ffmpeg-minimal] configure（纯 LGPL · 仅音频 · 共享库 · 自包含 TLS）…"
+echo "[build-ffmpeg-minimal] configure (LGPL only · audio only · shared libs · self-contained TLS)..."
 # 自包含 TLS：优先经 mbedTLS pkg-config 探测（静态库链接进 libav*，无运行期外部依赖）。
 # Homebrew 的 opus（--enable-libopus）在 macOS 上默认不保证进入 pkg-config
 # 搜索路径；显式加入当前架构的 brew 前缀（Intel /usr/local，Apple Silicon
@@ -191,7 +191,7 @@ export PKG_CONFIG_PATH="$MBEDTLS_PREFIX/lib/pkgconfig${PKG_CONFIG_PATH:+:$PKG_CO
   --extra-cflags="-I$MBEDTLS_PREFIX/include" \
   --extra-ldflags="$extra_ldflags -L$MBEDTLS_PREFIX/lib -lmbedtls -lmbedx509 -lmbedcrypto"
 
-echo "[build-ffmpeg-minimal] make -j$JOBS …"
+echo "[build-ffmpeg-minimal] make -j$JOBS ..."
 make -j"$JOBS"
 make install
 
@@ -202,15 +202,15 @@ cp -f COPYING.LGPLv3 "$PREFIX/share/licenses/ffmpeg/" 2>/dev/null || true
 cp -f COPYING.LGPLv2.1 "$PREFIX/share/licenses/ffmpeg/" 2>/dev/null || true
 cp -f LICENSE.md "$PREFIX/share/licenses/ffmpeg/" 2>/dev/null || true
 {
-  echo "FFmpeg $VER — 纯 LGPL · 仅音频构建（--disable-gpl --disable-nonfree --enable-version3 --disable-autodetect --disable-everything）"
-  echo "许可：LGPL version 3 or later（mbedTLS 为 Apache-2.0，FFmpeg 要求 --enable-version3）"
-  echo "TLS：自包含 mbedTLS ${MBEDTLS_VER}（静态链接，无系统 OpenSSL/gnutls 依赖）"
-  echo "源码：https://ffmpeg.org/releases/ffmpeg-$VER.tar.xz"
+  echo "FFmpeg $VER -- LGPL only, audio-only build (--disable-gpl --disable-nonfree --enable-version3 --disable-autodetect --disable-everything)"
+  echo "license: LGPL version 3 or later (mbedTLS is Apache-2.0, FFmpeg requires --enable-version3)"
+  echo "TLS: self-contained mbedTLS ${MBEDTLS_VER} (statically linked, no system OpenSSL/gnutls dependency)"
+  echo "source: https://ffmpeg.org/releases/ffmpeg-$VER.tar.xz"
 } > "$PREFIX/share/licenses/ffmpeg/BUILD-CONFIG.txt"
 
 # TLS 标记：写入本次构建的版本号，供下次运行判断前缀是否可复用。
 printf '%s\n' "$VER" > "$TLS_MARKER"
 
-echo "[build-ffmpeg-minimal] 安装完成：$PREFIX"
+echo "[build-ffmpeg-minimal] installed: $PREFIX"
 ls -1 "$PREFIX/lib"/libav*.so* "$PREFIX/lib"/libswresample.so* 2>/dev/null \
   || ls -1 "$PREFIX/lib"/libav*.dylib "$PREFIX/lib"/libswresample*.dylib 2>/dev/null || true

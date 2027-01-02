@@ -16,7 +16,7 @@ mixin _LibraryStoreScan on Notifier<LibraryState>, _LibraryStoreCore {
     state = state.copyWith(
       scanning: true,
       scanPercent: null,
-      scanCurrent: '正在统计文件…',
+      scanCurrent: currentL10n().libraryScanningFiles,
       scanned: 0,
       total: 0,
       scanErrors: 0,
@@ -59,10 +59,10 @@ mixin _LibraryStoreScan on Notifier<LibraryState>, _LibraryStoreCore {
       // 能直接区分是扫描没入库，还是入库了没刷新（见下方 catch 与 pager 的日志）。
       Log.i(
         'library',
-        '扫描完成（${incremental ? '增量' : '全量'}）: '
+        'scan done (${incremental ? 'incremental' : 'full'}): '
             'total=${result.total} upsert=${result.upserted} delete=${result.deleted} '
             'errors=${result.errors} canceled=${result.canceled}'
-            ' → 曲库 ${state.totalCount} 首',
+            ' -> library ${state.totalCount} tracks',
       );
       // 扫描 → 索引收敛（与 scanner 曲库的键联动）：曲库变了而 `search.db` 还是旧的，
       // 新曲目就搜不到——索引就绪时查询**不再回退 `LIKE`**，旧的父键（`tracks.id` =
@@ -76,7 +76,7 @@ mixin _LibraryStoreScan on Notifier<LibraryState>, _LibraryStoreCore {
         unawaited(SearchService.instance.reindex());
       }
     } catch (e, st) {
-      Log.w('library', '扫描失败: $e\n$st');
+      Log.w('library', 'scan failed: $e\n$st');
       state = state.copyWith(scanning: false, error: e.toString());
     } finally {
       await sub.cancel();

@@ -228,9 +228,9 @@ mod kugou_roundtrip {
         let plain = r#"{"aes":"a1b2c3","uid":0,"token":""}"#;
         let a = kugou::kg_rsa_pkcs1_encrypt_hex(plain, kugou::KG_LITE_PUBLIC_KEY_PEM);
         let b = kugou::kg_rsa_pkcs1_encrypt_hex(plain, kugou::KG_LITE_PUBLIC_KEY_PEM);
-        assert_eq!(a.len(), 256, "RSA PKCS1 输出应为 256 位 hex");
-        assert!(hex::decode(&a).is_ok(), "RSA PKCS1 输出应为合法 hex");
-        assert_ne!(a, b, "PKCS1v1.5 随机填充：两次加密应不同");
+        assert_eq!(a.len(), 256, "rsa pkcs1 output should be 256 hex chars");
+        assert!(hex::decode(&a).is_ok(), "rsa pkcs1 output should be valid hex");
+        assert_ne!(a, b, "pkcs1v1.5 random padding: two encryptions should differ");
     }
 }
 

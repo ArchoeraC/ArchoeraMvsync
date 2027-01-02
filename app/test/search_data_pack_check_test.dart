@@ -58,11 +58,11 @@ void main() {
     SearchService.instance.debugReset();
   });
 
-  test('数据包一致 → 无提示', () {
+  test('identical data pack -> no hint', () {
     expect(checkDataPackHealth(_health()), isNull);
   });
 
-  test('原生库数据包 ≠ Dart 常量 → 可操作的重建 / 重装提示', () {
+  test('native library data pack != Dart constant -> actionable rebuild / reinstall hint', () {
     final problem = checkDataPackHealth(
       _health(id: 'sha256:${'0'.padRight(64, '0')}'),
     );
@@ -70,31 +70,31 @@ void main() {
     expect(problem, contains('重建索引'));
   });
 
-  test('数据包缺失 → 降级提示（不崩溃）', () {
+  test('data pack missing -> degraded hint (no crash)', () {
     final health = _health(present: false, foundationOk: false);
     (health['dataPack'] as Map)['id'] = '';
     expect(checkDataPackHealth(health), dataPackMissingMessage);
   });
 
-  test('基础归一化表缺失 → 不可用提示', () {
+  test('base normalization table missing -> unavailable hint', () {
     expect(
       checkDataPackHealth(_health(foundationOk: false)),
       dataPackFoundationMessage,
     );
   });
 
-  test('索引由旧数据包构建（storedId 不同）→ 提示重建索引', () {
+  test('the index was built from an old data pack (different storedId) -> hints to rebuild', () {
     final problem = checkDataPackHealth(
       _health(storedId: 'sha256:${'1'.padRight(64, '1')}'),
     );
     expect(problem, dataPackStaleIndexMessage);
   });
 
-  test('缺 dataPack 字段（旧原生库）→ 不阻断', () {
+  test('missing dataPack field (old native library) -> not blocked', () {
     expect(checkDataPackHealth({'api': 2, 'ready': true}), isNull);
   });
 
-  test('降级能力透传在 health.missing（不静默少召回）', () {
+  test('degraded capabilities are surfaced in health.missing (no silent recall loss)', () {
     final health = _health(degraded: const ['cross_lingual']);
     expect(checkDataPackHealth(health), isNull);
     expect(health['missing'], contains('cross_lingual'));
@@ -104,7 +104,7 @@ void main() {
     );
   });
 
-  testWidgets('设置页显示「数据包与索引不一致」的可操作状态', (tester) async {
+  testWidgets('the settings page shows an actionable data pack / index mismatch state', (tester) async {
     SearchService.instance.debugSetStatus(
       LocalSearchStatus.error(dataPackMismatchMessage),
     );

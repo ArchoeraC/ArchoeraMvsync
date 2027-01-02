@@ -92,8 +92,8 @@ Map<String, dynamic> _row(
 };
 
 void main() {
-  group('Bilibili 评论写：发表 / 回复', () {
-    test('根评论：表单字段齐全并返回 rpid', () async {
+  group('Bilibili comment write: post / reply', () {
+    test('root comment: form fields complete and rpid returned', () async {
       final request = _FakeRequest(
         response: const {
           'code': 0,
@@ -120,7 +120,7 @@ void main() {
       expect(call.fields['csrf'], 'csrf-token');
     });
 
-    test('楼中楼回复：root / parent 原样提交', () async {
+    test('nested reply: root / parent submitted as-is', () async {
       final request = _FakeRequest();
 
       await bilibiliSendReply(
@@ -135,7 +135,7 @@ void main() {
       expect(request.posts.single.fields['parent'], '901');
     });
 
-    test('非法 aid / 空内容 / 超长内容在本地拒绝，不发请求', () async {
+    test('illegal aid / empty content / overlong content rejected locally without a request', () async {
       final request = _FakeRequest();
 
       await expectLater(
@@ -169,7 +169,7 @@ void main() {
       expect(request.posts, isEmpty);
     });
 
-    test('非法 root / parent 在本地拒绝，不发请求', () async {
+    test('illegal root / parent rejected locally without a request', () async {
       final request = _FakeRequest();
 
       await expectLater(
@@ -185,7 +185,7 @@ void main() {
       expect(request.posts, isEmpty);
     });
 
-    test('未登录（无 bili_jct）抛 authRequired，不发请求', () async {
+    test('signed out (no bili_jct) throws authRequired without a request', () async {
       final request = _FakeRequest(loggedIn: false);
 
       await expectLater(
@@ -201,7 +201,7 @@ void main() {
       expect(request.posts, isEmpty);
     });
 
-    test('业务码原样抛出（评论区关闭 = 12002）', () async {
+    test('business codes are rethrown as-is (comments closed = 12002)', () async {
       final request = _FakeRequest(
         response: const {'code': 12002, 'message': '评论区已关闭'},
       );
@@ -217,8 +217,8 @@ void main() {
     });
   });
 
-  group('Bilibili 评论写：点赞 / 删除', () {
-    test('点赞与取消只差 action 字段', () async {
+  group('Bilibili comment write: like / delete', () {
+    test('like and unlike differ only in the action field', () async {
       final request = _FakeRequest();
 
       await bilibiliSetReplyLiked(request, aid: '5', rpid: '6', liked: true);
@@ -232,7 +232,7 @@ void main() {
       expect(request.posts.first.fields['csrf'], 'csrf-token');
     });
 
-    test('删除走 /x/v2/reply/del', () async {
+    test('delete goes through /x/v2/reply/del', () async {
       final request = _FakeRequest();
 
       await bilibiliDeleteReply(request, aid: '5', rpid: '6');
@@ -248,8 +248,8 @@ void main() {
     });
   });
 
-  group('Bilibili 评论读取：点赞态与楼内定位', () {
-    test('解析 action / root / parent / mid 与嵌套回复', () async {
+  group('Bilibili comment read: like state and nested location', () {
+    test('parses action / root / parent / mid and nested replies', () async {
       final request = _FakeRequest(
         response: {
           'code': 0,
@@ -295,7 +295,7 @@ void main() {
       expect(top.location, '浙江');
     });
 
-    test('解析等级 / 内联表情 / 配图，回复数缺 rcount 时用 count', () async {
+    test('parses level / inline emoji / attached images and uses count when rcount is missing', () async {
       final row =
           _row(
               920,
@@ -340,8 +340,8 @@ void main() {
     });
   });
 
-  group('Bilibili 评论适配器能力位', () {
-    test('读写 + 点赞 + 删除 + 展开楼中楼全部开启，热/最新可用', () {
+  group('Bilibili comment adapter capabilities', () {
+    test('read/write + like + delete + expand nested all on; hot/latest available', () {
       final platform = commentPlatformFor('bilibili');
 
       expect(platform.source, 'bilibili');
@@ -355,8 +355,8 @@ void main() {
     });
   });
 
-  group('Bilibili 楼中楼分页', () {
-    test('解析回复列表与分页信息（还有下一页）', () async {
+  group('Bilibili nested reply paging', () {
+    test('parses the reply list and paging info (next page present)', () async {
       final request = _FakeRequest(
         response: {
           'code': 0,
@@ -388,7 +388,7 @@ void main() {
       expect(page.list.last.parentId, '901');
     });
 
-    test('最后一页没有更多；非法 root 拒绝', () async {
+    test('the last page has no more; illegal root rejected', () async {
       final request = _FakeRequest(
         response: {
           'code': 0,

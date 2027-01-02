@@ -514,7 +514,7 @@ class _VutronControls extends ConsumerWidget {
           color: scheme.onSurface,
           onPressed: canPrevNext ? notifier.playPrevious : null,
         ),
-        // 播放键与其它布局一致使用主题色（缓冲时压暗）；形状为椭圆胶囊。
+        // 播放键与其它布局共用：暂停正圆 / 播放椭圆（主题色实心）。
         PlayPauseButton(
           playing: state.playing,
           buffering: state.buffering,

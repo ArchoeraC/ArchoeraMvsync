@@ -198,13 +198,12 @@ extension _WallWindowParts on _AmllPhysicsWallState {
   /// O(N) 纯算术（几百次加法），比逐行排版便宜几个数量级，可随按需测量
   /// 随时重算。间奏只影响锚点/高亮，不再为三点动画预留额外垂直空间。
   void _recomputeCenters() {
-    final heights = _heights;
     final centers = computeCenters(
-      heights,
+      _heights,
       gapPx: widget.fontSize * kLyricLineGapEm,
       isBg: [for (final g in widget.groups) g.isBG],
-    ); // 行间 0.8×（AMLL wrapper 上下 .4em 内边距）
-    _c.heights = heights;
+    );
+    _c.heights = _heights;
     _c.centers = centers;
   }
 
@@ -345,14 +344,14 @@ extension _WallWindowParts on _AmllPhysicsWallState {
     final a = _anchorIdx;
     var s = a;
     while (s > 0) {
-      final top = _targetForUser(s - 1, a) - _heights[s - 1] / 2;
-      if (top < -margin) break;
+      final bottom = _targetForUser(s - 1, a) + _heights[s - 1] / 2;
+      if (bottom < -margin) break;
       s--;
     }
     var e = a + 1;
     while (e < n) {
-      final bottom = _targetForUser(e, a) + _heights[e] / 2;
-      if (bottom > h + margin) break;
+      final top = _targetForUser(e, a) - _heights[e] / 2;
+      if (top > h + margin) break;
       e++;
     }
     if (s == _winStart && e == _winEnd) return;

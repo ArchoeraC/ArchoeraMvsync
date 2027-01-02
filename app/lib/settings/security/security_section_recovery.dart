@@ -133,7 +133,7 @@ extension _SecuritySectionRecoveryActions on _SecuritySectionState {
       if (!mounted) return;
       toast(l10n.toastDeviceBindRecovered, type: ToastType.success);
     } on VaultException catch (e) {
-      toast(e.message, type: ToastType.error);
+      toast(vaultErrorText(l10n, e), type: ToastType.error);
     } finally {
       if (mounted) setState(() => _deviceBusy = false);
       await _refreshVault();
@@ -163,7 +163,7 @@ extension _SecuritySectionRecoveryActions on _SecuritySectionState {
       }
       await refreshAfterVaultUnlock(ref);
     } on VaultException catch (e) {
-      toast(e.message, type: ToastType.error);
+      toast(vaultErrorText(l10n, e), type: ToastType.error);
     } finally {
       if (mounted) setState(() => _deviceBusy = false);
       await _refreshVault();

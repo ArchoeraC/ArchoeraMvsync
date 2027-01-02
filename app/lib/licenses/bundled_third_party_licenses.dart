@@ -212,34 +212,12 @@ const List<BundledThirdPartyLicense> bundledThirdPartyLicenses = [
     assetPath: 'assets/licenses/MIT.txt',
   ),
 
-  // ---- subsonic / transcoder（Rust） ---------------------------------------
-  BundledThirdPartyLicense(
-    name: 'symphonia',
-    version: '0.6',
-    licenseId: 'MPL-2.0',
-    homeUrl: 'https://github.com/pdeljanov/Symphonia',
-    assetPath: 'assets/licenses/MPL-2.0.txt',
-  ),
-  BundledThirdPartyLicense(
-    name: 'mp3lame-encoder / mp3lame-sys',
-    version: '0.3',
-    licenseId: 'LGPL-3.0',
-    homeUrl: 'https://crates.io/crates/mp3lame-encoder',
-    assetPath: 'assets/licenses/LGPL-3.0.txt',
-  ),
-
-  // ---- shell / subsonic（Go）：大量传递依赖按模块归入分组条目 ---
+  // ---- songloft（Go）：依赖分组条目 ---
   //      逐项清单（含传递依赖）随包 licenses/<模块>-THIRD-PARTY-LICENSES.md。
   BundledThirdPartyLicense(
-    name: 'shell — Rust crates（serde_json/indexmap/libc 等）',
-    licenseId: 'MIT / Apache-2.0',
-    homeUrl: 'https://crates.io',
-    assetPath: 'assets/licenses/Apache-2.0.txt',
-  ),
-  BundledThirdPartyLicense(
-    name: 'subsonic（Go）— Go modules（chi/uuid/modernc 等）',
-    licenseId: 'MIT / BSD-3-Clause',
-    homeUrl: 'https://pkg.go.dev',
+    name: 'songloft — Go 运行时 / 标准库',
+    licenseId: 'BSD-3-Clause',
+    homeUrl: 'https://go.dev',
     assetPath: 'assets/licenses/BSD-3-Clause.txt',
   ),
   BundledThirdPartyLicense(

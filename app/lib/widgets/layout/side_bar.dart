@@ -18,6 +18,7 @@ import 'side_bar/nav_styles/sliding_indicator.dart';
 import 'side_bar/side_bar_item_spec.dart';
 import '../common/anim.dart';
 import '../common/ink_clip.dart';
+import '../common/press_feedback.dart';
 
 import 'package:archoera_mvsync/eta/icon/eta_icons.dart';
 

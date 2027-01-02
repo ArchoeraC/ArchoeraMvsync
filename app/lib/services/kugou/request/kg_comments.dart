@@ -44,11 +44,11 @@ Future<Map<String, dynamic>> kgComments(
     final res = await req.close().timeout(const Duration(seconds: 10));
     final bytes = await res.fold<List<int>>(<int>[], (a, b) => a..addAll(b));
     if (res.statusCode != 200) {
-      throw KgApiException('KG comment HTTP ${res.statusCode}');
+      throw KgApiException(currentL10n().kgErrCommentHttp(status: res.statusCode));
     }
     final body = jsonDecode(utf8.decode(bytes));
     if (body is! Map<String, dynamic>) {
-      throw KgApiException('KG comment 响应异常: $body');
+      throw KgApiException(currentL10n().kgErrCommentBadBody(body: '$body'));
     }
     return body;
   } finally {

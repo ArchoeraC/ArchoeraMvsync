@@ -16,6 +16,7 @@ import '../../l10n/l10n.dart';
 import '../../services/netease/track.dart';
 import '../../services/source/media_request_headers.dart';
 import '../../stores/user_playlists.dart';
+import '../common/press_feedback.dart';
 import '../common/smooth_wheel_scroll_controller.dart';
 import '../common/toast.dart';
 import '../player/s_controls.dart';
@@ -256,8 +257,12 @@ class _NewPlaylistRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return InkWell(
+    return SStateLayer(
+      enabled: onTap != null,
       onTap: onTap,
+      borderRadius: BorderRadius.circular(10),
+      stateColor: scheme.primary,
+      excludeFromSemantics: true,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
         child: Row(
@@ -297,8 +302,12 @@ class _PlaylistPickRow extends StatelessWidget {
     final theme = Theme.of(context);
     final l10n = context.l10n;
     final cover = playlist.cover;
-    return InkWell(
+    return SStateLayer(
+      enabled: onTap != null,
       onTap: onTap,
+      borderRadius: BorderRadius.circular(10),
+      stateColor: theme.colorScheme.onSurface,
+      excludeFromSemantics: true,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
         child: Row(

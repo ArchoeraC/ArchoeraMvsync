@@ -59,7 +59,7 @@ enum FrameDurationFamily {
 
 /// 帧耗时分组统计器（渲染专项 P0 测量基建）。
 ///
-/// 思路参考外部合成器渲染调研（见 `docs/rendering-reference-research.md` D1，
+/// 思路参考外部合成器渲染调研（见 `docs/archive/rendering-reference-research.md` D1，
 /// 自研实现）：按 UI / raster / 排队延迟三段分开取样并计算
 /// avg/p50/p95/p99/max，而非只看单一 FPS 或总帧时间——UI 贵要靠缓存与批处理、
 /// raster 贵要靠填充率与离屏层，两者的解法不同，必须分开归属。

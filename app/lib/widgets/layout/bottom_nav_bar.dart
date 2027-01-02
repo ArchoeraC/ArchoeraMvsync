@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../l10n/l10n.dart';
 import '../../stores/app_prefs.dart';
 import '../common/anim.dart';
+import '../common/press_feedback.dart';
 import 'side_bar/side_bar_item_spec.dart';
 
 /// 底部导航栏主体行高度（不含底部安全区）。
@@ -123,52 +124,48 @@ class _BottomNavItem extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final foreground = selected ? scheme.primary : scheme.onSurfaceVariant;
-    return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 4),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                AnimatedContainer(
-                  duration: animDuration(
-                    context,
-                    const Duration(milliseconds: 180),
-                  ),
-                  curve: Curves.easeOut,
-                  width: 44,
-                  height: 26,
-                  decoration: BoxDecoration(
-                    color: selected
-                        ? scheme.primary.withValues(alpha: 0.12)
-                        : Colors.transparent,
-                    borderRadius: BorderRadius.circular(13),
-                  ),
-                  child: Icon(
-                    selected ? selectedIcon : icon,
-                    size: 20,
-                    color: foreground,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 11,
-                    height: 1.2,
-                    fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
-                    color: foreground,
-                  ),
-                ),
-              ],
+    return SStateLayer(
+      onTap: onTap,
+      selected: selected,
+      semanticsButton: false,
+      borderRadius: BorderRadius.circular(10),
+      hoverColor: scheme.onSurface.withValues(alpha: 0.05),
+      pressedColor: scheme.onSurface.withValues(alpha: 0.08),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 4),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            AnimatedContainer(
+              duration: animDuration(context, const Duration(milliseconds: 180)),
+              curve: Curves.easeOut,
+              width: 44,
+              height: 26,
+              decoration: BoxDecoration(
+                color: selected
+                    ? scheme.primary.withValues(alpha: 0.12)
+                    : Colors.transparent,
+                borderRadius: BorderRadius.circular(13),
+              ),
+              child: Icon(
+                selected ? selectedIcon : icon,
+                size: 20,
+                color: foreground,
+              ),
             ),
-          ),
+            const SizedBox(height: 2),
+            Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 11,
+                height: 1.2,
+                fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+                color: foreground,
+              ),
+            ),
+          ],
         ),
       ),
     );

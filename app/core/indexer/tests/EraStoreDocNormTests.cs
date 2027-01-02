@@ -26,30 +26,30 @@ internal static class EraStoreDocNormTests
     /// <summary>1. 归一形 = Analyzer.Normalize + 单空格折叠；语义只有 Normalize 一份。</summary>
     private static void NormalizationRule()
     {
-        Program.Check("归一: CJK 原样保留词间空格",
+        Program.Check("normalize: CJK text keeps its inter-word spaces",
             Analyzer.NormalizeMetadata("晴天 周杰倫") == "晴天 周杰伦",
             Analyzer.NormalizeMetadata("晴天 周杰倫"));
-        Program.Check("归一: 繁转简", Analyzer.NormalizeMetadata("葉惠美") == "叶惠美",
+        Program.Check("normalize: traditional to simplified", Analyzer.NormalizeMetadata("葉惠美") == "叶惠美",
             Analyzer.NormalizeMetadata("葉惠美"));
-        Program.Check("归一: 日文异体 → 简体",
+        Program.Check("normalize: Japanese variants -> simplified",
             Analyzer.NormalizeMetadata("銀河鉄道の夜") == "银河铁道の夜",
             Analyzer.NormalizeMetadata("銀河鉄道の夜"));
-        Program.Check("归一: 全角 + 全角空格 → 半角 + 单空格",
+        Program.Check("normalize: full-width text and spaces -> half-width with a single space",
             Analyzer.NormalizeMetadata("ＡＢＣ\u3000\u3000１２３") == "abc 123",
             Analyzer.NormalizeMetadata("ＡＢＣ\u3000\u3000１２３"));
-        Program.Check("归一: 去音符号 + 小写",
+        Program.Check("normalize: diacritics stripped and lowercased",
             Analyzer.NormalizeMetadata("Beyoncé") == "beyonce",
             Analyzer.NormalizeMetadata("Beyoncé"));
-        Program.Check("归一: 大小写折叠",
+        Program.Check("normalize: case folding",
             Analyzer.NormalizeMetadata("HELLO World") == "hello world",
             Analyzer.NormalizeMetadata("HELLO World"));
-        Program.Check("归一: 连续空白 / 换行 / 制表折叠为单空格",
+        Program.Check("normalize: runs of spaces, newlines and tabs collapse to one space",
             Analyzer.NormalizeMetadata("  hello \t\n  world  ") == "hello world",
             Analyzer.NormalizeMetadata("  hello \t\n  world  "));
-        Program.Check("归一: 去首尾空白后与 Normalize 同形",
+        Program.Check("normalize: trimming gives the same shape as Normalize",
             Analyzer.NormalizeMetadata("  晴天 叶惠美  ") == Analyzer.Normalize("晴天 叶惠美"),
             Analyzer.NormalizeMetadata("  晴天 叶惠美  "));
-        Program.Check("归一: 空串 / null / 全空白 → 空串",
+        Program.Check("normalize: empty, null or all-whitespace -> empty",
             Analyzer.NormalizeMetadata("") == ""
             && Analyzer.NormalizeMetadata(null) == ""
             && Analyzer.NormalizeMetadata(" \t\n\u3000 ") == "",
@@ -76,28 +76,28 @@ internal static class EraStoreDocNormTests
                 manifest = file.Current!;
             var store = new DocStoreReader(SectionBody(raw, Section(manifest, SectionKind.DocStore, 0)));
 
-            Program.Check("往返: 文档数", store.Count == 2, store.Count.ToString());
-            Program.Check("往返: raw title 保持原文（未归一）", store.Title(0) == "晴天 (Live)", store.Title(0));
-            Program.Check("往返: raw artist / album 保持原文",
+            Program.Check("round trip: document count", store.Count == 2, store.Count.ToString());
+            Program.Check("round trip: raw title keeps the original text (not normalized)", store.Title(0) == "晴天 (Live)", store.Title(0));
+            Program.Check("round trip: raw artist and album keep the original text",
                 store.Artist(0) == "周杰倫" && store.Album(0) == "葉惠美",
                 $"{store.Artist(0)}/{store.Album(0)}");
 
             var norm = store.NormSpans(0);
-            Program.Check("往返: title_norm 与 Normalize 一致",
+            Program.Check("round trip: title_norm matches Normalize",
                 Encoding.UTF8.GetString(norm.Title) == Analyzer.NormalizeMetadata("晴天 (Live)"),
                 Encoding.UTF8.GetString(norm.Title));
-            Program.Check("往返: artist_norm 繁转简",
+            Program.Check("round trip: artist_norm converts traditional to simplified",
                 Encoding.UTF8.GetString(norm.Artist) == "周杰伦",
                 Encoding.UTF8.GetString(norm.Artist));
-            Program.Check("往返: album_norm 繁转简",
+            Program.Check("round trip: album_norm converts traditional to simplified",
                 Encoding.UTF8.GetString(norm.Album) == "叶惠美",
                 Encoding.UTF8.GetString(norm.Album));
 
             var empty = store.NormSpans(1);
-            Program.Check("往返: 空元数据 → 三个空串",
+            Program.Check("round trip: empty metadata -> three empty strings",
                 empty.Title.Length == 0 && empty.Artist.Length == 0 && empty.Album.Length == 0,
                 $"{empty.Title.Length}/{empty.Artist.Length}/{empty.Album.Length}");
-            Program.Check("往返: 空 raw 列仍为空",
+            Program.Check("round trip: an empty raw column stays empty",
                 store.Title(1).Length == 0 && store.Artist(1).Length == 0 && store.Album(1).Length == 0);
 
             // ranker 热路径：给定 (segment, doc) 读三列必须零分配（纯 span 视图）。
@@ -106,10 +106,10 @@ internal static class EraStoreDocNormTests
             var allocBefore = GC.GetAllocatedBytesForCurrentThread();
             for (var i = 0; i < 1000; i++) sink += Probe(store, i % store.Count);
             var allocated = GC.GetAllocatedBytesForCurrentThread() - allocBefore;
-            Program.Check("往返: NormSpans 每次调用零分配", allocated == 0 && sink > 0,
+            Program.Check("round trip: NormSpans allocates nothing per call", allocated == 0 && sink > 0,
                 $"{allocated}B / sink={sink}");
 
-            Program.Check("往返: verify 通过", IndexVerifier.Verify(path).Ok,
+            Program.Check("round trip: verify passes", IndexVerifier.Verify(path).Ok,
                 string.Join(" | ", IndexVerifier.Verify(path).Errors));
         }
         finally
@@ -122,10 +122,10 @@ internal static class EraStoreDocNormTests
     private static void VersionGate()
     {
         var body = DocStoreWriter.Write(new[] { MakeRecord(1, "晴天", "周杰伦", "叶惠美") });
-        Program.Check("版本: 当前 DocStore v6 / 六列",
+        Program.Check("version: the current DocStore is v6 with six columns",
             DocStoreWriter.Version == 6 && DocStoreWriter.TextColumns == 6,
             $"{DocStoreWriter.Version}/{DocStoreWriter.TextColumns}");
-        Program.Check("版本: 元数据锚 ≥ 5（旧索引走重建）",
+        Program.Check("version: the metadata anchor is >= 5 (old indexes are rebuilt)",
             Manifest.CurrentMetaVersion >= 5, Manifest.CurrentMetaVersion.ToString());
 
         foreach (var old in new ushort[] { 1, 2, 3, 4, 5 })
@@ -133,15 +133,15 @@ internal static class EraStoreDocNormTests
             var patched = body.ToArray();
             System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(patched.AsSpan(4), old);
             var message = ThrowsInvalidDataWithMessage(() => new DocStoreReader(patched));
-            Program.Check($"版本: v{old} 段体拒绝且提示重建",
-                message is not null && message.Contains("重建", StringComparison.Ordinal),
+            Program.Check($"version: a v{old} segment body is rejected with a rebuild hint",
+                message is not null && message.Contains("rebuilt", StringComparison.Ordinal),
                 message ?? "(no throw)");
         }
 
         // v3 版本但列数仍是旧的三列：同样拒绝，绝不按六列布局误读。
         var badColumns = body.ToArray();
         System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(badColumns.AsSpan(6), 3);
-        Program.Check("版本: 列数不符拒绝",
+        Program.Check("version: a column count mismatch is rejected",
             ThrowsInvalidDataWithMessage(() => new DocStoreReader(badColumns)) is not null);
     }
 
@@ -165,7 +165,7 @@ internal static class EraStoreDocNormTests
             var result = Merger.Merge(path, new[] { 0, 1 });
             var after = LiveNorms(path);
 
-            Program.Check("合并: 活 doc 数不变", result.LiveDocs == 4 && after.Count == 4,
+            Program.Check("merge: the live doc count is unchanged", result.LiveDocs == 4 && after.Count == 4,
                 $"{result.LiveDocs}/{after.Count}");
             var same = before.Count == after.Count;
             var detail = new StringBuilder();
@@ -185,8 +185,8 @@ internal static class EraStoreDocNormTests
                     detail.Append($"{track}:diff;");
                 }
             }
-            Program.Check("合并: 三列归一形逐字节一致", same, detail.ToString());
-            Program.Check("合并: 归一形非空（夹具覆盖真实内容）",
+            Program.Check("merge: all three normalized columns match byte for byte", same, detail.ToString());
+            Program.Check("merge: the normalized form is non-empty (the fixture carries real content)",
                 before.Values.Any(c => c.Title.Length > 0)
                 && after.Values.Any(c => c.Title.Length == 0),
                 $"{before.Count}/{after.Count}");
@@ -218,14 +218,14 @@ internal static class EraStoreDocNormTests
                 new[] { TrackBytes(3) },
                 new IncrementalOptions { Merge = false, DocsPerSegment = 100 });
 
-            Program.Check("增量: 新增 1 段 / 墓碑 2 行",
+            Program.Check("incremental: 1 new segment and 2 tombstone rows",
                 result.SegmentsAdded == 1 && result.DeadDocs == 2,
                 $"{result.SegmentsAdded}/{result.DeadDocs}");
 
             var live = LiveNorms(path);
-            Program.Check("增量: 删除项不可见", !live.ContainsKey(TrackHex(3)),
+            Program.Check("incremental: the deleted item is invisible", !live.ContainsKey(TrackHex(3)),
                 string.Join(',', live.Keys));
-            Program.Check("增量: 未变项保持原归一形",
+            Program.Check("incremental: an unchanged item keeps its normalized form",
                 live.TryGetValue(TrackHex(1), out var kept)
                 && Encoding.UTF8.GetString(kept.Title) == "晴天"
                 && Encoding.UTF8.GetString(kept.Artist) == "周杰伦"
@@ -234,12 +234,12 @@ internal static class EraStoreDocNormTests
 
             var expectedTitle = Analyzer.NormalizeMetadata("新名字 ＬＩＶＥ");
             var expectedAlbum = Analyzer.NormalizeMetadata("新專輯");
-            Program.Check("增量: 改写后新归一形生效",
+            Program.Check("incremental: the new normalized form takes effect after a rewrite",
                 live.TryGetValue(TrackHex(2), out var updated)
                 && Encoding.UTF8.GetString(updated.Title) == expectedTitle
                 && Encoding.UTF8.GetString(updated.Album) == expectedAlbum,
                 live.TryGetValue(TrackHex(2), out var u) ? Encoding.UTF8.GetString(u.Title) : "miss");
-            Program.Check("增量: verify 通过", IndexVerifier.Verify(path).Ok,
+            Program.Check("incremental: verify passes", IndexVerifier.Verify(path).Ok,
                 string.Join(" | ", IndexVerifier.Verify(path).Errors));
         }
         finally

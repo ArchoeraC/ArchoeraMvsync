@@ -24,7 +24,7 @@ int _a(int argb) => (argb >> 24) & 0xFF;
 
 void main() {
   group('buildFluidWarpMesh', () {
-    test('默认 2×2 网格退化为线性映射（逐位校验位置/UV）', () {
+    test('the default 2x2 mesh degenerates to a linear mapping (bit-exact position/UV)', () {
       final mesh = buildFluidWarpMesh(_default2x2(), resolution: 8, subdiv: 2);
       // 顶点数 = (w-1)*subdiv × (h-1)*subdiv。
       expect(mesh.positions.length, 4 * 2);
@@ -58,7 +58,7 @@ void main() {
       }
     });
 
-    test('预设网格：尺寸/索引/颜色范围合法', () {
+    test('preset mesh: size/index/color ranges are legal', () {
       final preset = kFluidControlPointPresets.first;
       final mesh = buildFluidWarpMesh(preset, resolution: 32, subdiv: 4);
       final vertexWidth = (preset.width - 1) * 4;
@@ -81,8 +81,8 @@ void main() {
     });
   });
 
-  group('预设与随机生成', () {
-    test('5 组内置预设均为方阵且控制点数匹配', () {
+  group('presets and random generation', () {
+    test('all 5 built-in presets are square with matching control point counts', () {
       expect(kFluidControlPointPresets.length, 5);
       for (final p in kFluidControlPointPresets) {
         expect(p.width, p.height);
@@ -91,7 +91,7 @@ void main() {
       }
     });
 
-    test('随机生成返回合法网格', () {
+    test('random generation returns a legal mesh', () {
       final p = generateFluidControlPoints(6, 6, random: math.Random(7));
       expect(p.width, 6);
       expect(p.height, 6);
@@ -103,7 +103,7 @@ void main() {
       expect(p.conf.last.y, 1);
     });
 
-    test('pickFluidControlPoints 恒返回可用网格', () {
+    test('pickFluidControlPoints always returns a usable mesh', () {
       for (var seed = 0; seed < 20; seed++) {
         final p = pickFluidControlPoints(random: math.Random(seed));
         expect(p.width, greaterThanOrEqualTo(2));

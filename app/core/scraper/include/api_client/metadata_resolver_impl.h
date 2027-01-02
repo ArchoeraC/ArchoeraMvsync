@@ -100,7 +100,7 @@ inline ScrapeResult MetadataResolver::resolve(const TrackInfo& track) {
                 result = pair.first;  // MB 是唯一可直接赋值的源
                 scoredSources.push_back({result, "musicbrainz", 100});
             } catch (const std::exception& e) {
-                lastError_ = std::string("MusicBrainz 失败: ") + e.what();
+                lastError_ = std::string("MusicBrainz failed: ") + e.what();
             }
         }
 
@@ -157,7 +157,7 @@ inline ScrapeResult MetadataResolver::resolve(const TrackInfo& track) {
                             }
                             result.scrapedSources.push_back("acoustid");
                             SCRAPER_LOGI(NULL,
-                                "[scraper]   🔍 音频指纹识别成功 (score=%d%%): %s - %s",
+                                "[scraper]   🔍 audio fingerprint match ok (score=%d%%): %s - %s",
                                 static_cast<int>(ar.score * 100),
                                 result.artist.value_or("?").c_str(),
                                 result.title.value_or("?").c_str());
@@ -178,7 +178,7 @@ inline ScrapeResult MetadataResolver::resolve(const TrackInfo& track) {
                 }
                 dzCoverUrl = pair.second;
             } catch (const std::exception& e) {
-                lastError_ = std::string("Deezer 失败: ") + e.what();
+                lastError_ = std::string("Deezer failed: ") + e.what();
             }
         }
 
@@ -192,7 +192,7 @@ inline ScrapeResult MetadataResolver::resolve(const TrackInfo& track) {
                 }
                 itCoverUrl = pair.second;
             } catch (const std::exception& e) {
-                lastError_ = std::string("iTunes 失败: ") + e.what();
+                lastError_ = std::string("iTunes failed: ") + e.what();
             }
         }
 
@@ -249,7 +249,7 @@ inline ScrapeResult MetadataResolver::resolve(const TrackInfo& track) {
                     bestChineseSource = cr.name;
                 }
             }
-            SCRAPER_LOGD(NULL, "[scraper]   %s: %zu 结果, %d 通过评分",
+            SCRAPER_LOGD(NULL, "[scraper]   %s: %zu results, %d passed scoring",
                          cr.name.c_str(), cr.songs.size(), srcPassed);
         }
 
@@ -260,12 +260,12 @@ inline ScrapeResult MetadataResolver::resolve(const TrackInfo& track) {
             });
 
         if (!chineseCoverCandidates.empty()) {
-            SCRAPER_LOGI(NULL, "[scraper]   中文源封面候选: %zu 个 (最佳: %s score=%d)",
+            SCRAPER_LOGI(NULL, "[scraper]   chinese source cover candidates: %zu (best: %s score=%d)",
                          chineseCoverCandidates.size(),
                          chineseCoverCandidates[0].source.c_str(),
                          chineseCoverCandidates[0].score);
         } else {
-            SCRAPER_LOGW(NULL, "[scraper]   中文源未返回有效封面 URL（%zu 个源）",
+            SCRAPER_LOGW(NULL, "[scraper]   chinese sources returned no valid cover url (%zu sources)",
                          chineseResults.size());
         }
 
@@ -295,47 +295,47 @@ inline ScrapeResult MetadataResolver::resolve(const TrackInfo& track) {
         // ====================================================================
         if (cfg_.embedCover && result.coverData.empty()) {
             SCRAPER_LOGD(NULL,
-                "[scraper]   封面来源状态: albumMbid=%s, dzCoverUrl=%s, itCoverUrl=%s, chineseCandidates=%zu 个",
-                (result.albumMbid ? *result.albumMbid : std::string("(无)")).c_str(),
-                (dzCoverUrl.empty() ? std::string("(空)") : dzCoverUrl).c_str(),
-                (itCoverUrl.empty() ? std::string("(空)") : itCoverUrl).c_str(),
+                "[scraper]   cover source state: albumMbid=%s, dzCoverUrl=%s, itCoverUrl=%s, chineseCandidates=%zu",
+                (result.albumMbid ? *result.albumMbid : std::string("(none)")).c_str(),
+                (dzCoverUrl.empty() ? std::string("(empty)") : dzCoverUrl).c_str(),
+                (itCoverUrl.empty() ? std::string("(empty)") : itCoverUrl).c_str(),
                 chineseCoverCandidates.size());
             bool gotCover = false;
             if (result.albumMbid) {
                 gotCover = cover_.fetchCover(*result.albumMbid, result);
                 if (!gotCover) {
-                    SCRAPER_LOGW(NULL, "[scraper]   ⚠ Cover Art Archive 获取失败 (albumMbid=%s)",
+                    SCRAPER_LOGW(NULL, "[scraper]   ⚠ Cover Art Archive fetch failed (albumMbid=%s)",
                                  result.albumMbid->c_str());
                 }
             }
             if (!gotCover && !dzCoverUrl.empty()) {
-                SCRAPER_LOGD(NULL, "[scraper]   尝试 Deezer 封面: %s", dzCoverUrl.c_str());
+                SCRAPER_LOGD(NULL, "[scraper]   try Deezer cover: %s", dzCoverUrl.c_str());
                 gotCover = dz_.fetchCover(dzCoverUrl, result);
                 if (!gotCover) {
-                    SCRAPER_LOGW(NULL, "[scraper]   ⚠ Deezer 封面下载失败");
+                    SCRAPER_LOGW(NULL, "[scraper]   ⚠ Deezer cover download failed");
                 }
             }
             if (!gotCover && !itCoverUrl.empty()) {
-                SCRAPER_LOGD(NULL, "[scraper]   尝试 iTunes 封面: %s", itCoverUrl.c_str());
+                SCRAPER_LOGD(NULL, "[scraper]   try iTunes cover: %s", itCoverUrl.c_str());
                 gotCover = it_.fetchCover(itCoverUrl, result);
                 if (!gotCover) {
-                    SCRAPER_LOGW(NULL, "[scraper]   ⚠ iTunes 封面下载失败");
+                    SCRAPER_LOGW(NULL, "[scraper]   ⚠ iTunes cover download failed");
                 }
             }
             // 中文源：按评分降序逐个尝试，任一成功即停止
             for (const auto& cc : chineseCoverCandidates) {
                 if (gotCover) break;
-                SCRAPER_LOGD(NULL, "[scraper]   尝试 %s 封面 (score=%d): %s%s",
+                SCRAPER_LOGD(NULL, "[scraper]   try %s cover (score=%d): %s%s",
                              cc.source.c_str(), cc.score,
                              cc.url.substr(0, 80).c_str(),
                              cc.url.size() > 80 ? "..." : "");
                 gotCover = fetchChineseCover(cc.source, cc.url, result);
                 if (!gotCover) {
-                    SCRAPER_LOGW(NULL, "[scraper]   ⚠ %s 封面下载失败", cc.source.c_str());
+                    SCRAPER_LOGW(NULL, "[scraper]   ⚠ %s cover download failed", cc.source.c_str());
                 }
             }
             if (!gotCover) {
-                SCRAPER_LOGW(NULL, "[scraper]   ⚠ 未获取到封面（所有源均失败或 URL 为空）");
+                SCRAPER_LOGW(NULL, "[scraper]   ⚠ no cover fetched (all sources failed or url empty)");
             }
         }
 

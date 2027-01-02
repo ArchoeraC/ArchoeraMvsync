@@ -295,7 +295,7 @@ fn ensureCaBundle() NetError!void {
     const count = g_ca.map.count();
     if (count == 0) return error.TlsNoCa;
     // rescan 在“所有候选路径都不存在”时会**成功返回空 bundle**——那不是可用信任库。
-    era_log.emit(0, "net", "TLS 信任库：{s}（{d} 张根证书）", .{ src, count });
+    era_log.emit(0, "net", "TLS trust store: {s} ({d} root certs)", .{ src, count });
     g_ca_ready.store(true, .release);
 }
 
@@ -1191,7 +1191,7 @@ pub const HttpStream = struct {
 
         tries.* += 1;
         self.reconnect_count += 1;
-        era_log.emit(2, "kernel:net", "HTTP 断流/超时重连（累计 {d} 次，低进展 {d}/{d}）：自 {d} 字节 Range 续传", .{
+        era_log.emit(2, "kernel:net", "HTTP stream break/timeout reconnect (total {d}, low progress {d}/{d}): resume from byte {d} via Range", .{
             self.reconnect_count, self.low_progress_streak, self.max_low_progress_streak, self.net_pos,
         });
         try self.backoffSleep(tries.*);
@@ -1199,7 +1199,7 @@ pub const HttpStream = struct {
         self.disconnect();
         self.start(self.net_pos) catch |e| {
             if (e == error.Aborted) return e;
-            era_log.emit(2, "kernel:net", "重连失败（{s}），按剩余次数重试", .{@errorName(e)});
+            era_log.emit(2, "kernel:net", "reconnect failed ({s}), retry with remaining attempts", .{@errorName(e)});
         };
     }
 
@@ -1339,7 +1339,7 @@ test "parseUrl: http/https/host/port/path/query" {
     try testing.expectError(error.BadUrl, parseUrl("no-scheme", &hb));
 }
 
-test "resolveLocation: 绝对 / 根相对 / 相对" {
+test "resolveLocation: absolute, root-relative and relative" {
     const gpa = testing.allocator;
     var out: std.ArrayList(u8) = .empty;
     defer out.deinit(gpa);
@@ -1358,7 +1358,7 @@ test "resolveLocation: 绝对 / 根相对 / 相对" {
     }
 }
 
-test "isLocalHost: 回环 / 私网 / 链路本地 / 公网" {
+test "isLocalHost: loopback, private, link-local and public" {
     // 本机 / 内网
     try testing.expect(isLocalHost("localhost"));
     try testing.expect(isLocalHost("foo.localhost"));
@@ -1384,7 +1384,7 @@ test "isLocalHost: 回环 / 私网 / 链路本地 / 公网" {
     try testing.expect(!isLocalHost("2001:4860:4860::8888"));
 }
 
-test "checkRedirectPolicy: 降级 / 公网→内网 拒绝" {
+test "checkRedirectPolicy: downgrade and public->private are rejected" {
     // https → http 降级
     try testing.expectError(
         error.InsecureRedirect,
@@ -1411,7 +1411,7 @@ test "checkRedirectPolicy: 降级 / 公网→内网 拒绝" {
     );
 }
 
-test "Content-Range 解析" {
+test "Content-Range parse" {
     try testing.expectEqual(@as(?u64, 0), parseContentRangeStart("bytes 0-1023/4096"));
     try testing.expectEqual(@as(?u64, 4096), parseContentRangeTotal("bytes 0-1023/4096"));
     try testing.expectEqual(@as(?u64, null), parseContentRangeTotal("bytes 0-1023/*"));
@@ -1680,7 +1680,7 @@ fn readAllInto(hs: *HttpStream, out: []u8) !usize {
     return off;
 }
 
-test "HttpStream: 顺序读取 + sizeHint" {
+test "HttpStream: sequential read + sizeHint" {
     const payload = try makeTestPayload(testing.allocator, 5000);
     defer testing.allocator.free(payload);
     const ts = try TestServer.start(payload);
@@ -1700,7 +1700,7 @@ test "HttpStream: 顺序读取 + sizeHint" {
     try testing.expectEqualSlices(u8, payload, got);
 }
 
-test "HttpStream: 自定义请求头随请求发送（X-Test-Client）" {
+test "HttpStream: custom request headers are sent with the request (X-Test-Client)" {
     const payload = try makeTestPayload(testing.allocator, 16);
     defer testing.allocator.free(payload);
     const ts = try TestServer.start(payload);
@@ -1720,7 +1720,7 @@ test "HttpStream: 自定义请求头随请求发送（X-Test-Client）" {
     try testing.expectEqualStrings("test-client", buf[0..n]);
 }
 
-test "HttpStream: seek start/current/end（Range 重连）" {
+test "HttpStream: seek start/current/end (Range reconnect)" {
     const payload = try makeTestPayload(testing.allocator, 5000);
     defer testing.allocator.free(payload);
     const ts = try TestServer.start(payload);
@@ -1757,7 +1757,7 @@ test "HttpStream: seek start/current/end（Range 重连）" {
     try testing.expect(!hs.seek(6000, 0, 0));
 }
 
-test "HttpStream: 跟随重定向" {
+test "HttpStream: follows redirects" {
     const payload = try makeTestPayload(testing.allocator, 3000);
     defer testing.allocator.free(payload);
     const ts = try TestServer.start(payload);
@@ -1775,7 +1775,7 @@ test "HttpStream: 跟随重定向" {
     try testing.expectEqualSlices(u8, payload, got);
 }
 
-test "HttpStream: chunked 正文解码" {
+test "HttpStream: chunked body decoding" {
     const payload = try makeTestPayload(testing.allocator, 6000);
     defer testing.allocator.free(payload);
     const ts = try TestServer.start(payload);
@@ -1792,7 +1792,7 @@ test "HttpStream: chunked 正文解码" {
     try testing.expectEqualSlices(u8, payload, got);
 }
 
-test "HttpStream: 服务端忽略 Range（恒 200）下前向 seek" {
+test "HttpStream: forward seek when the server ignores Range (always 200)" {
     const payload = try makeTestPayload(testing.allocator, 5000);
     defer testing.allocator.free(payload);
     const ts = try TestServer.start(payload);
@@ -1810,7 +1810,7 @@ test "HttpStream: 服务端忽略 Range（恒 200）下前向 seek" {
     try testing.expectEqualSlices(u8, payload[3000..3100], &got);
 }
 
-test "HttpStream: 206 Content-Range 起点低于请求偏移时前向对齐（不偏早）" {
+test "HttpStream: a 206 Content-Range starting before the requested offset is aligned forward (never early)" {
     const payload = try makeTestPayload(testing.allocator, 5000);
     defer testing.allocator.free(payload);
     const ts = try TestServer.start(payload);
@@ -1831,7 +1831,7 @@ test "HttpStream: 206 Content-Range 起点低于请求偏移时前向对齐（�
     try testing.expectEqualSlices(u8, payload[1000..1064], &got);
 }
 
-test "HttpStream: 206 起点高于请求偏移时回退重试（不偏晚）" {
+test "HttpStream: a 206 starting after the requested offset retries with fallback (never late)" {
     const payload = try makeTestPayload(testing.allocator, 5000);
     defer testing.allocator.free(payload);
     const ts = try TestServer.start(payload);
@@ -1850,7 +1850,7 @@ test "HttpStream: 206 起点高于请求偏移时回退重试（不偏晚）" {
     try testing.expectEqualSlices(u8, payload[1000..1064], &got);
 }
 
-test "HttpStream: 断流续传（服务端中途断开 → Range 重连）" {
+test "HttpStream: resume after a drop (the server closes midway -> Range reconnect)" {
     const payload = try makeTestPayload(testing.allocator, 8000);
     defer testing.allocator.free(payload);
     const ts = try TestServer.start(payload);
@@ -1874,7 +1874,7 @@ test "HttpStream: 断流续传（服务端中途断开 → Range 重连）" {
     try testing.expect(hs.reconnect_count >= 1); // 确实发生过续传
 }
 
-test "HttpStream: 读超时 watchdog（停滞 → shutdown 解阻塞 → 重连续传）" {
+test "HttpStream: read timeout watchdog (stall -> shutdown unblocks -> reconnect and resume)" {
     const payload = try makeTestPayload(testing.allocator, 4000);
     defer testing.allocator.free(payload);
     const ts = try TestServer.start(payload);
@@ -1898,7 +1898,7 @@ test "HttpStream: 读超时 watchdog（停滞 → shutdown 解阻塞 → 重连�
     try testing.expect(hs.reconnect_count >= 1);
 }
 
-test "HttpStream: 关闭重连后，中途断开按 EOF 处理（不续传）" {
+test "HttpStream: with reconnect disabled a mid-stream drop is treated as EOF (no resume)" {
     const payload = try makeTestPayload(testing.allocator, 8000);
     defer testing.allocator.free(payload);
     const ts = try TestServer.start(payload);
@@ -1922,7 +1922,7 @@ test "HttpStream: 关闭重连后，中途断开按 EOF 处理（不续传）" {
     try testing.expectEqual(@as(u32, 0), hs.reconnect_count);
 }
 
-test "HttpStream: 低进展连击上限（逐字节滴流 → 有界放弃）" {
+test "HttpStream: low-progress streak limit (byte trickle -> bounded give-up)" {
     const payload = try makeTestPayload(testing.allocator, 4000);
     defer testing.allocator.free(payload);
     const ts = try TestServer.start(payload);
@@ -1949,7 +1949,7 @@ test "HttpStream: 低进展连击上限（逐字节滴流 → 有界放弃）" {
     try testing.expect(hs.reconnect_count <= 3);
 }
 
-test "HttpStream: 多路并存 + 关闭其一不影响另一路（常驻 Io 回归）" {
+test "HttpStream: concurrent streams where closing one leaves the other intact (resident Io regression)" {
     const payload = try makeTestPayload(testing.allocator, 3000);
     defer testing.allocator.free(payload);
     const ts = try TestServer.start(payload);
@@ -1978,7 +1978,7 @@ test "HttpStream: 多路并存 + 关闭其一不影响另一路（常驻 Io 回�
     b.close();
 }
 
-test "CA：加载后不得是静默空信任库" {
+test "CA: after loading it must not be a silent empty trust store" {
     // 回归点：rescan 在“所有候选路径都不存在”时会**成功返回空 bundle**，
     // 若不校验，每条 https 都会以 TlsCertRejected 失败且无法与“用户证书问题”区分。
     ensureCaBundle() catch |e| {
@@ -1988,7 +1988,7 @@ test "CA：加载后不得是静默空信任库" {
     try std.testing.expect(g_ca.map.count() > 0);
 }
 
-test "CA：SSL_CERT_FILE 指向不存在的文件 → 不污染已加载 bundle" {
+test "CA: SSL_CERT_FILE pointing at a missing file does not pollute the loaded bundle" {
     ensureCaBundle() catch {};
     const before = g_ca.map.count();
     caAddFile(globalIo(), Io.Clock.real.now(globalIo()), "/nonexistent/ca-bundle.pem");

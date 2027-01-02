@@ -378,7 +378,7 @@ pub const Decoder = struct {
 
 const testing = std.testing;
 
-test "dst: 位读取器 MSB-first 基本语义" {
+test "dst: bit reader MSB-first basics" {
     var br = BitReader.init(&.{ 0b10100011, 0b00001111 });
     try testing.expectEqual(@as(u1, 1), br.readBit());
     try testing.expectEqual(@as(u32, 0b010), br.readBits(3));
@@ -388,7 +388,7 @@ test "dst: 位读取器 MSB-first 基本语义" {
     try testing.expectEqual(@as(u32, 0), br.readBits(3)); // 越界填充 0
 }
 
-test "dst: readMap 全零映射分支（首 bit=1 → 全部通道映射元素 0）" {
+test "dst: readMap all-zero mapping branch (first bit=1 -> every channel maps element 0)" {
     var br = BitReader.init(&.{ 0b10000000, 0b00000000 });
     var t: Table = undefined;
     var map: [max_channels]u32 = undefined;
@@ -399,7 +399,7 @@ test "dst: readMap 全零映射分支（首 bit=1 → 全部通道映射元素 0
     try testing.expectEqual(@as(u32, 0), map[2]);
 }
 
-test "dst: readMap 通道独立映射（fate 样本帧 0 真实前导位）" {
+test "dst: readMap independent channel mapping (real leading bits of fate sample frame 0)" {
     const dff = @embedFile("samples/dst-64fs44-2ch.dff");
     // 首个 DSTF 载荷 @0xa0 长 4676：帧 bit0=1（压缩），随后 3 bit 分段头全 1，
     // same_map 位、fsets map、half_prob×2、fsets 表……
@@ -423,7 +423,7 @@ test "dst: readMap 通道独立映射（fate 样本帧 0 真实前导位）" {
     try testing.expect(t.length[0] > 0 and t.length[1] > 0);
 }
 
-test "dst: ff_reverse 与 验收基准 reverse 表抽样一致" {
+test "dst: ff_reverse matches sampled baseline reverse table" {
     // 抽样：0x01→0x80、0x80→0x01、0xF0→0x0F、0x2C→0x34
     try testing.expectEqual(@as(u8, 0x80), era_reverse[0x01]);
     try testing.expectEqual(@as(u8, 0x01), era_reverse[0x80]);
@@ -431,7 +431,7 @@ test "dst: ff_reverse 与 验收基准 reverse 表抽样一致" {
     try testing.expectEqual(@as(u8, 0x34), era_reverse[0x2C]);
 }
 
-test "dst: prob_dst_x_bit 抽样（对照 dstdec.c 公式）" {
+test "dst: prob_dst_x_bit sample (against the dstdec.c formula)" {
     // c=64 → c&127=64 → ff_reverse[64]=0x02 → >>1=1 → 2
     try testing.expectEqual(@as(u32, 2), probDstXBit(64));
     // c=0 → ff_reverse[0]=0 → 1
@@ -452,7 +452,7 @@ test "dst: prob_dst_x_bit 抽样（对照 dstdec.c 公式）" {
 // 在容器层帧长与下游 dsd2pcm，非本解码器），故高位档无可独立验证的编解码差异。
 // ---------------------------------------------------------------------------
 
-test "dst: readMap 6 声道逐通道建元素（多元素映射）" {
+test "dst: readMap builds one element per channel for 6 channels (multi-element mapping)" {
     // 前置位 0（非全零）后逐通道：elements 1→2→3，ch3..ch5 复用已有元素
     // bits: 0 | 1 | 10 | 00 | 01 | 10  = 0b0110_0001_10
     var br = BitReader.init(&.{ 0b01100001, 0b10000000 });
@@ -464,7 +464,7 @@ test "dst: readMap 6 声道逐通道建元素（多元素映射）" {
     for (0..6) |ch| try testing.expectEqual(want[ch], map[ch]);
 }
 
-test "dst: readMap 6 声道全部独立元素（元素数 6 = 通道数）" {
+test "dst: readMap 6 independent channels (element count 6 = channel count)" {
     // bits: 0 | 1 | 10 | 11 | 100 | 101  = 0b0110_1110_0101
     var br = BitReader.init(&.{ 0b01101110, 0b01010000 });
     var t: Table = undefined;
@@ -474,7 +474,7 @@ test "dst: readMap 6 声道全部独立元素（元素数 6 = 通道数）" {
     for (0..6) |ch| try testing.expectEqual(@as(u32, @intCast(ch)), map[ch]);
 }
 
-test "dst: readMap 越界元素引用被拒" {
+test "dst: readMap rejects out-of-range element references" {
     // 通道 2 读到 m=2 但 elements 仍为 1（只可能来自 bit 宽度不足时的非法值）
     var br = BitReader.init(&.{ 0b00000000, 0b10000000 });
     var t: Table = undefined;
@@ -484,7 +484,7 @@ test "dst: readMap 越界元素引用被拒" {
     try testing.expectEqual(@as(u32, 1), t.elements);
 }
 
-test "dst: 6 声道未压缩 DSD 直通帧布局" {
+test "dst: 6-channel uncompressed DSD passthrough frame layout" {
     // DSTF 帧首字节 bit0=0（未压缩）+ bit1 跳过 + 6 位保留须 0 → 其后为裸 DSD，
     // 按「时间槽×channels+通道」交错拷贝。帧字节/声道 = 4，共 6 声道。
     var payload: [1 + 4 * 6]u8 = undefined;
@@ -497,7 +497,7 @@ test "dst: 6 声道未压缩 DSD 直通帧布局" {
     try testing.expectEqualSlices(u8, payload[1..], &out);
 }
 
-test "dst: 未压缩直通对 5.1（6ch）长帧逐位保持" {
+test "dst: uncompressed passthrough keeps 5.1 (6ch) long frames bit for bit" {
     var payload: [1 + 32 * 6]u8 = undefined;
     payload[0] = 0b00000000;
     var seed: u32 = 7;
@@ -511,7 +511,7 @@ test "dst: 未压缩直通对 5.1（6ch）长帧逐位保持" {
     try testing.expectEqualSlices(u8, payload[1..], &out);
 }
 
-test "dst: 声道数边界（0 与 >6 拒绝；输出缓冲不足为 Corrupt）" {
+test "dst: channel count boundaries (reject 0 and >6; short output buffer is Corrupt)" {
     var dec = Decoder{};
     var out: [64]u8 = undefined;
     try testing.expectError(error.UnsupportedFormat, dec.decodeFrame(&.{ 0xFF }, 0, 8, &out));

@@ -214,7 +214,7 @@ pub fn era_biquad_first_order_high_pass(
 
 const testing = std.testing;
 
-test "biquad: peaking 与 eq.zig 同式（+6dB@1k 幅频增益有界）" {
+test "biquad: peaking matches eq.zig (+6dB at 1k keeps the magnitude gain bounded)" {
     var f = EraBiquadState{};
     era_biquad_peaking(&f, 1000.0, 1.414, 6.0, 48000);
     try testing.expect(std.math.isFinite(f.b0));
@@ -222,7 +222,7 @@ test "biquad: peaking 与 eq.zig 同式（+6dB@1k 幅频增益有界）" {
     try testing.expect(f.b0 > 1.0); // +6dB 峰值 → b0 抬升
 }
 
-test "biquad: 0dB shelf/high-pass 系数有限且状态可复位" {
+test "biquad: 0dB shelf and high-pass coefficients are finite and state can be reset" {
     var f = EraBiquadState{};
     era_biquad_low_shelf(&f, 100.0, 0.7071, 0.0, 48000);
     try testing.expectApproxEqAbs(@as(f32, 1.0), f.b0, 1e-6);
@@ -233,7 +233,7 @@ test "biquad: 0dB shelf/high-pass 系数有限且状态可复位" {
     try testing.expectEqual(@as(f32, 0.0), f.y1);
 }
 
-test "biquad: 一阶高通 DC 增益为 0（稳态输出趋 0）" {
+test "biquad: first-order high-pass has zero DC gain (steady state tends to 0)" {
     var f = EraBiquadState{};
     era_biquad_first_order_high_pass(&f, 20.0, 48000);
     var y: f32 = 0.0;

@@ -47,9 +47,7 @@ extension StreamingServerTypeDefaults on StreamingServerType {
 /// 服务器配置（可 JSON 序列化，用于本地持久化）。
 ///
 /// 地址以「主机 + 端口」分开存储：[host]（localhost / 局域网 IP / 真实
-/// IPv4 / IPv6 / 域名，不含 scheme 与端口）+ [port]。开启 [isArchoeraServer]
-/// 时连接本机 ArchoeraMvsync 内置 Subsonic 服务端，端口由运行时协商，
-/// 无需填写端口。
+/// IPv4 / IPv6 / 域名，不含 scheme 与端口）+ [port]。
 class StreamingServerConfig {
   StreamingServerConfig({
     required this.id,
@@ -59,7 +57,6 @@ class StreamingServerConfig {
     required this.username,
     required this.password,
     this.port,
-    this.isArchoeraServer = false,
     this.useHttps = false,
     this.accessToken,
     this.userId,
@@ -75,16 +72,10 @@ class StreamingServerConfig {
   /// 不含 scheme 与端口；IPv6 可带 `[ ]` 也可裸写（解析时自动补括号）。
   final String host;
 
-  /// 端口。为 null 时用协议默认端口（http 80 / https 443）；
-  /// [isArchoeraServer] 时忽略（由运行时协商）。
+  /// 端口。为 null 时用协议默认端口（http 80 / https 443）。
   final int? port;
 
-  /// 是否连接本机 ArchoeraMvsync 内置 Subsonic 服务端。
-  /// 开启后连接地址为主机 + 协商端口（服务端 started 事件回传），
-  /// 服务端不可用（未运行/未注册）时连接报网络错误。
-  final bool isArchoeraServer;
-
-  /// 是否使用 https（仅外部服务端有意义；本机内置服务端恒为 http）。
+  /// 是否使用 https。
   final bool useHttps;
 
   final String username;
@@ -106,7 +97,6 @@ class StreamingServerConfig {
     StreamingServerType? type,
     String? host,
     int? port,
-    bool? isArchoeraServer,
     bool? useHttps,
     String? username,
     String? password,
@@ -120,7 +110,6 @@ class StreamingServerConfig {
       type: type ?? this.type,
       host: host ?? this.host,
       port: port ?? this.port,
-      isArchoeraServer: isArchoeraServer ?? this.isArchoeraServer,
       useHttps: useHttps ?? this.useHttps,
       username: username ?? this.username,
       password: password ?? this.password,
@@ -139,7 +128,6 @@ class StreamingServerConfig {
     type: type,
     host: host,
     port: port,
-    isArchoeraServer: isArchoeraServer,
     useHttps: useHttps,
     username: username,
     password: '',
@@ -148,33 +136,12 @@ class StreamingServerConfig {
     lastConnected: lastConnected,
   );
 
-  /// 本机 ArchoeraMvsync 内置 Subsonic 服务端配置：仅需填写主机
-  /// （localhost / 局域网 IP / IPv6 / 域名均可），端口由运行时自动协商。
-  factory StreamingServerConfig.ownSubsonic({
-    required String id,
-    required String host,
-    required String username,
-    required String password,
-    String name = '本机 ArchoeraMvsync',
-  }) {
-    return StreamingServerConfig(
-      id: id,
-      name: name,
-      type: StreamingServerType.subsonic,
-      host: host,
-      isArchoeraServer: true,
-      username: username,
-      password: password,
-    );
-  }
-
   Map<String, dynamic> toJson() => {
     'id': id,
     'name': name,
     'type': type.name,
     'host': host,
     if (port != null) 'port': port,
-    if (isArchoeraServer) 'isArchoeraServer': true,
     if (useHttps) 'useHttps': true,
     'username': username,
     'password': password,
@@ -205,7 +172,6 @@ class StreamingServerConfig {
           StreamingServerType.subsonic,
       host: resolvedHost,
       port: port,
-      isArchoeraServer: json['isArchoeraServer'] == true,
       useHttps: useHttps,
       username: json['username']?.toString() ?? '',
       password: json['password']?.toString() ?? '',
@@ -214,6 +180,22 @@ class StreamingServerConfig {
       lastConnected: (json['lastConnected'] as num?)?.toInt(),
     );
   }
+}
+
+/// host 转 URI 可用形式：IPv6 裸地址（含冒号）自动补 `[ ]`。
+String serverHostForUri(String host) {
+  if (host.startsWith('[')) return host;
+  if (host.contains(':')) return '[$host]';
+  return host;
+}
+
+/// 解析连接基础地址（不含尾斜杠）：`scheme://host[:port]`。
+String resolvedServerBaseUrl(StreamingServerConfig cfg) {
+  final host = serverHostForUri(cfg.host);
+  final scheme = cfg.useHttps ? 'https' : 'http';
+  final port = cfg.port;
+  if (port == null) return '$scheme://$host';
+  return '$scheme://$host:$port';
 }
 
 /// 添加/编辑表单提交时的 payload。
@@ -225,7 +207,6 @@ class StreamingServerInput {
     required this.username,
     required this.password,
     this.port,
-    this.isArchoeraServer = false,
     this.useHttps = false,
   });
 
@@ -233,7 +214,6 @@ class StreamingServerInput {
   final StreamingServerType type;
   final String host;
   final int? port;
-  final bool isArchoeraServer;
   final bool useHttps;
   final String username;
   final String password;
@@ -284,9 +264,6 @@ class StreamingListParams {
 ///
 /// [translation] / [romaji] 同样只来自服务端（tlyric / rlyric），格式分别由
 /// [translationFormat] / [romajiFormat] 标注。
-///
-/// [fetchOnline] 为 ArchoeraMvsync 服务端扩展标记：曲库无内嵌歌词，提示客户端
-/// 自行在线补全（仅我方服务端 + 我方客户端会出现；标准 Subsonic 客户端不受影响）。
 class StreamingLyrics {
   const StreamingLyrics({
     this.lrc,
@@ -296,7 +273,6 @@ class StreamingLyrics {
     this.translationFormat,
     this.romaji,
     this.romajiFormat,
-    this.fetchOnline = false,
   });
 
   final String? lrc;
@@ -306,7 +282,6 @@ class StreamingLyrics {
   final String? translationFormat;
   final String? romaji;
   final String? romajiFormat;
-  final bool fetchOnline;
 
   bool get hasLrc => lrc != null && lrc!.trim().isNotEmpty;
 

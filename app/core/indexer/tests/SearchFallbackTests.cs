@@ -67,7 +67,7 @@ internal static unsafe class SearchFallbackTests
     {
         var result = SearchFallback.Execute(db, new SearchRequest { Query = "晴天", Limit = 300 });
         var expected = OldLikeIds(db, "晴天");
-        Program.Check("fallback: 命中集合与旧 Dart LIKE 一致",
+        Program.Check("fallback: the hit set matches the old Dart LIKE",
             new HashSet<string>(result.Items.Select(i => i.TrackId), StringComparer.Ordinal)
                 .SetEquals(expected),
             $"expected={string.Join(',', expected.OrderBy(x => x))} " +
@@ -80,12 +80,12 @@ internal static unsafe class SearchFallbackTests
     {
         var ids = SearchFallback.Execute(db, new SearchRequest { Query = "晴天", Limit = 300 })
             .Items.Select(i => i.TrackId).ToList();
-        Program.Check("fallback: 权重 title > artist > album",
+        Program.Check("fallback: weights are title > artist > album",
             ids.Count == 3 && ids[0] == "f1" && ids[1] == "f2" && ids[2] == "f3",
             string.Join(',', ids));
         var scores = SearchFallback.Execute(db, new SearchRequest { Query = "晴天", Limit = 300 })
             .Items.Select(i => i.Score).ToList();
-        Program.Check("fallback: score 为字段权重 3/2/1",
+        Program.Check("fallback: the score is the field weight 3/2/1",
             scores.Count == 3 && scores[0] == 3 && scores[1] == 2 && scores[2] == 1,
             string.Join(',', scores));
     }
@@ -93,11 +93,11 @@ internal static unsafe class SearchFallbackTests
     private static void TotalAndPaging(string db)
     {
         var page = SearchFallback.Execute(db, new SearchRequest { Query = "晴天", Limit = 2 });
-        Program.Check("fallback: total 为全量匹配数（不受 limit 影响）",
+        Program.Check("fallback: total is the full match count (limit does not affect it)",
             page.Total == 3 && page.Items.Count == 2, $"total={page.Total} items={page.Items.Count}");
 
         var tail = SearchFallback.Execute(db, new SearchRequest { Query = "晴天", Limit = 2, Offset = 2 });
-        Program.Check("fallback: offset 切片且 total 不变",
+        Program.Check("fallback: offset slices and total stays the same",
             tail.Total == 3 && tail.Items.Count == 1 && tail.Items[0].TrackId == "f3",
             $"total={tail.Total} items={string.Join(',', tail.Items.Select(i => i.TrackId))}");
     }
@@ -105,7 +105,7 @@ internal static unsafe class SearchFallbackTests
     private static void EmptyQuery(string db)
     {
         var all = SearchFallback.Execute(db, new SearchRequest { Query = "", Limit = 300 });
-        Program.Check("fallback: 空查询返回整库",
+        Program.Check("fallback: an empty query returns the whole library",
             all.Total == 4 && all.Items.Count == 4,
             $"total={all.Total} items={all.Items.Count}");
     }
@@ -115,13 +115,13 @@ internal static unsafe class SearchFallbackTests
         var result = SearchFallback.Execute(
             db, new SearchRequest { Query = "晴天", Limit = 300, Highlight = true });
 
-        Program.Check("fallback: 标题高亮 [0,2) literal",
+        Program.Check("fallback: the title highlight [0,2) is literal",
             HasRange(result.Highlights, "f1", "title", 0, 2, "literal"));
-        Program.Check("fallback: 歌手高亮 [0,2) literal",
+        Program.Check("fallback: the artist highlight [0,2) is literal",
             HasRange(result.Highlights, "f2", "artist", 0, 2, "literal"));
-        Program.Check("fallback: 专辑高亮 [0,2) literal",
+        Program.Check("fallback: the album highlight [0,2) is literal",
             HasRange(result.Highlights, "f3", "album", 0, 2, "literal"));
-        Program.Check("fallback: 未开启 snippet 时不产出歌词片段",
+        Program.Check("fallback: without snippet no lyrics fragment is produced",
             result.Snippets.Count == 0 && result.Items.Count == 3);
     }
 
@@ -141,24 +141,24 @@ internal static unsafe class SearchFallbackTests
 
         var both = SearchDecorations.Build(
             db, "晴天", new[] { hexId }, includeLyrics: true);
-        Program.Check("decorate: 标题高亮 [0,2)",
+        Program.Check("decorate: the title highlight [0,2)",
             both.Highlights.TryGetValue(hexId, out var highlight)
             && highlight.Ranges.Any(r => r.Field == "title" && r.Start == 0 && r.End == 2
                 && r.Mode == "literal"),
             both.Highlights.TryGetValue(hexId, out var h) ? h.Ranges.Count.ToString() : "missing");
-        Program.Check("decorate: 片段含查询",
+        Program.Check("decorate: the snippet contains the query",
             both.Snippets.TryGetValue(hexId, out var snippet)
             && snippet.Text.Contains("晴天", StringComparison.Ordinal),
             both.Snippets.Count.ToString());
 
         var artist = SearchDecorations.Build(
             db, "B", new[] { hexId }, includeLyrics: false);
-        Program.Check("decorate: 多歌手按 \" / \" 连接定位 B[4,5)",
+        Program.Check("decorate: multiple artists joined by \" / \" locate B at [4,5)",
             artist.Highlights.TryGetValue(hexId, out var track)
             && track.Ranges.Any(r => r.Field == "artist" && r.Start == 4 && r.End == 5),
             artist.Highlights.TryGetValue(hexId, out var t) ? t.Ranges.Count.ToString() : "missing");
 
-        Program.Check("decorate: 空 ids / 空查询 / 库缺失均失败开放",
+        Program.Check("decorate: empty ids, an empty query and a missing library all fail open",
             SearchDecorations.Build(db, "晴天", Array.Empty<string>(), true).Highlights.Count == 0
             && SearchDecorations.Build(db, "", new[] { hexId }, true).Highlights.Count == 0
             && SearchDecorations.Build(
@@ -167,7 +167,7 @@ internal static unsafe class SearchFallbackTests
 
         var request = $$"""{"api":2,"query":"晴天","trackIds":["{{hexId}}"],"snippet":true}""";
         var code = CallDecorate(db, request, out var json);
-        Program.Check("decorate FFI: 成功返回 0", code == 0, $"code={code} json={json}");
+        Program.Check("decorate FFI: success returns 0", code == 0, $"code={code} json={json}");
         using (var doc = JsonDocument.Parse(json))
         {
             var rootEl = doc.RootElement;
@@ -178,7 +178,7 @@ internal static unsafe class SearchFallbackTests
                 json);
         }
 
-        Program.Check("decorate FFI: 库缺失 → 码 2",
+        Program.Check("decorate FFI: a missing library -> code 2",
             CallDecorate(Path.Combine(root, "missing.db"), request, out _) == 2);
 
         var tooMany = new StringBuilder("""{"api":2,"query":"晴天","trackIds":[""");
@@ -188,10 +188,10 @@ internal static unsafe class SearchFallbackTests
             tooMany.Append('"').Append(hexId).Append('"');
         }
         tooMany.Append("]}");
-        Program.Check("decorate FFI: 超过 300 个 id → 码 1",
+        Program.Check("decorate FFI: more than 300 ids -> code 1",
             CallDecorate(db, tooMany.ToString(), out _) == 1);
 
-        Program.Check("decorate FFI: 非 32 位十六进制 → 码 1",
+        Program.Check("decorate FFI: an id that is not 32 hex characters -> code 1",
             CallDecorate(db, """{"api":2,"query":"晴天","trackIds":["f1"]}""", out _) == 1);
     }
 
@@ -200,7 +200,7 @@ internal static unsafe class SearchFallbackTests
     {
         var request = """{"api":2,"query":"晴天","limit":300}""";
         var code = CallFallback(db, request, out var json);
-        Program.Check("fallback FFI: 成功返回 0", code == 0, $"code={code} json={json}");
+        Program.Check("fallback FFI: success returns 0", code == 0, $"code={code} json={json}");
         using (var doc = JsonDocument.Parse(json))
         {
             var rootEl = doc.RootElement;
@@ -208,7 +208,7 @@ internal static unsafe class SearchFallbackTests
             Program.Check("fallback FFI: api=2 / scheme=fallback@1",
                 rootEl.GetProperty("api").GetInt32() == 2
                 && rootEl.GetProperty("scheme").GetString() == "fallback@1");
-            Program.Check("fallback FFI: items / total / next=null / 无 explain",
+            Program.Check("fallback FFI: items, total, next=null and no explain",
                 items.GetArrayLength() == 3
                 && rootEl.GetProperty("total").GetInt64() == 3
                 && rootEl.GetProperty("next").ValueKind == JsonValueKind.Null
@@ -217,10 +217,10 @@ internal static unsafe class SearchFallbackTests
         }
 
         var missing = Path.Combine(root, "missing.db");
-        Program.Check("fallback FFI: 库缺失 → 码 2",
+        Program.Check("fallback FFI: a missing library -> code 2",
             CallFallback(missing, request, out _) == 2);
 
-        Program.Check("fallback FFI: 非法 JSON → 码 1",
+        Program.Check("fallback FFI: invalid JSON -> code 1",
             CallFallback(db, "{not json", out _) == 1);
     }
 

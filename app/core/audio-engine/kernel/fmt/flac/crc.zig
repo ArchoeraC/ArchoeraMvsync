@@ -73,11 +73,11 @@ pub inline fn crc16Update4(crc_: u16, b: *const [4]u8) u16 {
 
 const testing = std.testing;
 
-test "crc: CRC-8 ATM 标准校验向量（123456789 → 0xF4）" {
+test "crc: CRC-8 ATM standard check vector (123456789 -> 0xF4)" {
     try testing.expectEqual(@as(u8, 0xF4), crc8("123456789"));
 }
 
-test "crc: CRC-8 自反（含 CRC 字节校验和为 0）" {
+test "crc: CRC-8 is self-checking (including the CRC byte the sum is 0)" {
     // 对任意数据：先算 crc，再补上 crc 字节整体校验 → 0
     const data = "flac-frame-header-bytes";
     var buf: [data.len + 1]u8 = undefined;
@@ -86,7 +86,7 @@ test "crc: CRC-8 自反（含 CRC 字节校验和为 0）" {
     try testing.expectEqual(@as(u8, 0), crc8(&buf));
 }
 
-test "crc: CRC-16 ANSI 自反（含 CRC 字节校验和为 0）" {
+test "crc: CRC-16 ANSI is self-checking (including the CRC bytes the sum is 0)" {
     const data = "whole-frame-with-subframes-and-padding";
     var buf: [data.len + 2]u8 = undefined;
     @memcpy(buf[0..data.len], data);
@@ -94,7 +94,7 @@ test "crc: CRC-16 ANSI 自反（含 CRC 字节校验和为 0）" {
     try testing.expectEqual(@as(u16, 0), crc16(&buf));
 }
 
-test "crc: 逐字节与一次性结果一致" {
+test "crc: byte-by-byte equals the one-shot result" {
     const data = "incremental-equivalence";
     var c: u8 = 0;
     var d: u16 = 0;
@@ -106,7 +106,7 @@ test "crc: 逐字节与一次性结果一致" {
     try testing.expectEqual(crc16(data), d);
 }
 
-test "crc: word 级 unrolled 与逐字节一致 + 逐位参考对照" {
+test "crc: word-level unrolled matches byte-by-byte plus the bitwise reference" {
     const data = "0102030405060708090a0b";
     var c: u8 = 0;
     var d: u16 = 0;

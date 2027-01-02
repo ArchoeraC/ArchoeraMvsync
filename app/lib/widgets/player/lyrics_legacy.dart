@@ -31,8 +31,9 @@ import '../../services/lyrics/lyric_line.dart';
 import 'lyrics_shared/lyrics_layout.dart';
 import '../../l10n/l10n.dart';
 import '../common/anim.dart';
+import '../common/press_feedback.dart';
 import '../common/smooth_wheel_scroll_controller.dart';
-import 'lyrics_edge_fade.dart';
+import 'lyrics_shared/lyrics_row_visual.dart';
 import 'lyrics_shared/lyrics_balance.dart';
 
 part 'lyrics_legacy/lyrics_legacy_build.dart';

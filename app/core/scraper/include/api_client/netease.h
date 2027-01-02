@@ -31,14 +31,14 @@ public:
         };
         if (httpGet(url, body, &code, pubHdrs) && code == 200) {
             parsePublicSearch(body, songs);
-            SCRAPER_LOGI(NULL, "[scraper]   网易云公开 API 返回 %zu 条结果", songs.size());
+            SCRAPER_LOGI(NULL, "[scraper]   Netease public API returned %zu results", songs.size());
         } else {
-            SCRAPER_LOGW(NULL, "[scraper]   网易云公开 API 失败: HTTP %ld，尝试 weapi...", code);
+            SCRAPER_LOGW(NULL, "[scraper]   Netease public API failed: HTTP %ld, trying weapi...", code);
         }
 
         // 公开 API 无结果时回退到 weapi 加密搜索
         if (songs.empty() && encryptedSearch(title, songs)) {
-            SCRAPER_LOGI(NULL, "[scraper]   网易云 weapi 搜索返回 %zu 条结果", songs.size());
+            SCRAPER_LOGI(NULL, "[scraper]   Netease weapi search returned %zu results", songs.size());
         }
         // weapi 失败时回退到 linuxapi（AES-128-ECB，无需 RSA，更可靠）
         if (songs.empty()) {
@@ -58,7 +58,7 @@ public:
                         }
                     }
                 }
-                SCRAPER_LOGI(NULL, "[scraper]   网易云 linuxapi 回填封面: %zu 条结果",
+                SCRAPER_LOGI(NULL, "[scraper]   Netease linuxapi backfilled cover: %zu results",
                              lsongs.size());
             }
         }
@@ -147,7 +147,7 @@ private:
         };
         if (!httpPost("https://music.163.com/api/linux/forward",
                        postData, body, &code, hdrs) || code != 200) {
-            SCRAPER_LOGE(NULL, "[scraper]   网易云 linuxapi 失败: HTTP %ld, body=%s",
+            SCRAPER_LOGE(NULL, "[scraper]   Netease linuxapi failed: HTTP %ld, body=%s",
                          code, body.substr(0, 200).c_str());
             return false;
         }
@@ -171,10 +171,10 @@ private:
                 cs.resource = "netease";
                 songs.push_back(std::move(cs));
             }
-            SCRAPER_LOGI(NULL, "[scraper]   网易云 linuxapi 返回 %zu 条结果", songs.size());
+            SCRAPER_LOGI(NULL, "[scraper]   Netease linuxapi returned %zu results", songs.size());
             return !songs.empty();
         } catch (const json::exception& e) {
-            SCRAPER_LOGE(NULL, "[scraper]   网易云 linuxapi 解析失败: %s", e.what());
+            SCRAPER_LOGE(NULL, "[scraper]   Netease linuxapi parse failed: %s", e.what());
             return false;
         }
     }
@@ -199,13 +199,13 @@ private:
         };
         if (!httpPost("https://music.163.com/weapi/cloudsearch/get/web",
                        formData, body, &code, hdrs) || code != 200) {
-            SCRAPER_LOGE(NULL, "[scraper]   网易云 weapi POST 失败: HTTP %ld, body=%s",
+            SCRAPER_LOGE(NULL, "[scraper]   Netease weapi POST failed: HTTP %ld, body=%s",
                          code, body.substr(0, 200).c_str());
             return false;
         }
         parseWeapiSearch(body, songs);
         if (songs.empty()) {
-            SCRAPER_LOGW(NULL, "[scraper]   网易云 weapi 返回 0 条结果, body=%s",
+            SCRAPER_LOGW(NULL, "[scraper]   Netease weapi returned 0 results, body=%s",
                          body.substr(0, 300).c_str());
         }
         return !songs.empty();
@@ -407,9 +407,9 @@ private:
                         albumKeys += ",";
                     }
                     SCRAPER_LOGD(NULL,
-                        "[scraper]   网易云公开 API 首个结果: name=%s, artist=%s, album=%s, albumImg=%s, album.keys=%s",
+                        "[scraper]   Netease public API first result: name=%s, artist=%s, album=%s, albumImg=%s, album.keys=%s",
                         cs.name.c_str(), cs.artist.c_str(), cs.album.c_str(),
-                        (cs.albumImg.empty() ? "(空，需要linuxapi回填)" : cs.albumImg.c_str()),
+                        (cs.albumImg.empty() ? "(empty, needs linuxapi backfill)" : cs.albumImg.c_str()),
                         albumKeys.c_str());
                 }
                 cs.resource = "netease";
@@ -441,7 +441,7 @@ private:
                 // 首个结果输出调试信息
                 if (songs.empty()) {
                     SCRAPER_LOGD(NULL,
-                        "[scraper]   网易云 weapi 首个结果: name=%s, artist=%s, album=%s, albumImg=%s",
+                        "[scraper]   Netease weapi first result: name=%s, artist=%s, album=%s, albumImg=%s",
                         cs.name.c_str(), cs.artist.c_str(), cs.album.c_str(),
                         cs.albumImg.c_str());
                 }

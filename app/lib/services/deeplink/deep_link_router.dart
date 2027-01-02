@@ -56,7 +56,7 @@ class DeepLinkRouter {
 
   void _dispatch(Uri uri) {
     if (uri.scheme != 'archoera') {
-      Log.i('deeplink', '忽略未知深链 scheme=${uri.scheme}');
+      Log.i('deeplink', 'ignoring unknown deep link scheme=${uri.scheme}');
       return;
     }
     final path = uri.pathSegments;

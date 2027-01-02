@@ -166,7 +166,7 @@ Future<void> _pumpVutron(
 }
 
 void main() {
-  testWidgets('legacy 引擎：左栏控制 + 左对齐歌词 + 共享配色', (tester) async {
+  testWidgets('legacy engine: left column controls + left aligned lyrics + shared palette', (tester) async {
     await _pumpVutron(tester, prefs: _prefsData('legacy'));
     expect(find.byType(PlaybackProgressSlider), findsOneWidget);
     expect(find.byType(LyricsLegacy), findsOneWidget);
@@ -176,27 +176,40 @@ void main() {
     expect(view.unplayedColor, const Color(_unplayed));
     expect(view.textAlign, TextAlign.left);
     expect(view.inactiveScale, 0.95);
-    // 渐隐由共享歌词区遮罩承担（SPlayer 的 10%/25% 非线性 mask）。
-    expect(find.byType(LyricsEdgeFade), findsOneWidget);
+    // 默认逐行渐隐（零离屏层）：legacy 也由列表自身乘行透明度，不再套 ShaderMask。
+    expect(view.fadeEdges, isTrue);
+    expect(find.byType(LyricsEdgeFade), findsNothing);
     expect(view.currentFontSize, view.fontSize);
 
-    // 播放键：椭圆胶囊（横向长于纵向），实心底色跟随主题色。
+    // 播放键：暂停态插槽随形状收成方形宽（两侧控件跟随收紧）。
     final scheme = Theme.of(tester.element(find.byType(Scaffold))).colorScheme;
     final playButton = tester.widget<PlayPauseButton>(
       find.byType(PlayPauseButton),
     );
     expect(playButton.playing, isFalse);
-    final pill = tester.getSize(find.byType(PlayPauseButton));
-    expect(pill.width, greaterThan(pill.height));
+    final slot = tester.getSize(find.byType(PlayPauseButton));
+    expect(
+      slot.width,
+      closeTo(slot.height, 0.001),
+      reason: 'the paused slot equals the square width (no longer an ellipse placeholder)',
+    );
+    final pillFinder = find.descendant(
+      of: find.byType(PlayPauseButton),
+      matching: find.byType(Container),
+    );
+    final body = tester.getSize(pillFinder.first);
+    expect(body.width, closeTo(body.height, 0.001), reason: 'the paused state is a 1:1 square');
+    expect(
+      ((tester.widget<Container>(pillFinder.first).decoration! as BoxDecoration)
+                  .borderRadius!
+              as BorderRadius)
+          .topLeft
+          .x,
+      closeTo(body.height * PlayPauseButton.radiusFactor, 0.001),
+      reason: 'the paused state is a rounded square (not a circle or half circle)',
+    );
     final fill =
-        (tester
-                    .widget<AnimatedContainer>(
-                      find.descendant(
-                        of: find.byType(PlayPauseButton),
-                        matching: find.byType(AnimatedContainer),
-                      ),
-                    )
-                    .decoration!
+        (tester.widget<Container>(pillFinder.first).decoration!
                 as BoxDecoration)
             .color;
     expect(fill, scheme.primary);
@@ -214,7 +227,7 @@ void main() {
     expect(lineColumn.crossAxisAlignment, CrossAxisAlignment.start);
   });
 
-  testWidgets('AMLL 引擎：按偏好接入物理歌词墙并共享配色', (tester) async {
+  testWidgets('AMLL engine: mounts the physics lyrics wall per prefs and shares the palette', (tester) async {
     await _pumpVutron(tester, prefs: _prefsData('amll'));
     final wall = tester.widget<AmllPhysicsWall>(find.byType(AmllPhysicsWall));
     expect(wall.playedColor, const Color(_played));
@@ -227,7 +240,7 @@ void main() {
     expect(find.byType(LyricsLegacy), findsNothing);
   });
 
-  testWidgets('歌词墙引擎：接入四层重写墙并共享配色', (tester) async {
+  testWidgets('lyrics wall engine: mounts the four-layer rewrite wall and shares the palette', (tester) async {
     await _pumpVutron(tester, prefs: _prefsData('wall'));
     final wall = tester.widget<LyricsWall>(find.byType(LyricsWall));
     expect(wall.playedColor, const Color(_played));
@@ -239,7 +252,7 @@ void main() {
     expect(find.byType(LyricsEdgeFade), findsNothing);
   });
 
-  testWidgets('关闭歌词：经典布局只保留居中的封面/控制区', (tester) async {
+  testWidgets('lyrics off: the classic layout keeps only the centered artwork / controls', (tester) async {
     await _pumpVutron(tester, prefs: _prefsData('legacy'), showLyrics: false);
     expect(find.byType(LyricsLegacy), findsNothing);
     expect(find.byType(AmllPhysicsWall), findsNothing);
@@ -247,7 +260,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('开关歌词：左栏平移居中，歌词槽滑出而非整棵替换', (tester) async {
+  testWidgets('toggling lyrics: the left column shifts to center and the lyrics slot slides out instead of being replaced', (tester) async {
     await tester.binding.setSurfaceSize(const Size(1200, 720));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     final showLyrics = ValueNotifier(true);
@@ -258,28 +271,28 @@ void main() {
       showLyricsListenable: showLyrics,
     );
     final before = tester.getCenter(find.byType(PlayPauseButton)).dx;
-    expect(before, lessThan(400), reason: '有歌词时左栏在左半区');
+    expect(before, lessThan(400), reason: 'the left column sits in the left half when lyrics are shown');
 
     showLyrics.value = false;
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 180));
     final mid = tester.getCenter(find.byType(PlayPauseButton)).dx;
-    expect(mid, greaterThan(before + 20), reason: '左栏应在平移中');
-    expect(mid, lessThan(580), reason: '不应瞬间跳到页面中心');
+    expect(mid, greaterThan(before + 20), reason: 'the left column is mid-translation');
+    expect(mid, lessThan(580), reason: 'does not jump to the page center immediately');
     expect(
       find.byType(PlayerLyricsBlock),
       findsOneWidget,
-      reason: '歌词槽仍在滑出，不能整棵替换',
+      reason: 'the lyrics slot is still sliding out and must not be replaced',
     );
 
     await tester.pump(const Duration(milliseconds: 800));
     final after = tester.getCenter(find.byType(PlayPauseButton)).dx;
     expect(after, greaterThan(mid + 20));
-    expect(after, closeTo(600, 24), reason: '最终应在页面中心');
+    expect(after, closeTo(600, 24), reason: 'ends at the page center');
     expect(find.byType(PlayerLyricsBlock), findsNothing);
   });
 
-  testWidgets('底部频谱：贴底 90px，且叠加不参与布局', (tester) async {
+  testWidgets('bottom spectrum: 90 px at the bottom, overlaid outside the layout', (tester) async {
     // 关闭频谱时的控件位置作为基线。
     await _pumpVutron(
       tester,
@@ -303,7 +316,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('底部细频谱：关闭时零高度（不渲染、不占位）', (tester) async {
+  testWidgets('bottom thin spectrum: zero height when off (not rendered, no layout space)', (tester) async {
     await _pumpVutron(
       tester,
       prefs: {..._prefsData('legacy'), enableSpectrumKey: false},
@@ -312,7 +325,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('竖向页面：封面/信息在上，歌词居中，控制区固定底部', (tester) async {
+  testWidgets('portrait page: artwork / info on top, lyrics centered, controls fixed at the bottom', (tester) async {
     await tester.binding.setSurfaceSize(const Size(640, 960));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await _pumpVutron(
@@ -331,7 +344,7 @@ void main() {
     expect(view.textAlign, TextAlign.left);
   });
 
-  testWidgets('竖向页面关闭歌词：封面/控制区居中而控制区不丢', (tester) async {
+  testWidgets('portrait page with lyrics off: the artwork / controls stay centered and nothing is lost', (tester) async {
     await tester.binding.setSurfaceSize(const Size(640, 960));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await _pumpVutron(
@@ -345,10 +358,10 @@ void main() {
     expect(find.byType(PlayPauseButton), findsOneWidget);
   });
 
-  testWidgets('进度条与音量条：共用滑动条且左右边缘对齐', (tester) async {
+  testWidgets('progress and volume bars: shared slider with aligned left and right edges', (tester) async {
     await _pumpVutron(tester, prefs: _prefsData('legacy'));
     final sliders = find.byType(PlaybackSlider);
-    expect(sliders, findsNWidgets(2), reason: '进度条与音量条都用 PlaybackSlider');
+    expect(sliders, findsNWidgets(2), reason: 'both the progress and volume bars use PlaybackSlider');
 
     final progress = tester.getRect(sliders.at(0));
     final volume = tester.getRect(sliders.at(1));
@@ -370,7 +383,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('悬停进度条也不展开滑块圆点（纯条）', (tester) async {
+  testWidgets('hovering the progress bar does not expand the slider thumb (bar only)', (tester) async {
     await _pumpVutron(tester, prefs: _prefsData('legacy'));
     final progress = find.byType(PlaybackProgressSlider);
     final center = tester.getCenter(progress);

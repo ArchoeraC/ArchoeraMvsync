@@ -244,12 +244,14 @@ code {
   transform: none;
 }
 
-.js-reveal [data-media-reveal] {
+/* 裁切放在子级媒体上：clip-path 若直接裁在被 IntersectionObserver 观察的
+   容器上，会让目标的有效可视区域变成 0，观察器永远判定未相交，is-in 无法加上。 */
+.js-reveal [data-media-reveal] > img {
   clip-path: inset(0 0 100% 0);
   transition: clip-path 1000ms var(--ease-out-expo) var(--d, 0ms);
 }
 
-.js-reveal [data-media-reveal].is-in {
+.js-reveal [data-media-reveal].is-in > img {
   clip-path: inset(0 0 0 0);
 }
 
@@ -2949,7 +2951,8 @@ html.preview .showcase-step[data-reveal] {
   transition: none !important;
 }
 
-html.preview [data-media-reveal] {
+html.preview [data-media-reveal],
+html.preview [data-media-reveal] > img {
   clip-path: none !important;
   transition: none !important;
 }
@@ -3526,6 +3529,10 @@ html.preview .engine-spectrum-wide span {
   .js-reveal [data-media-reveal] {
     opacity: 1 !important;
     transform: none !important;
+    clip-path: none !important;
+  }
+
+  .js-reveal [data-media-reveal] > img {
     clip-path: none !important;
   }
 

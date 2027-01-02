@@ -15,6 +15,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:archoera_mvsync/widgets/player/background/fluid_background.dart';
+import 'package:archoera_mvsync/widgets/player/background/palette_fluid_background.dart';
 
 Future<String> _writeTempCover() async {
   final recorder = ui.PictureRecorder();
@@ -39,21 +40,21 @@ Widget _wrap(Widget child) => ProviderScope(
 );
 
 void main() {
-  test('离屏尺寸按物理像素计算（不再漏乘 DPR）', () {
+  test('the offscreen size uses physical pixels (DPR is no longer missed)', () {
     expect(fluidRenderSize(1920, 1080, 1, 0.5), (width: 960, height: 540));
     // 高 DPI：与上游 clientWidth * DPR * renderScale 同档。
     expect(fluidRenderSize(1920, 1080, 2, 0.5), (width: 1920, height: 1080));
     expect(fluidRenderSize(1, 1, 1, 0.25), (width: 1, height: 1));
   });
 
-  testWidgets('无封面时构建且无异常', (tester) async {
+  testWidgets('builds without artwork and without exceptions', (tester) async {
     await tester.pumpWidget(_wrap(const FluidBackground()));
     await tester.pump(const Duration(milliseconds: 50));
     expect(tester.takeException(), isNull);
     expect(find.byType(FluidBackground), findsOneWidget);
   });
 
-  testWidgets('有封面持续动画无异常', (tester) async {
+  testWidgets('keeps animating with artwork and without exceptions', (tester) async {
     late final String path;
     await tester.runAsync(() async {
       path = await _writeTempCover();
@@ -74,7 +75,7 @@ void main() {
     expect(find.byType(CustomPaint), findsWidgets);
   });
 
-  testWidgets('性能模式（animate=false）不启动动画且无异常', (tester) async {
+  testWidgets('performance mode (animate=false) starts no animation and does not throw', (tester) async {
     late final String path;
     await tester.runAsync(() async {
       path = await _writeTempCover();
@@ -88,7 +89,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('renderScale 离屏路径（测试环境回退直绘）无异常', (tester) async {
+  testWidgets('the renderScale offscreen path (direct draw fallback under test) does not throw', (tester) async {
     late final String path;
     await tester.runAsync(() async {
       path = await _writeTempCover();
@@ -105,5 +106,26 @@ void main() {
       await tester.pump(const Duration(milliseconds: 16));
     }
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('palette fluid renderers build and report ready under the shader fallback', (tester) async {
+    for (final id in const ['twist', 'aurora', 'metaball', 'marbling']) {
+      var ready = false;
+      await tester.pumpWidget(
+        _wrap(
+          PaletteFluidBackground(
+            key: ValueKey(id),
+            renderer: id,
+            onReady: () => ready = true,
+          ),
+        ),
+      );
+      for (var i = 0; i < 5; i++) {
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      expect(tester.takeException(), isNull, reason: id);
+      expect(find.byType(PaletteFluidBackground), findsOneWidget, reason: id);
+      expect(ready, isTrue, reason: id);
+    }
   });
 }

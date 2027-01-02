@@ -17,6 +17,7 @@ import '../core/crypto.dart';
 import '../core/request.dart';
 import '../core/session.dart';
 import '../core/types.dart';
+import '../../../l10n/l10n.dart' show currentL10n;
 
 const _loginBaseUrl = 'https://login-user.kugou.com';
 
@@ -49,14 +50,14 @@ KgModule kgLoginQrKey = (params) async {
   });
   final data = body['data'];
   final key = data is Map ? (data['qrcode'] ?? '').toString() : '';
-  if (key.isEmpty) throw KgApiException('KG 二维码 key 缺失');
+  if (key.isEmpty) throw KgApiException(currentL10n().kgErrQrKeyEmpty);
   return {'code': 200, 'key': key, 'content': '$kgQrLoginPage?qrcode=$key'};
 };
 
 /// 轮询扫码状态：`{code:200, status, nickname, avatarUrl}`
 KgModule kgLoginQrCheck = (params) async {
   final key = '${params['key'] ?? ''}'.trim();
-  if (key.isEmpty) throw KgApiException('KG 二维码 key 缺失');
+  if (key.isEmpty) throw KgApiException(currentL10n().kgErrQrKeyEmpty);
 
   final body = await _request('/v2/get_userinfo_qrcode', {
     'plat': 4,

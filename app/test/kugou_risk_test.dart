@@ -15,7 +15,7 @@ import 'package:archoera_mvsync/services/kugou/kugou_risk.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  test('行为指纹包含窗口/滚动/鼠标事件且非空', () {
+  test('the behavior fingerprint includes window/scroll/mouse events and is non-empty', () {
     final data = kgGenerateBehaviorData(random: Random(7));
     expect(data, isNotEmpty);
     expect(data, startsWith('5,0,0:5,')); // 初始 type-5 + 哨兵
@@ -24,7 +24,7 @@ void main() {
     expect(data.split(':').every((e) => e.split(',').length >= 3), isTrue);
   });
 
-  test('edt 可用 sid 内的 AES key 解密回行为明文', () {
+  test('edt decrypts back to the behavior plaintext with the AES key inside sid', () {
     final sidEdt = kgGenerateSidEdt(
       mid: '1234567890',
       userid: '42',
@@ -51,13 +51,13 @@ void main() {
     expect(plain, contains('data=5,0,0:'));
   });
 
-  test('SSA 异常携带 eventid', () {
+  test('the SSA exception carries an eventid', () {
     final e = KgRiskVerifyException('evt-1');
     expect(e.eventId, 'evt-1');
     expect(e, isA<KgApiException>());
   });
 
-  test('kgGet 读到 ssa-code 响应头时抛验证异常', () async {
+  test('kgGet throws a verification exception on an ssa-code response header', () async {
     final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     addTearDown(() => server.close(force: true));
     server.listen((req) async {
@@ -78,7 +78,7 @@ void main() {
     );
   });
 
-  test('ssa-code + 成功响应不误判为验证失败', () async {
+  test('ssa-code with a successful response is not mistaken for a verification failure', () async {
     final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     addTearDown(() => server.close(force: true));
     server.listen((req) async {
@@ -92,7 +92,7 @@ void main() {
     expect(body['status'], 1);
   });
 
-  test('kgPost 读到 ssa-code 响应头时抛验证异常', () async {
+  test('kgPost throws a verification exception on an ssa-code response header', () async {
     final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     addTearDown(() => server.close(force: true));
     server.listen((req) async {

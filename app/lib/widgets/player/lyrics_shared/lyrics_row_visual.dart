@@ -39,16 +39,25 @@ double lyricsInactiveRowAlpha({
   return alpha;
 }
 
-/// 行中心 [centerY] 处的上下渐隐保留量（[edgeFade] 关闭或视口无效时恒为 1）。
+/// 行块 `[top, bottom]` 的上下渐隐保留量（[edgeFade] 关闭或视口无效时恒为 1）。
 ///
 /// 逐行模式把外层 `ShaderMask` 的面积级离屏层换成「绘制时乘 alpha」：零离屏层、
-/// 零额外纹理，代价是阶梯式淡出（行中心取样）。
+/// 零额外纹理，代价是整行同一透明度（不是逐像素渐变）。
+///
+/// 按**行块外缘**而不是行中心取样，并且**部分越出视口的行直接返回 0**：
+/// 被视口裁掉一半的行若仍以非零 alpha 露出，切口就是一条硬边；先在
+/// 视口外把 alpha 收到 0，行完整进入视口后再从 0 平滑淡入，硬切自然消失。
 double lyricsRowEdgeAlpha({
-  required double centerY,
+  required double top,
+  required double bottom,
   required double viewHeight,
   required bool edgeFade,
 }) {
   if (!edgeFade) return 1.0;
   if (viewHeight <= 0) return 1.0;
-  return lyricsEdgeFadeAt(centerY / viewHeight);
+  // 只要还有一部分在视口外，就整行暂隐（不露出被硬切的字形）。
+  if (top < 0 || bottom > viewHeight) return 0.0;
+  final aTop = lyricsEdgeFadeAt(top / viewHeight);
+  final aBottom = lyricsEdgeFadeAt(bottom / viewHeight);
+  return math.min(aTop, aBottom);
 }

@@ -100,10 +100,10 @@ def write_report(m: dict) -> None:
     L.append("> 对象：**真实产物** `app/core/indexer`（C# **EraStore** 索引器，`Analyzer` + `IndexerEngine` + `EraStore`）。")
     L.append("> ")
     L.append("> ⚠ 本文件后续若出现 FTS5 / `search.db` / `dbstat` 的‘根因定位’段落，均写于 v7 时代，"
-             "只作沿革；现状以 `docs/local-search-indexer-t314-gate.md` 为准。")
+             "只作沿革；现状以 `docs/search-spec-v1.md` 为准。")
     L.append("> harness：`app/core/indexer/bench/`（确定性语料生成器 + 跑测编排 + 进程内查询 harness，"
              "MATCH 构造与生产查询编译器 `app/core/indexer/SearchQuery.cs` 同构）。")
-    L.append("> 判定依据：设计文档 `docs/local-search-index-plan.md` §2.2（预算）/ §5.5（条件触发）/ §7.3–7.4 / §8 / §10（P0/P5）。")
+    L.append("> 判定依据：`docs/search-spec-v1.md`（预算 / 条件触发 / 阶段验收）；历史设计见 `docs/archive/local-search-index-plan.md`。")
     cmd = f"`bash app/core/indexer/bench/run_bench.sh`（N={n}"
     cmd += "，`--with-lrc`" if with_lrc else ""
     cmd += f"，查询 LIMIT={','.join(str(x) for x in limits)}）"

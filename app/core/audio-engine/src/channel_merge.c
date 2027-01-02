@@ -54,13 +54,13 @@ ChannelMerge* channel_merge_create(int channels)
 #if defined(HAS_ARCHOERA_KERNEL)
     cm->zk = zk_dsp_channel_merge_create(channels);
     if (cm->zk) {
-        ERA_LOGI(NULL, "%s 创建（内核）: %dch gain=%.4f\n",
+        ERA_LOGI(NULL, "%s created (kernel): %d ch gain=%.4f\n",
                  LOG_TAG, channels, cm->gain);
         return cm;
     }
 #endif
 
-    ERA_LOGI(NULL, "%s 创建（C）: %dch gain=%.4f\n",
+    ERA_LOGI(NULL, "%s created (C): %d ch gain=%.4f\n",
              LOG_TAG, channels, cm->gain);
     return cm;
 }

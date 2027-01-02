@@ -29,16 +29,209 @@ inline fn dequantizeCoeff(mantissa: i32, exponent: i32) f32 {
     return @as(f32, @floatFromInt(mantissa)) * scale_factors[e];
 }
 
-/// 读 n 位并符号扩展（对照 验收基准 get_sbits）。
-fn getSBits(gb: *BitReader, n: u6) !i32 {
-    const raw = try gb.readBits(n);
-    const sign_bit: u32 = @as(u32, 1) << @intCast(n - 1);
-    if ((raw & sign_bit) != 0) {
-        return @as(i32, @bitCast(raw | (~@as(u32, 0) << @intCast(n))));
+/// 反量化缩放查表（256 项，按 i8 指数的位模式索引）：与 dequantizeCoeff 的
+/// 钳位语义逐值一致 —— 负指数钳到 0（2^0 = 1.0），>24 钳到 24（2^-24）。
+/// 逐系数省掉 2 次比较 + 2 次条件传送。
+const deq_tab: [256]f32 = blk: {
+    var tab: [256]f32 = undefined;
+    for (0..256) |i| {
+        const e: i32 = @as(i8, @bitCast(@as(u8, @intCast(i))));
+        tab[i] = scale_factors[@intCast(std.math.clamp(e, 0, 24))];
     }
-    return @intCast(raw);
+    break :blk tab;
+};
+
+/// 反量化（指数以 i8 位模式直接查表）。
+inline fn dequantizeCoeffByte(mantissa: i32, exp_byte: i8) f32 {
+    return @as(f32, @floatFromInt(mantissa)) * deq_tab[@as(u8, @bitCast(exp_byte))];
 }
 
+/// bap → 有效量化位数（256 项，已含 bap>15 钳到 15 的规则）。
+/// 查表取代每个 bap>=6 系数上的「比较 + 条件传送 + 表索引」。
+const qbits_by_bap: [256]u6 = blk: {
+    var tab: [256]u6 = undefined;
+    for (0..256) |i| {
+        tab[i] = @intCast(t.quantization_tab[@min(i, 15)]);
+    }
+    break :blk tab;
+};
+
+/// bap → 「保留最高 qbits 位」的掩码（256 项 u64）。
+/// 与 qbits_by_bap 配合，把 bap>=6 的「符号扩展 → 左移 (32-qbits) → 算术右移 8」
+/// 三步换成「与掩码 + 算术右移 40」两步：掩码取到位于字最高端的 qbits 位有效尾数，
+/// 再整体算术右移 40 即得 signext(qbits 位) << (24-qbits)，逐值等价（见单元测试）。
+const mask_by_bap: [256]u64 = blk: {
+    var tab: [256]u64 = undefined;
+    for (0..256) |i| {
+        const n: u7 = @intCast(t.quantization_tab[@min(i, 15)]);
+        // bap=0 的条目在解码器中不会走到本表；n=0 时移 64 位无定义，置零掩码即可
+        tab[i] = if (n == 0) 0 else ~@as(u64, 0) << @intCast(64 - n);
+    }
+    break :blk tab;
+};
+
+/// 8 字节大端窗口加载（窗口起点为 byte_pos）。
+/// fast=true：调用方已保证 byte_pos+8 <= data.len，直接单次大端加载；
+/// fast=false：窗口越界时逐字节拼接并把不足的位补到最低端（与 BitReader 一致）。
+inline fn windowWord(comptime fast: bool, data: []const u8, byte_pos: usize) u64 {
+    if (fast or byte_pos + 8 <= data.len)
+        return std.mem.readInt(u64, data[byte_pos..][0..8], .big);
+    var v: u64 = 0;
+    var i: usize = 0;
+    while (i < 8 and byte_pos + i < data.len) : (i += 1) {
+        v = (v << 8) | data[byte_pos + i];
+    }
+    return v << @intCast((8 - i) * 8);
+}
+
+/// 从本地位游标读 n 位（1..=16），成功写入新游标并返回位值，越界返回 null。
+/// fast=true：调用方已保证整段区间的位耗不会越过「8 字节窗口安全区」，
+/// 直接单次大端 u64 加载取最高位（省掉每次的剩余位与窗口边界检查）；
+/// fast=false：与 BitReader.readBits 逐条等价的检查与尾部拼接。
+inline fn readLocal(comptime fast: bool, data: []const u8, len: usize, bp: *usize, n: u6) ?u32 {
+    const p = bp.*;
+    if (!fast and p + n > len * 8) return null;
+    const byte_pos = p >> 3;
+    const off: u6 = @intCast(p & 7);
+    const word: u64 = windowWord(fast, data, byte_pos);
+    bp.* = p + n;
+    const aligned: u64 = word << off;
+    const rsh: u6 = @intCast(@as(u7, 64) - n);
+    return @truncate(aligned >> rsh);
+}
+
+/// 逐系数尾数解包 + 反量化的主循环，处理 [freq, end_freq)。
+/// fast=true：只要游标仍在 8 字节窗口安全区（bp <= fast_limit）就无检查直读，
+/// 触及边界即停在该系数处交由慢路径收尾；fast=false：逐次做边界检查。
+/// 两条路径产出的位值、消耗位数与越界失败点逐位一致。
+/// 返回 { 是否位流损坏, 已处理到的 freq }。
+const LoopResult = struct { err: bool, freq: usize };
+
+/// 解码单个系数的尾数并反量化写入 coeff_row[freq]；返回 true=位流损坏。
+/// bap 分档同 ac3DecodeTransformCoeffsCh 的说明。
+inline fn coeffBody(
+    comptime fast: bool,
+    data: []const u8,
+    len: usize,
+    bp: *usize,
+    freq: usize,
+    bap: u8,
+    dexp_row: []const i8,
+    s: *Ctx,
+    coeff_row: []f32,
+    dither: bool,
+    m: *MantGroups,
+) bool {
+    // 尾数一律以 f32 落定：bap<=5 直接取 f32 表（省掉每系数一次 cvtsi2ss），
+    // bap0 抖动与 bap>=6 由位流/PRNG 产生，仅在这两档做一次转换。
+    var mant_f: f32 = 0;
+    switch (bap) {
+        0 => {
+            if (dither) {
+                const r = s.jitter.next();
+                const mantissa: i32 = @bitCast(@as(u32, ((r >> 8) *% 181) >> 8) -% 5931008);
+                mant_f = @floatFromInt(mantissa);
+            } else {
+                // 无位数、无抖动 → 系数恒 0（免去 float 反量化）
+                coeff_row[freq] = 0;
+                return false;
+            }
+        },
+        1 => {
+            if (m.b1 != 0) {
+                m.b1 -= 1;
+                mant_f = m.b1_mant[@intCast(m.b1)];
+            } else {
+                const bits = readLocal(fast, data, len, bp, 5) orelse return true;
+                mant_f = t.bap1_mantissas_f[bits][0];
+                m.b1_mant[1] = t.bap1_mantissas_f[bits][1];
+                m.b1_mant[0] = t.bap1_mantissas_f[bits][2];
+                m.b1 = 2;
+            }
+        },
+        2 => {
+            if (m.b2 != 0) {
+                m.b2 -= 1;
+                mant_f = m.b2_mant[@intCast(m.b2)];
+            } else {
+                const bits = readLocal(fast, data, len, bp, 7) orelse return true;
+                mant_f = t.bap2_mantissas_f[bits][0];
+                m.b2_mant[1] = t.bap2_mantissas_f[bits][1];
+                m.b2_mant[0] = t.bap2_mantissas_f[bits][2];
+                m.b2 = 2;
+            }
+        },
+        3 => {
+            mant_f = t.bap3_mantissas_f[readLocal(fast, data, len, bp, 3) orelse return true];
+        },
+        4 => {
+            if (m.b4 != 0) {
+                m.b4 = 0;
+                mant_f = m.b4_mant;
+            } else {
+                const bits = readLocal(fast, data, len, bp, 7) orelse return true;
+                mant_f = t.bap4_mantissas_f[bits][0];
+                m.b4_mant = t.bap4_mantissas_f[bits][1];
+                m.b4 = 1;
+            }
+        },
+        5 => {
+            mant_f = t.bap5_mantissas_f[readLocal(fast, data, len, bp, 4) orelse return true];
+        },
+        else => {
+            const qbits: u6 = qbits_by_bap[bap];
+            const p = bp.*;
+            if (!fast and p + qbits > len * 8) return true;
+            const byte_pos = p >> 3;
+            const off: u6 = @intCast(p & 7);
+            const word = windowWord(fast, data, byte_pos);
+            bp.* = p + qbits;
+            // 掩码留高位 + 算术右移 40 = signext(qbits 位) << (24-qbits)
+            const v: i64 = @as(i64, @bitCast((word << off) & mask_by_bap[bap])) >> 40;
+            mant_f = @floatFromInt(@as(i32, @truncate(v)));
+        },
+    }
+    coeff_row[freq] = mant_f * deq_tab[@as(u8, @bitCast(dexp_row[freq]))];
+    return false;
+}
+
+inline fn decodeCoeffsLoop(
+    comptime fast: bool,
+    data: []const u8,
+    len: usize,
+    bp: *usize,
+    freq_in: usize,
+    end_freq: usize,
+    fast_limit: usize,
+    s: *Ctx,
+    bap_row: []const u8,
+    dexp_row: []const i8,
+    coeff_row: []f32,
+    dither: bool,
+    m: *MantGroups,
+) LoopResult {
+    var freq: usize = freq_in;
+    if (!fast) {
+        while (freq < end_freq) : (freq += 1) {
+            if (coeffBody(false, data, len, bp, freq, bap_row[freq], dexp_row, s, coeff_row, dither, m))
+                return .{ .err = true, .freq = freq };
+        }
+        return .{ .err = false, .freq = freq };
+    }
+    // 分块无检查直读：单个系数至多耗 16 位，故剩余安全位数 / 16 个系数可整块跳过
+    // 「游标越界」判定；块外的收尾回到判定，越界失败点与原逐系数判定一致。
+    while (freq < end_freq) {
+        if (bp.* > fast_limit) break;
+        const safe_cnt: usize = (fast_limit - bp.*) / 16;
+        if (safe_cnt == 0) break;
+        const stop: usize = @min(end_freq, freq + safe_cnt);
+        while (freq < stop) : (freq += 1) {
+            if (coeffBody(true, data, len, bp, freq, bap_row[freq], dexp_row, s, coeff_row, dither, m))
+                return .{ .err = true, .freq = freq };
+        }
+    }
+    return .{ .err = false, .freq = freq };
+}
 /// 耦合变换系数（对照 C calc_transform_coeffs_cpl）。
 /// 逐耦合带，把耦合声道系数按 cpl_coord 比例写入各在耦合中的声道；
 /// 立体声中声道 ch==2 且该带 phase_flags 置位时取反。
@@ -81,77 +274,36 @@ pub fn calcTransformCoeffsCpl(s: *Ctx) void {
 pub fn ac3DecodeTransformCoeffsCh(s: *Ctx, ch_index: usize, m: *MantGroups) bool {
     const start_freq: usize = @intCast(s.start_freq[ch_index]);
     const end_freq: usize = @intCast(s.end_freq[ch_index]);
+    if (end_freq <= start_freq) return false;
     const dither = (ch_index == t.CPL_CH) or (s.dither_flag[ch_index] != 0);
+    const gb = &s.gb;
+    const bap_row = s.bap[ch_index][0..end_freq];
+    const dexp_row = s.dexps[ch_index][0..end_freq];
+    const coeff_row = s.coeffs[ch_index][0..end_freq];
 
+    // 本地位游标：把 gb.bit_pos / data / len 提到循环外的寄存器里，
+    // 退出（含位流损坏返回）时统一回写，位流推进与逐次 readBits 完全一致。
+    const data = gb.data;
+    const len = data.len;
+    var bp: usize = gb.bit_pos;
     var freq: usize = start_freq;
-    while (freq < end_freq) : (freq += 1) {
-        const bap = s.bap[ch_index][freq];
-        var mantissa: i32 = 0;
-        switch (bap) {
-            0 => {
-                if (dither) {
-                    const r = s.jitter.next();
-
-                    mantissa = @bitCast(@as(u32, ((r >> 8) *% 181) >> 8) -% 5931008);
-                } else {
-                    mantissa = 0;
-
-                }
-            },
-            1 => {
-                if (m.b1 != 0) {
-                    m.b1 -= 1;
-                    mantissa = m.b1_mant[@intCast(m.b1)];
-                } else {
-                    const bits = s.gb.readBits(5) catch return true;
-                    mantissa = t.bap1_mantissas[bits][0];
-                    m.b1_mant[1] = t.bap1_mantissas[bits][1];
-                    m.b1_mant[0] = t.bap1_mantissas[bits][2];
-                    m.b1 = 2;
-                }
-            },
-            2 => {
-                if (m.b2 != 0) {
-                    m.b2 -= 1;
-                    mantissa = m.b2_mant[@intCast(m.b2)];
-                } else {
-                    const bits = s.gb.readBits(7) catch return true;
-                    mantissa = t.bap2_mantissas[bits][0];
-                    m.b2_mant[1] = t.bap2_mantissas[bits][1];
-                    m.b2_mant[0] = t.bap2_mantissas[bits][2];
-                    m.b2 = 2;
-                }
-            },
-            3 => {
-                mantissa = t.bap3_mantissas[s.gb.readBits(3) catch return true];
-            },
-            4 => {
-                if (m.b4 != 0) {
-                    m.b4 = 0;
-                    mantissa = m.b4_mant;
-                } else {
-                    const bits = s.gb.readBits(7) catch return true;
-                    mantissa = t.bap4_mantissas[bits][0];
-                    m.b4_mant = t.bap4_mantissas[bits][1];
-                    m.b4 = 1;
-                }
-            },
-            5 => {
-                mantissa = t.bap5_mantissas[s.gb.readBits(4) catch return true];
-            },
-            else => {
-                var b = bap;
-                if (b > 15) b = 15;
-                const qbits: u6 = @intCast(t.quantization_tab[b]);
-                const sbits = getSBits(&s.gb, qbits) catch return true;
-
-                // (unsigned)get_sbits << (24 - qbits)：32 位无符号左移，丢弃溢出高位
-                const um: u32 = @as(u32, @bitCast(sbits)) << @intCast(24 - qbits);
-                mantissa = @bitCast(um);
-            },
+    // 快路径安全区上界：bp <= (len-8)*8 时既有 (bp>>3)+8 <= len（8 字节窗口可直读），
+    // 又有 bp+16 <= len*8（单系数至多读 16 位），因此无需逐位检查。
+    // 帧尾 8 字节余量内自动切换到逐次检查的慢路径，失败点不变。
+    if (len >= 8) {
+        const r = decodeCoeffsLoop(true, data, len, &bp, freq, end_freq, (len - 8) * 8, s, bap_row, dexp_row, coeff_row, dither, m);
+        if (r.err) {
+            gb.bit_pos = bp;
+            return true;
         }
-        s.coeffs[ch_index][freq] = dequantizeCoeff(mantissa, s.dexps[ch_index][freq]);
+        freq = r.freq;
     }
+    if (freq < end_freq) {
+        const r = decodeCoeffsLoop(false, data, len, &bp, freq, end_freq, 0, s, bap_row, dexp_row, coeff_row, dither, m);
+        gb.bit_pos = bp;
+        return r.err;
+    }
+    gb.bit_pos = bp;
     return false;
 }
 
@@ -325,7 +477,7 @@ pub fn decodeTransformCoeffsCh(s: *Ctx, blk: i32, ch: usize, m: *MantGroups) boo
     var bin: usize = @intCast(s.start_freq[ch]);
     const end: usize = @intCast(s.end_freq[ch]);
     while (bin < end) : (bin += 1) {
-        s.coeffs[ch][bin] = dequantizeCoeff(s.pre_mantissa[ch][bin][blk_u], s.dexps[ch][bin]);
+        s.coeffs[ch][bin] = dequantizeCoeffByte(s.pre_mantissa[ch][bin][blk_u], s.dexps[ch][bin]);
     }
     return false;
 }
@@ -377,7 +529,72 @@ test "dequantizeCoeff: mantissa=1000 exp=2 → 250.0" {
     try std.testing.expectEqual(@as(f32, 1.0), dequantizeCoeff(16777216, 24));
 }
 
-test "JitterRng: 首 14 步抽取与参考序列一致" {
+test "deq_tab/qbits_by_bap: 256-entry table matches per-value clamping" {
+    // 指数以 i8 位模式全枚举：负数钳到 0、>24 钳到 24
+    for (0..256) |i| {
+        const e: i32 = @as(i8, @bitCast(@as(u8, @intCast(i))));
+        for ([_]i32{ -16777215, -5931008, -1, 0, 1, 7190235, 7829367, 16777215 }) |m| {
+            try std.testing.expectEqual(dequantizeCoeff(m, e), dequantizeCoeffByte(m, @bitCast(@as(u8, @intCast(i)))));
+        }
+    }
+    // bap → qbits：bap<=15 查表，bap>15 钳到 15（16 位）
+    for (0..256) |bap| {
+        try std.testing.expectEqual(@as(u6, @intCast(t.quantization_tab[@min(bap, 15)])), qbits_by_bap[bap]);
+    }
+}
+
+test "bap>=6 mantissa: top-bit align + arithmetic shift right 8 equals sign-extend then shift left" {
+    const q = [_]u6{ 5, 6, 7, 8, 9, 10, 11, 12, 14, 16 };
+    for (q) |qbits| {
+        const mask: u32 = (@as(u32, 1) << @intCast(@as(u32, qbits) - 1) << 1) - 1;
+        const sign_bit: u32 = @as(u32, 1) << @intCast(@as(u32, qbits) - 1);
+        const cands = [_]u32{ 0, 1, sign_bit - 1, sign_bit, mask, 0x1555 };
+        for (cands) |raw0| {
+            const raw: u32 = raw0 & mask;
+            // 原实现：get_sbits 符号扩展，再 (unsigned) << (24 - qbits)
+            const sh: u5 = @intCast(32 - @as(u32, qbits));
+            const sbits: i32 = @as(i32, @bitCast(raw << sh)) >> sh;
+            const um: u32 = @as(u32, @bitCast(sbits)) << @intCast(24 - @as(u32, qbits));
+            const old: i32 = @bitCast(um);
+            // 现实现：直接对齐最高位，再算术右移 8 位补符号
+            const new: i32 = @as(i32, @bitCast(raw << @intCast(32 - @as(u32, qbits)))) >> 8;
+            try std.testing.expectEqual(old, new);
+        }
+    }
+}
+
+test "mask_by_bap + arithmetic shift right 40: matches top-bit align then shift right 8 per value" {
+    // 覆盖 bap 6..15（qbits 5..16）以及 >15 的钳位条目
+    var bap: usize = 6;
+    while (bap < 256) : (bap += 1) {
+        const n: u6 = qbits_by_bap[bap];
+        const limit: u64 = @as(u64, 1) << n;
+        const step: u64 = if (n <= 8) 1 else 101;
+        var raw: u64 = 0;
+        while (raw < limit) : (raw += step) {
+            // 参照：qbits 位无符号值左移到位 31、算术右移 8（旧实现）
+            const expect: i32 = @as(i32, @bitCast(@as(u32, @truncate(raw)) << @intCast(32 - @as(u32, n)))) >> 8;
+            // 现实现：掩码留高位后整体算术右移 40
+            const got: i32 = @truncate(@as(i64, @bitCast((raw << @intCast(64 - @as(u32, n))) & mask_by_bap[bap])) >> 40);
+            try std.testing.expectEqual(expect, got);
+        }
+    }
+}
+
+test "windowWord: fast path matches byte-by-byte assembly when the window is complete" {
+    var data: [16]u8 = undefined;
+    for (0..16) |i| data[i] = @truncate(i * 37 + 11);
+    for (0..9) |bp| {
+        try std.testing.expectEqual(windowWord(true, &data, bp), windowWord(false, &data, bp));
+    }
+    // 窗口越界：慢路径把不足的字节补到最低端，仍可正常取值（不越界读）
+    const short = data[0..11];
+    for ([_]usize{ 4, 5, 6 }) |bp| {
+        _ = windowWord(false, short, bp);
+    }
+}
+
+test "JitterRng: first 14 draws match the reference sequence" {
     var lcg: JitterRng = .{};
     lcg.init(0);
     const expected = [_]u32{
@@ -390,11 +607,63 @@ test "JitterRng: 首 14 步抽取与参考序列一致" {
     }
 }
 
-test "tables: bap3/bap5 表与 symmetric dequant 一致" {
+test "tables: bap3/bap5 tables match symmetric dequant" {
     t.initStatic();
     try std.testing.expectEqual(@as(i32, -7190235), t.bap3_mantissas[0]);
     try std.testing.expectEqual(@as(i32, 7190235), t.bap3_mantissas[6]);
     try std.testing.expectEqual(@as(i32, -7829367), t.bap5_mantissas[0]);
     try std.testing.expectEqual(@as(i32, 7829367), t.bap5_mantissas[14]);
     try std.testing.expectEqual(@as(i32, 0), t.bap5_mantissas[15]);
+}
+
+test "mantissa f32 mirror table: equals i32->f32 per value and dequantizes bit-identically to the integer path" {
+    t.initStatic();
+    const exact = struct {
+        fn chk(iv: i32, fv: f32) !void {
+            // |v| <= 2^24 ⇒ i32→f32 精确（f32 尾数 24 位），
+            // 故镜像表的常量与运行时 @floatFromInt 必须逐值相等。
+            try std.testing.expect(@abs(iv) <= (@as(i32, 1) << 24));
+            try std.testing.expectEqual(@as(f32, @floatFromInt(iv)), fv);
+        }
+    }.chk;
+    // bap 1 / 2 / 4（运行时生成的 i32 表 + 对应 f32 镜像）
+    for (0..32) |i| {
+        for (0..3) |j| try exact(t.bap1_mantissas[i][j], t.bap1_mantissas_f[i][j]);
+    }
+    for (0..128) |i| {
+        for (0..3) |j| try exact(t.bap2_mantissas[i][j], t.bap2_mantissas_f[i][j]);
+        for (0..2) |j| try exact(t.bap4_mantissas[i][j], t.bap4_mantissas_f[i][j]);
+    }
+    // bap 3 / 5（comptime 常量表 + f32 镜像）
+    for (0..8) |i| try exact(t.bap3_mantissas[i], t.bap3_mantissas_f[i]);
+    for (0..16) |i| try exact(t.bap5_mantissas[i], t.bap5_mantissas_f[i]);
+
+    // 反量化等价：整数路径 (int → f32) * 2^-exp 与 f32 直取 * 2^-exp 逐位一致
+    for (0..256) |eb| {
+        const e: i8 = @bitCast(@as(u8, @intCast(eb)));
+        for (0..32) |i| {
+            for (0..3) |j| {
+                try std.testing.expectEqual(
+                    dequantizeCoeffByte(t.bap1_mantissas[i][j], e),
+                    t.bap1_mantissas_f[i][j] * deq_tab[@as(u8, @bitCast(e))],
+                );
+                try std.testing.expectEqual(
+                    dequantizeCoeffByte(t.bap2_mantissas[i][j], e),
+                    t.bap2_mantissas_f[i][j] * deq_tab[@as(u8, @bitCast(e))],
+                );
+            }
+        }
+        for (0..8) |i| {
+            try std.testing.expectEqual(
+                dequantizeCoeffByte(t.bap3_mantissas[i], e),
+                t.bap3_mantissas_f[i] * deq_tab[@as(u8, @bitCast(e))],
+            );
+        }
+        for (0..16) |i| {
+            try std.testing.expectEqual(
+                dequantizeCoeffByte(t.bap5_mantissas[i], e),
+                t.bap5_mantissas_f[i] * deq_tab[@as(u8, @bitCast(e))],
+            );
+        }
+    }
 }

@@ -136,7 +136,7 @@ internal static class SchemeRegistry
         while (true)
         {
             if (!visited.Add(scheme.Id))
-                throw new InvalidOperationException($"scheme 降级链出现环: {scheme.Id}");
+                throw new InvalidOperationException($"scheme degrade chain has a cycle: {scheme.Id}");
 
             var missing = scheme.Requires.Where(cap => !capabilities.Contains(cap)).ToArray();
             if (missing.Length == 0) return (scheme, Array.Empty<string>());
@@ -205,7 +205,7 @@ internal static class SchemeRegistry
         foreach (var scheme in schemes)
         {
             if (!map.TryAdd(scheme.Id, scheme))
-                throw new InvalidOperationException($"scheme 重复: {scheme.Id}");
+                throw new InvalidOperationException($"duplicate scheme: {scheme.Id}");
         }
 
         // 启动期环检测（SearchSpec §2.3）：任何 degradeTo 必须存在且无环。
@@ -223,10 +223,10 @@ internal static class SchemeRegistry
         while (current.DegradeTo is not null)
         {
             if (!seen.Add(current.Id))
-                throw new InvalidOperationException($"scheme 降级链出现环: {current.Id}");
+                throw new InvalidOperationException($"scheme degrade chain has a cycle: {current.Id}");
             if (!map.TryGetValue(current.DegradeTo, out var next))
                 throw new InvalidOperationException(
-                    $"scheme {current.Id} 的 degradeTo 不存在: {current.DegradeTo}");
+                    $"scheme {current.Id} degradeTo does not exist: {current.DegradeTo}");
             current = next;
         }
     }

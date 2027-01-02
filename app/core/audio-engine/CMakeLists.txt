@@ -61,9 +61,9 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
                 OUTPUT_VARIABLE ARCHOERA_PIPEWIRE_LIBDIR
                 OUTPUT_STRIP_TRAILING_WHITESPACE)
         endif()
-        message(STATUS "PipeWire 后端: 启用（头文件可用；运行期 dlopen 发现客户端库）")
+        message(STATUS "PipeWire backend: enabled (headers available; client library dlopen at runtime)")
     else()
-        message(STATUS "PipeWire 后端: 未找到 libpipewire-0.3 头文件 — Linux 回退 PulseAudio/ALSA")
+        message(STATUS "PipeWire backend: libpipewire-0.3 headers not found -- Linux falls back to PulseAudio/ALSA")
     endif()
 endif()
 
@@ -82,10 +82,47 @@ if(NOT APPLE)
     "${FFMPEG_LIBRARY_DIRS}/libavutil.so.*"
     "${FFMPEG_LIBRARY_DIRS}/libswresample.so.*")
   if(FFMPEG_RUNTIME_LIBS)
-    file(COPY ${FFMPEG_RUNTIME_LIBS} DESTINATION ${CMAKE_CURRENT_BINARY_DIR}/ffmpeg)
-    message(STATUS "FFmpeg 内嵌运行库 → ${CMAKE_CURRENT_BINARY_DIR}/ffmpeg/")
+    # FFmpeg 每次 major 升级会 bump SONAME（libavformat.so.62→.63）：加载器按
+    # DT_NEEDED 的 SONAME 名解析，故 build/ffmpeg/ 下必须存在 SONAME 名
+    # （链接或实体）。历史上 `file(COPY)` 连链接一起拷（解引用成同名实体）→
+    # 只增不删、多版本实体（.1.101/.1.102/.24.100）累积在 bundle/native 里。
+    # 这里先清空 build/ffmpeg/，再拷**当前**版本的真实文件，并补回相对 SONAME
+    # 符号链接（由打包脚本实体化，或直接由加载器解析）。
+    set(FFMPEG_RUNTIME_CURRENT)
+    set(FFMPEG_RUNTIME_SONAMES)
+    foreach(_soname libavformat.so.63 libavcodec.so.63 libavutil.so.61 libswresample.so.7)
+      set(_link "${FFMPEG_LIBRARY_DIRS}/${_soname}")
+      if(EXISTS "${_link}")
+        file(REAL_PATH "${_link}" _real)
+        list(APPEND FFMPEG_RUNTIME_CURRENT "${_real}")
+        list(APPEND FFMPEG_RUNTIME_SONAMES "${_soname}")
+      endif()
+    endforeach()
+    file(REMOVE_RECURSE ${CMAKE_CURRENT_BINARY_DIR}/ffmpeg)
+    file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/ffmpeg)
+    if(FFMPEG_RUNTIME_CURRENT)
+      file(COPY ${FFMPEG_RUNTIME_CURRENT} DESTINATION ${CMAKE_CURRENT_BINARY_DIR}/ffmpeg)
+      # 以 SONAME 名建**相对**符号链接（libavcodec.so.63 → libavcodec.so.63.24.100）：
+      # `file(COPY)` 会解引用链接拷成同名实体（版本号名），加载名不存在。
+      foreach(_soname IN LISTS FFMPEG_RUNTIME_SONAMES)
+        set(_link "${FFMPEG_LIBRARY_DIRS}/${_soname}")
+        file(REAL_PATH "${_link}" _real)
+        get_filename_component(_real_name "${_real}" NAME)
+        file(CREATE_LINK "${_real_name}" "${CMAKE_CURRENT_BINARY_DIR}/ffmpeg/${_soname}" SYMBOLIC)
+      endforeach()
+    else()
+      # 无 SONAME 链接可用（如直接给版本号文件）：退回拷全部常规文件。
+      set(FFMPEG_RUNTIME_REAL)
+      foreach(_ff IN LISTS FFMPEG_RUNTIME_LIBS)
+        if(NOT IS_SYMLINK "${_ff}")
+          list(APPEND FFMPEG_RUNTIME_REAL "${_ff}")
+        endif()
+      endforeach()
+      file(COPY ${FFMPEG_RUNTIME_REAL} DESTINATION ${CMAKE_CURRENT_BINARY_DIR}/ffmpeg)
+    endif()
+    message(STATUS "FFmpeg embedded runtime libs -> ${CMAKE_CURRENT_BINARY_DIR}/ffmpeg/")
   else()
-    message(WARNING "FFmpeg 运行库未找到（${FFMPEG_LIBRARY_DIRS}），bundle 将依赖系统 FFmpeg")
+    message(WARNING "FFmpeg runtime libs not found (${FFMPEG_LIBRARY_DIRS}), bundle will depend on system FFmpeg")
   endif()
 endif()
 
@@ -127,7 +164,7 @@ else()
         )
         add_custom_target(archoera_kernel_lib DEPENDS ${ZK_LIB})
         set(HAS_ARCHOERA_KERNEL TRUE)
-        message(STATUS "Zig 解码内核由 CMake 现构建（zig build）")
+        message(STATUS "Zig decode kernel is built by CMake now (zig build)")
     else()
         message(WARNING
             "zig 不可用且无预构建 libarchoera_kernel.a — EraAudio 模式将回退 FFmpeg")
@@ -158,7 +195,7 @@ if(CARGO_EXE)
     add_custom_target(tempo_lib DEPENDS ${TEMPO_LIB})
     set(TEMPO_AVAILABLE TRUE)
 else()
-    message(WARNING "cargo not found — tempo (变速变调) 功能将不可用，请在构建环境安装 Rust")
+    message(WARNING "cargo not found -- tempo (time-stretch / pitch-shift) will be unavailable, install Rust in the build environment")
     set(TEMPO_AVAILABLE FALSE)
 endif()
 
@@ -286,7 +323,7 @@ if(ERA_SPECTRUM_USE_FFT)
 else()
     set(ERA_SPECTRUM_BACKEND_NAME "zig-vqt（kernel/dsp/spectrum.zig）")
 endif()
-message(STATUS "频谱分析后端: ${ERA_SPECTRUM_BACKEND_NAME}")
+message(STATUS "spectrum analysis backend: ${ERA_SPECTRUM_BACKEND_NAME}")
 
 # ── 数学库（必须排在内核静态库之后）──────────────────────────────
 # 内核库引用 cos/exp2/log10f/sincos/... 等 libm 符号；Ubuntu 的 gcc 默认
@@ -302,6 +339,7 @@ endif()
 #    archoera_mediaengine.dll 由 build_windows.bat 独立构建）──────
 add_executable(archoera-audio-engine
     src/main.c
+    src/cli_progress.c
     ${AUDIO_ENGINE_EXTRA_SOURCES}
 )
 target_link_libraries(archoera-audio-engine PRIVATE audio_engine_static)

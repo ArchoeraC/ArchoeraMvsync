@@ -11,7 +11,7 @@ import 'package:archoera_mvsync/services/downloader/download_controller.dart';
 import 'package:archoera_mvsync/services/netease/track.dart';
 
 void main() {
-  test('QQMusic：source/platformId/quality 透传', () {
+  test('QQMusic: source/platformId/quality pass through', () {
     const track = Track(
       id: '97773',
       title: '晴天',
@@ -28,7 +28,7 @@ void main() {
     expect(req['extra'], isEmpty);
   });
 
-  test('kugou 仍带 hashes/sizes extra', () {
+  test('kugou still carries the hashes/sizes extra', () {
     const track = Track(
       id: 'abc',
       title: 't',

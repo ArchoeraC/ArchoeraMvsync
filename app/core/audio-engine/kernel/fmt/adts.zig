@@ -530,7 +530,7 @@ fn countFramesInner(reader: *io.Reader, start_pos: u64, file_size: u64) Error!u6
 
 const testing = std.testing;
 
-test "adts: 时长 exact（跳帧计数：帧数 × 1024 / 采样率）" {
+test "adts: exact duration (frame count x 1024 / sample rate)" {
     // 5 帧 × 47B（7B 头 + 40B 载荷）@ 16kHz mono LC（synthetic）
     var file: [5 * 47]u8 = undefined;
     for (0..5) |i| {
@@ -555,7 +555,7 @@ test "adts: 时长 exact（跳帧计数：帧数 × 1024 / 采样率）" {
     try testing.expectEqual(@as(u8, 1), info.channels);
 }
 
-test "adts: 尾部截断帧不计入时长（与解码路径一致）" {
+test "adts: a truncated trailing frame is not counted in the duration (matches the decode path)" {
     // 3 个完整帧 + 20B 残头（载荷不足 47B → 不解码不计）
     var file: [3 * 47 + 20]u8 = undefined;
     for (0..3) |i| {
@@ -606,7 +606,7 @@ fn synthAdtsFrame(buf: []u8, off: usize, flen: usize, fill: u8) void {
     @memset(buf[off + 7 .. off + flen], fill);
 }
 
-test "adts: 跨 64 KiB 扫描窗口计帧 + 垃圾段重同步 + 截断尾帧（双游标）" {
+test "adts: frame counting across 64 KiB scan windows + resync after garbage + truncated tail frame (two cursors)" {
     const flen = 4093;
     const n1 = 12;
     const n2 = 25;

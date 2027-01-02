@@ -10,8 +10,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:archoera_mvsync/apis/bilibili/modules/favorite.dart';
 
 void main() {
-  group('Bilibili 收藏夹列表', () {
-    test('解析 id / 标题 / 封面 / 数量，跳过无效条目', () {
+  group('Bilibili favorite folder list', () {
+    test('parses id / title / artwork / count and skips invalid entries', () {
       final page = parseBilibiliFavoriteFolders({
         'list': [
           {
@@ -42,7 +42,7 @@ void main() {
       expect(page.nextCursor, isNull);
     });
 
-    test('has_more 缺失时按页大小推断下一页', () {
+    test('infers the next page from the page size when has_more is missing', () {
       final page = parseBilibiliFavoriteFolders(
         {
           'list': [
@@ -56,8 +56,8 @@ void main() {
     });
   });
 
-  group('Bilibili 收藏夹内容', () {
-    test('只收正常视频，映射 bvid / 作者 / 时长 / cid', () {
+  group('Bilibili favorite folder contents', () {
+    test('keeps normal videos only, mapping bvid / author / duration / cid', () {
       final page = parseBilibiliFavoriteVideos({
         'medias': [
           {
@@ -88,7 +88,7 @@ void main() {
       expect(page.nextCursor, '3');
     });
 
-    test('缺少 bvid 但有 bv_id 时仍可解析；无 cid 保持 null', () {
+    test('parses from bv_id when bvid is missing; keeps cid null when absent', () {
       final page = parseBilibiliFavoriteVideos({
         'medias': [
           {

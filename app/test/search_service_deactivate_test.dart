@@ -56,7 +56,7 @@ void main() {
     SearchService.debugSearchDbPathOverride = null;
   });
 
-  test('deactivate：取消在途构建，构建段 await 后不重开、状态归 disabled', () async {
+  test('deactivate: cancels the in-flight build, the critical section does not restart after await, state returns to disabled', () async {
     appPrefsSnapshot = AppPrefs(initialData: {enableLocalSearchIndexKey: true});
     var cancelCalls = 0;
     service.debugCancelOverride = () {
@@ -74,17 +74,17 @@ void main() {
     );
     service.deactivate();
 
-    expect(cancelCalls, 1, reason: 'deactivate 应请求取消在途构建');
-    expect(service.status.isDisabled, isTrue, reason: '立即回到 disabled');
+    expect(cancelCalls, 1, reason: 'deactivate requests cancellation of the in-flight build');
+    expect(service.status.isDisabled, isTrue, reason: 'returns to disabled immediately');
 
     ex.release.complete();
     await buildFuture;
 
-    expect(service.status.isDisabled, isTrue, reason: '构建段结束后不得复活连接');
+    expect(service.status.isDisabled, isTrue, reason: 'the connection is not revived after the build section ends');
     expect(ex.count, 1);
   });
 
-  test('deactivate：取消不绕过构建门（排队的关键段串行且早退）', () async {
+  test('deactivate: cancellation does not bypass the build gate (the queued critical section is serial and exits early)', () async {
     appPrefsSnapshot = AppPrefs(initialData: {enableLocalSearchIndexKey: true});
     var cancelCalls = 0;
     service.debugCancelOverride = () {
@@ -107,12 +107,12 @@ void main() {
     ex.release.complete();
     await Future.wait<void>([first, second]);
 
-    expect(ex.peak, 1, reason: '取消不得造成并发（门语义不变）');
-    expect(ex.count, 1, reason: '总开关已关：排队的 reindex 关键段早退，不触达构建');
+    expect(ex.peak, 1, reason: 'cancellation must not introduce concurrency (gate semantics unchanged)');
+    expect(ex.count, 1, reason: 'master switch off: a queued reindex critical section exits early with no build work');
     expect(service.status.isDisabled, isTrue);
   });
 
-  test('deactivate：无在途构建也安全（cancel no-op，关闭连接、状态 disabled）', () {
+  test('deactivate: safe with no in-flight build (cancel no-op, connection closed, state disabled)', () {
     appPrefsSnapshot = AppPrefs(initialData: {enableLocalSearchIndexKey: true});
     var cancelCalls = 0;
     service.debugCancelOverride = () {

@@ -123,11 +123,11 @@ internal static class SearchKindProximityTests
         var result = Query(index, query, metadata, explain: true);
         if (!result.Explanations.TryGetValue(track, out var explanation))
         {
-            Program.Check($"kind 矩阵: 「{query}」解释里有 {track}（期望 {expect}）", false,
+            Program.Check($"kind matrix: the explain block for {query} contains {track} (expected {expect})", false,
                 "hits=" + string.Join(',', result.Items.Select(hit => hit.TrackId)));
             return;
         }
-        Program.Check($"kind 矩阵: 「{query}」→ {expect}",
+        Program.Check($"kind matrix: {query} -> {expect}",
             explanation.Kind == expect && explanation.Bucket[0] == KindRank(expect),
             $"{explanation.Kind} bucket[0]={explanation.Bucket[0]}");
     }
@@ -159,30 +159,30 @@ internal static class SearchKindProximityTests
         if (!result.Explanations.TryGetValue("p1", out var near)
             || !result.Explanations.TryGetValue("p2", out var far))
         {
-            Program.Check("proximity: p1 / p2 都有归因", false,
+            Program.Check("proximity: both p1 and p2 are attributed", false,
                 string.Join(',', result.Items.Select(hit => hit.TrackId)));
             return;
         }
 
-        Program.Check("proximity: 近对 = 2 / 远对 = 3",
+        Program.Check("proximity: near = 2 and far = 3",
             near.Proximity == 2 && far.Proximity == 3,
             $"{near.Proximity}/{far.Proximity}");
-        Program.Check("proximity: bm25 逐位相同（顺序只由邻近度决定）",
+        Program.Check("proximity: bm25 is bit identical (only proximity decides the order)",
             Math.Abs(Score(result, "p1") - Score(result, "p2")) < 1e-9,
             Score(result, "p1").ToString("F9", CultureInfo.InvariantCulture) + " / "
             + Score(result, "p2").ToString("F9", CultureInfo.InvariantCulture));
-        Program.Check("proximity: 近对排在远对之前",
+        Program.Check("proximity: the near pair ranks before the far pair",
             IndexOf(result, "p1") < IndexOf(result, "p2"),
             string.Join(',', result.Items.Take(10).Select(hit => hit.TrackId)));
 
         // 单 term：不需要位置 → 0。CJK 单词会被 analyzer 追加首尾 unigram 兜底词元，
         // 但「真实词」只有一个 → 同样记 0（否则会按词在标题里的位置给出假惩罚）。
         var single = Query(index, "alpha", metadata: true, explain: true);
-        Program.Check("proximity: 单 term = 0",
+        Program.Check("proximity: a single term = 0",
             single.Explanations.TryGetValue("p1", out var one) && one.Proximity == 0,
             single.Explanations.TryGetValue("p1", out var one2) ? one2.Proximity.ToString() : "missing");
         var singleCjk = Query(index, "晴天", metadata: true, explain: true);
-        Program.Check("proximity: 单 CJK 词（含兜底 unigram）= 0",
+        Program.Check("proximity: a single CJK term (with the fallback unigram) = 0",
             singleCjk.Explanations.TryGetValue("k1", out var oneCjk) && oneCjk.Proximity == 0,
             singleCjk.Explanations.TryGetValue("k1", out var oneCjk2)
                 ? oneCjk2.Proximity.ToString()
@@ -192,7 +192,7 @@ internal static class SearchKindProximityTests
         // → hello@2 / world@1，最小窗口 = 1（wire 上是真实值，不再是 -1）。
         var lyrics = Query(index, "hello world", metadata: false, lyrics: true, explain: true,
             scheme: SchemeIds.Fast);
-        Program.Check("proximity: 歌词散落 AND = 最小跨度（1）",
+        Program.Check("proximity: scattered lyrics under AND = the minimum span (1)",
             lyrics.Explanations.TryGetValue("k3", out var lyric) && lyric.Proximity == 1,
             lyrics.Explanations.TryGetValue("k3", out var lyric2) ? lyric2.Proximity.ToString() : "missing");
 
@@ -202,7 +202,7 @@ internal static class SearchKindProximityTests
         {
             var capped = Query(index, "alpha beta", metadata: true, explain: true,
                 scheme: SchemeIds.Fast);
-            Program.Check("proximity: 超 Cap = 算不出（-1）",
+            Program.Check("proximity: over the cap = not computable (-1)",
                 capped.Explanations.TryGetValue("p1", out var capped2) && capped2.Proximity == -1,
                 capped.Explanations.TryGetValue("p1", out var capped3)
                     ? capped3.Proximity.ToString()
@@ -227,15 +227,15 @@ internal static class SearchKindProximityTests
 
         // 短语 atom（"我爱 爱你"）：无位置字段 → 降级为纯交集 → positioned=false。
         var down = Query(unpositioned, "我爱你", metadata: true, explain: true);
-        Program.Check("positioned: 无位置短语仍召回（降级为 AND）",
+        Program.Check("positioned: a phrase without positions is still recalled (degraded to AND)",
             down.Items.Count > 0, down.Items.Count.ToString(CultureInfo.InvariantCulture));
-        Program.Check("positioned: 无位置短语 → false",
+        Program.Check("positioned: a phrase without positions -> false",
             down.Explanations.Values.All(item => !item.Positioned) && down.Explanations.Count > 0,
             string.Join(',', down.Explanations.Values.Select(item => item.Positioned)));
 
         // 同一表达式在有位置字段上 → 保留相邻校验 → positioned=true。
         var up = Query(positioned, "我爱你", metadata: true, explain: true);
-        Program.Check("positioned: 有位置短语 → true",
+        Program.Check("positioned: a phrase with positions -> true",
             up.Explanations.Count > 0 && up.Explanations.Values.All(item => item.Positioned),
             string.Join(',', up.Explanations.Values.Select(item => item.Positioned)));
 
@@ -243,7 +243,7 @@ internal static class SearchKindProximityTests
         foreach (var (index, label) in new[] { (positioned, "有位置"), (unpositioned, "无位置") })
         {
             var scattered = Query(index, "hello world", metadata: true, explain: true);
-            Program.Check($"positioned: 散落 AND（{label}字段）→ true",
+            Program.Check($"positioned: scattered AND ({label} fields) -> true",
                 scattered.Explanations.Count > 0
                 && scattered.Explanations.Values.All(item => item.Positioned),
                 string.Join(',', scattered.Explanations.Values.Select(item => item.Positioned)));

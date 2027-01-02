@@ -76,14 +76,19 @@ class _EngineOptionTile extends StatelessWidget {
     final subFg = busy
         ? scheme.onSurfaceVariant.withValues(alpha: 0.35)
         : scheme.onSurfaceVariant.withValues(alpha: 0.75);
-    return MouseRegion(
-      cursor: busy ? SystemMouseCursors.basic : SystemMouseCursors.click,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: busy ? null : onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-          child: Row(
+    return SStateLayer(
+      enabled: !busy,
+      onTap: busy ? null : onTap,
+      borderRadius: BorderRadius.circular(10),
+      selected: selected,
+      stateColor: fg,
+      hoverColor: busy ? Colors.transparent : scheme.onSurface.withValues(alpha: 0.05),
+      pressedColor: busy ? Colors.transparent : scheme.onSurface.withValues(alpha: 0.08),
+      semanticsButton: false,
+      excludeFromSemantics: true,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+        child: Row(
             children: [
               Container(
                 width: 34,
@@ -157,8 +162,7 @@ class _EngineOptionTile extends StatelessWidget {
             ],
           ),
         ),
-      ),
-    );
+      );
   }
 }
 
@@ -269,8 +273,12 @@ class _A2dpGuideBlockState extends State<_A2dpGuideBlock> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        InkWell(
+        SStateLayer(
           onTap: () => setState(() => _open = !_open),
+          borderRadius: BorderRadius.circular(8),
+          hoverColor: scheme.onSurface.withValues(alpha: 0.05),
+          pressedColor: scheme.onSurface.withValues(alpha: 0.08),
+          excludeFromSemantics: true,
           child: Padding(
             padding: const EdgeInsets.fromLTRB(14, 4, 14, 4),
             child: Row(
@@ -337,9 +345,12 @@ class _MemoryPolicyTile extends StatelessWidget {
     final fg = selected ? scheme.primary : scheme.onSurfaceVariant;
     final textFg = scheme.onSurface;
     final subFg = scheme.onSurfaceVariant.withValues(alpha: 0.75);
-    return InkWell(
+    return SStateLayer(
       onTap: onTap,
       borderRadius: BorderRadius.circular(10),
+      selected: selected,
+      stateColor: fg,
+      excludeFromSemantics: true,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
         child: Row(

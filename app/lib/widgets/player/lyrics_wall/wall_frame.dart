@@ -4,8 +4,7 @@
 
 /// 歌词墙一帧的只读输入：状态层写入，渲染层消费。
 ///
-/// 位置按行提供：[y] 是每行当前屏幕中心（逐行跟随的实时值），渲染层直接
-/// 读取即可；[offset] 只是锚点行相对自然中心的偏移，供诊断/窗口计算用。
+/// 绘制与点击命中共享自然中心和整墙偏移。
 library;
 
 import 'package:material_ui/material_ui.dart';
@@ -33,16 +32,9 @@ class WallFrame {
   int winStart = 0;
   int winEnd = 0;
 
-  /// 每行当前屏幕中心（逐行跟随实时值；长度 = 歌词行数）。
-  ///
-  /// 不要在状态层另存一份快照——painter 与滚动动画必须读同一个列表，
-  /// 否则换行后整墙会按旧位置绘制（表现为歌词区空白）。
-  List<double> y = const [];
-
-  /// 锚点行相对自然中心的偏移（诊断 / 窗口计算；不是整墙唯一位置来源）。
   double offset = 0;
 
-  double yAt(int index) => index >= 0 && index < y.length ? y[index] : 0;
+  double yAt(int index) => geometry!.yAt(index, offset);
   double width = 0;
   double height = 0;
   double align = 0.5;

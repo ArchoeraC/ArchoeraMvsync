@@ -86,12 +86,14 @@ class _SchemeCard extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final isSelected = selectedOverride ?? (value == selected);
     final fg = isSelected ? badgeColor : scheme.onSurface;
-    return MouseRegion(
-      cursor: busy ? SystemMouseCursors.basic : SystemMouseCursors.click,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: busy ? null : () => onTap(value),
-        child: AnimatedContainer(
+    return SStateLayer(
+      enabled: !busy,
+      onTap: busy ? null : () => onTap(value),
+      borderRadius: BorderRadius.circular(12),
+      selected: isSelected,
+      semanticsButton: false,
+      excludeFromSemantics: true,
+      child: AnimatedContainer(
           duration: animDuration(context, const Duration(milliseconds: 150)),
           curve: Curves.easeOut,
           padding: const EdgeInsets.all(12),
@@ -158,7 +160,6 @@ class _SchemeCard extends StatelessWidget {
             ],
           ),
         ),
-      ),
-    );
+      );
   }
 }

@@ -93,7 +93,7 @@ public:
             result.scrapedSources.push_back("deezer");
             return true;
         } catch (const json::exception& e) {
-            lastError_ = std::string("Deezer JSON 解析失败: ") + e.what();
+            lastError_ = std::string("Deezer JSON parse failed: ") + e.what();
         }
         return false;
     }

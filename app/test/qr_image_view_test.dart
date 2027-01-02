@@ -14,7 +14,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:archoera_mvsync/widgets/common/qr_image_view.dart';
 
 void main() {
-  testWidgets('QrImageView 渲染出码点（含深色模块）', (tester) async {
+  testWidgets('QrImageView renders the code points (with dark modules)', (tester) async {
     final key = GlobalKey();
     await tester.pumpWidget(
       MaterialApp(
@@ -50,11 +50,11 @@ void main() {
         light++;
       }
     }
-    expect(dark, greaterThan(0), reason: '应存在深色码点');
-    expect(light, greaterThan(0), reason: '应存在浅色背景');
+    expect(dark, greaterThan(0), reason: 'dark code points should exist');
+    expect(light, greaterThan(0), reason: 'a light background should exist');
   });
 
-  testWidgets('空数据渲染空白且不抛异常', (tester) async {
+  testWidgets('empty data renders blank without throwing', (tester) async {
     await tester.pumpWidget(
       const MaterialApp(
         home: Scaffold(body: QrImageView(data: '', size: 100)),

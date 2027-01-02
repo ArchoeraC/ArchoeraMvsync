@@ -26,7 +26,7 @@ Uint8List _gray(int w, int h, int value) {
 
 void main() {
   group('processFluidCover', () {
-    test('尺寸为 32×32×4 且 alpha 恒为 255', () {
+    test('size is 32x32x4 and alpha stays 255', () {
       final out = processFluidCover(_gray(64, 64, 128), 64, 64);
       expect(out.length, kFluidCoverSize * kFluidCoverSize * 4);
       for (var i = 3; i < out.length; i += 4) {
@@ -34,7 +34,7 @@ void main() {
       }
     });
 
-    test('合并色调矩阵：灰 128 → 96、黑 0 → 31（对齐上游四步）', () {
+    test('merged tone matrix: gray 128 -> 96, black 0 -> 31 (matches the upstream four steps)', () {
       final mid = processFluidCover(_gray(32, 32, 128), 32, 32);
       for (var i = 0; i < mid.length; i += 4) {
         expect(mid[i], 96);
@@ -47,7 +47,7 @@ void main() {
       }
     });
 
-    test('盒式模糊会平滑阶跃（边界列取中间值）', () {
+    test('box blur smooths a step (the boundary column takes the middle value)', () {
       // 左半黑、右半白。
       const w = 32, h = 32;
       final src = Uint8List(w * h * 4);
@@ -72,24 +72,24 @@ void main() {
       expect(right, lessThan(161));
     });
 
-    test('下采样不崩溃（源小于目标）', () {
+    test('downsampling does not crash (source smaller than target)', () {
       final out = processFluidCover(_gray(3, 3, 200), 3, 3);
       expect(out.length, kFluidCoverSize * kFluidCoverSize * 4);
     });
   });
 
   group('fluidBassPulse', () {
-    test('空数据 / 全零 → 0', () {
+    test('empty data / all zeros -> 0', () {
       expect(fluidBassPulse(const [], const []), 0);
       expect(fluidBassPulse(List.filled(128, 0), List.filled(128, 0)), 0);
     });
 
-    test('满能量 → 1（clamp 后）', () {
+    test('full energy -> 1 (after clamp)', () {
       final pulse = fluidBassPulse(List.filled(128, 1), List.filled(128, 1));
       expect(pulse, 1);
     });
 
-    test('中等能量落在 (0,1)', () {
+    test('medium energy lands in (0,1)', () {
       final pulse = fluidBassPulse(
         List.filled(128, 0.35),
         List.filled(128, 0.35),

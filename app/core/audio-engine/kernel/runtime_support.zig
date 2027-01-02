@@ -29,6 +29,32 @@ pub fn reclaimBudget(serving: usize, target: usize, keep: usize, shrink_step: us
 /// （上限 512×24B ≈ 12KB，进程生命周期内只读复用）。
 pub const node_pool_cap: usize = 512;
 
+/// 可注入单调时钟（§6）：默认关闭时使用 `Io.Timestamp.now(.awake)`；
+/// 测试可注入虚拟时钟以确定性推进截止时间，不依赖 sleep/重试。
+pub const Clock = struct {
+    ctx: ?*anyopaque = null,
+    now_ns: *const fn (ctx: ?*anyopaque) u64,
+};
+
+/// 截止时间饱和加法（§6）：`delta == 0` 表示预算关闭（返回 null）。
+pub fn deadlineFrom(now_ns: u64, delta_ns: u64) ?u64 {
+    if (delta_ns == 0) return null;
+    return now_ns +| delta_ns;
+}
+
+/// 取更早期限（null = 无期限）。
+pub fn earlierDeadline(a: ?u64, b: ?u64) ?u64 {
+    if (a == null) return b;
+    if (b == null) return a;
+    return @min(a.?, b.?);
+}
+
+/// 绝对期限是否到期（§6：`now >= deadline`；null 永不到期）。
+pub fn deadlineDue(now_ns: u64, deadline: ?u64) bool {
+    const d = deadline orelse return false;
+    return now_ns >= d;
+}
+
 // ---------------------------------------------------------------------------
 // Master 带超时兜底原语（§5.1/§5.2 层2；与 kernel/task.zig `waitEventTimeout` 同型）
 // ---------------------------------------------------------------------------

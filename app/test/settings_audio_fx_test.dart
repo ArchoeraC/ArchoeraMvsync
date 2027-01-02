@@ -107,7 +107,7 @@ Finder _channelMergeTile(String titleText) => find.ancestor(
 );
 
 void main() {
-  testWidgets('多声道合并开关：默认关、点击后写偏好并下发', (tester) async {
+  testWidgets('channel merge switch: off by default, a tap writes the pref and pushes it down', (tester) async {
     final playback = _FakePlaybackNotifier();
     final container = ProviderContainer(
       overrides: [
@@ -143,7 +143,7 @@ void main() {
     expect(playback.applyCount, 1);
   });
 
-  testWidgets('多声道合并文案有英文翻译', (tester) async {
+  testWidgets('channel merge text has an English translation', (tester) async {
     final container = ProviderContainer(
       overrides: [
         appPrefsProvider.overrideWith(_FakePrefsNotifier.new),
@@ -160,7 +160,7 @@ void main() {
     expect(find.text('Off (original stereo preserved)'), findsOneWidget);
   });
 
-  testWidgets('多重奏开关：默认关、点击后写偏好并下发', (tester) async {
+  testWidgets('chorus switch: off by default, a tap writes the pref and pushes it down', (tester) async {
     final playback = _FakePlaybackNotifier();
     final container = ProviderContainer(
       overrides: [
@@ -196,7 +196,7 @@ void main() {
     expect(playback.applyCount, 1);
   });
 
-  testWidgets('多重奏文案有英文翻译', (tester) async {
+  testWidgets('chorus text has an English translation', (tester) async {
     final container = ProviderContainer(
       overrides: [
         appPrefsProvider.overrideWith(_FakePrefsNotifier.new),
@@ -212,7 +212,7 @@ void main() {
     expect(find.text('Enable multi-play'), findsOneWidget);
   });
 
-  testWidgets('多重奏：份数提高后错开上限收敛到 60s 总跨度', (tester) async {
+  testWidgets('chorus: raising the count converges the stagger cap to a 60 s total span', (tester) async {
     final seed = AppPrefs(
       initialData: {
         chorusEnabledKey: true,
@@ -245,7 +245,7 @@ void main() {
     expect(slider.max, 472.0);
   });
 
-  testWidgets('卷积混响开关：默认关、点击后写偏好并下发', (tester) async {
+  testWidgets('convolution reverb switch: off by default, a tap writes the pref and pushes it down', (tester) async {
     final playback = _FakePlaybackNotifier();
     final container = ProviderContainer(
       overrides: [
@@ -284,7 +284,7 @@ void main() {
     expect(playback.applyCount, 1);
   });
 
-  testWidgets('参数化均衡器 / 低频管理文案走 l10n', (tester) async {
+  testWidgets('parametric equalizer / low frequency management text goes through l10n', (tester) async {
     final container = ProviderContainer(
       overrides: [
         appPrefsProvider.overrideWith(_FakePrefsNotifier.new),
@@ -306,7 +306,7 @@ void main() {
     expect(find.text('低架增益'), findsOneWidget);
   });
 
-  testWidgets('参数化均衡器 / 低频管理有英文翻译', (tester) async {
+  testWidgets('parametric equalizer / low frequency management have English translations', (tester) async {
     final container = ProviderContainer(
       overrides: [
         appPrefsProvider.overrideWith(_FakePrefsNotifier.new),

@@ -114,7 +114,9 @@ pub fn buildSource(req: *const CSubmitReq) ?SourceBuild {
 
 /// 结构化任务句柄载体（C 侧 `ZkTask`）。生命周期：
 /// `zk_submit` 分配（c_allocator）→ `zk_task_wait`（可重复，幂等）→ `zk_task_free`。
-/// 源（path/mem/cb）与 out 只存引用，调用方须保证存活到 wait 返回（worker 异步读）。
+/// 源（path/mem/cb）与 out 只存引用（不复制），调用方须保证存活到任务**已完工**：
+/// `zk_task_wait` 返回或 `zk_task_wait_timeout` 返回 1。`cancel` 与超时返回 0
+/// 不构成借用归还（Worker 可能仍在读）；`zk_task_free` 内部先阻塞 wait 到完工。
 pub const SubmitTask = struct {
     task: task.Task = .{ .run = run },
     kind: SubmitKind = .decode,
@@ -139,8 +141,8 @@ pub const SubmitTask = struct {
         const d: *SubmitTask = @fieldParentPtr("task", t);
         // AS5：开工前已请求取消 → fail-fast，直接以 Aborted 收尾（不打开/解码）。
         if (t.isCancelled()) {
-            d.frames = -@as(isize, @intFromEnum(err.Status.aborted));
-            d.status = @intFromEnum(err.Status.aborted);
+            d.frames = -@as(isize, @backingInt(err.Status.aborted));
+            d.status = @backingInt(err.Status.aborted);
             t.fail(error.Aborted);
             return;
         }
@@ -170,21 +172,21 @@ pub const SubmitTask = struct {
         const path = switch (self.build.source) {
             .path => |p| p,
             else => {
-                self.status = @intFromEnum(err.Status.unsupported_format);
+                self.status = @backingInt(err.Status.unsupported_format);
                 t.outcome = .failed;
                 return;
             },
         };
         var info: decoder.Info = undefined;
         var opened = engine.openMetadata(path, &info) catch |e| {
-            self.status = @intFromEnum(err.statusOf(e));
+            self.status = @backingInt(err.statusOf(e));
             t.outcome = .failed;
             return;
         };
         const src = info.metadata.tags;
         const tags = std.heap.c_allocator.alloc(engine.ZkTag, src.len) catch {
             opened.deinit();
-            self.status = @intFromEnum(err.Status.out_of_memory);
+            self.status = @backingInt(err.Status.out_of_memory);
             t.outcome = .failed;
             return;
         };
@@ -220,13 +222,13 @@ fn zkSubmitImpl(h: ?*khost.Host, req: ?*const CSubmitReq) ?*SubmitTask {
         if (r.meta == null) return null;
     }
     const build = buildSource(r) orelse {
-        submitErrOut(r, @intFromEnum(err.Status.io_error));
+        submitErrOut(r, @backingInt(err.Status.io_error));
         return null;
     };
     const d = std.heap.c_allocator.create(SubmitTask) catch {
         var b = build;
         b.release();
-        submitErrOut(r, @intFromEnum(err.Status.out_of_memory));
+        submitErrOut(r, @backingInt(err.Status.out_of_memory));
         return null;
     };
     d.* = .{
@@ -244,7 +246,7 @@ fn zkSubmitImpl(h: ?*khost.Host, req: ?*const CSubmitReq) ?*SubmitTask {
         // 池停机 / 任务槽满（满即拒，docs/archive/engine-master-pool-design.md §5.4）
         d.build.release();
         std.heap.c_allocator.destroy(d);
-        submitErrOut(r, @intFromEnum(err.Status.io_error));
+        submitErrOut(r, @backingInt(err.Status.io_error));
         return null;
     }
     return d;
@@ -295,12 +297,21 @@ pub export fn zk_submit_decode(
     return zkSubmitImpl(h, &r);
 }
 
-/// 等待任务完工（阻塞、无轮询）。返回 >=0 实际帧数（0=EOF；metadata=0）/
-/// <0 = -（enum ZkStatus）。完工事件保持置位 → 可重复调用（幂等）；
-/// t 为 NULL 返回 -（ZK_IO_ERROR）。
+/// 内部状态是正枚举；只有返回帧数的 wait 接口将失败编码成负值。
+fn effectiveStatus(d: *SubmitTask) c_int {
+    if (d.status != 0) return d.status;
+    if (d.task.outcome == .failed or d.task.outcome == .fatal) {
+        const e = d.task.err orelse error.DecodeFailed;
+        return @backingInt(err.statusOf(e));
+    }
+    return 0;
+}
+
 pub export fn zk_task_wait(t: ?*SubmitTask) c_longlong {
-    const d = t orelse return -@as(c_longlong, @intFromEnum(err.Status.io_error));
+    const d = t orelse return -@as(c_longlong, @backingInt(err.Status.io_error));
     task.wait(&d.task);
+    const st = effectiveStatus(d);
+    if (st != 0) return -@as(c_longlong, st);
     return @intCast(d.frames);
 }
 
@@ -315,10 +326,10 @@ pub export fn zk_task_outcome(t: ?*SubmitTask) c_int {
     };
 }
 
-/// 负 ZkStatus（失败）/ 0（成功或进行中）；t 为 NULL → -（ZK_IO_ERROR）。
+/// 正 ZkStatus（失败）/ 0（成功或进行中）；t 为 NULL → -（ZK_IO_ERROR）。
 pub export fn zk_task_status(t: ?*SubmitTask) c_int {
-    const d = t orelse return -@as(c_int, @intFromEnum(err.Status.io_error));
-    return d.status;
+    const d = t orelse return -@as(c_int, @backingInt(err.Status.io_error));
+    return effectiveStatus(d);
 }
 
 /// decode 帧数（0=EOF）；非 decode 任务返回 0。
@@ -351,7 +362,7 @@ pub export fn zk_task_free(t: ?*SubmitTask) void {
 }
 
 /// AS5：请求取消池内结构化任务（t 为空时空操作）。任务体在 chunk 边界协作响应：
-/// `zk_task_wait` 返回 -ZkStatus.aborted、outcome=ERROR、status=-aborted。
+/// `zk_task_wait` 返回 -ZkStatus.aborted、outcome=ERROR、status=aborted。
 pub export fn zk_task_cancel(t: ?*SubmitTask) void {
     const d = t orelse return;
     d.task.cancel();

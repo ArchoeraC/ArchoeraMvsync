@@ -93,13 +93,38 @@ pub const Cfg = struct {
     /// 空闲 elastic worker 闲置超过该时长且在役数 > min_workers → 标 retiring 收尾。
     /// 0 = 关闭（默认）：纯事件、零定时器，回收仍由排空事件触发（既有行为）。
     idle_timeout_ns: u64 = 0,
+    /// 测试/故障注入：第 N 次线程 spawn 尝试（1 起计，含 Master）失败为
+    /// error.SystemResources。0 = 关闭（默认，不影响生产路径）。用于确定性验证
+    /// 初始化回滚、复用槽 spawn 失败留空槽等清理语义。
+    fault_spawn_fail_at: usize = 0,
+    /// 已接收任务（排队+在途）上限（定容队列；满即拒绝，不产生完成事件）。
+    /// 默认 4096；Host 按 cap_tasks + max_streams + 余量 传入，保证已接收会话的
+    /// 收尾步骤（read/seek/close）在任务槽占满时仍能入队。
+    cap_jobs: usize = 4096,
+    /// M3 运行期限（0 = 关闭）：开工超过该时长先发一次合作式取消并进入宽限期。
+    run_timeout_ns: u64 = 0,
+    /// M3 取消宽限期（0 = 不自动升级；与 run_timeout_ns 配合 L2→L3）。
+    cancel_grace_ns: u64 = 0,
+    /// 可注入单调时钟（§6）：默认 `.awake` 真实时钟；测试可注入虚拟时钟。
+    clock: runtime_support.Clock = .{ .ctx = null, .now_ns = &realNowNs },
 };
 
+/// 默认单调时钟：`.awake`（系统挂起期间不累计执行预算）。
+pub fn realNowNs(_: ?*anyopaque) u64 {
+    return @intCast(Io.Timestamp.now(Io.Threaded.global_single_threaded.io(), .awake).nanoseconds);
+}
+
+/// 任务未执行即终结的原因（§4.2 内部终态映射：资源失败 → IO 失败；主动中止 → Aborted）。
+pub const Cause = tables.Cause;
+
 /// 任务（phase ② 通用可执行体；Task/句柄层见 kernel/task.zig，测试与批任务用）
-pub const Job = struct {
-    run: *const fn (ctx: *anyopaque) void,
-    ctx: *anyopaque,
-};
+/// `fail` 是「已接收但未运行」的失败通知能力；null 表示旧 Job 无失败通知能力，
+/// 仅在确认存在可持续服务的执行者时才允许接收（不能把普通 run 当成失败通知）。
+pub const Job = tables.Job;
+
+/// 专属绑定令牌（BindingKey = (PoolKey, slot, generation, bind_seq)）：
+/// 旧会话的 release 对新绑定无效；完整键含池代际与槽代际，不只裸槽号。
+pub const PinnedBinding = tables.BindingKey;
 
 /// AS6：内核池可观测聚合快照（`stats()` 单次只读返回；字段语义见该函数）。
 pub const Stats = struct {
@@ -114,9 +139,13 @@ pub const Stats = struct {
 };
 
 const Node = struct {
+    key: tables.TaskKey = .{},
     job: Job,
     next: ?*Node = null,
 };
+
+var pool_epoch_seq = std.atomic.Value(u64).init(1);
+var binding_seq = std.atomic.Value(u64).init(1);
 
 pub const Runtime = struct {
     allocator: std.mem.Allocator,
@@ -131,6 +160,8 @@ pub const Runtime = struct {
     /// 在途任务计数（submit +1，worker 跑完 -1；waitIdle 用）
     inflight: usize = 0,
     idle_cv: Io.Condition = .init,
+    // 已逻辑结算但锁外失败回调仍持有 ctx 的任务。
+    delivering: usize = 0,
     /// 任务节点自由表（P3 实例内存池）：worker 完工把节点归还而非销毁，submit 优先复用，
     /// 消除「每任务一次 malloc/free」——128 并发流式播放/批量 tag 每 chunk 一次的抖动。
     /// 容量有界 `node_pool_cap`，超出销毁。**与任务队列同一 mutex 保护**（acquire/release
@@ -147,51 +178,41 @@ pub const Runtime = struct {
     /// 请 Master 评估回收（worker 完工把 inflight 减到 0 = 排空事件时置位；唯一回收触发）。
     /// 与 need_worker 同受 master_mutex 保护、由 Master 消费清零。
     need_reclaim: bool = false,
+    /// 隔离/退役槽旧线程已退出 → 请 Master 补位回收（§5.2/§7.2）。
+    need_respawn: bool = false,
     /// Master 驱动 worker 退出（置位后 worker 收尾返回）
     worker_shutdown: std.atomic.Value(bool) = std.atomic.Value(bool).init(false),
 
-    workers: std.ArrayList(Thread) = .empty,
+    /// 四个分离对象（docs/eraaudio-runtime-v2.md §3.1）：slots=WorkerSlot，
+    /// controls=WorkerControl，mailboxes=WorkerMailbox，reg.entries=WorkerState。
+    slots: []tables.WorkerSlot = &.{},
+    controls: []tables.WorkerControl = &.{},
+    mailboxes: []tables.WorkerMailbox = &.{},
+    /// 已启用槽位高水位（取代 workers.items.len；槽表定容）。
+    slot_count: usize = 0,
+    /// spawn 尝试计数（含失败；fault_spawn_fail_at 注入用）。
+    spawn_attempts: std.atomic.Value(usize) = std.atomic.Value(usize).init(0),
     master: ?Thread = null,
 
     /// worker 状态注册表（§5：每 worker 一格、单写者；Master 只读聚合）。
     /// 容量 = cfg.max_workers，init 定容预分配（§5.4 no-alloc）。
     reg: tables.WorkerTable = .{ .entries = &.{} },
 
-    // ---- §5.2 层2 停滞兜底簿记（容量 = cfg.max_workers，init 定容）----
-    /// 每 worker 开工时刻（单调 ns；0 = 空闲/未开工）。worker 自写（持锁），Master 扫描读。
-    started_ns: []std.atomic.Value(u64) = &.{},
-    /// 已被判停滞并 detach 的槽。停机跳过其 join（已 detach 绝不 join）；旧线程自退
-    /// （exited）后该槽可复用（F3：Master respawnInto 复位本标志并覆写句柄）。卡死
-    /// （永不退出）槽持续退役，遗留 OS 线程数 = detach 数。
-    /// 写：Master（scanStalled / respawnInto，均持 mutex）；读：worker（持 mutex）/
-    /// shutdown（join 后）/ busyCount（持 mutex）。
-    stalled: []bool = &.{},
-    /// worker 自退标记：停滞 worker 返回前置位（最后一条触碰 runtime 的操作）；
-    /// `shutdown` 据此有界等待停滞 worker 退出，避免 deinit 后其返回路径碰已释放内存。
-    /// F3：Master 据此确认旧线程已离开后方可复用该槽（置位后该槽 reg/stalled 才能复位）。
-    exited: []std.atomic.Value(bool) = &.{},
-    // ---- F1 hybrid 回收簿记（容量 = cfg.max_workers，init 定容）----
-    /// 退役标记：Master 在排空事件后对「盈余空闲」worker 置位，worker 在空闲边界执行
-    /// （队列仍空则置 exiting 退出；期间来了任务则转忙并**自清**本标记——防 churn）。
-    /// 写：Master（maybeReclaim）/ worker（转忙自清 / 退出清），均持 mutex；
-    /// 读：worker（持 mutex 空闲谓词）/ appendWorker 复用扫描 / shutdown join 前判 ex/stall。
-    /// 槽复用（`retire && exited`，正常退役）或停滞复用（`respawnInto`）时复位。
-    retire: []bool = &.{},
-    // ---- AS2 长流池化：worker 亲和 pinned 1:1（§6.3；默认关，会话显式 startPinned）----
-    /// 会话 pinned 槽：true = 该 worker 专属于一个长流会话，只接该会话步骤（pinned_job）、
-    /// 不进全局队列、不参与回收（class=pinned）。会话关闭 releasePinned 复位回 elastic。
-    /// 写：Master 路径（acquire/submit/release，均持 mutex）；读：worker（持 mutex）。
-    pinned: []bool = &.{},
-    /// pinned 槽的待执行步骤（单槽；会话步骤**串行 await**，故无需队列）。null = 无。
-    pinned_job: []?Job = &.{},
     /// 可服役（在役）worker 计数：线程活着且未停滞/未 exited（含已标 retire 但尚未退出的
     /// worker——它们仍是真实容量，新队列来了会留下服役）。退役 -1（worker 实际退出）、
-    /// 复用/新建 +1（Master）；停滞 detach -1、停滞槽 respawn +1。submit 增长与 maybeReclaim
-    /// 都按它判断容量（`workers.items.len` 从不收缩，含退役/停滞槽，不能用）。
+    /// 复用/新建 +1（Master）；停滞撤销 -1、停滞槽 respawn +1。submit 增长与 maybeReclaim
+    /// 都按它判断容量（slot_count 含退役/停滞槽，不能用）。
     active: std.atomic.Value(usize) = std.atomic.Value(usize).init(0),
     /// 当前并发在跑任务数（worker 开工 +1 / 完工 -1；== 服役中 busy worker 数，run-to-completion）。
     /// 与 `inflight`（排队+在途）互补；全在 mutex 内维护。停滞 abandon 也 -1。
     running: usize = 0,
+    /// 其中 pinned（长流专属）任务的在途/在跑计数；全局队列容量裁决须扣除它们
+    /// （全局目标 = running_global + ceil(queue_global/load_factor) + spare）。
+    /// 原子以便 submit 热路径无锁读取；写入仍在 mutex 内。
+    pinned_inflight: std.atomic.Value(usize) = std.atomic.Value(usize).init(0),
+    pinned_running: std.atomic.Value(usize) = std.atomic.Value(usize).init(0),
+    /// 当前 pinned 槽数（原子镜像；acquirePinned/releasePinned/停滞退役维护）。
+    pinned_slots: std.atomic.Value(usize) = std.atomic.Value(usize).init(0),
     /// 本波并发达峰：worker 开工时 `running > busy_peak` 则更新；排空后 maybeReclaim 读后清零
     /// （新波次开始）。target 的容量依据（用户定 2026-09-09：峰值=实际并发度，非队列深度）。
     busy_peak: usize = 0,
@@ -205,10 +226,169 @@ pub const Runtime = struct {
     /// Master 带超时兜底唤醒 latch（§5.1：`waitTimeout` + set/reset）。仅
     /// `stall_timeout_ns>0` 时被等待；只有 Master 线程 wait/reset。
     master_event: Io.Event = .unset,
-    /// AS2：pinned worker 专属条件变量。`submitPinned` signal 它、`releasePinned`
-    /// broadcast 它，pinnedLoop 等它——避免唤醒共享 `jobs_avail` 上的 elastic 等待者
-    /// （唤醒丢失：signal 只叫醒一名等待者，可能不是目标 pinned worker）。
-    pinned_cv: Io.Condition = .init,
+
+    /// 池代际（PoolKey）：每次新建 Runtime 单调递增，零保留无效。
+    pool_epoch: u64 = 1,
+    /// 任务记录序号（TaskKey 使用；单调非零）。
+    task_seq: std.atomic.Value(u64) = std.atomic.Value(u64).init(1),
+    /// 事件序列（§6）：生产者在协调锁下递增；Master 据此确认唤醒不丢。
+    event_seq: u64 = 0,
+    /// 当前执行任务的合作式取消钩子（仅 Worker 写；Master 在锁内取快照、锁外调用一次）。
+    run_cancel_fn: []?*const fn (ctx: *anyopaque) void = &.{},
+    run_cancel_ctx: []?*anyopaque = &.{},
+    /// 取消钩子正在锁外执行：Worker 必须等回调返回后才发布终态/释放调用方上下文。
+    cancel_calling: []bool = &.{},
+    /// 停机后仍有隔离线程持有 Runtime 引用：deinit 必须延迟/放弃释放（§7.3）。
+    deinit_deferred: bool = false,
+    /// 正在创建中的全局替补数（不算真实服务能力；用于「无执行者但有创建在途」判定）。
+    starting_global: usize = 0,
+    /// 保守预留：拒绝「占满最后全局执行者」的绑定后，至少保留的全局可服务线程数。
+    global_reserve: usize = 0,
+
+    /// M6：空闲序号（mutex 内递增；关闭空闲超时监管时不读时钟，仅靠序号排序「最老空闲」）。
+    idle_seq: u64 = 0,
+    /// M6：回收请求合并 latch（同一波内多个 Worker 排空只通知 Master 一次）。
+    reclaim_pending: std.atomic.Value(bool) = std.atomic.Value(bool).init(false),
+
+    /// 生成新任务身份（TaskKey：池代际 + 槽位 + 单调序号，零保留无效）。
+    pub fn nextTaskKey(self: *Runtime, slot: usize) tables.TaskKey {
+        const seq = self.task_seq.fetchAdd(1, .monotonic);
+        return .{
+            .pool_epoch = self.pool_epoch,
+            .task_slot = @intCast(slot),
+            .sequence = if (seq == 0) self.task_seq.fetchAdd(1, .monotonic) else seq,
+        };
+    }
+
+    /// 槽控制序号递增（撤销/退役/停机控制位改变时调用）。
+    pub fn noteEventForTest(self: *Runtime) void {
+        self.noteEvent();
+    }
+
+    /// Worker/提交侧在锁外通知 Master：期限变化或隔离退出需要重算/补位（§6）。
+    fn wakeMasterTimed(self: *Runtime) void {
+        if (!self.hasTimedTick()) return;
+        self.master_mutex.lockUncancelable(self.io);
+        if (!self.shutdown_requested.load(.acquire)) self.noteEvent();
+        self.master_mutex.unlock(self.io);
+        Io.Condition.broadcast(&self.master_cv, self.io);
+        Io.Event.set(&self.master_event, self.io);
+    }
+
+    fn wakeMasterRespawn(self: *Runtime) void {
+        self.master_mutex.lockUncancelable(self.io);
+        if (!self.shutdown_requested.load(.acquire)) {
+            self.need_respawn = true;
+            self.noteEvent();
+        }
+        self.master_mutex.unlock(self.io);
+        Io.Condition.broadcast(&self.master_cv, self.io);
+        if (self.hasTimedTick()) Io.Event.set(&self.master_event, self.io);
+    }
+
+    fn noteEvent(self: *Runtime) void {
+        self.event_seq +%= 1;
+        if (self.event_seq == 0) self.event_seq = 1;
+    }
+
+    pub fn eventSeq(self: *Runtime) u64 {
+        self.master_mutex.lockUncancelable(self.io);
+        defer self.master_mutex.unlock(self.io);
+        return self.event_seq;
+    }
+
+    fn bumpControl(self: *Runtime, id: usize) void {
+        const c = &self.controls[id];
+        c.command_seq +%= 1;
+        if (c.command_seq == 0) c.command_seq = 1;
+    }
+
+    /// 原子计数饱和减 `n`（单次 RMW；不足时保持 0）。
+    inline fn satSubN(v: *std.atomic.Value(usize), n: usize) void {
+        const prev = v.fetchSub(n, .monotonic);
+        if (prev < n) _ = v.fetchAdd(n - prev, .monotonic);
+    }
+
+    /// 原子计数饱和减一（单次 RMW；0 时保持 0）。
+    inline fn satSub(v: *std.atomic.Value(usize)) void {
+        satSubN(v, 1);
+    }
+
+    /// 取下一个空闲序号（调用方持 mutex；仅关闭空闲超时监管时使用，不读时钟）。
+    fn nextIdleOrderLocked(self: *Runtime) u64 {
+        self.idle_seq +%= 1;
+        if (self.idle_seq == 0) self.idle_seq = 1;
+        return self.idle_seq;
+    }
+
+    /// 记录进入空闲（M6：关闭空闲超时监管时不读时钟；仅用序号排序最老空闲）。
+    fn markIdleLocked(self: *Runtime, id: usize) void {
+        const me = &self.reg.entries[id];
+        if (self.cfg.idle_timeout_ns > 0) {
+            me.beginIdle(self.nowUs());
+        } else {
+            me.beginIdleOrder(self.nextIdleOrderLocked());
+        }
+    }
+
+    /// 锁内判断：是否还有「真实可继续服务全局任务」的线程。
+    /// 口径：已发布、未停滞、未退出、未退休、非 pinned 且在役（reg 可服务，含刚开工者）。
+    /// 不含排队待退役、隔离、未发布槽、starting_global、pinned。
+    fn hasServableGlobalLocked(self: *const Runtime) bool {
+        for (self.slots[0..self.slot_count], 0..) |*sl, id| {
+            if (sl.handle == null) continue;
+            if (sl.lifecycle == .quarantined or sl.lifecycle == .closed) continue;
+            if (self.mailboxes[id].pending != null) continue; // 待取专属任务占住该槽
+            if (self.mailboxes[id].binding_key != null) continue; // pinned 槽不算全局执行者
+            if (self.controls[id].revoked) continue;
+            const st = self.reg.entries[id].state;
+            if (st == .idle or st == .busy) return true;
+        }
+        return false;
+    }
+
+    /// 锁内判断是否还有可补建空间（cap 未满或有可复用退役槽）。
+    fn canSpawnLocked(self: *const Runtime) bool {
+        if (self.slot_count < self.cfg.max_workers) return true;
+        return self.hasReusableSlotLocked();
+    }
+
+    /// 锁内摘下无法服务的整个队列：inflight 扣减并通知等待者。
+    /// 返回链表头供锁外逐项 finishWithoutRun（不持锁执行用户代码）。
+    fn detachUnservableQueueLocked(self: *Runtime) ?*Node {
+        const head = self.queue_head orelse return null;
+        self.queue_head = null;
+        self.queue_tail = null;
+        var count: usize = 0;
+        var cur: ?*Node = head;
+        while (cur) |n| {
+            count += 1;
+            cur = n.next;
+        }
+        self.inflight -|= count;
+        self.delivering += count;
+        if (self.inflight == 0) Io.Condition.broadcast(&self.idle_cv, self.io);
+        return head;
+    }
+
+    /// 锁外逐个通知 fail 并归还节点（不持 mutex；节点归池）。
+    fn notifyDetachedFailures(self: *Runtime, head: ?*Node, cause: Cause) void {
+        var cur = head;
+        while (cur) |n| {
+            const next = n.next;
+            if (n.job.fail) |f| f(n.job.ctx, cause);
+            self.mutex.lockUncancelable(self.io);
+            self.releaseNodeLocked(n);
+            self.finishDeliveryLocked();
+            self.mutex.unlock(self.io);
+            cur = next;
+        }
+    }
+
+    fn finishDeliveryLocked(self: *Runtime) void {
+        self.delivering -= 1;
+        if (self.delivering == 0) Io.Condition.broadcast(&self.idle_cv, self.io);
+    }
 
     /// 引导阶段（bootstrap）：建 Master；`cfg.min_workers>0` 时同步建同质 worker。
     pub fn init(allocator: std.mem.Allocator, cfg: Cfg) !*Runtime {
@@ -218,46 +398,45 @@ pub const Runtime = struct {
             .allocator = allocator,
             .io = Io.Threaded.global_single_threaded.io(),
             .cfg = cfg,
+            .pool_epoch = pool_epoch_seq.fetchAdd(1, .monotonic),
         };
-        self.workers = std.ArrayList(Thread).empty;
         errdefer {
-            // 引导失败：驱动已建 worker 退出并 join（不自建不自杀的收尾）
+            // 引导失败回滚（按成功顺序逆向释放）：先请求 Master 停机并 join，
+            // 再让已建 Worker 退出并 join，最后释放表与自身——绝不能在 Master
+            // 仍运行时释放 reg/数组（Master 会读它们）。
+            self.stopMaster();
             self.worker_shutdown.store(true, .release);
             self.ioLockedBroadcastWorkers();
-            for (self.workers.items) |w| w.join();
-            self.workers.deinit(allocator);
+            for (self.slots[0..self.slot_count], 0..) |*sl, id| {
+                if (sl.handle) |w| w.join();
+                sl.handle = null;
+                _ = id;
+            }
             self.reg.deinit(allocator);
-            allocator.free(self.started_ns);
-            allocator.free(self.stalled);
-            allocator.free(self.exited);
-            allocator.free(self.retire);
-            allocator.free(self.pinned);
-            allocator.free(self.pinned_job);
-            if (self.master) |m| m.join();
+            if (self.slots.len > 0) allocator.free(self.slots);
+            if (self.controls.len > 0) allocator.free(self.controls);
+            if (self.mailboxes.len > 0) allocator.free(self.mailboxes);
+            if (self.run_cancel_fn.len > 0) allocator.free(self.run_cancel_fn);
+            if (self.run_cancel_ctx.len > 0) allocator.free(self.run_cancel_ctx);
+            if (self.cancel_calling.len > 0) allocator.free(self.cancel_calling);
             allocator.destroy(self);
         }
         self.reg = try tables.WorkerTable.init(allocator, cfg.max_workers);
-        self.started_ns = try allocator.alloc(std.atomic.Value(u64), cfg.max_workers);
-        @memset(self.started_ns, std.atomic.Value(u64).init(0));
-        self.stalled = try allocator.alloc(bool, cfg.max_workers);
-        @memset(self.stalled, false);
-        self.exited = try allocator.alloc(std.atomic.Value(bool), cfg.max_workers);
-        @memset(self.exited, std.atomic.Value(bool).init(false));
-        self.retire = try allocator.alloc(bool, cfg.max_workers);
-        @memset(self.retire, false);
-        self.pinned = try allocator.alloc(bool, cfg.max_workers);
-        @memset(self.pinned, false);
-        self.pinned_job = try allocator.alloc(?Job, cfg.max_workers);
-        @memset(self.pinned_job, null);
-        // A1：worker 句柄表**定容预分配**——运行期只用 appendAssumeCapacity，
-        // 绝不 realloc；`workers.items.ptr` 恒定，并发读者不会读到被释放的旧缓冲。
-        try self.workers.ensureTotalCapacity(allocator, cfg.max_workers);
+        self.slots = try allocator.alloc(tables.WorkerSlot, cfg.max_workers);
+        for (self.slots, 0..) |*sl, i| sl.* = .{ .slot_id = @intCast(i) };
+        self.controls = try allocator.alloc(tables.WorkerControl, cfg.max_workers);
+        for (self.controls) |*c| c.* = .{};
+        self.mailboxes = try allocator.alloc(tables.WorkerMailbox, cfg.max_workers);
+        for (self.mailboxes) |*m| m.* = .{};
+        self.run_cancel_fn = try allocator.alloc(?*const fn (ctx: *anyopaque) void, cfg.max_workers);
+        @memset(self.run_cancel_fn, null);
+        self.run_cancel_ctx = try allocator.alloc(?*anyopaque, cfg.max_workers);
+        @memset(self.run_cancel_ctx, null);
+        self.cancel_calling = try allocator.alloc(bool, cfg.max_workers);
+        @memset(self.cancel_calling, false);
 
         // Master 先建（此后线程生命周期归它）
-        self.master = try Thread.spawn(.{
-            .allocator = allocator,
-            .stack_size = cfg.stack_size,
-        }, masterMain, .{self});
+        self.master = try self.spawnThread(masterMain, .{self});
 
         if (cfg.min_workers > 0) {
             var i: usize = 0;
@@ -268,180 +447,210 @@ pub const Runtime = struct {
         return self;
     }
 
-    /// 由 Master 事件线程执行的 worker 创建（§3.1：spawn 执行者 = Master async）。
-    /// F1/F3 统一复用扫描，两类退役槽都能重新拉起（扫描在 mutex 下完成——stalled/retire 为
-    /// 普通内存、与 worker 写互斥）：
-    ///   - `stalled[id] && exited[id]`：旧线程已 **detach**（停滞）→ **绝不 join**，直接以新
-    ///     线程句柄覆写（`respawnInto`）；
-    ///   - `retire[id] && exited[id]`（正常退役）：旧线程已返回（exited 保证已离开 workerMain）
-    ///     → **锁外 join** 后覆写（绝不持锁 join——死锁根因）；
-    /// 无复用槽且未达 cap 才追加新格；满 cap 且无复用槽返回 `error.NoCapacity`（Master 静默
-    /// 跳过——任务由服役 worker 自取消化，不是可上报的 spawn 失败）。
-    /// 内部 API（仅为 `runtime_tests.zig` 外移用例而公开）：非测试代码勿调用。
+    /// 线程创建统一入口（含故障注入点；生产默认无失败注入）。
+    fn spawnThread(self: *Runtime, comptime f: anytype, args: anytype) !Thread {
+        const attempt = self.spawn_attempts.fetchAdd(1, .monotonic) + 1;
+        if (self.cfg.fault_spawn_fail_at != 0 and attempt == self.cfg.fault_spawn_fail_at) {
+            return error.SystemResources;
+        }
+        return Thread.spawn(.{
+            .allocator = self.allocator,
+            .stack_size = self.cfg.stack_size,
+        }, f, args);
+    }
+
+    /// 由 Master 事件线程执行的 worker 创建（§3.1）。槽生命周期与可空句柄由 Master
+    /// 独占；旧线程已 exited 方可复用，旧句柄锁外 join 一次后置空，不恢复已消费句柄。
     pub fn appendWorker(self: *Runtime) !void {
         var reuse_id: ?usize = null;
-        var must_join = false;
-        var new_id: ?usize = null;
         var old_handle: ?Thread = null;
+        var new_id: ?usize = null;
         self.mutex.lockUncancelable(self.io);
-        const n = self.workers.items.len;
-        for (self.workers.items, 0..) |_, id| {
-            if (self.stalled[id] and self.exited[id].load(.acquire)) {
-                reuse_id = id; // 停滞复用：detach 句柄，绝不 join
-                must_join = false;
+        const n = self.slot_count;
+        for (self.slots[0..n], 0..) |*sl, id| {
+            if (sl.lifecycle == .quarantined and self.reg.entries[id].exited.load(.acquire)) {
+                reuse_id = id; // 隔离槽仅在旧线程已 exited 后复用，且仍须 join 旧句柄一次
                 break;
             }
         }
         if (reuse_id == null) {
-            for (self.workers.items, 0..) |_, id| {
-                if (self.retire[id] and self.exited[id].load(.acquire)) {
+            for (self.slots[0..n], 0..) |*sl, id| {
+                if (sl.lifecycle == .closed and self.reg.entries[id].exited.load(.acquire)) {
                     reuse_id = id; // 正常退役复用：须锁外 join
-                    must_join = true;
                     break;
                 }
             }
         }
+        var reused_was_quarantined = false;
         if (reuse_id) |id| {
-            if (must_join) old_handle = self.workers.items[id]; // 锁内取句柄，锁外 join
+            reused_was_quarantined = self.slots[id].lifecycle == .quarantined;
+            self.slots[id].lifecycle = .starting; // 同锁预留：防并发第二次选中同槽
+            self.slots[id].admission = false;
+            old_handle = self.slots[id].takeHandle(); // 锁内取走旧句柄（幂等），锁外 join
         } else {
             if (n >= self.cfg.max_workers) {
                 self.mutex.unlock(self.io);
                 return error.NoCapacity;
             }
-            new_id = n; // 预留槽位号；句柄待 spawn 后在锁内发布（len 亦在锁内增）
+            new_id = n;
+            self.slot_count = n + 1;
         }
         self.mutex.unlock(self.io);
 
         if (reuse_id) |id| {
             if (old_handle) |o| o.join(); // 锁外 join（旧线程已返回，立即返回）
-            try self.respawnInto(id);
+            try self.respawnInto(id, reused_was_quarantined);
             return;
         }
         const id = new_id.?;
-        // 线程创建在锁外（归 Master 独占）；句柄发布 `items[id]`/len 在锁内，
-        // 避免与并发读者（acquirePinned/stats）在 items 上发生数据竞争。
-        const w = try Thread.spawn(.{
-            .allocator = self.allocator,
-            .stack_size = self.cfg.stack_size,
-        }, workerMain, .{ self, id });
         self.mutex.lockUncancelable(self.io);
-        self.workers.appendAssumeCapacity(w); // 容量已预留 → 不变指针、不 realloc
-        self.mutex.unlock(self.io);
-        _ = self.active.fetchAdd(1, .monotonic); // 新增在役 worker
-        _ = self.spawn_count.fetchAdd(1, .monotonic);
-    }
-
-    /// F1/F3：把已退役/停滞槽（旧线程已 exited 确认离开）重新拉起为服役 worker。旧线程
-    /// 已不再触碰共享簿记：停滞槽句柄早已 detach（**绝不 join**），正常退役槽由 appendWorker
-    /// 在锁外 join 后才进入本函数——本函数只以新线程句柄覆写 `workers.items[id]`。
-    /// 先持 mutex 复位槽簿记（reg/retire/stalled/exited/started），后 spawn（新 worker 进场即
-    /// 读写自身槽格，须见复位态）；spawn 失败回滚为仍退役/停滞，留待下轮 tick/扩容重试。
-    fn respawnInto(self: *Runtime, id: usize) !void {
-        self.mutex.lockUncancelable(self.io);
-        const was_stalled = self.stalled[id]; // 失败回滚按原退役类型还原（停滞/正常退役）
-        const was_retire = self.retire[id];
-        self.reg.entries[id] = .{}; // 复位为默认 idle（reclaimable / elastic）
-        self.started_ns[id].store(0, .monotonic);
-        self.exited[id].store(false, .release);
-        self.stalled[id] = false;
-        self.retire[id] = false;
-        self.pinned[id] = false; // 复用槽必定非 pinned（pinned 槽不退役，除非会话已释放）
-        self.pinned_job[id] = null;
+        if (!self.slots[id].advanceGeneration()) {
+            if (self.slot_count == id + 1) self.slot_count = id;
+            self.mutex.unlock(self.io);
+            return error.NoCapacity;
+        }
+        const gen_this = self.slots[id].generation;
+        self.slots[id].lifecycle = .starting;
+        self.slots[id].admission = false;
         self.mutex.unlock(self.io);
         errdefer {
             self.mutex.lockUncancelable(self.io);
-            self.stalled[id] = was_stalled; // 回滚为原退役态（复用失败不虚增容量）
-            self.retire[id] = was_retire;
-            self.exited[id].store(true, .release);
+            self.slots[id].lifecycle = .empty;
+            self.slots[id].admission = false;
+            self.slots[id].handle = null;
+            if (self.slot_count == id + 1) self.slot_count = id; // 回滚未发布的末槽
+            Io.Condition.broadcast(&self.idle_cv, self.io); // 唤醒等待 starting 收敛者
             self.mutex.unlock(self.io);
         }
-        const w = try Thread.spawn(.{
-            .allocator = self.allocator,
-            .stack_size = self.cfg.stack_size,
-        }, workerMain, .{ self, id });
+        const w = try self.spawnThread(workerMain, .{ self, id, gen_this });
         self.mutex.lockUncancelable(self.io);
-        self.workers.items[id] = w; // 锁内发布新句柄（防与并发读者竞争 items）
-        self.mutex.unlock(self.io);
-        _ = self.active.fetchAdd(1, .monotonic); // 槽复活为在役 worker
+        self.slots[id].handle = w; // 锁内发布句柄（可空所有权）
+        self.slots[id].lifecycle = .serving;
+        self.slots[id].admission = true;
+        _ = self.active.fetchAdd(1, .monotonic);
         _ = self.spawn_count.fetchAdd(1, .monotonic);
+        Io.Condition.broadcast(&self.jobs_avail, self.io);
+        Io.Condition.broadcast(&self.mailboxes[id].wake, self.io);
+        Io.Condition.broadcast(&self.idle_cv, self.io);
+        self.mutex.unlock(self.io);
     }
 
-    /// F3：Master 超时兜底 tick 里逐槽恢复——停滞且旧线程已 exited 的槽重新拉起
-    /// （自返任务释放后池可恢复满编；无停滞/无退出槽为空操作）。每 tick 至多恢复一个，
-    /// 低频不引发 spawn 风暴；调用者须在 `stall_timeout_ns>0` 路径内。
-    /// 内部 API（仅为 `runtime_tests.zig` 外移用例而公开）：非测试代码勿调用。
+    /// F1/F3：把已退役/隔离槽（旧线程已 exited）重新拉起为服役 worker。
+    fn respawnInto(self: *Runtime, id: usize, was_quarantined: bool) !void {
+        self.mutex.lockUncancelable(self.io);
+        if (!self.slots[id].advanceGeneration()) {
+            self.slots[id].lifecycle = if (was_quarantined) .quarantined else .closed;
+            Io.Condition.broadcast(&self.idle_cv, self.io);
+            self.mutex.unlock(self.io);
+            return error.NoCapacity;
+        }
+        const gen_this = self.slots[id].generation;
+        const was_retire = self.controls[id].retire_requested;
+        self.reg.entries[id] = .{};
+        self.slots[id].lifecycle = .starting;
+        self.slots[id].admission = false;
+        self.slots[id].lease = null;
+        self.slots[id].bind_seq = 0;
+        self.controls[id] = .{};
+        self.mailboxes[id].binding_key = null;
+        self.mailboxes[id].pending = null;
+        self.mailboxes[id].closed = true;
+        self.slots[id].handle = null;
+        self.mutex.unlock(self.io);
+        errdefer {
+            self.mutex.lockUncancelable(self.io);
+            self.slots[id].lifecycle = if (was_quarantined) .quarantined else .closed;
+            self.controls[id].retire_requested = was_retire;
+            self.reg.entries[id].exited.store(true, .release);
+            self.slots[id].handle = null;
+            Io.Condition.broadcast(&self.idle_cv, self.io);
+            self.mutex.unlock(self.io);
+        }
+        const w = try self.spawnThread(workerMain, .{ self, id, gen_this });
+        self.mutex.lockUncancelable(self.io);
+        self.slots[id].handle = w;
+        self.slots[id].lifecycle = .serving;
+        self.slots[id].admission = true;
+        _ = self.active.fetchAdd(1, .monotonic);
+        _ = self.spawn_count.fetchAdd(1, .monotonic);
+        Io.Condition.broadcast(&self.jobs_avail, self.io);
+        Io.Condition.broadcast(&self.mailboxes[id].wake, self.io);
+        Io.Condition.broadcast(&self.idle_cv, self.io);
+        self.mutex.unlock(self.io);
+    }
+
+    /// F3/R09：Master 回收隔离且旧线程已退出的槽（不依赖 stall_timeout 配置）。
+    /// 同锁把槽标 `.starting` 并取走句柄，再锁外 join 一次后重新拉起；失败保留可复用空槽。
     pub fn respawnRetired(self: *Runtime) void {
-        if (self.cfg.stall_timeout_ns == 0) return;
-        const n = self.workers.items.len;
-        for (0..n) |id| {
-            if (self.stalled[id] and self.exited[id].load(.acquire)) {
-                self.respawnInto(id) catch {
-                    _ = self.spawn_failed_count.fetchAdd(1, .monotonic);
-                    era_log.emit(2, "kernel:runtime", "worker respawn failed (OOM/线程配额/cap)", .{});
-                };
-                return; // 低频逐个恢复
+        var id: usize = 0;
+        while (true) {
+            var old_handle: ?Thread = null;
+            self.mutex.lockUncancelable(self.io);
+            var found: ?usize = null;
+            while (id < self.slot_count) : (id += 1) {
+                const sl = &self.slots[id];
+                if (sl.lifecycle == .quarantined and self.reg.entries[id].exited.load(.acquire)) {
+                    found = id;
+                    sl.lifecycle = .starting; // 预留，防并发二次选中
+                    sl.admission = false;
+                    old_handle = sl.takeHandle();
+                    break;
+                }
             }
+            self.mutex.unlock(self.io);
+            const rid = found orelse return;
+            if (old_handle) |o| o.join();
+            self.respawnInto(rid, true) catch {
+                _ = self.spawn_failed_count.fetchAdd(1, .monotonic);
+                era_log.emit(2, "kernel:runtime", "worker respawn failed (oom/thread quota/cap)", .{});
+            };
+            id += 1;
         }
     }
 
-    /// 是否还存在可复用退役槽（停滞已自退 / 正常退役已退出）。**调用方须已持 mutex**——
-    /// stalled/retire 为普通内存、仅 mutex 下写读（本函数读 exited 原子）。未到 cap 时追加
-    /// 新格即可；已满 cap 时只有复用槽存在才可能补 worker，据此避免「满 cap 还反复请求
-    /// spawn → spawn-failed 风暴」（症状 A）。
     fn hasReusableSlotLocked(self: *const Runtime) bool {
-        for (self.workers.items, 0..) |_, id| {
-            if (self.exited[id].load(.acquire) and (self.stalled[id] or self.retire[id])) {
-                return true;
-            }
+        for (self.slots[0..self.slot_count], 0..) |*sl, id| {
+            // 先判服役态（普通内存）再读 exited 原子：在役槽不付一次 acquire 读。
+            if (sl.lifecycle != .quarantined and sl.lifecycle != .closed) continue;
+            if (self.reg.entries[id].exited.load(.acquire)) return true;
         }
         return false;
     }
 
-    /// 还有没有补 worker 的空间（cap 未满或有可复用退役槽）。读 `workers.items.len`
-    /// 须与追加同锁（appendWorker 在锁内改 len）——锁序 master_mutex → mutex，
-    /// 与既有「满 cap 才持 mutex 精确扫描」一致，无反转。
     fn canSpawn(self: *Runtime) bool {
         self.mutex.lockUncancelable(self.io);
         defer self.mutex.unlock(self.io);
-        if (self.workers.items.len < self.cfg.max_workers) return true;
+        if (self.slot_count < self.cfg.max_workers) return true;
         return self.hasReusableSlotLocked();
     }
 
-    /// 当前已创建的 worker 槽数（≤ max_workers）。持锁读——`workers.items.len` 由
-    /// Master 在锁内追加，直接读属竞态；供测试/遥测使用。
     pub fn workerCount(self: *Runtime) usize {
         self.mutex.lockUncancelable(self.io);
         defer self.mutex.unlock(self.io);
-        return self.workers.items.len;
+        return self.slot_count;
     }
 
-    /// 遥测：某槽是否被标停滞（持锁读；`stalled` 为普通内存，锁外读属数据竞争）。
     pub fn slotStalled(self: *Runtime, id: usize) bool {
         self.mutex.lockUncancelable(self.io);
         defer self.mutex.unlock(self.io);
-        return id < self.stalled.len and self.stalled[id];
+        return id < self.slot_count and self.slots[id].lifecycle == .quarantined;
     }
 
-    /// 遥测：首个「正在跑任务」的服役槽（reg==busy，且未停滞/未自退）；无则 null。
-    /// 测试用：定位承载长转任务的槽——**不得假设引导槽 id0 一定拿到首个任务**：
-    /// 为撑满池而提交的后续任务会让 Master 补建新 worker，新 worker 同样从队头自领，
-    /// 谁先被 OS 调度到并不确定（CI 高负载下即会换槽）。
     pub fn firstBusySlot(self: *Runtime) ?usize {
         self.mutex.lockUncancelable(self.io);
         defer self.mutex.unlock(self.io);
-        for (self.reg.entries[0..self.workers.items.len], 0..) |*e, id| {
-            if (self.stalled[id]) continue;
-            if (self.exited[id].load(.acquire)) continue;
+        for (self.reg.entries[0..self.slot_count], 0..) |*e, id| {
+            if (self.slots[id].lifecycle == .quarantined) continue;
+            if (e.exited.load(.acquire)) continue;
             if (e.state == tables.WState.busy) return id;
         }
         return null;
     }
 
-    /// 遥测：某槽是否被标退役（持锁读；`retire` 为普通内存，锁外读属数据竞争）。
     pub fn slotRetire(self: *Runtime, id: usize) bool {
         self.mutex.lockUncancelable(self.io);
         defer self.mutex.unlock(self.io);
-        return id < self.retire.len and self.retire[id];
+        return id < self.slot_count and self.controls[id].retire_requested;
     }
 
     /// 取一个任务节点（P3 池化；调用方须持 mutex）：优先复用自由表，空则分配。
@@ -465,22 +674,43 @@ pub const Runtime = struct {
         }
     }
 
-    /// 提交任务（非阻塞；OOM 返回 false）。worker 被唤醒自取（完成即领，§5.1）。
+    /// 提交任务（非阻塞；OOM/容量满返回 false）。worker 被唤醒自取（完成即领，§5.1）。
     /// 停机后调用 → false（防停机后入队→无 worker→悬挂 inflight 的接线不匹配）。
+    /// 接受边界（§4.1）：定容队列满即拒；已接收但无执行者且无创建在途时，按 §5.3
+    /// 在锁外逐项 finishWithoutRun，不让等待者无限等待。
     pub fn submit(self: *Runtime, job: Job) bool {
         if (self.shutdown_requested.load(.acquire)) return false;
+        var unservable_head: ?*Node = null;
         self.mutex.lockUncancelable(self.io);
         // 二次检查（停机竞态窗口内到达也拒绝）
-        if (self.shutdown_requested.load(.acquire)) {
+        const shutting_down = self.shutdown_requested.load(.acquire);
+        if (shutting_down) {
             self.mutex.unlock(self.io);
             return false;
+        }
+        if (self.inflight >= self.cfg.cap_jobs) {
+            self.mutex.unlock(self.io);
+            return false;
+        }
+        // M6：可服务执行者判定延迟到必要时才做（槽表扫描不再是每个任务的固定成本）：
+        //   - 裸 Job（无 fail 回调）必须在入队前确认有执行者；
+        //   - 无执行者结算只在「无创建在途且已无可补建空间」时才需要判定。
+        var has_servable: ?bool = null;
+        if (job.fail == null) {
+            const hs = self.hasServableGlobalLocked();
+            if (!hs) {
+                self.mutex.unlock(self.io);
+                return false;
+            }
+            has_servable = hs;
         }
         // 节点取自池（同临界区，见 free_nodes 注释）；分配失败须在改队列前回滚。
         const node = self.acquireNodeLocked() catch {
             self.mutex.unlock(self.io);
             return false;
         };
-        node.* = .{ .job = job };
+        node.* = .{ .key = self.nextTaskKey(self.slot_count), .job = job };
+        const was_empty = (self.queue_head == null);
         const tail = self.queue_tail;
         if (tail) |t| {
             t.next = node;
@@ -492,36 +722,59 @@ pub const Runtime = struct {
         // 重新起算。否则两波紧邻（排空→回收尚未跑、新任务已入队）会合并成一个峰、永不回落。
         if (self.inflight == 0) self.busy_peak = 0;
         self.inflight += 1;
+        // 当前待取任务数（锁内取快照；含 pinned 待取——只会造成一次无害的额外 signal）。
+        const queued_now = self.inflight -| self.running;
         const queued_est = self.inflight; // 排队+在途 ≈ backlog 压力
+        const pinned_inflight = self.pinned_inflight.load(.monotonic);
+        const queued_global = queued_est -| pinned_inflight;
+        // 已接收、无任何全局执行者、无创建在途且无法再补建（例如唯一槽被 pinned 占用）：
+        // 同锁摘下队列，锁外逐项 finishWithoutRun（§5.3）。有补建空间时不误杀，
+        // 由 Master 补建后服务；补建失败再由 processGrow 结算。
+        if (self.starting_global == 0 and !self.canSpawnLocked()) {
+            const hs = has_servable orelse self.hasServableGlobalLocked();
+            if (!hs) unservable_head = self.detachUnservableQueueLocked();
+        }
         self.mutex.unlock(self.io);
+
+        if (unservable_head != null) {
+            self.notifyDetachedFailures(unservable_head, .no_executor);
+        }
 
         // 扩容提示（F1：容量按 `active` 可服役数，不是从不收缩的 workers.items.len）：
         // 积压 > 可服役数 且还有可建容量（未达 cap 或存在可复用退役槽）→ 请 Master 补建。
         // 热路径优化：先用纯原子读判「是否可能积压」（单流常态 queued_est ≤ active → 免锁
         // master_mutex）；确有积压才取锁查容量，避免每次 submit 都付一次 master_mutex。
-        const maybe_grow = !self.shutdown_requested.load(.acquire) and
-            queued_est > self.active.load(.acquire);
+        const serving_global = self.active.load(.acquire) -| self.pinned_slots.load(.monotonic);
+        const maybe_grow = unservable_head == null and !shutting_down and
+            queued_global > serving_global;
         if (maybe_grow) {
             self.master_mutex.lockUncancelable(self.io);
+            const serving_global2 = self.active.load(.acquire) -| self.pinned_slots.load(.monotonic);
             const grow = !self.shutdown_requested.load(.acquire) and
-                queued_est > self.active.load(.acquire) and
+                queued_global > serving_global2 and
                 self.canSpawn();
-            if (grow) self.need_worker = true;
+            if (grow) {
+                self.need_worker = true;
+                self.noteEvent();
+            }
             self.master_mutex.unlock(self.io);
             if (grow) {
                 Io.Condition.broadcast(&self.master_cv, self.io);
-                // timed 兜底模式（stall_timeout_ns>0）：Master 睡在 master_event 上而非 cv
-                Io.Event.set(&self.master_event, self.io);
+                // 仅在带期限模式唤醒 Event 等待者；纯事件模式不设置 latch。
+                if (self.hasTimedTick()) Io.Event.set(&self.master_event, self.io);
             }
         }
 
-        Io.Condition.signal(&self.jobs_avail, self.io);
+        // M6：仅当队列由空转非空，或确实积压了不止一个待取任务（可能还有第二个空闲
+        // 等待者）才唤醒 Worker——单流串行每块都是「由空转非空」，恰好一次 signal；
+        // 无等待者时 signal 只是一次原子读+比较，不发 futex。
+        if (was_empty or queued_now > 1) Io.Condition.signal(&self.jobs_avail, self.io);
         return true;
     }
 
-    /// 阻塞直到在途任务全部完成（进程内等待形态；wait_event 推模式接线时取代）。
-    /// worker 对 ctx/reg 的写先于其 `inflight -= 1`（持锁），本函数经同锁 acquire 读。
-    pub fn waitIdle(self: *Runtime) void {
+    /// 逻辑排空（§7.3 waitLogicalIdle）：所有已接收工作均已决议（inflight==0），
+    /// 不保证隔离/迟到线程已退出或借用全部归还。内部接口，不得据此释放模块或卸载库。
+    pub fn waitLogicalIdle(self: *Runtime) void {
         self.mutex.lockUncancelable(self.io);
         while (self.inflight > 0) {
             Io.Condition.waitUncancelable(&self.idle_cv, self.io, &self.mutex);
@@ -529,38 +782,100 @@ pub const Runtime = struct {
         self.mutex.unlock(self.io);
     }
 
-    /// F3 in-use 记账：服役中 worker 数（reg 状态 == busy，且槽未停滞/未自退）。
-    /// 停滞（detach 退役）与已退出（exited）槽不计；未启用的定容后缀格恒 idle 亦不计。
-    /// 与在途**运行中**任务数一致（排队任务不算）。持 mutex 读——reg/stalled 的写都在
-    /// 该锁下（respawnInto/scanStalled/workerMain），exited 为原子。
+    /// 保守排空（§7.3 waitIdle）：逻辑排空且无隔离线程仍在运行/持有外部借用。
+    /// 停用停滞强回收后与 waitLogicalIdle 等价；启用时等待所有隔离线程 exited。
+    pub fn waitIdle(self: *Runtime) void {
+        self.mutex.lockUncancelable(self.io);
+        while (self.inflight != 0 or self.delivering != 0 or self.hasLiveQuarantinedLocked()) {
+            Io.Condition.waitUncancelable(&self.idle_cv, self.io, &self.mutex);
+        }
+        self.mutex.unlock(self.io);
+    }
+
+    fn hasLiveQuarantinedLocked(self: *const Runtime) bool {
+        for (self.slots[0..self.slot_count], 0..) |*sl, id| {
+            if (sl.lifecycle == .quarantined and !self.reg.entries[id].exited.load(.acquire)) return true;
+        }
+        return false;
+    }
+
     pub fn busyCount(self: *Runtime) usize {
         self.mutex.lockUncancelable(self.io);
         var n: usize = 0;
-        for (self.reg.entries, 0..) |*e, id| {
-            if (self.stalled[id]) continue;
-            if (self.exited[id].load(.acquire)) continue;
+        for (self.reg.entries[0..self.slot_count], 0..) |*e, id| {
+            if (self.slots[id].lifecycle == .quarantined) continue;
+            if (e.exited.load(.acquire)) continue;
             if (e.state == tables.WState.busy) n += 1;
         }
         self.mutex.unlock(self.io);
         return n;
     }
 
-    /// AS6：内核池可观测聚合（只读快照；单次续锁保证队列派生字段一致）。
-    ///   - `active`：可服役 worker 数（原子）；
-    ///   - `running` / `inflight`：当前在跑 / 排队+在途（mutex 保护）；
-    ///   - `idle`：在役且 reg==idle 的 worker 数（不含停滞/已退出槽）；
-    ///   - `pinned`：当前 pinned 槽数；
-    ///   - `stall_count` / `spawn_count` / `spawn_failed_count`：累计计数（原子）。
+    /// M7 试验 A：池是否处于可安全温存（空闲保留）状态。
+    /// 口径：未请求停机、无排队/在途任务（inflight==0）、无待交付失败回调
+    /// （delivering==0）、无仍存活的隔离线程、无正在创建的 worker（starting）、
+    /// 无 pinned 残留、running/pinned 归零。仅供宿主在最后一路业务引用归还时
+    /// 决定是否保留池；不据此假设线程已退出，也不替代 shutdown 的排空/join。
+    pub fn idleRetainable(self: *Runtime) bool {
+        if (self.shutdown_requested.load(.acquire)) return false;
+        if (self.worker_shutdown.load(.acquire)) return false;
+        self.mutex.lockUncancelable(self.io);
+        defer self.mutex.unlock(self.io);
+        return self.idleRetainableLocked();
+    }
+
+    /// 锁内复核完整空闲保留谓词（调用方持 mutex）。
+    fn idleRetainableLocked(self: *const Runtime) bool {
+        if (self.inflight != 0 or self.delivering != 0 or self.running != 0) return false;
+        if (self.queue_head != null) return false;
+        if (self.starting_global != 0) return false;
+        if (self.pinned_inflight.load(.monotonic) != 0) return false;
+        if (self.pinned_slots.load(.monotonic) != 0) return false;
+        if (self.hasStartingSlotLocked()) return false;
+        for (self.slots[0..self.slot_count], 0..) |*sl, id| {
+            if (sl.lifecycle == .quarantined and !self.reg.entries[id].exited.load(.acquire)) return false;
+            if (self.mailboxes[id].pending != null) return false;
+        }
+        return true;
+    }
+
+    /// 锁内判断是否有正在创建中的 worker 槽（appendWorker/respawnInto 的 .starting 过渡）。
+    fn hasStartingSlotLocked(self: *const Runtime) bool {
+        for (self.slots[0..self.slot_count]) |*sl| {
+            if (sl.lifecycle == .starting) return true;
+        }
+        return false;
+    }
+
+    /// M7 试验 A：等待任务完工通知后的**瞬态尾部簿记**收敛（inflight/delivering 归零）
+    /// 与本次任务引发的 worker 创建过渡（starting_global / .starting 槽）结束。
+    /// 背景：task.wait/NodCtx 在任务体 signal 时返回，早于 worker 循环递减 inflight；
+    /// 调用方在「无流/无业务引用/无新提交」前提下（C 侧持池锁），这里在既有
+    /// mutex + idle_cv 上等待该尾部完成，再复核完整空闲保留谓词。不会等待隔离线程
+    /// /新任务（真正的非空闲直接返回 false），并在停机意图出现时立即返回 false。
+    pub fn waitIdleRetainable(self: *Runtime) bool {
+        if (self.shutdown_requested.load(.acquire)) return false;
+        if (self.worker_shutdown.load(.acquire)) return false;
+        self.mutex.lockUncancelable(self.io);
+        defer self.mutex.unlock(self.io);
+        while (self.inflight != 0 or self.delivering != 0 or
+            self.starting_global != 0 or self.hasStartingSlotLocked())
+        {
+            if (self.shutdown_requested.load(.acquire) or self.worker_shutdown.load(.acquire)) return false;
+            Io.Condition.waitUncancelable(&self.idle_cv, self.io, &self.mutex);
+        }
+        return self.idleRetainableLocked();
+    }
+
     pub fn stats(self: *Runtime) Stats {
         self.mutex.lockUncancelable(self.io);
         defer self.mutex.unlock(self.io);
         var idle: usize = 0;
         var pin: usize = 0;
-        for (self.reg.entries, 0..) |*e, id| {
-            if (id >= self.workers.items.len) break; // 未启用后缀格不计
-            if (self.stalled[id]) continue;
-            if (self.exited[id].load(.acquire)) continue;
-            if (self.pinned[id]) pin += 1;
+        for (self.reg.entries[0..self.slot_count], 0..) |*e, id| {
+            if (self.slots[id].lifecycle == .quarantined) continue;
+            if (e.exited.load(.acquire)) continue;
+            if (self.mailboxes[id].binding_key != null) pin += 1;
             if (e.state == tables.WState.idle) idle += 1;
         }
         return .{
@@ -575,66 +890,180 @@ pub const Runtime = struct {
         };
     }
 
-    // ---- AS2 长流池化：worker 亲和 pinned 1:1（§6.3）----
+    // ---- AS2 长流池化：worker 亲和 pinned 1:1 ----
 
-    /// 为一个长流会话预留一个空闲 worker（1 流 : 1 pinned worker）。成功返回 worker id；
-    /// 无空闲/全 pinned 返回 null（调用方回退全局队列）。持 mutex 判定并置位，使该 worker
-    /// 之后的空闲谓词只等本会话步骤、进全局队列分支被跳过（与「自领」在同一临界区消解）。
-    /// pinned 槽 class=pinned：不参与 §5.5 回收候选、不被 elastic 伸缩挤兑。
     pub fn acquirePinned(self: *Runtime) ?usize {
+        const b = self.acquirePinnedEx() orelse return null;
+        return b.slotId();
+    }
+
+    pub fn acquirePinnedEx(self: *Runtime) ?PinnedBinding {
+        var need_grow = false;
         self.mutex.lockUncancelable(self.io);
-        defer self.mutex.unlock(self.io);
+        const id = self.acquirePinnedLocked(&need_grow);
+        const b = if (id) |vid| self.slots[vid].lease else null;
+        self.mutex.unlock(self.io);
+        if (need_grow) self.requestGrow();
+        return b;
+    }
+
+    fn requestGrow(self: *Runtime) void {
+        self.master_mutex.lockUncancelable(self.io);
+        if (!self.shutdown_requested.load(.acquire)) {
+            self.need_worker = true;
+            self.noteEvent();
+        }
+        self.master_mutex.unlock(self.io);
+        Io.Condition.broadcast(&self.master_cv, self.io);
+        if (self.hasTimedTick()) Io.Event.set(&self.master_event, self.io);
+    }
+
+    fn acquirePinnedLocked(self: *Runtime, need_grow: *bool) ?usize {
+        need_grow.* = false;
         if (self.shutdown_requested.load(.acquire)) return null;
-        for (self.workers.items, 0..) |_, id| {
-            if (self.pinned[id]) continue;
-            if (self.stalled[id]) continue;
-            if (self.exited[id].load(.acquire)) continue;
-            if (self.retire[id]) continue;
+        if (self.queue_head != null) return null;
+        const pinned_n = self.pinnedCountLocked();
+        if (pinned_n + 1 >= @as(usize, self.cfg.max_workers)) return null;
+        const serving = self.active.load(.monotonic);
+        const serving_after = serving -| pinned_n;
+        if (serving_after <= 1) {
+            if (self.canSpawnLocked()) {
+                need_grow.* = true;
+                self.global_reserve = @max(self.global_reserve, 2);
+            }
+            return null;
+        }
+        for (self.slots[0..self.slot_count], 0..) |*sl, id| {
+            if (sl.handle == null) continue;
+            if (sl.lifecycle != .serving) continue;
+            if (!sl.admission) continue;
+            if (self.controls[id].revoked) continue;
+            if (self.controls[id].retire_requested) continue;
+            if (self.reg.entries[id].exited.load(.acquire)) continue;
             const e = &self.reg.entries[id];
-            if (e.state != .idle) continue; // 只取完全空闲 worker（run-to-completion 边界）
-            self.pinned[id] = true;
-            e.class = .pinned;
-            e.waiting = true; // pinned 会话的合法消费等待（§5.2 停滞判定排除）
-            self.pinned_job[id] = null;
-            // 唤醒可能正睡在共享 jobs_avail 上的该 worker，使其转向 pinnedLoop
-            // （否则首个 submitPinned 的 pinned_cv 唤醒会落空）。
+            if (e.state != .idle) continue;
+            if (!self.canBindMailbox(id)) continue;
+            sl.bind_seq +%= 1;
+            if (sl.bind_seq == 0) sl.bind_seq = 1;
+            const key = tables.BindingKey{
+                .worker = .{
+                    .pool_epoch = self.pool_epoch,
+                    .slot = @intCast(id),
+                    .generation = sl.generation,
+                },
+                .bind_seq = sl.bind_seq,
+            };
+            sl.lease = key;
+            self.mailboxes[id].binding_key = key;
+            self.mailboxes[id].closed = false;
+            _ = self.pinned_slots.fetchAdd(1, .monotonic);
             Io.Condition.broadcast(&self.jobs_avail, self.io);
             return id;
         }
         return null;
     }
 
-    /// 把会话步骤下发到 pinned worker（单槽；步骤串行 await，无队列）。返回 false =
-    /// 该槽已不可用（已退役/停机/非 pinned），调用方回退全局队列或报错。
-    pub fn submitPinned(self: *Runtime, id: usize, job: Job) bool {
-        if (id >= self.pinned_job.len) return false;
-        self.mutex.lockUncancelable(self.io);
-        defer self.mutex.unlock(self.io);
-        if (!self.pinned[id]) return false;
-        if (self.stalled[id] or self.exited[id].load(.acquire) or self.retire[id]) return false;
-        if (self.shutdown_requested.load(.acquire)) return false;
-        if (self.pinned_job[id] != null) return false; // 单槽：上一步未取走（调用方须串行）
-        // 与 submit 同一波次/在途记账：pinned 步骤也计入 inflight（waitIdle/排空回收依赖）。
-        if (self.inflight == 0) self.busy_peak = 0;
-        self.inflight += 1;
-        self.pinned_job[id] = job;
-        self.reg.entries[id].waiting = false; // 有活干：不再处于消费等待
-        Io.Condition.signal(&self.pinned_cv, self.io); // 只唤醒 pinned worker
+    fn canBindMailbox(self: *const Runtime, id: usize) bool {
+        return self.mailboxes[id].pending == null and
+            self.mailboxes[id].binding_key == null and
+            self.mailboxes[id].closed;
+    }
+
+    fn bindingMatchesLocked(self: *const Runtime, b: PinnedBinding) bool {
+        if (!b.isValid()) return false;
+        const id = b.slotId();
+        if (id >= self.slot_count) return false;
+        const sl = &self.slots[id];
+        const tok = sl.lease orelse return false;
+        if (!tok.eql(b)) return false;
+        if (sl.lifecycle != .serving) return false;
+        if (!sl.admission) return false;
+        if (self.mailboxes[id].closed) return false;
+        if (self.mailboxes[id].binding_key == null) return false;
+        if (sl.generation != b.worker.generation) return false;
+        if (sl.bind_seq != b.bind_seq) return false;
+        if (b.worker.pool_epoch != self.pool_epoch) return false;
         return true;
     }
 
-    /// 会话关闭：释放 pinned 槽（回 elastic 空闲，可被全局队列/回收复用）。
-    pub fn releasePinned(self: *Runtime, id: usize) void {
-        if (id >= self.pinned_job.len) return;
+    pub fn submitPinned(self: *Runtime, id: usize, job: Job) bool {
+        if (id >= self.slot_count) return false;
         self.mutex.lockUncancelable(self.io);
-        self.pinned[id] = false;
-        self.pinned_job[id] = null;
-        if (!self.stalled[id] and !self.exited[id].load(.acquire)) {
-            self.reg.entries[id].class = .elastic;
-            self.reg.entries[id].waiting = false;
+        const b = self.slots[id].lease orelse {
+            self.mutex.unlock(self.io);
+            return false;
+        };
+        self.mutex.unlock(self.io);
+        return self.submitPinnedEx(b, job);
+    }
+
+    pub fn submitPinnedEx(self: *Runtime, b: PinnedBinding, job: Job) bool {
+        const id = b.slotId();
+        if (id >= self.slot_count) return false;
+        self.mutex.lockUncancelable(self.io);
+        defer self.mutex.unlock(self.io);
+        if (!self.bindingMatchesLocked(b)) return false;
+        if (self.controls[id].revoked or self.controls[id].retire_requested) return false;
+        if (self.shutdown_requested.load(.acquire)) return false;
+        if (self.mailboxes[id].pending != null) return false;
+        if (self.inflight == 0) self.busy_peak = 0;
+        self.inflight += 1;
+        _ = self.pinned_inflight.fetchAdd(1, .monotonic);
+        self.mailboxes[id].pending = .{ .key = self.nextTaskKey(id), .job = job };
+        Io.Condition.signal(&self.mailboxes[id].wake, self.io);
+        return true;
+    }
+
+    pub fn releasePinned(self: *Runtime, id: usize) void {
+        if (id >= self.slot_count) return;
+        self.mutex.lockUncancelable(self.io);
+        const b = self.slots[id].lease orelse {
+            self.mutex.unlock(self.io);
+            return;
+        };
+        self.mutex.unlock(self.io);
+        self.releasePinnedEx(b);
+    }
+
+    pub fn releasePinnedEx(self: *Runtime, b: PinnedBinding) void {
+        if (!b.isValid()) return;
+        const id = b.slotId();
+        if (id >= self.slot_count) return;
+        var need_grow_after = false;
+        self.mutex.lockUncancelable(self.io);
+        if (!self.bindingMatchesLocked(b)) {
+            self.mutex.unlock(self.io);
+            return;
+        }
+        _ = self.pinned_slots.fetchSub(1, .monotonic);
+        self.slots[id].lease = null;
+        self.mailboxes[id].binding_key = null;
+        if (self.mailboxes[id].pending == null) {
+            self.mailboxes[id].closed = true;
+        }
+        Io.Condition.signal(&self.mailboxes[id].wake, self.io);
+        if (self.mailboxes[id].pending != null) {
+            Io.Condition.broadcast(&self.jobs_avail, self.io);
+        } else if (self.needsMoreLocked()) {
+            need_grow_after = true;
         }
         self.mutex.unlock(self.io);
-        Io.Condition.broadcast(&self.pinned_cv, self.io); // 唤醒该 worker 回全局队列
+        if (need_grow_after) {
+            Io.Condition.broadcast(&self.jobs_avail, self.io);
+            self.requestGrow();
+        }
+    }
+
+    fn stopMaster(self: *Runtime) void {
+        const master = self.master orelse return;
+        self.master_mutex.lockUncancelable(self.io);
+        self.shutdown_requested.store(true, .release);
+        self.noteEvent();
+        self.master_mutex.unlock(self.io);
+        Io.Condition.broadcast(&self.master_cv, self.io);
+        Io.Event.set(&self.master_event, self.io);
+        master.join();
+        self.master = null;
     }
 
     /// 停机：请求 → join Master → join 全部可 join worker。
@@ -644,28 +1073,39 @@ pub const Runtime = struct {
     /// `kernel_shutdown_force` / 进程退出兜底（文档化遗留 OS 线程）。
     pub fn shutdown(self: *Runtime) void {
         if (self.master == null) return;
-        self.master_mutex.lockUncancelable(self.io);
-        self.shutdown_requested.store(true, .release);
-        self.master_mutex.unlock(self.io);
-        Io.Condition.broadcast(&self.master_cv, self.io);
-        Io.Event.set(&self.master_event, self.io); // timed 兜底模式下唤醒睡在 event 上的 Master
-        if (self.master) |m| {
-            m.join();
-            self.master = null;
-        }
+        self.stopMaster();
+        // 停机后排空已接受任务；无法执行者先按 §5.3 结算（在 join 之前，worker 已收到
+        // worker_shutdown，不会再领取队列任务）。仍在被 worker 执行的任务由 join 排空。
+        self.settleUnservable(.shutting_down);
+        // 封闭入口后，通知仍阻塞在 I/O 的任务配合取消（best-effort）；它们仍由各自
+        // 负责方收尾，绝不强行释放其上下文。
         self.waitStalledExits();
-        for (self.workers.items, 0..) |w, id| {
-            if (self.stalled[id]) continue; // 已 detach：绝不 join
+        var deferred = false;
+        for (self.slots[0..self.slot_count], 0..) |*sl, id| {
+            const h = sl.takeHandle();
+            const w = h orelse continue;
+            if (sl.lifecycle == .quarantined and !self.reg.entries[id].exited.load(.acquire)) {
+                // 隔离线程仍未返回：绝不 detach/释放其仍在访问的 Runtime；保留句柄，
+                // 不把 Runtime 声明为已回收（由进程退出兜底，§7.2/§7.3）。
+                sl.handle = w;
+                deferred = true;
+                continue;
+            }
             w.join();
         }
-        self.workers.deinit(self.allocator);
-        self.workers = .empty; // ArrayList.deinit 不清 items.len，显式复位
+        self.settleUnservable(.shutting_down);
+        if (deferred) {
+            self.deinit_deferred = true;
+        } else {
+            self.slot_count = 0;
+        }
     }
 
     /// 释放 runtime 本体（须在 shutdown 之后）
     pub fn deinit(self: *Runtime) void {
         std.debug.assert(self.master == null);
-        std.debug.assert(self.workers.items.len == 0);
+        // 仍有隔离线程持有本 Runtime 引用时不得释放其字段/壳（§7.3）；安全地留给进程退出。
+        if (self.deinit_deferred) return;
         // P3：释放自由表全部驻留节点（须在 shutdown 排空、无并发 submit/release 后）
         while (self.free_nodes) |n| {
             self.free_nodes = n.next;
@@ -673,12 +1113,12 @@ pub const Runtime = struct {
         }
         self.free_count = 0;
         self.reg.deinit(self.allocator);
-        self.allocator.free(self.started_ns);
-        self.allocator.free(self.stalled);
-        self.allocator.free(self.exited);
-        self.allocator.free(self.retire);
-        self.allocator.free(self.pinned);
-        self.allocator.free(self.pinned_job);
+        self.allocator.free(self.slots);
+        self.allocator.free(self.controls);
+        self.allocator.free(self.mailboxes);
+        self.allocator.free(self.run_cancel_fn);
+        self.allocator.free(self.run_cancel_ctx);
+        self.allocator.free(self.cancel_calling);
         self.allocator.destroy(self);
     }
 
@@ -686,251 +1126,395 @@ pub const Runtime = struct {
 
     fn masterMain(self: *Runtime) void {
         while (true) {
-            // —— 等待「补 worker」/「评估回收」/停机；`stall_timeout_ns>0` 时退居带超时
-            // wait（§5.1/§5.2 层2）：超时到点做停滞扫描；否则保持纯事件、零定时器——
-            var stall_tick = false;
+            var deadline_tick = false;
             self.master_mutex.lockUncancelable(self.io);
-            while (!self.shutdown_requested.load(.acquire) and !self.need_worker and !self.need_reclaim) {
-                if (!self.hasTimedTick()) {
+            while (!self.shutdown_requested.load(.acquire)) {
+                // 即使每轮都有普通请求，也必须先检查并消费到期项。
+                const earliest = if (self.hasTimedTick()) self.earliestDeadlineLocked() else null;
+                const now = if (earliest != null) self.nowNs() else 0;
+                deadline_tick = runtime_support.deadlineDue(now, earliest);
+                if (deadline_tick or self.need_worker or self.need_reclaim or self.need_respawn) break;
+                if (earliest == null) {
                     Io.Condition.waitUncancelable(&self.master_cv, self.io, &self.master_mutex);
-                } else {
-                    // 带超时兜底：不得持 master_mutex 睡 Event → 先放锁再 wait
-                    self.master_mutex.unlock(self.io);
-                    const woke = waitEventTimeout(&self.master_event, self.io, self.scanPeriodNs());
-                    self.master_mutex.lockUncancelable(self.io);
-                    if (woke) {
-                        Io.Event.reset(&self.master_event); // 消费 latch（仅 Master wait/reset）
-                        continue; // 真实事件（submit 扩容 / 排空回收 / 停机）→ 重查标志
-                    }
-                    stall_tick = true; // 纯超时到点（或罕见虚假唤醒）→ 本轮做停滞扫描
-                    break;
+                    continue;
+                }
+                // 不得持 master_mutex 睡 Event → 先放锁再 wait 到绝对期限。
+                self.master_mutex.unlock(self.io);
+                const woke = waitEventTimeout(&self.master_event, self.io, earliest.? - now);
+                self.master_mutex.lockUncancelable(self.io);
+                if (woke) {
+                    Io.Event.reset(&self.master_event); // 消费 latch（仅 Master wait/reset）
+                    continue;
                 }
             }
             const shutting_down = self.shutdown_requested.load(.acquire);
             var do_grow = false;
             var do_reclaim = false;
-            if (!shutting_down and !stall_tick) {
-                do_grow = self.need_worker; // 消费 grow / reclaim 请求（两者可同时置位）
+            var do_respawn = false;
+            if (!shutting_down) {
+                do_grow = self.need_worker;
                 self.need_worker = false;
                 do_reclaim = self.need_reclaim;
                 self.need_reclaim = false;
+                do_respawn = self.need_respawn;
+                self.need_respawn = false;
+                // M6：在消费回收请求时先清合并 latch，处理期间的新排空会重新置位并再次请求。
+                if (do_reclaim) self.reclaim_pending.store(false, .release);
             }
             self.master_mutex.unlock(self.io);
 
-            if (shutting_down) break; // 停机优先
+            if (shutting_down) break;
 
-            if (stall_tick) {
-                // 无待办工作且超时到点：§5.2 层2 停滞兜底扫描（低频，非周期热扫）。
-                // 注意：此路径不清 need_worker/need_reclaim——竞态 submit/排空可能刚置位
-                //（其 Event.set 在超时判定后才落），留到下一轮由主谓词消费，避免丢请求。
+            // 每批后重读时钟：到期项优先处理，不能因持续普通事件跳过（§6）。
+            if (deadline_tick) {
                 self.scanStalled();
-                self.respawnRetired(); // F3：自返停滞线程的槽重新拉起，池恢复满编
-                self.maybeReclaim(); // 排空后也收敛容量（停滞放弃可能把 inflight 降到 0）
-                self.reclaimIdle(); // §5.5 空闲回收降容（idle_timeout_ns>0 时生效）
-                continue;
+                self.respawnRetired();
+                self.maybeReclaim();
+                self.reclaimIdle();
             }
-
-            // 非停非超时：处理排空回收事件（先收后扩——同轮两者并存时以此刻状态为准）。
+            if (do_respawn) self.respawnRetired();
             if (do_reclaim) self.maybeReclaim();
-
-            if (do_grow) {
-                // 补建 worker（§3.1 能力 A：spawn 执行者 = Master；容量 = active 可服役数）。
-                // submit 只发「提示」，Master 在此实时判容量循环补建（过期/重叠请求不会在
-                // cap 上空转）：无容量（满 cap 且无复用槽）静默跳过——任务由服役 worker 自取
-                // 消化，不是可上报失败；真 spawn 失败（线程配额等）才计数 + 日志。
-                // §5.5：`grow_step>0` 时限每事件至多扩建 step 个（防高并发大起大落）。
-                var built: usize = 0;
-                const grow_step = @as(usize, self.cfg.grow_step);
-                while (self.canSpawn()) {
-                    if (grow_step > 0 and built >= grow_step) break;
-                    self.appendWorker() catch |e| switch (e) {
-                        error.NoCapacity => break, // 竞态中被并发回收/复用耗尽 → 下轮再评估
-                        else => {
-                            _ = self.spawn_failed_count.fetchAdd(1, .monotonic);
-                            era_log.emit(2, "kernel:runtime", "worker spawn failed (OOM/线程配额)", .{});
-                            break;
-                        },
-                    };
-                    built += 1;
-                    // §5.5 调节器：active 仍低于 desired（running + ceil(backlog/load_factor) + spare）
-                    // → 继续补建至积压消化或容量耗尽。默认常量等价既有 `inflight > active`。
-                    self.master_mutex.lockUncancelable(self.io);
-                    const still_backlogged = blk: {
-                        self.mutex.lockUncancelable(self.io);
-                        const more = self.needsMoreLocked();
-                        self.mutex.unlock(self.io);
-                        break :blk more;
-                    };
-                    self.master_mutex.unlock(self.io);
-                    if (!still_backlogged) break;
-                }
-            }
+            if (do_grow) self.processGrow();
         }
-        // Master 决定停机：置 worker_shutdown 并广播（worker 收尾返回，不自杀）
         self.worker_shutdown.store(true, .release);
         self.mutex.lockUncancelable(self.io);
         Io.Condition.broadcast(&self.jobs_avail, self.io);
-        Io.Condition.broadcast(&self.pinned_cv, self.io); // AS2：pinned worker 也须收尾
+        for (self.mailboxes[0..self.slot_count]) |*m| Io.Condition.signal(&m.wake, self.io);
         self.mutex.unlock(self.io);
     }
 
-    fn workerMain(self: *Runtime, id: usize) void {
-        const me = &self.reg.entries[id];
+    /// 补建 worker（§3.1：spawn 执行者 = Master）。锁内复核需求/预算/预留，锁外创建；
+    /// starting_global 只用于避免重复拉起，不算真实服务能力。全部创建失败且无执行者时
+    /// 摘队列并逐项 finishWithoutRun（§5.3），下一次外部请求可重新尝试。
+    fn processGrow(self: *Runtime) void {
+        var built: usize = 0;
+        const grow_step = @as(usize, self.cfg.grow_step);
+        var spawn_failed = false;
+        var no_capacity = false;
         while (true) {
+            if (grow_step > 0 and built >= grow_step) break;
             self.mutex.lockUncancelable(self.io);
-            // AS2：本 worker 已 pinned（会话专属）→ 走 pinned 循环，不进全局队列。
-            if (self.pinned[id]) {
+            if (!self.needsMoreLocked() or !self.canSpawnLocked()) {
                 self.mutex.unlock(self.io);
-                if (self.pinnedLoop(id)) return;
-                continue;
+                break;
             }
-            // 空闲阻塞：队列空 且 未停机 且 未被 Master 标记退役 才睡。醒因三类：
-            // 有新任务（自领）/ worker_shutdown / retire[id]（Master 排空后发的退役命令）；
-            // AS2：被 acquirePinned 置 pinned 时也醒（外层路由到 pinnedLoop）。
-            while (self.queue_head == null and
-                !self.worker_shutdown.load(.acquire) and
-                !self.retire[id] and
-                !self.pinned[id])
-            {
-                // §5.5 idle_since：首次进入空闲时记录（空闲回收判定基准；0 = 未记录）。
-                if (me.idle_since_us == 0) me.idle_since_us = self.nowUs();
-                Io.Condition.waitUncancelable(&self.jobs_avail, self.io, &self.mutex);
-            }
-            // AS2：等待期间被 acquirePinned → 不回全局队列，外层进 pinnedLoop（
-            // 与「自领」在同一临界区消解：此判定持锁，优先级高于取全局任务）。
-            if (self.pinned[id]) {
-                self.mutex.unlock(self.io);
-                continue;
-            }
-            if (self.queue_head) |head| {
-                // 完成即领：取一件（空闲边界换任务，§2.1 run-to-completion）
-                self.queue_head = head.next;
-                if (self.queue_head == null) self.queue_tail = null;
-                me.markBusy(); // 状态先行（§5.1）：开工前自写 busy（持锁，Master 读同锁串行化）
-                self.started_ns[id].store(self.nowNs(), .monotonic); // 停滞判定基准（§5.2 层2）
-                self.retire[id] = false; // 防 churn：转忙即清退役标记（重新有用，Master 下个排空重估）
-                self.running += 1;
-                if (self.running > self.busy_peak) self.busy_peak = self.running;
-                self.mutex.unlock(self.io);
-
-                head.job.run(head.job.ctx);
-
-                // 收尾（持锁写 reg/running/inflight，Master 读同锁串行化）
-                self.mutex.lockUncancelable(self.io);
-                if (self.stalled[id]) {
-                    // §5.2 层2：本 worker 已被 Master 判停滞并 detach——放弃本任务时 Master
-                    // 已代为复位 reg/started/running/inflight。任务若自返（如 stop 标志任务），
-                    // 不得再写任何共享簿记（含 P3 自由表——停滞是低频异常路径，不池化）：
-                    // 只销毁自取节点、置 exited 即退（exited 是最后一条触碰 runtime 的操作，
-                    // shutdown 据此有界等待）。
-                    self.mutex.unlock(self.io);
-                    self.allocator.destroy(head);
-                    self.exited[id].store(true, .release);
-                    return;
-                }
-                self.started_ns[id].store(0, .monotonic);
-                me.beginIdle(self.nowUs()); // §5.5 idle_since（回收判定基准；state→idle）
-                self.running -= 1;
-                self.inflight -= 1;
-                self.releaseNodeLocked(head); // P3：节点在解锁前归池复用（替代 per-task free）
-                const drained = (self.inflight == 0); // 排空事件 → 唯一回收触发
-                // 热路径优化：仅当存在弹性超额（active > min_workers）时才可能回收；单流等
-                // active==min_workers 时 Master 的 maybeReclaim 必为 `serving<=target` 空操作，
-                // 故免去每次排空的 Master 唤醒（少一次 master_mutex 锁 + cv broadcast + 线程调度）。
-                // 正确性：target = max(min_workers, min(peak,max)) ≥ min_workers ≥ active ⇒ 不回收。
-                const might_reclaim = drained and
-                    self.active.load(.acquire) > @as(usize, self.cfg.min_workers);
-                self.mutex.unlock(self.io);
-                Io.Condition.broadcast(&self.idle_cv, self.io);
-
-                if (might_reclaim) self.requestReclaim(); // 排空后唤醒 Master 评估回收
-                continue;
-            }
-            // 队列空：shutdown 或 retire 命令。退出前二次确认在**同锁**内完成（queue_head==null
-            // 已证——期间来了任务必被取走并转 busy 自清 retire，此处不会误退丢任务）。
-            // 决定退出：置 retiring（Master 只读状态可见收尾中）、exited（最后触碰）、
-            // active -1（槽退役）。不自建不自杀——这是执行 Master 的命令。
-            // 注意：**不**清 retire[id]——退役槽必须保留标记到复用（appendWorker 凭
-            // `retire && exited` 识别可复用槽，锁外 join 后覆写）；槽复活由 respawnInto 复位。
-            me.beginRetiring();
-            self.started_ns[id].store(0, .monotonic);
-            self.exited[id].store(true, .release);
-            _ = self.active.fetchSub(1, .monotonic);
+            self.starting_global += 1;
             self.mutex.unlock(self.io);
-            return;
+            var spawn_ok = true;
+            self.appendWorker() catch |e| {
+                spawn_ok = false;
+                switch (e) {
+                    error.NoCapacity => {
+                        // 竞态中容量被耗尽（并发回收/复用）：下轮请求可重新尝试，不在这里空转。
+                        no_capacity = true;
+                    },
+                    else => {
+                        _ = self.spawn_failed_count.fetchAdd(1, .monotonic);
+                        era_log.emit(2, "kernel:runtime", "worker spawn failed (oom/thread quota)", .{});
+                        spawn_failed = true;
+                    },
+                }
+            };
+            // M6：`starting_global` 归还与下一轮「是否仍有缺口」判定合并到同一临界区，
+            // 成功路径少一次 mutex 往返（失败路径仍只取一次锁）。
+            self.mutex.lockUncancelable(self.io);
+            self.starting_global -|= 1;
+            const more = spawn_ok and self.needsMoreLocked();
+            Io.Condition.broadcast(&self.idle_cv, self.io); // 创建在途计数变化，唤醒温存等待
+            self.mutex.unlock(self.io);
+            if (!spawn_ok) break;
+            built += 1;
+            // 有进展：把下一轮请求保留在 need_worker 中，避免只建一个就停。
+            if (more) {
+                self.master_mutex.lockUncancelable(self.io);
+                if (!self.shutdown_requested.load(.acquire)) self.need_worker = true;
+                self.master_mutex.unlock(self.io);
+            }
+        }
+        // 无执行者兜底（§5.3）：最后一次创建失败且无执行者、无创建在途 → 摘队列并失败
+        // 回传；若只是竞态容量耗尽（NoCapacity）或本无缺口，只在确实无容量可补建时结算。
+        if (spawn_failed) {
+            self.settleUnservable(.no_executor);
+        } else if (no_capacity) {
+            self.settleUnservableIfNoCapacity(.no_executor);
         }
     }
 
-    /// AS2：pinned worker 主循环（§6.3 长流会话 1:1 亲和）。只接本会话步骤（pinned_job），
-    /// **绝不进全局队列**；空闲时阻塞等本会话下一步并置 `waiting=true`（合法消费等待，
-    /// §5.2 停滞判定排除）。返回 true = 线程应退出（退役/停机），false = pinned 被释放
-    /// （会话关闭）→ 回全局队列（外层 workerMain 继续）。
-    fn pinnedLoop(self: *Runtime, id: usize) bool {
+    /// §5.3 结算：若队列非空、无任何全局执行者、无创建在途且没有可补建空间，
+    /// 同锁摘下整个队列，锁外逐项 finishWithoutRun，归还 inflight 并通知 waitIdle。
+    fn settleUnservable(self: *Runtime, cause: Cause) void {
+        self.mutex.lockUncancelable(self.io);
+        const can_settle = self.queue_head != null and self.starting_global == 0 and
+            !self.hasServableGlobalLocked();
+        const head = if (can_settle) self.detachUnservableQueueLocked() else null;
+        self.mutex.unlock(self.io);
+        if (head != null) self.notifyDetachedFailures(head, cause);
+    }
+
+    fn settleUnservableIfNoCapacity(self: *Runtime, cause: Cause) void {
+        self.mutex.lockUncancelable(self.io);
+        const can_settle = self.queue_head != null and self.starting_global == 0 and
+            !self.hasServableGlobalLocked() and !self.canSpawnLocked();
+        const head = if (can_settle) self.detachUnservableQueueLocked() else null;
+        self.mutex.unlock(self.io);
+        if (head != null) self.notifyDetachedFailures(head, cause);
+    }
+
+    /// 退出发布：校验代际后记录 exited 并唤醒等待者（不按裸 id 回写当前槽）。
+    fn publishExited(self: *Runtime, id: usize, gen: u64) void {
+        if (id < self.slot_count and self.slots[id].generation == gen) {
+            self.reg.entries[id].exited.store(true, .release);
+        }
+        if (id < self.slot_count) Io.Condition.broadcast(&self.mailboxes[id].wake, self.io);
+        Io.Condition.broadcast(&self.jobs_avail, self.io);
+        Io.Condition.broadcast(&self.idle_cv, self.io);
+    }
+
+    fn workerMain(self: *Runtime, id: usize, gen: u64) void {
+        // 启动闸门：入口等待句柄/代际发布，之前不访问槽。
+        self.mutex.lockUncancelable(self.io);
+        while (self.slots[id].generation == gen and self.slots[id].lifecycle == .starting and !self.worker_shutdown.load(.acquire)) {
+            Io.Condition.waitUncancelable(&self.mailboxes[id].wake, self.io, &self.mutex);
+        }
+        if (self.slots[id].generation != gen) {
+            self.mutex.unlock(self.io);
+            return;
+        }
+        self.mutex.unlock(self.io);
         const me = &self.reg.entries[id];
+        const box = &self.mailboxes[id];
         while (true) {
             self.mutex.lockUncancelable(self.io);
-            if (!self.pinned[id]) { // releasePinned → 回全局队列
-                self.mutex.unlock(self.io);
-                return false;
+            while (self.queue_head == null and
+                !self.worker_shutdown.load(.acquire) and
+                !self.controls[id].retire_requested and
+                !self.controls[id].revoked and
+                box.binding_key == null and
+                box.pending == null)
+            {
+                if (!me.hasIdleMark()) {
+                    self.markIdleLocked(id);
+                    if (self.cfg.idle_timeout_ns > 0 and me.idle_since_us != 0) {
+                        self.mutex.unlock(self.io);
+                        self.wakeMasterTimed();
+                        self.mutex.lockUncancelable(self.io);
+                        continue;
+                    }
+                }
+                me.wait_reason = .queue;
+                Io.Condition.waitUncancelable(&self.jobs_avail, self.io, &self.mutex);
             }
-            if (self.pinned_job[id]) |job| {
-                self.pinned_job[id] = null;
-                me.markBusy(); // 状态先行（§5.1）
-                self.started_ns[id].store(self.nowNs(), .monotonic);
+            me.wait_reason = .none;
+            // 路由谓词：初次进场与唤醒返回一致；已接收任务优先执行。
+            if (box.binding_key != null or box.pending != null) {
+                self.mutex.unlock(self.io);
+                if (self.pinnedLoop(id, gen)) return;
+                continue;
+            }
+            if (self.queue_head) |head| {
+                self.queue_head = head.next;
+                if (self.queue_head == null) self.queue_tail = null;
+                me.markBusy();
+                me.current_task = head.key;
+                // M6：关闭超时监管时不读时钟（开工时刻仅 stall/run 期限需要）。
+                if (self.tracksRunTime()) me.started_at.store(self.nowNs(), .monotonic);
+                self.run_cancel_fn[id] = head.job.cancel;
+                self.run_cancel_ctx[id] = head.job.ctx;
+                self.controls[id].retire_requested = false;
                 self.running += 1;
                 if (self.running > self.busy_peak) self.busy_peak = self.running;
                 self.mutex.unlock(self.io);
+                // 仅开启期限监管时需让 Master 进入开工期限时间轴（默认关闭时为空操作）。
+                self.wakeMasterTimed();
 
-                job.run(job.ctx);
+                head.job.run(head.job.ctx);
 
                 self.mutex.lockUncancelable(self.io);
-                if (self.stalled[id]) {
-                    // 被 Master 判停滞并 detach：不再写共享簿记（同 workerMain 停滞分支）
-                    self.mutex.unlock(self.io);
-                    self.exited[id].store(true, .release);
-                    return true;
+                while (self.cancel_calling[id]) {
+                    Io.Condition.waitUncancelable(&self.mailboxes[id].wake, self.io, &self.mutex);
                 }
-                self.started_ns[id].store(0, .monotonic);
-                me.beginIdle(self.nowUs());
-                me.class = .pinned; // beginIdle 回落 elastic；pinned 槽保持类
-                me.waiting = true;
+                if (self.slots[id].lifecycle == .quarantined) {
+                    // 已被撤销资格：不再写共享簿记，只归还节点并发布本代退出。
+                    self.run_cancel_fn[id] = null;
+                    self.run_cancel_ctx[id] = null;
+                    self.mutex.unlock(self.io);
+                    self.allocator.destroy(head);
+                    self.mutex.lockUncancelable(self.io);
+                    self.publishExited(id, gen);
+                    self.mutex.unlock(self.io);
+                    self.wakeMasterRespawn(); // 旧线程已退出，请 Master 补位回收
+                    return;
+                }
+                self.clearRunDeadlineLocked(id);
+                if (self.tracksRunTime()) me.started_at.store(0, .monotonic);
+                self.run_cancel_fn[id] = null;
+                self.run_cancel_ctx[id] = null;
+                self.markIdleLocked(id);
                 self.running -= 1;
                 self.inflight -= 1;
+                self.releaseNodeLocked(head);
                 const drained = (self.inflight == 0);
+                // M6：仅在真正排空（波次结束）时读在役/pinned 镜像；非排空完工不读原子计数。
+                // 仅全局在役数高于 min_workers 才有回落空间（pinned 槽不算可回收盈余）。
+                var might_reclaim = false;
+                if (drained) {
+                    const serving_global = self.active.load(.acquire) -|
+                        self.pinned_slots.load(.monotonic);
+                    might_reclaim = serving_global > @as(usize, self.cfg.min_workers);
+                }
                 self.mutex.unlock(self.io);
-                Io.Condition.broadcast(&self.idle_cv, self.io);
-                if (drained and self.active.load(.acquire) > @as(usize, self.cfg.min_workers)) {
+                if (drained) Io.Condition.broadcast(&self.idle_cv, self.io);
+                // M6：只在期限监管开启时通知 Master 重算绝对期限；正常完工不逐任务唤醒。
+                if (self.needsIdleWake()) self.wakeMasterTimed();
+                // M6：回收请求合并（同一波内只发一次）；latch 由 Master 消费清零。
+                if (might_reclaim and self.reclaim_pending.swap(true, .acq_rel) == false) {
                     self.requestReclaim();
                 }
                 continue;
             }
-            if (self.retire[id] or self.worker_shutdown.load(.acquire)) {
-                // 退役/停机：清 pinned 语义，收尾返回（Master 锁外 join 复用槽）
-                self.pinned[id] = false;
-                me.beginRetiring();
-                self.started_ns[id].store(0, .monotonic);
-                self.exited[id].store(true, .release);
-                _ = self.active.fetchSub(1, .monotonic);
+            if (box.pending != null or box.binding_key != null) {
                 self.mutex.unlock(self.io);
-                return true;
+                continue;
             }
-            // 合法消费等待：等本会话下一步（不接全局任务、不被回收——class=pinned）。
-            // 用独立 pinned_cv：submitPinned 只唤醒 pinned worker，不惊扰 elastic 等待者。
-            me.waiting = true;
-            if (me.idle_since_us == 0) me.idle_since_us = self.nowUs();
-            Io.Condition.waitUncancelable(&self.pinned_cv, self.io, &self.mutex);
-            self.mutex.unlock(self.io); // wait 返回时已持有锁；解锁后回顶部重新判定
+            // 空闲边界：退役/停机生效，Worker 只能发布自己的退出事实。
+            if (self.worker_shutdown.load(.acquire) or self.controls[id].retire_requested or self.controls[id].revoked) {
+                me.beginRetiring();
+                self.reg.entries[id].ack_seq = self.controls[id].command_seq;
+                self.slots[id].admission = false;
+                self.slots[id].lifecycle = .closed;
+                self.slots[id].admission = false;
+                _ = self.active.fetchSub(1, .monotonic);
+                self.publishExited(id, gen);
+                self.mutex.unlock(self.io);
+                return;
+            }
+            self.mutex.unlock(self.io);
+            continue;
         }
     }
 
+    /// AS2：pinned worker 主循环。只接本会话邮箱任务，不接全局队列。
+    fn pinnedLoop(self: *Runtime, id: usize, gen: u64) bool {
+        const me = &self.reg.entries[id];
+        const box = &self.mailboxes[id];
+        {
+            self.mutex.lockUncancelable(self.io);
+            me.class = .pinned;
+            me.waiting = true;
+            me.wait_reason = .mailbox;
+            self.mutex.unlock(self.io);
+        }
+        while (true) {
+            self.mutex.lockUncancelable(self.io);
+            if (box.pending) |pending| {
+                box.pending = null;
+                me.markBusy();
+                me.class = .pinned;
+                me.current_task = pending.key;
+                if (self.tracksRunTime()) me.started_at.store(self.nowNs(), .monotonic);
+                self.run_cancel_fn[id] = pending.job.cancel;
+                self.run_cancel_ctx[id] = pending.job.ctx;
+                self.running += 1;
+                _ = self.pinned_running.fetchAdd(1, .monotonic);
+                self.mutex.unlock(self.io);
+                self.wakeMasterTimed();
+
+                pending.job.run(pending.job.ctx);
+
+                self.mutex.lockUncancelable(self.io);
+                while (self.cancel_calling[id]) {
+                    Io.Condition.waitUncancelable(&self.mailboxes[id].wake, self.io, &self.mutex);
+                }
+                if (self.slots[id].lifecycle == .quarantined) {
+                    self.run_cancel_fn[id] = null;
+                    self.run_cancel_ctx[id] = null;
+                    self.publishExited(id, gen);
+                    self.mutex.unlock(self.io);
+                    self.wakeMasterRespawn();
+                    return true;
+                }
+                const keep_pinned = box.binding_key != null;
+                self.clearRunDeadlineLocked(id);
+                if (self.tracksRunTime()) me.started_at.store(0, .monotonic);
+                self.run_cancel_fn[id] = null;
+                self.run_cancel_ctx[id] = null;
+                self.markIdleLocked(id);
+                me.class = if (keep_pinned) .pinned else .elastic;
+                me.waiting = keep_pinned;
+                me.wait_reason = if (keep_pinned) .mailbox else .none;
+                self.running -= 1;
+                satSub(&self.pinned_running);
+                self.inflight -= 1;
+                satSub(&self.pinned_inflight);
+                if (!keep_pinned and box.pending == null) {
+                    box.closed = true;
+                    self.slots[id].lease = null;
+                }
+                const drained = (self.inflight == 0);
+                // M6：仅在排空时读在役/pinned 镜像（与全局任务完工路径同口径）。
+                var might_reclaim = false;
+                if (drained) {
+                    const serving_global = self.active.load(.acquire) -|
+                        self.pinned_slots.load(.monotonic);
+                    might_reclaim = serving_global > @as(usize, self.cfg.min_workers);
+                }
+                self.mutex.unlock(self.io);
+                if (drained) Io.Condition.broadcast(&self.idle_cv, self.io);
+                if (self.needsIdleWake()) self.wakeMasterTimed();
+                if (might_reclaim) {
+                    if (self.reclaim_pending.swap(true, .acq_rel) == false) self.requestReclaim();
+                }
+                if (!keep_pinned) return false;
+                continue;
+            }
+            if (box.binding_key == null) {
+                me.class = .elastic;
+                me.waiting = false;
+                me.wait_reason = .none;
+                box.closed = true;
+                self.slots[id].lease = null;
+                self.mutex.unlock(self.io);
+                if (self.needsIdleWake()) self.wakeMasterTimed();
+                return false;
+            }
+            if (self.controls[id].retire_requested or self.worker_shutdown.load(.acquire) or self.controls[id].revoked) {
+                satSub(&self.pinned_slots);
+                box.binding_key = null;
+                box.closed = true;
+                self.slots[id].lease = null;
+                me.beginRetiring();
+                self.reg.entries[id].ack_seq = self.controls[id].command_seq;
+                if (self.tracksRunTime()) me.started_at.store(0, .monotonic);
+                self.slots[id].lifecycle = .closed;
+                self.slots[id].admission = false;
+                _ = self.active.fetchSub(1, .monotonic);
+                self.publishExited(id, gen);
+                self.mutex.unlock(self.io);
+                return true;
+            }
+            me.waiting = true;
+            me.wait_reason = .mailbox;
+            if (!me.hasIdleMark()) self.markIdleLocked(id);
+            Io.Condition.waitUncancelable(&box.wake, self.io, &self.mutex);
+            self.mutex.unlock(self.io);
+        }
+    }
+
+    fn clearRunDeadlineLocked(self: *Runtime, id: usize) void {
+        const c = &self.controls[id];
+        c.cancel_key = null;
+        c.cancel_requested = false;
+        c.cancel_deadline_ns = 0;
+    }
+
     /// 单调纳秒（worker 开工时刻 / 停滞扫描用；同源同钟，差即有界）。
-    fn nowNs(self: *const Runtime) u64 {
-        return @intCast(Io.Timestamp.now(self.io, .awake).nanoseconds);
+    pub fn nowNs(self: *const Runtime) u64 {
+        return self.cfg.clock.now_ns(self.cfg.clock.ctx);
     }
 
     /// 单调微秒（worker 空闲起点 idle_since_us / 空闲回收判定用；同源同钟）。
     fn nowUs(self: *const Runtime) u64 {
-        return @intCast(@divTrunc(Io.Timestamp.now(self.io, .awake).nanoseconds, std.time.ns_per_us));
+        return @divTrunc(self.nowNs(), std.time.ns_per_us);
     }
 
     /// §5.5 目标容量调节器：在役数是否仍不足以消化积压（供 Master 补建循环）。
@@ -939,14 +1523,53 @@ pub const Runtime = struct {
     /// 调用方持 mutex。
     /// 内部 API（仅为 `runtime_tests.zig` 外移用例而公开）：非测试代码勿调用。
     pub fn needsMoreLocked(self: *Runtime) bool {
-        const backlog = self.inflight -| self.running; // 排队（inflight = 排队 + 在途）
+        // 全局排队与运行计数不含 pinned（pinned 槽不接全局任务）：
+        const pinned_running = self.pinned_running.load(.monotonic);
+        const pinned_inflight = self.pinned_inflight.load(.monotonic);
+        const running_global = self.running -| pinned_running;
+        // 排队 = inflight - running；其中 pinned 排队 = pinned_inflight - pinned_running
+        // （pinned_inflight 含在跑 pinned，不能直接从排队里扣）。
+        const queued_pinned = pinned_inflight -| pinned_running;
+        const queue_global = (self.inflight -| self.running) -| queued_pinned;
         const lf = @max(@as(usize, self.cfg.load_factor), 1);
-        const demand = (backlog + lf - 1) / lf;
+        const demand = (queue_global + lf - 1) / lf;
         const desired = @min(
-            self.running + demand + @as(usize, self.cfg.spare),
+            running_global + demand + @as(usize, self.cfg.spare),
             @as(usize, self.cfg.max_workers),
         );
-        return self.active.load(.monotonic) < desired;
+        const pinned_n = self.pinnedCountLocked();
+        const serving_global = self.active.load(.monotonic) -| pinned_n;
+        if (self.global_reserve > 0 and serving_global >= self.global_reserve) {
+            self.global_reserve = 0;
+        }
+        if (serving_global < self.global_reserve) return true;
+        return serving_global < desired;
+    }
+
+    /// 当前 pinned 槽数（调用方持 mutex；M6：直接用原子镜像，免全表扫描）。
+    fn pinnedCountLocked(self: *const Runtime) usize {
+        return self.pinned_slots.load(.monotonic);
+    }
+
+    fn idleFloorLocked(self: *const Runtime) usize {
+        return @min(self.pinnedCountLocked() + self.cfg.min_workers, self.cfg.max_workers);
+    }
+
+    fn remainingServingLocked(self: *const Runtime) usize {
+        var serving = self.active.load(.monotonic);
+        for (self.slots[0..self.slot_count], 0..) |*sl, id| {
+            if (sl.lifecycle == .quarantined) continue;
+            if (self.controls[id].retire_requested and !self.reg.entries[id].exited.load(.acquire)) serving -|= 1;
+        }
+        return serving;
+    }
+
+    fn idleCandidateLocked(self: *const Runtime, id: usize) bool {
+        const e = &self.reg.entries[id];
+        const box = &self.mailboxes[id];
+        return self.slots[id].lifecycle == .serving and !e.exited.load(.acquire) and
+            !self.controls[id].retire_requested and box.binding_key == null and box.pending == null and
+            e.state == .idle and e.class != .pinned and e.hasIdleMark();
     }
 
     /// §5.5 回收候选：持 mutex 把「最老空闲的 elastic worker」标 `retire`，
@@ -962,38 +1585,35 @@ pub const Runtime = struct {
         min_age_us: u64,
         now_us: u64,
     ) usize {
-        var serving = self.active.load(.monotonic);
-        // 已标 retire、尚未退出的槽是「pending 退役」，终将离开，不能计入可留容量，
-        // 否则 maybeReclaim 与 reclaimIdle 先后裁决时会把 floor 之下的也标掉（实测 active=0）。
-        for (self.workers.items, 0..) |_, id| {
-            if (self.stalled[id]) continue;
-            if (self.retire[id] and !self.exited[id].load(.acquire)) serving -|= 1;
-        }
+        if (self.queue_head != null) return 0;
+        var serving = self.remainingServingLocked();
         var marked: usize = 0;
         while (marked < max_mark and serving > floor) {
             var pick: ?usize = null;
             var best: u64 = std.math.maxInt(u64);
-            for (self.workers.items, 0..) |_, id| {
-                if (self.stalled[id]) continue;
-                if (self.exited[id].load(.acquire)) continue;
-                if (self.retire[id]) continue;
+            for (0..self.slot_count) |id| {
+                if (!self.idleCandidateLocked(id)) continue;
                 const e = &self.reg.entries[id];
-                if (e.state != tables.WState.idle) continue;
-                if (e.class == .pinned) continue; // pinned 长流永不入回收候选
                 if (min_age_us > 0) {
                     if (e.idle_since_us == 0) continue;
                     if (now_us -| e.idle_since_us < min_age_us) continue;
                 }
-                // idle_since_us == 0 = 尚未记录空闲起点（新槽 / 复用后未入等）→ 视为**最新**，
-                // 不作为最老候选（否则刚 respawn 的槽会被优先误收，破坏槽位容量恢复）。
-                const since = if (e.idle_since_us != 0) e.idle_since_us else std.math.maxInt(u64);
+                // M6：关闭空闲超时监管时无时钟戳，以单调空闲序号排序最老空闲
+                // （idle_since_us 与 idle_order 皆 0 = 尚未记录空闲起点 → 视为最新）。
+                const since: u64 = if (e.idle_since_us != 0)
+                    e.idle_since_us
+                else if (e.idle_order != 0)
+                    e.idle_order
+                else
+                    std.math.maxInt(u64);
                 if (since < best) {
                     best = since;
                     pick = id;
                 }
             }
             const id = pick orelse break;
-            self.retire[id] = true;
+            self.controls[id].retire_requested = true;
+            self.bumpControl(id);
             serving -= 1;
             marked += 1;
         }
@@ -1005,14 +1625,18 @@ pub const Runtime = struct {
     /// 边界自退，Master 锁外 join 复用槽）。步长受 `shrink_step` 限（0=不限）。
     fn reclaimIdle(self: *Runtime) void {
         if (self.cfg.idle_timeout_ns == 0) return;
-        const timeout_us = self.cfg.idle_timeout_ns / std.time.ns_per_us;
+        const timeout_us = @max(@as(u64, 1), self.cfg.idle_timeout_ns / std.time.ns_per_us);
         const now_us = self.nowUs();
-        const floor = @as(usize, self.cfg.min_workers);
         const max_mark = if (self.cfg.shrink_step > 0)
             @as(usize, self.cfg.shrink_step)
         else
             std.math.maxInt(usize);
         self.mutex.lockUncancelable(self.io);
+        if (self.queue_head != null) {
+            self.mutex.unlock(self.io);
+            return;
+        }
+        const floor = self.idleFloorLocked();
         const marked = self.markOldestIdleLocked(floor, max_mark, timeout_us, now_us);
         self.mutex.unlock(self.io);
         if (marked > 0) Io.Condition.broadcast(&self.jobs_avail, self.io);
@@ -1027,92 +1651,221 @@ pub const Runtime = struct {
     /// 收步长 `shrink_step`（每事件至多收 step 个，0=整波回落）。默认常量与既往一致。
     fn maybeReclaim(self: *Runtime) void {
         self.mutex.lockUncancelable(self.io);
-        if (self.inflight != 0) {
+        if (self.inflight != 0 or self.queue_head != null) {
             // 排空请求到达时已有新任务入队 → 波次未真正结束：保留峰，下个真排空再评估
             self.mutex.unlock(self.io);
             return;
         }
         const peak = self.busy_peak;
-        self.busy_peak = 0; // 读后清零：此后为下一波次的并发达峰
-        const target = @max(
+        self.busy_peak = 0;
+        const pinned_n = self.pinnedCountLocked();
+        const global_target = @max(
             @as(usize, self.cfg.min_workers),
-            @min(peak, @as(usize, self.cfg.max_workers)),
+            @min(peak, @as(usize, self.cfg.max_workers) -| pinned_n),
         );
-        const serving = self.active.load(.monotonic); // 同锁下与 worker 退出互斥
-        self.mutex.unlock(self.io);
-
-        // §5.5 滞后死区 + 收步长：纯裁决原语（确定性可测），返回本事件回收数（0 = 不动作）
+        const target = @min(
+            pinned_n + global_target,
+            @as(usize, self.cfg.max_workers),
+        );
+        const serving = self.active.load(.monotonic);
         const keep = @as(usize, self.cfg.keep_watermark);
         const over = reclaimBudget(serving, target, keep, @as(usize, self.cfg.shrink_step));
-        if (over == 0) return;
-
-        // 标最老空闲的 elastic 在役 worker（reg idle、非 stalled/exited/已在 retire、非 pinned）。
-        // 锁内判写（与 worker 忙/闲、退出、转忙自清互斥）；busy/pinned 永不入候选。
-        self.mutex.lockUncancelable(self.io);
-        const marked = self.markOldestIdleLocked(target, over, 0, 0);
+        const marked = if (over == 0) 0 else self.markOldestIdleLocked(target, over, 0, 0);
         self.mutex.unlock(self.io);
-        if (marked > 0) Io.Condition.broadcast(&self.jobs_avail, self.io); // 唤醒被标记者收尾
+        if (marked > 0) Io.Condition.broadcast(&self.jobs_avail, self.io);
     }
 
     /// F1：worker 完工把 `inflight` 减到 0（排空事件）后、锁外请求 Master 评估回收。
     /// 唯一回收触发——正确性不依赖定时器（stall_timeout_ns==0 的纯事件模式同样收敛）。
     fn requestReclaim(self: *Runtime) void {
         self.master_mutex.lockUncancelable(self.io);
-        if (!self.shutdown_requested.load(.acquire)) self.need_reclaim = true;
+        if (!self.shutdown_requested.load(.acquire)) {
+            self.need_reclaim = true;
+            self.noteEvent();
+        }
         self.master_mutex.unlock(self.io);
         Io.Condition.broadcast(&self.master_cv, self.io);
         if (self.hasTimedTick()) Io.Event.set(&self.master_event, self.io); // timed 兜底模式
     }
 
-    /// Master 带超时等待时长：stall / idle 两个兜底阈值的较小正值（下限 1ms，防病态小值高频空扫）。
-    fn scanPeriodNs(self: *const Runtime) u64 {
-        var p: u64 = 0;
-        if (self.cfg.stall_timeout_ns > 0) p = self.cfg.stall_timeout_ns;
-        if (self.cfg.idle_timeout_ns > 0) {
-            p = if (p == 0) self.cfg.idle_timeout_ns else @min(p, self.cfg.idle_timeout_ns);
+    /// 是否需要 Master 带超时兜底 tick（停滞/运行期限/空闲回收/温存任一启用）。
+    /// 全 0 = 纯事件模式：Master 睡 Condition，零定时器，无周期唤醒。
+    pub fn hasTimedTick(self: *const Runtime) bool {
+        return self.cfg.stall_timeout_ns > 0 or
+            self.cfg.idle_timeout_ns > 0 or
+            self.cfg.run_timeout_ns > 0;
+    }
+
+    /// 关闭超时监管时是否仍需记录开工时刻（仅 stall/run 期限需要；空闲期限不需要）。
+    fn tracksRunTime(self: *const Runtime) bool {
+        return self.cfg.stall_timeout_ns > 0 or self.cfg.run_timeout_ns > 0;
+    }
+
+    /// 关闭超时监管时是否仍需在完工边界唤醒 Master（仅期限变化需要；纯事件模式不唤醒）。
+    fn needsIdleWake(self: *const Runtime) bool {
+        return self.cfg.stall_timeout_ns > 0 or
+            self.cfg.idle_timeout_ns > 0 or
+            self.cfg.run_timeout_ns > 0;
+    }
+
+    /// §6 计算 Master 最早有效绝对期限（调用方持 master_mutex；内部锁 mutex）。
+    /// 无任何期限返回 null（零周期唤醒）。
+    pub fn earliestDeadlineLocked(self: *Runtime) ?u64 {
+        self.mutex.lockUncancelable(self.io);
+        defer self.mutex.unlock(self.io);
+        return self.earliestDeadlineWithMutexLocked();
+    }
+
+    fn earliestDeadlineWithMutexLocked(self: *const Runtime) ?u64 {
+        var best: ?u64 = null;
+        const can_shrink = self.cfg.idle_timeout_ns > 0 and self.queue_head == null and
+            self.remainingServingLocked() > self.idleFloorLocked();
+        for (self.slots[0..self.slot_count], 0..) |*sl, id| {
+            if (sl.lifecycle == .quarantined or sl.lifecycle == .closed) continue;
+            const e = &self.reg.entries[id];
+            const c = &self.controls[id];
+            if (e.state == .busy) {
+                const started = e.started_at.load(.monotonic);
+                if (started != 0) {
+                    if (self.cfg.stall_timeout_ns > 0 and !c.revoked) {
+                        const d = started +| self.cfg.stall_timeout_ns;
+                        best = runtime_support.earlierDeadline(best, d);
+                    }
+                    if (self.cfg.run_timeout_ns > 0 and !c.revoked and !c.cancel_requested) {
+                        const d = started +| self.cfg.run_timeout_ns;
+                        best = runtime_support.earlierDeadline(best, d);
+                    }
+                    if (!c.revoked and c.cancel_requested and c.cancel_deadline_ns != 0) {
+                        best = runtime_support.earlierDeadline(best, c.cancel_deadline_ns);
+                    }
+                }
+            } else if (can_shrink and self.idleCandidateLocked(id)) {
+                const idle_ns = e.idle_since_us *| std.time.ns_per_us;
+                const d = idle_ns +| @max(self.cfg.idle_timeout_ns, std.time.ns_per_us);
+                best = runtime_support.earlierDeadline(best, d);
+            }
         }
-        return @max(p, std.time.ns_per_ms);
+        return best;
     }
 
-    /// 是否需要 Master 带超时兜底 tick（停滞扫描 / 空闲回收任一启用）。
-    /// 两者皆 0 = 纯事件模式：Master 睡 Condition，零定时器，行为与既往一致。
-    fn hasTimedTick(self: *const Runtime) bool {
-        return self.cfg.stall_timeout_ns > 0 or self.cfg.idle_timeout_ns > 0;
+    const CancelCall = struct {
+        slot: usize,
+        f: *const fn (ctx: *anyopaque) void,
+        ctx: *anyopaque,
+    };
+
+    fn revokeLocked(self: *Runtime, id: usize, now: u64, pending_out: *?tables.PendingJob) void {
+        _ = now;
+        const e = &self.reg.entries[id];
+        const bound = self.mailboxes[id].binding_key != null;
+        const ran_pinned = e.class == .pinned or bound;
+        pending_out.* = self.mailboxes[id].pending;
+        self.mailboxes[id].pending = null;
+        self.slots[id].lifecycle = .quarantined;
+        self.slots[id].admission = false;
+        self.controls[id].revoke(e.current_task);
+        if (self.inflight > 0) self.inflight -= 1;
+        if (pending_out.* != null) {
+            self.inflight -|= 1;
+            self.delivering += 1;
+        }
+        if (self.running > 0) self.running -= 1;
+        if (ran_pinned) {
+            self.mailboxes[id].binding_key = null;
+            self.mailboxes[id].closed = true;
+            self.slots[id].lease = null;
+            if (bound) satSub(&self.pinned_slots);
+            // 在跑的 pinned 任务与已接收未取走的 pinned 步骤（若有）各计一次，
+            // 合并为一次 RMW 扣清（够扣才多减，避免中间态越过 0）。
+            satSubN(&self.pinned_inflight, if (pending_out.* != null) 2 else 1);
+            satSub(&self.pinned_running);
+        }
+        _ = self.active.fetchSub(1, .monotonic);
+        _ = self.stall_count.fetchAdd(1, .monotonic);
     }
 
-    /// §5.2 层2 停滞扫描（Master 带超时 wait 兜底，低频）。判定：busy worker 开工超过
-    /// stall_timeout_ns 未完工 → 停滞。处理：detach 线程句柄（停机跳过 join）、复位
-    /// reg/started/inflight、计 stall_count。卡死（永不退出）槽退役（遗留 OS 线程 =
-    /// detach 数）；任务若自返（置 exited），槽由 F3 `respawnRetired`/`appendWorker` 复用
-    /// 恢复（见上）。锁内完成全部判写（与 worker 簿记互斥）。
-    /// 内部 API（仅为 `runtime_tests.zig` 外移用例而公开）：非测试代码勿调用。
+    /// §5.2/§7.1 期限处理：运行期限先请求一次合作式取消并进入宽限期；
+    /// 宽限到期或旧 stall_timeout 触发时只撤销资格（L3），不改写 Worker 执行状态。
+    /// 取消钩子在锁外调用。内部 API：测试与 Master 调用。
     pub fn scanStalled(self: *Runtime) void {
-        if (self.cfg.stall_timeout_ns == 0) return;
-        const n = self.workers.items.len;
-        if (n == 0) return;
-        const now = self.nowNs();
+        if (!self.hasTimedTick()) return;
+        var calls: [64]CancelCall = undefined;
+        var call_n: usize = 0;
+        var pending_fails: [64]tables.PendingJob = undefined;
+        var pending_n: usize = 0;
         var abandoned = false;
         self.mutex.lockUncancelable(self.io);
-        for (self.reg.entries[0..n], 0..n) |*e, id| {
-            if (self.stalled[id]) continue;
-            if (e.state != tables.WState.busy) continue;
-            const started = self.started_ns[id].load(.monotonic);
-            if (started == 0) continue;
-            if (now -| started <= self.cfg.stall_timeout_ns) continue;
-            // 停滞：放弃该 worker 与其在途任务（任务体若自返走 workerMain 停滞分支，只销毁
-            // 自取节点即退，不再写任何共享簿记——此处已代为收尾）。
-            self.stalled[id] = true;
-            e.beginIdle(0);
-            self.started_ns[id].store(0, .monotonic);
-            if (self.inflight > 0) self.inflight -= 1; // 放弃任务视作已收尾
-            if (self.running > 0) self.running -= 1; // 该 worker 的在跑任务同样放弃
-            _ = self.active.fetchSub(1, .monotonic); // 槽退役（不复活前不计入可服役数）
-            self.workers.items[id].detach(); // detach 后绝不 join
-            _ = self.stall_count.fetchAdd(1, .monotonic);
-            abandoned = true;
+        const now = self.nowNs();
+        for (self.slots[0..self.slot_count], 0..) |*sl, id| {
+            if (sl.lifecycle == .quarantined or sl.lifecycle == .closed) continue;
+            const e = &self.reg.entries[id];
+            const c = &self.controls[id];
+            if (e.state == .busy) {
+                const started = e.started_at.load(.monotonic);
+                if (started == 0) continue;
+                var revoke_now = false;
+                // 旧停滞预算作为硬上限保留（兼容既有测试）；M3 取消宽限独立于它。
+                if (self.cfg.stall_timeout_ns > 0 and now >= started +| self.cfg.stall_timeout_ns) {
+                    revoke_now = true;
+                }
+                if (self.cfg.run_timeout_ns > 0 and !c.revoked and !c.cancel_requested and
+                    now >= started +| self.cfg.run_timeout_ns)
+                {
+                    if (self.run_cancel_fn[id] != null and call_n >= calls.len) continue;
+                    c.cancel_requested = true;
+                    c.cancel_key = e.current_task;
+                    c.cancel_deadline_ns = if (self.cfg.cancel_grace_ns > 0) now +| self.cfg.cancel_grace_ns else 0;
+                    self.bumpControl(id);
+                    if (self.run_cancel_fn[id]) |f| {
+                        self.cancel_calling[id] = true;
+                        calls[call_n] = .{ .slot = id, .f = f, .ctx = self.run_cancel_ctx[id].? };
+                        call_n += 1;
+                    }
+                    if (self.cfg.cancel_grace_ns == 0) revoke_now = true;
+                } else if (!c.revoked and c.cancel_requested and c.cancel_deadline_ns != 0 and now >= c.cancel_deadline_ns) {
+                    revoke_now = true;
+                }
+                if (revoke_now) {
+                    if (self.mailboxes[id].pending != null and pending_n >= pending_fails.len) continue;
+                    var pending: ?tables.PendingJob = null;
+                    self.revokeLocked(id, now, &pending);
+                    if (pending) |p| {
+                        pending_fails[pending_n] = p;
+                        pending_n += 1;
+                    }
+                    abandoned = true;
+                }
+            } else if (e.state == .idle and self.cfg.idle_timeout_ns > 0) {
+                // 空闲回收由 reclaimIdle 处理（保持既有语义）；这里仅保留期限入口。
+            }
         }
         self.mutex.unlock(self.io);
-        if (abandoned) Io.Condition.broadcast(&self.idle_cv, self.io); // waitIdle 等待者据此复查
+        for (calls[0..call_n]) |call| call.f(call.ctx);
+        if (call_n > 0) {
+            self.mutex.lockUncancelable(self.io);
+            for (calls[0..call_n]) |call| {
+                self.cancel_calling[call.slot] = false;
+                Io.Condition.broadcast(&self.mailboxes[call.slot].wake, self.io);
+            }
+            self.mutex.unlock(self.io);
+        }
+        for (pending_fails[0..pending_n]) |p| {
+            if (p.job.fail) |f| f(p.job.ctx, .abandoned);
+            self.mutex.lockUncancelable(self.io);
+            self.finishDeliveryLocked();
+            self.mutex.unlock(self.io);
+        }
+        if (abandoned) {
+            Io.Condition.broadcast(&self.idle_cv, self.io);
+            // 无需等待下一次 submit 或旧代退出才能推进队列。
+            self.mutex.lockUncancelable(self.io);
+            const backlog = self.queue_head != null;
+            self.mutex.unlock(self.io);
+            if (backlog) {
+                self.settleUnservableIfNoCapacity(.no_executor);
+                self.requestGrow();
+            }
+        }
     }
 
     /// 有界等待停滞（已 detach）worker 自退：给 stop-标志任务退出窗口，避免 deinit 后其
@@ -1121,8 +1874,9 @@ pub const Runtime = struct {
         const timeout = self.cfg.stall_timeout_ns;
         if (timeout == 0) return; // 无停滞可能
         var has_stalled = false;
-        for (self.workers.items, 0..) |_, id| {
-            if (self.stalled[id]) {
+        for (self.slots[0..self.slot_count], 0..) |*sl, id| {
+            _ = id;
+            if (sl.lifecycle == .quarantined) {
                 has_stalled = true;
                 break;
             }
@@ -1130,26 +1884,25 @@ pub const Runtime = struct {
         if (!has_stalled) return;
         const budget = @min(@max(@as(u64, 20) * std.time.ns_per_ms, timeout), @as(u64, 200) * std.time.ns_per_ms);
         const step = 2 * std.time.ns_per_ms;
-        const deadline = self.nowNs() + budget;
-        while (true) {
+        const max_iters: usize = @intCast(@max(@as(u64, 1), budget / step));
+        var iter: usize = 0;
+        while (iter < max_iters) : (iter += 1) {
             var all_done = true;
-            for (self.workers.items, 0..) |_, id| {
-                if (self.stalled[id] and !self.exited[id].load(.acquire)) {
+            for (self.slots[0..self.slot_count], 0..) |*sl, id| {
+                if (sl.lifecycle == .quarantined and !self.reg.entries[id].exited.load(.acquire)) {
                     all_done = false;
                     break;
                 }
             }
             if (all_done) return;
-            const now = self.nowNs();
-            if (now >= deadline) return; // 真卡死：不悬挂，留给进程级兜底
-            ioSleep(self.io, @min(step, deadline - now));
+            ioSleep(self.io, step);
         }
     }
 
     fn ioLockedBroadcastWorkers(self: *Runtime) void {
         self.mutex.lockUncancelable(self.io);
         Io.Condition.broadcast(&self.jobs_avail, self.io);
-        Io.Condition.broadcast(&self.pinned_cv, self.io); // AS2：pinned worker 也须被叫醒
+        for (self.mailboxes[0..self.slot_count]) |*m| Io.Condition.signal(&m.wake, self.io);
         self.mutex.unlock(self.io);
     }
 };
@@ -1157,6 +1910,53 @@ pub const Runtime = struct {
 // ---------------------------------------------------------------------------
 // 测试（拆分至 runtime_tests.zig；此处仅纳入测试发现）
 // ---------------------------------------------------------------------------
+
+test "runtime: a global backlog before pickup and unbound residual tasks both refuse rebinding" {
+    const rt = try Runtime.init(std.testing.allocator, .{ .min_workers = 2, .max_workers = 4 });
+    defer {
+        rt.shutdown();
+        rt.deinit();
+    }
+    var done: Io.Event = .unset;
+    const job: Job = .{ .ctx = &done, .run = struct {
+        fn run(ctx: *anyopaque) void {
+            const event: *Io.Event = @ptrCast(@alignCast(ctx));
+            event.set(Io.Threaded.global_single_threaded.io());
+        }
+    }.run };
+    {
+        rt.mutex.lockUncancelable(rt.io);
+        defer rt.mutex.unlock(rt.io);
+        var node: Node = .{ .job = job };
+        rt.queue_head = &node;
+        var ng = false;
+        const binding = rt.acquirePinnedLocked(&ng);
+        rt.queue_head = null;
+        try std.testing.expect(binding == null);
+        // 同锁构造任务已接收、已解绑、尚未领取的瞬间。
+        rt.mailboxes[0].pending = .{ .key = rt.nextTaskKey(0), .job = job };
+        rt.inflight = 1;
+        rt.pinned_inflight.store(1, .monotonic);
+        rt.reg.entries[0].beginIdle(1);
+        // 另一槽模拟被全局任务占用：只有槽 0 可能成为重绑候选。
+        rt.reg.entries[1].state = tables.WState.busy;
+        var ng2 = false;
+        try std.testing.expect(rt.acquirePinnedLocked(&ng2) == null);
+        try std.testing.expectEqual(@as(usize, 0), rt.markOldestIdleLocked(0, 1, 0, 0));
+        rt.jobs_avail.broadcast(rt.io);
+    }
+    rt.waitIdle();
+    try std.testing.expect(done.isSet());
+    try std.testing.expectEqual(@as(usize, 0), rt.pinned_inflight.load(.monotonic));
+    // 残留任务已被消费，邮箱清空后才允许重绑（保守预留：仍有足够可服务线程）。
+    // 构造占用的槽 1 恢复空闲后，重绑应命中槽 0（邮箱已清空）。
+    rt.mutex.lockUncancelable(rt.io);
+    rt.reg.entries[1].beginIdle(0);
+    rt.mutex.unlock(rt.io);
+    const rebind = rt.acquirePinned() orelse return error.TestUnexpectedResult;
+    try std.testing.expectEqual(@as(usize, 0), rebind);
+    rt.releasePinned(rebind);
+}
 
 comptime {
     if (@import("builtin").is_test) _ = @import("runtime_tests.zig");

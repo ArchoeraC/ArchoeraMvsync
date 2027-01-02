@@ -116,7 +116,7 @@ fn expectPath(expected: []const u8, uri: []const u8) !void {
     try testing.expectEqualStrings(expected, got);
 }
 
-test "isFileUri：大小写与边界" {
+test "isFileUri: case and boundaries" {
     try testing.expect(isFileUri("file:///x"));
     try testing.expect(isFileUri("FILE:///x"));
     try testing.expect(isFileUri("File:/x"));
@@ -126,7 +126,7 @@ test "isFileUri：大小写与边界" {
     try testing.expect(!isFileUri(""));
 }
 
-test "fileUriToPath：POSIX 绝对路径 / localhost / 百分号解码" {
+test "fileUriToPath: POSIX absolute path, localhost and percent decoding" {
     try expectPath("/home/u/a.mp3", "file:///home/u/a.mp3");
     try expectPath("/home/u/a.mp3", "file://localhost/home/u/a.mp3");
     try expectPath("/home/u/a b.mp3", "file:///home/u/a%20b.mp3");
@@ -137,7 +137,7 @@ test "fileUriToPath：POSIX 绝对路径 / localhost / 百分号解码" {
     try expectPath("/x/a.mp3", "file:///x/a.mp3#frag");
 }
 
-test "fileUriToPath：Windows 盘符各写法" {
+test "fileUriToPath: Windows drive letter forms" {
     try expectPath("C:/Music/a.mp3", "file:///C:/Music/a.mp3");
     try expectPath("C:/Music/a.mp3", "file://C:/Music/a.mp3");
     try expectPath("C:/Music/a.mp3", "file:C:/Music/a.mp3");
@@ -146,14 +146,14 @@ test "fileUriToPath：Windows 盘符各写法" {
     try expectPath("D:/x", "file:///d:/x");
 }
 
-test "fileUriToPath：UNC / 非法输入" {
+test "fileUriToPath: UNC and invalid input" {
     try expectPath("//server/share/a.mp3", "file://server/share/a.mp3");
     try testing.expectError(error.OpenFailed, fileUriToPath(testing.allocator, "http://x/y"));
     try testing.expectError(error.OpenFailed, fileUriToPath(testing.allocator, "file:"));
     try testing.expectError(error.OpenFailed, fileUriToPath(testing.allocator, "file://"));
 }
 
-test "fileUriToPath：与裸路径解耦（不含 scheme 时不做转换）" {
+test "fileUriToPath: decoupled from bare paths (no conversion without a scheme)" {
     // isFileUri 为假时调用方应直接走 openPath，不经此处。
     try testing.expect(!isFileUri("/plain/path.mp3"));
 }

@@ -64,19 +64,19 @@ pub fn read_regular_limited(path: &Path, max_len: u64) -> Result<Option<Vec<u8>>
     };
     if md.file_type().is_symlink() {
         return Err(VaultError::invalid_operation(format!(
-            "拒绝读取：{} 是符号链接（可能被重定向到其它文件）",
+            "refusing to read: {} is a symlink (may be redirected to another file)",
             path.display()
         )));
     }
     if !md.file_type().is_file() {
         return Err(VaultError::invalid_operation(format!(
-            "拒绝读取：{} 不是普通文件",
+            "refusing to read: {} is not a regular file",
             path.display()
         )));
     }
     if md.len() > max_len {
         return Err(VaultError::invalid_data(format!(
-            "拒绝读取：{} 长度 {} 超过上限 {}",
+            "refusing to read: {} length {} exceeds limit {}",
             path.display(),
             md.len(),
             max_len
@@ -93,7 +93,7 @@ pub fn read_regular_limited(path: &Path, max_len: u64) -> Result<Option<Vec<u8>>
     }
     if buf.len() as u64 > max_len {
         return Err(VaultError::invalid_data(format!(
-            "拒绝读取：{} 内容超过上限 {}（检查后被增长）",
+            "refusing to read: {} content exceeds limit {} (grew after check)",
             path.display(),
             max_len
         )));
@@ -124,7 +124,7 @@ fn prepare_tmp(tmp: &Path) -> Result<()> {
         Err(e) => Err(VaultError::from(e)),
         Ok(md) if md.file_type().is_file() => fs::remove_file(tmp).map_err(VaultError::from),
         Ok(_) => Err(VaultError::invalid_operation(format!(
-            "拒绝写入：临时文件路径已存在且非普通文件（符号链接 / FIFO / 设备 / 目录）：{}",
+            "refusing to write: temp file path exists and is not a regular file (symlink / FIFO / device / dir): {}",
             tmp.display()
         ))),
     }
@@ -261,7 +261,7 @@ fn open_lock_file(path: &Path) -> Result<std::fs::File> {
     let md = f.metadata()?;
     if !md.is_file() {
         return Err(VaultError::invalid_operation(format!(
-            "拒绝加锁：{} 不是普通文件（符号链接 / FIFO / 设备）",
+            "refusing to lock: {} is not a regular file (symlink / FIFO / device)",
             path.display()
         )));
     }
@@ -303,7 +303,7 @@ fn open_lock_file(path: &Path) -> Result<std::fs::File> {
     let md = f.metadata()?;
     if !md.is_file() {
         return Err(VaultError::invalid_operation(format!(
-            "拒绝加锁：{} 不是普通文件",
+            "refusing to lock: {} is not a regular file",
             path.display()
         )));
     }
@@ -327,7 +327,7 @@ fn lock_exclusive(f: &std::fs::File) -> Result<()> {
             0,
             &mut ov,
         )
-        .map_err(|e| VaultError::invalid_operation(format!("加锁失败（Win32={}）", e.code().0)))?;
+        .map_err(|e| VaultError::invalid_operation(format!("lock failed (Win32={})", e.code().0)))?;
     }
     Ok(())
 }

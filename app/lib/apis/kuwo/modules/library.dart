@@ -15,6 +15,7 @@ import '../core/parse.dart';
 import '../core/request.dart';
 import '../core/session.dart';
 import 'search.dart';
+import '../../../l10n/l10n.dart' show currentL10n;
 
 /// 榜单条目（榜单目录）。
 class KwRank {
@@ -412,7 +413,7 @@ Future<KwCommentPage> kwComments(
   final code = kwInt(body['code']);
   if (code != 200) {
     throw KwApiException(
-      (body['msg'] ?? '评论接口返回 $code').toString(),
+      (body['msg'] ?? currentL10n().kwErrCommentApi(code: code)).toString(),
       path: 'comment',
     );
   }
@@ -483,7 +484,7 @@ KwComment? kwCommentFromJson(Map<String, dynamic> json) {
     id: id,
     userId: (json['u_id'] ?? '').toString(),
     userName: decodeKwText(json['u_name']).isEmpty
-        ? '匿名用户'
+        ? currentL10n().commentAnonymousUser
         : decodeKwText(json['u_name']),
     avatar: kwCover((json['u_pic'] ?? '').toString(), 100),
     text: decodeKwText(json['msg']),

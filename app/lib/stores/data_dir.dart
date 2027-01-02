@@ -15,9 +15,19 @@ import '../utils/safe_file.dart';
 ///
 /// 改名后**不迁移**旧 `ArchoeraMusic` 目录：旧目录原样保留，新版本从新目录
 /// 开始（避免跨盘复制/保险库文件锁导致迁移不完整）。
+String? _testDataDir;
+
 String resolveDataDir() {
   final override = Platform.environment['ARCHOERA_DATA_DIR'];
   if (override != null && override.isNotEmpty) return override;
+  // flutter test（FLUTTER_TEST）：重定向到系统临时目录（/tmp 等，关机即清），
+  // 禁止单测读写用户真实数据目录——测试桩一旦触发 save() 会把真实
+  // prefs.json 覆盖成空壳，导致所有个性化设置恢复默认。
+  if (Platform.environment.containsKey('FLUTTER_TEST')) {
+    return _testDataDir ??= Directory.systemTemp
+        .createTempSync('archoera_mvsync_test_')
+        .path;
+  }
   return '${_platformDataRoot()}/$_dataDirName';
 }
 

@@ -38,16 +38,16 @@ public sealed partial class IndexerEngine
             if (result.Compacted)
             {
                 Log.LogInfo("indexer",
-                    $"EraStore 全量构建后自动压缩: {result.SegmentsBefore} → {result.SegmentsAfter} 段"
-                    + $"（{result.Rounds} 轮 / 归并 {result.MergedSegments} 段 / {result.ElapsedMs}ms，"
-                    + $"构建 {buildSeconds:0.0}s，预算 {budget:0.0}s）");
+                    $"EraStore auto compaction after full build: {result.SegmentsBefore} -> {result.SegmentsAfter} segments"
+                    + $" ({result.Rounds} rounds / merged {result.MergedSegments} segments / {result.ElapsedMs}ms, "
+                    + $"build {buildSeconds:0.0}s, budget {budget:0.0}s)");
             }
             return result;
         }
         catch (Exception ex)
         {
             Log.LogWarn("indexer",
-                $"EraStore 全量构建后自动压缩失败（构建产物仍可用）: {ex.Message}");
+                $"EraStore auto compaction after full build failed (build output still usable): {ex.Message}");
             return null;
         }
     }
@@ -65,16 +65,16 @@ public sealed partial class IndexerEngine
             if (result.Ran)
             {
                 Log.LogInfo("indexer",
-                    $"EraStore 全量构建后去碎片: {result.FileBytesBefore} → {result.FileBytesAfter} 字节"
-                    + $"（活 {result.LiveBytes} 字节 / 回收 {result.OverheadBytesBefore - result.OverheadBytesAfter} 字节"
-                    + $" / {result.ElapsedMs}ms）");
+                    $"EraStore defrag after full build: {result.FileBytesBefore} -> {result.FileBytesAfter} bytes"
+                    + $" (live {result.LiveBytes} bytes / reclaimed {result.OverheadBytesBefore - result.OverheadBytesAfter} bytes"
+                    + $" / {result.ElapsedMs}ms)");
             }
             return result;
         }
         catch (Exception ex)
         {
             Log.LogWarn("indexer",
-                $"EraStore 全量构建后去碎片失败（构建产物仍可用）: {ex.Message}");
+                $"EraStore defrag after full build failed (build output still usable): {ex.Message}");
             return null;
         }
     }

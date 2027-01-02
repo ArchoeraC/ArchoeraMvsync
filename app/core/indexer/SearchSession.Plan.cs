@@ -34,7 +34,7 @@ internal sealed partial class SearchSession
         if (tokens.VisibleCharCount >= plan.Policy.MaxPlanQueryCodePoints)
         {
             Log.LogDebug("indexer",
-                $"查询超长（{tokens.VisibleCharCount} 码点 ≥ {plan.Policy.MaxPlanQueryCodePoints}）：只跑字面主趟");
+                $"query too long ({tokens.VisibleCharCount} code points >= {plan.Policy.MaxPlanQueryCodePoints}): only the literal main pass runs");
         }
 
         // S2 / T2.1：不再「按趟次先到者保留」，而是把每步命中摊成带证据的候选，

@@ -1896,7 +1896,7 @@ fn compareS16(mine: []const u8, ref: []const u8) Compare {
     };
 }
 
-test "mka: flac 接入（合成 fLaC 头）逐样本对齐 验收基准" {
+test "mka: flac sink (synthetic fLaC header) matches baseline sample by sample" {
     try checkGolden(.{
         .file = s_flac_mka,
         .codec = "flac",
@@ -1908,7 +1908,7 @@ test "mka: flac 接入（合成 fLaC 头）逐样本对齐 验收基准" {
     });
 }
 
-test "mka: 流式 FLAC 不保留无用尾窗（open/reset 均零 hold）" {
+test "mka: streaming FLAC keeps no useless tail window (zero hold on open and reset)" {
     var r = io.Reader.openMem(s_flac_mka);
     var info: decoder.Info = undefined;
     var dec = try open(testing.allocator, &r, &info);
@@ -1930,7 +1930,7 @@ test "mka: 流式 FLAC 不保留无用尾窗（open/reset 均零 hold）" {
     try testing.expect((try dec.read(&pcm, pcm.len / ctx.frame_bytes, &ch)) > 0);
 }
 
-test "mka: 流式 Opus 保留尾窗（DiscardPadding 未知 → EOF 收紧）" {
+test "mka: streaming Opus keeps the tail window (unknown DiscardPadding -> tightened at EOF)" {
     var r = io.Reader.openMem(s_opus_mka);
     var info: decoder.Info = undefined;
     var dec = try open(testing.allocator, &r, &info);
@@ -1942,7 +1942,7 @@ test "mka: 流式 Opus 保留尾窗（DiscardPadding 未知 → EOF 收紧）" {
     try testing.expect(!ctx.tail_settled);
 }
 
-test "mka: pcm_s16le 接入（PCM 直出）逐样本对齐 验收基准" {
+test "mka: pcm_s16le sink (direct PCM) matches baseline sample by sample" {
     try checkGolden(.{
         .file = s_pcm_mka,
         .codec = "pcm_s16le",
@@ -1954,7 +1954,7 @@ test "mka: pcm_s16le 接入（PCM 直出）逐样本对齐 验收基准" {
     });
 }
 
-test "mka: aac 接入（合成 ADTS + 1024 起始丢弃）长度对齐 验收基准" {
+test "mka: aac sink (synthetic ADTS + 1024 start discard) length matches baseline" {
     try checkGolden(.{
         .file = s_aac_mka,
         .codec = "aac",
@@ -1966,7 +1966,7 @@ test "mka: aac 接入（合成 ADTS + 1024 起始丢弃）长度对齐 验收基
     });
 }
 
-test "mka: ac3 接入（帧直拼）长度对齐 验收基准" {
+test "mka: ac3 sink (frames joined) length matches baseline" {
     try checkGolden(.{
         .file = s_ac3_mka,
         .codec = "ac3",
@@ -1978,7 +1978,7 @@ test "mka: ac3 接入（帧直拼）长度对齐 验收基准" {
     });
 }
 
-test "mka: eac3 接入（帧直拼）长度对齐 验收基准" {
+test "mka: eac3 sink (frames joined) length matches baseline" {
     try checkGolden(.{
         .file = s_eac3_mka,
         .codec = "eac3",
@@ -1990,7 +1990,7 @@ test "mka: eac3 接入（帧直拼）长度对齐 验收基准" {
     });
 }
 
-test "mka: opus 接入（合成 Ogg 页，granule=sum, pre-skip/discard 由解码器+wrapper 修整）" {
+test "mka: opus sink (synthetic Ogg pages, granule=sum, pre-skip/discard trimmed by decoder and wrapper)" {
     try checkGolden(.{
         .file = s_opus_mka,
         .codec = "opus",
@@ -2002,7 +2002,7 @@ test "mka: opus 接入（合成 Ogg 页，granule=sum, pre-skip/discard 由解�
     });
 }
 
-test "mka: dts core 接入（帧直拼 + 1024 起始丢弃）" {
+test "mka: dts core sink (frames joined + 1024 start discard)" {
     try checkGolden(.{
         .file = s_dts_mka,
         .codec = "dts",
@@ -2014,7 +2014,7 @@ test "mka: dts core 接入（帧直拼 + 1024 起始丢弃）" {
     });
 }
 
-test "mka: dtshd 接入（合成 .dtshd 容器 → fmt/dts XLL 上混）逐样本对齐 验收基准" {
+test "mka: dtshd sink (synthetic .dtshd container -> fmt/dts XLL upmix) matches baseline sample by sample" {
     var buf = std.ArrayList(u8).empty;
     defer buf.deinit(testing.allocator);
     const info = try decodeAll(s_dtshd_mka, &buf);
@@ -2027,7 +2027,7 @@ test "mka: dtshd 接入（合成 .dtshd 容器 → fmt/dts XLL 上混）逐样�
     try testing.expectEqualSlices(u8, ref_dtshd_xll, buf.items);
 }
 
-test "mka: dtshd_xll 接入（同源另封装样本，XLL 5.1 上混）逐样本对齐 验收基准" {
+test "mka: dtshd_xll sink (same source, other mux, XLL 5.1 upmix) matches baseline sample by sample" {
     var buf = std.ArrayList(u8).empty;
     defer buf.deinit(testing.allocator);
     const info = try decodeAll(s_dtshd_xll_mka, &buf);
@@ -2037,7 +2037,7 @@ test "mka: dtshd_xll 接入（同源另封装样本，XLL 5.1 上混）逐样本
     try testing.expectEqualSlices(u8, ref_dtshd_xll, buf.items);
 }
 
-test "mka: xbr_xxch 接入（DTS-HD HRA 7.1，XBR+XXCH 全声道，逐样本对齐 验收基准 定点）" {
+test "mka: xbr_xxch sink (DTS-HD HRA 7.1, XBR+XXCH all channels, matches the baseline fixed-point samples)" {
     var buf = std.ArrayList(u8).empty;
     defer buf.deinit(testing.allocator);
     const info = try decodeAll(s_xbr_xxch_mka, &buf);
@@ -2053,7 +2053,7 @@ test "mka: xbr_xxch 接入（DTS-HD HRA 7.1，XBR+XXCH 全声道，逐样本对�
     try testing.expectEqualSlices(u8, ref_xbr_xxch, buf.items);
 }
 
-test "mka: mp3 接入（帧直拼 + CodecDelay/DiscardPadding 修整；长度==验收基准 全流）" {
+test "mka: mp3 sink (frames joined + CodecDelay/DiscardPadding trim; length == baseline for the whole stream)" {
     try checkGolden(.{
         .file = s_mp3_mka,
         .codec = "mp3",
@@ -2084,23 +2084,23 @@ fn checkVorbis(mka: []const u8, ref: []const u8, rate: u32, ch: u8, min_corr: f6
     try testing.expect(c.corr > min_corr);
 }
 
-test "mka: vorbis 接入（合成 Ogg 页 granule=-1 → fmt/vorbis）容器层对齐 验收基准" {
+test "mka: vorbis sink (synthetic Ogg page granule=-1 -> fmt/vorbis) container layer matches baseline" {
     try checkVorbis(s_vorbis_mka, ref_vorbis_out, 44100, 1, 0.999);
 }
 
-test "mka: vorbis q4 mono 接入（3 头包 xiph lacing + 逐包建页）" {
+test "mka: vorbis q4 mono sink (3 header packets with xiph lacing + one page per packet)" {
     try checkVorbis(s_vorbis_q4, ref_vorbis_q4, 44100, 1, 0.999);
 }
 
-test "mka: vorbis q6 stereo 接入（DiscardPadding 500 样本末端修整）" {
+test "mka: vorbis q6 stereo sink (DiscardPadding trims 500 samples at the end)" {
     try checkVorbis(s_vorbis_q6, ref_vorbis_q6, 44100, 2, 0.999);
 }
 
-test "mka: vorbis q8 mono 接入（高码率 setup 头 3920B）" {
+test "mka: vorbis q8 mono sink (high bitrate 3920B setup header)" {
     try checkVorbis(s_vorbis_q8, ref_vorbis_q8, 44100, 1, 0.999);
 }
 
-test "mka: 超大 Cluster 有界拒绝（不按声明大小分配 → 非 OOM）" {
+test "mka: oversized cluster rejected early (no allocation by the declared size -> not OOM)" {
     // 构造 [Cluster 元素头声明 size = max_cluster_payload+1] 的源（payload 无需存在）：
     // 导航应在读取 payload 前按上限拒绝，内存恒定。
     var buf = std.ArrayList(u8).empty;
@@ -2196,7 +2196,7 @@ fn splitMkaClusters(data: []const u8, n_clusters: usize) ![]u8 {
     return out.toOwnedSlice(allocator);
 }
 
-test "mka: 多 cluster 流式（flac 拆 5 cluster）解码逐样本一致" {
+test "mka: multi-cluster streaming (flac split into 5 clusters) decodes sample-identically" {
     const split = try splitMkaClusters(s_flac_mka, 5);
     defer testing.allocator.free(split);
     var buf = std.ArrayList(u8).empty;
@@ -2211,7 +2211,7 @@ test "mka: 多 cluster 流式（flac 拆 5 cluster）解码逐样本一致" {
     try testing.expectEqualSlices(u8, "a14871357e6a0330143e998fdb6bc7d9", &std.fmt.bytesToHex(digest[0..], .lower));
 }
 
-test "mka: seek 后解码可持续（flac）" {
+test "mka: decoding continues after seek (flac)" {
     var buf = std.ArrayList(u8).empty;
     defer buf.deinit(testing.allocator);
     _ = try decodeAll(s_flac_mka, &buf);
@@ -2228,7 +2228,7 @@ test "mka: seek 后解码可持续（flac）" {
     try testing.expect(dec.positionMs() >= 1000);
 }
 
-test "mka: seek 后解码可持续（vorbis 合成 Ogg 内层重开）" {
+test "mka: decoding continues after seek (vorbis reopens the synthetic Ogg layer)" {
     var reader = io.Reader.openMem(s_vorbis_q4);
     var info: decoder.Info = undefined;
     var dec = try open(testing.allocator, &reader, &info);
@@ -2242,7 +2242,7 @@ test "mka: seek 后解码可持续（vorbis 合成 Ogg 内层重开）" {
     try testing.expect(dec.positionMs() >= 1000);
 }
 
-test "mka: seek 后解码可持续（dtshd 合成容器内层重开）" {
+test "mka: decoding continues after seek (dtshd reopens the synthetic container layer)" {
     var reader = io.Reader.openMem(s_dtshd_xll_mka);
     var info: decoder.Info = undefined;
     var dec = try open(testing.allocator, &reader, &info);

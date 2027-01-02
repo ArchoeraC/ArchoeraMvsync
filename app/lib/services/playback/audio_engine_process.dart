@@ -13,6 +13,7 @@ import 'package:flutter/foundation.dart' show visibleForTesting;
 
 import '../../stores/app_prefs.dart';
 import 'engine_bindings.dart';
+import 'era_warm_keeper.dart';
 import 'native_session_gate.dart';
 
 part 'audio_engine_process/engine_events.dart';
@@ -222,6 +223,9 @@ class AudioEngineProcess extends _AudioEngineProcessBase
     double? tempoPitch,
     double initialVolume = 1.0,
   }) async {
+    // M7：新播放开始取消旧温存回收定时器与延迟释放意图（在任何 await 之前，
+    // 避免旧通知清退新池）。C 侧另有 gen/epoch/deadline 校验双重保险。
+    EraWarmKeeper.instance.onPlaybackBegin();
     // 会话目录统一走系统临时目录（Windows %TEMP% / POSIX /tmp）。
     // 文件模式：引擎 WAV/PCM 落盘（引擎频谱线程按播放位置 pread）；
     // 内存模式：仅作会话句柄目录（引擎不落盘，频谱走内存块窗口）。

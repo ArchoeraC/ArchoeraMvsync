@@ -52,6 +52,7 @@ import '../stores/data_dir.dart';
 import '../theme/app_theme.dart';
 import '../theme/theme_sources/theme_source_registry.dart';
 import '../utils/app_version.dart';
+import '../widgets/common/press_feedback.dart';
 import '../widgets/common/release_channel_badge.dart';
 import '../widgets/common/toast.dart';
 import '../widgets/dialogs/legal_dialogs.dart';

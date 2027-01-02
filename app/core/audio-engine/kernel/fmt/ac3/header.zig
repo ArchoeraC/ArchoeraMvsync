@@ -313,7 +313,7 @@ fn parseEac3Bsi(gb: *BitReader, hdr: *Header) ParseError!void {
 // 测试
 // ---------------------------------------------------------------------------
 
-test "ac3: 帧头解析" {
+test "ac3: frame header parse" {
     // 用真实 test.ac3 首帧前 64 字节（44.1kHz, 448kbps, 立体声）
     const data = @embedFile("test_head.bin");
     const h = try parse(data);

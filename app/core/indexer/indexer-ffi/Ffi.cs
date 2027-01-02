@@ -147,8 +147,8 @@ public static unsafe class IndexerFfi
             if (!string.Equals(manifest.Anchors.DataPackId, dataPack.Id, StringComparison.Ordinal))
             {
                 Log.LogWarn("indexer",
-                    $"索引数据包 id 不匹配（索引 {manifest.Anchors.DataPackId} / 当前 {dataPack.Id}）："
-                    + "索引作废，下次构建将全量重建");
+                    $"index data pack id mismatch (index {manifest.Anchors.DataPackId} / current {dataPack.Id}): "
+                    + "index invalidated, the next build will rebuild it fully");
                 return SearchApiCodes.VersionMismatch;
             }
 
@@ -164,7 +164,7 @@ public static unsafe class IndexerFfi
         }
         catch (Exception ex)
         {
-            Log.LogWarn("indexer", $"era_search_open 失败: {ex.Message}");
+            Log.LogWarn("indexer", $"era_search_open failed: {ex.Message}");
             return SearchApiCodes.Internal;
         }
     }
@@ -194,21 +194,21 @@ public static unsafe class IndexerFfi
         if (apiHandle is null)
         {
             return FailJson(outJson, outLen, SearchApiError.Invalid(
-                "查询句柄无效或已关闭（era_search_run 收到空 / 过期句柄）", "invalid_handle"));
+                "query handle invalid or closed (era_search_run got a null / stale handle)", "invalid_handle"));
         }
 
         var requestStr = PtrToString(requestJson);
         if (string.IsNullOrWhiteSpace(requestStr))
         {
             return FailJson(outJson, outLen, SearchApiError.Invalid(
-                "request_json 为空", "empty_request"));
+                "request_json is empty", "empty_request"));
         }
 
         var (request, requestError) = SearchApiRequest.Parse(requestStr!);
         if (requestError is not null || request is null)
         {
             return FailJson(outJson, outLen,
-                requestError ?? SearchApiError.Invalid("请求解析失败", "invalid_request"));
+                requestError ?? SearchApiError.Invalid("request decode failed", "invalid_request"));
         }
 
         // T3.13：查询只依赖 EraStore。open 之后 CURRENT 被删除 / 替换时按「未就绪」上报，
@@ -218,7 +218,7 @@ public static unsafe class IndexerFfi
             IndexerEngine.EraStoreDirName);
         if (EraStore.CurrentPointer.Read(eraDir) is null)
         {
-            return FailJson(outJson, outLen, SearchApiError.NotReady("EraStore 索引不存在"));
+            return FailJson(outJson, outLen, SearchApiError.NotReady("EraStore index not found"));
         }
 
         try
@@ -306,22 +306,22 @@ public static unsafe class IndexerFfi
         var path = PtrToString(libraryPath);
         if (string.IsNullOrWhiteSpace(path))
             return FailJson(outJson, outLen, SearchApiError.Invalid(
-                "library_path 为空", "invalid_argument", "library_path"));
+                "library_path is empty", "invalid_argument", "library_path"));
 
         var requestStr = PtrToString(requestJson);
         if (string.IsNullOrWhiteSpace(requestStr))
             return FailJson(outJson, outLen, SearchApiError.Invalid(
-                "request_json 为空", "empty_request"));
+                "request_json is empty", "empty_request"));
 
         var (request, requestError) = SearchApiRequest.Parse(requestStr!);
         if (requestError is not null || request is null)
         {
             return FailJson(outJson, outLen,
-                requestError ?? SearchApiError.Invalid("请求解析失败", "invalid_request"));
+                requestError ?? SearchApiError.Invalid("request decode failed", "invalid_request"));
         }
 
         if (!File.Exists(path))
-            return FailJson(outJson, outLen, SearchApiError.NotReady("源曲库不存在"));
+            return FailJson(outJson, outLen, SearchApiError.NotReady("source library not found"));
 
         try
         {
@@ -385,12 +385,12 @@ public static unsafe class IndexerFfi
         var path = PtrToString(libraryPath);
         if (string.IsNullOrWhiteSpace(path))
             return FailJson(outJson, outLen, SearchApiError.Invalid(
-                "library_path 为空", "invalid_argument", "library_path"));
+                "library_path is empty", "invalid_argument", "library_path"));
 
         var requestStr = PtrToString(requestJson);
         if (string.IsNullOrWhiteSpace(requestStr))
             return FailJson(outJson, outLen, SearchApiError.Invalid(
-                "request_json 为空", "empty_request"));
+                "request_json is empty", "empty_request"));
 
         string query;
         bool snippet;
@@ -401,7 +401,7 @@ public static unsafe class IndexerFfi
             var root = doc.RootElement;
             if (root.ValueKind != JsonValueKind.Object)
                 return FailJson(outJson, outLen, SearchApiError.Invalid(
-                    "request_json 必须是 JSON 对象", "invalid_request"));
+                    "request_json must be a JSON object", "invalid_request"));
 
             query = root.TryGetProperty("query", out var q) && q.ValueKind == JsonValueKind.String
                 ? q.GetString() ?? ""
@@ -413,12 +413,12 @@ public static unsafe class IndexerFfi
                 || idsElement.ValueKind != JsonValueKind.Array)
             {
                 return FailJson(outJson, outLen, SearchApiError.Invalid(
-                    "trackIds 必须是字符串数组", "invalid_request", "trackIds"));
+                    "trackIds must be a string array", "invalid_request", "trackIds"));
             }
             if (idsElement.GetArrayLength() > SearchDecorations.MaxIds)
             {
                 return FailJson(outJson, outLen, SearchApiError.Invalid(
-                    $"trackIds 超过 {SearchDecorations.MaxIds} 项上限", "too_many_ids", "trackIds"));
+                    $"trackIds exceeds the limit of {SearchDecorations.MaxIds} entries", "too_many_ids", "trackIds"));
             }
 
             trackIds = new List<string>(idsElement.GetArrayLength());
@@ -426,22 +426,22 @@ public static unsafe class IndexerFfi
             {
                 if (element.ValueKind != JsonValueKind.String)
                     return FailJson(outJson, outLen, SearchApiError.Invalid(
-                        "trackIds 的元素必须是字符串", "invalid_request", "trackIds"));
+                        "trackIds elements must be strings", "invalid_request", "trackIds"));
                 var id = element.GetString() ?? "";
                 if (!SearchApiRequest.IsHex32(id))
                     return FailJson(outJson, outLen, SearchApiError.Invalid(
-                        "trackIds 的元素必须是 32 位十六进制", "invalid_request", "trackIds"));
+                        "trackIds elements must be 32-char hex", "invalid_request", "trackIds"));
                 trackIds.Add(id);
             }
         }
         catch (JsonException ex)
         {
             return FailJson(outJson, outLen, SearchApiError.Invalid(
-                "request_json 不是合法 JSON: " + ex.Message, "invalid_json"));
+                "request_json is not valid JSON: " + ex.Message, "invalid_json"));
         }
 
         if (!File.Exists(path))
-            return FailJson(outJson, outLen, SearchApiError.NotReady("源曲库不存在"));
+            return FailJson(outJson, outLen, SearchApiError.NotReady("source library not found"));
 
         try
         {
@@ -493,7 +493,7 @@ public static unsafe class IndexerFfi
         }
         catch (Exception ex)
         {
-            Log.LogWarn("indexer", $"era_search_close 释放句柄失败: {ex.Message}");
+            Log.LogWarn("indexer", $"era_search_close failed to release handle: {ex.Message}");
         }
         finally
         {
@@ -527,7 +527,7 @@ public static unsafe class IndexerFfi
             var path = PtrToString(indexPath);
             if (string.IsNullOrWhiteSpace(path))
             {
-                return FailJson(outJson, outLen, SearchApiError.Invalid("index_path 为空", "invalid_argument"));
+                return FailJson(outJson, outLen, SearchApiError.Invalid("index_path is empty", "invalid_argument"));
             }
 
             // T3.13：健康检查只读 EraStore Manifest，不碰 v7 的 search_meta。
@@ -570,7 +570,7 @@ public static unsafe class IndexerFfi
         }
         catch (Exception ex)
         {
-            Log.LogWarn("indexer", $"健康页置信度统计跳过: {ex.Message}");
+            Log.LogWarn("indexer", $"health page confidence stats skipped: {ex.Message}");
             return null;
         }
     }
@@ -604,11 +604,11 @@ public static unsafe class IndexerFfi
             var dbPathStr = PtrToString(dbPath);
             var indexPathStr = PtrToString(indexPath);
             if (string.IsNullOrEmpty(dbPathStr))
-                return FailJson(outResult, outLen, SearchApiError.Invalid("db_path 为空", "invalid_argument"));
+                return FailJson(outResult, outLen, SearchApiError.Invalid("db_path is empty", "invalid_argument"));
             if (string.IsNullOrEmpty(indexPathStr))
-                return FailJson(outResult, outLen, SearchApiError.Invalid("index_path 为空", "invalid_argument"));
+                return FailJson(outResult, outLen, SearchApiError.Invalid("index_path is empty", "invalid_argument"));
             if (!File.Exists(dbPathStr))
-                return FailJson(outResult, outLen, SearchApiError.Invalid("源曲库不存在", "library_missing"));
+                return FailJson(outResult, outLen, SearchApiError.Invalid("source library not found", "library_missing"));
 
             if (!TryParseOptions(optionsJson, out var options, out var error))
                 return FailJson(outResult, outLen, SearchApiError.Invalid(error, "invalid_options"));
@@ -700,11 +700,11 @@ public static unsafe class IndexerFfi
         {
             var value = PtrToString(text);
             if (value is null)
-                return FailJson(outJson, outLen, SearchApiError.Invalid("text 为空", "invalid_argument", "text"));
+                return FailJson(outJson, outLen, SearchApiError.Invalid("text is empty", "invalid_argument", "text"));
             if (field < 0 || field > (int)Field.Filename)
             {
                 return FailJson(outJson, outLen, SearchApiError.Invalid(
-                    $"非法 field: {field}", "invalid_argument", "field"));
+                    $"invalid field: {field}", "invalid_argument", "field"));
             }
             // 查询侧分析（P4）：含连写全拼切分（woaini → wo ai ni）；
             // 索引侧词元输出随 v4（拼音改走 ToolGood.Words 词级消歧）变化，AnalyzerVersion 已递增。
@@ -836,7 +836,7 @@ public static unsafe class IndexerFfi
             using var doc = JsonDocument.Parse(raw);
             if (doc.RootElement.ValueKind != JsonValueKind.Object)
             {
-                error = "options_json 必须是 JSON 对象";
+                error = "options_json must be a JSON object";
                 return false;
             }
             var root = doc.RootElement;
@@ -867,7 +867,7 @@ public static unsafe class IndexerFfi
         }
         catch (JsonException ex)
         {
-            error = $"options_json 非法: {ex.Message}";
+            error = $"invalid options_json: {ex.Message}";
             return false;
         }
     }

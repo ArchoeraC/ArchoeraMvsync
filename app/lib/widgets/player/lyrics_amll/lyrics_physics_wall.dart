@@ -31,6 +31,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/scheduler.dart' show SchedulerBinding, Ticker;
 
 import '../../../services/lyrics/lyric_line.dart';
+import '../../common/press_feedback.dart';
 import '../lyrics_edge_fade.dart' show lyricsEdgeFadeAt;
 import '../lyrics_shared/lyrics_balance.dart';
 import '../lyrics_shared/lyrics_interludes.dart';

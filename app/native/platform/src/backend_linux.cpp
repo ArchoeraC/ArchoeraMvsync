@@ -74,7 +74,7 @@ int32_t processElevation() {
 
 int32_t init() {
     dbus_threads_init_default();
-    installSessionEndSignal();  // 系统关机/注销 → SIGTERM（休眠不投递）
+    installSessionEndSignal();  // 关机/注销/终端结束 → TERM/HUP/INT（休眠不投递）
     g_running.store(true, std::memory_order_release);
     // 深链服务常驻：即使主题/防休眠从不订阅，也要建立会话总线并注册
     // OpenUri，否则次实例转发的 archoera:// 会因找不到服务而失败。

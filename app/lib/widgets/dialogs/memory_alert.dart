@@ -12,6 +12,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/router.dart';
 import '../../eta/icon/eta_icons.dart';
 import '../../l10n/generated/app_localizations.dart';
+import '../../l10n/l10n.dart';
 import '../../services/log/log.dart';
 import '../../services/platform/platform_capabilities.dart';
 import '../../services/playback/store_source.dart';
@@ -84,7 +85,7 @@ Future<bool> confirmMemoryFallback(
   final locale = parts.length >= 2
       ? Locale(parts[0], parts[1])
       : Locale(parts[0]);
-  final l10n = lookupAppLocalizations(locale);
+  final l10n = l10nRef?.call() ?? lookupAppLocalizations(locale);
   final reason = fail == null
       ? l10n.memorySourceFailUnknown
       : _failText(l10n, fail);
@@ -93,7 +94,7 @@ Future<bool> confirmMemoryFallback(
       l10n.memoryAlertTitle,
       '$reason\n${l10n.memoryAlertOnlineDesc}',
     );
-    Log.w('M3', '后台内存不足 → 系统通知并自动在线直连回退（$raw）');
+    Log.w('M3', 'background memory low -> system notification and automatic direct-online fallback ($raw)');
     return true;
   }
   final proceed = await showDialog<bool>(

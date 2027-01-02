@@ -1852,7 +1852,7 @@ fn ceilLog2(v: usize) u6 {
 const testing = std.testing;
 
 // (符号, 码长) → 码字（增量算法），再经 VLC 解码往返验证
-test "lbr vlc: 码书构建 + 解码往返（含逃逸）" {
+test "lbr vlc: codebook build + decode round trip (with escape)" {
     var arena = std.heap.ArenaAllocator.init(testing.allocator);
     defer arena.deinit();
     const a = arena.allocator();
@@ -1917,7 +1917,7 @@ const BitWriterLE = struct {
     }
 };
 
-test "lbr vlc: 逃逸路径（存储符号 -1 → 3+bits）" {
+test "lbr vlc: escape path (stored symbol -1 -> 3+bits)" {
     var arena = std.heap.ArenaAllocator.init(testing.allocator);
     defer arena.deinit();
     const a = arena.allocator();
@@ -1974,7 +1974,7 @@ fn readRefVec(pos: *usize) struct { name: []const u8, n: usize, data: []const u8
     return .{ .name = name, .n = n, .data = data };
 }
 
-test "lbr dsp: lbr_bank / lfe_iir 与 验收基准 C 实现逐样本一致" {
+test "lbr dsp: lbr_bank / lfe_iir match the baseline C implementation sample by sample" {
     var arena = std.heap.ArenaAllocator.init(testing.allocator);
     defer arena.deinit();
     const a = arena.allocator();
@@ -2025,7 +2025,7 @@ test "lbr dsp: lbr_bank / lfe_iir 与 验收基准 C 实现逐样本一致" {
     try testing.expectEqualSlices(u8, hist_ref, std.mem.sliceAsBytes(std.mem.asBytes(&dec.lfe_history)));
 }
 
-test "lbr dsp: 全带 IMDCT 与 av_tx FULL_IMDCT 参考一致（f64 累加容差内）" {
+test "lbr dsp: full-band IMDCT matches the av_tx FULL_IMDCT reference (within f64 tolerance)" {
     var arena = std.heap.ArenaAllocator.init(testing.allocator);
     defer arena.deinit();
     const a = arena.allocator();
@@ -2179,7 +2179,7 @@ fn runLbrInitCase(c: TestInitCase) !void {
 
 // 验收基准 C 参考锚定矩阵（期望值由 in-repo no-asm reference 验收基准 解码得出：
 // ffprobe sample_rate/channels + f32 输出字节数 / 声道数）
-test "lbr: 多声道 decoder_init 参数 vs 验收基准 C（mono→5.1、带限、LFE、掩码）" {
+test "lbr: multi-channel decoder_init params vs baseline C (mono->5.1, band-limited, LFE, mask)" {
     const cases = [_]TestInitCase{
         // 8k mono（freq_range 0）
         .{ .sr_code = 0, .mask = 0x0001, .flags = 0x14, .bit_rate = 32000, .sr = 8000, .freq_range = 0, .limited_range = 0, .nsubbands = 8, .nch_total = 1, .nch = 1, .out_nch = 1, .out_samples = 1024 },
@@ -2205,7 +2205,7 @@ test "lbr: 多声道 decoder_init 参数 vs 验收基准 C（mono→5.1、带限
     for (cases) |c| try runLbrInitCase(c);
 }
 
-test "lbr: 超布局声道掩码（带 Cs/LwRw）仅做结构校验、不崩溃" {
+test "lbr: oversized channel mask (with Cs/LwRw) is only validated, no crash" {
     // 验收基准 C 对 ch_mask & 0xfff0（额外声道对）仅警告并继续，但 >5 全带声道
     // 在 filter_frame 会越界读 reorder 表（UB）；此处验证 mine 丢弃越界声道、
     // 输出仍为低 3 位定出的布局（5.1）且与 验收基准 结构一致（6ch × 4096）。
@@ -2216,7 +2216,7 @@ test "lbr: 超布局声道掩码（带 Cs/LwRw）仅做结构校验、不崩溃"
     for (cases) |c| try runLbrInitCase(c);
 }
 
-test "lbr: 全部 ≤48k 采样率码经 ff_dca_sampling_freqs 正确映射" {
+test "lbr: every <=48k sample rate code maps correctly through ff_dca_sampling_freqs" {
     // 回归：曾误用 core 的 ff_dca_sample_rate_tab（tables.zig sample_rates），
     // 使 sr_code 1(=16k)/12(=48k) 等被误判；此处逐码核对 dca.c 采样率表。
     const sr_codes = [_]u8{ 0, 1, 2, 5, 6, 10, 11, 12 };
@@ -2240,7 +2240,7 @@ test "lbr: 全部 ≤48k 采样率码经 ff_dca_sampling_freqs 正确映射" {
     }
 }
 
-test "lbr: 非法掩码/非法 dmix 被拒绝（与 验收基准 一致）" {
+test "lbr: invalid mask and invalid dmix rejected (matches baseline)" {
     var arena = std.heap.ArenaAllocator.init(testing.allocator);
     defer arena.deinit();
     const a = arena.allocator();

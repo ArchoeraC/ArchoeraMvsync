@@ -99,7 +99,7 @@ void main() {
     );
   }
 
-  test('健康检查免鉴权，业务接口需要密钥', () async {
+  test('health check skips auth while business endpoints need the key', () async {
     final health = await call('GET', '/api/health', key: null);
     expect(health.status, 200);
     expect(health.body['status'], 'ok');
@@ -115,7 +115,7 @@ void main() {
     expect(service['lan'], isFalse);
   });
 
-  test('非法 Origin 返回 403', () async {
+  test('an illegal Origin returns 403', () async {
     final result = await call(
       'GET',
       '/api/info',
@@ -124,7 +124,7 @@ void main() {
     expect(result.status, 403);
   });
 
-  test('本机 Origin 放行并回显 CORS', () async {
+  test('a localhost Origin is allowed and CORS is echoed', () async {
     final result = await call(
       'GET',
       '/api/info',
@@ -134,7 +134,7 @@ void main() {
     expect(result.headers.value('access-control-allow-origin'), isNotNull);
   });
 
-  test('REST 工具列举与调用', () async {
+  test('REST tool listing and invocation', () async {
     final tools = await call('GET', '/api/tools');
     expect(tools.status, 200);
     final names = (tools.body['tools'] as List)
@@ -154,7 +154,7 @@ void main() {
     expect(unknown.status, 404);
   });
 
-  test('MCP 握手 + tools/list + tools/call', () async {
+  test('MCP handshake + tools/list + tools/call', () async {
     final init = await call(
       'POST',
       '/mcp',
@@ -212,7 +212,7 @@ void main() {
     expect(get.status, 405);
   });
 
-  test('不支持的 MCP-Protocol-Version 返回 400', () async {
+  test('an unsupported MCP-Protocol-Version returns 400', () async {
     final result = await call(
       'POST',
       '/mcp',

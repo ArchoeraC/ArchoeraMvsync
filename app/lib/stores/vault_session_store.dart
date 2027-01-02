@@ -101,14 +101,14 @@ class VaultSessionStore implements SessionStore {
       _vaultOk = false;
       _sessionPassword = null;
       _needsRecovery = true;
-      stderr.writeln('[vault] 设备因子缺失，需恢复码解锁：$e');
+      stderr.writeln('[vault] device factor missing, recovery code required to unlock: $e');
       return false;
     } on VaultException catch (e) {
       // 错误口令/锁定：复位解锁态——vault 仍不可用、needsPassword 保持 true，
       // 用户可重试；旧会话口令作废（绝不带错误口令继续持久化）。
       _vaultOk = false;
       _sessionPassword = null;
-      stderr.writeln('[vault] 口令解锁失败：$e');
+      stderr.writeln('[vault] password unlock failed: $e');
       return false;
     }
   }
@@ -167,7 +167,7 @@ class VaultSessionStore implements SessionStore {
       return true;
     } on VaultException catch (e) {
       // 恢复码错误（触发锁定退避）/其他拒绝：恢复失败，保持 needsRecovery
-      stderr.writeln('[vault] 恢复码解锁失败：$e');
+      stderr.writeln('[vault] recovery code unlock failed: $e');
       return false;
     }
   }
@@ -195,7 +195,10 @@ class VaultSessionStore implements SessionStore {
         // 惰性初始化**仅限免密方案**：m1/m2a/m2b 需要用户因子（口令/device.key/恢复码），
         // 静默 init 成 crypto 是安全降级且会造成 pref/容器不一致 → 留给 UI 初始化门。
         if (!VaultProcess.isPasswordlessScheme(defaultScheme)) {
-          stderr.writeln('[vault] 库缺失且方案 $defaultScheme 需要用户因子：等待显式初始化');
+          stderr.writeln(
+            '[vault] vault missing and scheme $defaultScheme needs a user factor: '
+            'waiting for explicit init',
+          );
           return;
         }
         if (defaultScheme == 'file') {
@@ -227,7 +230,7 @@ class VaultSessionStore implements SessionStore {
       _needsRecovery = true;
       _vaultOk = false;
       _cache.clear();
-      stderr.writeln('[vault] 设备因子缺失，需恢复码解锁：$e');
+      stderr.writeln('[vault] device factor missing, recovery code required to unlock: $e');
     } on VaultShareMismatchException catch (e) {
       _markShareBroken(e);
     } on VaultShareBackendMismatchException catch (e) {
@@ -238,7 +241,7 @@ class VaultSessionStore implements SessionStore {
       // 缺 OS 安全存储 / 数据损坏等：内存降级，不静默写明文
       _vaultOk = false;
       _cache.clear();
-      stderr.writeln('[vault] 凭据保险库不可用，登录态将不持久化：$e');
+      stderr.writeln('[vault] vault unavailable, login state will not be persisted: $e');
     }
   }
 
@@ -249,7 +252,7 @@ class VaultSessionStore implements SessionStore {
     _shareBroken = true;
     _vaultOk = false;
     _cache.clear();
-    stderr.writeln('[vault] 凭据保险库份额不配对，需销毁重建：$e');
+    stderr.writeln('[vault] vault shares not paired, destroy and rebuild required: $e');
   }
 
   /// 从 vault 加载全部平台会话（m1/m2a 须传 [password] 或 [recoveryCode]；
@@ -301,10 +304,13 @@ class VaultSessionStore implements SessionStore {
       // data_destroyer 提供，若失败保留文件供下次重试）
       final r = shredFile(_legacyPath());
       if (r.existed && !r.shredded) {
-        stderr.writeln('[vault] 旧明文会话文件删除失败，请手动清理：${r.path}');
+        stderr.writeln(
+          '[vault] legacy plaintext session file delete failed, clean up '
+          'manually: ${r.path}',
+        );
       }
     } catch (e) {
-      stderr.writeln('[vault] 旧明文会话迁移失败（保留原文件）：$e');
+      stderr.writeln('[vault] legacy plaintext session migration failed (original file kept): $e');
     }
   }
 
@@ -331,7 +337,7 @@ class VaultSessionStore implements SessionStore {
 
   void _enqueue(Future<void> Function() op) {
     _queue = _queue.then((_) => op()).catchError((Object e) {
-      stderr.writeln('[vault] 持久化失败：$e');
+      stderr.writeln('[vault] persist failed: $e');
     });
   }
 
@@ -389,7 +395,7 @@ class VaultSessionStore implements SessionStore {
       // m2a device.key 缺失：标记待恢复（登录态仅内存保留，等待恢复流解锁）
       _needsRecovery = true;
       _vaultOk = false;
-      stderr.writeln('[vault] 设备因子缺失，需恢复码解锁：$e');
+      stderr.writeln('[vault] device factor missing, recovery code required to unlock: $e');
     } on VaultShareMismatchException catch (e) {
       _markShareBroken(e);
     } on VaultShareBackendMismatchException catch (e) {
@@ -398,7 +404,7 @@ class VaultSessionStore implements SessionStore {
       _markShareBroken(e);
     } catch (e) {
       _vaultOk = false;
-      stderr.writeln('[vault] 持久化失败（登录态仅内存保留）：$e');
+      stderr.writeln('[vault] persist failed (login state kept in memory only): $e');
     }
   }
 }

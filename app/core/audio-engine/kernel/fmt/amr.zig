@@ -245,7 +245,7 @@ fn deinitImpl(ctx: *anyopaque) void {
 // 测试
 // ---------------------------------------------------------------------------
 
-test "amr: 集成解码（open + 读取）" {
+test "amr: integration decode (open + read)" {
     const data = @embedFile("amr_tiny.amr");
     var reader = io.Reader.openMem(data);
     var info: decoder.Info = undefined;

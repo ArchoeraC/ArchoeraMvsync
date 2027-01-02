@@ -153,7 +153,7 @@ pub fn imdct(n: usize, src: []const f32, out: []f32) void {
 // 测试
 // ---------------------------------------------------------------------------
 
-test "fft: radix-2 圆整（8 点）" {
+test "fft: radix-2 rounding (8 points)" {
     var buf: [8]Complex = undefined;
     for (0..8) |i| buf[i] = .{ .re = @floatFromInt(i), .im = 0 };
     const orig = buf;
@@ -165,7 +165,7 @@ test "fft: radix-2 圆整（8 点）" {
     }
 }
 
-test "fft: 60 点（3·5·2²）圆整" {
+test "fft: 60 points (3*5*2^2) rounding" {
     var buf: [60]Complex = undefined;
     var seed: u32 = 12345;
     for (0..60) |i| {
@@ -181,7 +181,7 @@ test "fft: 60 点（3·5·2²）圆整" {
     }
 }
 
-test "fft: 480 点（3·5·2⁵）圆整" {
+test "fft: 480 points (3*5*2^5) rounding" {
     var buf: [480]Complex = undefined;
     var seed: u32 = 999;
     for (0..480) |i| {
@@ -197,7 +197,7 @@ test "fft: 480 点（3·5·2⁵）圆整" {
     }
 }
 
-test "imdct: 120 点逆 MDCT 输出有限" {
+test "imdct: 120-point inverse MDCT output is finite" {
     var src: [120]f32 = @splat(0);
     src[10] = 16384.0;
     var out: [120]f32 = undefined;

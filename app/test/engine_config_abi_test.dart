@@ -28,9 +28,9 @@ import 'package:archoera_mvsync/services/playback/engine_bindings.dart';
 /// 从 `audio_engine.h` 复算 `EngineConfig` 的字段偏移（C 标准对齐规则）。
 Map<String, int> _cFieldOffsets(String source, {required int bytes}) {
   final start = source.indexOf('typedef struct {', source.indexOf('引擎配置'));
-  expect(start, greaterThanOrEqualTo(0), reason: '未找到 EngineConfig 结构体');
+  expect(start, greaterThanOrEqualTo(0), reason: 'the EngineConfig struct was not found');
   final end = source.indexOf('} EngineConfig;', start);
-  expect(end, greaterThan(start), reason: '未找到 EngineConfig 结尾');
+  expect(end, greaterThan(start), reason: 'the end of EngineConfig was not found');
 
   final block = source.substring(start + 'typedef struct {'.length, end);
   final fields = <String, int>{};
@@ -49,7 +49,7 @@ Map<String, int> _cFieldOffsets(String source, {required int bytes}) {
       final literal = int.tryParse(countRaw);
       if (literal == null) {
         final def = RegExp('#define\\s+$countRaw\\s+(\\d+)').firstMatch(source);
-        expect(def, isNotNull, reason: '未找到数组长度宏 $countRaw');
+        expect(def, isNotNull, reason: 'the array length macro $countRaw was not found');
         count = int.parse(def!.group(1)!);
       } else {
         count = literal;
@@ -67,7 +67,7 @@ Map<String, int> _cFieldOffsets(String source, {required int bytes}) {
     offset += size * count;
   }
   fields['__size__'] = (offset + maxAlign - 1) ~/ maxAlign * maxAlign;
-  expect(bytes, fields['__size__'], reason: '结构体总大小与 C 头不一致');
+  expect(bytes, fields['__size__'], reason: 'the struct size does not match the C header');
   return fields;
 }
 
@@ -97,7 +97,7 @@ void main() {
   tearDownAll(() => calloc.free(cfg));
 
   /// 在 C 复算出的偏移写入哨兵，确认 Dart 访问器读到的就是该位置。
-  test('字段偏移与 audio_engine.h 一致（哨兵写入/读回）', () {
+  test('field offsets match audio_engine.h (sentinel write/read back)', () {
     view.setFloat32(off['limiter_threshold_db']!, -3.5, Endian.host);
     view.setUint8(off['tempo_enabled']!, 1);
     view.setFloat32(off['tempo_speed']!, 1.5, Endian.host);
@@ -114,14 +114,14 @@ void main() {
     expect(r.tempoSpeed, closeTo(1.5, 1e-6));
     expect(r.tempoPitch, closeTo(-2.25, 1e-6));
     expect(r.tempoPitchSync, isTrue);
-    expect(r.engineMode, 1, reason: 'EraAudio 偏好必须落到 C 的 engine_mode');
+    expect(r.engineMode, 1, reason: 'the EraAudio pref must land in the C engine_mode');
     expect(r.noDiskCache, 1);
     // 关键回归：内存播放上限不得被错位读成 1 KB（会让频谱取窗永远失败）。
     expect(r.pcmMemCapKb, -1);
     expect(r.initialVolume, closeTo(0.25, 1e-6));
   });
 
-  test('配置构造器逐字段写入，C 视角读回一致', () {
+  test('the config builder writes each field and the C view reads it back identically', () {
     final p = engineConfigFromParams(
       engineMode: 1,
       noDiskCache: 1,
@@ -134,7 +134,7 @@ void main() {
       final r = p.ref;
       expect(r.engineMode, 1);
       expect(r.noDiskCache, 1);
-      expect(r.pcmMemCapKb, 0, reason: '0 = auto（32 MiB 有界窗口），不是 1 KB');
+      expect(r.pcmMemCapKb, 0, reason: '0 = auto (32 MiB bounded window), not 1 KB');
       expect(r.initialVolume, closeTo(0.75, 1e-6));
       expect(r.tempoEnabled, isTrue);
       expect(r.tempoSpeed, closeTo(1.25, 1e-6));

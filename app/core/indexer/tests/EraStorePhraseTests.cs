@@ -96,19 +96,19 @@ internal static class EraStorePhraseTests
 
         using (var iter = Phrase(dict, postings, true, "a", "b"))
         {
-            Program.Check("PhraseIter: 构造后 Current = -1", iter.Current == -1,
+            Program.Check("PhraseIter: Current = -1 after construction", iter.Current == -1,
                 iter.Current.ToString());
-            Program.Check("PhraseIter: 正向命中 doc 0",
+            Program.Check("PhraseIter: a forward match hits doc 0",
                 iter.Next() && iter.Current == 0 && iter.Positioned, $"{iter.Current}/{iter.Positioned}");
-            Program.Check("PhraseIter: Positions 恒为空", iter.Positions().IsEmpty);
-            Program.Check("PhraseIter: 命中后耗尽且 Current = -1",
+            Program.Check("PhraseIter: Positions is always empty", iter.Positions().IsEmpty);
+            Program.Check("PhraseIter: it exhausts after the hit with Current = -1",
                 !iter.Next() && iter.Current == -1, iter.Current.ToString());
         }
 
         using (var three = Phrase(dict, postings, true, "a", "b", "c"))
         {
             var docs = Drain(three);
-            Program.Check("PhraseIter: 三词短语命中 doc 0", Show(docs) == "0", Show(docs));
+            Program.Check("PhraseIter: a three-term phrase hits doc 0", Show(docs) == "0", Show(docs));
         }
     }
 
@@ -124,13 +124,13 @@ internal static class EraStorePhraseTests
 
         using (var gap = Phrase(dict, postings, true, "a", "c"))
         {
-            Program.Check("PhraseIter: [A,C] 不相邻不命中",
+            Program.Check("PhraseIter: [A,C] is not adjacent and does not match",
                 !gap.Next() && gap.Current == -1, gap.Current.ToString());
         }
 
         using (var reversed = Phrase(dict, postings, true, "b", "a"))
         {
-            Program.Check("PhraseIter: [B,A] 逆序不命中",
+            Program.Check("PhraseIter: [B,A] is reversed and does not match",
                 !reversed.Next() && reversed.Current == -1, reversed.Current.ToString());
         }
     }
@@ -146,7 +146,7 @@ internal static class EraStorePhraseTests
 
         using var iter = Phrase(dict, postings, true, "a", "b");
         var docs = Drain(iter);
-        Program.Check("PhraseIter: 位置差 ≥2（seg_sep）不命中、差 1 命中",
+        Program.Check("PhraseIter: a gap of 2 or more (seg_sep) does not match while a gap of 1 does",
             Show(docs) == "1", Show(docs));
     }
 
@@ -161,12 +161,12 @@ internal static class EraStorePhraseTests
         using (var twice = Phrase(dict, postings, true, "a", "a"))
         {
             var docs = Drain(twice);
-            Program.Check("PhraseIter: 重复词 [A,A] 枚举所有起点", Show(docs) == "0", Show(docs));
+            Program.Check("PhraseIter: the repeated term [A,A] enumerates every start position", Show(docs) == "0", Show(docs));
         }
 
         using (var thrice = Phrase(dict, postings, true, "a", "a", "a"))
         {
-            Program.Check("PhraseIter: [A,A,A] 只有两个位置时不命中", !thrice.Next());
+            Program.Check("PhraseIter: [A,A,A] with only two positions does not match", !thrice.Next());
         }
     }
 
@@ -183,15 +183,15 @@ internal static class EraStorePhraseTests
         {
             Program.Check("PhraseIter: Advance(0) → 3", iter.Advance(0) && iter.Current == 3,
                 iter.Current.ToString());
-            Program.Check("PhraseIter: Advance(3) 已满足不动",
+            Program.Check("PhraseIter: Advance(3) is already satisfied and stays",
                 iter.Advance(3) && iter.Current == 3, iter.Current.ToString());
-            Program.Check("PhraseIter: Advance(4) 跳过非短语 doc 7 → 10",
+            Program.Check("PhraseIter: Advance(4) skips the non-phrase doc 7 -> 10",
                 iter.Advance(4) && iter.Current == 10, iter.Current.ToString());
-            Program.Check("PhraseIter: Advance(5) 不动（Current ≥ target）",
+            Program.Check("PhraseIter: Advance(5) stays (Current >= target)",
                 iter.Advance(5) && iter.Current == 10, iter.Current.ToString());
-            Program.Check("PhraseIter: Advance(11) 耗尽",
+            Program.Check("PhraseIter: Advance(11) exhausts",
                 !iter.Advance(11) && iter.Current == -1, iter.Current.ToString());
-            Program.Check("PhraseIter: Advance(-1) 抛 ArgumentOutOfRangeException",
+            Program.Check("PhraseIter: Advance(-1) throws ArgumentOutOfRangeException",
                 Throws<ArgumentOutOfRangeException>(() => iter.Advance(-1)));
         }
 
@@ -218,7 +218,7 @@ internal static class EraStorePhraseTests
         using (var drained = Phrase(dict, postings, true, "a", "b"))
         {
             var docs = Drain(drained);
-            Program.Check("PhraseIter: 短语命中序列 = {3,10}", Show(docs) == "3,10", Show(docs));
+            Program.Check("PhraseIter: the phrase hit sequence = {3,10}", Show(docs) == "3,10", Show(docs));
         }
     }
 
@@ -243,17 +243,17 @@ internal static class EraStorePhraseTests
 
         using (var iter = Phrase(dict, postings, true, "a", "b"))
         {
-            Program.Check("PhraseIter: 首次产出前 Positioned 按入参", iter.Positioned);
+            Program.Check("PhraseIter: Positioned before the first yield follows the argument", iter.Positioned);
             var docs = Drain(iter);
-            Program.Check("PhraseIter: 无位置字段自动降级为 AndIter",
+            Program.Check("PhraseIter: without a position field it degrades to AndIter",
                 Show(docs) == Show(naive) && Show(docs) == "0,4", $"{Show(docs)} vs {Show(naive)}");
-            Program.Check("PhraseIter: 降级后 Positioned=false", !iter.Positioned);
+            Program.Check("PhraseIter: Positioned=false after the degradation", !iter.Positioned);
         }
 
         using (var iter = Phrase(dict, postings, false, "a", "b"))
         {
             var docs = Drain(iter);
-            Program.Check("PhraseIter: positioned=false 与 AndIter 一致",
+            Program.Check("PhraseIter: positioned=false matches AndIter",
                 Show(docs) == Show(naive) && !iter.Positioned, Show(docs));
         }
     }
@@ -268,12 +268,12 @@ internal static class EraStorePhraseTests
         });
 
         using (var strict = Phrase(dict, postings, true, "a", "b"))
-            Program.Check("PhraseIter: 位置差 5 且 positioned=true 不命中", !strict.Next());
+            Program.Check("PhraseIter: a gap of 5 with positioned=true does not match", !strict.Next());
 
         using (var loose = Phrase(dict, postings, false, "a", "b"))
         {
             var docs = Drain(loose);
-            Program.Check("PhraseIter: positioned=false 不校验相邻",
+            Program.Check("PhraseIter: positioned=false skips the adjacency check",
                 Show(docs) == "0" && !loose.Positioned, Show(docs));
         }
     }
@@ -283,13 +283,13 @@ internal static class EraStorePhraseTests
     {
         using (var empty = new PhraseIter(Array.Empty<IDocIter>(), true))
         {
-            Program.Check("PhraseIter: 空 terms 为空迭代器",
+            Program.Check("PhraseIter: empty terms give an empty iterator",
                 empty.Current == -1 && !empty.Next() && !empty.Advance(0));
-            Program.Check("PhraseIter: 空 terms 的 Advance(-1) 抛异常",
+            Program.Check("PhraseIter: Advance(-1) on empty terms throws",
                 Throws<ArgumentOutOfRangeException>(() => empty.Advance(-1)));
             empty.Dispose();
             empty.Dispose();
-            Program.Check("PhraseIter: Dispose 幂等", !empty.Next());
+            Program.Check("PhraseIter: Dispose is idempotent", !empty.Next());
         }
 
         var (dict, postings) = Build(FieldId.Title, new (string, PostingEntry[])[]
@@ -301,14 +301,14 @@ internal static class EraStorePhraseTests
         using (var single = Phrase(dict, postings, true, "a"))
         {
             var docs = Drain(single);
-            Program.Check("PhraseIter: 单词直接产出于 AndIter",
+            Program.Check("PhraseIter: a single term is yielded straight from AndIter",
                 Show(docs) == "0,3" && single.Positioned, $"{Show(docs)}/{single.Positioned}");
         }
 
         using (var single = Phrase(dict, postings, false, "a"))
-            Program.Check("PhraseIter: 单词 Positioned 仍按入参", !single.Positioned);
+            Program.Check("PhraseIter: Positioned for a single term still follows the argument", !single.Positioned);
 
         using (var missing = Phrase(dict, postings, true, "a", "不存在"))
-            Program.Check("PhraseIter: 任一 term 未命中则无结果", !missing.Next());
+            Program.Check("PhraseIter: a miss on any term yields nothing", !missing.Next());
     }
 }

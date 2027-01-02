@@ -14,12 +14,12 @@ import 'package:archoera_mvsync/stores/prefs_player.dart';
 import 'package:archoera_mvsync/widgets/player/cover_transitions/cover_transition_registry.dart';
 
 void main() {
-  test('注册表 id 与偏好白名单一致', () {
+  test('registry ids match the pref whitelist', () {
     final ids = coverTransitions.map((transition) => transition.id).toSet();
     expect(ids, equals(transitionStyles));
   });
 
-  test('未知动效回退 scale', () {
+  test('unknown transitions fall back to scale', () {
     expect(coverTransitionFor('scale').id, 'scale');
     expect(coverTransitionFor('slide').id, 'slide');
     expect(coverTransitionFor('fade').id, 'fade');
@@ -27,7 +27,7 @@ void main() {
     expect(coverTransitionFor('').id, 'scale');
   });
 
-  test('每个动效 id 唯一', () {
+  test('each transition id is unique', () {
     final ids = coverTransitions.map((transition) => transition.id).toList();
     expect(ids.toSet().length, ids.length);
   });

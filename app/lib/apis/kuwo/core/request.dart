@@ -16,6 +16,7 @@ import 'dart:io';
 import 'config.dart';
 import 'parse.dart';
 import 'session.dart';
+import '../../../l10n/l10n.dart' show currentL10n;
 
 /// KW 接口 / 传输错误。
 class KwApiException implements Exception {
@@ -49,13 +50,15 @@ Future<List<int>> kwHttpGetBytes(
     final res = await req.close().timeout(timeout);
     final bytes = await res.fold<List<int>>(<int>[], (a, b) => a..addAll(b));
     if (res.statusCode != 200) {
-      throw KwApiException('KW HTTP ${res.statusCode}');
+      throw KwApiException(currentL10n().kwErrHttp(code: res.statusCode));
     }
     return bytes;
   } on KwApiException {
     rethrow;
   } on SocketException catch (e) {
-    throw KwApiException('网络不可用（${e.osError?.message ?? e.message}）');
+    throw KwApiException(
+      currentL10n().kwNetErr(reason: e.osError?.message ?? e.message),
+    );
   } finally {
     client.close(force: true);
   }
@@ -89,13 +92,15 @@ Future<String> kwHttpPost(
     final res = await req.close().timeout(timeout);
     final bytes = await res.fold<List<int>>(<int>[], (a, b) => a..addAll(b));
     if (res.statusCode != 200) {
-      throw KwApiException('KW HTTP ${res.statusCode}');
+      throw KwApiException(currentL10n().kwErrHttp(code: res.statusCode));
     }
     return utf8.decode(bytes, allowMalformed: true);
   } on KwApiException {
     rethrow;
   } on SocketException catch (e) {
-    throw KwApiException('网络不可用（${e.osError?.message ?? e.message}）');
+    throw KwApiException(
+      currentL10n().kwNetErr(reason: e.osError?.message ?? e.message),
+    );
   } finally {
     client.close(force: true);
   }
@@ -108,18 +113,26 @@ Future<Map<String, dynamic>> kwGetJson(
   String? path,
   Duration timeout = const Duration(seconds: 12),
 }) async {
+  final l10n = currentL10n();
   final text = await kwHttpGet(url, headers: headers, timeout: timeout);
   final dynamic body;
   try {
     body = jsonDecode(text);
   } on FormatException {
     throw KwApiException(
-      '响应不是 JSON：${text.trim().isEmpty ? '(空)' : text.trim().substring(0, text.trim().length.clamp(0, 120))}',
+      l10n.kwErrNotJson(
+        preview: text.trim().isEmpty
+            ? l10n.kwErrEmptyPreview
+            : text.trim().substring(0, text.trim().length.clamp(0, 120)),
+      ),
       path: path,
     );
   }
   if (body is! Map) {
-    throw KwApiException('响应结构异常（${body.runtimeType}）', path: path);
+    throw KwApiException(
+      l10n.kwErrBadShape(type: '${body.runtimeType}'),
+      path: path,
+    );
   }
   return Map<String, dynamic>.from(body);
 }
@@ -131,15 +144,19 @@ Future<Map<String, dynamic>> kwGetLegacyJson(
   String? path,
   Duration timeout = const Duration(seconds: 12),
 }) async {
+  final l10n = currentL10n();
   final text = await kwHttpGet(url, headers: headers, timeout: timeout);
   final dynamic body;
   try {
     body = decodeKwLegacyJson(text);
   } on FormatException {
-    throw KwApiException('旧版响应解析失败', path: path);
+    throw KwApiException(l10n.kwErrLegacyNotJson, path: path);
   }
   if (body is! Map) {
-    throw KwApiException('旧版响应结构异常（${body.runtimeType}）', path: path);
+    throw KwApiException(
+      l10n.kwErrLegacyBadShape(type: '${body.runtimeType}'),
+      path: path,
+    );
   }
   return Map<String, dynamic>.from(body);
 }

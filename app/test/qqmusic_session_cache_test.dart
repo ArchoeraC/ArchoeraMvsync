@@ -35,7 +35,7 @@ void main() {
   });
   tearDown(() => setRuntime(runtime: prev));
 
-  test('库锁定期间的空 cookies 不得缓存：解锁后能读到登录态（核心回归）', () {
+  test('empty cookies are not cached while the vault is locked: the sign-in state is readable after unlock (core regression)', () {
     final fake = _FakeSessionStore()..locked = true;
     setRuntime(runtime: ApisRuntime(sessionStore: fake));
 
@@ -47,11 +47,11 @@ void main() {
     expect(
       qmGetQQMusicCookies(),
       containsPair('qm_keyst', 'logged-in-key'),
-      reason: '锁定期间的空结果被固化 → 解锁后读不回来（与 NetEase 同源 bug）',
+      reason: 'empty results are frozen while locked -> unreadable after unlock (same root cause as NetEase)',
     );
   });
 
-  test('qmReloadQQMusicCookies 显式失效缓存（解锁收尾调用）', () {
+  test('qmReloadQQMusicCookies explicitly invalidates the cache (called at the end of unlock)', () {
     final fake = _FakeSessionStore()..locked = false;
     setRuntime(runtime: ApisRuntime(sessionStore: fake));
 
@@ -62,14 +62,14 @@ void main() {
     expect(
       qmGetQQMusicCookies(),
       containsPair('qm_keyst', 'a'),
-      reason: '正常缓存语义：未失效前读旧值',
+      reason: 'normal cache semantics: reads the old value until invalidated',
     );
 
     qmReloadQQMusicCookies();
     expect(
       qmGetQQMusicCookies(),
       containsPair('qm_keyst', 'b'),
-      reason: '解锁收尾失效后必须重读',
+      reason: 'a re-read is required after the unlock tail invalidation',
     );
   });
 }

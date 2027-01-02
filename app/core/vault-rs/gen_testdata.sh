@@ -18,7 +18,7 @@ set -euo pipefail
 cd "$(dirname "$0")"
 
 VAULT="build/archoera-vault-test"
-[ -x "$VAULT" ] || { echo "缺少测试产物，先运行 ./build-test.sh" >&2; exit 1; }
+[ -x "$VAULT" ] || { echo "missing test artifacts, run ./build-test.sh first" >&2; exit 1; }
 export ARCHOERA_VAULT_BACKEND=file
 
 ROOT="testdata"
@@ -52,7 +52,7 @@ EOF
 rm -rf "$ROOT"
 mkdir -p "$ROOT"
 
-echo "== crypto-file（file 后端，固定主密钥）=="
+echo "== crypto-file (file backend, fixed master key) =="
 D="$ROOT/crypto-file"; mkdir -p "$D"
 printf '%s\n' "$FIXED_KEY" | "$VAULT" init-file "$D" --key-stdin >/dev/null
 python3 - "$VAULT" "$D" <<'PY'
@@ -76,7 +76,7 @@ write_readme "$D" "crypto（'C'，file 后端）" "\`secret.key\` 固定主密�
 write_unlock "$D" '{"mode":"crypto","backend":"file","kdf":null,
   "entries":{"kugou:session":"golden-kugou-session-token","netease:cookie":"golden-netease-cookie-value"}}' 
 
-echo "== m1（口令，最小 KDF）=="
+echo "== m1 (passphrase, minimal KDF) =="
 D="$ROOT/m1"; mkdir -p "$D"
 KDF_NOTE="最小档 m=8192 / t=1 / p=1" printf '%s\n' "$PW_M1" | \
   "$VAULT" init-m1 "$D" --kdf-m 8192 --kdf-t 1 --kdf-p 1 >/dev/null
@@ -103,7 +103,7 @@ write_unlock "$D" '{"mode":"m1","password":"'"$PW_M1"'","kdf":{"m":8192,"t":1,"p
   "slot_kinds":[1],
   "entries":{"kugou:session":"golden-kugou-session-token","netease:cookie":"golden-netease-cookie-value"}}' 
 
-echo "== m2a（口令 + 设备 + 恢复码，最小 KDF）=="
+echo "== m2a (passphrase + device + recovery code, minimal KDF) =="
 D="$ROOT/m2a"; mkdir -p "$D"
 OUT=$(printf '%s\n' "$PW_M2A" | "$VAULT" init-m2a "$D" --kdf-m 8192 --kdf-t 1 --kdf-p 1)
 CODE=$(echo "$OUT" | awk '{print $3}')
@@ -130,7 +130,7 @@ write_unlock "$D" '{"mode":"m2a","password":"'"$PW_M2A"'","recovery_code":"'"$CO
   "kdf":{"m":8192,"t":1,"p":1},"slot_kinds":[4,3],
   "entries":{"kugou:session":"golden-kugou-session-token","netease:cookie":"golden-netease-cookie-value"}}' 
 
-echo "== m2b（仅设备）=="
+echo "== m2b (device only) =="
 D="$ROOT/m2b"; mkdir -p "$D"
 "$VAULT" init-m2b "$D" >/dev/null
 python3 - "$VAULT" "$D" 1 <<'PY'
@@ -176,7 +176,7 @@ cat > "$ROOT/README.md" <<'EOF'
 EOF
 
 echo
-echo "夹具已生成："
+echo "fixtures generated:"
 find "$ROOT" -type f | sort
 echo
-echo "注意：夹具入库需绕过 .gitignore 的 *.key 规则（见仓库 .gitignore 中的例外项）。"
+echo "note: committing fixtures requires bypassing the .gitignore *.key rule (see the exceptions in the repo .gitignore)."

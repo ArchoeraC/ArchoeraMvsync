@@ -100,7 +100,7 @@ fn build_headers(
 fn into_c_string(s: &str) -> *mut c_char {
     let bytes = s.as_bytes();
     let len = bytes.iter().position(|&b| b == 0).unwrap_or(bytes.len());
-    let layout = std::alloc::Layout::array::<u8>(len + 1).expect("era_http: 内存布局");
+    let layout = std::alloc::Layout::array::<u8>(len + 1).expect("era_http: memory layout");
     unsafe {
         let ptr = std::alloc::alloc(layout) as *mut u8;
         if ptr.is_null() {
@@ -129,21 +129,21 @@ fn execute(req: Request<'_>) -> Result<(String, c_long), (c_int, String)> {
     let mut url = Url::parse(req.url).map_err(|e| {
         (
             ERA_HTTP_ERR_REQUEST,
-            format!("请求构造失败（URL 不合法）: {e}"),
+            format!("request build failed (invalid URL): {e}"),
         )
     })?;
     if let Some(host) = req.host_override.as_deref() {
         url.set_host(Some(host)).map_err(|e| {
             (
                 ERA_HTTP_ERR_REQUEST,
-                format!("请求构造失败（Host 不合法）: {e}"),
+                format!("request build failed (invalid Host): {e}"),
             )
         })?;
     }
     let method = Method::from_bytes(req.method.as_bytes()).map_err(|_| {
         (
             ERA_HTTP_ERR_REQUEST,
-            format!("请求构造失败（方法不合法）: {}", req.method),
+            format!("request build failed (invalid method): {}", req.method),
         )
     })?;
 
@@ -183,13 +183,13 @@ fn execute(req: Request<'_>) -> Result<(String, c_long), (c_int, String)> {
 /// 把 reqwest 错误拆成「可读原因」，并保留超时/连接/TLS 的关键字，方便日志排障。
 fn classify(err: reqwest::Error) -> String {
     if err.is_timeout() {
-        format!("超时: {err}")
+        format!("timeout: {err}")
     } else if err.is_connect() {
-        format!("连接失败: {err}")
+        format!("connect failed: {err}")
     } else if err.is_redirect() {
-        format!("重定向失败: {err}")
+        format!("redirect failed: {err}")
     } else if err.is_builder() {
-        format!("请求构造失败: {err}")
+        format!("request build failed: {err}")
     } else {
         err.to_string()
     }
@@ -238,14 +238,14 @@ pub unsafe extern "C" fn era_http_request(
 
     let outcome = (|| -> Result<(String, c_long), (c_int, String)> {
         if method.is_null() || url.is_null() {
-            return Err((ERA_HTTP_ERR_INVALID, "参数非法: method/url 为空".into()));
+            return Err((ERA_HTTP_ERR_INVALID, "invalid argument: method/url is empty".into()));
         }
         let method = unsafe { CStr::from_ptr(method) }
             .to_str()
-            .map_err(|_| (ERA_HTTP_ERR_INVALID, "method 不是 UTF-8".to_string()))?;
+            .map_err(|_| (ERA_HTTP_ERR_INVALID, "method is not UTF-8".to_string()))?;
         let url = unsafe { CStr::from_ptr(url) }
             .to_str()
-            .map_err(|_| (ERA_HTTP_ERR_INVALID, "url 不是 UTF-8".to_string()))?;
+            .map_err(|_| (ERA_HTTP_ERR_INVALID, "url is not UTF-8".to_string()))?;
         let user_agent = if user_agent.is_null() {
             ""
         } else {
@@ -254,7 +254,7 @@ pub unsafe extern "C" fn era_http_request(
                 .unwrap_or_default()
         };
         let (headers, host_override) = build_headers(header_names, header_values, header_count)
-            .map_err(|code| (code, "请求头非法（名称或取值无效）".to_string()))?;
+            .map_err(|code| (code, "invalid request header (bad name or value)".to_string()))?;
         let body = if post_body.is_null() {
             None
         } else {
@@ -299,7 +299,7 @@ pub unsafe extern "C" fn era_http_free_string(s: *mut c_char) {
         return;
     }
     let len = unsafe { CStr::from_ptr(s) }.to_bytes().len();
-    let layout = std::alloc::Layout::array::<u8>(len + 1).expect("era_http: 内存布局");
+    let layout = std::alloc::Layout::array::<u8>(len + 1).expect("era_http: memory layout");
     unsafe {
         std::alloc::dealloc(s.cast::<u8>(), layout);
     }

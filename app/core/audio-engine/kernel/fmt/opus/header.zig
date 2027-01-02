@@ -73,7 +73,7 @@ pub fn totalSamples(final_granule: i64, pre_skip: u16) u64 {
 
 const testing = std.testing;
 
-test "opus head: OpusHead 解析（mono/stereo 默认映射）" {
+test "opus head: OpusHead parse (default mono/stereo mapping)" {
     var data: [19]u8 = @splat(0);
     @memcpy(data[0..8], HEAD_MAGIC);
     data[8] = 1; // version
@@ -90,7 +90,7 @@ test "opus head: OpusHead 解析（mono/stereo 默认映射）" {
     try testing.expectEqual(@as(u64, 1688), totalSamples(2000, 312));
 }
 
-test "opus head: 非法头" {
+test "opus head: invalid header" {
     // 版本字段非 1 → UnsupportedFormat
     var bad: [19]u8 = @splat(0);
     @memcpy(bad[0..8], HEAD_MAGIC);

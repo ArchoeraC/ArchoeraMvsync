@@ -39,7 +39,7 @@ pub const Plan = struct {
     };
 };
 
-test "resampler placeholder: 门禁常量合理" {
+test "resampler placeholder: gate constants are sane" {
     try std.testing.expect(Plan.corr_min >= 0.999);
     try std.testing.expectEqual(@as(usize, 1), Plan.max_sample_error_lsb);
     try std.testing.expect(Plan.candidate_kernels.len > 0);

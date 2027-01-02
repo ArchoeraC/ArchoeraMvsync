@@ -31,7 +31,7 @@ internal static class EraStoreIncrementalTests
             IndexBuilder.Build(path, SixDocs(), Options(docsPerSegment: 2, gen: 1));
             var before = IndexStats.Collect(path);
             var beforeBytes = new FileInfo(path).Length;
-            Program.Check("增量: 初始 3 段 / 6 活 doc",
+            Program.Check("incremental: starts with 3 segments and 6 live docs",
                 before.Segments == 3 && before.Docs == 6, $"{before.Segments}/{before.Docs}");
 
             var result = IncrementalUpdater.Apply(
@@ -41,39 +41,39 @@ internal static class EraStoreIncrementalTests
                 new[] { TrackBytes(4) },
                 new IncrementalOptions { Merge = false, DocsPerSegment = 100 });
 
-            Program.Check("增量: 新增 1 段", result.SegmentsAdded == 1, result.SegmentsAdded.ToString());
-            Program.Check("增量: 墓碑 2 行（改写旧版 + 删除）", result.DeadDocs == 2, result.DeadDocs.ToString());
-            Program.Check("增量: 活 doc 仍为 6", result.LiveDocs == 6, result.LiveDocs.ToString());
-            Program.Check("增量: 4 段（3 旧 + 1 新）", result.SegmentCount == 4, result.SegmentCount.ToString());
-            Program.Check("增量: 文件只追加（< 2×）",
+            Program.Check("incremental: 1 new segment", result.SegmentsAdded == 1, result.SegmentsAdded.ToString());
+            Program.Check("incremental: 2 tombstone rows (rewrite of the old version plus delete)", result.DeadDocs == 2, result.DeadDocs.ToString());
+            Program.Check("incremental: still 6 live docs", result.LiveDocs == 6, result.LiveDocs.ToString());
+            Program.Check("incremental: 4 segments (3 old and 1 new)", result.SegmentCount == 4, result.SegmentCount.ToString());
+            Program.Check("incremental: the file only grows by appending (under 2x)",
                 new FileInfo(path).Length > beforeBytes && new FileInfo(path).Length < beforeBytes * 2,
                 $"{beforeBytes} -> {new FileInfo(path).Length}");
 
-            Program.Check("增量: 新曲可命中", Query(path, "\"new7\"").SequenceEqual(new[] { TrackHex(7) }),
+            Program.Check("incremental: the new track matches", Query(path, "\"new7\"").SequenceEqual(new[] { TrackHex(7) }),
                 string.Join(',', Query(path, "\"new7\"")));
-            Program.Check("增量: 改写后新词可命中", Query(path, "\"w2x\"").SequenceEqual(new[] { TrackHex(2) }),
+            Program.Check("incremental: the new term matches after the rewrite", Query(path, "\"w2x\"").SequenceEqual(new[] { TrackHex(2) }),
                 string.Join(',', Query(path, "\"w2x\"")));
-            Program.Check("增量: 改写后旧词不再命中", Query(path, "\"w2\"").Count == 0,
+            Program.Check("incremental: the old term no longer matches after the rewrite", Query(path, "\"w2\"").Count == 0,
                 string.Join(',', Query(path, "\"w2\"")));
-            Program.Check("增量: 删除后不再命中", Query(path, "\"w4\"").Count == 0,
+            Program.Check("incremental: no match after the delete", Query(path, "\"w4\"").Count == 0,
                 string.Join(',', Query(path, "\"w4\"")));
-            Program.Check("增量: 未变曲目仍命中", Query(path, "\"w1\"").SequenceEqual(new[] { TrackHex(1) }),
+            Program.Check("incremental: unchanged tracks still match", Query(path, "\"w1\"").SequenceEqual(new[] { TrackHex(1) }),
                 string.Join(',', Query(path, "\"w1\"")));
-            Program.Check("增量: verify 通过", IndexVerifier.Verify(path).Ok,
+            Program.Check("incremental: verify passes", IndexVerifier.Verify(path).Ok,
                 string.Join(" | ", IndexVerifier.Verify(path).Errors));
 
             var stats = IndexStats.Collect(path);
-            Program.Check("增量: 死行比例 2/8", Math.Abs(stats.DeadRatio - 2.0 / 8.0) < 1e-9,
+            Program.Check("incremental: dead rows are 2 of 8", Math.Abs(stats.DeadRatio - 2.0 / 8.0) < 1e-9,
                 stats.DeadRatio.ToString("F4"));
-            Program.Check("增量: 活 doc = 6", stats.Docs == 6, stats.Docs.ToString());
+            Program.Check("incremental: 6 live docs", stats.Docs == 6, stats.Docs.ToString());
 
             var maintained = IncrementalUpdater.Maintain(
                 path, new IncrementalOptions { Merge = true, MergeMaxDocs = 100 });
-            Program.Check("增量: 合并回收死行", maintained.Merged && maintained.SegmentCount == 1,
+            Program.Check("incremental: merging reclaims dead rows", maintained.Merged && maintained.SegmentCount == 1,
                 $"{maintained.Merged}/{maintained.SegmentCount}");
-            Program.Check("增量: 合并后 dead_ratio=0", IndexStats.Collect(path).DeadDocs == 0,
+            Program.Check("incremental: dead_ratio=0 after merging", IndexStats.Collect(path).DeadDocs == 0,
                 IndexStats.Collect(path).DeadDocs.ToString());
-            Program.Check("增量: 合并后仍可命中", Query(path, "\"w2x\"").SequenceEqual(new[] { TrackHex(2) }),
+            Program.Check("incremental: still matches after merging", Query(path, "\"w2x\"").SequenceEqual(new[] { TrackHex(2) }),
                 string.Join(',', Query(path, "\"w2x\"")));
         }
         finally
@@ -94,7 +94,7 @@ internal static class EraStoreIncrementalTests
             for (var i = 1; i <= 23; i++)
                 docs.Add(MakeDoc(i, "w" + i, "s", (FieldId.Title, new[] { "w" + i })));
             IndexBuilder.Build(path, docs, Options(docsPerSegment: 1, gen: 1));
-            Program.Check("段触发: 初始 23 段", IndexStats.Collect(path).Segments == 23,
+            Program.Check("segment trigger: starts with 23 segments", IndexStats.Collect(path).Segments == 23,
                 IndexStats.Collect(path).Segments.ToString());
 
             var result = IncrementalUpdater.Apply(
@@ -103,14 +103,14 @@ internal static class EraStoreIncrementalTests
                 Array.Empty<byte[]>(),
                 new IncrementalOptions { Merge = true, MergeMaxDocs = 1000, DocsPerSegment = 1 });
 
-            Program.Check("段触发: 追加后触发合并", result.Merged);
-            Program.Check("段触发: 段数低于阈值",
+            Program.Check("segment trigger: appending triggers a merge", result.Merged);
+            Program.Check("segment trigger: the segment count drops below the threshold",
                 result.SegmentCount < Merger.MergeTriggerSegments, result.SegmentCount.ToString());
-            Program.Check("段触发: 24 首全可命中",
+            Program.Check("segment trigger: all 24 tracks match",
                 Query(path, "\"n24\"").Count == 1 && Query(path, "\"w1\"").Count == 1
                 && Query(path, "\"w23\"").Count == 1,
                 string.Join(',', Query(path, "\"n24\"")));
-            Program.Check("段触发: verify 通过", IndexVerifier.Verify(path).Ok,
+            Program.Check("segment trigger: verify passes", IndexVerifier.Verify(path).Ok,
                 string.Join(" | ", IndexVerifier.Verify(path).Errors));
         }
         finally
@@ -136,14 +136,14 @@ internal static class EraStoreIncrementalTests
                 Array.Empty<byte[]>(),
                 new IncrementalOptions { Merge = true, MergeMaxDocs = 1000 });
 
-            Program.Check("死行触发: 已合并", result.Merged);
-            Program.Check("死行触发: 合并后 dead_ratio=0", result.DeadRatio == 0,
+            Program.Check("dead-row trigger: merged", result.Merged);
+            Program.Check("dead-row trigger: dead_ratio=0 after merging", result.DeadRatio == 0,
                 result.DeadRatio.ToString("F4"));
-            Program.Check("死行触发: live=6", result.LiveDocs == 6, result.LiveDocs.ToString());
-            Program.Check("死行触发: 新版本可命中",
+            Program.Check("dead-row trigger: live=6", result.LiveDocs == 6, result.LiveDocs.ToString());
+            Program.Check("dead-row trigger: the new version matches",
                 Query(path, "\"a1x\"").SequenceEqual(new[] { TrackHex(1) }),
                 string.Join(',', Query(path, "\"a1x\"")));
-            Program.Check("死行触发: 旧版本不再命中", Query(path, "\"w1\"").Count == 0,
+            Program.Check("dead-row trigger: the old version no longer matches", Query(path, "\"w1\"").Count == 0,
                 string.Join(',', Query(path, "\"w1\"")));
         }
         finally
@@ -178,11 +178,11 @@ internal static class EraStoreIncrementalTests
                 threw = true;
             }
 
-            Program.Check("中止: 非法 track 抛 ArgumentException", threw);
-            Program.Check("中止: 世代不变", Gen(path) == beforeGen, $"{beforeGen} -> {Gen(path)}");
-            Program.Check("中止: 文件未追加", new FileInfo(path).Length == beforeBytes,
+            Program.Check("abort: an invalid track throws ArgumentException", threw);
+            Program.Check("abort: the generation is unchanged", Gen(path) == beforeGen, $"{beforeGen} -> {Gen(path)}");
+            Program.Check("abort: the file was not appended", new FileInfo(path).Length == beforeBytes,
                 $"{beforeBytes} -> {new FileInfo(path).Length}");
-            Program.Check("中止: 旧索引仍可查询", Query(path, "\"w1\"").Count == 1,
+            Program.Check("abort: the old index is still queryable", Query(path, "\"w1\"").Count == 1,
                 string.Join(',', Query(path, "\"w1\"")));
         }
         finally
@@ -203,19 +203,19 @@ internal static class EraStoreIncrementalTests
             var beforeGen = Gen(path);
 
             var maintained = IncrementalUpdater.Maintain(path, new IncrementalOptions());
-            Program.Check("维护: 健康索引不合并", !maintained.Merged, maintained.SegmentCount.ToString());
-            Program.Check("维护: 世代不变", Gen(path) == beforeGen, $"{beforeGen} -> {Gen(path)}");
+            Program.Check("maintenance: a healthy index is not merged", !maintained.Merged, maintained.SegmentCount.ToString());
+            Program.Check("maintenance: the generation is unchanged", Gen(path) == beforeGen, $"{beforeGen} -> {Gen(path)}");
 
             // T3.15：CURRENT 原子切换后，旧文件即使无法删除（Windows 句柄占用）也不影响
             // 新世代可读；本用例用只读句柄模拟占用，删除失败必须被吞掉。
             var oldName = Path.GetFileName(path);
             var newPath = Path.Combine(dir, "search-2.eraindex");
             IndexBuilder.Build(newPath, SixDocs(), Options(docsPerSegment: 3, gen: 2));
-            Program.Check("切换: 旧世代可校验（切换前）", IndexVerifier.Verify(path).Ok);
+            Program.Check("switch: the old generation verifies (before the switch)", IndexVerifier.Verify(path).Ok);
             using (var held = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
             {
                 CurrentPointer.Write(dir, Path.GetFileName(newPath));
-                Program.Check("切换: CURRENT 指向新世代",
+                Program.Check("switch: CURRENT points at the new generation",
                     CurrentPointer.Read(dir) == Path.GetFileName(newPath), CurrentPointer.Read(dir) ?? "(null)");
                 try
                 {
@@ -226,9 +226,9 @@ internal static class EraStoreIncrementalTests
                     // Windows 允许失败；这里只确认切换本身不依赖删除成功。
                 }
             }
-            Program.Check("切换: 新世代可查询", Query(newPath, "\"w1\"").Count == 1,
+            Program.Check("switch: the new generation is queryable", Query(newPath, "\"w1\"").Count == 1,
                 string.Join(',', Query(newPath, "\"w1\"")));
-            Program.Check("切换: 旧文件名仍有效", oldName.EndsWith(".eraindex", StringComparison.Ordinal));
+            Program.Check("switch: the old file name is still valid", oldName.EndsWith(".eraindex", StringComparison.Ordinal));
         }
         finally
         {

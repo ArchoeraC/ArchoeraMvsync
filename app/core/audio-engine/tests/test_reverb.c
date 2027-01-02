@@ -98,7 +98,7 @@ static void remove_file(const char *path) { remove(path); }
 static void test_wrapper_passthrough_and_presets(void)
 {
     Reverb *rv = reverb_create(48000, 2);
-    CHECK(rv != NULL, "reverb_create 失败");
+    CHECK(rv != NULL, "reverb_create failed");
     if (!rv) return;
 
     float a[2048 * 2], b[2048 * 2];
@@ -106,20 +106,20 @@ static void test_wrapper_passthrough_and_presets(void)
     memcpy(b, a, sizeof(a));
     /* 默认禁用 = 逐位旁通 */
     reverb_process(rv, a, 2048);
-    CHECK(memcmp(a, b, sizeof(a)) == 0, "默认禁用非逐位旁通");
+    CHECK(memcmp(a, b, sizeof(a)) == 0, "disabled by default is not a bit-exact bypass");
     int fl = reverb_flush(rv, a, 16);
-    CHECK(fl == 0, "旁通 flush 应返回 0（got %d）", fl);
-    CHECK(reverb_tail_frames(rv) == 0, "旁通 tail_frames 应为 0");
+    CHECK(fl == 0, "bypass flush should return 0 (got %d)", fl);
+    CHECK(reverb_tail_frames(rv) == 0, "bypass tail_frames should be 0");
 
     if (!reverb_available(rv)) {
         /* 无内核构建：对象仍返回但不可用、旁通、IR 获取失败 */
         CHECK(reverb_ir_get_preset("hall", 48000, 2) == NULL,
-              "无内核时预设应返回 NULL");
+              "preset should return NULL without kernel");
         reverb_set_enabled(rv, true);
         reverb_process(rv, a, 2048);
-        CHECK(memcmp(a, b, sizeof(a)) == 0, "无内核启用后仍应逐位旁通");
+        CHECK(memcmp(a, b, sizeof(a)) == 0, "still bit-exact bypass when enabled without kernel");
         reverb_destroy(rv);
-        printf("  wrapper 无内核降级路径通过\n");
+        printf("  wrapper kernel-less fallback path passed\n");
         return;
     }
 
@@ -127,31 +127,31 @@ static void test_wrapper_passthrough_and_presets(void)
     ReverbIr *h2 = reverb_ir_get_preset("hall", 48000, 2);
     ReverbIr *r1 = reverb_ir_get_preset("room", 48000, 2);
     ReverbIr *p1 = reverb_ir_get_preset("plate", 48000, 2);
-    CHECK(h1 && h2 && r1 && p1, "内置预设生成失败");
-    if (h1 && h2) CHECK(h1 == h2, "同键预设应命中 IR 缓存（同一指针）");
+    CHECK(h1 && h2 && r1 && p1, "built-in preset generation failed");
+    if (h1 && h2) CHECK(h1 == h2, "same-key preset hits IR cache (same pointer)");
     if (h1) {
-        CHECK(reverb_ir_frames(h1) > 0, "预设 IR 帧数非法");
-        CHECK(reverb_ir_channels(h1) == 2, "预设 IR 声道数应为 2");
-        CHECK(reverb_ir_sample_rate(h1) == 48000, "预设 IR 采样率应为 48000");
+        CHECK(reverb_ir_frames(h1) > 0, "preset IR frame count invalid");
+        CHECK(reverb_ir_channels(h1) == 2, "preset IR should have 2 channels");
+        CHECK(reverb_ir_sample_rate(h1) == 48000, "preset IR sample rate should be 48000");
     }
-    CHECK(reverb_is_builtin_preset("room") == 1, "room 应识别为内置预设");
-    CHECK(reverb_is_builtin_preset("hall") == 1, "hall 应识别为内置预设");
-    CHECK(reverb_is_builtin_preset("plate") == 1, "plate 应识别为内置预设");
-    CHECK(reverb_is_builtin_preset("nope") == 0, "未知预设不应识别");
-    CHECK(reverb_ir_cache_bytes() > 0, "IR 缓存占用应 > 0");
+    CHECK(reverb_is_builtin_preset("room") == 1, "room should be a built-in preset");
+    CHECK(reverb_is_builtin_preset("hall") == 1, "hall should be a built-in preset");
+    CHECK(reverb_is_builtin_preset("plate") == 1, "plate should be a built-in preset");
+    CHECK(reverb_is_builtin_preset("nope") == 0, "unknown preset should not be recognized");
+    CHECK(reverb_ir_cache_bytes() > 0, "IR cache usage should be > 0");
 
     /* 绑定 + 采样率/声道不匹配拒绝 */
-    CHECK(reverb_set_ir(rv, h1) == 0, "匹配 IR 绑定失败");
+    CHECK(reverb_set_ir(rv, h1) == 0, "binding matching IR failed");
     Reverb *rv44 = reverb_create(44100, 2);
-    CHECK(rv44 != NULL, "create 44100 失败");
+    CHECK(rv44 != NULL, "create at 44100 failed");
     if (rv44) {
-        CHECK(reverb_set_ir(rv44, h1) < 0, "采样率不匹配应拒绝绑定");
+        CHECK(reverb_set_ir(rv44, h1) < 0, "sample rate mismatch should reject binding");
         reverb_destroy(rv44);
     }
     Reverb *rv1 = reverb_create(48000, 1);
-    CHECK(rv1 != NULL, "create mono 失败");
+    CHECK(rv1 != NULL, "create mono failed");
     if (rv1) {
-        CHECK(reverb_set_ir(rv1, h1) < 0, "声道不匹配应拒绝绑定");
+        CHECK(reverb_set_ir(rv1, h1) < 0, "channel mismatch should reject binding");
         reverb_destroy(rv1);
     }
 
@@ -159,7 +159,7 @@ static void test_wrapper_passthrough_and_presets(void)
     reverb_ir_release(h2);
     reverb_ir_release(h1);
     ReverbIr *h3 = reverb_ir_get_preset("hall", 48000, 2);
-    CHECK(h3 == h1, "缓存命中应返回同一 IR 对象");
+    CHECK(h3 == h1, "cache hit returns the same IR object");
     if (h3) reverb_ir_release(h3);
     if (r1) reverb_ir_release(r1);
     if (p1) reverb_ir_release(p1);
@@ -185,7 +185,7 @@ static void test_ir_import_and_tail_trim(void)
                           exp(-t / 0.02));
     }
     CHECK(write_wav_s16(path, sr, 1, mono, frames + trailing) == 0,
-          "写测试 IR WAV 失败");
+          "writing test IR WAV failed");
     free(mono);
 
     ReverbIr *ir = reverb_ir_import_file(path, sr, 2, NULL, 0);
@@ -194,20 +194,20 @@ static void test_ir_import_and_tail_trim(void)
         remove_file(path);
         return;
     }
-    CHECK(reverb_ir_channels(ir) == 2, "单声道 IR 应映射到立体声");
+    CHECK(reverb_ir_channels(ir) == 2, "mono IR should map to stereo");
     CHECK(reverb_ir_frames(ir) > 0 && reverb_ir_frames(ir) < frames + trailing,
-          "尾音截断后帧数应显著小于含静音长度（got %d）",
+          "tail trim should leave far fewer frames than the padded length (got %d)",
           reverb_ir_frames(ir));
     CHECK(reverb_ir_frames(ir) <= frames + 64,
-          "尾音截断应去掉大段尾部静音（got %d）", reverb_ir_frames(ir));
+          "tail trim should drop the long silent tail (got %d)", reverb_ir_frames(ir));
 
     ReverbIr *ir2 = reverb_ir_import_file(path, sr, 2, NULL, 0);
-    CHECK(ir2 == ir, "同内容 IR 再次导入应命中缓存（同一对象）");
+    CHECK(ir2 == ir, "re-importing identical IR hits cache (same object)");
     if (ir2) reverb_ir_release(ir2);
 
     /* 绑定到匹配混响 */
     Reverb *rv = reverb_create(sr, 2);
-    CHECK(rv && reverb_set_ir(rv, ir) == 0, "导入 IR 绑定失败");
+    CHECK(rv && reverb_set_ir(rv, ir) == 0, "binding imported IR failed");
     if (rv) {
         reverb_set_wet(rv, 1.0f);
         reverb_set_predelay_ms(rv, 0.0f);
@@ -225,7 +225,7 @@ static void test_ir_import_and_tail_trim(void)
             reverb_process(rv, buf, total);
             double e = 0.0;
             for (int i = 0; i < total * 2; i++) e += (double)buf[i] * buf[i];
-            CHECK(e > 1e-5, "脉冲经混响后湿声能量应 > 0（got %.3e）", e);
+            CHECK(e > 1e-5, "impulse through reverb should leave wet energy > 0 (got %.3e)", e);
             free(buf);
         }
         reverb_destroy(rv);
@@ -279,7 +279,7 @@ static void test_pipeline_tail_flush(void)
         src[i * 2 + 1] = v;
         if (i == 1000 || i == 5000) { src[i * 2] = 0.9f; src[i * 2 + 1] = -0.9f; }
     }
-    CHECK(write_wav_s16(path, sr, 2, src, frames) == 0, "写源 WAV 失败");
+    CHECK(write_wav_s16(path, sr, 2, src, frames) == 0, "writing source WAV failed");
     free(src);
 
     EngineConfig cfg = ENGINE_CONFIG_DEFAULT;
@@ -290,7 +290,7 @@ static void test_pipeline_tail_flush(void)
 
     /* 基准：混响关闭 */
     AudioPipeline *p_ref = pipeline_create(path, &cfg, dummy_out, NULL);
-    CHECK(p_ref != NULL, "参考管线创建失败");
+    CHECK(p_ref != NULL, "reference pipeline create failed");
     Capture ref = {0};
     if (p_ref) {
         pipeline_set_pcm_out_cb(p_ref, capture_cb, &ref);
@@ -298,21 +298,21 @@ static void test_pipeline_tail_flush(void)
             ssize_t n = pipeline_process(p_ref);
             if (n <= 0) break;
         }
-        CHECK(pipeline_run(p_ref) == 0, "参考 pipeline_run 失败");
+        CHECK(pipeline_run(p_ref) == 0, "reference pipeline_run failed");
         pipeline_destroy(p_ref);
     }
-    CHECK(ref.frames > 0, "参考管线无 PCM 输出");
+    CHECK(ref.frames > 0, "reference pipeline produced no PCM");
 
     /* 启用混响（room 预设，湿比 1） */
     AudioPipeline *p = pipeline_create(path, &cfg, dummy_out, NULL);
-    CHECK(p != NULL, "混响管线创建失败");
+    CHECK(p != NULL, "reverb pipeline create failed");
     if (!p) { remove_file(path); return; }
     bool avail = pipeline_reverb_available(p);
     if (avail) {
         ReverbIr *ir = reverb_ir_get_preset("room", sr, 2);
-        CHECK(ir != NULL, "room 预设获取失败");
+        CHECK(ir != NULL, "room preset fetch failed");
         if (ir) {
-            CHECK(pipeline_set_reverb_ir(p, ir) == 0, "pipeline_set_reverb_ir 失败");
+            CHECK(pipeline_set_reverb_ir(p, ir) == 0, "pipeline_set_reverb_ir failed");
             reverb_ir_release(ir);
         }
         pipeline_set_reverb_wet(p, 1.0f);
@@ -337,20 +337,20 @@ static void test_pipeline_tail_flush(void)
             break;
         }
     }
-    CHECK(pipeline_in_reverb_tail(p) == false, "排空后 in_reverb_tail 应为 false");
+    CHECK(pipeline_in_reverb_tail(p) == false, "in_reverb_tail should be false after drain");
     pipeline_destroy(p);
 
     double dur_ms = (double)frames / (double)sr * 1000.0;
     CHECK(cap.max_pos_ms <= dur_ms + 1.0,
-          "尾音位置应钳制在曲末（max_pos=%.1f dur=%.1f）",
+          "tail position should clamp to track end (max_pos=%.1f dur=%.1f)",
           cap.max_pos_ms, dur_ms);
     if (avail) {
-        CHECK(saw_tail == 1, "应观察到混响尾音阶段");
+        CHECK(saw_tail == 1, "reverb tail stage should be observed");
         CHECK(cap.frames > ref.frames + 4000,
-              "尾音应被完整输出且不截断（cap=%lld ref=%lld）",
+              "tail output should be complete and untruncated (cap=%lld ref=%lld)",
               cap.frames, ref.frames);
     } else {
-        CHECK(cap.frames == ref.frames, "无内核时行为应与关闭一致");
+        CHECK(cap.frames == ref.frames, "behavior without kernel should match the disabled case");
     }
 
     remove_file(path);
@@ -369,38 +369,38 @@ static void test_reverb_quality_tiers(void)
     const int npresets = (int)(sizeof(presets) / sizeof(presets[0]));
 
     Reverb *rv = reverb_create(sr, 2);
-    CHECK(rv != NULL, "混响创建失败");
+    CHECK(rv != NULL, "reverb create failed");
     if (!rv) return;
 
     for (int pi = 0; pi < npresets; pi++) {
         for (int qi = 0; qi < 3; qi++) {
             int q = qualities[qi];
             ReverbIr *ir = reverb_ir_get_preset_ex(presets[pi], sr, 2, q);
-            CHECK(ir != NULL, "预设 %s 档位 %d 生成失败", presets[pi], q);
+            CHECK(ir != NULL, "preset %s tier %d generation failed", presets[pi], q);
             if (!ir) continue;
-            CHECK(reverb_ir_quality(ir) == q, "IR 档位记录不一致");
+            CHECK(reverb_ir_quality(ir) == q, "IR quality tier record mismatch");
             int frames = reverb_ir_frames(ir);
-            CHECK(frames > sr / 20, "预设 %s 有效时长过短 (%d 帧)", presets[pi], frames);
-            CHECK(frames < sr * 6, "预设 %s 有效时长过长 (%d 帧)", presets[pi], frames);
-            CHECK(reverb_set_quality(rv, q) == 0, "切换档位 %d 失败", q);
-            CHECK(reverb_get_quality(rv) == q, "档位状态未更新");
-            CHECK(reverb_set_ir(rv, ir) == 0, "绑定同档位 IR 失败");
+            CHECK(frames > sr / 20, "preset %s effective length too short (%d frames)", presets[pi], frames);
+            CHECK(frames < sr * 6, "preset %s effective length too long (%d frames)", presets[pi], frames);
+            CHECK(reverb_set_quality(rv, q) == 0, "switching quality tier %d failed", q);
+            CHECK(reverb_get_quality(rv) == q, "quality tier state not updated");
+            CHECK(reverb_set_ir(rv, ir) == 0, "binding same-tier IR failed");
             reverb_ir_release(ir);
 
             /* 不同档位 IR 不可互绑 */
             int other = qualities[(qi + 1) % 3];
             ReverbIr *o = reverb_ir_get_preset_ex(presets[pi], sr, 2, other);
-            CHECK(o != NULL, "对照档位 IR 生成失败");
+            CHECK(o != NULL, "control tier IR generation failed");
             if (o) {
-                CHECK(reverb_set_ir(rv, o) < 0, "应拒绝跨档位 IR 绑定");
+                CHECK(reverb_set_ir(rv, o) < 0, "cross-tier IR binding should be rejected");
                 reverb_ir_release(o);
             }
         }
     }
 
     /* 非法档位归一为 balanced，不崩溃 */
-    CHECK(reverb_set_quality(rv, 99) == 0, "非法档位应回落");
-    CHECK(reverb_get_quality(rv) == REVERB_QUALITY_BALANCED, "非法档位应回落为 balanced");
+    CHECK(reverb_set_quality(rv, 99) == 0, "invalid tier should fall back");
+    CHECK(reverb_get_quality(rv) == REVERB_QUALITY_BALANCED, "invalid tier should fall back to balanced");
     reverb_destroy(rv);
 }
 

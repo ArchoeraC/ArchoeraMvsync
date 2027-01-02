@@ -97,7 +97,7 @@ pub const BitReader = struct {
 
 const testing = std.testing;
 
-test "alac bitreader: MSB-first 位序 + 跨字节读取" {
+test "alac bitreader: MSB-first bit order + cross-byte reads" {
     // 0xB1 = 0b10110001, 0x6C = 0b01101100
     var br = BitReader.init(&.{ 0xB1, 0x6C });
     try testing.expectEqual(@as(u32, 0b101), try br.readBits(3));
@@ -106,14 +106,14 @@ test "alac bitreader: MSB-first 位序 + 跨字节读取" {
     try testing.expectEqual(@as(usize, 0), br.remainingBits());
 }
 
-test "alac bitreader: readBits 越界 → Corrupt" {
+test "alac bitreader: readBits out of range -> Corrupt" {
     var br = BitReader.init(&.{ 0xFF, 0xFF });
     _ = try br.readBits(16);
     try testing.expectError(error.Corrupt, br.readBits(1));
     try testing.expectError(error.Corrupt, br.readBits(33));
 }
 
-test "alac bitreader: showBits 不消耗 + 与 readBits 一致" {
+test "alac bitreader: showBits does not consume + matches readBits" {
     // 0xAB 0x00 = 0b10101011 00000000
     var br = BitReader.init(&.{ 0xAB, 0x00 });
     try testing.expectEqual(@as(u32, 0b10101011), try br.showBits(8));
@@ -124,7 +124,7 @@ test "alac bitreader: showBits 不消耗 + 与 readBits 一致" {
     try testing.expectEqual(@as(u32, 0b0), try br.readBits(1));
 }
 
-test "alac bitreader: readSigned 符号扩展" {
+test "alac bitreader: readSigned sign extension" {
     // 0x87 = 0b1000 0111
     var br = BitReader.init(&.{0x87});
     try testing.expectEqual(@as(i32, -8), try br.readSigned(4)); // 0b1000
@@ -134,7 +134,7 @@ test "alac bitreader: readSigned 符号扩展" {
     try testing.expectEqual(@as(i32, -1), try br32.readSigned(32));
 }
 
-test "alac bitreader: readUnary0（stop=0）语义" {
+test "alac bitreader: readUnary0 (stop=0) semantics" {
     // 0x30 = 0b0011 0000
     var br = BitReader.init(&.{0x30});
     try testing.expectEqual(@as(u32, 0), try br.readUnary0(9)); // 首 bit 0 → 0

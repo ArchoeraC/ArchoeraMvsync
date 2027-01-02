@@ -20,12 +20,12 @@ internal static class EraStoreDefragTests
 
     private static readonly (string Name, string Expr)[] Expressions =
     {
-        ("单词", "\"alpha\""),
+        ("word", "\"alpha\""),
         ("AND", "\"alpha\" AND \"beta\""),
-        ("前缀", "\"gam\"*"),
-        ("列作用域", "{artist_tok} : \"singer\""),
-        ("唯一词", "\"uniq17\""),
-        ("空命中", "\"未登录词\""),
+        ("prefix", "\"gam\"*"),
+        ("column scope", "{artist_tok} : \"singer\""),
+        ("unique term", "\"uniq17\""),
+        ("empty hit", "\"未登录词\""),
     };
 
     public static void Run()
@@ -53,43 +53,43 @@ internal static class EraStoreDefragTests
 
             MergeAll(path, DocCount);
             var garbage = IndexStats.Collect(dir);
-            Program.Check("去碎片: 合并后确实有垃圾",
+            Program.Check("defrag: merging really leaves garbage",
                 garbage.OverheadBytes > garbage.LiveBytes * 0.2,
                 $"overhead={garbage.OverheadBytes} live={garbage.LiveBytes}");
-            Program.Check("去碎片: 合并后文件明显大于活数据",
+            Program.Check("defrag: after merging the file is clearly larger than the live data",
                 garbage.FileBytes > garbage.LiveBytes * 1.5,
                 $"{garbage.LiveBytes} / {garbage.FileBytes}");
-            CheckQueriesIdentical("去碎片(合并后)", originalQueries, CaptureQueries(dir));
+            CheckQueriesIdentical("defrag (after merge)", originalQueries, CaptureQueries(dir));
 
             var result = Defragmenter.Defrag(path);
 
-            Program.Check("去碎片: 执行过整理", result.Ran, result.Ran.ToString());
-            Program.Check("去碎片: Gen 递增", result.Gen > originalGen, $"{originalGen}->{result.Gen}");
-            Program.Check("去碎片: 返回的文件名就是 CURRENT",
+            Program.Check("defrag: a rewrite ran", result.Ran, result.Ran.ToString());
+            Program.Check("defrag: the gen increments", result.Gen > originalGen, $"{originalGen}->{result.Gen}");
+            Program.Check("defrag: the returned file name is CURRENT",
                 CurrentName(dir) == result.GenerationName, $"{CurrentName(dir)}/{result.GenerationName}");
-            Program.Check("去碎片: 目录只留一个世代文件",
+            Program.Check("defrag: the directory keeps a single generation file",
                 GenerationFiles(dir).Length == 1, string.Join(',', GenerationFiles(dir)));
 
             var after = IndexStats.Collect(dir);
-            Program.Check("去碎片: liveBytes 不变",
+            Program.Check("defrag: liveBytes is unchanged",
                 after.LiveBytes == garbage.LiveBytes, $"{garbage.LiveBytes}->{after.LiveBytes}");
-            Program.Check("去碎片: fileBytes 回落到活数据 + Manifest",
+            Program.Check("defrag: fileBytes falls back to live data + manifest",
                 after.FileBytes < garbage.FileBytes * 0.75
                     && after.FileBytes <= after.LiveBytes + EraFormat.DataStart + 64 * 1024,
                 $"{garbage.FileBytes}->{after.FileBytes}（live={after.LiveBytes}）");
 
             var manifest = StoreReader.TryReadManifest(IndexPaths.Resolve(dir))
-                ?? throw new InvalidDataException("整理后无有效 Manifest");
+                ?? throw new InvalidDataException("no valid manifest after the rewrite");
             var manifestBytes = manifest.ToJsonBytes().Length;
-            Program.Check("去碎片: overheadBytes 只剩 Manifest",
+            Program.Check("defrag: overheadBytes is only the manifest",
                 after.OverheadBytes == manifestBytes,
                 $"overhead={after.OverheadBytes} manifest={manifestBytes}");
-            Program.Check("去碎片: DocCount 不变", after.Docs == DocCount, after.Docs.ToString());
+            Program.Check("defrag: DocCount is unchanged", after.Docs == DocCount, after.Docs.ToString());
 
-            CheckQueriesIdentical("去碎片", originalQueries, CaptureQueries(dir));
+            CheckQueriesIdentical("defrag", originalQueries, CaptureQueries(dir));
             var report = IndexVerifier.Verify(dir);
-            Program.Check("去碎片: verify 通过", report.Ok, string.Join(" | ", report.Errors));
-            Program.Check("去碎片: 段数保持 1", after.Segments == 1, after.Segments.ToString());
+            Program.Check("defrag: verify passes", report.Ok, string.Join(" | ", report.Errors));
+            Program.Check("defrag: the segment count stays 1", after.Segments == 1, after.Segments.ToString());
         }
         finally
         {
@@ -124,7 +124,7 @@ internal static class EraStoreDefragTests
                     Progress = p =>
                     {
                         // 新文件已提交、CURRENT 尚未切换：模拟进程在此刻崩溃。
-                        if (p.Phase == "switch") throw new OperationCanceledException("模拟中断");
+                        if (p.Phase == "switch") throw new OperationCanceledException("simulated abort");
                     },
                 });
             }
@@ -133,20 +133,20 @@ internal static class EraStoreDefragTests
                 threw = true;
             }
 
-            Program.Check("去碎片(中断): 向上抛", threw, threw.ToString());
-            Program.Check("去碎片(中断): CURRENT 未切换",
+            Program.Check("defrag (aborted): the abort propagates", threw, threw.ToString());
+            Program.Check("defrag (aborted): CURRENT is not switched",
                 CurrentName(dir) == beforeName, $"{beforeName}->{CurrentName(dir)}");
-            Program.Check("去碎片(中断): 旧文件字节不变",
+            Program.Check("defrag (aborted): the old file bytes are unchanged",
                 new FileInfo(IndexPaths.Resolve(dir)).Length == beforeBytes,
                 $"{beforeBytes}->{new FileInfo(IndexPaths.Resolve(dir)).Length}");
-            Program.Check("去碎片(中断): 世代号不变",
+            Program.Check("defrag (aborted): the generation number is unchanged",
                 IndexStats.Collect(dir).Gen == beforeGen, IndexStats.Collect(dir).Gen.ToString());
-            Program.Check("去碎片(中断): 未留下新世代",
+            Program.Check("defrag (aborted): no new generation is left behind",
                 GenerationFiles(dir).SequenceEqual(beforeFiles, StringComparer.Ordinal),
                 string.Join(',', GenerationFiles(dir)));
 
-            CheckQueriesIdentical("去碎片(中断)", beforeQueries, CaptureQueries(dir));
-            Program.Check("去碎片(中断): verify 通过", IndexVerifier.Verify(dir).Ok,
+            CheckQueriesIdentical("defrag (aborted)", beforeQueries, CaptureQueries(dir));
+            Program.Check("defrag (aborted): verify passes", IndexVerifier.Verify(dir).Ok,
                 string.Join(" | ", IndexVerifier.Verify(dir).Errors));
         }
         finally
@@ -167,11 +167,11 @@ internal static class EraStoreDefragTests
             IndexBuilder.Build(path, Corpus(DocCount), Options(docsPerSegment: 1));
             MergeAll(path, DocCount);
             var beforeDefrag = StoreReader.TryReadManifest(path)
-                ?? throw new InvalidDataException("整理前无有效 Manifest");
+                ?? throw new InvalidDataException("no valid manifest before the rewrite");
             var maxSegment = MaxSegment(beforeDefrag);
 
             var result = Defragmenter.Defrag(path);
-            Program.Check("去碎片(增量): 整理执行", result.Ran, result.Ran.ToString());
+            Program.Check("defrag (incremental): the rewrite ran", result.Ran, result.Ran.ToString());
 
             var newDoc = MakeDoc(900, "afterdefrag", "singer",
                 (FieldId.Title, new[] { "afterdefrag" }));
@@ -179,29 +179,29 @@ internal static class EraStoreDefragTests
                 dir, new[] { newDoc }, Array.Empty<byte[]>(),
                 new IncrementalOptions { Merge = false, DocsPerSegment = 100 });
 
-            Program.Check("去碎片(增量): 只新增 1 段", inc.SegmentsAdded == 1, inc.SegmentsAdded.ToString());
-            Program.Check("去碎片(增量): 活 doc = 37", inc.LiveDocs == DocCount + 1, inc.LiveDocs.ToString());
+            Program.Check("defrag (incremental): only 1 new segment", inc.SegmentsAdded == 1, inc.SegmentsAdded.ToString());
+            Program.Check("defrag (incremental): 37 live docs", inc.LiveDocs == DocCount + 1, inc.LiveDocs.ToString());
 
             var manifest = StoreReader.TryReadManifest(IndexPaths.Resolve(dir))
-                ?? throw new InvalidDataException("增量后无有效 Manifest");
-            Program.Check("去碎片(增量): 新段号 = 旧最大 + 1",
+                ?? throw new InvalidDataException("no valid manifest after the incremental run");
+            Program.Check("defrag (incremental): the new segment id = old max + 1",
                 MaxSegment(manifest) == maxSegment + 1, $"{maxSegment}->{MaxSegment(manifest)}");
-            Program.Check("去碎片(增量): anchors 保留",
+            Program.Check("defrag (incremental): anchors are preserved",
                 manifest.Anchors.AnalyzerVersion == beforeDefrag.Anchors.AnalyzerVersion
                 && manifest.Anchors.TokenizerVersion == beforeDefrag.Anchors.TokenizerVersion
                 && manifest.Anchors.DataPackId == beforeDefrag.Anchors.DataPackId,
                 $"analyzer={manifest.Anchors.AnalyzerVersion} dataPack={manifest.Anchors.DataPackId}");
-            Program.Check("去碎片(增量): metaVersion / optionsBits 保留",
+            Program.Check("defrag (incremental): metaVersion and optionsBits are preserved",
                 manifest.MetaVersion == beforeDefrag.MetaVersion
                 && manifest.OptionsBits == beforeDefrag.OptionsBits,
                 $"{manifest.MetaVersion}/{manifest.OptionsBits}");
-            Program.Check("去碎片(增量): 新词可命中",
+            Program.Check("defrag (incremental): the new term matches",
                 Query(dir, "\"afterdefrag\"").SequenceEqual(new[] { TrackHex(900) }),
                 string.Join(',', Query(dir, "\"afterdefrag\"")));
-            Program.Check("去碎片(增量): 旧曲仍可命中",
+            Program.Check("defrag (incremental): the old track still matches",
                 Query(dir, "\"uniq17\"").SequenceEqual(new[] { TrackHex(17) }),
                 string.Join(',', Query(dir, "\"uniq17\"")));
-            Program.Check("去碎片(增量): verify 通过", IndexVerifier.Verify(dir).Ok,
+            Program.Check("defrag (incremental): verify passes", IndexVerifier.Verify(dir).Ok,
                 string.Join(" | ", IndexVerifier.Verify(dir).Errors));
         }
         finally
@@ -222,39 +222,39 @@ internal static class EraStoreDefragTests
             var path = Path.Combine(dir, "search-1.eraindex");
             IndexBuilder.Build(path, Corpus(6), Options(docsPerSegment: 3));
             var clean = IndexStats.Collect(dir);
-            Program.Check("自动触发: 纯净夹具 2 段 / 6 活 doc",
+            Program.Check("auto trigger: a clean fixture with 2 segments and 6 live docs",
                 clean.Segments == 2 && clean.Docs == 6, $"{clean.Segments}/{clean.Docs}");
 
             var bytes = new FileInfo(path).Length;
             var gen = clean.Gen;
             var skipped = Defragmenter.DefragIfGarbage(path, minOverheadRatio: 0.2);
             var afterSkip = new FileInfo(path);
-            Program.Check("自动触发: 纯净小索引不动",
+            Program.Check("auto trigger: a clean small index is untouched",
                 !skipped.Ran && afterSkip.Length == bytes && IndexStats.Collect(dir).Gen == gen,
                 $"{skipped.Ran}/{bytes}->{afterSkip.Length}/{gen}->{IndexStats.Collect(dir).Gen}");
 
             var skippedZero = Defragmenter.DefragIfGarbage(
                 path, minOverheadRatio: 0.2, minGarbageBytes: 0);
-            Program.Check("自动触发: 无垃圾时绝对下限为 0 也不动",
+            Program.Check("auto trigger: with no garbage even an absolute floor of 0 leaves it untouched",
                 !skippedZero.Ran && new FileInfo(path).Length == bytes,
                 $"{skippedZero.Ran}/{bytes}->{new FileInfo(path).Length}");
 
             // 合并全部段：追加新段，旧段成为垃圾。
             MergeAll(path, clean.Segments);
             var garbled = IndexStats.Collect(dir);
-            Program.Check("自动触发: 合并后产生可见垃圾",
+            Program.Check("auto trigger: merging leaves visible garbage",
                 garbled.OverheadBytes > garbled.LiveBytes * 0.2,
                 $"overhead={garbled.OverheadBytes} live={garbled.LiveBytes}");
 
             var greedy = Defragmenter.DefragIfGarbage(path, minOverheadRatio: 10.0, minGarbageBytes: 0);
-            Program.Check("自动触发: 比例门槛未达到时不整理", !greedy.Ran, greedy.Ran.ToString());
+            Program.Check("auto trigger: no rewrite while the ratio stays below the threshold", !greedy.Ran, greedy.Ran.ToString());
 
             var ran = Defragmenter.DefragIfGarbage(path, minOverheadRatio: 0.2, minGarbageBytes: 0);
-            Program.Check("自动触发: 超过 20% 活数据时整理", ran.Ran, $"{ran.FileBytesBefore}->{ran.FileBytesAfter}");
-            Program.Check("自动触发: 整理后 overhead 只剩 Manifest",
+            Program.Check("auto trigger: it rewrites once garbage exceeds 20% of the live data", ran.Ran, $"{ran.FileBytesBefore}->{ran.FileBytesAfter}");
+            Program.Check("auto trigger: after the rewrite overhead is only the manifest",
                 IndexStats.Collect(dir).OverheadBytes < 8 * 1024,
                 IndexStats.Collect(dir).OverheadBytes.ToString());
-            Program.Check("自动触发: verify 通过", IndexVerifier.Verify(dir).Ok,
+            Program.Check("auto trigger: verify passes", IndexVerifier.Verify(dir).Ok,
                 string.Join(" | ", IndexVerifier.Verify(dir).Errors));
         }
         finally
@@ -302,7 +302,7 @@ internal static class EraStoreDefragTests
                     if (!actual.TryGetValue(track, out var got))
                     {
                         ok = false;
-                        detail = $"缺少 {track}";
+                        detail = $"missing {track}";
                         break;
                     }
                     if (!Close(score, got))
@@ -313,7 +313,7 @@ internal static class EraStoreDefragTests
                     }
                 }
             }
-            Program.Check($"{label}: 查询一致 {name}", ok, detail);
+            Program.Check($"{label}: queries identical {name}", ok, detail);
         }
     }
 

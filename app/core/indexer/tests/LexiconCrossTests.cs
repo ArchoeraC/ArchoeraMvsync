@@ -29,11 +29,11 @@ internal static class LexiconCrossTests
             "Jay Chou\t周杰伦\t0.95\tArchoera\tCC0-1.0\tnote",
         });
 
-        Program.Check("lexicon: 双向条目都装载", table.Count == 2, table.Count.ToString());
-        Program.Check("lexicon: CJK 源命中 → 拉丁 token 短语",
+        Program.Check("lexicon: both directions are loaded", table.Count == 2, table.Count.ToString());
+        Program.Check("lexicon: a CJK source hit -> latin token phrases",
             table.TryGetValue("周杰伦", out var latin) && latin[0] == "jay chou",
             string.Join("|", table.TryGetValue("周杰伦", out var l) ? l : Array.Empty<string>()));
-        Program.Check("lexicon: 拉丁源命中 → CJK bigram 短语",
+        Program.Check("lexicon: a latin source hit -> CJK bigram phrases",
             table.TryGetValue("jay chou", out var cjk) && cjk[0] == "周杰 杰伦",
             string.Join("|", table.TryGetValue("jay chou", out var c) ? c : Array.Empty<string>()));
     }
@@ -58,12 +58,12 @@ internal static class LexiconCrossTests
             "五月天\tFifth Month\t0.95\tArchoera\tCC0-1.0\tn",
         });
 
-        Program.Check("lexicon: 非法行被拒绝，仅保留合法源",
+        Program.Check("lexicon: invalid lines are rejected and only valid sources remain",
             table.Count == 1 && table.ContainsKey("五月天"), table.Count.ToString());
-        Program.Check("lexicon: 每源最多 4 个目标",
+        Program.Check("lexicon: at most 4 targets per source",
             table.TryGetValue("五月天", out var targets) && targets.Count == 4,
             table.TryGetValue("五月天", out var t) ? t.Count.ToString() : "0");
-        Program.Check("lexicon: 目标按 weight 降序",
+        Program.Check("lexicon: targets are ordered by descending weight",
             table.TryGetValue("五月天", out var ordered)
             && ordered[0] == "mayday" && ordered[^1] != "fifth month",
             string.Join("|", table.TryGetValue("五月天", out var o) ? o : Array.Empty<string>()));
@@ -72,23 +72,23 @@ internal static class LexiconCrossTests
     private static void AnalyzerIntegration()
     {
         var cjk = Analyzer.AnalyzeQuery("周杰伦");
-        Program.Check("lexicon 查询: 周杰伦 → 跨语言候选含 Jay Chou",
+        Program.Check("lexicon query: 周杰伦 -> cross-lingual candidates include Jay Chou",
             cjk.CrossLingual.Contains("jay chou"),
             string.Join("|", cjk.CrossLingual));
 
         var latin = Analyzer.AnalyzeQuery("Jay Chou");
-        Program.Check("lexicon 查询: Jay Chou → 候选含 周杰 杰伦 短语",
+        Program.Check("lexicon query: Jay Chou -> candidates include the 周杰 and 杰伦 phrases",
             latin.CrossLingual.Contains("周杰 杰伦"),
             string.Join("|", latin.CrossLingual));
 
         var negative = Analyzer.AnalyzeQuery("zzzznottaterm");
-        Program.Check("lexicon 查询: 未登录词不展开（负例）",
+        Program.Check("lexicon query: unknown words are not expanded (negative case)",
             !negative.CrossLingual.Contains("周杰 杰伦")
             && !negative.CrossLingual.Contains("jay chou"),
             string.Join("|", negative.CrossLingual));
 
         var single = Analyzer.AnalyzeQuery("周");
-        Program.Check("lexicon 查询: 单字不触发专名展开",
+        Program.Check("lexicon query: a single character does not trigger proper-noun expansion",
             !single.CrossLingual.Contains("jay chou"),
             string.Join("|", single.CrossLingual));
     }
@@ -96,14 +96,14 @@ internal static class LexiconCrossTests
     private static void DataPackMembership()
     {
         var pack = DataPack.Current;
-        Program.Check("lexicon: 数据包 manifest 含 lexicon_cross.tsv",
+        Program.Check("lexicon: the data pack manifest includes lexicon_cross.tsv",
             pack.Manifest.Files.Any(f => f.Name == LexiconCross.FileName),
             string.Join(",", pack.Manifest.Files.Select(f => f.Name)));
-        Program.Check("lexicon: 数据包可打开词表",
+        Program.Check("lexicon: the data pack lexicon opens",
             pack.TryOpen(LexiconCross.FileName, out var stream) && stream is not null,
             pack.Id);
         stream?.Dispose();
-        Program.Check("lexicon: 生产词表已装填（≥16 个 source）",
+        Program.Check("lexicon: the production lexicon is loaded (at least 16 sources)",
             LexiconCross.Count >= 16, LexiconCross.Count.ToString());
     }
 }

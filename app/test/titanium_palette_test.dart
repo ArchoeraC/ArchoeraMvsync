@@ -40,8 +40,8 @@ Uint8List _stripedCover({int w = 16, int h = 16}) {
 }
 
 void main() {
-  group('色彩空间工具', () {
-    test('srgbToOkLab：黑色为 0、白色亮度约 1', () {
+  group('color space helpers', () {
+    test('srgbToOkLab: black is 0, white lightness is about 1', () {
       final black = srgbToOkLab([0, 0, 0]);
       expect(black[0].abs(), lessThan(1e-6));
       expect(black[1].abs(), lessThan(1e-6));
@@ -53,7 +53,7 @@ void main() {
       expect(white[2].abs(), lessThan(1e-3));
     });
 
-    test('rgbToLab / labToRgb 往返一致', () {
+    test('rgbToLab / labToRgb round-trip consistently', () {
       final rgb = <double>[120, 80, 200];
       final round = labToRgb(rgbToLab(rgb));
       for (var i = 0; i < 3; i++) {
@@ -62,8 +62,8 @@ void main() {
     });
   });
 
-  group('颜色直方图', () {
-    test('跳过全透明像素并按 RGB 计数', () {
+  group('color histogram', () {
+    test('skips fully transparent pixels and counts by RGB', () {
       final rgba = Uint8List.fromList([
         10, 20, 30, 255, //
         10, 20, 30, 128, //
@@ -75,13 +75,13 @@ void main() {
       expect(entries.first.count, 2);
     });
 
-    test('空白图像返回空直方图', () {
+    test('a blank image yields an empty histogram', () {
       expect(buildColorHistogramFromRgba(Uint8List(0), 0, 0), isEmpty);
     });
   });
 
-  group('调色板生成', () {
-    test('三种算法均返回 4 色且颜色在 0..255', () {
+  group('palette generation', () {
+    test('all three algorithms return 4 colors within 0..255', () {
       final entries = buildColorHistogramFromRgba(_stripedCover(), 16, 16);
       for (final algo in [
         kPaletteAlgorithmAuto,
@@ -99,7 +99,7 @@ void main() {
       }
     });
 
-    test('同一封面同一算法结果确定', () {
+    test('the same cover yields a deterministic result per algorithm', () {
       final entries = buildColorHistogramFromRgba(_stripedCover(), 16, 16);
       for (final algo in [
         kPaletteAlgorithmAuto,
@@ -112,7 +112,7 @@ void main() {
       }
     });
 
-    test('单色封面不崩溃且 4 色一致', () {
+    test('a monochrome cover does not crash and yields 4 identical colors', () {
       final rgba = Uint8List.fromList(
         List.generate(4 * 4 * 4, (i) => i % 4 == 3 ? 255 : 90),
       );
@@ -132,15 +132,15 @@ void main() {
       }
     });
 
-    test('空直方图回退零色而不抛异常', () {
+    test('an empty histogram falls back to zero colors without throwing', () {
       final result = createTitaniumPalette([], kPaletteAlgorithmAuto);
       expect(result.palette.length, kTitaniumColorCount);
       expect(result.palette.first, [0, 0, 0]);
     });
   });
 
-  group('OkLab 输出', () {
-    test('默认配色与调色板均展平为 12 个浮点', () {
+  group('OkLab output', () {
+    test('the default palette flattens to 12 floats', () {
       final defaults = titaniumDefaultOkLab();
       expect(defaults.length, 12);
       expect(defaults.every((v) => v.isFinite), isTrue);
@@ -155,7 +155,7 @@ void main() {
       expect(ok.every((v) => v.isFinite), isTrue);
     });
 
-    test('paletteOrder 决定颜色落位顺序', () {
+    test('paletteOrder decides the color slot order', () {
       final palette = <ColorVec3>[
         [255, 0, 0],
         [0, 255, 0],

@@ -7,7 +7,7 @@
 /// 纯数据（无 FFI / 无 IO）：供原生查询（`indexer_ffi.dart` → C# `SearchQuery` /
 /// `SearchSession`）、绑定与服务编排（`search_service.dart`）复用。
 /// 字段语义对齐 `app/core/indexer` 的 C ABI / JSON（设计文档
-/// `docs/local-search-index-plan.md` §9.2 / §9.3）。
+/// `docs/archive/local-search-index-plan.md` §9.2 / §9.3）。
 library;
 
 /// 查询侧分析词元：与索引侧同构的分析结果（`era_analyze`）。

@@ -177,7 +177,10 @@ class VaultProcess {
     } on VaultVersionException {
       rethrow; // 版本异常有独立 fatal 语义（删副本 + 仅可退出），不包装
     } catch (e) {
-      throw VaultException('新库自验证失败：初始化写入的因子无法用刚输入的口令解锁（$e）；已回滚，旧库未动');
+      throw VaultException(
+        '新库自验证失败：初始化写入的因子无法用刚输入的口令解锁（$e）；已回滚，旧库未动',
+        reason: VaultErrorReason.selfVerifyFailed,
+      );
     }
     await s.close();
   }
@@ -254,7 +257,10 @@ class VaultProcess {
     final anchor = sp < 0 ? payload : payload.substring(0, sp);
     final recoveryCode = sp < 0 ? '' : payload.substring(sp + 1).trim();
     if (anchor.isEmpty || recoveryCode.isEmpty) {
-      throw VaultException('m2a 初始化响应缺少锚点或恢复码');
+      throw const VaultException(
+        'm2a 初始化响应缺少锚点或恢复码',
+        reason: VaultErrorReason.initResponseInvalid,
+      );
     }
     await _saveAnchor(dataDir, anchor);
     return (anchor: anchor, recoveryCode: recoveryCode);

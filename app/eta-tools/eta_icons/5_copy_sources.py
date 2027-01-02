@@ -20,8 +20,8 @@ for name, u in registry['glyphs'].items():
         missing.append(f'{name} <- source/{sub}/{u["glyph"]}.svg')
 
 if missing:
-    print(f'!! 归档缺失 {len(missing)} 个字形源:')
+    print(f'!! archive incomplete, {len(missing)} glyph sources missing:')
     for m in missing:
         print('  ', m)
     raise SystemExit(1)
-print(f'归档完整: source/ 覆盖 registry 全部 {len(registry["glyphs"])} 字形 ✓')
+print(f'archive complete: source/ covers all {len(registry["glyphs"])} glyphs in the registry ✓')

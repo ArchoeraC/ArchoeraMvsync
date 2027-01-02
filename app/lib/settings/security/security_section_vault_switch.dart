@@ -33,7 +33,7 @@ extension _SecuritySectionVaultSwitchActions on _SecuritySectionState {
       toast(l10n.toastKdfRepacked, type: ToastType.success);
     } on VaultException catch (e) {
       if (!mounted) return;
-      toast(e.message, type: ToastType.error);
+      toast(vaultErrorText(l10n, e), type: ToastType.error);
     } finally {
       if (mounted) setState(() => _deviceBusy = false);
       await _refreshVault();
@@ -157,12 +157,16 @@ extension _SecuritySectionVaultSwitchActions on _SecuritySectionState {
     } on VaultException catch (e) {
       snapshot?.restore(); // 回滚到切换前（旧方案继续可用）
       toast(
-        '${e.message}\n${l10n.toastSchemeSwitchFailedKept}',
+        '${vaultErrorText(l10n, e)}\n${l10n.toastSchemeSwitchFailedKept}',
         type: ToastType.error,
       );
     } catch (e) {
       snapshot?.restore();
-      toast('$e\n${l10n.toastSchemeSwitchFailedKept}', type: ToastType.error);
+      Log.w('vault', 'switch credential scheme failed: $e');
+      toast(
+        '${l10n.vaultErrGeneric}\n${l10n.toastSchemeSwitchFailedKept}',
+        type: ToastType.error,
+      );
     } finally {
       if (mounted) setState(() => _deviceBusy = false);
       await _refreshVault();
@@ -220,7 +224,7 @@ extension _SecuritySectionVaultSwitchActions on _SecuritySectionState {
         mode: ProcessStartMode.detached,
       );
     } catch (e) {
-      Log.e('vault', '重启应用失败（请手动重启）：$e');
+      Log.e('vault', 'restart app failed (please restart manually): $e');
     }
     await quitApplication(ref);
   }

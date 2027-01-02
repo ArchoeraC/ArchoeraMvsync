@@ -11,7 +11,7 @@ import os
 import subprocess
 
 from scorecard_config import W_CORR, W_COV
-from scorecard_io import load_f32_data, load_s16_raw, load_s16_wav, md5_file, parse_wav, probe
+from scorecard_io import load_f32_data, load_f32_raw, load_s16_raw, load_s16_wav, md5_file, parse_wav, probe
 from scorecard_metrics import corr_metrics
 from scorecard_scoring import grade, score_corr_lossy, score_memory, score_speed
 
@@ -120,6 +120,8 @@ def apply_lossy_corr(csv_rows, formats, measured):
         if ref_kind in ("s16raw", "s16wav"):
             ref_arr = load_s16_raw(ref_path) if ref_kind == "s16raw" else \
                 load_s16_wav(ref_path)
+        elif ref_kind == "f32raw":
+            ref_arr = load_f32_raw(ref_path)
         else:
             ref_arr = load_f32_data(ref_path)[0]
         ref_frames = len(ref_arr) // ref_ch
@@ -130,8 +132,9 @@ def apply_lossy_corr(csv_rows, formats, measured):
                 continue
             corr = rms16 = max16 = ""
             len_abs = ""
-            if m["kind"] == "f32wav":
-                arr = load_f32_data(m["outfile"])[0]
+            if m["kind"] in ("f32wav", "f32raw"):
+                arr = load_f32_data(m["outfile"])[0] if m["kind"] == "f32wav" else \
+                    load_f32_raw(m["outfile"])
                 cm = corr_metrics(arr, ref_arr, m["ch"], a_int=False, b_int=ref_int)
                 corr, rms16, max16 = cm["corr"], cm["rms16"], cm["max16"]
                 len_abs = abs(cm["len_a"] - ref_frames)

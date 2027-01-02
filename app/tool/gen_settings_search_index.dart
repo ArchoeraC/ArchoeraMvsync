@@ -117,26 +117,28 @@ void main(List<String> args) {
   final current = exists ? file.readAsStringSync() : '';
 
   if (current == generated) {
-    stdout.writeln('[gen-settings-index] 已是最新：${entries.length} 条');
+    stdout.writeln('[gen-settings-index] up to date: ${entries.length} entries');
     return;
   }
   if (checkOnly) {
     stderr.writeln(
-      '[gen-settings-index] 生成结果已过期，请运行：'
+      '[gen-settings-index] generated output is stale, run: '
       'dart run tool/gen_settings_search_index.dart',
     );
     exit(1);
   }
   file.parent.createSync(recursive: true);
   file.writeAsStringSync(generated);
-  stdout.writeln('[gen-settings-index] 已更新 $_outFile：${entries.length} 条');
+  stdout.writeln(
+    '[gen-settings-index] updated $_outFile: ${entries.length} entries',
+  );
 }
 
 /// 扫描 `lib/settings` 下所有 section 源码。
 List<_Entry> _scan() {
   final dir = Directory('lib/settings');
   if (!dir.existsSync()) {
-    stderr.writeln('请在 app/ 目录下运行（找不到 lib/settings）');
+    stderr.writeln('run from the app/ directory (lib/settings not found)');
     exit(2);
   }
 

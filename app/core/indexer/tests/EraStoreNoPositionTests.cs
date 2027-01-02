@@ -43,55 +43,55 @@ internal static class EraStoreNoPositionTests
         // ---- 免位置构建：PinyinLyrics 不写位置块 ----
         var noPosPath = Path.Combine(dir, "nopos", "search-1.eraindex");
         var (noPosResult, noPosRaw) = Build(noPosPath, noPositions: true);
-        Program.Check("免位置: 2 doc / 1 段",
+        Program.Check("positionless: 2 docs in 1 segment",
             noPosResult.SegmentCount == 1, noPosResult.SegmentCount.ToString());
 
         var (noPosDict, noPosPostings, noPosPostingsBody) = Readers(noPosRaw, noPosResult);
 
         var foundPy = noPosDict.TryFind(FieldId.PinyinLyrics, "tian", out var pyInfo);
-        Program.Check("免位置: PinyinLyrics 词条存在且 flags bit0 = 0",
+        Program.Check("positionless: the PinyinLyrics term exists with flags bit0 = 0",
             foundPy && (pyInfo.Flags & FlagHasPositions) == 0,
-            foundPy ? $"flags=0x{pyInfo.Flags:X2}" : "未命中");
-        Program.Check("免位置: PinyinLyrics 词条 df = 2", foundPy && pyInfo.Df == 2,
+            foundPy ? $"flags=0x{pyInfo.Flags:X2}" : "miss");
+        Program.Check("positionless: the PinyinLyrics term has df = 2", foundPy && pyInfo.Df == 2,
             pyInfo.Df.ToString());
 
         var foundTitle = noPosDict.TryFind(FieldId.Title, "晴天", out var titleInfo);
-        Program.Check("免位置: Title 词条 flags bit0 = 1",
+        Program.Check("positionless: the Title term has flags bit0 = 1",
             foundTitle && (titleInfo.Flags & FlagHasPositions) == FlagHasPositions,
-            foundTitle ? $"flags=0x{titleInfo.Flags:X2}" : "未命中");
+            foundTitle ? $"flags=0x{titleInfo.Flags:X2}" : "miss");
 
         // 按 §3.3.0.3 逐字节解析块头与块体，pos_off 在块最后 4B。
         var block = FirstBlock(noPosPostingsBody, pyInfo.PostOffset);
-        Program.Check("免位置: 倒排块 doc_count = 2", block.DocCount == 2,
+        Program.Check("positionless: the postings block has doc_count = 2", block.DocCount == 2,
             block.DocCount.ToString());
-        Program.Check("免位置: 倒排块头 flags bit0 = 0",
+        Program.Check("positionless: the postings block header has flags bit0 = 0",
             (block.Flags & FlagHasPositions) == 0, $"flags=0x{block.Flags:X2}");
-        Program.Check("免位置: 块头 flags 位于块偏移 +8（bit0 = 0）",
+        Program.Check("positionless: the block header flags sit at block offset +8 (bit0 = 0)",
             (noPosPostingsBody[(int)pyInfo.PostOffset + 8] & FlagHasPositions) == 0,
             noPosPostingsBody[(int)pyInfo.PostOffset + 8].ToString());
-        Program.Check("免位置: 块尾 pos_off = 0（逐字节读块最后 4B）",
+        Program.Check("positionless: the block tail pos_off = 0 (the final 4 bytes read byte by byte)",
             block.PosOff == 0
                 && BinaryPrimitives.ReadUInt32LittleEndian(
                     noPosPostingsBody.AsSpan(block.BlockEnd - 4, 4)) == 0,
             $"posOff={block.PosOff} end={block.BlockEnd}");
 
         var noPosCursor = noPosPostings.Open(pyInfo.PostOffset, pyInfo.Df);
-        Program.Check("免位置: 游标首个 doc 为 0 且 HasPositions = false",
+        Program.Check("positionless: the cursor starts at doc 0 with HasPositions = false",
             noPosCursor.Next() && noPosCursor.CurrentDoc == 0 && !noPosCursor.HasPositions,
             $"doc={noPosCursor.CurrentDoc} hasPos={noPosCursor.HasPositions}");
-        Program.Check("免位置: doc0 CurrentPositions 为空且 CurrentTf = 1",
+        Program.Check("positionless: doc0 has empty CurrentPositions and CurrentTf = 1",
             noPosCursor.CurrentPositions.IsEmpty && noPosCursor.CurrentTf == 1,
             $"tf={noPosCursor.CurrentTf}");
-        Program.Check("免位置: doc1 无位置且 CurrentTf = 1",
+        Program.Check("positionless: doc1 has no positions and CurrentTf = 1",
             noPosCursor.Next() && noPosCursor.CurrentDoc == 1
                 && noPosCursor.CurrentPositions.IsEmpty && noPosCursor.CurrentTf == 1,
             $"doc={noPosCursor.CurrentDoc} tf={noPosCursor.CurrentTf}");
-        Program.Check("免位置: 游标耗尽", !noPosCursor.Next(), noPosCursor.CurrentDoc.ToString());
+        Program.Check("positionless: the cursor exhausts", !noPosCursor.Next(), noPosCursor.CurrentDoc.ToString());
 
         using (var tian = new TermIter(noPosDict, noPosPostings, FieldId.PinyinLyrics, "tian"))
         {
             var docs = Show(Drain(tian));
-            Program.Check("免位置: TermIter 'tian' 召回 doc0 与 doc1", docs == "0,1", docs);
+            Program.Check("positionless: TermIter 'tian' recalls doc0 and doc1", docs == "0,1", docs);
         }
 
         using (var phrase = new PhraseIter(new IDocIter[]
@@ -102,36 +102,36 @@ internal static class EraStoreNoPositionTests
         {
             var docs = Show(Drain(phrase));
             // 引擎契约：任一子迭代器无位置 → 不校验相邻、按纯交集命中，Positioned 置 false。
-            Program.Check("免位置: 短语无位置可校验时降级为纯交集（doc0、Positioned=false）",
+            Program.Check("positionless: a phrase without positions degrades to a plain intersection (doc0, Positioned=false)",
                 docs == "0" && !phrase.Positioned, $"{docs}/{phrase.Positioned}");
         }
 
         var noPosReport = IndexVerifier.Verify(noPosPath);
-        Program.Check("免位置: IndexVerifier.Verify 通过", noPosReport.Ok,
+        Program.Check("positionless: IndexVerifier.Verify passes", noPosReport.Ok,
             string.Join("; ", noPosReport.Errors));
 
         // ---- 对照组：默认带位置 ----
         var posPath = Path.Combine(dir, "pos", "search-1.eraindex");
         var (posResult, posRaw) = Build(posPath, noPositions: false);
-        Program.Check("对照组: 2 doc / 1 段",
+        Program.Check("control group: 2 docs in 1 segment",
             posResult.SegmentCount == 1, posResult.SegmentCount.ToString());
 
         var (posDict, posPostings, posPostingsBody) = Readers(posRaw, posResult);
         var foundPosPy = posDict.TryFind(FieldId.PinyinLyrics, "tian", out var posPyInfo);
-        Program.Check("对照组: PinyinLyrics 词条 flags bit0 = 1",
+        Program.Check("control group: the PinyinLyrics term has flags bit0 = 1",
             foundPosPy && (posPyInfo.Flags & FlagHasPositions) == FlagHasPositions,
-            foundPosPy ? $"flags=0x{posPyInfo.Flags:X2}" : "未命中");
+            foundPosPy ? $"flags=0x{posPyInfo.Flags:X2}" : "miss");
 
         var posBlock = FirstBlock(posPostingsBody, posPyInfo.PostOffset);
-        Program.Check("对照组: 倒排块头 flags bit0 = 1 且 pos_off 非 0",
+        Program.Check("control group: the postings block header has flags bit0 = 1 and a non-zero pos_off",
             (posBlock.Flags & FlagHasPositions) != 0 && posBlock.PosOff != 0,
             $"flags=0x{posBlock.Flags:X2} posOff={posBlock.PosOff}");
 
         var posCursor = posPostings.Open(posPyInfo.PostOffset, posPyInfo.Df);
-        Program.Check("对照组: 游标 HasPositions = true",
+        Program.Check("control group: the cursor has HasPositions = true",
             posCursor.Next() && posCursor.HasPositions && posCursor.CurrentDoc == 0,
             $"doc={posCursor.CurrentDoc} hasPos={posCursor.HasPositions}");
-        Program.Check("对照组: doc0 位置序列为 [1]",
+        Program.Check("control group: doc0 positions are [1]",
             posCursor.CurrentDoc == 0
                 && posCursor.CurrentPositions.SequenceEqual(new[] { 1 }),
             Show(posCursor.CurrentPositions.ToArray()));
@@ -143,21 +143,21 @@ internal static class EraStoreNoPositionTests
                }, positioned: true))
         {
             var docs = Show(Drain(phrase));
-            Program.Check("对照组: 短语 [qing,tian] 命中 doc0 且保持位置校验",
+            Program.Check("control group: the phrase [qing,tian] hits doc0 and keeps position checks",
                 docs == "0" && phrase.Positioned, $"{docs}/{phrase.Positioned}");
         }
 
         // ---- 两版对照：体积与与位置无关的段 ----
-        Program.Check("两版对照: 免位置文件更短",
+        Program.Check("both versions: the positionless file is shorter",
             noPosRaw.Length < posRaw.Length, $"{noPosRaw.Length}/{posRaw.Length}");
 
         var noPosDocStore = Body(noPosRaw, Section(noPosResult.Manifest.Sections, SectionKind.DocStore));
         var posDocStore = Body(posRaw, Section(posResult.Manifest.Sections, SectionKind.DocStore));
-        Program.Check("两版对照: DocStore 段字节一致",
+        Program.Check("both versions: the DocStore segment bytes are identical",
             noPosDocStore.AsSpan().SequenceEqual(posDocStore),
             $"{noPosDocStore.Length}/{posDocStore.Length}");
 
-        Program.Check("两版对照: Dict / Postings 段长度不变",
+        Program.Check("both versions: Dict and Postings segment lengths are unchanged",
             Section(noPosResult.Manifest.Sections, SectionKind.Dict).Length
                 == Section(posResult.Manifest.Sections, SectionKind.Dict).Length
             && Section(noPosResult.Manifest.Sections, SectionKind.Postings).Length
@@ -165,7 +165,7 @@ internal static class EraStoreNoPositionTests
             $"{Section(noPosResult.Manifest.Sections, SectionKind.Postings).Length}"
                 + $"/{Section(posResult.Manifest.Sections, SectionKind.Postings).Length}");
 
-        Program.Check("两版对照: Positions 段因免位置变短",
+        Program.Check("both versions: the Positions segment shrinks without positions",
             Section(noPosResult.Manifest.Sections, SectionKind.Positions).Length
                 < Section(posResult.Manifest.Sections, SectionKind.Positions).Length,
             $"{Section(noPosResult.Manifest.Sections, SectionKind.Positions).Length}"

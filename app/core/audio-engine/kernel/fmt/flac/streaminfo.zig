@@ -648,7 +648,7 @@ fn makeStreamInfo() [streaminfo_size]u8 {
     };
 }
 
-test "streaminfo: fLaC 头 + STREAMINFO + SEEKTABLE 解析" {
+test "streaminfo: parse fLaC marker + STREAMINFO + SEEKTABLE" {
     const si = makeStreamInfo();
     // 块头：STREAMINFO（非最后）→ SEEKTABLE（最后）
     var stream = std.ArrayList(u8).empty;
@@ -679,12 +679,12 @@ test "streaminfo: fLaC 头 + STREAMINFO + SEEKTABLE 解析" {
     try testing.expectEqual(@as(u64, 64), r.pos);
 }
 
-test "streaminfo: 魔数错误 → Corrupt" {
+test "streaminfo: bad magic -> Corrupt" {
     var r = io.Reader.openMem("RIFFxxxx");
     try testing.expectError(error.Corrupt, parse(&r, testing.allocator));
 }
 
-test "streaminfo: STREAMINFO 缺失 → Corrupt" {
+test "streaminfo: missing STREAMINFO -> Corrupt" {
     var stream = std.ArrayList(u8).empty;
     defer stream.deinit(testing.allocator);
     try stream.appendSlice(testing.allocator, "fLaC");
@@ -693,7 +693,7 @@ test "streaminfo: STREAMINFO 缺失 → Corrupt" {
     try testing.expectError(error.Corrupt, parse(&r, testing.allocator));
 }
 
-test "streaminfo: STREAMINFO 尺寸非 34 → Corrupt" {
+test "streaminfo: STREAMINFO size other than 34 -> Corrupt" {
     var stream = std.ArrayList(u8).empty;
     defer stream.deinit(testing.allocator);
     try stream.appendSlice(testing.allocator, "fLaC");
@@ -703,7 +703,7 @@ test "streaminfo: STREAMINFO 尺寸非 34 → Corrupt" {
     try testing.expectError(error.Corrupt, parse(&r, testing.allocator));
 }
 
-test "streaminfo: STREAMINFO 重复出现 → Corrupt" {
+test "streaminfo: duplicated STREAMINFO -> Corrupt" {
     const si = makeStreamInfo();
     var stream = std.ArrayList(u8).empty;
     defer stream.deinit(testing.allocator);
@@ -716,7 +716,7 @@ test "streaminfo: STREAMINFO 重复出现 → Corrupt" {
     try testing.expectError(error.Corrupt, parse(&r, testing.allocator));
 }
 
-test "streaminfo: 未知块类型（保留值 / 127 INVALID）→ 跳过容错" {
+test "streaminfo: unknown block type (reserved or 127 INVALID) -> skipped" {
     // 仅有 type 127 + last 且无 STREAMINFO → 仍 Corrupt（STREAMINFO 缺失）
     var stream = std.ArrayList(u8).empty;
     defer stream.deinit(testing.allocator);
@@ -744,7 +744,7 @@ test "streaminfo: 未知块类型（保留值 / 127 INVALID）→ 跳过容错" 
     try testing.expectEqual(@as(u64, 56), r2.pos);
 }
 
-test "streaminfo: ID3v2 前置标签跳过（FLAC 规范允许）" {
+test "streaminfo: leading ID3v2 tag skipped (allowed by the FLAC spec)" {
     const junk: [32]u8 = @splat(0x41);
     var stream = std.ArrayList(u8).empty;
     defer stream.deinit(testing.allocator);
@@ -776,7 +776,7 @@ test "streaminfo: max_blocksize < 16 / bps < 4 → Corrupt" {
     try testing.expectError(error.Corrupt, parseStreamInfo(&bad2));
 }
 
-test "streaminfo: SEEKTABLE 尺寸非 18 倍数 → Corrupt" {
+test "streaminfo: SEEKTABLE size not a multiple of 18 -> Corrupt" {
     const si = makeStreamInfo();
     var stream = std.ArrayList(u8).empty;
     defer stream.deinit(testing.allocator);
@@ -789,7 +789,7 @@ test "streaminfo: SEEKTABLE 尺寸非 18 倍数 → Corrupt" {
     try testing.expectError(error.Corrupt, parse(&r, testing.allocator));
 }
 
-test "streaminfo: STREAMINFO 前的 SEEKTABLE → Corrupt（与 验收基准 一致）" {
+test "streaminfo: SEEKTABLE before STREAMINFO -> Corrupt (matches baseline)" {
     var stream = std.ArrayList(u8).empty;
     defer stream.deinit(testing.allocator);
     try stream.appendSlice(testing.allocator, "fLaC");
@@ -825,7 +825,7 @@ fn buildMetaStream(meta_type: u7, payload: []const u8) ![]u8 {
     return stream.toOwnedSlice(testing.allocator);
 }
 
-test "streaminfo: VORBIS_COMMENT 解析（大小写不敏感 + 首字段优先 + 未知键跳过）" {
+test "streaminfo: VORBIS_COMMENT parse (case-insensitive + first field wins + unknown keys skipped)" {
     var buf = std.ArrayList(u8).empty;
     defer buf.deinit(testing.allocator);
     try buf.appendSlice(testing.allocator, &le32(11)); // vendor_length "libFLAC 1.4"
@@ -857,7 +857,7 @@ test "streaminfo: VORBIS_COMMENT 解析（大小写不敏感 + 首字段优先 +
     try testing.expectEqualStrings("Great", result.meta.comment.?);
 }
 
-test "streaminfo: VORBIS_COMMENT 字段长度越界 → 容错停止（不 Corrupt）" {
+test "streaminfo: VORBIS_COMMENT field length out of range -> tolerant stop (no Corrupt)" {
     var buf = std.ArrayList(u8).empty;
     defer buf.deinit(testing.allocator);
     try buf.appendSlice(testing.allocator, &le32(0xFFFF_FFFF)); // vendor_length 声明超长（块内不足）
@@ -871,7 +871,7 @@ test "streaminfo: VORBIS_COMMENT 字段长度越界 → 容错停止（不 Corru
     try testing.expectEqual(@as(usize, 0), result.meta.tags.len);
 }
 
-test "streaminfo: VORBIS_COMMENT 全量 tags 保留 + REPLAYGAIN 解析" {
+test "streaminfo: VORBIS_COMMENT keeps all tags + REPLAYGAIN parse" {
     var buf = std.ArrayList(u8).empty;
     defer buf.deinit(testing.allocator);
     try buf.appendSlice(testing.allocator, &le32(4)); // vendor_length "FLAC"
@@ -914,7 +914,7 @@ test "streaminfo: VORBIS_COMMENT 全量 tags 保留 + REPLAYGAIN 解析" {
     try testing.expectEqualStrings("Demo", result.meta.title.?);
 }
 
-test "streaminfo: REPLAYGAIN 畸形值 → 保持 null（不崩溃）" {
+test "streaminfo: malformed REPLAYGAIN -> stays null (no crash)" {
     var buf = std.ArrayList(u8).empty;
     defer buf.deinit(testing.allocator);
     try buf.appendSlice(testing.allocator, &le32(4));
@@ -940,7 +940,7 @@ test "streaminfo: REPLAYGAIN 畸形值 → 保持 null（不崩溃）" {
     try testing.expectEqual(@as(usize, 2), result.meta.tags.len);
 }
 
-test "streaminfo: CUESHEET 解析（track/index → cue_points）" {
+test "streaminfo: CUESHEET parse (track/index -> cue_points)" {
     var hdr: [396]u8 = @splat(0);
     hdr[136] = 0x80; // is_cd = 1
     hdr[137] = 2; // num_tracks = 2
@@ -982,7 +982,7 @@ test "streaminfo: CUESHEET 解析（track/index → cue_points）" {
     try testing.expectEqual(@as(u32, 2), result.cue_points[2].id);
 }
 
-test "streaminfo: CUESHEET 声明 track 数超载 → clamp 保留已解析点" {
+test "streaminfo: CUESHEET declares too many tracks -> clamp and keep parsed points" {
     var hdr: [396]u8 = @splat(0);
     hdr[137] = 10; // 声明 10 个 track，块内只有 2 个
     var t1: [36]u8 = @splat(0);
@@ -1014,7 +1014,7 @@ test "streaminfo: CUESHEET 声明 track 数超载 → clamp 保留已解析点" 
     try testing.expectEqual(@as(u32, 200), result.cue_points[1].position);
 }
 
-test "streaminfo: PICTURE 解析（type/mime/desc/尺寸/数据）" {
+test "streaminfo: PICTURE parse (type/mime/desc/size/data)" {
     var buf = std.ArrayList(u8).empty;
     defer buf.deinit(testing.allocator);
     try buf.appendSlice(testing.allocator, &be32(3)); // picture_type = front cover
@@ -1047,7 +1047,7 @@ test "streaminfo: PICTURE 解析（type/mime/desc/尺寸/数据）" {
     try testing.expectEqualSlices(u8, &.{ 0xFF, 0xD8, 0xFF, 0xE0 }, pic.data);
 }
 
-test "streaminfo: PICTURE 字段截断 → 放弃该图（不 Corrupt）且块对齐不破坏后续块" {
+test "streaminfo: truncated PICTURE field -> drop the image (no Corrupt) and keep later blocks aligned" {
     // 畸形 PICTURE：mime_len 声明 0xFFFF 但块内只有 6 字节 → 读 6 字节后块耗尽
     var bad_pic = std.ArrayList(u8).empty;
     defer bad_pic.deinit(testing.allocator);
@@ -1088,7 +1088,7 @@ test "streaminfo: PICTURE 字段截断 → 放弃该图（不 Corrupt）且块�
     try testing.expectEqualStrings("OK", result.meta.title.?);
 }
 
-test "streaminfo: PICTURE data 声明超块 → data 截断到可用（不 Corrupt）" {
+test "streaminfo: PICTURE data size exceeds the block -> clamp data (no Corrupt)" {
     var buf = std.ArrayList(u8).empty;
     defer buf.deinit(testing.allocator);
     try buf.appendSlice(testing.allocator, &be32(3)); // type

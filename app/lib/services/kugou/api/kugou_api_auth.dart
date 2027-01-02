@@ -116,40 +116,39 @@ mixin _KugouAuthMixin on _KugouApiBase {
     try {
       return await run();
     } on KgRiskVerifyException catch (e) {
+      final l10n = currentL10n();
       final handler = riskVerifyHandler;
       if (handler == null) {
-        throw KgRiskVerifyRequiredException('酷狗要求完成安全验证，请稍后重试。');
+        throw KgRiskVerifyRequiredException(l10n.kgErrRiskVerifyLater);
       }
 
       final KgVerifyInfo info;
       try {
         info = await getRiskVerifyInfo(e.eventId);
       } catch (_) {
-        throw KgRiskVerifyRequiredException('获取酷狗安全验证信息失败，请稍后重试或在酷狗官方客户端完成验证。');
+        throw KgRiskVerifyRequiredException(l10n.kgErrRiskVerifyInfoFailed);
       }
       final outcome = await _runRiskVerify(info);
       switch (outcome) {
         case KgRiskVerifyOutcome.verified:
           break;
         case KgRiskVerifyOutcome.cancelled:
-          throw KgRiskVerifyRequiredException('已取消安全验证，操作未完成。');
+          throw KgRiskVerifyRequiredException(l10n.kgErrRiskVerifyCancelled);
         case KgRiskVerifyOutcome.unsupported:
           throw KgRiskVerifyRequiredException(
             info.isTencentCaptcha
-                ? '酷狗要求腾讯人机验证（TCaptcha），请打开酷狗官方客户端完成安全验证后重试。'
-                : '酷狗要求完成安全验证（类型 ${info.vType}），请在酷狗官方客户端完成后重试。',
+                ? l10n.kgErrRiskVerifyCaptcha
+                : l10n.kgErrRiskVerifyType(type: '${info.vType}'),
           );
         case KgRiskVerifyOutcome.failed:
-          throw KgRiskVerifyRequiredException('安全验证未通过，请在酷狗官方客户端完成验证后重试。');
+          throw KgRiskVerifyRequiredException(l10n.kgErrRiskVerifyFailed);
       }
 
       try {
         return await run();
       } on KgRiskVerifyException {
         // 验证通过但原请求仍被拦截：通常需要官方客户端完成后续验证。
-        throw KgRiskVerifyRequiredException(
-          '安全验证已通过，但操作仍被拦截。请在酷狗官方客户端完成验证后再试。',
-        );
+        throw KgRiskVerifyRequiredException(l10n.kgErrRiskVerifyStillBlocked);
       }
     }
   }
@@ -231,7 +230,7 @@ mixin _KugouAuthMixin on _KugouApiBase {
     final token = map['token']?.toString() ?? '';
     final userid = map['userid']?.toString() ?? '';
     if (token.isEmpty || userid.isEmpty) {
-      throw KgApiException('登录响应缺少 token/userid');
+      throw KgApiException(currentL10n().loginKugouResponseMissingToken);
     }
     saveSession(token, userid, nickname: map['nickname']?.toString());
     await refreshUserInfo();

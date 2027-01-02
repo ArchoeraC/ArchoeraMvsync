@@ -184,18 +184,14 @@ extension _AppearanceWidgetMethods on _AppearanceSectionState {
     AppLocalizations l10n,
   ) {
     final selected = current ?? _AppearanceSectionState._localeSystem;
-    return Theme(
-      data: Theme.of(context).copyWith(
-        hoverColor: Colors.transparent,
-        splashColor: Colors.transparent,
-        highlightColor: Colors.transparent,
-      ),
-      child: Container(
+    // 不再用 Theme(copyWith: transparent) 禁掉下拉反馈：改用 Material +
+    // DropdownButton，由全局状态色提供 hover/pressed 反馈。
+    return Material(
+      color: scheme.onSurface.withValues(alpha: 0.06),
+      borderRadius: BorderRadius.circular(AppRadius.control),
+      clipBehavior: Clip.antiAlias,
+      child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-        decoration: BoxDecoration(
-          color: scheme.onSurface.withValues(alpha: 0.06),
-          borderRadius: BorderRadius.circular(AppRadius.control),
-        ),
         child: DropdownButton<String>(
           value: selected,
           isDense: true,
@@ -262,11 +258,14 @@ extension _AppearanceWidgetMethods on _AppearanceSectionState {
             message: v == null
                 ? l10n.settingsAccentDefaultTooltip
                 : '#${(v & 0xFFFFFF).toRadixString(16).toUpperCase()}',
-            child: InkWell(
-              customBorder: const CircleBorder(),
+            child: SStateLayer(
               onTap: () {
                 ref.read(appPrefsProvider.notifier).setAccent(v);
               },
+              borderRadius: BorderRadius.circular(100),
+              selected: accent == v,
+              stateColor: v == null ? scheme.primary : Color(v),
+              excludeFromSemantics: true,
               child: SettingSwatchCircle(
                 color: v == null ? scheme.primary : Color(v),
                 selected: accent == v,
@@ -281,9 +280,12 @@ extension _AppearanceWidgetMethods on _AppearanceSectionState {
         const SizedBox(width: 4),
         Tooltip(
           message: l10n.settingsAccentCustomTooltip,
-          child: InkWell(
-            customBorder: const CircleBorder(),
+          child: SStateLayer(
             onTap: () => _pickAccent(scheme, accent, l10n),
+            borderRadius: BorderRadius.circular(100),
+            selected: customSelected,
+            stateColor: currentColor,
+            excludeFromSemantics: true,
             child: SettingSwatchCircle(
               color: currentColor,
               selected: customSelected,

@@ -23,6 +23,7 @@ import 'package:archoera_mvsync/services/playback/playback_notifier.dart';
 import 'package:archoera_mvsync/services/playback/playback_state.dart';
 import 'package:archoera_mvsync/stores/app_prefs.dart';
 import 'package:archoera_mvsync/stores/lyrics_provider.dart';
+import 'package:archoera_mvsync/widgets/player/playback_progress_slider.dart';
 import 'package:archoera_mvsync/widgets/player/player_cover.dart';
 import 'package:archoera_mvsync/widgets/player/player_lyrics_block.dart';
 
@@ -44,6 +45,11 @@ class _StubPrefs extends AppPrefsNotifier {
       autoCenter: autoCenter,
       followCoverColor: followCoverColor,
     );
+  }
+
+  @override
+  void setAutoImmersive(bool value) {
+    state = state.copyWithAutoImmersive(value);
   }
 }
 
@@ -97,7 +103,7 @@ Future<void> _selectLayout(WidgetTester tester, String label) async {
 }
 
 void main() {
-  testWidgets('新布局共享元素从旧矩形移动到自身矩形', (tester) async {
+  testWidgets('shared elements move from the old rect to their own rect in the new layout', (tester) async {
     await tester.binding.setSurfaceSize(const Size(1200, 720));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     final container = _container();
@@ -125,12 +131,12 @@ void main() {
     expect(
       coverMid.width,
       greaterThan(coverStart.width + 40),
-      reason: '新封面应从旧位置向整幅封面位置放大',
+      reason: 'the new cover should scale up from the old position to the full artwork position',
     );
     expect(
       (infoMid.center.dx - infoStart.center.dx).abs(),
       greaterThan(40),
-      reason: '曲目信息应移动到新布局的信息位',
+      reason: 'track info should move to the info slot of the new layout',
     );
 
     // 结束：旧布局卸载，新布局元素落在自身位置。
@@ -141,7 +147,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('歌词从旧矩形落到新布局实际矩形（非硬编码）', (tester) async {
+  testWidgets('lyrics land from the old rect onto the real rect of the new layout (not hardcoded)', (tester) async {
     // 非默认窗口尺寸：目标位置必须由新布局实时测量，而不是写死坐标。
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(1366, 768);
@@ -171,7 +177,7 @@ void main() {
     expect(
       (nearEnd.left - start.left).abs(),
       greaterThan(20),
-      reason: '歌词应确实从旧布局位置移动',
+      reason: 'lyrics should really move from the old layout position',
     );
 
     await tester.pump(const Duration(milliseconds: 100));
@@ -184,7 +190,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('竖向窗口：播放页切为单列竖向布局且不溢出', (tester) async {
+  testWidgets('vertical window: the player switches to a single-column vertical layout without overflow', (tester) async {
     await tester.binding.setSurfaceSize(const Size(640, 960));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     final container = _container();
@@ -209,7 +215,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
   });
 
-  testWidgets('竖向窗口下三套布局切换共享元素仍正常', (tester) async {
+  testWidgets('shared elements still work when switching across all three layouts in a vertical window', (tester) async {
     await tester.binding.setSurfaceSize(const Size(640, 960));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     final container = _container();
@@ -230,5 +236,60 @@ void main() {
     // 经典布局使用自己的封面块，不应再出现默认布局的 PlayerCoverBlock。
     expect(find.byType(PlayerCoverBlock), findsNothing);
     expect(find.byType(PlayerFullscreenCover), findsNothing);
+  });
+
+  testWidgets('dragging the progress bar under auto immersion: controls do not follow the hide timeout', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(1200, 720));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final container = _container();
+    addTearDown(container.dispose);
+    container.read(appPrefsProvider.notifier).setAutoImmersive(true);
+    await _pumpPage(tester, container);
+
+    // 基线：不操作，5 秒后底栏控件应淡出。
+    await tester.pump(const Duration(seconds: 6));
+    final baseline = find.byType(PlaybackProgressSlider);
+    expect(baseline, findsOneWidget);
+
+    // 指针抖动唤起控件并开始拖动进度条。
+    final slider = tester.getCenter(baseline);
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: slider);
+    await tester.pump();
+    await mouse.moveTo(slider + const Offset(4, 0));
+    await tester.pump();
+    final drag = await tester.startGesture(slider);
+    await drag.moveBy(const Offset(60, 0));
+    await tester.pump();
+
+    // 拖动期间长时间不操作：控件仍可见（不触发 5 秒隐藏超时）。
+    await tester.pump(const Duration(seconds: 8));
+    expect(
+      tester
+          .widget<IgnorePointer>(
+            find
+                .ancestor(of: baseline, matching: find.byType(IgnorePointer))
+                .first,
+          )
+          .ignoring,
+      isFalse,
+      reason: 'controls must stay interactive while dragging (not hidden)',
+    );
+
+    await drag.up();
+    await tester.pump();
+    await mouse.removePointer();
+    await tester.pump(const Duration(seconds: 6));
+    expect(
+      tester
+          .widget<IgnorePointer>(
+            find
+                .ancestor(of: baseline, matching: find.byType(IgnorePointer))
+                .first,
+          )
+          .ignoring,
+      isTrue,
+      reason: 'controls should hide again after release and timeout',
+    );
   });
 }

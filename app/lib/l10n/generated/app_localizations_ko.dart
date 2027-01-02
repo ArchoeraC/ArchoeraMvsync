@@ -411,6 +411,23 @@ class AppLocalizationsKo extends AppLocalizations {
   String get settingsCloseBehaviorQuit => '바로 종료';
 
   @override
+  String get settingsShutdownNotice => '종료 / 로그아웃 알림';
+
+  @override
+  String get settingsShutdownNoticeDesc =>
+      '시스템 종료 또는 로그아웃 시 종료 전 카운트다운을 표시합니다 (0 = 저장 후 즉시 종료)';
+
+  @override
+  String settingsShutdownNoticeValue({required Object seconds}) {
+    return '$seconds초';
+  }
+
+  @override
+  String shutdownNoticeCountdown({required Object seconds}) {
+    return '세션이 종료됩니다. 앱은 $seconds초 후 종료됩니다';
+  }
+
+  @override
   String get commonCloseConfirmTitle => '앱 종료';
 
   @override
@@ -2133,18 +2150,18 @@ class AppLocalizationsKo extends AppLocalizations {
       '디코딩 엔진은 앱 시작 시 로드되므로 변경 사항은 콜드 재시작 후에 적용됩니다.';
 
   @override
-  String get settingsEngineStableDesc => 'FFmpeg 디코딩 커널. 검증되었으며 기본값입니다.';
+  String get settingsEngineFfmpegDesc => 'FFmpeg 디코딩 커널. 검증되었으며 기본값입니다.';
 
   @override
   String get settingsEngineEraAudioDesc =>
       '자체 개발 디코딩 커널. 신규이며 성능·메모리는 벤치마크 중입니다.';
 
   @override
-  String get settingsEngineExperimental => '실험적';
+  String get settingsEngineBeta => 'Beta';
 
   @override
   String get settingsEngineEraAudioNote =>
-      '실험적 커널: 성능과 메모리 사용량은 아직 벤치마크 중이며 일부 포맷·기기에서 문제가 발생할 수 있습니다. 문제가 있으면 이 설정에서 Stable로 되돌릴 수 있습니다.';
+      'Beta 커널: 성능과 메모리 사용량은 아직 벤치마크 중이며 일부 포맷·기기에서 문제가 발생할 수 있습니다. 문제가 있으면 이 설정에서 FFmpeg로 되돌릴 수 있습니다.';
 
   @override
   String get settingsEngineRestartTitle => '재시작 필요';
@@ -3042,7 +3059,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get settingsSecurityNote =>
-      '기기의 모든 계정 자격 증명과 로그인 세션(스트리밍 서버 비밀번호, NT/KG 로그인 상태, 로컬 Subsonic 계정)을 되돌릴 수 없게 삭제하고 플랫폼 토큰을 무효화합니다. 라이브러리·기록·다운로드 파일에는 영향을 주지 않습니다.';
+      '기기의 모든 계정 자격 증명과 로그인 세션(스트리밍 서버 비밀번호, NT/KG 로그인 상태)을 되돌릴 수 없게 삭제하고 플랫폼 토큰을 무효화합니다. 라이브러리·기록·다운로드 파일에는 영향을 주지 않습니다.';
 
   @override
   String get settingsSecurityStreaming => '스트리밍 서버 자격 증명';
@@ -3062,10 +3079,16 @@ class AppLocalizationsKo extends AppLocalizations {
   String get settingsSecuritySessionDesc => 'NT / KG 로그인 상태';
 
   @override
-  String get settingsSecurityUserDb => '로컬 사용자 데이터베이스';
+  String get settingsSecurityIntegrityHashOnly =>
+      '네이티브 라이브러리 무결성: 다이제스트만 검증 (매니페스트에 서명이 없음)';
 
   @override
-  String get settingsSecurityUserDbDesc => 'Subsonic 계정 및 즐겨찾기 데이터';
+  String get settingsSecurityIntegrityMissing =>
+      '네이티브 라이브러리 무결성 검사가 비활성 상태입니다: 이 설치에 무결성 매니페스트가 없습니다. 재설치를 권장합니다.';
+
+  @override
+  String get settingsSecurityIntegrityTampered =>
+      '네이티브 라이브러리 무결성 검사에 실패했습니다: 매니페스트 서명이 유효하지 않습니다. 재설치를 권장합니다.';
 
   @override
   String get settingsSecurityLoggedIn => '로그인됨';
@@ -3420,6 +3443,13 @@ class AppLocalizationsKo extends AppLocalizations {
   String get vaultCrashDismiss => '확인';
 
   @override
+  String get vaultDegradedTitle => '자격 증명 보관소를 사용할 수 없습니다';
+
+  @override
+  String get vaultDegradedDesc =>
+      '자격 증명 보관소 구성 요소가 없거나 실행할 수 없거나 보안 소프트웨어에 의해 차단되었습니다. 현재 로그인 상태는 이번 세션에서만 유지되며 재시작 후에는 다시 로그인해야 합니다. 앱을 다시 설치하거나 native/archoera-vault가 격리되었는지, 실행 권한이 있는지 확인하세요.';
+
+  @override
   String get vaultVersionTitle => '자격 증명 vault 버전 이상';
 
   @override
@@ -3476,12 +3506,6 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get settingsAudioEngineDesc => '내장 C 엔진（miniaudio）· 네이티브 트랜스코딩/스캔 FFI';
-
-  @override
-  String get settingsSubsonicServer => 'Subsonic 서버';
-
-  @override
-  String get settingsSubsonicDesc => 'Go FFI（내장）· 자체 호스팅 음악 라이브러리';
 
   @override
   String get settingsAboutDesc =>
@@ -4043,9 +4067,6 @@ class AppLocalizationsKo extends AppLocalizations {
   String get settingsSearchStorageSubtitle => '미디어 라이브러리 · 사용자 DB 경로';
 
   @override
-  String get settingsSearchAboutSubtitle => '오디오 엔진 · Subsonic 서버';
-
-  @override
   String get repeatModeList => '목록 반복';
 
   @override
@@ -4212,7 +4233,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get streamingHintDetail =>
-      '스트리밍 서버를 추가하여 서버의 음악을 탐색하고 재생합니다 (Subsonic 계열 / Jellyfin / Emby, 내장 로컬 Subsonic 서버 포함).';
+      '스트리밍 서버를 추가하여 서버의 음악을 탐색하고 재생합니다 (Subsonic 계열 / Jellyfin / Emby / Songloft).';
 
   @override
   String get streamingServerAdd => '서버 추가';
@@ -4308,12 +4329,6 @@ class AppLocalizationsKo extends AppLocalizations {
   String streamingServerPortNote({required Object port, required Object type}) {
     return '기본 포트: $port ($type). 비우면 프로토콜 기본 포트를 사용합니다.';
   }
-
-  @override
-  String get streamingServerLocalTitle => '내장 로컬 서버';
-
-  @override
-  String get streamingServerLocalDesc => '내장 Subsonic 서버 사용 (로컬 라이브러리)';
 
   @override
   String get streamingServerUsername => '사용자 이름';
@@ -5964,377 +5979,6 @@ class AppLocalizationsKo extends AppLocalizations {
   String get settingsMcpLanAddress => 'LAN 주소';
 
   @override
-  String get settingsMcpShell => '명령줄 shell';
-
-  @override
-  String get settingsMcpShellDesc =>
-      '켜면 터미널에서 `<exe> archoerashell …` 사용(창을 열지 않음). 끄면 하위 명령은 오류로 종료됩니다';
-
-  @override
-  String get settingsMcpShellUsage => '명령 예시';
-
-  @override
-  String get settingsMcpShellCopy => '복사';
-
-  @override
-  String get settingsMcpShellCopied => '명령 예시를 복사했습니다';
-
-  @override
-  String get mcpShellUsage =>
-      'archoerashell — ArchoeraMvsync 명령줄 제어(Unix 스타일)\n\n사용법:\n  archoera_mvsync archoerashell [전역 옵션] <명령> [인수...]\n\n안내:\n  <명령> --help 또는 help <명령> 으로 개별 사용법을 봅니다.\n\n전역 옵션:\n  -h, --help            이 도움말 표시\n  -V, --version         버전 표시\n  -j, --json            JSON 출력(스크립트용)\n  -q, --quiet           오류만 출력\n      --host <host>     서버 주소(기본 127.0.0.1)\n  -p, --port <port>     서버 포트(기본: 앱 설정)\n  -k, --key  <key>      접근 키(기본: 앱 설정)\n\n재생:\n  status / now-playing / play|pause|toggle|stop|next|prev\n  seek <ms> / volume <0..1> / repeat <off|list|one> / shuffle <on|off>\n  quality <lq|sq|hq|lossless|hi-res> / play-track <ref>\n\n대기열:\n  queue [list|play <index>|add <ref>...|rm <index>|move <from> <to>|clear]\n\n검색 / 라이브러리:\n  search <source> <검색어> [-n n] [-p page]\n  search-all <검색어> [-n n]\n  library [검색어] [-n n] [--offset n] / library-random / library-stats\n\n즐겨찾기 / 기록 / 가사:\n  like|unlike|like-status <ref> / list-liked <source> [-n n]\n  history [-n n] / history-clear / lyrics\n\n다운로드:\n  download [list|add <ref>... [--quality <q>]|cancel <id>|remove <id>]\n\n기타:\n  theme <light|dark|system> / sleep <분>|--end / sleep-cancel\n  prefs [키...] / tools / info / call <도구> [--json <json>]\n\n예:\n  archoera_mvsync archoerashell status\n  archoera_mvsync archoerashell search netease 아이유 -n 10\n  archoera_mvsync archoerashell play-track netease:186016\n  archoera_mvsync archoerashell --json library 아이유';
-
-  @override
-  String get mcpShellHint =>
-      '<명령> --help 또는 help <명령> 으로 개별 사용법을 봅니다(예: archoerashell search --help).';
-
-  @override
-  String get mcpShellUsageError => '사용법 오류';
-
-  @override
-  String get mcpShellErrorPrefix => '오류';
-
-  @override
-  String get mcpShellDisabled =>
-      'archoerashell이 설정에서 꺼져 있습니다(MCP 연동 → 명령줄 shell).';
-
-  @override
-  String get mcpShellElevatedRefused =>
-      'archoerashell을 root/관리자로 실행하는 것을 거부했습니다. CLI와 MCP 자격 증명에는 관리자 권한이 필요하지 않으며, 권한을 높이면 설정·로그 소유자 위험이 커집니다. 일반 사용자로 다시 실행하세요. 컨테이너/CI에서 정말 필요할 때만 ARCHOERA_ALLOW_ELEVATED=1을 명시하세요.';
-
-  @override
-  String get mcpShellHelpStatus =>
-      '사용법: archoerashell status\n\n재생 상태를 표시: 재생/일시정지, 곡, 위치, 볼륨, 반복/셔플.';
-
-  @override
-  String get mcpShellHelpNowPlaying =>
-      '사용법: archoerashell now-playing\n\n현재 곡과 위치만 표시.';
-
-  @override
-  String get mcpShellHelpPlay => '사용법: archoerashell play\n\n재생 시작/재개.';
-
-  @override
-  String get mcpShellHelpPause => '사용법: archoerashell pause\n\n일시정지.';
-
-  @override
-  String get mcpShellHelpToggle => '사용법: archoerashell toggle\n\n재생/일시정지 전환.';
-
-  @override
-  String get mcpShellHelpStop => '사용법: archoerashell stop\n\n재생 정지.';
-
-  @override
-  String get mcpShellHelpNext => '사용법: archoerashell next\n\n다음 곡으로.';
-
-  @override
-  String get mcpShellHelpPrev =>
-      '사용법: archoerashell prev\n\n이전 곡으로(previous와 동일).';
-
-  @override
-  String get mcpShellHelpPrevious =>
-      '사용법: archoerashell previous\n\n이전 곡으로(prev와 동일).';
-
-  @override
-  String get mcpShellHelpSeek =>
-      '사용법: archoerashell seek <ms>\n\n지정 위치로 이동.\n예: archoerashell seek 30000';
-
-  @override
-  String get mcpShellHelpVolume =>
-      '사용법: archoerashell volume <0..1>\n\n볼륨 설정.\n예: archoerashell volume 0.6';
-
-  @override
-  String get mcpShellHelpRepeat =>
-      '사용법: archoerashell repeat <off|list|one>\n\n반복 모드 설정.';
-
-  @override
-  String get mcpShellHelpShuffle =>
-      '사용법: archoerashell shuffle <on|off>\n\n셔플 전환.';
-
-  @override
-  String get mcpShellHelpQuality =>
-      '사용법: archoerashell quality <lq|sq|hq|lossless|hi-res>\n\n음질 전환.';
-
-  @override
-  String get mcpShellHelpPlayTrack =>
-      '사용법: archoerashell play-track <ref>\n\n지정한 곡 재생(ref는 source:id).\n예: archoerashell play-track netease:186016';
-
-  @override
-  String get mcpShellHelpSearch =>
-      '사용법: archoerashell search <소스> <검색어> [-n 개수] [-p 페이지]\n\n지정 소스에서 곡 검색.\n  소스: netease | kugou | qqmusic\n  -n, --limit <n>   결과 수(1-50, 기본 20)\n  -p, --page <n>    페이지(1부터)\n예: archoerashell search netease 아이유 -n 10';
-
-  @override
-  String get mcpShellHelpSearchAll =>
-      '사용법: archoerashell search-all <검색어> [-n 소스당]\n\n활성화된 모든 소스를 검색하고 소스별로 묶어 표시.\n  -n, --limit <n>   소스당 결과(1-30, 기본 10)';
-
-  @override
-  String get mcpShellHelpQueue =>
-      '사용법: archoerashell queue [하위 명령]\n\n  queue                     대기열 보기\n  queue play <index>        항목 재생\n  queue add <ref>...        추가(--position next|end, 기본 next)\n  queue rm <index>          항목 제거\n  queue move <from> <to>    순서 변경\n  queue clear               대기열 비우기';
-
-  @override
-  String get mcpShellHelpLibrary =>
-      '사용법: archoerashell library [검색어] [-n 개수] [--offset n]\n\n로컬 라이브러리 검색. 검색어 생략 시 전체.';
-
-  @override
-  String get mcpShellHelpLibraryRandom =>
-      '사용법: archoerashell library-random [-n 개수]\n\n로컬 곡 무작위 추출(기본 20).';
-
-  @override
-  String get mcpShellHelpLibraryStats =>
-      '사용법: archoerashell library-stats\n\n로컬 라이브러리 통계: 곡 수 / 총 크기 / 총 재생 시간.';
-
-  @override
-  String get mcpShellHelpPrefs =>
-      '사용법: archoerashell prefs [키...]\n\n앱 환경설정 읽기(읽기 전용, 민감 키 제외). 키 생략 시 전체.';
-
-  @override
-  String get mcpShellHelpTheme =>
-      '사용법: archoerashell theme <light|dark|system>\n\n테마 모드 전환.';
-
-  @override
-  String get mcpShellHelpLike =>
-      '사용법: archoerashell like <ref>\n\n지정한 곡을 즐겨찾기에 추가.';
-
-  @override
-  String get mcpShellHelpUnlike =>
-      '사용법: archoerashell unlike <ref>\n\n지정한 곡을 즐겨찾기에서 제거.';
-
-  @override
-  String get mcpShellHelpLikeStatus =>
-      '사용법: archoerashell like-status <ref>\n\n지정한 곡의 즐겨찾기 여부 조회.';
-
-  @override
-  String get mcpShellHelpListLiked =>
-      '사용법: archoerashell list-liked <소스> [-n 개수]\n\n해당 소스의 즐겨찾기 목록(미로그인 시 비어 있음).';
-
-  @override
-  String get mcpShellHelpHistory =>
-      '사용법: archoerashell history [-n 개수]\n\n재생 기록(최신순, 기본 50).';
-
-  @override
-  String get mcpShellHelpHistoryClear =>
-      '사용법: archoerashell history-clear\n\n재생 기록 지우기.';
-
-  @override
-  String get mcpShellHelpLyrics => '사용법: archoerashell lyrics\n\n현재 곡의 가사 줄.';
-
-  @override
-  String get mcpShellHelpDownload =>
-      '사용법: archoerashell download [하위 명령]\n\n  download [list] [-n 개수]            다운로드 목록\n  download add <ref>... [--quality]     다운로드 추가\n  download cancel <taskId>              작업 취소\n  download remove <taskId>              기록 제거(파일은 유지)';
-
-  @override
-  String get mcpShellHelpSleep =>
-      '사용법: archoerashell sleep <분> | sleep --end\n\n수면 타이머: 분 단위 또는 --end 로 현재 곡 후 일시정지.';
-
-  @override
-  String get mcpShellHelpSleepCancel =>
-      '사용법: archoerashell sleep-cancel\n\n수면 타이머 해제.';
-
-  @override
-  String get mcpShellHelpInfo =>
-      '사용법: archoerashell info\n\n서비스 정보: 앱 버전, 포트, 엔드포인트, 활성 기능.';
-
-  @override
-  String get mcpShellHelpTools =>
-      '사용법: archoerashell tools\n\n활성 도구 목록(이름 / 기능 / 설명).';
-
-  @override
-  String get mcpShellHelpCall =>
-      '사용법: archoerashell call <도구> [--json <json>]\n\n활성 도구를 직접 호출. 인수는 JSON 객체.';
-
-  @override
-  String mcpShellErrUnknownCommand({required String command}) {
-    return '알 수 없는 명령: $command';
-  }
-
-  @override
-  String mcpShellErrUnknownOption({required String option}) {
-    return '알 수 없는 옵션: $option';
-  }
-
-  @override
-  String mcpShellErrNeedValue({required String option}) {
-    return '옵션 $option에 값이 필요합니다';
-  }
-
-  @override
-  String mcpShellErrBadPort({required String value}) {
-    return '잘못된 포트: $value';
-  }
-
-  @override
-  String mcpShellErrConnect({
-    required String host,
-    required int port,
-    required String reason,
-  }) {
-    return '$host:$port에 연결할 수 없습니다($reason)';
-  }
-
-  @override
-  String get mcpShellErrConnectHint => '앱이 실행 중이고 설정에서 MCP 접근이 켜져 있는지 확인하세요.';
-
-  @override
-  String mcpShellErrHttp({required String message}) {
-    return 'HTTP 오류: $message';
-  }
-
-  @override
-  String mcpShellErrTimeout({required String host, required int port}) {
-    return '연결 시간 초과: $host:$port';
-  }
-
-  @override
-  String get mcpShellLblPlaying => '재생 중';
-
-  @override
-  String get mcpShellLblPaused => '일시정지';
-
-  @override
-  String get mcpShellLblBuffering => '버퍼링 중';
-
-  @override
-  String get mcpShellLblVolume => '볼륨';
-
-  @override
-  String get mcpShellLblQuality => '음질';
-
-  @override
-  String get mcpShellLblRepeat => '반복';
-
-  @override
-  String get mcpShellLblShuffleOn => '셔플 켜짐';
-
-  @override
-  String get mcpShellLblShuffleOff => '셔플 꺼짐';
-
-  @override
-  String get mcpShellLblNowPlaying => '재생';
-
-  @override
-  String get mcpShellLblTotal => '합계';
-
-  @override
-  String get mcpShellLblEmpty => '없음';
-
-  @override
-  String get mcpShellLblColTitle => '제목';
-
-  @override
-  String get mcpShellLblColArtist => '아티스트';
-
-  @override
-  String get mcpShellLblColRef => '참조';
-
-  @override
-  String get mcpShellLblColWhen => '시각';
-
-  @override
-  String get mcpShellLblSearch => '검색';
-
-  @override
-  String get mcpShellLblQuery => '쿼리';
-
-  @override
-  String get mcpShellLblPage => '페이지';
-
-  @override
-  String get mcpShellLblQueue => '대기열';
-
-  @override
-  String get mcpShellLblIndex => '색인';
-
-  @override
-  String get mcpShellLblLiked => '좋아요';
-
-  @override
-  String get mcpShellLblNotLiked => '좋아요 안 함';
-
-  @override
-  String get mcpShellLblUnliked => '좋아요 취소';
-
-  @override
-  String get mcpShellLblVersion => '버전';
-
-  @override
-  String get mcpShellLblPlatform => '플랫폼';
-
-  @override
-  String get mcpShellLblPort => '포트';
-
-  @override
-  String get mcpShellLblProtocol => '프로토콜';
-
-  @override
-  String get mcpShellLblEndpoints => '엔드포인트';
-
-  @override
-  String get mcpShellLblCaps => '기능';
-
-  @override
-  String get mcpShellLblLoopback => '루프백';
-
-  @override
-  String get mcpShellLblLan => 'LAN';
-
-  @override
-  String get mcpShellLblLibrary => '라이브러리';
-
-  @override
-  String get mcpShellLblTracks => '트랙';
-
-  @override
-  String get mcpShellLblSize => '크기';
-
-  @override
-  String get mcpShellLblDuration => '재생 시간';
-
-  @override
-  String get mcpShellLblSleep => '슬립';
-
-  @override
-  String get mcpShellLblEndOfTrack => '재생 후 중지';
-
-  @override
-  String get mcpShellLblTask => '작업';
-
-  @override
-  String get mcpShellLblQueued => '대기열에 추가됨';
-
-  @override
-  String get mcpShellLblCount => '개수';
-
-  @override
-  String get mcpShellLblTheme => '테마';
-
-  @override
-  String get mcpShellLblOk => '완료';
-
-  @override
-  String get mcpShellLblToolName => '이름';
-
-  @override
-  String get mcpShellLblToolCap => '기능';
-
-  @override
-  String get mcpShellLblToolTitle => '설명';
-
-  @override
-  String get mcpShellLblLoggedIn => '로그인됨';
-
-  @override
-  String get mcpShellLblLoggedOut => '로그아웃됨';
-
-  @override
-  String get mcpShellLblRef => '참조';
-
-  @override
-  String get mcpShellLblError => '오류';
-
-  @override
-  String get mcpShellLblTagPlaying => '[재생 중]';
-
-  @override
-  String get mcpShellLblTagPaused => '[일시정지]';
-
-  @override
   String get playlistCreateTitle => '재생목록 만들기';
 
   @override
@@ -6549,6 +6193,53 @@ class AppLocalizationsKo extends AppLocalizations {
   String get vaultUnlockNeedRecovery => '기기 키가 없습니다. 복구 코드로 잠금 해제하세요';
 
   @override
+  String get vaultErrNotFound => '자격 증명 모듈을 찾을 수 없습니다. 앱을 다시 설치하세요';
+
+  @override
+  String get vaultErrUnavailable => '자격 증명 보관소를 사용할 수 없습니다(시작 검증 실패)';
+
+  @override
+  String get vaultErrStartTimeout => '자격 증명 모듈 시작 시간이 초과되었습니다';
+
+  @override
+  String get vaultErrStartFailed => '자격 증명 모듈 시작에 실패했습니다';
+
+  @override
+  String get vaultErrCommTimeout => '자격 증명 모듈이 응답하지 않습니다';
+
+  @override
+  String get vaultErrCommFailed => '자격 증명 모듈 통신에 실패했습니다';
+
+  @override
+  String get vaultErrHandshake => '자격 증명 보관소 핸드셰이크에 실패했습니다';
+
+  @override
+  String get vaultErrPasswordRequired => '이 모드에는 비밀번호가 필요합니다';
+
+  @override
+  String get vaultErrRecoveryRequired => '이 모드에는 비밀번호 또는 복구 코드가 필요합니다';
+
+  @override
+  String get vaultErrAnchorInvalid => '자격 증명 보관소의 앵커 파일이 비정상이어서 서비스를 거부했습니다';
+
+  @override
+  String get vaultErrAnchorMismatch =>
+      '자격 증명 보관소가 로컬 앵커와 일치하지 않습니다. 교체되었을 수 있어 서비스를 거부했습니다';
+
+  @override
+  String get vaultErrProcessExited => '자격 증명 모듈이 비정상 종료되었습니다';
+
+  @override
+  String get vaultErrSelfVerify =>
+      '새 보관소 자체 검증에 실패했습니다. 롤백되었으며 기존 보관소는 변경되지 않았습니다';
+
+  @override
+  String get vaultErrInitResponse => '자격 증명 보관소 초기화 응답이 비정상입니다';
+
+  @override
+  String get vaultErrGeneric => '자격 증명 보관소 작업에 실패했습니다';
+
+  @override
   String get settingsKdfTitle => 'Argon2id 강도';
 
   @override
@@ -6746,6 +6437,18 @@ class AppLocalizationsKo extends AppLocalizations {
   String get settingsPlayerBgFluidRendererIsolation => 'Isolation Gradient';
 
   @override
+  String get settingsPlayerBgFluidRendererTwist => 'Twist Swirl';
+
+  @override
+  String get settingsPlayerBgFluidRendererAurora => 'Aurora Bands';
+
+  @override
+  String get settingsPlayerBgFluidRendererMetaball => 'Metaball Liquid';
+
+  @override
+  String get settingsPlayerBgFluidRendererMarbling => 'Marbling Ink';
+
+  @override
   String get settingsPlayerBgHybridEffectTitanium => 'Titanium Sand';
 
   @override
@@ -6916,4 +6619,679 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get settingsAppearancePresetDeleted => 'Preset deleted';
+
+  @override
+  String kwErrHttp({required int code}) {
+    return 'KW 요청 실패(HTTP $code)';
+  }
+
+  @override
+  String kwNetErr({required String reason}) {
+    return '네트워크를 사용할 수 없습니다($reason)';
+  }
+
+  @override
+  String kwErrNotJson({required String preview}) {
+    return '응답이 JSON이 아닙니다: $preview';
+  }
+
+  @override
+  String kwErrBadShape({required String type}) {
+    return '응답 구조가 비정상입니다($type)';
+  }
+
+  @override
+  String get kwErrLegacyNotJson => '구형 응답 파싱 실패';
+
+  @override
+  String kwErrLegacyBadShape({required String type}) {
+    return '구형 응답 구조가 비정상입니다($type)';
+  }
+
+  @override
+  String get kwErrCloudNotJson => '새 클라우드 응답이 JSON이 아닙니다';
+
+  @override
+  String kwErrCloudBadShape({required String type}) {
+    return '새 클라우드 응답 구조가 비정상입니다($type)';
+  }
+
+  @override
+  String get kwErrLikedMissingRid => '좋아요 쓰기에 유효한 rid가 없습니다';
+
+  @override
+  String get kwErrLikedBadPid => '\"좋아요\" 목록 pid가 유효하지 않아 쓸 수 없습니다';
+
+  @override
+  String kwErrCommentApi({required int code}) {
+    return '댓글 API가 $code을(를) 반환했습니다';
+  }
+
+  @override
+  String get kwErrQrTokenEmpty => 'QR 토큰이 비어 있습니다';
+
+  @override
+  String kwErrSmsSendFailed({required String result}) {
+    return '인증 코드 전송 실패($result)';
+  }
+
+  @override
+  String loginFailedWithMsg({required String msg}) {
+    return '로그인 실패: $msg';
+  }
+
+  @override
+  String get kwErrLikedNotLoggedIn => 'KW에 로그인하지 않아 \"좋아요\"를 동기화할 수 없습니다';
+
+  @override
+  String get kwErrMissingRid => 'KW 곡 rid가 없어 쓸 수 없습니다';
+
+  @override
+  String get kwErrLoginExpired => '로그인 상태가 만료되었습니다. 다시 로그인해 주세요';
+
+  @override
+  String kwErrFavPlaylistFetch({required String error}) {
+    return '저장한 재생목록을 불러오지 못했습니다($error)';
+  }
+
+  @override
+  String kwErrLikedSyncFailed({required int errcode, required String reason}) {
+    return '\"좋아요\" 동기화 실패(errcode=$errcode$reason)';
+  }
+
+  @override
+  String get kwErrNoLikedList => '클라우드에 \"좋아요\" 목록이 없어 쓸 수 없습니다';
+
+  @override
+  String kwErrLikedWriteFailed({
+    required String action,
+    required int errcode,
+    required String reason,
+  }) {
+    return '\"좋아요\" $action 실패(errcode=$errcode$reason)';
+  }
+
+  @override
+  String kwErrLikedFetchFailed({required int errcode, required String reason}) {
+    return '\"좋아요\" 불러오기 실패(errcode=$errcode$reason)';
+  }
+
+  @override
+  String kwErrLikedPageFetchFailed({required int page, required int errcode}) {
+    return '\"좋아요\" $page페이지 불러오기 실패(errcode=$errcode)';
+  }
+
+  @override
+  String kwArtistSubtitleWithAlbums({
+    required String songs,
+    required String albums,
+  }) {
+    return '$songs / $albums';
+  }
+
+  @override
+  String streamingErrUnsupportedType({required String type}) {
+    return '지원하지 않는 서버 유형: $type';
+  }
+
+  @override
+  String streamingErrNoTokenAuth({required String type}) {
+    return '$type은(는) accessToken 인증이 필요하지 않습니다';
+  }
+
+  @override
+  String get streamingErrNotJson => '응답이 올바른 JSON이 아닙니다';
+
+  @override
+  String get streamingErrMissingSubsonicWrap =>
+      '응답에 subsonic-response 래퍼가 없습니다';
+
+  @override
+  String streamingErrTimeout({required int ms}) {
+    return '요청 시간 초과(${ms}ms)';
+  }
+
+  @override
+  String get streamingErrMissingJellyfinAuth =>
+      '로그인 응답에 AccessToken/UserId가 없습니다';
+
+  @override
+  String get streamingErrMissingToken => 'accessToken / userId가 없습니다';
+
+  @override
+  String httpErrorWithStatus({required int code}) {
+    return 'HTTP $code';
+  }
+
+  @override
+  String get songloftErrSessionCreateFailed =>
+      'Songloft 세션 생성 실패(서버 주소를 확인하세요)';
+
+  @override
+  String get songloftErrSessionClosed => 'Songloft 세션이 닫혔습니다';
+
+  @override
+  String songloftErrEnqueueFailed({required int code}) {
+    return 'Songloft 요청 대기열 등록 실패($code)';
+  }
+
+  @override
+  String get songloftErrTimeout => 'Songloft 요청 시간 초과';
+
+  @override
+  String get songloftErrConnectFailed => 'Songloft 연결 실패';
+
+  @override
+  String get songloftErrSessionDisconnected => 'Songloft 세션이 끊어졌습니다';
+
+  @override
+  String songloftErrBadPlaylistId({required String id}) {
+    return '유효하지 않은 Songloft 재생목록 id: $id';
+  }
+
+  @override
+  String songloftErrBadSongId({required String id}) {
+    return '유효하지 않은 Songloft 곡 id: $id';
+  }
+
+  @override
+  String get songloftErrNoStreamUrl => 'Songloft가 재생 주소를 반환하지 않았습니다';
+
+  @override
+  String get qqErrLoginRequired => 'QM 계정 로그인이 필요합니다';
+
+  @override
+  String get qqErrNotLoggedIn => 'QM 계정에 로그인되어 있지 않습니다';
+
+  @override
+  String get qqErrLikedListBadResponse => 'QM: 즐겨찾기 목록 응답이 비정상입니다';
+
+  @override
+  String qqErrFavListWithMsg({required String msg}) {
+    return 'QM 즐겨찾기: $msg';
+  }
+
+  @override
+  String qqErrFavReadFailed({required int code}) {
+    return 'QM 즐겨찾기: 읽기 실패 code=$code';
+  }
+
+  @override
+  String get qqErrMissingSongMidFav => 'QM: songmid가 없어 즐겨찾기에 추가할 수 없습니다';
+
+  @override
+  String get qqErrMissingSongIdFav =>
+      'QM: 곡 숫자 id(songId)가 없어 즐겨찾기에 추가할 수 없습니다';
+
+  @override
+  String get qqErrMissingSongIdUnfav =>
+      'QM: 곡 숫자 id(songId)가 없어 즐겨찾기에서 제거할 수 없습니다';
+
+  @override
+  String get qqErrFavOpBadResponse => 'QM: 즐겨찾기 작업 응답이 비정상입니다';
+
+  @override
+  String qqErrFavFailedWithMsg({required String msg}) {
+    return 'QM 즐겨찾기 실패: $msg';
+  }
+
+  @override
+  String get qqErrFavFailedUnconfirmed => 'QM 즐겨찾기 실패(실험 API 미확인)';
+
+  @override
+  String get qqErrMissingSongMidPlay => 'QM: songmid가 없어 재생 주소를 확인할 수 없습니다';
+
+  @override
+  String get qqErrPlayResolveFailed => 'QM: 재생 주소 확인 실패';
+
+  @override
+  String qqErrWithMsg({required String msg}) {
+    return 'QM: $msg';
+  }
+
+  @override
+  String get qqErrNoPlayableUrl => 'QM: 재생 가능한 주소를 가져오지 못했습니다';
+
+  @override
+  String get qqErrNoPlayableUrlHint =>
+      'QM: 재생 가능한 주소를 가져오지 못했습니다(로그인/VIP 또는 저작권이 필요할 수 있음)';
+
+  @override
+  String get qqErrQrFetchFailed => 'QR 코드 가져오기 실패';
+
+  @override
+  String qqErrQrFetchFailedWith({required String msg}) {
+    return 'QR 코드 가져오기 실패: $msg';
+  }
+
+  @override
+  String get qqErrQrBadContent => 'QR 응답에 key/content가 없습니다';
+
+  @override
+  String get qqErrQrCheckFailed => 'QR 코드 상태 조회 실패';
+
+  @override
+  String get qqErrQrFormat => 'QR 코드 내용 형식이 비정상입니다';
+
+  @override
+  String qqErrRiskCooling({required int seconds}) {
+    return 'QM 위험 통제가 작동했습니다. 쿨다운 중(남은 ${seconds}s). 잠시 후 다시 시도해 주세요';
+  }
+
+  @override
+  String qqErrRiskFilter({required int filter}) {
+    return 'QM API에서 추가 인증/위험 필터가 발생했습니다(meta.is_filter=$filter, 결과가 비어 있음). 자동 재시도를 중지했습니다';
+  }
+
+  @override
+  String qqErrRiskBlocked({required int outer, required int inner}) {
+    return 'QM API 차단: 요청이 너무 많거나 위험 통제가 작동했습니다(outer=$outer inner=$inner)';
+  }
+
+  @override
+  String qqErrApiCode({required int outer, required int inner}) {
+    return 'QM API 오류: outer=$outer inner=$inner';
+  }
+
+  @override
+  String qqErrRequestFailed({required String err}) {
+    return 'QM 요청 실패: $err';
+  }
+
+  @override
+  String qqErrSearchRiskFilter({required int filter}) {
+    return 'QM 검색에서 추가 인증/위험 필터가 발생했습니다(meta.is_filter=$filter). 자동 재시도를 중지했습니다';
+  }
+
+  @override
+  String qqErrSearchBlocked({required int outer, required int inner}) {
+    return 'QM 검색 차단: 요청이 너무 많거나 위험 통제가 작동했습니다(outer=$outer inner=$inner)';
+  }
+
+  @override
+  String qqErrSearchFailed({required int outer, required int inner}) {
+    return 'QM 검색 실패(outer=$outer inner=$inner)';
+  }
+
+  @override
+  String qqErrSearchNetwork({required String err}) {
+    return 'QM 검색 네트워크 요청 실패: $err';
+  }
+
+  @override
+  String qqErrResponseNotJson({required int status}) {
+    return 'QM 응답이 유효한 JSON이 아닙니다(HTTP $status)';
+  }
+
+  @override
+  String qqErrResponseBadShape({required int status}) {
+    return 'QM 응답 구조가 비정상입니다(HTTP $status)';
+  }
+
+  @override
+  String qqErrNetworkFailed({required String err}) {
+    return 'QM 네트워크 요청 실패: $err';
+  }
+
+  @override
+  String qqErrHttp({required int status}) {
+    return 'QM HTTP $status';
+  }
+
+  @override
+  String get qqErrMissingSongIdParam =>
+      '유효한 songId가 없습니다(QQ 즐겨찾기 쓰기 API는 songmid 대신 songid 사용)';
+
+  @override
+  String get qqErrFavWriteUnconfirmed =>
+      'QM 즐겨찾기 쓰기 API 미확인(result.updateTime 없음)';
+
+  @override
+  String get qqErrMatchNotFound => '일치하는 곡을 찾을 수 없습니다';
+
+  @override
+  String qqErrPlaylistNotFound({required String err}) {
+    return '재생목록이 없거나 가져오기 실패: $err';
+  }
+
+  @override
+  String get qqErrNoPlayUrlVip => '재생 주소를 가져올 수 없습니다. VIP 또는 저작권이 필요할 수 있습니다';
+
+  @override
+  String qqErrQrHttp({required int status}) {
+    return 'QQ 로그인 QR 코드 가져오기 실패: HTTP $status';
+  }
+
+  @override
+  String get qqErrQrNoQrsig => 'QQ 로그인 qrsig를 가져오지 못했습니다';
+
+  @override
+  String qqErrQrBadJump({required String jump}) {
+    return '잘못된 리다이렉트 주소: $jump';
+  }
+
+  @override
+  String get qqErrQrNoPSkey => 'p_skey 가져오기 실패';
+
+  @override
+  String get qqErrQrNoAuthCode => 'QQ 인증 code 가져오기 실패';
+
+  @override
+  String get qqErrQrNoCredential => 'QQ 로그인 응답에 유효한 자격 증명이 없습니다';
+
+  @override
+  String get qqErrQrMissingKey => 'QR 코드 key가 없습니다';
+
+  @override
+  String get kgErrRiskVerify20028 =>
+      '쿠거(Kugou) 보안 인증(20028)이 필요합니다. 공식 쿠거 클라이언트에서 인증 후 다시 시도해 주세요.';
+
+  @override
+  String get kgErrRiskVerifyLater => '쿠거(Kugou) 보안 인증이 필요합니다. 잠시 후 다시 시도해 주세요.';
+
+  @override
+  String get kgErrRiskVerifyInfoFailed =>
+      '쿠거(Kugou) 보안 인증 정보를 가져오지 못했습니다. 잠시 후 다시 시도하거나 공식 클라이언트에서 인증해 주세요.';
+
+  @override
+  String get kgErrRiskVerifyCancelled => '보안 인증이 취소되어 작업이 완료되지 않았습니다.';
+
+  @override
+  String get kgErrRiskVerifyCaptcha =>
+      '쿠거(Kugou)는 Tencent CAPTCHA(TCaptcha)를 요구합니다. 공식 쿠거 클라이언트에서 인증 후 다시 시도해 주세요.';
+
+  @override
+  String kgErrRiskVerifyType({required String type}) {
+    return '쿠거(Kugou) 보안 인증(유형 $type)이 필요합니다. 공식 클라이언트에서 완료 후 다시 시도해 주세요.';
+  }
+
+  @override
+  String get kgErrRiskVerifyFailed =>
+      '보안 인증에 실패했습니다. 공식 클라이언트에서 인증 후 다시 시도해 주세요.';
+
+  @override
+  String get kgErrRiskVerifyStillBlocked =>
+      '보안 인증은 통과했지만 작업이 계속 차단되었습니다. 공식 클라이언트에서 인증 후 다시 시도해 주세요.';
+
+  @override
+  String get kgErrDailyRecommendLogin => '매일 추천은 KG 계정 로그인이 필요합니다';
+
+  @override
+  String get kgErrArtistIdEmpty => 'KG 아티스트 id가 비어 있습니다';
+
+  @override
+  String kgErrArtistNotFound({required String name}) {
+    return 'KG 아티스트 \"$name\"이(가) 없거나 접근할 수 없습니다';
+  }
+
+  @override
+  String kgErrPlaylistNotFound({required String id}) {
+    return 'KG 재생목록 $id이(가) 없거나 접근할 수 없습니다';
+  }
+
+  @override
+  String get kgErrLoginRequired => 'KG 계정 로그인이 필요합니다';
+
+  @override
+  String get kgErrNoLikedPlaylist => '\"좋아요\" 재생목록을 찾을 수 없습니다';
+
+  @override
+  String get kgErrMissingHashAdd => '곡 hash가 없어 추가할 수 없습니다';
+
+  @override
+  String get kgErrMissingHashRemove => '곡 hash가 없어 제거할 수 없습니다';
+
+  @override
+  String get kgErrMissingFileIdRemove => '곡 fileid가 없어 제거할 수 없습니다';
+
+  @override
+  String get kgErrMissingHashComment => '곡 hash가 없어 댓글을 가져올 수 없습니다';
+
+  @override
+  String get kgErrRegisterDevRetry => 'register_dev 실패, 재시도 보류';
+
+  @override
+  String kgErrQrKeyMissing({required String body}) {
+    return 'login_qr_key가 key를 반환하지 않았습니다: $body';
+  }
+
+  @override
+  String kgErrSmsSendFailed({required String err}) {
+    return '인증 코드 전송 실패: $err';
+  }
+
+  @override
+  String get kgErrLoginBadResponse => '로그인 응답이 비정상입니다';
+
+  @override
+  String get kgErrWrongPassword => '계정 또는 비밀번호가 잘못되었습니다';
+
+  @override
+  String get kgErrWrongSmsCode => '인증 코드가 잘못되었습니다';
+
+  @override
+  String kgErrRegisterBadResponse({required int bytes}) {
+    return 'KG register_dev 응답이 비정상입니다($bytes bytes)';
+  }
+
+  @override
+  String kgErrRegisterFailed({required String decoded}) {
+    return 'KG register_dev 실패: $decoded';
+  }
+
+  @override
+  String get kgErrListIncomplete => 'KG 목록 데이터가 불완전합니다. 다시 시도해 주세요';
+
+  @override
+  String kgErrResponseBadShape({required String type}) {
+    return 'KG 응답이 비정상입니다: $type';
+  }
+
+  @override
+  String kgErrNotJson({required String path, required String preview}) {
+    return 'KG $path 응답이 JSON이 아닙니다: $preview';
+  }
+
+  @override
+  String get kgErrAlbumNotFound => 'KG 앨범이 없거나 접근할 수 없습니다';
+
+  @override
+  String get kgErrCommentBadResponse => 'KG 댓글 응답이 비정상입니다';
+
+  @override
+  String kgErrCommentApi({required int code, required String msg}) {
+    return 'KG 댓글 error_code=$code: $msg';
+  }
+
+  @override
+  String get kgErrQrKeyEmpty => 'KG QR 코드 key가 없습니다';
+
+  @override
+  String get kgErrPlaylistUnavailable => 'KG 재생목록이 없거나 접근할 수 없습니다';
+
+  @override
+  String get kgErrLoginRequiredModule => 'KG 계정 로그인이 필요합니다';
+
+  @override
+  String kgErrHttp({required int status}) {
+    return 'KG HTTP $status';
+  }
+
+  @override
+  String kgErrPostHttp({required int status}) {
+    return 'KG POST HTTP $status';
+  }
+
+  @override
+  String kgErrCommentHttp({required int status}) {
+    return 'KG comment HTTP $status';
+  }
+
+  @override
+  String kgErrCommentBadBody({required String body}) {
+    return 'KG 댓글 응답이 비정상입니다: $body';
+  }
+
+  @override
+  String kgErrRiskEvent({required String eventId}) {
+    return 'KG 보안 인증이 필요합니다(eventid=$eventId)';
+  }
+
+  @override
+  String kgErrGateStatus({
+    required String label,
+    required String codeText,
+    required String detail,
+  }) {
+    return '$label status=0$codeText: $detail';
+  }
+
+  @override
+  String kgErrGateCode({
+    required String label,
+    required int code,
+    required String detail,
+  }) {
+    return '$label error_code=$code: $detail';
+  }
+
+  @override
+  String ntErrSendCommentFailed({required int code}) {
+    return '댓글 전송 실패 code=$code';
+  }
+
+  @override
+  String ntErrOpFailed({required String op, required int code}) {
+    return '$op 실패 code=$code';
+  }
+
+  @override
+  String get ntErrParseFailed => '네티즈 응답 파싱 실패';
+
+  @override
+  String get ntErrWrongPassword => '계정 또는 비밀번호가 잘못되었습니다';
+
+  @override
+  String get playbackErrResolveSource => '재생 소스 확인 중 오류';
+
+  @override
+  String get playbackErrNoSource => '사용 가능한 재생 소스가 없습니다';
+
+  @override
+  String get playbackErrLoadFailed => '재생 로드 실패';
+
+  @override
+  String get playbackErrRepeatOneNoSource => '한 곡 반복: 사용 가능한 재생 소스가 없습니다';
+
+  @override
+  String get playbackErrRepeatOneFailed => '한 곡 반복 재생 실패';
+
+  @override
+  String get playbackErrEngineStartTimeout => '엔진 시작 시간 초과(30s), 세션을 중지했습니다';
+
+  @override
+  String get downloadUnknownSong => '알 수 없는 곡';
+
+  @override
+  String downloadErrEngineInitCode({required int code}) {
+    return '다운로드 엔진 초기화 실패(code=$code)';
+  }
+
+  @override
+  String downloadErrEngineInit({required String err}) {
+    return '다운로드 엔진 초기화 실패: $err';
+  }
+
+  @override
+  String get weatherErrDataEmpty => '날씨 데이터가 비어 있습니다';
+
+  @override
+  String weatherErrCityNotFound({required String name}) {
+    return '도시를 찾을 수 없습니다: $name';
+  }
+
+  @override
+  String get weatherErrIpLocateFailed => 'IP 위치 확인 실패';
+
+  @override
+  String get weatherErrBadResponse => '응답 형식 오류';
+
+  @override
+  String get weatherLocalNameSystem => '시스템 위치';
+
+  @override
+  String get weatherUnknownPlace => '알 수 없음';
+
+  @override
+  String get searchIndexBuildFailed => '인덱스 빌드 실패';
+
+  @override
+  String get searchIndexRebuildFailed => '인덱스 재빌드 실패';
+
+  @override
+  String get searchIndexIncrementalFailed => '인덱스 증분 업데이트 실패';
+
+  @override
+  String get searchIndexerModuleMissing => '인덱서 모듈을 찾을 수 없습니다';
+
+  @override
+  String get searchIndexUnavailable =>
+      'EraStore 인덱스를 사용할 수 없습니다(누락 또는 메타데이터 불일치)';
+
+  @override
+  String get searchIndexerNotLoaded => '인덱서 모듈이 로드되지 않았습니다';
+
+  @override
+  String searchIndexRunExit({required int code}) {
+    return 'era_index_run 종료 코드 $code';
+  }
+
+  @override
+  String searchQueryRunExit({required int code}) {
+    return 'era_search_run 실패(exit $code)';
+  }
+
+  @override
+  String get scrapeErrRunFailed => 'archoera_scraper_run 실패';
+
+  @override
+  String get fpsNoSamples => 'UI/R 샘플 없음';
+
+  @override
+  String get fpsTierSuffixFull => ' · 최고';
+
+  @override
+  String get fpsTierSuffixBalanced => ' · 중간';
+
+  @override
+  String get fpsTierSuffixPerformance => ' · 절감';
+
+  @override
+  String fpsQueueMs({required String queue, required String tier}) {
+    return '대기열 $queue$tier ms(p50/p95)';
+  }
+
+  @override
+  String get commentAnonymousUser => '익명 사용자';
+
+  @override
+  String get kwErrEmptyPreview => '(비어 있음)';
+
+  @override
+  String libraryErrNoDb({required String path}) {
+    return '라이브러리 DB가 아직 없습니다($path 없음): 먼저 로컬 음악을 스캔하세요';
+  }
+
+  @override
+  String libraryErrBadDb({required String path}) {
+    return '라이브러리 DB 구조가 없습니다($path): 로컬 음악을 다시 스캔하세요';
+  }
+
+  @override
+  String get libraryErrScanInProgress => '이미 스캔이 진행 중입니다';
+
+  @override
+  String libraryErrScanFailed({required int code}) {
+    return '스캔 실패(exit=$code)';
+  }
 }

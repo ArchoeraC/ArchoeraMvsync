@@ -88,19 +88,19 @@ internal static class ReplaySampleTests
 
         var outPath = Path.Combine(root, "filter-queries.jsonl");
         var (code, stdout) = RunReplay("sample", "--log", log, "--out", outPath);
-        Program.Check("sample 容错: 正常退出", code == 0, code.ToString());
-        Program.Check("sample 容错: dropped=6", SummaryNumber(stdout, "dropped") == 6,
+        Program.Check("sample tolerance: exits cleanly", code == 0, code.ToString());
+        Program.Check("sample tolerance: dropped=6", SummaryNumber(stdout, "dropped") == 6,
             SummaryNumber(stdout, "dropped").ToString());
 
         var entries = ReadEntries(outPath);
         var all = entries.Single(e => e.Query == "晴天" && e.Scope == "all");
-        Program.Check("sample 频次: 晴天/all weight=5", all.Weight == 5, all.Weight.ToString());
+        Program.Check("sample frequency: 晴天/all weight=5", all.Weight == 5, all.Weight.ToString());
         var metadata = entries.Single(e => e.Query == "晴天" && e.Scope == "metadata");
-        Program.Check("sample 频次: 晴天/metadata weight=1", metadata.Weight == 1,
+        Program.Check("sample frequency: 晴天/metadata weight=1", metadata.Weight == 1,
             metadata.Weight.ToString());
-        Program.Check("sample 容错: 超长查询未入集",
+        Program.Check("sample tolerance: over-long queries stay out of the set",
             !entries.Any(e => e.Query.Length > 200), entries.Count.ToString());
-        Program.Check("sample 容错: 空串 / 空白未入集",
+        Program.Check("sample tolerance: empty and blank strings stay out of the set",
             !entries.Any(e => e.Query.Trim().Length == 0), entries.Count.ToString());
     }
 
@@ -115,14 +115,14 @@ internal static class ReplaySampleTests
 
         var outPath = Path.Combine(root, "fixed-queries.jsonl");
         var (code, _) = RunReplay("sample", "--log", log, "--out", outPath);
-        Program.Check("sample 固定: 正常退出", code == 0, code.ToString());
+        Program.Check("sample fixed: exits cleanly", code == 0, code.ToString());
 
         var entries = ReadEntries(outPath);
-        Program.Check("sample 固定: 共 15 条（14 固定 + 1 回放）", entries.Count == 15,
+        Program.Check("sample fixed: 15 entries (14 fixed plus 1 replayed)", entries.Count == 15,
             entries.Count.ToString());
 
         var fixedEntries = entries.Where(e => e.Source == "fixed").ToList();
-        Program.Check("sample 固定: 条数=14", fixedEntries.Count == 14, fixedEntries.Count.ToString());
+        Program.Check("sample fixed: count=14", fixedEntries.Count == 14, fixedEntries.Count.ToString());
         for (var i = 0; i < FixedQueries.Length; i++)
         {
             var entry = fixedEntries[i];
@@ -131,16 +131,16 @@ internal static class ReplaySampleTests
                 && entry.Scope == "all"
                 && entry.Weight == 1
                 && entry.Limit == 20;
-            Program.Check($"sample 固定: Q{i + 1:0000} 文本/顺序/id/scope/weight",
+            Program.Check($"sample fixed: Q{i + 1:0000} text, order, id, scope and weight",
                 labels, $"{entry.Id} {entry.Query} {entry.Scope} w={entry.Weight} l={entry.Limit}");
         }
 
         var love = entries.Single(e => e.Query == "愛" && e.Source == "fixed");
-        Program.Check("sample tags: 固定 愛 为 cjk + single-char",
+        Program.Check("sample tags: the fixed 愛 is tagged cjk and single-char",
             string.Join(',', love.Tags) == "cjk,single-char", string.Join(',', love.Tags));
 
         var replay = entries.Single(e => e.Source == "replay");
-        Program.Check("sample 固定: 回放 id 从 Q0101 起", replay.Id == "Q0101", replay.Id);
+        Program.Check("sample fixed: replay ids start at Q0101", replay.Id == "Q0101", replay.Id);
     }
 
     /* ------------------------------------------------------------------ */
@@ -167,29 +167,29 @@ internal static class ReplaySampleTests
         var outPath = Path.Combine(root, "selection-queries.jsonl");
         var (code, _) = RunReplay(
             "sample", "--log", log, "--out", outPath, "--replay", "4", "--limit", "7");
-        Program.Check("sample 抽样: 正常退出", code == 0, code.ToString());
+        Program.Check("sample selection: exits cleanly", code == 0, code.ToString());
 
         var entries = ReadEntries(outPath);
         var replay = entries.Where(e => e.Source == "replay").ToList();
-        Program.Check("sample 抽样: --replay 限制条数为 4", replay.Count == 4, replay.Count.ToString());
-        Program.Check("sample 抽样: 固定条目仍为 14", entries.Count(e => e.Source == "fixed") == 14,
+        Program.Check("sample selection: --replay limits the count to 4", replay.Count == 4, replay.Count.ToString());
+        Program.Check("sample selection: the fixed entries stay at 14", entries.Count(e => e.Source == "fixed") == 14,
             entries.Count(e => e.Source == "fixed").ToString());
-        Program.Check("sample 抽样: --limit 写入每条", replay.All(e => e.Limit == 7),
+        Program.Check("sample selection: --limit is written for every entry", replay.All(e => e.Limit == 7),
             string.Join(',', replay.Select(e => e.Limit)));
-        Program.Check("sample 抽样: weight 等于频次",
+        Program.Check("sample selection: weight equals the frequency",
             replay.All(e => weights.TryGetValue(e.Query, out var weight) && e.Weight == weight),
             string.Join(',', replay.Select(e => $"{e.Query}={e.Weight}")));
-        Program.Check("sample 抽样: 回放不含固定查询", replay.All(e => !FixedQueries.Contains(e.Query)),
+        Program.Check("sample selection: replay excludes the fixed queries", replay.All(e => !FixedQueries.Contains(e.Query)),
             string.Join(',', replay.Select(e => e.Query)));
-        Program.Check("sample 抽样: 爱你 只出现一次（固定）",
+        Program.Check("sample selection: 爱你 appears once as a fixed query",
             entries.Count(e => e.Query == "爱你") == 1,
             entries.Count(e => e.Query == "爱你").ToString());
 
         var ids = replay.Select(e => e.Id).ToList();
-        Program.Check("sample 抽样: id 连续 Q0101..Q0104",
+        Program.Check("sample selection: ids run Q0101..Q0104",
             ids.SequenceEqual(new[] { "Q0101", "Q0102", "Q0103", "Q0104" }),
             string.Join(',', ids));
-        Program.Check("sample 抽样: 回放按 (scope, query) 排序",
+        Program.Check("sample selection: replay is sorted by (scope, query)",
             replay.Select(e => (e.Scope, e.Query))
                 .SequenceEqual(replay.Select(e => (e.Scope, e.Query)).OrderBy(x => x.Scope, StringComparer.Ordinal)
                     .ThenBy(x => x.Query, StringComparer.Ordinal)),
@@ -228,31 +228,31 @@ internal static class ReplaySampleTests
             "sample", "--log", log, "--out", out2,
             "--library", db, "--with-lyrics", "--replay", "6", "--seed", "20261013");
 
-        Program.Check("sample 派生: 正常退出", code1 == 0 && code2 == 0, $"{code1}/{code2}");
-        Program.Check("sample 派生: 汇总报告 derived 条数", SummaryNumber(stdout, "derived") > 0,
+        Program.Check("sample derivation: exits cleanly", code1 == 0 && code2 == 0, $"{code1}/{code2}");
+        Program.Check("sample derivation: the summary reports the derived count", SummaryNumber(stdout, "derived") > 0,
             SummaryNumber(stdout, "derived").ToString());
-        Program.Check("sample 派生: 固定 14 + 回放 6", ReadEntries(out1).Count == 20,
+        Program.Check("sample derivation: 14 fixed plus 6 replayed", ReadEntries(out1).Count == 20,
             ReadEntries(out1).Count.ToString());
 
         var entries = ReadEntries(out1);
         var replay = entries.Where(e => e.Source == "replay").ToList();
-        Program.Check("sample 派生: 回放含日志条目 logonly", replay.Any(e => e.Query == "logonly"),
+        Program.Check("sample derivation: replay includes the log entry logonly", replay.Any(e => e.Query == "logonly"),
             string.Join(',', replay.Select(e => e.Query)));
-        Program.Check("sample 派生: 日志不足部分由曲库补齐",
+        Program.Check("sample derivation: the library fills in what the log lacks",
             replay.Count(e => e.Tags.Contains("derived", StringComparer.Ordinal))
                 == SummaryNumber(stdout, "derived"),
             string.Join(',', replay.Select(e => e.Query)));
-        Program.Check("sample 派生: 派生含标题 晴天", replay.Any(e => e.Query == "晴天"),
+        Program.Check("sample derivation: the derived set includes the title 晴天", replay.Any(e => e.Query == "晴天"),
             string.Join(',', replay.Select(e => e.Query)));
-        Program.Check("sample 派生: 派生含歌词首行 故事的小黄花",
+        Program.Check("sample derivation: the derived set includes the first lyrics line 故事的小黄花",
             replay.Any(e => e.Query == "故事的小黄花"),
             string.Join(',', replay.Select(e => e.Query)));
-        Program.Check("sample 派生: 查询文本不重复",
+        Program.Check("sample derivation: query texts are unique",
             entries.Select(e => e.Query).Distinct(StringComparer.Ordinal).Count() == entries.Count,
             string.Join(',', entries.Select(e => e.Query).Where((q, i) =>
                 entries.Take(i).Any(prev => prev.Query == q))));
 
-        Program.Check("sample 派生: 同输入 + 同 seed 字节一致",
+        Program.Check("sample derivation: the same input and seed are byte identical",
             File.ReadAllBytes(out1).SequenceEqual(File.ReadAllBytes(out2)),
             new FileInfo(out1).Length + "/" + new FileInfo(out2).Length);
     }
@@ -276,14 +276,14 @@ internal static class ReplaySampleTests
 
         var outPath = Path.Combine(root, "tags-queries.jsonl");
         var (code, _) = RunReplay("sample", "--log", log, "--out", outPath);
-        Program.Check("sample tags: 正常退出", code == 0, code.ToString());
+        Program.Check("sample tags: exits cleanly", code == 0, code.ToString());
 
         var entries = ReadEntries(outPath);
-        Program.Check("sample tags: 月 = cjk,single-char",
+        Program.Check("sample tags: 月 is cjk and single-char",
             TagsEqual(entries, "月", "cjk,single-char"), TagsOf(entries, "月"));
         Program.Check("sample tags: a = latin,single-char",
             TagsEqual(entries, "a", "latin,single-char"), TagsOf(entries, "a"));
-        Program.Check("sample tags: x我 = cjk,latin,mixed",
+        Program.Check("sample tags: x我 is cjk, latin and mixed",
             TagsEqual(entries, "x我", "cjk,latin,mixed"), TagsOf(entries, "x我"));
         Program.Check("sample tags: abc = latin",
             TagsEqual(entries, "abc", "latin"), TagsOf(entries, "abc"));
@@ -310,16 +310,16 @@ internal static class ReplaySampleTests
         var (code1, _) = RunReplay("sample", "--log", log, "--out", out1, "--replay", "5", "--seed", "20261013");
         var (code2, _) = RunReplay("sample", "--log", log, "--out", out2, "--replay", "5", "--seed", "20261013");
         var (code3, _) = RunReplay("sample", "--log", log, "--out", out3, "--replay", "5", "--seed", "20261014");
-        Program.Check("sample 确定性: 三次运行均成功", code1 == 0 && code2 == 0 && code3 == 0,
+        Program.Check("sample determinism: three runs all succeed", code1 == 0 && code2 == 0 && code3 == 0,
             $"{code1}/{code2}/{code3}");
 
-        Program.Check("sample 确定性: 同输入 + 同 seed 字节一致",
+        Program.Check("sample determinism: the same input and seed are byte identical",
             File.ReadAllBytes(out1).SequenceEqual(File.ReadAllBytes(out2)),
             new FileInfo(out1).Length + "/" + new FileInfo(out2).Length);
 
         var first = ReadEntries(out1).Where(e => e.Source == "replay").Select(e => e.Query).ToHashSet(StringComparer.Ordinal);
         var other = ReadEntries(out3).Where(e => e.Source == "replay").Select(e => e.Query).ToHashSet(StringComparer.Ordinal);
-        Program.Check("sample 确定性: 不同 seed 结果集不同", !first.SetEquals(other),
+        Program.Check("sample determinism: different seeds give different sets", !first.SetEquals(other),
             string.Join(',', first) + " | " + string.Join(',', other));
     }
 
@@ -329,23 +329,23 @@ internal static class ReplaySampleTests
 
     private static void InvalidArguments(string root)
     {
-        Program.Check("sample 参数: 缺 --log / --out 返回 1", RunReplay("sample").Code == 1);
+        Program.Check("sample args: missing --log or --out returns 1", RunReplay("sample").Code == 1);
 
         var missing = Path.Combine(root, "missing.log.jsonl");
-        Program.Check("sample 参数: 日志不存在返回 1",
+        Program.Check("sample args: a missing log returns 1",
             RunReplay("sample", "--log", missing, "--out", Path.Combine(root, "x.jsonl")).Code == 1);
 
         var log = Path.Combine(root, "invalid.log.jsonl");
         File.WriteAllLines(log, new[] { "not json", "{\"q\":\"\"}" });
         var outPath = Path.Combine(root, "invalid-out.jsonl");
 
-        Program.Check("sample 参数: --replay 0 返回 1",
+        Program.Check("sample args: --replay 0 returns 1",
             RunReplay("sample", "--log", log, "--out", outPath, "--replay", "0").Code == 1);
-        Program.Check("sample 参数: --limit 0 返回 1",
+        Program.Check("sample args: --limit 0 returns 1",
             RunReplay("sample", "--log", log, "--out", outPath, "--limit", "0").Code == 1);
-        Program.Check("sample 参数: 日志全部无效返回 1",
+        Program.Check("sample args: a fully invalid log returns 1",
             RunReplay("sample", "--log", log, "--out", outPath).Code == 1);
-        Program.Check("sample 参数: 失败时不写输出", !File.Exists(outPath));
+        Program.Check("sample args: nothing is written on failure", !File.Exists(outPath));
     }
 
     /* ------------------------------------------------------------------ */

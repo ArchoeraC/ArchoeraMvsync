@@ -90,37 +90,37 @@ internal static class SearchExplainTests
     private static void CoverAttribution(string index)
     {
         var result = Query(index, "晴天", explain: true);
-        Program.Check("explain: 「晴天」命中两条", result.Items.Count == 2, Hits(result));
-        Program.Check("explain: explain 与 items 对齐",
+        Program.Check("explain: 晴天 hits two tracks", result.Items.Count == 2, Hits(result));
+        Program.Check("explain: explain aligns with items",
             result.Explanations.Count == result.Items.Count, result.Explanations.Count.ToString());
 
         if (!result.Explanations.TryGetValue("c1", out var cover)
             || !result.Explanations.TryGetValue("c2", out var plain))
         {
-            Program.Check("explain: c1 / c2 都有归因", false, string.Join(',', result.Explanations.Keys));
+            Program.Check("explain: both c1 and c2 are attributed", false, string.Join(',', result.Explanations.Keys));
             return;
         }
 
-        Program.Check("N8 Cover 版 kind=exact", cover.Kind == "exact", cover.Kind);
+        Program.Check("N8: the Cover version reports kind=exact", cover.Kind == "exact", cover.Kind);
         // T3.11 第二步：精确度复核生效时排序字段就是真实字段（title），
         // resolvedField 不再是「诊断与排序不一致」的保守族。
-        Program.Check("N8 Cover 版 field=title / 0x01（复核后不再是保守 lyrics）",
+        Program.Check("N8: the Cover version reports field=title and 0x01 (no longer a conservative lyrics after the recheck)",
             cover.Field == "title" && cover.FieldId == "0x01", cover.Field + " " + cover.FieldId);
-        Program.Check("N8 Cover 版 field 与 resolvedField 同值",
+        Program.Check("N8: the Cover version has field equal to resolvedField",
             cover.Field == cover.ResolvedField && cover.FieldId == cover.ResolvedFieldId,
             cover.Field + "/" + cover.ResolvedField);
         // 标题含查询但不相等（「(Cover)」后缀），复核给 startsWith。
-        Program.Check("N8 Cover 版 exact=startsWith（标题只含查询）",
+        Program.Check("N8: the Cover version reports exact=startsWith (the title only contains the query)",
             cover.Exact == "startsWith" && cover.Bucket[3] == 1,
             cover.Exact + " " + cover.Bucket[3]);
         // 「(Cover)」只在标题里出现，不进入查询词元：命中词元数应等于计划词元总数。
-        Program.Check("N8 「Cover」不是正向词（matched=total）",
+        Program.Check("N8: Cover is not a positive term (matched=total)",
             cover.Matched == cover.Total && cover.Total > 0, cover.Matched + "/" + cover.Total);
-        Program.Check("N8 Cover 版与普通版同档",
+        Program.Check("N8: the Cover version shares the tier of the plain one",
             cover.Bucket.Length == 5 && cover.Bucket[0] == plain.Bucket[0]
             && cover.Bucket[1] == plain.Bucket[1] && cover.Bucket[2] == plain.Bucket[2],
             Bucket(cover) + " vs " + Bucket(plain));
-        Program.Check("N8 bm25 与命中的 score 一致",
+        Program.Check("N8: bm25 matches the hit score",
             Math.Abs(cover.Bm25 - Score(result, "c1")) < 1e-9,
             cover.Bm25.ToString("F6", CultureInfo.InvariantCulture));
     }
@@ -168,14 +168,14 @@ internal static class SearchExplainTests
         SearchSession.CloseCached();
 
         var result = Query(index, "你好", explain: true);
-        Program.Check("N11 仅译文含词时可召回", result.Items.Any(hit => hit.TrackId == "tr1"), Hits(result));
+        Program.Check("N11: recalled when only the translation contains the term", result.Items.Any(hit => hit.TrackId == "tr1"), Hits(result));
         if (!result.Explanations.TryGetValue("tr1", out var explanation))
         {
-            Program.Check("N11 译文命中带 explain", false,
+            Program.Check("N11: a translation hit carries an explain block", false,
                 string.Join(',', result.Explanations.Keys));
             return;
         }
-        Program.Check("N11 译文命中时字段桶退到 field=lyrics（复核无元数据列命中）",
+        Program.Check("N11: on a translation hit the field bucket falls back to field=lyrics (the recheck found no metadata column)",
             explanation.Field == "lyrics" && explanation.FieldId == "0x05"
             && explanation.ResolvedField == "lyrics" && explanation.ResolvedFieldId == "0x05"
             && explanation.Exact == "none",
@@ -194,8 +194,8 @@ internal static class SearchExplainTests
                 pair.First.TrackId == pair.Second.TrackId
                 && Math.Abs(pair.First.Score - pair.Second.Score) < 1e-12
                 && pair.First.Pass == pair.Second.Pass);
-        Program.Check("explain 只读：items 与 explain=false 逐条一致", same, Hits(with));
-        Program.Check("explain 关闭时不返回 explain / trace",
+        Program.Check("explain is read only: items match explain=false entry by entry", same, Hits(with));
+        Program.Check("explain off returns neither explain nor trace",
             without.Explanations.Count == 0 && without.Trace is null,
             without.Explanations.Count.ToString());
     }
@@ -208,15 +208,15 @@ internal static class SearchExplainTests
     {
         var result = Query(index, "晴天", explain: true);
         var trace = result.Trace;
-        Program.Check("trace: 仅 explain 时返回", trace is not null, "null");
+        Program.Check("trace: returned only with explain", trace is not null, "null");
         if (trace is null) return;
 
-        Program.Check("trace: 至少一步执行", trace.Steps.Any(step => step.State == "ran"),
+        Program.Check("trace: at least one step runs", trace.Steps.Any(step => step.State == "ran"),
             string.Join(',', trace.Steps.Select(step => step.State)));
-        Program.Check("trace: 主趟命中后兜底步标 min_exact",
+        Program.Check("trace: the fallback step after a main-pass hit is marked min_exact",
             trace.Skipped.Any(skip => skip.Reason == "min_exact"),
             string.Join(',', trace.Skipped.Select(skip => skip.Reason)));
-        Program.Check("trace: 步骤带 kind / fieldId",
+        Program.Check("trace: steps carry kind and fieldId",
             trace.Steps.All(step => step.Kind.Length > 0 && step.FieldId.StartsWith("0x")),
             string.Join(',', trace.Steps.Select(step => step.Kind)));
     }
@@ -231,7 +231,7 @@ internal static class SearchExplainTests
         // v15（T3.9）：改用「CJK 缺词」而不是拉丁垃圾串——拉丁段已不进首字母列，
         // 若用 `zzzqqq`，CJK 部分的首字母支会独立命中 c2，主趟不再是 miss。
         var partial = Query(index, "晴天 银河", explain: true);
-        Program.Check("kind: 丢词命中记 partial",
+        Program.Check("kind: a dropped-term hit records partial",
             partial.Items.Count > 0
             && partial.Explanations.TryGetValue("c2", out var drop)
             && drop.Kind == "partial" && drop.Matched < drop.Total && drop.Coverage < 1,
@@ -239,12 +239,12 @@ internal static class SearchExplainTests
 
         // typo：helo → hello，编辑距离 1。
         var typo = Query(index, "helo", explain: true);
-        Program.Check("kind: 编辑距离 1 记 typo",
+        Program.Check("kind: an edit distance of 1 records typo",
             typo.Items.Any(hit => hit.TrackId == "t1")
             && typo.Explanations.TryGetValue("t1", out var fuzzy)
             && fuzzy.Kind == "typo" && fuzzy.Exact == "none",
             Describe(typo, "t1"));
-        Program.Check("kind: typo 的逐列探测仍落在 title",
+        Program.Check("kind: the per-column typo probe still lands on title",
             typo.Explanations.TryGetValue("t1", out var fuzzy2) && fuzzy2.ResolvedField == "title",
             typo.Explanations.TryGetValue("t1", out var f3) ? f3.ResolvedField : "missing");
     }
@@ -266,7 +266,7 @@ internal static class SearchExplainTests
         var name = EraStore.CurrentPointer.Read(dir);
         if (name is null)
         {
-            Program.Check("kind: EraStore 存在", false, dir);
+            Program.Check("kind: the EraStore exists", false, dir);
             return;
         }
 
@@ -303,7 +303,7 @@ internal static class SearchExplainTests
         var candidate = hits.FirstOrDefault(hit => hit.TrackIdHex == expectTrack);
         if (candidate.TrackIdHex != expectTrack)
         {
-            Program.Check($"kind: {expectKind} 步骤在真实倒排上有 {expectTrack} 命中", false,
+            Program.Check($"kind: the {expectKind} step hits {expectTrack} on the real postings", false,
                 string.Join(',', hits.Select(hit => hit.TrackIdHex)));
             return;
         }
@@ -317,12 +317,12 @@ internal static class SearchExplainTests
         };
         var explanation = SearchExplainBuilder.Build(built, terms.Length, probes, probe);
 
-        Program.Check($"kind: {expectKind} 归因 kind 名",
+        Program.Check($"kind: {expectKind} attribution kind name",
             explanation.Kind == expectKind, explanation.Kind);
         Program.Check($"kind: {expectKind} bucket[0] == KindRank({expectKind})",
             explanation.Bucket[0] == SearchRanker.KindRank(kind),
             explanation.Bucket[0].ToString(CultureInfo.InvariantCulture));
-        Program.Check($"kind: {expectKind} 字段探测落在 title / 0x01",
+        Program.Check($"kind: the {expectKind} field probe lands on title with 0x01",
             explanation.ResolvedField == "title" && explanation.ResolvedFieldId == "0x01"
             && explanation.Field == "title",
             $"{explanation.Field}/{explanation.ResolvedField}");

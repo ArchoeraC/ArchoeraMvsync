@@ -79,7 +79,7 @@ Widget _wrap(SpectrumStyle style) => ProviderScope(
 
 void main() {
   for (final style in SpectrumStyle.values) {
-    testWidgets('频谱样式 $style 渲染无异常', (tester) async {
+    testWidgets('spectrum style $style renders without throwing', (tester) async {
       await tester.pumpWidget(_wrap(style));
       for (var i = 0; i < 12; i++) {
         await tester.pump(const Duration(milliseconds: 16));
@@ -91,7 +91,7 @@ void main() {
     });
   }
 
-  testWidgets('峰值保持线：默认关不描线，开启后描线均无异常', (tester) async {
+  testWidgets('peak hold line: not drawn by default, drawing does not throw when enabled', (tester) async {
     for (final prefs in <AppPrefsNotifier Function()>[
       _NoSideEffectsPrefsNotifier.new,
       _PeakHoldPrefsNotifier.new,
@@ -126,7 +126,7 @@ void main() {
     }
   });
 
-  testWidgets('legacy 样式：频带重采样 + 峰值保持线 + 反向渲染无异常', (tester) async {
+  testWidgets('legacy style: band resample + peak hold line + reverse render does not throw', (tester) async {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
@@ -161,7 +161,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('暂停时频谱停表（不再持续出帧）', (tester) async {
+  testWidgets('the spectrum stops with playback (no further frames)', (tester) async {
     final fake = _MutablePlayback(PlaybackState(playing: true, fft: _frame()));
     await tester.pumpWidget(
       ProviderScope(
@@ -183,12 +183,12 @@ void main() {
       ),
     );
     await tester.pump(const Duration(milliseconds: 16));
-    expect(tester.hasRunningAnimations, isTrue, reason: '播放中应持续 tick');
+    expect(tester.hasRunningAnimations, isTrue, reason: 'keeps ticking during playback');
 
     fake.set(PlaybackState(playing: false, fft: _frame()));
     // 越过 AnimatedOpacity 的 300ms 过渡后应无任何常驻动画。
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
-    expect(tester.hasRunningAnimations, isFalse, reason: '暂停后应停表');
+    expect(tester.hasRunningAnimations, isFalse, reason: 'the timer stops after pause');
   });
 }

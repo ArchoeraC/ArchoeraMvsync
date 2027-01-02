@@ -11,11 +11,11 @@ import 'package:archoera_mvsync/settings/security/vault_scheme_slider.dart';
 /// 顺序约定：**按本机威胁模型强度从左到右**（M2B 仅设备 → M1 口令 → M2A 口令+设备），
 /// 滑动条语义 = 越往右越强；不按代号字典序（m1/m2a/m2b）。
 void main() {
-  test('滑条顺序按强度：仅设备 → 口令 → 口令+设备', () {
+  test('slider order by strength: device only -> passphrase -> passphrase+device', () {
     expect(kVaultSchemeSliderOrder, const ['m2b', 'm1', 'm2a']);
   });
 
-  test('isVaultScheme 只认 M 系三档（LEGACY/FILK 不算）', () {
+  test('isVaultScheme only accepts the three M tiers (LEGACY/FILK excluded)', () {
     expect(isVaultScheme('m1'), isTrue);
     expect(isVaultScheme('m2a'), isTrue);
     expect(isVaultScheme('m2b'), isTrue);
@@ -24,7 +24,7 @@ void main() {
     expect(isVaultScheme(''), isFalse);
   });
 
-  test('方案 ↔ 滑条位置互逆', () {
+  test('scheme <-> slider position are inverse', () {
     for (final s in kVaultSchemeSliderOrder) {
       expect(vaultSchemeAtSliderIndex(vaultSchemeSliderIndex(s)), s);
     }
@@ -33,12 +33,12 @@ void main() {
     expect(vaultSchemeSliderIndex('m2a'), 2);
   });
 
-  test('非 M 系回退到最强档（进入 Vault 的默认落点）', () {
+  test('non-M schemes fall back to the strongest tier (the default entry point into Vault)', () {
     expect(vaultSchemeAtSliderIndex(vaultSchemeSliderIndex('crypto')), 'm2a');
     expect(vaultSchemeAtSliderIndex(vaultSchemeSliderIndex('file')), 'm2a');
   });
 
-  test('越界钳制（Slider 浮点 round 的防御性收敛）', () {
+  test('out-of-range clamping (defensive convergence for Slider float rounding)', () {
     expect(vaultSchemeAtSliderIndex(-1), 'm2b');
     expect(vaultSchemeAtSliderIndex(99), 'm2a');
   });

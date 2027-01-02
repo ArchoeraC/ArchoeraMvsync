@@ -1093,7 +1093,7 @@ inline fn norm16(a: i64) i32 {
 
 const testing = std.testing;
 
-test "xll: 解析基本（无 sync）" {
+test "xll: basic parse (no sync)" {
     var dec = XllDecoder.init(testing.allocator);
     defer dec.deinit();
     var buf: [64]u8 = @splat(0);
@@ -1111,7 +1111,7 @@ test "xll: 解析基本（无 sync）" {
 // 数据的帧不可行（子头/NAVI 校验强约束），故正例以完整帧在样本侧覆盖，
 // 负例在此以“frame_size 内无 X sync”的解析结果验证。
 
-test "xll: 无 X 扩展样本帧不置 DTS:X 标志" {
+test "xll: sample frame without X extension leaves the DTS:X flag clear" {
     // xll51 载荷前 2 帧为填充单元，直接取第一个 XLL 帧解析
     const payload = @embedFile("xll51_24_48_768_payload.bin");
     // 定位 XLL sync

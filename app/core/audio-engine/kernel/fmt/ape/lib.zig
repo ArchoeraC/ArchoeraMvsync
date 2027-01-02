@@ -561,14 +561,14 @@ fn deinitCtxBuffers(ctx: *ApeCtx) void {    if (ctx.decoded0.len > 0) ctx.alloca
 
 const testing = std.testing;
 
-test "ape: crc32 反射表与已知向量" {
+test "ape: crc32 reflected table matches known vectors" {
     // CRC-32 标准向量（"123456789" → 0xCBF43926，反射多项式，init 0xFFFFFFFF 初值）
     var c: u32 = 0xFFFFFFFF;
     for ("123456789") |b| c = crcUpdate(c, b);
     try testing.expectEqual(@as(u32, 0xCBF43926), ~c);
 }
 
-test "ape: zigzag 符号解码" {
+test "ape: zigzag sign decode" {
     // x=0 → 0；x=1 → 1；x=2 → -1；x=3 → 2；x=4 → -2
     try testing.expectEqual(@as(i32, 0), rangecoder.zigzag(0));
     try testing.expectEqual(@as(i32, 1), rangecoder.zigzag(1));
@@ -577,7 +577,7 @@ test "ape: zigzag 符号解码" {
     try testing.expectEqual(@as(i32, -2), rangecoder.zigzag(4));
 }
 
-test "ape: APESIGN 逆符号" {
+test "ape: APESIGN flips the sign" {
     try testing.expectEqual(@as(i32, 1), predictor.apeSign(-5));
     try testing.expectEqual(@as(i32, -1), predictor.apeSign(5));
     try testing.expectEqual(@as(i32, 0), predictor.apeSign(0));
@@ -591,7 +591,7 @@ test "ape: getK（ceil(log2(x+1))）" {
     try testing.expectEqual(@as(u32, 3), rangecoder.getK(4));
 }
 
-test "ape: update_rice 自适应收敛" {
+test "ape: update_rice adapts and converges" {
     var r: rangecoder.Rice = .{};
     const k0 = r.k;
     const ksum0 = r.ksum;
@@ -601,7 +601,7 @@ test "ape: update_rice 自适应收敛" {
     try testing.expect(r.ksum > ksum0);
 }
 
-test "ape: bitreader MSB-first 与 unaryStop" {
+test "ape: bitreader MSB-first and unaryStop" {
     // 0xA5 = 1010 0101：readBits(4) = 0b1010 = 10
     var br = BitReader.init(&[_]u8{0xA5});
     try testing.expectEqual(@as(u32, 10), try br.readBits(4));
@@ -614,7 +614,7 @@ test "ape: bitreader MSB-first 与 unaryStop" {
     try testing.expectEqual(@as(usize, 2), br3.unaryStop(1, 8));
 }
 
-test "ape: 容器解析 3800 老格式头（构造最小合法头）" {
+test "ape: container parse of a legacy 3800 header (minimal valid header)" {
     // 手工构造：MAC + 3800 + 老格式头 + seektable(1 项) + bittable(1 字节)
     var data = std.ArrayList(u8).empty;
     defer data.deinit(testing.allocator);
@@ -648,7 +648,7 @@ test "ape: 容器解析 3800 老格式头（构造最小合法头）" {
     try testing.expectEqual(@as(u64, 37), header.frames[0].pos);
 }
 
-test "ape: 容器解析 3990 描述符头 + 内嵌 WAV 头位于 seektable 之前" {
+test "ape: container parse of a 3990 descriptor header + embedded WAV header before seektable" {
     var data = std.ArrayList(u8).empty;
     defer data.deinit(testing.allocator);
     try data.appendSlice(testing.allocator, "MAC ");
@@ -693,7 +693,7 @@ test "ape: 容器解析 3990 描述符头 + 内嵌 WAV 头位于 seektable 之�
     try testing.expectEqual(@as(u32, 0), header.frames[1].skip);
 }
 
-test "ape: 容器解析 peak level 偏移（3800 + HAS_PEAK_LEVEL）" {
+test "ape: container parse of the peak level offset (3800 + HAS_PEAK_LEVEL)" {
     var data = std.ArrayList(u8).empty;
     defer data.deinit(testing.allocator);
     try data.appendSlice(testing.allocator, "MAC ");

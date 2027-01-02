@@ -40,7 +40,7 @@ void main() {
         showRomanization: false,
       );
 
-  test('末行过短时均分且不只剩一个字', () {
+  test('short last line is split evenly and does not leave a single character', () {
     final result = balance(groupOf('一二三四五六七八九十一二'));
     final rows = result.main.text.split('\n');
     expect(rows, hasLength(2));
@@ -48,12 +48,12 @@ void main() {
     expect(rows.every((e) => e.length <= 10), isTrue);
   });
 
-  test('末行不算太短时保持自然折行', () {
+  test('natural wrapping is kept when the last line is not too short', () {
     final result = balance(groupOf('一二三四五六七八九十一二三四'));
     expect(result.main.text, '一二三四五六七八九十一二三四');
   });
 
-  test('逐字行在片段之间插入换行并保留起始时间', () {
+  test('syllable line inserts breaks between segments and keeps the start time', () {
     const text = '一二三四五六七八九十一二';
     final fragments = <LyricFragment>[
       for (var i = 0; i < text.length; i++)
@@ -73,7 +73,7 @@ void main() {
     );
   });
 
-  test('译文与主行分别平衡，显式关闭时不产出子行', () {
+  test('translation is balanced separately from the main line and no sub-line is produced when explicitly off', () {
     const text = '一二三四五六七八九十一二';
     // 译文用小字号，自然折行是 14 + 1，末行过短才会触发平衡。
     const translation = '一二三四五六七八九十一二三四五';
@@ -87,12 +87,12 @@ void main() {
     expect(hidden.translation, isNull);
   });
 
-  test('放得下的行与显式换行不参与平衡', () {
+  test('lines that fit and explicit breaks skip balancing', () {
     expect(balance(groupOf('一二三四五')).main.text, '一二三四五');
     expect(balance(groupOf('一二三四五六七八九十\n二三四五')).main.text, '一二三四五六七八九十\n二三四五');
   });
 
-  test('缓存按 key 复用并按可见窗口淘汰', () {
+  test('cache is reused by key and evicted by visible window', () {
     final cache = LyricsBalanceCache();
     final group = groupOf('一二三四五六七八九十一二三四五');
     const key = 'same-key';

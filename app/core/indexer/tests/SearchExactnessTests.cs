@@ -34,34 +34,34 @@ internal static class SearchExactnessTests
     private static void RunMatrix()
     {
         // CJK：相等 / 前缀 / 包含 / 无。
-        Check("exact: CJK 字段 == 查询 → 0", "晴天", "晴天", SearchExactness.Equal);
-        Check("exact: CJK 字段以查询开头 → 1", "晴天", "晴天娃娃", SearchExactness.StartsWith);
-        Check("exact: CJK 字段包含查询 → 2", "晴天", "说好的晴天", SearchExactness.Contains);
-        Check("exact: CJK 不相关 → 3", "晴天", "雨天", SearchExactness.None);
+        Check("exact: a CJK field equal to the query -> 0", "晴天", "晴天", SearchExactness.Equal);
+        Check("exact: a CJK field starting with the query -> 1", "晴天", "晴天娃娃", SearchExactness.StartsWith);
+        Check("exact: a CJK field containing the query -> 2", "晴天", "说好的晴天", SearchExactness.Contains);
+        Check("exact: unrelated CJK -> 3", "晴天", "雨天", SearchExactness.None);
 
         // 空白不敏感：查询归一形去空白，字段侧比较时同样跳过 ASCII 空格。
-        Check("exact: 空白不敏感（CJK）", "我爱你 中国", "我爱你中国", SearchExactness.Equal);
-        Check("exact: 空白不敏感（拉丁多空格 / 大小写）", "  Hello   World ", "hello world",
+        Check("exact: whitespace does not matter (CJK)", "我爱你 中国", "我爱你中国", SearchExactness.Equal);
+        Check("exact: whitespace does not matter (latin with extra spaces and case)", "  Hello   World ", "hello world",
             SearchExactness.Equal);
-        Check("exact: 空白不敏感（拉丁包含）", "we need", "all we need", SearchExactness.Contains);
+        Check("exact: whitespace does not matter (latin containment)", "we need", "all we need", SearchExactness.Contains);
 
         // 拉丁：相等 / 前缀 / 包含 / 无。
-        Check("exact: 拉丁字段 == 查询 → 0", "hello world", "hello world", SearchExactness.Equal);
-        Check("exact: 拉丁字段以查询开头 → 1", "hello", "hello world", SearchExactness.StartsWith);
-        Check("exact: 拉丁字段包含查询 → 2", "world", "hello world", SearchExactness.Contains);
-        Check("exact: 拉丁不相关 → 3", "jazz", "hello world", SearchExactness.None);
+        Check("exact: a latin field equal to the query -> 0", "hello world", "hello world", SearchExactness.Equal);
+        Check("exact: a latin field starting with the query -> 1", "hello", "hello world", SearchExactness.StartsWith);
+        Check("exact: a latin field containing the query -> 2", "world", "hello world", SearchExactness.Contains);
+        Check("exact: unrelated latin -> 3", "jazz", "hello world", SearchExactness.None);
 
         // 分析器归一：繁体查询 vs 简体字段（Normalize 里繁转简，两侧同源）。
-        Check("exact: 繁体查询 == 简体字段", "時光", "时光", SearchExactness.Equal);
-        Check("exact: 去音标（é → e）", "beyonce", "Beyoncé", SearchExactness.Equal);
+        Check("exact: a traditional query equals a simplified field", "時光", "时光", SearchExactness.Equal);
+        Check("exact: accents are stripped (é -> e)", "beyonce", "Beyoncé", SearchExactness.Equal);
 
         // 空元数据 / 空查询：一律近似档（不允许「空串包含空查询」误判成相等）。
-        Check("exact: 字段为空 → 3", "晴天", "", SearchExactness.None);
-        Check("exact: 查询为空 → 3", "", "晴天", SearchExactness.None);
+        Check("exact: an empty field -> 3", "晴天", "", SearchExactness.None);
+        Check("exact: an empty query -> 3", "", "晴天", SearchExactness.None);
 
         // 标点不做特殊处理（DocStore v3 的归一语义只有 Normalize + 空白折叠）：
         // 「歌唱。青春」不会被当成「歌唱青春」。这条是刻意钉住的行为，改了必须同步 norm 规则。
-        Check("exact: 标点不跳过 → 3", "歌唱青春", "歌唱。青春！", SearchExactness.None);
+        Check("exact: punctuation is not skipped -> 3", "歌唱青春", "歌唱。青春！", SearchExactness.None);
 
         // 三列取最优：artist 相等即可拿 0，并回传产生该档位的列。
         var spans = new DocNormSpans(
@@ -69,7 +69,7 @@ internal static class SearchExactnessTests
             Encoding.UTF8.GetBytes("晴天"),
             ReadOnlySpan<byte>.Empty);
         var best = SearchExactness.RankBest(Query("晴天"), in spans);
-        Program.Check("exact: 三列取最优（artist 相等 → 0 / field=artist）",
+        Program.Check("exact: the best of three columns (an equal artist -> 0 with field=artist)",
             best.Rank == SearchExactness.Equal && best.Field == FieldKind.Artist
             && best.Matched,
             $"{best.Rank}/{best.Field}");
@@ -80,37 +80,37 @@ internal static class SearchExactnessTests
             Encoding.UTF8.GetBytes("合辑"),
             ReadOnlySpan<byte>.Empty);
         var miss = SearchExactness.RankBest(Query("晴天"), in missSpans);
-        Program.Check("exact: 三列都不命中 → none / Matched=false",
+        Program.Check("exact: no column matches -> none with Matched=false",
             miss.Rank == SearchExactness.None && !miss.Matched,
             $"{miss.Rank}/{miss.Field}/{miss.Matched}");
 
         // 单 term / 短语 / 散落多 term 的邻近度规则。
         var single = Step("lexical@1", FieldFamily.Meta, "\"hello\"", MatchOp.And);
-        Program.Check("proximity: 单 term = 0",
+        Program.Check("proximity: a single term = 0",
             SearchRanker.FromStep(single, 1).Proximity == 0,
             SearchRanker.FromStep(single, 1).Proximity.ToString());
         // T2.5：positioned 不再由「步骤形状有没有短语」推断——引擎给出真实降级事实
         // （EraQueryHits.AnyPhraseDowngraded），SearchSession 覆盖它；形状层默认 true。
-        Program.Check("positioned: 形状层默认 true（引擎覆盖）",
+        Program.Check("positioned: the shape layer defaults to true (the engine overrides it)",
             SearchRanker.FromStep(single, 1).Positioned, "false");
 
         var phrase = Step("phonetic@1", FieldFamily.Meta, "\"how are you\"", MatchOp.Phrase);
-        Program.Check("proximity: 单一多 token 短语 = token 数 - 1",
+        Program.Check("proximity: a single multi-token phrase = token count - 1",
             SearchRanker.FromStep(phrase, 3).Proximity == 2,
             SearchRanker.FromStep(phrase, 3).Proximity.ToString());
-        Program.Check("proximity: 短语步 positioned=true",
+        Program.Check("proximity: the phrase step has positioned=true",
             SearchRanker.FromStep(phrase, 3).Positioned, "false");
 
         var scattered = Step("lexical@1", FieldFamily.Meta, "\"晴天\" AND \"晴\" AND \"天*\"",
             MatchOp.And);
-        Program.Check("proximity: 散落多 term = 算不出",
+        Program.Check("proximity: scattered multiple terms are not computable",
             SearchRanker.FromStep(scattered, 3).Proximity == SearchRanker.ProximityUnknown,
             SearchRanker.FromStep(scattered, 3).Proximity.ToString());
 
         var lyrics = Step("lexical@1", FieldFamily.Mixed, "\"晴天\" AND \"晴\" AND \"天*\"",
             MatchOp.And);
         // Q2：形状层对散落多 term 不猜（任何族都记算不出），真实跨度由引擎读位置块填充。
-        Program.Check("proximity: 形状层散落多 term = 算不出（引擎填充）",
+        Program.Check("proximity: the shape layer cannot compute scattered terms (the engine fills it in)",
             SearchRanker.FromStep(lyrics, 3).Proximity == SearchRanker.ProximityUnknown,
             SearchRanker.FromStep(lyrics, 3).Proximity.ToString());
     }
@@ -185,9 +185,9 @@ internal static class SearchExactnessTests
     {
         var ordered = Query(index, "晴天", metadata: true, explain: true);
         var ids = Ids(ordered);
-        Program.Check("exact: metadata 步按精确度排序（相等 → 前缀 → 包含 → 无）",
+        Program.Check("exact: the metadata step sorts by exactness (equal, prefix, contains, none)",
             ids == "c1,c2,c3,c4", ids);
-        Program.Check("exact: metadata 步 field=title / bucket[3] 是真实档位",
+        Program.Check("exact: the metadata step reports field=title and bucket[3] holds the real tier",
             ids == "c1,c2,c3,c4"
             && ordered.Explanations["c1"].Bucket[3] == 0
             && ordered.Explanations["c2"].Bucket[3] == 1
@@ -195,7 +195,7 @@ internal static class SearchExactnessTests
             && ordered.Explanations["c4"].Bucket[3] == 3,
             BucketOf(ordered, "c1") + " " + BucketOf(ordered, "c2") + " "
             + BucketOf(ordered, "c3") + " " + BucketOf(ordered, "c4"));
-        Program.Check("exact: exact 字符串跟随真实档位",
+        Program.Check("exact: the exact string follows the real tier",
             ordered.Explanations["c1"].Exact == "equal"
             && ordered.Explanations["c2"].Exact == "startsWith"
             && ordered.Explanations["c3"].Exact == "contains"
@@ -208,7 +208,7 @@ internal static class SearchExactnessTests
         var bm25Result = Query(index, "晴天", metadata: true, explain: false);
         var bm25 = Ids(bm25Result);
         SearchExactness.DebugCapOverride = null;
-        Program.Check("exact: 关闭复核后退回 bm25（顺序与精确度不同）",
+        Program.Check("exact: with the recheck off it falls back to bm25 (a different order from exactness)",
             bm25 != ids && bm25.Split(',').OrderBy(x => x, StringComparer.Ordinal)
                 .SequenceEqual(ids.Split(',').OrderBy(x => x, StringComparer.Ordinal)),
             $"bm25=[{bm25}] exact=[{ids}]");
@@ -222,31 +222,31 @@ internal static class SearchExactnessTests
     {
         var result = Query(index, "晴天", metadata: false, explain: true);
         var ids = Ids(result);
-        Program.Check("exact: scope=all 主趟按精确度排序（相等 → 前缀 → 包含 → 无）",
+        Program.Check("exact: the scope=all main pass sorts by exactness (equal, prefix, contains, none)",
             ids == "c1,c2,c3,c4", ids);
-        Program.Check("exact: 混合步命中标题 → field=title / exact=equal",
+        Program.Check("exact: the mixed step hits the title -> field=title with exact=equal",
             result.Explanations.TryGetValue("c1", out var c1)
             && c1.Field == "title" && c1.FieldId == "0x01"
             && c1.Exact == "equal" && c1.Bucket[3] == SearchExactness.Equal,
             BucketOf(result, "c1"));
         // c4 只能靠拼音同形（qing tian）命中：三列归一形都不含查询 → exact=none，
         // field 保留字段族的保守映射（Mixed → lyrics），"宁可把歌词命中排低"。
-        Program.Check("exact: 只命中转写列 → exact=none + 保守 field=lyrics",
+        Program.Check("exact: a hit only in the transliteration column -> exact=none with a conservative field=lyrics",
             result.Explanations.TryGetValue("c4", out var c4)
             && c4.Exact == "none" && c4.Bucket[3] == SearchExactness.None
             && c4.Field == "lyrics" && c4.FieldId == "0x05"
             && c4.ResolvedField == "lyrics",
             BucketOf(result, "c4"));
-        Program.Check("exact: 复核生效时 field 与 resolvedField 同值",
+        Program.Check("exact: with the recheck on, field and resolvedField agree",
             result.Explanations.Values.All(e => e.Field == e.ResolvedField
                 && e.FieldId == e.ResolvedFieldId),
             string.Join(';', result.Explanations.Values.Select(
                 e => $"{e.Field}/{e.ResolvedField}")));
-        Program.Check("exact: bucket[2] 与 field 档位一致",
+        Program.Check("exact: bucket[2] matches the field tier",
             result.Explanations.Values.All(e => e.Bucket[2] == FieldRankOf(e.Field)),
             string.Join(';', result.Explanations.Values.Select(
                 e => $"{e.Field}={e.Bucket[2]}")));
-        Program.Check("exact: 混合步仍召回四条", result.Items.Count == 4, ids);
+        Program.Check("exact: the mixed step still recalls four tracks", result.Items.Count == 4, ids);
     }
 
     /// <summary>
@@ -279,34 +279,34 @@ internal static class SearchExactnessTests
 
         var result = Query(index, "晴天", metadata: false, explain: true);
         var ids = Ids(result);
-        Program.Check("field: 标题 / 歌手 / 专辑 / 歌词四桶按 FieldRank 排序",
+        Program.Check("field: the title, artist, album and lyrics buckets sort by FieldRank",
             ids == "f1,f2,f3,f4", ids);
-        Program.Check("field: 标题相等 → exact=equal / field=title / resolvedField=title",
+        Program.Check("field: an equal title -> exact=equal with field=title and resolvedField=title",
             Explain(result, "f1") is { } f1
             && f1.Field == "title" && f1.ResolvedField == "title"
             && f1.Exact == "equal" && f1.Bucket[2] == 0 && f1.Bucket[3] == 0,
             BucketOf(result, "f1"));
-        Program.Check("field: 歌手相等 → field=artist / 排在标题匹配之后",
+        Program.Check("field: an equal artist -> field=artist, ranked after title matches",
             Explain(result, "f2") is { } f2
             && f2.Field == "artist" && f2.FieldId == "0x02"
             && f2.ResolvedField == "artist" && f2.Exact == "equal"
             && f2.Bucket[2] == 1
             && ids.IndexOf("f1", StringComparison.Ordinal) < ids.IndexOf("f2", StringComparison.Ordinal),
             BucketOf(result, "f2"));
-        Program.Check("field: 专辑相等 → field=album / 0x03",
+        Program.Check("field: an equal album -> field=album with 0x03",
             Explain(result, "f3") is { } f3
             && f3.Field == "album" && f3.FieldId == "0x03"
             && f3.ResolvedField == "album" && f3.Exact == "equal"
             && f3.Bucket[2] == 2,
             BucketOf(result, "f3"));
         // 只命中歌词列：三列归一形都不含查询 → exact=none，field 保留 Mixed → lyrics。
-        Program.Check("field: 只命中歌词列 → exact=none / field=lyrics（保守路径）",
+        Program.Check("field: a hit only in the lyrics column -> exact=none with field=lyrics (conservative path)",
             Explain(result, "f4") is { } f4
             && f4.Field == "lyrics" && f4.FieldId == "0x05"
             && f4.ResolvedField == "lyrics"
             && f4.Exact == "none" && f4.Bucket[2] == 4 && f4.Bucket[3] == 3,
             BucketOf(result, "f4"));
-        Program.Check("field: 每条都满足 field==resolvedField 且 bucket[2]==FieldRank",
+        Program.Check("field: every entry has field==resolvedField and bucket[2]==FieldRank",
             result.Explanations.Values.All(e =>
                 e.Field == e.ResolvedField && e.FieldId == e.ResolvedFieldId
                 && e.Bucket[2] == FieldRankOf(e.Field)),
@@ -335,22 +335,22 @@ internal static class SearchExactnessTests
             SearchExactness.DebugCapOverride = null;
         }
 
-        Program.Check("cap: 宽命中步零 DocStore 读取", SearchExactness.DebugDocReads == 0,
+        Program.Check("cap: a broad hit step reads the DocStore zero times", SearchExactness.DebugDocReads == 0,
             SearchExactness.DebugDocReads.ToString());
-        Program.Check("cap: 宽命中步 exactness=none / field 保守 lyrics",
+        Program.Check("cap: a broad hit step gives exactness=none with a conservative field=lyrics",
             wide.Explanations.Values.All(e =>
                 e.Exact == "none" && e.Bucket[3] == SearchExactness.None
                 && e.Field == "lyrics" && e.Bucket[2] == FieldRankOf("lyrics")),
             string.Join(';', wide.Explanations.Values.Select(
                 e => $"{e.Field}/{e.Exact}")));
         // 宽命中步没算过精确度 → resolvedField 仍走诊断探测（f1 的标题里确实有查询词）。
-        Program.Check("cap: 宽命中步保留 resolvedField 诊断探测（field 仍是排序值）",
+        Program.Check("cap: a broad hit step keeps the resolvedField diagnostic probe (field stays the ranking value)",
             Explain(wide, "f1") is { Field: "lyrics", ResolvedField: "title" },
             BucketOf(wide, "f1"));
 
         // 「复核前」的排序：同一真实表达式、同一批候选，用不带复核的证据排序。
         var expected = PreChangeOrder(index, "晴天");
-        Program.Check("cap: 宽命中步顺序与复核前一致",
+        Program.Check("cap: a broad hit step keeps the pre-recheck order",
             Ids(wide) == expected, $"wide=[{Ids(wide)}] pre=[{expected}]");
     }
 
@@ -384,7 +384,7 @@ internal static class SearchExactnessTests
     private static void TraditionalQueryMatchesSimplified(string index)
     {
         var result = Query(index, "時光", metadata: true, explain: true);
-        Program.Check("exact: 繁体查询命中简体标题且拿相等档",
+        Program.Check("exact: a traditional query hits a simplified title and earns the equal tier",
             Ids(result) == "t1,t2"
             && result.Explanations["t1"].Bucket[3] == SearchExactness.Equal
             && result.Explanations["t2"].Bucket[3] == SearchExactness.StartsWith,
@@ -406,18 +406,18 @@ internal static class SearchExactnessTests
             SearchExactness.DebugCapOverride = null;
         }
 
-        Program.Check("cap: 宽命中步不读 DocStore", SearchExactness.DebugDocReads == 0,
+        Program.Check("cap: a broad hit step never reads the DocStore", SearchExactness.DebugDocReads == 0,
             SearchExactness.DebugDocReads.ToString());
-        Program.Check("cap: 宽命中步 exactness 一律 none",
+        Program.Check("cap: a broad hit step always reports exactness none",
             wide.Explanations.Values.All(e => e.Bucket[3] == SearchExactness.None),
             string.Join(';', wide.Explanations.Values.Select(Bucket)));
-        Program.Check("cap: 宽命中步退回 bm25 顺序",
+        Program.Check("cap: a broad hit step falls back to bm25 order",
             Ids(wide) != "c1,c2,c3,c4", Ids(wide));
 
         // 同一条查询在预算内时确实读了 DocStore（4 条候选各读一次）。
         SearchExactness.DebugResetDocReads();
         Query(index, "晴天", metadata: true, explain: false);
-        Program.Check("cap: 预算内按候选读 DocStore", SearchExactness.DebugDocReads == 4,
+        Program.Check("cap: within budget the DocStore is read per candidate", SearchExactness.DebugDocReads == 4,
             SearchExactness.DebugDocReads.ToString());
     }
 
@@ -427,7 +427,7 @@ internal static class SearchExactnessTests
         var result = Query(index, "BEYOND", metadata: true, explain: true);
         // b1 标题是「BEYOND 精选」（前缀）、artist 是「BEYOND」（相等）：
         // 三列取最优 → 相等档；单 term → proximity=0。
-        Program.Check("explain: 单 term 命中（三列取最优 → 相等 / proximity=0）",
+        Program.Check("explain: a single-term hit (best of three columns -> equal with proximity=0)",
             result.Explanations.TryGetValue("b1", out var b1)
             && b1.Bucket.Length == 5
             && b1.Bucket[3] == SearchExactness.Equal
@@ -465,7 +465,7 @@ internal static class SearchExactnessTests
         SearchSession.CloseCached();
 
         var full = PagedQuery(index, cursorRaw: null, cursor: null, limit: 100);
-        Program.Check("exact+分页: 一次取全按精确度排序", Ids(full) == "e1,e2,e3", Ids(full));
+        Program.Check("exact with paging: a single full fetch sorts by exactness", Ids(full) == "e1,e2,e3", Ids(full));
 
         var seen = new List<string>();
         string? raw = null;
@@ -482,11 +482,11 @@ internal static class SearchExactnessTests
             if (pages > 5) break;
         }
 
-        Program.Check("exact+分页: 三页取完", pages == 3, pages.ToString());
-        Program.Check("exact+分页: 分页顺序与一次取全一致",
+        Program.Check("exact with paging: three pages cover everything", pages == 3, pages.ToString());
+        Program.Check("exact with paging: the paged order matches the single fetch",
             seen.SequenceEqual(full.Items.Select(hit => hit.TrackId), StringComparer.Ordinal),
             string.Join(',', seen));
-        Program.Check("exact+分页: 游标 proximity 与排序值一致（单 term = 0）",
+        Program.Check("exact with paging: the cursor proximity matches the ranking value (a single term = 0)",
             cursor is null || cursor.Value.Proximity == 0,
             cursor is null ? "null" : cursor.Value.Proximity.ToString());
     }

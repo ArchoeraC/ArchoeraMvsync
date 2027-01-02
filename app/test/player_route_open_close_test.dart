@@ -22,7 +22,7 @@ void main() {
   // 开关状态是模块级全局量：用例之间必须复位（上一个用例可能停在播放页）。
   setUp(resetPlayerPageRouteStateForTest);
 
-  testWidgets('push 出来的播放页能被 closePlayerPage 关闭，并可再次打开', (tester) async {
+  testWidgets('a pushed player page can be closed by closePlayerPage and opened again', (tester) async {
     final router = GoRouter(
       initialLocation: '/home',
       routes: [
@@ -43,7 +43,7 @@ void main() {
     expect(
       router.routerDelegate.currentConfiguration.uri.path,
       '/home',
-      reason: '若此断言失效，说明 go_router 语义变了，可重新评估 isPlayerPageOpen 的实现',
+      reason: 'if this assertion fails, go_router semantics changed and isPlayerPageOpen can be re-evaluated',
     );
 
     closePlayerPage(router: router);
@@ -57,7 +57,7 @@ void main() {
     expect(find.text('player'), findsOneWidget);
   });
 
-  testWidgets('重复关闭不会多 pop 掉壳层；未打开时关闭是空操作', (tester) async {
+  testWidgets('closing twice does not over-pop the shell and closing while unopened is a no-op', (tester) async {
     final router = GoRouter(
       initialLocation: '/home',
       routes: [
@@ -93,7 +93,7 @@ void main() {
     expect(find.text('home'), findsOneWidget);
   });
 
-  testWidgets('播放页打开时整栈替换（go）不会把开关锁死', (tester) async {
+  testWidgets('a whole-stack replace (go) while the player is open does not lock the toggle', (tester) async {
     // 2026-11-13 现场问题：收起后「一定时间内」打不开播放页，无日志、单测全绿。
     // 根因：go_router 的 `GoRouterDelegate._setCurrentConfiguration` 在整栈替换
     // （`go()` / 分支跳转 / 深链）时直接丢弃 imperative 匹配，**不会**完成
@@ -124,7 +124,7 @@ void main() {
     expect(
       isPlayerPageOpen,
       isFalse,
-      reason: '状态必须来自真实路由栈，不能依赖 push future（它永远不会完成）',
+      reason: 'state must come from the real route stack, not the push future (which never completes)',
     );
 
     // 还能再次打开（旧实现这里会被静默拦掉）。
@@ -134,7 +134,7 @@ void main() {
     expect(isPlayerPageOpen, isTrue);
   });
 
-  testWidgets('收起动画期间请求打开：收起结束后自动打开，不丢请求', (tester) async {
+  testWidgets('an open request during the collapse animation opens right after it ends without being lost', (tester) async {
     final router = GoRouter(
       initialLocation: '/home',
       routes: [
@@ -167,14 +167,14 @@ void main() {
     openPlayerPage(router: router); // 立刻又要打开
     await tester.pumpAndSettle();
 
-    expect(find.text('player'), findsOneWidget, reason: '收起期间的打开请求不能丢');
+    expect(find.text('player'), findsOneWidget, reason: 'an open request during collapse must not be lost');
     expect(isPlayerPageOpen, isTrue);
   });
 
   /// 快捷键连按 / 快速点封面：`push` 与 `pop` 挤在同一帧，播放页可能**从未构建**
   /// （因此既没有 attach 也没有 detach 事件）。旧实现会永远停在 closing，
   /// 之后的打开请求全部被挂起 → 用户看到「按一下快捷键后整个播放页再也打不开」。
-  testWidgets('同一帧内打开后立刻关闭：不会卡在 closing，之后仍能打开', (tester) async {
+  testWidgets('opening then closing within one frame does not stick in closing and can open again later', (tester) async {
     final router = _testRouter();
     addTearDown(router.dispose);
     await tester.pumpWidget(MaterialApp.router(routerConfig: router));
@@ -187,7 +187,7 @@ void main() {
     expect(
       PlayerRouteController.instance.phase,
       PlayerRoutePhase.closed,
-      reason: '必须收敛为 closed，否则后续打开请求会被挂起',
+      reason: 'must settle to closed, otherwise later open requests hang',
     );
     expect(find.text('player'), findsNothing);
 
@@ -200,7 +200,7 @@ void main() {
 
   /// 连按快捷键（每帧一次 toggle）：状态机不能因此进入 push/pop 抖动，
   /// 安静下来后「状态」必须与「界面上有没有播放页」一致。
-  testWidgets('每帧一次连续切换：状态与界面保持一致，且不抛异常', (tester) async {
+  testWidgets('switching once per frame keeps state and UI in sync without throwing', (tester) async {
     final router = _testRouter();
     addTearDown(router.dispose);
     await tester.pumpWidget(MaterialApp.router(routerConfig: router));
@@ -214,12 +214,12 @@ void main() {
 
     expect(tester.takeException(), isNull);
     final visible = find.text('player').evaluate().isNotEmpty;
-    expect(isPlayerPageOpen, visible, reason: '状态机与真实界面不能失步（否则下一次打开/关闭会静默无效）');
+    expect(isPlayerPageOpen, visible, reason: 'the state machine and the real UI must not desync (otherwise the next open / close silently does nothing)');
     expect(
       PlayerRouteController.instance.phase == PlayerRoutePhase.opening ||
           PlayerRouteController.instance.phase == PlayerRoutePhase.closing,
       isFalse,
-      reason: '动画结束后不允许停在过渡态（停在 closing 会让后续打开请求永久挂起）',
+      reason: 'no transitional state after the animation ends (staying in closing hangs later open requests forever)',
     );
 
     // 收敛后仍可正常开关。
@@ -232,7 +232,7 @@ void main() {
     expect(find.text('player'), findsOneWidget);
   });
 
-  testWidgets('同一帧内打开后立刻整栈替换（页面从未构建）：不会卡在 opening', (tester) async {
+  testWidgets('opening then a whole-stack replace within one frame (page never built) does not stick in opening', (tester) async {
     final router = _testRouter();
     addTearDown(router.dispose);
     await tester.pumpWidget(MaterialApp.router(routerConfig: router));
@@ -246,7 +246,7 @@ void main() {
     expect(
       PlayerRouteController.instance.phase,
       isNot(PlayerRoutePhase.opening),
-      reason: '页面从未挂载时必须收敛（帧末核对兜底）',
+      reason: 'must settle when the page was never mounted (end-of-frame recheck fallback)',
     );
     expect(find.text('player'), findsNothing);
 
@@ -259,7 +259,7 @@ void main() {
 
   /// 快捷键在弹窗打开时也会触发：关闭播放页不能把顶上的弹窗（或更下层页面）
   /// 误 pop 掉，更不能靠「重试 pop」连续 pop。
-  testWidgets('播放页顶上有弹窗时，关闭播放页不会误 pop 其它路由', (tester) async {
+  testWidgets('closing the player page does not wrongly pop other routes when a dialog sits on top', (tester) async {
     final router = _testRouter();
     addTearDown(router.dispose);
     await tester.pumpWidget(MaterialApp.router(routerConfig: router));
@@ -278,7 +278,7 @@ void main() {
     closePlayerPage(router: router);
     await tester.pumpAndSettle();
 
-    expect(find.text('popup'), findsOneWidget, reason: '不能误 pop 顶上的弹窗');
+    expect(find.text('popup'), findsOneWidget, reason: 'must not wrongly pop the dialog on top');
     // 播放页被不透明弹窗盖住 → offstage，仍应挂在树上。
     expect(find.text('player', skipOffstage: false), findsOneWidget);
     expect(PlayerRouteController.instance.phase, PlayerRoutePhase.open);

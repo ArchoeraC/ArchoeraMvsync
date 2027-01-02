@@ -204,7 +204,7 @@ const head_es = @embedFile("test_head_es.bin"); // DTS-ES (XCH, 24bit)
 
 const testing = std.testing;
 
-test "dts: detectOrder 四种 sync 形态" {
+test "dts: detectOrder handles four sync shapes" {
     var be = [_]u8{ 0x7F, 0xFE, 0x80, 0x01 };
     try testing.expectEqual(ByteOrder.be16, detectOrder(&be).?);
     var le = [_]u8{ 0xFE, 0x7F, 0x01, 0x80 };
@@ -226,7 +226,7 @@ fn padFrame(head: []const u8, frame_size: usize, count: usize, out: []u8) usize 
     return frame_size * count;
 }
 
-test "dts: 48k 立体声帧头字段（验收基准 dca 编码器）" {
+test "dts: 48k stereo frame header fields (baseline dca encoder)" {
     const h = try parse(head_48s, .be16);
     try testing.expect(h.normal_frame);
     try testing.expectEqual(@as(u8, 32), h.deficit_samples);
@@ -247,7 +247,7 @@ test "dts: 48k 立体声帧头字段（验收基准 dca 编码器）" {
     try testing.expectEqual(@as(u32, 512), frameSamples(&h));
 }
 
-test "dts: 5.1 帧头（LFE 64x）与 8k mono 帧头" {
+test "dts: 5.1 frame header (LFE 64x) and 8k mono header" {
     const h5 = try parse(head_48x, .be16);
     try testing.expectEqual(@as(u8, 9), h5.audio_mode); // 3/2
     try testing.expectEqual(@as(u8, 2), h5.lfe_present); // 64x
@@ -267,7 +267,7 @@ test "dts: 5.1 帧头（LFE 64x）与 8k mono 帧头" {
     try testing.expectEqual(@as(u8, 1), cm.channels);
 }
 
-test "dts: DTS-ES 帧头（ext_audio XCH + 24bit）" {
+test "dts: DTS-ES frame header (ext_audio XCH + 24-bit)" {
     const h = try parse(head_es, .be16);
     try testing.expectEqual(@as(u8, 9), h.audio_mode);
     try testing.expectEqual(@as(u8, 2), h.lfe_present);
@@ -280,7 +280,7 @@ test "dts: DTS-ES 帧头（ext_audio XCH + 24bit）" {
     try testing.expect(cc.xch);
 }
 
-test "dts: LE（16-bit 字交换）帧头与 BE 等价" {
+test "dts: LE (16-bit word swap) header equals BE" {
     var swapped: [hdr.header_window]u8 = undefined;
     var i: usize = 0;
     while (i + 1 < hdr.header_window) : (i += 2) {
@@ -293,7 +293,7 @@ test "dts: LE（16-bit 字交换）帧头与 BE 等价" {
     try testing.expectEqual(@as(u8, 2), h.audio_mode);
 }
 
-test "dts: 帧头负例" {
+test "dts: frame header negative cases" {
     // 伪 sync（≥18 字节，通过窗口检查）
     try testing.expectError(error.Sync, parse("NOTASYNCWORD-0123456789abcdef", .be16));
     // 14-bit 打包不支持
@@ -306,7 +306,7 @@ test "dts: 帧头负例" {
     try testing.expectError(error.Corrupt, parse("ABC", .be16));
 }
 
-test "dts: Iterator 逐帧前进（合成 3 帧，无残留）" {
+test "dts: iterator advances frame by frame (3 synthetic frames, no leftover)" {
     const fs: usize = 684;
     var buf: [fs * 3]u8 = undefined;
     const n = padFrame(head_48s, fs, 3, &buf);
@@ -332,7 +332,7 @@ test "dts: Iterator 逐帧前进（合成 3 帧，无残留）" {
     try testing.expectEqual(@as(u64, 1536), st.total_samples);
 }
 
-test "dts: Iterator 尾部残留计数（截断）" {
+test "dts: iterator counts trailing leftovers (truncation)" {
     const fs: usize = 684;
     var buf: [fs + 5]u8 = undefined;
     _ = padFrame(head_48s, fs, 1, &buf);
@@ -350,7 +350,7 @@ test "dts: Iterator 尾部残留计数（截断）" {
     try testing.expectEqual(@as(u64, 0), it.stats.skipped_bytes);
 }
 
-test "dts: Iterator 帧间差额（DTS-HD 形态：core + 外部扩展字节）" {
+test "dts: iterator frame delta (DTS-HD shape: core + external extension bytes)" {
     const fs: usize = 684;
     var buf: [fs * 2 + 12]u8 = undefined;
     _ = padFrame(head_48s, fs, 1, &buf);
@@ -393,8 +393,58 @@ const DtsCtx = struct {
     }
 };
 
+/// 23bit 定点样本 → s16（右移 8 位并饱和到 i16 范围）。
+/// 与 std.math.clamp 逐值等价（整数无 NaN，故 @min/@max 写法与 clamp 完全一致），
+/// 但避免 clamp 的 assert 与"上界用真实分支"的代码生成：@min/@max 落成两条 cmov。
 fn toS16(v: i32) i16 {
-    return @intCast(stdio.math.clamp(v >> 8, -32768, 32767));
+    return @intCast(@min(@max(v >> 8, -32768), 32767));
+}
+
+test "dts: toS16 boundary values match the original clamp" {
+    // 参考实现 = 改造前的原写法（std.math.clamp），逐值比对。
+    const ref = struct {
+        fn f(v: i32) i16 {
+            return @intCast(stdio.math.clamp(v >> 8, -32768, 32767));
+        }
+    }.f;
+
+    // 关键边界：饱和上下沿、正好不饱和的两侧、i32 极值、移位零点。
+    const edges = [_]i32{
+        std.math.minInt(i32), std.math.maxInt(i32),
+        // 右移 8 位后恰好 -32768 / -32769 的两侧
+        -8388608, -8388609, -8388607, -8388352, -8388608 - 255, -8388608 - 1,
+        // 右移 8 位后恰好 32767 / 32768 的两侧
+        8388607, 8388608, 8388352, 8388353, 8388607 - 255,
+        // 0 附近：算术右移是向下取整
+        0, 1, 255, 256, 257, -1, -255, -256, -257,
+        -32768, 32767, -32768 << 8, 32767 << 8,
+    };
+    for (edges) |v| try testing.expectEqual(ref(v), toS16(v));
+
+    // 稀疏全域扫描 + 边界附近的稠密扫描，覆盖各分支组合。
+    var v: i32 = std.math.minInt(i32);
+    while (true) {
+        if (ref(v) != toS16(v)) {
+            std.debug.print("toS16 mismatch @ {d}: ref={d} got={d}\n", .{ v, ref(v), toS16(v) });
+            return error.TestUnexpectedResult;
+        }
+        if (v > std.math.maxInt(i32) - 65537) break;
+        v += 65537;
+    }
+    var w: i32 = -8388608 - 600;
+    while (w <= -8388608 + 600) : (w += 1) {
+        if (ref(w) != toS16(w)) {
+            std.debug.print("toS16 mismatch @ {d}: ref={d} got={d}\n", .{ w, ref(w), toS16(w) });
+            return error.TestUnexpectedResult;
+        }
+    }
+    w = 8388607 - 600;
+    while (w <= 8388607 + 600) : (w += 1) {
+        if (ref(w) != toS16(w)) {
+            std.debug.print("toS16 mismatch @ {d}: ref={d} got={d}\n", .{ w, ref(w), toS16(w) });
+            return error.TestUnexpectedResult;
+        }
+    }
 }
 
 const dts_vtable = decoder2.Decoder.VTable{
@@ -716,11 +766,39 @@ const StreamCtx = struct {
             self.decoded_upto += frame.nsamples;
             const il = frame.nsamples * frame.nch;
             if (il > self.queue.len) return error.Corrupt;
-            var p: usize = 0;
-            for (0..frame.nsamples) |nn| {
-                for (0..frame.nch) |c| {
-                    self.queue[p] = toS16(frame.planes[c][nn]);
-                    p += 1;
+            // 每帧只取一次队列基址与各声道平面指针：原实现逐样本重载
+            // self.queue.ptr 与 planes[c] 的切片头（16 字节滑动寻址），并把
+            // 声道选择做成每样本一次的内层循环。2 声道（绝大多数片源）单独展开
+            // 成一次写两个 i16，省掉内层循环与索引自增；其余声道数保持原
+            // 样本外 / 声道内写出顺序，取值与写出位置逐样本一致。
+            const qp: [*]i16 = self.queue.ptr;
+            const nch = frame.nch;
+            var src: [8][*]const i32 = undefined;
+            for (frame.planes[0..nch], 0..) |pl, c| src[c] = pl.ptr;
+            const sp: []const [*]const i32 = src[0..nch];
+            if (nch == 2) {
+                const s0 = sp[0];
+                const s1 = sp[1];
+                if (frame.clip_safe) {
+                    // 平面已全部落在 clip23 范围（见 DecodedFrame.clip_safe），
+                    // v>>8 必然在 i16 内，省掉逐样本两次比较 + 两次 cmov。
+                    for (0..frame.nsamples) |nn| {
+                        qp[2 * nn] = @intCast(s0[nn] >> 8);
+                        qp[2 * nn + 1] = @intCast(s1[nn] >> 8);
+                    }
+                } else {
+                    for (0..frame.nsamples) |nn| {
+                        qp[2 * nn] = toS16(s0[nn]);
+                        qp[2 * nn + 1] = toS16(s1[nn]);
+                    }
+                }
+            } else {
+                var p: usize = 0;
+                for (0..frame.nsamples) |nn| {
+                    for (sp) |s| {
+                        qp[p] = toS16(s[nn]);
+                        p += 1;
+                    }
                 }
             }
             self.q_len = frame.nsamples;
@@ -1600,14 +1678,14 @@ fn decodeXllPayloadToS32(payload: []const u8, out: []u8) !usize {
     return pos;
 }
 
-test "dts xll: 5.1 48k/24bit 全 6 声道 XLL 上混 == 验收基准 s32le（含 core LFE 平面）" {
+test "dts xll: 5.1 48k/24-bit XLL upmix of all 6 channels == baseline s32le (with the core LFE plane)" {
     var buf: [49152]u8 = undefined;
     const n = try decodeXllPayloadToS32(xll51_payload, &buf);
     try stdio.testing.expectEqual(@as(usize, 49152), n);
     try stdio.testing.expectEqualSlices(u8, xll51_gt, buf[0..n]);
 }
 
-test "dts xll: 7.1 48k/24bit 双 chset（层次 dmix 撤销）== 验收基准 s32le" {
+test "dts xll: 7.1 48k/24-bit dual chset (layered dmix undone) == baseline s32le" {
     var buf: [65536]u8 = undefined;
     const n = try decodeXllPayloadToS32(xll71_payload, &buf);
     try stdio.testing.expectEqual(@as(usize, 65536), n);
@@ -1692,7 +1770,7 @@ fn expectS16EqS32Downshift(s16: []const i16, gt_s32: []const u8) !void {
     }
 }
 
-test "dts 生产: .dtshd 容器 XLL 5.1 48k → open 全链路 s16 == 验收基准 s32>>16" {
+test "dts prod: .dtshd container XLL 5.1 48k -> full open path s16 == baseline s32>>16" {
     const r = try openContainerToS16(stdio.testing.allocator, xll51_payload, 512, 1024);
     defer stdio.testing.allocator.free(r.pcm);
     try stdio.testing.expectEqual(@as(u32, 48000), r.info.sample_rate);
@@ -1702,7 +1780,7 @@ test "dts 生产: .dtshd 容器 XLL 5.1 48k → open 全链路 s16 == 验收基�
     try expectS16EqS32Downshift(r.pcm, xll51_gt);
 }
 
-test "dts 生产: .dtshd 容器 XLL 7.1 48k 双 chset → open 全链路 s16 == 验收基准 s32>>16" {
+test "dts prod: .dtshd container XLL 7.1 48k dual chset -> full open path s16 == baseline s32>>16" {
     const r = try openContainerToS16(stdio.testing.allocator, xll71_payload, 512, 1024);
     defer stdio.testing.allocator.free(r.pcm);
     try stdio.testing.expectEqual(@as(u32, 48000), r.info.sample_rate);
@@ -1711,7 +1789,7 @@ test "dts 生产: .dtshd 容器 XLL 7.1 48k 双 chset → open 全链路 s16 == 
     try expectS16EqS32Downshift(r.pcm, xll71_gt);
 }
 
-test "dts 生产: .dtshd 容器无 XLL（纯 core）→ open 回落 core s16 == 验收基准 s32>>16" {
+test "dts prod: .dtshd container without XLL (core only) -> open falls back to core s16 == baseline s32>>16" {
     const r = try openContainerToS16(stdio.testing.allocator, core51_payload, 512, 1024);
     defer stdio.testing.allocator.free(r.pcm);
     try stdio.testing.expectEqual(@as(u32, 48000), r.info.sample_rate);
@@ -1720,7 +1798,7 @@ test "dts 生产: .dtshd 容器无 XLL（纯 core）→ open 回落 core s16 == 
     try expectS16EqS32Downshift(r.pcm, core51_gt);
 }
 
-test "dts 生产: 裸 .dts core 载荷（无容器、无 EXSS）→ 既有路径输出 6 帧无跳过" {
+test "dts prod: bare .dts core payload (no container, no EXSS) -> existing path emits 6 frames without skips" {
     // core51 payload = 6 帧连续 core；裸流不丢弃任何单元 → 6×512×6ch。
     const a = stdio.testing.allocator;
     var reader = io2.Reader.openMem(core51_payload);
@@ -1746,9 +1824,27 @@ test "dts 生产: 裸 .dts core 载荷（无容器、无 EXSS）→ 既有路径
     }
     try stdio.testing.expectEqual(@as(usize, 6 * 512), nsamp);
     try stdio.testing.expectEqual(@as(usize, 6 * 512 * 6), list.items.len); // 每声道 3072 × 6 声道交错
+    // 除了样本数，用独立参考实现逐样本比对多声道交织顺序：参考侧走原始
+    // 「样本外 / 声道内」双层公式 + 独立 DcaDecoder 逐帧解码，被测侧走
+    // StreamCtx.decodeNextFrame（nch != 2 分支）。锁定交织顺序与取值不变。
+    var ref_list = stdio.ArrayList(i16).empty;
+    defer ref_list.deinit(a);
+    {
+        var it = Iterator.init(core51_payload, .be16);
+        var dref = core.DcaDecoder.init(a);
+        defer dref.deinit();
+        var f: core.DecodedFrame = undefined;
+        while (it.next()) |fr| {
+            try dref.decode(core51_payload[fr.offset..][0..fr.header.frame_size], &f);
+            for (0..f.nsamples) |nn| {
+                for (0..f.nch) |c| try ref_list.append(a, toS16(f.planes[c][nn]));
+            }
+        }
+    }
+    try stdio.testing.expectEqualSlices(i16, ref_list.items, list.items);
 }
 
-test "dts 生产: 裸 core seek 后 PCM 与顺序解码对应位置一致（含回退重解）" {
+test "dts prod: after seek on bare core the PCM matches sequential decode (including fallback re-decode)" {
     const a = stdio.testing.allocator;
     // 顺序参考
     var r0 = io2.Reader.openMem(core51_payload);
@@ -1799,7 +1895,7 @@ test "dts 生产: 裸 core seek 后 PCM 与顺序解码对应位置一致（含�
     try stdio.testing.expectEqual(@as(usize, 2), backward_seeks);
 }
 
-test "dts 生产: 裸 core 中途帧体损坏 → open 成功，read 明确 Corrupt（非 EOF）" {
+test "dts prod: corrupted mid-frame body in bare core -> open succeeds and read reports Corrupt (not EOF)" {
     const a = stdio.testing.allocator;
     const buf = try a.dupe(u8, core51_payload);
     defer a.free(buf);
@@ -1882,7 +1978,7 @@ fn decodeDtsAll(a: stdio.mem.Allocator, reader: *io2.Reader, out: *stdio.ArrayLi
     }
 }
 
-test "dts 裸 core callback 源: 与内存源 PCM 逐字节一致（Reader 状态唯一）" {
+test "dts bare core callback source: PCM matches the memory source byte for byte (single reader state)" {
     const a = stdio.testing.allocator;
     var mem_ref = stdio.ArrayList(u8).empty;
     defer mem_ref.deinit(a);
@@ -1902,7 +1998,7 @@ test "dts 裸 core callback 源: 与内存源 PCM 逐字节一致（Reader 状�
     try stdio.testing.expect(cb_out.items.len > 0);
 }
 
-test "dts 扫描复位: callback 源先头部扫描、再回退完整扫描仍从头开始" {
+test "dts scan reset: callback source probes the header then scans in full, still from the beginning" {
     const a = stdio.testing.allocator;
     var peek: [1537]u8 = undefined;
     var h = DtsCb{ .data = core51_payload };
@@ -1926,7 +2022,7 @@ const x96_51_gt = @embedFile("x96_51_24_96_1509_gt.s16.bin");
 const xll192_payload = @embedFile("xll192_51_16_192_payload.bin");
 const xll192_gt = @embedFile("xll192_51_16_192_gt.s16.bin");
 
-test "dts 生产: .dtshd DTS96/24 core（CSS X96）→ open 96k s16 == 参考 CLI（-bitexact）" {
+test "dts prod: .dtshd DTS96/24 core (CSS X96) -> open 96k s16 == reference CLI (-bitexact)" {
     const r = try openContainerToS16(stdio.testing.allocator, x96_51_payload, 1024, 2048);
     defer stdio.testing.allocator.free(r.pcm);
     try stdio.testing.expectEqual(@as(u32, 96000), r.info.sample_rate);
@@ -1936,7 +2032,7 @@ test "dts 生产: .dtshd DTS96/24 core（CSS X96）→ open 96k s16 == 参考 CL
     try stdio.testing.expectEqualSlices(u8, x96_51_gt, got);
 }
 
-test "dts 生产: .dtshd XLL 192k（2 频带 + 96k core 合成）→ open s16 == 参考 CLI（-bitexact）" {
+test "dts prod: .dtshd XLL 192k (2 bands + 96k core) -> open s16 == reference CLI (-bitexact)" {
     const r = try openContainerToS16(stdio.testing.allocator, xll192_payload, 2048, 4096);
     defer stdio.testing.allocator.free(r.pcm);
     try stdio.testing.expectEqual(@as(u32, 192000), r.info.sample_rate);
@@ -1956,7 +2052,7 @@ const x96_xch_gt = @embedFile("x96_xch_61_24_96_3840_gt.s16.bin");
 const x96_xxch_payload = @embedFile("x96_xxch_71_24_96_3840_payload.bin");
 const x96_xxch_gt = @embedFile("x96_xxch_71_24_96_3840_gt.s16.bin");
 
-test "dts 生产: .dtshd HRA 96k/6.1 XCH（CSS XCH + EXSS X96）→ open s16 == 参考 CLI（-bitexact）" {
+test "dts prod: .dtshd HRA 96k/6.1 XCH (CSS XCH + EXSS X96) -> open s16 == reference CLI (-bitexact)" {
     const r = try openContainerToS16(stdio.testing.allocator, x96_xch_payload, 1024, 2048);
     defer stdio.testing.allocator.free(r.pcm);
     try stdio.testing.expectEqual(@as(u32, 96000), r.info.sample_rate);
@@ -1966,7 +2062,7 @@ test "dts 生产: .dtshd HRA 96k/6.1 XCH（CSS XCH + EXSS X96）→ open s16 == 
     try stdio.testing.expectEqualSlices(u8, x96_xch_gt, got);
 }
 
-test "dts 生产: .dtshd HRA 96k/7.1 XXCH（EXSS XXCH + EXSS X96）→ open s16 == 参考 CLI（-bitexact）" {
+test "dts prod: .dtshd HRA 96k/7.1 XXCH (EXSS XXCH + EXSS X96) -> open s16 == reference CLI (-bitexact)" {
     const r = try openContainerToS16(stdio.testing.allocator, x96_xxch_payload, 1024, 2048);
     defer stdio.testing.allocator.free(r.pcm);
     try stdio.testing.expectEqual(@as(u32, 96000), r.info.sample_rate);
@@ -1986,7 +2082,7 @@ const xbr_xxch_gt = @embedFile("xbr_xxch_71_24_48_3840_gt.s16.bin");
 const xxch2046_payload = @embedFile("xxch_71_24_48_2046_payload.bin");
 const xxch2046_gt = @embedFile("xxch_71_24_48_2046_gt.s16.bin");
 
-test "dts 生产: .dtshd HRA 48k/7.1 XBR+XXCH（EXSS XBR 残差写入 core 子带）→ open s16 == 参考 CLI（-bitexact）" {
+test "dts prod: .dtshd HRA 48k/7.1 XBR+XXCH (EXSS XBR residuals into core subbands) -> open s16 == reference CLI (-bitexact)" {
     const r = try openContainerToS16(stdio.testing.allocator, xbr_xxch_payload, 512, 0);
     defer stdio.testing.allocator.free(r.pcm);
     try stdio.testing.expectEqual(@as(u32, 48000), r.info.sample_rate);
@@ -1996,7 +2092,7 @@ test "dts 生产: .dtshd HRA 48k/7.1 XBR+XXCH（EXSS XBR 残差写入 core 子�
     try stdio.testing.expectEqualSlices(u8, xbr_xxch_gt, got);
 }
 
-test "dts 生产: .dtshd HRA 48k/7.1 XBR+X96+RSV1（RSV 位掩码跳过）→ open s16 == 参考 CLI（-bitexact）" {
+test "dts prod: .dtshd HRA 48k/7.1 XBR+X96+RSV1 (RSV bitmask skipped) -> open s16 == reference CLI (-bitexact)" {
     const r = try openContainerToS16(stdio.testing.allocator, xxch2046_payload, 512, 0);
     defer stdio.testing.allocator.free(r.pcm);
     try stdio.testing.expectEqual(@as(u32, 48000), r.info.sample_rate);
@@ -2028,7 +2124,7 @@ const TestBitWriter = struct {
     }
 };
 
-test "lbr 生产: 合成纯 EXSS LBR 流（8k mono）→ open 全链路 s16" {
+test "lbr prod: synthetic EXSS-only LBR stream (8k mono) -> full open path s16" {
     const a = stdio.testing.allocator;
 
     // ---- LBR 帧字节 ----

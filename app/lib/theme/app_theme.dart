@@ -124,6 +124,15 @@ abstract final class AppRadius {
   static const pill = 100.0;
 }
 
+/// 交互状态层 token（对齐 ArchoeraMusic-UI `references/tokens.md`）：
+/// hover `onSurface @ 5%`、pressed `onSurface @ 8%`、focus `onSurface @ 10%`。
+abstract final class AppStateLayer {
+  static const double hoverAlpha = 0.05;
+  static const double pressedAlpha = 0.08;
+  static const double focusAlpha = 0.10;
+  static const Duration duration = Duration(milliseconds: 150);
+}
+
 /// 应用扩展色：暴露不受图片背景样式影响的常驻 UI 底色。
 @immutable
 class AppChromeColors extends ThemeExtension<AppChromeColors> {
@@ -189,8 +198,9 @@ const List<String> _cjkFontFallback = [
 /// 让底层背景图透出且内容可读（对齐原版 global.css data-appearance-style=image 规则：
 /// 常规内容 22%、悬浮层 55%；可读性由 AppBackground 的 dim 遮罩保证，弹窗保持实底）。
 /// [fontFamily] 界面字体（设置「界面字体」，默认内置 MiSans）。
-/// [performanceMode] 性能模式：InkWell 点击水波纹/高亮改透明（NoSplash），
-/// 与 MediaQuery.disableAnimations 一起实现全局无动效。
+/// [performanceMode] 性能模式：去掉水波纹动画（NoSplash），但保留静态按下
+/// 色块（highlightColor = onSurface 8%），与 MediaQuery.disableAnimations
+/// 一起实现全局无动效且点击仍有反馈。
 ThemeData buildAppTheme(
   AppPalette c,
   Brightness brightness, {
@@ -215,6 +225,15 @@ ThemeData buildAppTheme(
   final onSurfaceVariantColor = highContrast
       ? (dark ? const Color(0xFFD0D0D0) : const Color(0xFF2A2A2A))
       : c.onSurfaceVariant;
+  // 高对比度：次级前景/描边的不透明度与线宽统一收紧（避免各组件各自写死
+  // 0.3~0.7 的淡描边在高对比模式下仍然过淡）。
+  final Color highContrastDivider = outlineColor.withValues(
+    alpha: highContrast ? 0.9 : 0.6,
+  );
+  final Color highContrastOutline = outlineColor.withValues(
+    alpha: highContrast ? 0.9 : 0.5,
+  );
+  final double highContrastBorderWidth = highContrast ? 1.4 : 1;
 
   // 主/次色家族：solid 用中性灰阶（对齐 SOLID_PALETTE）；否则按种子生成
   final Color primary;
@@ -320,7 +339,9 @@ ThemeData buildAppTheme(
         onSurface: c.onSurface,
         onSurfaceVariant: onSurfaceVariantColor,
         outline: outlineColor,
-        outlineVariant: outlineColor.withValues(alpha: 0.55),
+        outlineVariant: outlineColor.withValues(
+          alpha: highContrast ? 0.85 : 0.55,
+        ),
         surfaceContainerLowest: surface,
         surfaceContainerLow: surfaceAlt,
         surfaceContainer: surfacePanel,
@@ -351,8 +372,9 @@ ThemeData buildAppTheme(
     // 统一中英混排度量（消除字体错位）
     fontFamily: fontFamily,
     fontFamilyFallback: _cjkFontFallback,
-    visualDensity:
-        uiDensity == 'compact' ? VisualDensity.compact : VisualDensity.standard,
+    visualDensity: uiDensity == 'compact'
+        ? VisualDensity.compact
+        : VisualDensity.standard,
     materialTapTargetSize: uiDensity == 'compact'
         ? MaterialTapTargetSize.shrinkWrap
         : MaterialTapTargetSize.padded,
@@ -364,10 +386,17 @@ ThemeData buildAppTheme(
   return base.copyWith(
     scaffoldBackgroundColor: surface,
     canvasColor: surface,
-    // 性能模式：点击水波纹/高亮改透明（NoSplash + 透明 highlight），
-    // 全局消除 InkWell/IconButton/ListTile 的按下动效
+    // 交互状态色统一对齐 UI 基准 token（hover 5% / pressed 8% / focus 10%）。
+    // 性能模式：保留静态按下色块（不再把 highlight 设成透明，否则
+    // InkWell/IconButton/ListTile 在性能模式下点击完全没反馈），仅去掉
+    // 水波纹动画（NoSplash）。
     splashFactory: performanceMode ? NoSplash.splashFactory : null,
-    highlightColor: performanceMode ? Colors.transparent : null,
+    hoverColor: c.onSurface.withValues(alpha: AppStateLayer.hoverAlpha),
+    highlightColor: c.onSurface.withValues(alpha: AppStateLayer.pressedAlpha),
+    splashColor: performanceMode
+        ? Colors.transparent
+        : c.onSurface.withValues(alpha: AppStateLayer.pressedAlpha),
+    focusColor: c.onSurface.withValues(alpha: AppStateLayer.focusAlpha),
     // 文本统一前景色 + 回退字体链 + 行内 leading 均匀分布
     //
     // leadingDistribution=even：中文字体 ascent 通常大于 descent，
@@ -382,9 +411,9 @@ ThemeData buildAppTheme(
       ),
     ),
     // 分隔线
-    dividerColor: outlineColor.withValues(alpha: highContrast ? 0.9 : 0.6),
+    dividerColor: highContrastDivider,
     dividerTheme: DividerThemeData(
-      color: outlineColor.withValues(alpha: highContrast ? 0.9 : 0.6),
+      color: highContrastDivider,
       thickness: highContrast ? 1.5 : 1,
       space: 1,
     ),
@@ -407,11 +436,19 @@ ThemeData buildAppTheme(
           ),
         ),
         foregroundColor: WidgetStatePropertyAll(c.onSurface),
-        overlayColor: WidgetStateProperty.resolveWith(
-          (states) => states.contains(WidgetState.pressed)
-              ? c.onSurface.withValues(alpha: 0.08)
-              : c.onSurface.withValues(alpha: 0.06),
-        ),
+        overlayColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.disabled)) return Colors.transparent;
+          if (states.contains(WidgetState.pressed)) {
+            return c.onSurface.withValues(alpha: AppStateLayer.pressedAlpha);
+          }
+          if (states.contains(WidgetState.focused)) {
+            return c.onSurface.withValues(alpha: AppStateLayer.focusAlpha);
+          }
+          if (states.contains(WidgetState.hovered)) {
+            return c.onSurface.withValues(alpha: AppStateLayer.hoverAlpha);
+          }
+          return Colors.transparent;
+        }),
       ),
     ),
     // 输入框：填充、无边框、圆角
@@ -419,23 +456,29 @@ ThemeData buildAppTheme(
       filled: true,
       fillColor: inputFill,
       hintStyle: TextStyle(
-        color: c.onSurfaceVariant.withValues(alpha: 0.7),
+        color: onSurfaceVariantColor.withValues(
+          alpha: highContrast ? 0.95 : 0.7,
+        ),
         fontSize: 13,
       ),
       contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(radius(AppRadius.control)),
-        borderSide: BorderSide.none,
+        borderSide: highContrast
+            ? BorderSide(color: highContrastOutline, width: 1.2)
+            : BorderSide.none,
       ),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(radius(AppRadius.control)),
-        borderSide: BorderSide.none,
+        borderSide: highContrast
+            ? BorderSide(color: highContrastOutline, width: 1.2)
+            : BorderSide.none,
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(radius(AppRadius.control)),
         borderSide: BorderSide(
-          color: scheme.primary.withValues(alpha: 0.7),
-          width: 1.2,
+          color: scheme.primary.withValues(alpha: highContrast ? 1 : 0.7),
+          width: highContrast ? 1.6 : 1.2,
         ),
       ),
     ),
@@ -450,7 +493,10 @@ ThemeData buildAppTheme(
       elevation: 0,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(radius(AppRadius.dialog)),
-        side: BorderSide(color: outlineColor.withValues(alpha: highContrast ? 0.9 : 0.5), width: highContrast ? 1.4 : 1),
+        side: BorderSide(
+          color: highContrastOutline,
+          width: highContrastBorderWidth,
+        ),
       ),
       titleTextStyle: TextStyle(
         color: c.onSurface,
@@ -460,10 +506,12 @@ ThemeData buildAppTheme(
     ),
     // 细滚动条
     scrollbarTheme: ScrollbarThemeData(
-      thickness: const WidgetStatePropertyAll(6),
+      thickness: WidgetStatePropertyAll(highContrast ? 8 : 6),
       thumbColor: WidgetStatePropertyAll(
         c.onSurface.withValues(
-          alpha: brightness == Brightness.dark ? 0.22 : 0.28,
+          alpha: highContrast
+              ? 0.55
+              : (brightness == Brightness.dark ? 0.22 : 0.28),
         ),
       ),
       thumbVisibility: const WidgetStatePropertyAll(true),
@@ -491,7 +539,10 @@ ThemeData buildAppTheme(
       surfaceTintColor: Colors.transparent,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(radius(12)),
-        side: BorderSide(color: outlineColor.withValues(alpha: highContrast ? 0.9 : 0.5), width: highContrast ? 1.4 : 1),
+        side: BorderSide(
+          color: highContrastOutline,
+          width: highContrastBorderWidth,
+        ),
       ),
       textStyle: TextStyle(color: c.onSurface, fontSize: 13),
     ),
@@ -505,18 +556,22 @@ ThemeData buildAppTheme(
     ),
     // 滑块（播放进度条；颜色跟随主题主色——自定义/系统主题色时同步变化）
     sliderTheme: SliderThemeData(
-      trackHeight: 3,
+      trackHeight: highContrast ? 4 : 3,
       activeTrackColor: scheme.primary,
-      inactiveTrackColor: c.onSurface.withValues(alpha: 0.12),
+      inactiveTrackColor: c.onSurface.withValues(
+        alpha: highContrast ? 0.35 : 0.12,
+      ),
       thumbColor: scheme.primary,
-      overlayColor: scheme.primary.withValues(alpha: 0.15),
+      overlayColor: scheme.primary.withValues(
+        alpha: highContrast ? 0.28 : 0.15,
+      ),
       thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6),
       overlayShape: const RoundSliderOverlayShape(overlayRadius: 14),
     ),
     // 进度条
     progressIndicatorTheme: ProgressIndicatorThemeData(
       color: scheme.primary,
-      linearTrackColor: c.onSurface.withValues(alpha: 0.1),
+      linearTrackColor: c.onSurface.withValues(alpha: highContrast ? 0.3 : 0.1),
     ),
   );
 }

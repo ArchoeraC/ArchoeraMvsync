@@ -38,7 +38,7 @@ void main() {
   });
   tearDown(() => setRuntime(runtime: prev));
 
-  test('库锁定期间的空会话不得缓存：解锁后能读到登录态（核心回归）', () {
+  test('an empty session must not be cached while the vault is locked: the login state is readable after unlock (core regression)', () {
     final fake = _FakeSessionStore()..locked = true;
     setRuntime(runtime: ApisRuntime(sessionStore: fake));
 
@@ -52,11 +52,11 @@ void main() {
     expect(
       debugLoadNeteaseSession(),
       containsPair('MUSIC_U', 'logged-in-cookie'),
-      reason: '锁定期间的空结果被固化 → 解锁后读不回来（本次实录的 bug）',
+      reason: 'an empty result cached during the lock -> unreadable after unlock (the bug reproduced here)',
     );
   });
 
-  test('解锁入口显式失效缓存（双保险）', () {
+  test('the unlock entry point invalidates the cache explicitly (double safety)', () {
     final fake = _FakeSessionStore()..locked = false;
     setRuntime(runtime: ApisRuntime(sessionStore: fake));
 
@@ -67,14 +67,14 @@ void main() {
     expect(
       debugLoadNeteaseSession(),
       containsPair('MUSIC_U', 'a'),
-      reason: '正常缓存语义：未失效前仍读旧值',
+      reason: 'normal cache semantics: the old value is still read before invalidation',
     );
 
     invalidateNeteaseSessionCache();
     expect(
       debugLoadNeteaseSession(),
       containsPair('MUSIC_U', 'b'),
-      reason: '失效后必须重读（解锁流程依赖此语义）',
+      reason: 'must re-read after invalidation (the unlock flow relies on this)',
     );
   });
 }

@@ -126,9 +126,9 @@ public static unsafe class ScannerFfi
             var quarantineDirStr = PtrToString(quarantineDir);
 
             if (dirs.Count == 0)
-                return Fail(outResult, outLen, "dirs_json 为空");
+                return Fail(outResult, outLen, "dirs_json is empty");
             if (string.IsNullOrEmpty(dbPathStr))
-                return Fail(outResult, outLen, "db_path 为空");
+                return Fail(outResult, outLen, "db_path is empty");
 
             var dbDir = Path.GetDirectoryName(dbPathStr) ?? ".";
             using var db = new SqliteDirectWriter(dbPathStr);

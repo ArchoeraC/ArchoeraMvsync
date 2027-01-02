@@ -77,16 +77,16 @@ List<TextSpan> _leaves(InlineSpan span) {
 }
 
 void main() {
-  testWidgets('默认（highlightOf 为 null）：标题为普通 Text，渲染不变', (tester) async {
+  testWidgets('default (highlightOf null): the title is plain Text and rendering is unchanged', (tester) async {
     await tester.pumpWidget(_wrap());
     await tester.pumpAndSettle();
 
     final title = tester.widget<Text>(find.text('Love Story'));
     expect(title.data, 'Love Story');
-    expect(title.textSpan, isNull, reason: '无高亮时不应改为 Text.rich');
+    expect(title.textSpan, isNull, reason: 'stays plain text when there is no highlight');
   });
 
-  testWidgets('有高亮入参 + 命中：标题为 Text.rich，命中段叠加背景', (tester) async {
+  testWidgets('highlight input + hit: the title is Text.rich with a background on the hit span', (tester) async {
     await tester.pumpWidget(_wrap(highlightOf: (_) => _titleHighlight));
     await tester.pumpAndSettle();
 
@@ -99,7 +99,7 @@ void main() {
     expect(highlighted.map((s) => s.text), contains('Love'));
   });
 
-  testWidgets('有高亮入参但无命中：回退普通 Text，不报错', (tester) async {
+  testWidgets('highlight input without a hit: falls back to plain Text without errors', (tester) async {
     await tester.pumpWidget(
       _wrap(highlightOf: (_) => const LocalTrackHighlight()),
     );

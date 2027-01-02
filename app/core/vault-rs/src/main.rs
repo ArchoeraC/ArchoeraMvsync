@@ -70,7 +70,7 @@ fn main() {
 
 fn run(args: &[String]) -> Result<i32> {
     if args.is_empty() {
-        println!("err 缺少命令");
+        println!("err missing command");
         return Ok(EXIT_ERR);
     }
     match args[0].as_str() {
@@ -84,21 +84,24 @@ fn run(args: &[String]) -> Result<i32> {
         }
         "selftest" => {
             if crypto::selftest() {
-                println!("ok vault selftest 通过（RFC 9106 Argon2id 向量）");
+                println!("ok vault selftest passed (RFC 9106 Argon2id vector)");
                 Ok(EXIT_OK)
             } else {
-                println!("err vault selftest 失败");
+                println!("err vault selftest failed");
                 Ok(EXIT_ERR)
             }
         }
         "selftest-seccomp" => selftest_seccomp(args),
         "selftest-mem" => {
-            // 内存护栏自检：分配一段敏感缓冲并报告是否真的锁进物理内存
-            // （Linux 可另以 /proc/<pid>/status 的 VmLck 交叉验证）。
-            let buf = memguard::LockedBuffer::new(64);
+            // 内存护栏自检：写入一段缓冲后报告护栏实际生效情况——
+            //   `locked`    = Unix `mlock` 成功（Linux 可另以 /proc/<pid>/status 的 VmLck 交叉验证）；
+            //   `encrypted` = Windows `CryptProtectMemory` 生效（内容以密文态存放）。
+            // 必须用 `take`（写入后加密），`new` 只分配清零区、不进入密文态。
+            let buf = memguard::LockedBuffer::take(vec![0x5au8; 64]);
             println!(
-                "ok memguard locked={} len={}",
+                "ok memguard locked={} encrypted={} len={}",
                 if buf.is_locked() { "true" } else { "false" },
+                if buf.is_encrypted() { "true" } else { "false" },
                 buf.len()
             );
             Ok(EXIT_OK)
@@ -107,8 +110,8 @@ fn run(args: &[String]) -> Result<i32> {
             require_args(args, 2)?;
             let svc = VaultService::new(&args[1])?;
             svc.init_crypto(None)?;
-            let master = svc.load_master_key_into(None, None)?;
-            let t = svc.get_or_create_auth_anchor(master.as_slice())?;
+            let mut master = svc.load_master_key_into(None, None)?;
+            let t = master.with_plain(|k| svc.get_or_create_auth_anchor(k))?;
             println!("ok {}", b64_encode(&t));
             Ok(EXIT_OK)
         }
@@ -125,14 +128,14 @@ fn run(args: &[String]) -> Result<i32> {
             let use_stdin = args.get(2).map(|s| s == "--key-stdin").unwrap_or(false);
             let injected = if use_stdin {
                 let line =
-                    Zeroizing::new(read_stdin_line("未读取到主密钥（stdin 第一行，hex64）")?);
+                    Zeroizing::new(read_stdin_line("no master key read (first stdin line, hex64)")?);
                 let bytes =
                     Zeroizing::new(hex_decode(line.trim()).ok_or_else(|| {
-                        VaultError::argument("主密钥非合法 hex 字符串".to_string())
+                        VaultError::argument("master key is not a valid hex string".to_string())
                     })?);
                 if bytes.len() != format::KEY_SIZE {
                     return Err(VaultError::argument(format!(
-                        "主密钥须为 {} 个 hex 字符",
+                        "master key must be {} hex characters",
                         format::KEY_SIZE * 2
                     )));
                 }
@@ -142,30 +145,30 @@ fn run(args: &[String]) -> Result<i32> {
             };
             let svc = VaultService::with_store(&args[1], Box::new(FileStore::new(&args[1])));
             svc.init_crypto(injected)?;
-            let master = svc.load_master_key_into(None, None)?;
-            let t = svc.get_or_create_auth_anchor(master.as_slice())?;
+            let mut master = svc.load_master_key_into(None, None)?;
+            let t = master.with_plain(|k| svc.get_or_create_auth_anchor(k))?;
             println!("ok {}", b64_encode(&t));
             Ok(EXIT_OK)
         }
         "init-m1" => {
             require_args(args, 2)?;
             let kdf = parse_kdf_flags(args, 2)?;
-            let password = Zeroizing::new(read_stdin_line("未读取到口令（stdin 第一行）")?);
+            let password = Zeroizing::new(read_stdin_line("no passphrase read (first stdin line)")?);
             let svc = VaultService::with_store(&args[1], Box::new(NullSecretStore));
             svc.init_slots(password.as_bytes(), Some(kdf))?;
-            let master = svc.load_master_key_into(Some(password.as_bytes()), None)?;
-            let t = svc.get_or_create_auth_anchor(master.as_slice())?;
+            let mut master = svc.load_master_key_into(Some(password.as_bytes()), None)?;
+            let t = master.with_plain(|k| svc.get_or_create_auth_anchor(k))?;
             println!("ok {}", b64_encode(&t));
             Ok(EXIT_OK)
         }
         "init-m2a" => {
             require_args(args, 2)?;
             let kdf = parse_kdf_flags(args, 2)?;
-            let password = Zeroizing::new(read_stdin_line("未读取到口令（stdin 第一行）")?);
+            let password = Zeroizing::new(read_stdin_line("no passphrase read (first stdin line)")?);
             let svc = VaultService::with_store(&args[1], Box::new(NullSecretStore));
             let code = Zeroizing::new(svc.init_m2a(password.as_bytes(), Some(kdf))?);
-            let master = svc.load_master_key_into(Some(password.as_bytes()), None)?;
-            let t = svc.get_or_create_auth_anchor(master.as_slice())?;
+            let mut master = svc.load_master_key_into(Some(password.as_bytes()), None)?;
+            let t = master.with_plain(|k| svc.get_or_create_auth_anchor(k))?;
             // 恢复码仅此一次展示：**直接写句柄**（不经 std 全局行缓冲，避免明文
             // 滞留堆上），写后随 Zeroizing 零化。
             let line = Zeroizing::new(format!("ok {} {}", b64_encode(&t), code.as_str()));
@@ -177,8 +180,8 @@ fn run(args: &[String]) -> Result<i32> {
             require_args(args, 2)?;
             let svc = VaultService::with_store(&args[1], Box::new(NullSecretStore));
             svc.init_m2b()?;
-            let master = svc.load_master_key_into(None, None)?;
-            let t = svc.get_or_create_auth_anchor(master.as_slice())?;
+            let mut master = svc.load_master_key_into(None, None)?;
+            let t = master.with_plain(|k| svc.get_or_create_auth_anchor(k))?;
             println!("ok {}", b64_encode(&t));
             Ok(EXIT_OK)
         }
@@ -207,7 +210,7 @@ fn run(args: &[String]) -> Result<i32> {
             require_args(args, 2)?;
             let kdf = parse_kdf_flags(args, 2)?;
             let svc = VaultService::new(&args[1])?;
-            let password = Zeroizing::new(read_stdin_line("未读取到口令（stdin 第一行）")?);
+            let password = Zeroizing::new(read_stdin_line("no passphrase read (first stdin line)")?);
             match svc.change_kdf(password.as_bytes(), kdf) {
                 Ok(()) => {
                     println!("ok");
@@ -240,7 +243,7 @@ fn run(args: &[String]) -> Result<i32> {
             Ok(EXIT_OK)
         }
         other => {
-            println!("err 未知命令: {other}");
+            println!("err unknown command: {other}");
             Ok(EXIT_ERR)
         }
     }
@@ -277,7 +280,7 @@ fn selftest_seccomp(args: &[String]) -> Result<i32> {
     }
     let domain = args.get(1).and_then(|s| s.parse::<i32>().ok()).unwrap_or(2);
     let fd = unsafe { guard::probe_socket(domain) };
-    println!("ok socket(domain={domain}) 放行（fd={fd}）");
+    println!("ok socket(domain={domain}) allowed (fd={fd})");
     Ok(EXIT_OK)
 }
 
@@ -295,7 +298,7 @@ fn mode_name(svc: &VaultService) -> Result<&'static str> {
 
 fn require_args(args: &[String], n: usize) -> Result<()> {
     if args.len() < n {
-        return Err(VaultError::argument(format!("参数不足：需要 {}", n - 1)));
+        return Err(VaultError::argument(format!("not enough arguments: expected {}", n - 1)));
     }
     Ok(())
 }
@@ -319,7 +322,7 @@ fn parse_kdf_flags(args: &[String], start: usize) -> Result<crypto::KdfParams> {
                 p = Some(parse_int_arg(args, i + 1, "--kdf-p")?);
                 i += 2;
             }
-            other => return Err(VaultError::argument(format!("未知参数：{other}"))),
+            other => return Err(VaultError::argument(format!("unknown argument: {other}"))),
         }
     }
     let d = crypto::KdfParams::DEFAULT;
@@ -333,11 +336,11 @@ fn parse_kdf_flags(args: &[String], start: usize) -> Result<crypto::KdfParams> {
 
 fn parse_int_arg(args: &[String], index: usize, flag: &str) -> Result<i64> {
     if index >= args.len() {
-        return Err(VaultError::argument(format!("{flag} 缺少取值")));
+        return Err(VaultError::argument(format!("{flag} requires a value")));
     }
     args[index]
         .parse::<i64>()
-        .map_err(|_| VaultError::argument(format!("{flag} 取值非整数：{}", args[index])))
+        .map_err(|_| VaultError::argument(format!("{flag} value is not an integer: {}", args[index])))
 }
 
 fn read_stdin_line(eof_message: &str) -> Result<String> {

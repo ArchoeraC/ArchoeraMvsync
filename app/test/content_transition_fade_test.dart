@@ -53,7 +53,7 @@ Widget _host({
 );
 
 void main() {
-  testWidgets('状态切换：过渡中两层共存，结束后只留目标态', (tester) async {
+  testWidgets('state switch: both layers coexist during the transition and only the target remains after', (tester) async {
     final phase = ValueNotifier('loading');
     final body = ValueNotifier('v1');
     addTearDown(phase.dispose);
@@ -74,7 +74,7 @@ void main() {
     expect(find.text('body-v1'), findsOneWidget);
   });
 
-  testWidgets('离场层不吃点击（IgnorePointer）', (tester) async {
+  testWidgets('the leaving layer swallows no taps (IgnorePointer)', (tester) async {
     final phase = ValueNotifier('loading');
     final body = ValueNotifier('v1');
     addTearDown(phase.dispose);
@@ -116,7 +116,7 @@ void main() {
     await tester.pumpAndSettle();
   });
 
-  testWidgets('过渡期间内容更新：下一次切换离场层是最新内容', (tester) async {
+  testWidgets('content update during a transition: the next leaving layer holds the latest content', (tester) async {
     final phase = ValueNotifier('content');
     final body = ValueNotifier('v1');
     addTearDown(phase.dispose);
@@ -141,7 +141,7 @@ void main() {
     expect(find.text('body-v2'), findsNothing);
   });
 
-  testWidgets('性能模式：同一帧直切，不留离场层', (tester) async {
+  testWidgets('performance mode: cuts in the same frame with no leaving layer', (tester) async {
     final phase = ValueNotifier('loading');
     final body = ValueNotifier('v1');
     addTearDown(phase.dispose);
@@ -156,7 +156,7 @@ void main() {
     expect(find.text('body-v1'), findsOneWidget);
   });
 
-  testWidgets('过渡结束不重建内容：滚动位置保留', (tester) async {
+  testWidgets('the transition end does not rebuild content: the scroll position is kept', (tester) async {
     final phase = ValueNotifier('loading');
     addTearDown(phase.dispose);
     final scroll = ScrollController();
@@ -219,12 +219,12 @@ void main() {
       ),
     );
 
-    testWidgets('缓存同步命中：不包动画层，直接出图', (tester) async {
+    testWidgets('a synchronous cache hit renders directly without an animation layer', (tester) async {
       await tester.pumpWidget(harness(frame: 0, sync: true));
       expect(find.byType(AnimatedOpacity), findsNothing);
     });
 
-    testWidgets('首帧未到 → 透明；帧到达 → 不透明（180ms easeOut）', (tester) async {
+    testWidgets('first frame missing -> transparent; frame decoded -> opaque (180 ms easeOut)', (tester) async {
       await tester.pumpWidget(harness(frame: null, sync: false));
       var opacity = tester.widget<AnimatedOpacity>(
         find.byType(AnimatedOpacity),
@@ -238,7 +238,7 @@ void main() {
       await tester.pumpAndSettle();
     });
 
-    testWidgets('性能模式：不建动画层，直接出像素', (tester) async {
+    testWidgets('performance mode: no animation layer, pixels straight out', (tester) async {
       await tester.pumpWidget(
         harness(frame: 0, sync: false, disableAnimations: true),
       );

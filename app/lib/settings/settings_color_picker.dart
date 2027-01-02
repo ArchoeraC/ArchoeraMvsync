@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/generated/app_localizations.dart';
 import '../widgets/common/glass_surface.dart';
+import '../widgets/common/press_feedback.dart';
 
 /// 自定义主色选择弹窗（HSV 面板 + 色相滑条 + 十六进制输入）。
 ///
@@ -169,51 +170,62 @@ class _SvPanel extends StatelessWidget {
       child: LayoutBuilder(
         builder: (context, c) {
           final size = Size(c.maxWidth, c.maxHeight);
-          return GestureDetector(
-            onPanDown: (d) => _pick(d.localPosition, size),
-            onPanUpdate: (d) => _pick(d.localPosition, size),
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(10),
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  DecoratedBox(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        colors: [Colors.white, base],
-                        begin: Alignment.centerLeft,
-                        end: Alignment.centerRight,
-                      ),
-                    ),
-                  ),
-                  const DecoratedBox(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        colors: [Colors.transparent, Colors.black],
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                      ),
-                    ),
-                  ),
-                  Positioned(
-                    left: hsv.saturation * c.maxWidth - 7,
-                    top: (1 - hsv.value) * c.maxHeight - 7,
-                    child: Container(
-                      width: 14,
-                      height: 14,
+          return SStateLayer(
+            onTap: () {},
+            borderRadius: BorderRadius.circular(10),
+            stateColor: base,
+            hoverColor: Colors.transparent,
+            pressedColor: Colors.white.withValues(alpha: 0.06),
+            focusColor: Colors.transparent,
+            showFocusRing: false,
+            excludeFromSemantics: true,
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onPanDown: (d) => _pick(d.localPosition, size),
+              onPanUpdate: (d) => _pick(d.localPosition, size),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(10),
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    DecoratedBox(
                       decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        border: Border.all(color: Colors.white, width: 2),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withValues(alpha: 0.4),
-                            blurRadius: 3,
-                          ),
-                        ],
+                        gradient: LinearGradient(
+                          colors: [Colors.white, base],
+                          begin: Alignment.centerLeft,
+                          end: Alignment.centerRight,
+                        ),
                       ),
                     ),
-                  ),
-                ],
+                    const DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          colors: [Colors.transparent, Colors.black],
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                        ),
+                      ),
+                    ),
+                    Positioned(
+                      left: hsv.saturation * c.maxWidth - 7,
+                      top: (1 - hsv.value) * c.maxHeight - 7,
+                      child: Container(
+                        width: 14,
+                        height: 14,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          border: Border.all(color: Colors.white, width: 2),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withValues(alpha: 0.4),
+                              blurRadius: 3,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           );

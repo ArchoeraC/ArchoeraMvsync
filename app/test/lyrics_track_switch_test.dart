@@ -37,7 +37,7 @@ const _trackA = Track(id: 'a', title: 'A');
 const _trackB = Track(id: 'b', title: 'B');
 
 void main() {
-  test('切歌后 loading 期间不返回上一首歌词', () async {
+  test('does not return the previous track lyrics while loading after a track switch', () async {
     final pending = <String, Completer<List<LyricGroup>>>{};
     final container = ProviderContainer(
       overrides: [
@@ -74,7 +74,7 @@ void main() {
     );
     final loading = container.read(currentLyricsProvider);
     expect(loading.isLoading, isTrue);
-    expect(loading.value, isNull, reason: '新曲目解析中不应保留上一首歌词');
+    expect(loading.value, isNull, reason: 'the previous track lyrics should not survive while the new track resolves');
     expect(loading.value ?? const <LyricGroup>[], isEmpty);
 
     // 第二首就绪后正常显示。

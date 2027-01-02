@@ -45,7 +45,7 @@ class _NoSavePrefs extends AppPrefsNotifier {
 }
 
 void main() {
-  testWidgets('歌词边缘渐隐：默认逐行，可切到遮罩/关闭并写入偏好', (tester) async {
+  testWidgets('lyrics edge fade: per-line by default, switchable to mask/off and persisted', (tester) async {
     final container = ProviderContainer(
       overrides: [appPrefsProvider.overrideWith(_NoSavePrefs.new)],
     );
@@ -85,7 +85,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('渲染帧数：30~165 滑条，>60 转黄、>100 转红', (tester) async {
+  testWidgets('render frame rate: 30..165 slider, >60 turns yellow, >100 turns red', (tester) async {
     final container = ProviderContainer(
       overrides: [appPrefsProvider.overrideWith(_NoSavePrefs.new)],
     );
@@ -129,7 +129,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('窄窗口不溢出（下拉控件比分段控件更省宽）', (tester) async {
+  testWidgets('narrow windows do not overflow (the dropdown is narrower than the segmented control)', (tester) async {
     tester.view.physicalSize = const Size(380, 800);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
@@ -153,7 +153,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('独立显卡加速：仅 macOS 显示，默认 auto，可切三档', (tester) async {
+  testWidgets('discrete GPU acceleration: macOS only, auto by default, three tiers', (tester) async {
     final container = ProviderContainer(
       overrides: [appPrefsProvider.overrideWith(_NoSavePrefs.new)],
     );
@@ -177,7 +177,7 @@ void main() {
     expect(
       find.text('Discrete GPU acceleration'),
       findsNothing,
-      reason: '非 macOS 不展示该开关',
+      reason: 'the switch is hidden outside macOS',
     );
 
     await tester.pumpWidget(build(showMacOSGPU: true));
@@ -187,7 +187,7 @@ void main() {
     expect(
       container.read(appPrefsProvider).macosGPU,
       'auto',
-      reason: '默认 auto：独显 Metal 能力不低于集显时才用独显（避免 Metal 3 → Metal 2 降级）',
+      reason: 'auto by default: uses the discrete GPU only when its Metal capability is not lower (avoids a Metal 3 -> Metal 2 downgrade)',
     );
     expect(find.text('Auto (recommended)'), findsOneWidget);
 
@@ -209,7 +209,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('以 X11 启动：仅 Linux 显示', (tester) async {
+  testWidgets('launched under X11: shown on Linux only', (tester) async {
     final container = ProviderContainer(
       overrides: [appPrefsProvider.overrideWith(_NoSavePrefs.new)],
     );
@@ -236,7 +236,7 @@ void main() {
     expect(
       find.text('Launch with X11 (XWayland)'),
       findsNothing,
-      reason: '非 Linux 不展示该开关',
+      reason: 'the switch is hidden outside Linux',
     );
 
     await tester.pumpWidget(build(showLinuxX11: true));

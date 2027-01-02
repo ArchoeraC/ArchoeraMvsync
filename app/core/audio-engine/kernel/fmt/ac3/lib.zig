@@ -277,8 +277,21 @@ fn decodeFrame(f: *DecoderCtx) Error!bool {
     const blk_count: usize = @min(@as(usize, @intCast(s.num_blocks)), 6);
     const oc: usize = @min(@as(usize, @intCast(s.out_channels)), 8);
     if (oc == 0) return error.Corrupt;
-    const blk_out = try f.allocator.alloc(f32, t.AC3_BLOCK_SIZE * blk_count * oc);
-    defer f.allocator.free(blk_out);
+    const nch = f.channels;
+    if (nch == 0 or nch > 8 or s.num_blocks <= 0 or s.num_blocks > 6) return error.Corrupt;
+    const total_samples = blk_count * t.AC3_BLOCK_SIZE;
+    if (total_samples * nch > f.out.len) return error.Corrupt;
+
+    // 声道重映射表项是帧常量，提到块循环外取一次
+    const cmap = &channel_map_tab[@as(usize, @intCast(s.output_mode & 7))][@intCast(s.lfe_on)];
+    // 双声道且输出声道数一致（绝大多数 AC-3 流）：块内直接转 s16 交错，
+    // 省掉每块每声道经 blk_out 中转的整块 f32 拷贝与随后的一整趟回读。
+    const direct = (nch == 2 and oc == 2);
+    var blk_out: []f32 = undefined;
+    if (!direct) {
+        blk_out = try f.allocator.alloc(f32, t.AC3_BLOCK_SIZE * blk_count * oc);
+    }
+    defer if (!direct) f.allocator.free(blk_out);
 
     var bit_alloc_stages: [t.AC3_MAX_CHANNELS]u8 = @splat(0);
 
@@ -288,29 +301,49 @@ fn decodeFrame(f: *DecoderCtx) Error!bool {
         const ret = decodeAudioBlock(f, s, @intCast(blk), 0, &bit_alloc_stages) catch {
             return error.Corrupt;
         };
-        if (ret != 0) {
-            // 块解码失败：静音
+        if (direct) {
+            const base = 2 * off;
+            if (ret != 0) {
+                // 块解码失败：静音
+                for (0..t.AC3_BLOCK_SIZE) |i| {
+                    f.out[base + 2 * i] = 0;
+                    f.out[base + 2 * i + 1] = 0;
+                }
+            } else {
+                const c0 = s.output[cmap[0]][0..t.AC3_BLOCK_SIZE];
+                const c1 = s.output[cmap[1]][0..t.AC3_BLOCK_SIZE];
+                for (0..t.AC3_BLOCK_SIZE) |i| {
+                    f.out[base + 2 * i] = floatToS16(c0[i]);
+                    f.out[base + 2 * i + 1] = floatToS16(c1[i]);
+                }
+            }
+        } else if (ret != 0) {
             for (0..oc) |ch| {
                 @memset(blk_out[ch * t.AC3_FRAME_SIZE + off ..][0..t.AC3_BLOCK_SIZE], 0);
             }
         } else {
             for (0..oc) |ch| {
-                const map: usize = channel_map_tab[@as(usize, @intCast(s.output_mode & 7))][@intCast(s.lfe_on)][ch];
-                @memcpy(blk_out[ch * t.AC3_FRAME_SIZE + off ..][0..t.AC3_BLOCK_SIZE], s.output[map][0..t.AC3_BLOCK_SIZE]);
+                @memcpy(blk_out[ch * t.AC3_FRAME_SIZE + off ..][0..t.AC3_BLOCK_SIZE], s.output[cmap[ch]][0..t.AC3_BLOCK_SIZE]);
             }
         }
     }
 
-    // 转 s16 交错
-    const nch = f.channels;
-    if (nch == 0 or nch > 8 or s.num_blocks <= 0 or s.num_blocks > 6) return error.Corrupt;
-    const total_samples = blk_count * t.AC3_BLOCK_SIZE;
-    if (total_samples * nch > f.out.len) return error.Corrupt;
-    for (0..total_samples) |i| {
-        for (0..nch) |ch| {
-            const v: f32 = blk_out[ch * t.AC3_FRAME_SIZE + i];
-            const iv: i32 = @intFromFloat(std.math.clamp(v, -1.0, 1.0) * 32767.0);
-            f.out[i * nch + ch] = @intCast(iv);
+    // 转 s16 交错（非双声道直通路径）
+    if (!direct) {
+        if (nch == 2) {
+            // 双声道：声道循环展开，省掉每样本的内层循环分支
+            const ch0 = blk_out[0..total_samples];
+            const ch1 = blk_out[t.AC3_FRAME_SIZE..][0..total_samples];
+            for (0..total_samples) |i| {
+                f.out[2 * i] = floatToS16(ch0[i]);
+                f.out[2 * i + 1] = floatToS16(ch1[i]);
+            }
+        } else {
+            for (0..total_samples) |i| {
+                for (0..nch) |ch| {
+                    f.out[i * nch + ch] = floatToS16(blk_out[ch * t.AC3_FRAME_SIZE + i]);
+                }
+            }
         }
     }
     f.out_len = total_samples * nch;
@@ -318,6 +351,12 @@ fn decodeFrame(f: *DecoderCtx) Error!bool {
 
     return true;
     }
+}
+
+/// f32 → s16：先钳到 [-1, 1] 再 ×32767 截断取整（与逐样本原写法逐位一致）。
+inline fn floatToS16(v: f32) i16 {
+    const iv: i32 = @intFromFloat(std.math.clamp(v, -1.0, 1.0) * 32767.0);
+    return @intCast(iv);
 }
 
 fn parseHeaderInto(s: *c.Ctx, h: *const hdr.Header) Error!void {

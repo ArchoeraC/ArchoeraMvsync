@@ -42,8 +42,8 @@ internal sealed class HeaderSnapshot
 
     /// <summary>标识不符时的提示文案（不用于错误码）。</summary>
     public const string IdentityWarning =
-        "索引文件头缺少或不符合 EraStore / AGPL-3.0 标识（可能被改标或剥离）；"
-        + "本提示仅为溯源诊断，不影响读取。";
+        "index header is missing or does not match the EraStore / AGPL-3.0 identity (it may be re-branded or stripped); "
+        + "this hint is provenance diagnostics only and does not affect reading";
 
     /// <summary>序列化为单行 UTF-8 JSON；<paramref name="checkLicense"/> 为 true 时附标识检查结果。</summary>
     public byte[] ToJson(bool checkLicense)

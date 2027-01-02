@@ -468,7 +468,7 @@ fn decodeAll(tak: []const u8) !struct { bytes: std.ArrayList(u8), info: decoder.
     return .{ .bytes = out, .info = info };
 }
 
-test "tak e2e: luckynight-partial.tak (44.1k/16bit 2ch, 38 帧) == 验收基准 s16le" {
+test "tak e2e: luckynight-partial.tak (44.1k/16-bit 2ch, 38 frames) == baseline s16le" {
     var res = try decodeAll(luckynight_tak);
     defer res.bytes.deinit(testing.allocator);
     const info = res.info;
@@ -497,7 +497,7 @@ test "tak e2e: luckynight-partial.tak (44.1k/16bit 2ch, 38 帧) == 验收基准 
     try testing.expectEqualSlices(u8, luckynight_golden, res.bytes.items);
 }
 
-test "tak seek: 7000ms 帧边界随机访问 == golden 同区段" {
+test "tak seek: random access at the 7000ms frame boundary == the same golden segment" {
     const a = testing.allocator;
     var r = io.Reader.openMem(luckynight_tak);
     var info: decoder.Info = undefined;
@@ -519,7 +519,7 @@ test "tak seek: 7000ms 帧边界随机访问 == golden 同区段" {
     try testing.expectEqualSlices(u8, luckynight_golden[target_sample * 4 .. target_sample * 4 + seg.items.len], seg.items);
 }
 
-test "tak 结构: 帧表 = 38 帧，metadata STREAMINFO 位段解析" {
+test "tak structure: frame table holds 38 frames, metadata STREAMINFO bit-field parse" {
     const a = testing.allocator;
     const meta = try parseMetadata(luckynight_tak);
     try testing.expect(meta.framed);
@@ -546,7 +546,7 @@ test "tak 结构: 帧表 = 38 帧，metadata STREAMINFO 位段解析" {
     for (1..frames.nframes) |i| try testing.expect(frames.starts[i] > frames.starts[i - 1]);
 }
 
-test "tak 健壮性: 坏魔数/截断 → Corrupt；非法位深 → UnsupportedFormat" {
+test "tak robustness: bad magic or truncation -> Corrupt; invalid bit depth -> UnsupportedFormat" {
     var info: decoder.Info = undefined;
     // 坏魔数（非 tBaK 也不像帧 → Corrupt）
     var bad: [64]u8 = @splat(0);

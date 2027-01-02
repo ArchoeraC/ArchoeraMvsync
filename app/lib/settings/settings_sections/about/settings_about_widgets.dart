@@ -19,9 +19,11 @@ extension _AboutSectionWidgets on _AboutSectionState {
     bool separated = false,
   }) {
     final scheme = Theme.of(context).colorScheme;
-    final link = InkWell(
+    final link = SStateLayer(
       onTap: onTap,
       borderRadius: BorderRadius.circular(4),
+      stateColor: scheme.primary,
+      excludeFromSemantics: true,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 4),
         child: Text(
@@ -131,7 +133,7 @@ extension _AboutSectionWidgets on _AboutSectionState {
 
   /// 特别致谢条目：名称 + 许可证；点击复制该项目的链接（不打开网页）。
   Widget _thanksRow(_ThanksItem item, ColorScheme scheme) {
-    return InkWell(
+    return SStateLayer(
       onTap: () async {
         await Clipboard.setData(ClipboardData(text: item.url));
         if (!mounted) return;
@@ -141,6 +143,9 @@ extension _AboutSectionWidgets on _AboutSectionState {
           duration: const Duration(milliseconds: 1200),
         );
       },
+      borderRadius: BorderRadius.circular(8),
+      stateColor: scheme.onSurface,
+      excludeFromSemantics: true,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
         child: Row(

@@ -34,29 +34,29 @@ internal static partial class EraStoreBitsetEquivalenceTests
 
     private static readonly (string Name, string Expr)[] Expressions =
     {
-        ("单词", "\"alpha\""),
-        ("单词-多字段", "\"beta\""),
-        ("单词-重复词频", "\"echo\""),
-        ("前缀", "\"moon\"*"),
-        ("精确词", "\"moonstone\""),
-        ("精确与前缀并集", "\"moon\"* OR \"alpha\""),
-        ("短语", "\"night sky\""),
-        ("三词短语", "\"rain falls down\""),
-        ("重复词短语", "\"echo echo\""),
-        ("末词前缀短语", "\"night s\"*"),
-        ("列作用域", "{title_tok} : \"alpha\""),
-        ("列作用域-多列", "{title_tok artist_tok} : \"alpha\""),
-        ("嵌套作用域交集", "{title_tok artist_tok} : {title_tok} : \"alpha\""),
-        ("作用域优先级", "{title_tok} : \"alpha\" AND \"beta\""),
-        ("括号作用域", "{title_tok} : (\"alpha\" AND \"beta\")"),
-        ("AND-OR 嵌套", "(\"alpha\" AND \"beta\") OR \"gamma\""),
-        ("OR-AND 嵌套", "\"alpha\" AND (\"beta\" OR \"gamma\")"),
-        ("未满足 AND", "\"alpha\" AND \"nosuchterm\""),
-        ("空命中", "\"nosuchterm\""),
-        ("未知列", "{nope_tok} : \"alpha\""),
-        ("多列短语", "{title_tok artist_tok} : \"night sky\""),
-        ("作用域内前缀", "{title_tok} : \"moon\"*"),
-        ("多分支 OR", "\"alpha\" OR \"beta\" OR \"gamma\" OR \"moon\"*"),
+        ("word", "\"alpha\""),
+        ("word - multi field", "\"beta\""),
+        ("word - repeated tf", "\"echo\""),
+        ("prefix", "\"moon\"*"),
+        ("exact term", "\"moonstone\""),
+        ("exact and prefix union", "\"moon\"* OR \"alpha\""),
+        ("phrase", "\"night sky\""),
+        ("three-term phrase", "\"rain falls down\""),
+        ("repeated-term phrase", "\"echo echo\""),
+        ("last-term prefix phrase", "\"night s\"*"),
+        ("column scope", "{title_tok} : \"alpha\""),
+        ("column scope - multi column", "{title_tok artist_tok} : \"alpha\""),
+        ("nested scope intersection", "{title_tok artist_tok} : {title_tok} : \"alpha\""),
+        ("scope precedence", "{title_tok} : \"alpha\" AND \"beta\""),
+        ("parenthesised scope", "{title_tok} : (\"alpha\" AND \"beta\")"),
+        ("AND-OR nesting", "(\"alpha\" AND \"beta\") OR \"gamma\""),
+        ("OR-AND nesting", "\"alpha\" AND (\"beta\" OR \"gamma\")"),
+        ("unsatisfied AND", "\"alpha\" AND \"nosuchterm\""),
+        ("empty hit", "\"nosuchterm\""),
+        ("unknown column", "{nope_tok} : \"alpha\""),
+        ("multi-column phrase", "{title_tok artist_tok} : \"night sky\""),
+        ("scoped prefix", "{title_tok} : \"moon\"*"),
+        ("multi-branch OR", "\"alpha\" OR \"beta\" OR \"gamma\" OR \"moon\"*"),
     };
 
     public static void Run()
@@ -84,13 +84,13 @@ internal static partial class EraStoreBitsetEquivalenceTests
         var singleBuild = IndexBuilder.Build(singlePath, docs, Options(docs.Count + 1));
         var multiBuild = IndexBuilder.Build(multiPath, docs, Options(SegmentDocs));
 
-        Program.Check("Bitset 语料: 单段 1 段 / 多段 4 段",
+        Program.Check("Bitset corpus: the single build has 1 segment and the multi build has 4",
             singleBuild.SegmentCount == 1 && multiBuild.SegmentCount == 4,
             $"{singleBuild.SegmentCount}/{multiBuild.SegmentCount}");
 
         using var single = new StoreReader(singlePath);
         using var multi = new StoreReader(multiPath);
-        Program.Check("Bitset 语料: 两个构建 TotalDocs 一致",
+        Program.Check("Bitset corpus: both builds report the same TotalDocs",
             single.TotalDocs == (uint)docs.Count && multi.TotalDocs == single.TotalDocs,
             $"{single.TotalDocs}/{multi.TotalDocs}");
 

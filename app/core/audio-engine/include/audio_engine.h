@@ -63,7 +63,7 @@ typedef struct {
     float tempo_pitch;        /**< 音调偏移（半音）[-12, 12], 默认 0 */
     bool  tempo_pitch_sync;   /**< 保音调模式，默认 true */
 
-    int   engine_mode;        /**< 0=Stable(FFmpeg 默认) 1=EraAudio(自研内核,实验性) */
+    int   engine_mode;        /**< 0=FFmpeg(默认) 1=EraAudio(自研内核,Beta) */
     int   no_disk_cache;      /**< 1 = 内存播放模式（不写 stream.wav/.pcm）；
                                    默认由 Dart「内存播放」开关注入（0 = 文件模式） */
     int64_t pcm_mem_cap_kb;   /**< 解码 PCM 内存保留上限（KB）：
@@ -172,6 +172,20 @@ AudioPipeline* pipeline_create_with_headers_status(const char *source,
                                                    int *open_status);
 
 /**
+ * 内部起播入口（播放会话，本地路径/零偏移）：向解码层明确传递「起播」意图，
+ * 由 EraAudio 常驻池在策略允许时把 open 与首读合并为一次 Worker 派发（方案 A）。
+ * `start_offset_ms > 0`（seek 重建/断点续播）、URL、批处理不走上限预读，行为
+ * 与 [pipeline_create_with_headers_status] 一致；公开 open/read 契约不变。
+ * 运行时开关 `ARCHOERA_ERA_PRIME=1` 显式开启合并派发（默认关，用于基准对照）。
+ */
+AudioPipeline* pipeline_create_playback_status(const char *source,
+                                               const char *headers,
+                                               const EngineConfig *cfg,
+                                               OutputCallback output,
+                                               void *user,
+                                               int *open_status);
+
+/**
  * 从 SegStore 内存源（整首已在 store，可 seek）创建管线实例
  *
  * 语义对齐 pipeline_create，仅解码源不同：store 非空时为其构造一个
@@ -191,6 +205,13 @@ AudioPipeline* pipeline_create_store(SegStore *store,
                                       const EngineConfig *cfg,
                                       OutputCallback output,
                                       void *user);
+
+/** 内部起播入口（驻留内存源播放入口）：语义同 [pipeline_create_store]，
+ * 但向解码层传递起播意图（方案 A：open+prime 合并派发；零偏移）。 */
+AudioPipeline* pipeline_create_store_playback(SegStore *store,
+                                              const EngineConfig *cfg,
+                                              OutputCallback output,
+                                              void *user);
 
 /**
  * 驱动管线：解码 → 重采样 → EQ → 响度 → 限幅 → tempo → 编码 → 封装 → 输出
@@ -228,6 +249,13 @@ int pipeline_get_output_sample_rate(const AudioPipeline *p);
  * 管线为空/未定 → "unknown"。生命周期与管线一致，调用方只读。
  */
 const char *pipeline_backend(const AudioPipeline *p);
+
+/** 基准/诊断：当前是否走常驻池 stream seam（原生流式会话）。 */
+int pipeline_native_is_stream(const AudioPipeline *p);
+/** 基准/诊断：会话已提交的池任务数（open+prime 合并 = 1；直连/FFmpeg = 0）。 */
+long long pipeline_native_task_count(const AudioPipeline *p);
+/** 基准/诊断：native_decoder_read 调用次数（每次 = 管线一次拉块）。 */
+long long pipeline_native_read_count(const AudioPipeline *p);
 
 /** 获取管线实际输出声道数（cfg.output_channels） */
 int pipeline_get_output_channels(const AudioPipeline *p);

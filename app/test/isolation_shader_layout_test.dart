@@ -19,7 +19,7 @@ const Map<String, int> _typeFloats = {
 };
 
 void main() {
-  test('isolation.frag 的浮点 uniform 偏移与 IsolationUniforms 一致', () {
+  test('isolation.frag float uniform offsets match IsolationUniforms', () {
     final src = File('shaders/isolation.frag').readAsStringSync();
     final re = RegExp(r'uniform\s+(\w+)\s+(\w+)\s*;');
     final offsets = <String, int>{};

@@ -4,6 +4,8 @@
 
 import 'package:material_ui/material_ui.dart';
 
+import '../common/press_feedback.dart';
+
 /// 透明控制图标（不凸显控件样式：仅图标 + 悬浮提示，无按钮底色；
 /// 禁用时整体降透明度）。
 class CtrlIcon extends StatelessWidget {
@@ -28,9 +30,12 @@ class CtrlIcon extends StatelessWidget {
     final base = color ?? scheme.onSurfaceVariant;
     return Tooltip(
       message: tooltip,
-      child: InkResponse(
-        radius: size,
+      child: SStateLayer(
+        enabled: onPressed != null,
         onTap: onPressed,
+        borderRadius: BorderRadius.circular(8),
+        stateColor: base,
+        excludeFromSemantics: true,
         child: Padding(
           padding: const EdgeInsets.all(6),
           child: Icon(

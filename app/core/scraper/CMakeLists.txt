@@ -41,7 +41,7 @@ endif()
 # nlohmann/json：header-only，优先用系统包，否则 fetch（镜像可覆盖，如 GitHub Actions 传 -DNLOHMANN_JSON_REPO）
 find_package(nlohmann_json 3.10.0 QUIET)
 if(NOT nlohmann_json_FOUND)
-    message(STATUS "nlohmann_json 未找到，从镜像仓库获取")
+    message(STATUS "nlohmann_json not found, fetching from mirror")
     set(NLOHMANN_JSON_REPO "https://gitee.com/mirrors/nlohmann-json.git" CACHE STRING "nlohmann/json git 镜像地址")
     include(FetchContent)
     FetchContent_Declare(
@@ -92,7 +92,7 @@ if(APPLE AND CMAKE_OSX_ARCHITECTURES)
         elseif(_arch STREQUAL "x86_64")
             set(_triple x86_64-apple-darwin)
         else()
-            message(FATAL_ERROR "scraper-crypto: 不支持的 macOS 架构 ${_arch}")
+            message(FATAL_ERROR "scraper-crypto: unsupported macOS architecture ${_arch}")
         endif()
         list(APPEND SCRAPER_CRYPTO_TARGETS "${_triple}")
     endforeach()
@@ -201,7 +201,7 @@ elseif(APPLE)
     # Rust std 在 macOS 上依赖 libiconv（CMake 3.16 的 find_library 无 REQUIRED）。
     find_library(ICONV_LIBRARY iconv)
     if(NOT ICONV_LIBRARY)
-        message(FATAL_ERROR "scraper-crypto: macOS 上未找到 iconv（Rust std 依赖）")
+        message(FATAL_ERROR "scraper-crypto: iconv not found on macOS (Rust std dependency)")
     endif()
     # Rust HTTP 栈的 macOS 实现依赖系统框架：rustls-platform-verifier 走
     # Security.framework（证书/钥匙串），reqwest 代理探测用 SystemConfiguration，

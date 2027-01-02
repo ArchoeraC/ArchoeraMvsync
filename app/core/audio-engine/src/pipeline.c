@@ -52,7 +52,7 @@
 
 /* engine_mode 取值（audio_engine.h EngineConfig.engine_mode） */
 #define ENGINE_MODE_STABLE   0 /* FFmpeg（默认，现状行为） */
-#define ENGINE_MODE_ERAUDIO  1 /* 自研内核优先，失败回退 FFmpeg（实验性） */
+#define ENGINE_MODE_ERAUDIO  1 /* 自研内核优先，失败回退 FFmpeg（Beta） */
 
 /* 原生路径单次读取帧数（读入 float 交错 chunk 后整体重采样） */
 #define NATIVE_CHUNK_FRAMES 2048
@@ -96,7 +96,11 @@ struct AudioPipeline {
     char         native_err[256]; /* native open 失败诊断（仅日志） */
     float       *native_buf;    /* native 读缓冲（float 交错） */
     int          native_buf_frames; /* native_buf 帧容量 */
+    int          native_src_rate;    /* native 源采样率（open 后不变，缓存免每块查询） */
+    int          native_src_channels; /* native 源声道数（open 后不变，缓存） */
     Resampler   *resampler;
+    bool         resampler_ready;    /* resampler 已按实际输入格式初始化（免每块查询） */
+    bool         resampler_passthrough; /* 直通：同率/同声道/f32，可省去中转拷贝 */
     Encoder     *encoder;
 
     /* store 内存源模式（pipeline_create_store，docs/audio-memory-source.md §7）：
@@ -306,7 +310,7 @@ static int pipeline_era_url_open(AudioPipeline *p, const char *url)
                 p->native_active = true;
                 p->native_http = true; /* transport 口径统一为 native-http */
                 ERA_LOGI(NULL,
-                        "%s EraAudio: 接管在线流（%s）— codec=%s / fmt=%s"
+                        "%s EraAudio: took over online stream (%s) — codec=%s / fmt=%s"
                         " [transport=native-http]\n",
                         LOG_TAG, url, ninfo.codec_name ? ninfo.codec_name : "?",
                         ninfo.format_name ? ninfo.format_name : "?");
@@ -315,14 +319,14 @@ static int pipeline_era_url_open(AudioPipeline *p, const char *url)
             if (nst == 9 /* ZK_TLS_CERT_REJECTED */ || nst == 10 /* ZK_TLS_NO_CA */) {
                 /* 证书被拒 / 无信任库：FFmpeg AVIO 用同一份系统信任库，必然同样失败，
                  * 不做无意义的重发（避免二次连接 + 掩盖真实原因）。 */
-                ERA_LOGW(NULL, "%s EraAudio: 原生 HTTP TLS 信任问题 (status=%d %s)"
-                                " → 跳过 FFmpeg AVIO\n",
+                ERA_LOGW(NULL, "%s EraAudio: native HTTP TLS trust issue (status=%d %s)"
+                                " -> skip FFmpeg AVIO\n",
                         LOG_TAG, nst, p->native_err[0] ? p->native_err : "");
                 return -1;
             }
             ERA_LOGW(NULL,
-                    "%s EraAudio: 原生 HTTP 未接管 (status=%d %s)"
-                    " → 回退 FFmpeg AVIO 宿主传输（将重新发起 HTTP 请求）\n",
+                    "%s EraAudio: native HTTP not taken over (status=%d %s)"
+                    " -> fallback to FFmpeg AVIO host transport (will re-issue HTTP request)\n",
                     LOG_TAG, nst, p->native_err[0] ? p->native_err : "");
         }
     }
@@ -373,7 +377,7 @@ static int pipeline_era_url_open(AudioPipeline *p, const char *url)
     p->era_url_cb = cb;
     p->native_active = true;
     ERA_LOGI(NULL,
-            "%s EraAudio: 接管在线流（%s）— codec=%s / fmt=%s [transport=ffmpeg-avio]\n",
+            "%s EraAudio: took over online stream (%s) — codec=%s / fmt=%s [transport=ffmpeg-avio]\n",
             LOG_TAG, url, ninfo.codec_name ? ninfo.codec_name : "?",
             ninfo.format_name ? ninfo.format_name : "?");
     return 0;
@@ -419,8 +423,8 @@ static void pipeline_apply_normalization(AudioPipeline *p)
     bool effective = (gain != 0.0f);
     loudness_set_enabled(p->loudness, effective);
     loudness_set_gain(p->loudness, gain);
-    ERA_LOGI(NULL, "%s 响度归一化: %s gain=%.2fdB%s%s\n", LOG_TAG, kind,
-            gain, limited ? " (峰限)" : "", effective ? "" : "（无增益，等效关闭）");
+    ERA_LOGI(NULL, "%s loudness normalization: %s gain=%.2fdB%s%s\n", LOG_TAG, kind,
+            gain, limited ? " (peak-limited)" : "", effective ? "" : " (no gain, effectively off)");
 }
 
 /* pipeline_create / pipeline_create_store 共用实现：store 非空 → SegStore
@@ -432,7 +436,8 @@ static AudioPipeline* pipeline_create_impl(const char *source,
                                             const EngineConfig *cfg,
                                             OutputCallback output,
                                             void *user,
-                                            int *open_status)
+                                            int *open_status,
+                                            bool playback_intent)
 {
     if (open_status) *open_status = 0;
     if (!cfg || !output) return NULL;
@@ -451,7 +456,7 @@ static AudioPipeline* pipeline_create_impl(const char *source,
     /* 输出声道数参与「帧数 × 声道 × 4」的缓冲尺寸计算，限定合法范围
      * （当前播放/Opus 输出最多 8 声道），防止异常配置导致整型溢出。 */
     if (p->cfg.output_channels <= 0 || p->cfg.output_channels > 8) {
-        ERA_LOGE(NULL, "%s 非法输出声道数: %d（允许 1..8）\n",
+        ERA_LOGE(NULL, "%s invalid output channel count: %d (allowed 1..8)\n",
                 LOG_TAG, p->cfg.output_channels);
         goto fail;
     }
@@ -468,29 +473,38 @@ static AudioPipeline* pipeline_create_impl(const char *source,
             if (base && blen > 0) {
                 NativeInfo ninfo;
                 int st = 1; /* 默认 unsupported */
-                p->native = native_decoder_open_mem(base, (size_t)blen, &ninfo, &st,
-                                                    p->native_err, sizeof(p->native_err));
+                /* 方案 A：仅播放入口且零偏移时请求首块预读（open+prime 单任务）；
+                 * 批处理/非零偏移保持普通 open+read。 */
+                const int prime_frames = (playback_intent && cfg->start_offset_ms == 0)
+                                             ? NATIVE_CHUNK_FRAMES : 0;
+                p->native = prime_frames > 0
+                                ? native_decoder_open_mem_playback(base, (size_t)blen,
+                                                                   prime_frames, &ninfo, &st,
+                                                                   p->native_err,
+                                                                   sizeof(p->native_err))
+                                : native_decoder_open_mem(base, (size_t)blen, &ninfo, &st,
+                                                          p->native_err, sizeof(p->native_err));
                 p->native_status = st;
                 if (p->native) {
                     p->native_active = true;
                     ERA_LOGI(NULL,
-                            "%s EraAudio: 接管内存源（%llu 字节）— codec=%s / fmt=%s\n",
+                            "%s EraAudio: took over memory source (%llu bytes) — codec=%s / fmt=%s\n",
                             LOG_TAG, (unsigned long long)blen,
                             ninfo.codec_name ? ninfo.codec_name : "?",
                             ninfo.format_name ? ninfo.format_name : "?");
                 } else {
                     ERA_LOGW(NULL,
-                            "%s EraAudio: 内存源未接管 (status=%d %s)"
-                            " → 回退 FFmpeg-mem\n",
+                            "%s EraAudio: memory source not taken over (status=%d %s)"
+                            " -> fallback to FFmpeg-mem\n",
                             LOG_TAG, st, p->native_err[0] ? p->native_err : "");
                 }
             } else {
                 ERA_LOGW(NULL,
-                        "%s EraAudio: 内存源非连续（分段）→ 回退 FFmpeg-mem\n", LOG_TAG);
+                        "%s EraAudio: memory source not contiguous (segmented) -> fallback to FFmpeg-mem\n", LOG_TAG);
             }
         }
         if (!p->native_active && pipeline_store_avio_open(p, store) != 0) {
-            ERA_LOGE(NULL, "%s SegStore 内存源 AVIO 构造失败\n", LOG_TAG);
+            ERA_LOGE(NULL, "%s SegStore memory source AVIO setup failed\n", LOG_TAG);
             goto fail;
         }
     } else if (cfg->engine_mode == ENGINE_MODE_ERAUDIO) {
@@ -500,21 +514,21 @@ static AudioPipeline* pipeline_create_impl(const char *source,
             /* F5 门控：扩展名对应格式在内核开关下明确未接管 → 跳过无效 native open。 */
             if (native_decoder_taken_over_by_ext(source) == 0) {
                 p->native_status = 1; /* ZK_UNSUPPORTED */
-                ERA_LOGW(NULL, "%s EraAudio: 扩展名未接管 → 直接 FFmpeg\n", LOG_TAG);
+                ERA_LOGW(NULL, "%s EraAudio: extension not taken over -> use FFmpeg\n", LOG_TAG);
             } else if (pipeline_era_url_open(p, source) != 0) {
                 /* TLS 信任问题（证书被拒 / 无信任库）：FFmpeg 与内核共用同一份
                  * 系统信任库，回落 FFmpeg 只会用同一原因再失败一次 → 直接上抛
                  * 精确状态码，宿主据此换**信任源**（如 Dart 整曲下载）或提示用户。 */
                 if (p->native_status == 9 /* ZK_TLS_CERT_REJECTED */ ||
                     p->native_status == 10 /* ZK_TLS_NO_CA */) {
-                    ERA_LOGW(NULL, "%s EraAudio: TLS 信任问题 (status=%d %s)"
-                                    " → 不回落 FFmpeg\n",
+                    ERA_LOGW(NULL, "%s EraAudio: TLS trust issue (status=%d %s)"
+                                    " -> no fallback to FFmpeg\n",
                             LOG_TAG, p->native_status,
                             p->native_err[0] ? p->native_err : "");
                     goto fail;
                 }
-                ERA_LOGW(NULL, "%s EraAudio: 在线源不可用/未接管"
-                                " (status=%d %s) → 回退 FFmpeg（将重新发起 HTTP 请求）\n",
+                ERA_LOGW(NULL, "%s EraAudio: online source unavailable/not taken over"
+                                " (status=%d %s) -> fallback to FFmpeg (will re-issue HTTP request)\n",
                         LOG_TAG, p->native_status,
                         p->native_err[0] ? p->native_err : "");
             }
@@ -522,26 +536,34 @@ static AudioPipeline* pipeline_create_impl(const char *source,
             /* F5 门控：扩展名明确未接管 → 跳过无效 native open，直接 FFmpeg。
              * 返回 -1（未知扩展名）时保留 try-then-fallback（probe 按内容判定）。 */
             p->native_status = 1; /* ZK_UNSUPPORTED */
-            ERA_LOGW(NULL, "%s EraAudio: 扩展名未接管 → 直接 FFmpeg\n", LOG_TAG);
+            ERA_LOGW(NULL, "%s EraAudio: extension not taken over -> use FFmpeg\n", LOG_TAG);
         } else {
             NativeInfo ninfo;
             int st = 1; /* 默认 unsupported */
-            p->native = native_decoder_open(source, &ninfo, &st,
-                                            p->native_err, sizeof(p->native_err));
+            /* 方案 A：内部播放入口且零偏移 → 合并 open+首读（一次 Worker 派发）。
+             * 非播放/非零偏移/URL/批处理保持普通 open，随后首次 read 走原路。 */
+            const int prime_frames = (playback_intent && cfg->start_offset_ms == 0)
+                                         ? NATIVE_CHUNK_FRAMES : 0;
+            p->native = prime_frames > 0
+                            ? native_decoder_open_playback(source, prime_frames, &ninfo, &st,
+                                                           p->native_err,
+                                                           sizeof(p->native_err))
+                            : native_decoder_open(source, &ninfo, &st,
+                                                  p->native_err, sizeof(p->native_err));
             p->native_status = st;
             if (p->native) {
                 p->native_active = true;
-                ERA_LOGI(NULL, "%s EraAudio: 接管 — codec=%s / fmt=%s\n",
+                ERA_LOGI(NULL, "%s EraAudio: taken over — codec=%s / fmt=%s\n",
                         LOG_TAG, ninfo.codec_name ? ninfo.codec_name : "?",
                         ninfo.format_name ? ninfo.format_name : "?");
             } else {
-                ERA_LOGW(NULL, "%s EraAudio: 不可用/未接管 (status=%d %s)"
-                                " → 回退 FFmpeg\n",
+                ERA_LOGW(NULL, "%s EraAudio: unavailable/not taken over (status=%d %s)"
+                                " -> fallback to FFmpeg\n",
                         LOG_TAG, st, p->native_err[0] ? p->native_err : "");
             }
         }
     } else {
-        ERA_LOGI(NULL, "%s engine_mode=%d（Stable=FFmpeg 默认路径）\n",
+        ERA_LOGI(NULL, "%s engine_mode=%d (FFmpeg default path)\n",
                 LOG_TAG, cfg->engine_mode);
     }
 
@@ -549,7 +571,7 @@ static AudioPipeline* pipeline_create_impl(const char *source,
         /* 原生路径：分配读缓冲（float 交错，按源声道数，每帧 1 个 float/ch） */
         int src_ch = native_decoder_channels(p->native);
         if (src_ch <= 0 || src_ch > 16) {
-            ERA_LOGE(NULL, "%s EraAudio 源声道数异常: %d\n", LOG_TAG, src_ch);
+            ERA_LOGE(NULL, "%s EraAudio abnormal source channel count: %d\n", LOG_TAG, src_ch);
             goto fail;
         }
         p->native_buf_frames = NATIVE_CHUNK_FRAMES;
@@ -559,13 +581,13 @@ static AudioPipeline* pipeline_create_impl(const char *source,
     } else if (store) {
         p->dec = decoder_open_mem(p->store_avio); /* decoder 不接管 avio */
         if (!p->dec) {
-            ERA_LOGE(NULL, "%s 无法从 SegStore 内存源打开解码器\n", LOG_TAG);
+            ERA_LOGE(NULL, "%s cannot open decoder from SegStore memory source\n", LOG_TAG);
             goto fail;
         }
     } else {
         p->dec = decoder_open_headers(source, p->headers);
         if (!p->dec) {
-            ERA_LOGE(NULL, "%s 无法打开源: %s\n", LOG_TAG, source);
+            ERA_LOGE(NULL, "%s cannot open source: %s\n", LOG_TAG, source);
             goto fail;
         }
     }
@@ -580,13 +602,17 @@ static AudioPipeline* pipeline_create_impl(const char *source,
                                     : decoder_sample_rate(p->dec);
     int src_channels = p->native_active ? native_decoder_channels(p->native)
                                         : decoder_channels(p->dec);
+    if (p->native_active) {
+        p->native_src_rate = src_rate;
+        p->native_src_channels = src_channels;
+    }
     const char *src_codec = p->native_active
                             ? native_decoder_codec_name(p->native)
                             : decoder_codec_name(p->dec);
     int64_t src_dur_us = p->native_active
                          ? native_decoder_duration_us(p->native)
                          : decoder_duration_us(p->dec);
-    ERA_LOGI(NULL, "%s 源: %dHz / %dch / %s / 时长 %.1fs\n",
+    ERA_LOGI(NULL, "%s source: %d Hz / %d ch / %s / duration %.1fs\n",
             LOG_TAG, src_rate, src_channels,
             src_codec, src_dur_us / 1e6);
 
@@ -602,7 +628,7 @@ static AudioPipeline* pipeline_create_impl(const char *source,
     p->resampler = resampler_create(src_rate, src_channels, AV_SAMPLE_FMT_NONE,
                                      out_rate, out_channels);
     if (!p->resampler) {
-        ERA_LOGE(NULL, "%s 重采样器创建失败\n", LOG_TAG);
+        ERA_LOGE(NULL, "%s resampler create failed\n", LOG_TAG);
         goto fail;
     }
 
@@ -610,22 +636,22 @@ static AudioPipeline* pipeline_create_impl(const char *source,
      * 串联顺序：subsonic HPF/low-freq → 参数化 EQ → 固定 10 段 EQ → … */
     p->lowfreq = lowfreq_create(out_rate, out_channels);
     if (!p->lowfreq) {
-        ERA_LOGE(NULL, "%s 次声/低频管理创建失败\n", LOG_TAG);
+        ERA_LOGE(NULL, "%s subsonic/low-freq management create failed\n", LOG_TAG);
         goto fail;
     }
     p->channel_merge = channel_merge_create(out_channels);
     if (!p->channel_merge) {
-        ERA_LOGE(NULL, "%s 多声道合并创建失败\n", LOG_TAG);
+        ERA_LOGE(NULL, "%s multichannel merge create failed\n", LOG_TAG);
         goto fail;
     }
     p->reverb = reverb_create(out_rate, out_channels);
     if (!p->reverb) {
-        ERA_LOGE(NULL, "%s 卷积混响创建失败\n", LOG_TAG);
+        ERA_LOGE(NULL, "%s convolution reverb create failed\n", LOG_TAG);
         goto fail;
     }
     p->peq = parametric_eq_create(out_rate, out_channels, PEQ_MAX_BANDS);
     if (!p->peq) {
-        ERA_LOGE(NULL, "%s 参数化 EQ 创建失败\n", LOG_TAG);
+        ERA_LOGE(NULL, "%s parametric EQ create failed\n", LOG_TAG);
         goto fail;
     }
 
@@ -634,7 +660,7 @@ static AudioPipeline* pipeline_create_impl(const char *source,
     /* 3.1 均衡器 */
     p->equalizer = equalizer_create(out_rate, out_channels);
     if (!p->equalizer) {
-        ERA_LOGE(NULL, "%s 均衡器创建失败\n", LOG_TAG);
+        ERA_LOGE(NULL, "%s equalizer create failed\n", LOG_TAG);
         goto fail;
     }
     bool has_eq = false;
@@ -644,13 +670,13 @@ static AudioPipeline* pipeline_create_impl(const char *source,
     if (has_eq || cfg->eq_preamp_db != 0.0f) {
         equalizer_set_gains(p->equalizer, cfg->eq_gains);
         equalizer_set_preamp(p->equalizer, cfg->eq_preamp_db);
-        ERA_LOGI(NULL, "%s EQ 启用: preamp=%.1fdB\n", LOG_TAG, cfg->eq_preamp_db);
+        ERA_LOGI(NULL, "%s EQ enabled: preamp=%.1fdB\n", LOG_TAG, cfg->eq_preamp_db);
     }
 
     /* 3.2 响度归一化 */
     p->loudness = loudness_create(out_rate, out_channels);
     if (!p->loudness) {
-        ERA_LOGE(NULL, "%s 响度归一化创建失败\n", LOG_TAG);
+        ERA_LOGE(NULL, "%s loudness normalization create failed\n", LOG_TAG);
         goto fail;
     }
     p->norm_enabled = cfg->normalization;
@@ -673,7 +699,7 @@ static AudioPipeline* pipeline_create_impl(const char *source,
     /* 3.3 限幅器 */
     p->limiter = limiter_create(out_rate, out_channels);
     if (!p->limiter) {
-        ERA_LOGE(NULL, "%s 限幅器创建失败\n", LOG_TAG);
+        ERA_LOGE(NULL, "%s limiter create failed\n", LOG_TAG);
         goto fail;
     }
     limiter_set_enabled(p->limiter, cfg->limiter_enabled);
@@ -682,7 +708,7 @@ static AudioPipeline* pipeline_create_impl(const char *source,
     /* 3.4 变速变调 */
     p->tempo = tempo_create(out_rate, out_channels);
     if (!p->tempo) {
-        ERA_LOGE(NULL, "%s 变速变调创建失败\n", LOG_TAG);
+        ERA_LOGE(NULL, "%s tempo/pitch create failed\n", LOG_TAG);
         goto fail;
     }
     if (cfg->tempo_enabled) {
@@ -700,7 +726,7 @@ static AudioPipeline* pipeline_create_impl(const char *source,
                                      cfg->bitrate, cfg->frame_size_ms,
                                      output, user);
         if (!p->encoder) {
-            ERA_LOGE(NULL, "%s 编码器创建失败\n", LOG_TAG);
+            ERA_LOGE(NULL, "%s encoder create failed\n", LOG_TAG);
             goto fail;
         }
     }
@@ -711,13 +737,15 @@ static AudioPipeline* pipeline_create_impl(const char *source,
      *    因「原生不会跳」而失败（断点续播/播放中跳转的兜底）。 */
     if (cfg->start_offset_ms > 0 && p->native_active) {
         if (native_decoder_seek_ms(p->native, cfg->start_offset_ms) != 0) {
-            ERA_LOGW(NULL, "%s EraAudio: seek 到 %ldms 失败"
-                            " → 回退 FFmpeg 解码器（offset 起播兜底）\n",
+            ERA_LOGW(NULL, "%s EraAudio: seek to %ldms failed"
+                            " -> fallback to FFmpeg decoder (offset start fallback)\n",
                     LOG_TAG, (long)cfg->start_offset_ms);
             native_decoder_close(p->native);
             p->native = NULL;
             p->native_active = false;
             p->native_http = false; /* 已回退 FFmpeg：transport 口径同步复位 */
+            p->native_src_rate = 0;
+            p->native_src_channels = 0;
             if (p->era_url_cb) { /* 在线回调流：native 已关，释放宿主 AVIO 传输 */
                 EraUrlCb *cb = (EraUrlCb *)p->era_url_cb;
                 cb->aborted = 1; /* 打断任何在途阻塞 IO 后再关闭 */
@@ -729,7 +757,7 @@ static AudioPipeline* pipeline_create_impl(const char *source,
             p->native_buf_frames = 0;
             p->dec = decoder_open_headers(source, p->headers);
             if (!p->dec) {
-                ERA_LOGE(NULL, "%s 回退 FFmpeg 也无法打开源: %s\n",
+                ERA_LOGE(NULL, "%s fallback FFmpeg also cannot open source: %s\n",
                         LOG_TAG, source);
                 goto fail;
             }
@@ -741,7 +769,7 @@ static AudioPipeline* pipeline_create_impl(const char *source,
         } else {
             int ret = decoder_seek_ms(p->dec, cfg->start_offset_ms);
             if (ret < 0) {
-                ERA_LOGE(NULL, "%s seek 到 %ldms 失败\n",
+                ERA_LOGE(NULL, "%s seek to %ldms failed\n",
                         LOG_TAG, (long)cfg->start_offset_ms);
                 goto fail;
             }
@@ -758,9 +786,9 @@ static AudioPipeline* pipeline_create_impl(const char *source,
     p->tempo_buf = pcm_alloc_f32(p->tempo_buf_capacity, cfg->output_channels);
     if (!p->tempo_buf) goto fail;
 
-    ERA_LOGI(NULL, "%s 管线就绪: → %dHz / %dch / %s [backend=%s transport=%s]\n",
+    ERA_LOGI(NULL, "%s pipeline ready: -> %d Hz / %d ch / %s [backend=%s transport=%s]\n",
             LOG_TAG, out_rate, out_channels,
-            p->cfg.skip_encoder ? "PCM(无编码)" : "Opus 编码",
+            p->cfg.skip_encoder ? "PCM(no encoding)" : "Opus encoded",
             p->native_active ? "zig" : "ffmpeg",
             p->native_http ? "native-http"
                            : (p->era_url_cb ? "ffmpeg-avio"
@@ -781,7 +809,7 @@ AudioPipeline* pipeline_create(const char *source,
                                 OutputCallback output,
                                 void *user)
 {
-    return pipeline_create_impl(source, NULL, NULL, cfg, output, user, NULL);
+    return pipeline_create_impl(source, NULL, NULL, cfg, output, user, NULL, false);
 }
 
 AudioPipeline* pipeline_create_with_headers(const char *source,
@@ -790,7 +818,7 @@ AudioPipeline* pipeline_create_with_headers(const char *source,
                                             OutputCallback output,
                                             void *user)
 {
-    return pipeline_create_impl(source, headers, NULL, cfg, output, user, NULL);
+    return pipeline_create_impl(source, headers, NULL, cfg, output, user, NULL, false);
 }
 
 AudioPipeline* pipeline_create_with_headers_status(const char *source,
@@ -800,7 +828,17 @@ AudioPipeline* pipeline_create_with_headers_status(const char *source,
                                                    void *user,
                                                    int *open_status)
 {
-    return pipeline_create_impl(source, headers, NULL, cfg, output, user, open_status);
+    return pipeline_create_impl(source, headers, NULL, cfg, output, user, open_status, false);
+}
+
+AudioPipeline* pipeline_create_playback_status(const char *source,
+                                               const char *headers,
+                                               const EngineConfig *cfg,
+                                               OutputCallback output,
+                                               void *user,
+                                               int *open_status)
+{
+    return pipeline_create_impl(source, headers, NULL, cfg, output, user, open_status, true);
 }
 
 /* SegStore 内存源（docs/audio-memory-source.md §7）：整曲已在 store、可 seek；
@@ -810,7 +848,15 @@ AudioPipeline* pipeline_create_store(SegStore *store,
                                       OutputCallback output,
                                       void *user)
 {
-    return pipeline_create_impl(NULL, NULL, store, cfg, output, user, NULL);
+    return pipeline_create_impl(NULL, NULL, store, cfg, output, user, NULL, false);
+}
+
+AudioPipeline* pipeline_create_store_playback(SegStore *store,
+                                              const EngineConfig *cfg,
+                                              OutputCallback output,
+                                              void *user)
+{
+    return pipeline_create_impl(NULL, NULL, store, cfg, output, user, NULL, true);
 }
 
 /* 处理链前段（不含 tempo）：低频管理 → 参数化 EQ → 固定 EQ → 响度 →
@@ -884,13 +930,14 @@ static int process_dsp_chain(AudioPipeline *p, float *pcm, int samples)
 /* 处理单帧 PCM 数据（FFmpeg 后端：AVFrame → swr 重采样 → DSP 链） */
 static int process_frame(AudioPipeline *p, AVFrame *frame)
 {
-    /* 延迟初始化重采样器 */
-    if (!resampler_is_initialized(p->resampler)) {
+    /* 延迟初始化重采样器（就绪标志缓存在管线内，免每块跨 TU 查询） */
+    if (!p->resampler_ready) {
         int ret = resampler_set_input_format(p->resampler,
             frame->sample_rate,
             frame->ch_layout.nb_channels,
             frame->format);
         if (ret < 0) return ret;
+        p->resampler_ready = true;
     }
 
     int in_samples = frame->nb_samples;
@@ -927,8 +974,33 @@ static int process_frame(AudioPipeline *p, AVFrame *frame)
  * @return 1 处理了数据，0 EOF，<0 错误 */
 static int native_process_chunk(AudioPipeline *p)
 {
-    int src_ch = native_decoder_channels(p->native);
+    int src_ch = p->native_src_channels;
     if (src_ch <= 0) return -1;
+
+    /* 直通稳态（f32 交错、同采样率、同声道数）：内核直接写入 pcm_temp，
+     * 省去 native_buf → pcm_temp 的一次整块拷贝；首块（格式尚未判定）与
+     * 需重采样/声道转换时仍走 native_buf + swr 路径。native 按源声道交错
+     * 写入，故要求源声道数 == 输出声道数，且 pcm_temp 帧容量足够单次读块。 */
+    if (p->resampler_passthrough &&
+        p->native_src_channels == p->cfg.output_channels &&
+        p->pcm_temp_capacity >= p->native_buf_frames) {
+        int ch = 0;
+        int frames = native_decoder_read(p->native, p->pcm_temp,
+                                         p->native_buf_frames, &ch);
+        if (frames < 0) return frames;
+        if (frames == 0) return 0; /* EOF */
+        if (ch <= 0 || ch > src_ch) ch = src_ch; /* 容错：首帧声道缺失用源声道数 */
+
+        /* 输入输出同址：resampler_process 直通分支仅累加输出计数（位置语义
+         * 与 swr 路径一致），不做拷贝。 */
+        const uint8_t *in_ptr = (const uint8_t *)p->pcm_temp;
+        int out_samples = resampler_process(p->resampler, &in_ptr, frames,
+                                             p->pcm_temp, p->pcm_temp_capacity);
+        if (out_samples < 0) return -1;
+        if (out_samples == 0) return 1; /* 无输出；继续读 */
+        int r = process_dsp_chain(p, p->pcm_temp, out_samples);
+        return r < 0 ? r : 1;
+    }
 
     int ch = 0;
     int frames = native_decoder_read(p->native, p->native_buf,
@@ -938,15 +1010,19 @@ static int native_process_chunk(AudioPipeline *p)
     if (frames == 0) return 0; /* EOF */
     if (ch <= 0 || ch > src_ch) ch = src_ch; /* 容错：首帧声道缺失用源声道数 */
 
-    /* 重采样器输入为 float32 交错（native 输出即此格式） */
-    if (!resampler_is_initialized(p->resampler)) {
+    int native_sr = p->native_src_rate;
+    /* 重采样器输入为 float32 交错（native 输出即此格式）；就绪状态缓存在
+     * 管线内（初始化为按首个有效块的声道数，后续块不再重复查询） */
+    if (!p->resampler_ready) {
+        if (native_sr <= 0) return -1;
         int ret = resampler_set_input_format(p->resampler,
-            native_decoder_sample_rate(p->native), ch, AV_SAMPLE_FMT_FLT);
+            native_sr, ch, AV_SAMPLE_FMT_FLT);
         if (ret < 0) return ret;
+        p->resampler_ready = true;
+        p->resampler_passthrough = resampler_is_passthrough(p->resampler);
     }
 
     /* 估算输出样本数并保证缓冲足够（同 FFmpeg 路径） */
-    int native_sr = native_decoder_sample_rate(p->native);
     if (native_sr <= 0) return -1;
     int64_t max_out64 = (int64_t)frames * p->cfg.output_sample_rate /
                         native_sr + 256;
@@ -977,15 +1053,15 @@ static int native_process_chunk(AudioPipeline *p)
 /* 内核负状态码（-ZkStatus，见 include/kernel_bridge.h）的可读释义。 */
 static const char *era_zk_status_hint(int ret) {
     switch (ret) {
-        case -1: return "参数错误";
-        case -2: return "打开失败";
-        case -3: return "损坏";
-        case -4: return "解码失败";
-        case -5: return "中止";
-        case -6: return "seek 失败";
-        case -7: return "内存不足";
-        case -8: return "IO 错误";
-        default: return "未知";
+        case -1: return "invalid argument";
+        case -2: return "open failed";
+        case -3: return "corrupted";
+        case -4: return "decode failed";
+        case -5: return "aborted";
+        case -6: return "seek failed";
+        case -7: return "out of memory";
+        case -8: return "IO error";
+        default: return "unknown";
     }
 }
 
@@ -1006,11 +1082,11 @@ ssize_t pipeline_process(AudioPipeline *p)
                     if (ret == -5) {
                         /* -5 = ZK_ABORTED：stop/SIGTERM/切歌/跳转重建触发的主动中止，
                          * 属**预期收尾**，非解码错误——不打 FATAL、不产生 error 事件。 */
-                        ERA_LOGI(NULL, "%s EraAudio 会话中止（预期）\n", LOG_TAG);
+                        ERA_LOGI(NULL, "%s EraAudio session aborted (expected)\n", LOG_TAG);
                         p->eof = true;
                         return 0;
                     }
-                    ERA_LOGF(NULL, "%s EraAudio 解码错误: %d（%s）\n", LOG_TAG, ret,
+                    ERA_LOGF(NULL, "%s EraAudio decode error: %d (%s)\n", LOG_TAG, ret,
                              era_zk_status_hint(ret));
                     return ret;
                 }
@@ -1021,7 +1097,7 @@ ssize_t pipeline_process(AudioPipeline *p)
                 if (ioerr != 0) {
                     char eb[AV_ERROR_MAX_STRING_SIZE];
                     av_strerror(ioerr, eb, sizeof(eb));
-                    ERA_LOGE(NULL, "%s EraAudio 在线流中断/超时: %s\n", LOG_TAG, eb);
+                    ERA_LOGE(NULL, "%s EraAudio online stream interrupted/timeout: %s\n", LOG_TAG, eb);
                     return -8; /* ZK_IO_ERROR（见 include/kernel_bridge.h） */
                 }
                 p->eof = true; /* 0 = EOF */
@@ -1036,7 +1112,7 @@ ssize_t pipeline_process(AudioPipeline *p)
         if (ret <= 0) {
             p->eof = true;
             if (ret < 0) {
-                ERA_LOGE(NULL, "%s 解码错误: %d\n", LOG_TAG, ret);
+                ERA_LOGE(NULL, "%s decode error: %d\n", LOG_TAG, ret);
                 return ret;
             }
             break;
@@ -1391,6 +1467,21 @@ const char *pipeline_backend(const AudioPipeline *p)
     return p->backend;
 }
 
+int pipeline_native_is_stream(const AudioPipeline *p)
+{
+    return (p && p->native) ? native_decoder_is_stream(p->native) : 0;
+}
+
+long long pipeline_native_task_count(const AudioPipeline *p)
+{
+    return (p && p->native) ? native_decoder_task_count(p->native) : 0;
+}
+
+long long pipeline_native_read_count(const AudioPipeline *p)
+{
+    return (p && p->native) ? native_decoder_read_count(p->native) : 0;
+}
+
 int pipeline_get_output_channels(const AudioPipeline *p)
 {
     return p ? p->cfg.output_channels : 0;
@@ -1442,5 +1533,5 @@ void pipeline_destroy(AudioPipeline *p)
 
 const char* audio_engine_version(void)
 {
-    return "audio-engine-server 0.3.0 (Phase 4: decode→resample→eq→loudness→limiter→tempo→encode)";
+    return "audio-engine-server 0.3.0 (Phase 4: decode->resample->eq->loudness->limiter->tempo->encode)";
 }

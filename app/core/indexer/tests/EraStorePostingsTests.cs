@@ -43,7 +43,7 @@ internal static class EraStorePostingsTests
         var (postings, positions) = Write(entries);
         var reader = new PostingsReader(postings, positions);
 
-        Program.Check("倒排单块: 块头 doc_count=3", postings[0] == 3 && postings[1] == 0,
+        Program.Check("single postings block: the block header has doc_count=3", postings[0] == 3 && postings[1] == 0,
             $"{postings[0]},{postings[1]}");
 
         var decoded = reader.DecodeAll(0, 3);
@@ -55,7 +55,7 @@ internal static class EraStorePostingsTests
                 && decoded[i].Positions is not null
                 && decoded[i].Positions!.SequenceEqual(entries[i].Positions!);
         }
-        Program.Check("倒排单块: 往返", ok, decoded.Count.ToString());
+        Program.Check("single postings block: round trip", ok, decoded.Count.ToString());
     }
 
     /// <summary>tf&gt;1 例外表：doc5 tf=3，位图 bit5=0，例外表含 index 5 / tf 3。</summary>
@@ -82,17 +82,17 @@ internal static class EraStorePostingsTests
         var reader = new PostingsReader(postings, positions);
 
         // 块头 14 + 位图 16 + 10 条 doc（各 1B）+ 例外（index 1B + tf 1B）+ pos_off 4。
-        Program.Check("tf 例外: 块长", postings.Length == 14 + 16 + 10 + 2 + 4,
+        Program.Check("tf exception: block length", postings.Length == 14 + 16 + 10 + 2 + 4,
             postings.Length.ToString());
 
         var bitmap0 = postings[14];
-        Program.Check("tf 例外: 位 bitmap[0]=0xDF 且 bit5=0",
+        Program.Check("tf exception: bitmap[0]=0xDF with bit5=0",
             bitmap0 == 0xDF && (bitmap0 & 0x20) == 0, $"0x{bitmap0:X2}");
-        Program.Check("tf 例外: 位 bitmap[1]=0x03", postings[15] == 0x03, $"0x{postings[15]:X2}");
-        Program.Check("tf 例外: tf_exc_count=1", postings[13] == 1, postings[13].ToString());
+        Program.Check("tf exception: bitmap[1]=0x03", postings[15] == 0x03, $"0x{postings[15]:X2}");
+        Program.Check("tf exception: tf_exc_count=1", postings[13] == 1, postings[13].ToString());
 
         var excAt = 14 + 16 + 10;
-        Program.Check("tf 例外: 表项 index=5 tf=3",
+        Program.Check("tf exception: the table entry has index=5 tf=3",
             postings[excAt] == 5 && postings[excAt + 1] == 3,
             $"{postings[excAt]},{postings[excAt + 1]}");
 
@@ -100,7 +100,7 @@ internal static class EraStorePostingsTests
         var tfOk = decoded.Count == 10;
         for (var i = 0; i < decoded.Count && tfOk; i++)
             tfOk = decoded[i].Tf == (i == 5 ? 3 : 1) && decoded[i].Positions is null;
-        Program.Check("tf 例外: 解码 tf 正确", tfOk, decoded.Count.ToString());
+        Program.Check("tf exception: the decoded tf is correct", tfOk, decoded.Count.ToString());
     }
 
     /// <summary>300 doc 跨 3 块；DecodeAll 顺序正确，Advance(150) 落到 150。</summary>
@@ -117,14 +117,14 @@ internal static class EraStorePostingsTests
         var ordered = decoded.Count == 300;
         for (var i = 0; i < decoded.Count && ordered; i++)
             ordered = decoded[i].Doc == i && decoded[i].Tf == 1;
-        Program.Check("倒排多块: 300 条顺序正确", ordered, decoded.Count.ToString());
+        Program.Check("multi-block postings: 300 entries in order", ordered, decoded.Count.ToString());
 
         var cursor = reader.Open(0, 300);
         var advanced = cursor.Advance(150);
-        Program.Check("倒排多块: Advance(150) 命中 doc=150",
+        Program.Check("multi-block postings: Advance(150) hits doc=150",
             advanced && cursor.CurrentDoc == 150 && cursor.CurrentTf == 1,
             $"{advanced}/{cursor.CurrentDoc}");
-        Program.Check("倒排多块: Advance(9999) 耗尽", !cursor.Advance(9999),
+        Program.Check("multi-block postings: Advance(9999) exhausts", !cursor.Advance(9999),
             cursor.CurrentDoc.ToString());
     }
 
@@ -141,18 +141,18 @@ internal static class EraStorePostingsTests
 
         var (postings, positions) = Write(entries);
         var flags = postings[8];
-        Program.Check("doc 位打包: 自动选择 packed", (flags & 0x02) != 0, $"flags=0x{flags:X2}");
-        Program.Check("doc 位打包: tf 位图裁剪", (flags & 0x04) != 0, $"flags=0x{flags:X2}");
-        Program.Check("doc 位打包: 块长 23B", postings.Length == 23, postings.Length.ToString());
+        Program.Check("doc bit packing: packed is chosen automatically", (flags & 0x02) != 0, $"flags=0x{flags:X2}");
+        Program.Check("doc bit packing: the tf bitmap is trimmed", (flags & 0x04) != 0, $"flags=0x{flags:X2}");
+        Program.Check("doc bit packing: block length 23B", postings.Length == 23, postings.Length.ToString());
         // 14 头 + 2 位图（bit0..9）+ width=1 + 打包 Δ[0,1×9] = FE 03 + pos_off 4。
-        Program.Check("doc 位打包: 块体逐字节",
+        Program.Check("doc bit packing: the block body matches byte for byte",
             Convert.ToHexString(postings.AsSpan(16)) == "01FE0300000000",
             Convert.ToHexString(postings.AsSpan(16)));
 
         var decoded = new PostingsReader(postings, positions).DecodeAll(0, 10);
         var ok = decoded.Count == 10;
         for (var i = 0; i < decoded.Count && ok; i++) ok = decoded[i].Doc == i;
-        Program.Check("doc 位打包: 往返", ok, decoded.Count.ToString());
+        Program.Check("doc bit packing: round trip", ok, decoded.Count.ToString());
 
         // 强制 varint：同上输入，doc 序列 10B。
         try
@@ -164,11 +164,11 @@ internal static class EraStorePostingsTests
         {
             PostingsWriter.DebugForceDocsPacked = null;
         }
-        Program.Check("doc 位打包: 强制 varint 块长 30B", postings.Length == 30,
+        Program.Check("doc bit packing: forced varint gives a 30B block", postings.Length == 30,
             postings.Length.ToString());
-        Program.Check("doc 位打包: 强制 varint flags 仅裁剪位",
+        Program.Check("doc bit packing: forced varint keeps only the trimmed flags bit",
             postings[8] == 0x04, $"flags=0x{postings[8]:X2}");
-        Program.Check("doc 位打包: 强制 varint 往返",
+        Program.Check("doc bit packing: forced varint round trips",
             new PostingsReader(postings, positions).DecodeAll(0, 10)
                 .Select(e => e.Doc).SequenceEqual(Enumerable.Range(0, 10)));
 
@@ -176,9 +176,9 @@ internal static class EraStorePostingsTests
         var sparse = new[] { new PostingEntry(0, 1, null), new PostingEntry(5, 1, null),
             new PostingEntry(100, 1, null), new PostingEntry(int.MaxValue - 1, 1, null) };
         (postings, positions) = Write(sparse);
-        Program.Check("doc 位打包: 稀疏大 Δ 自动回落 varint", (postings[8] & 0x02) == 0,
+        Program.Check("doc bit packing: sparse large deltas fall back to varint", (postings[8] & 0x02) == 0,
             $"flags=0x{postings[8]:X2}");
-        Program.Check("doc 位打包: 稀疏大 Δ 往返",
+        Program.Check("doc bit packing: sparse large deltas round trip",
             new PostingsReader(postings, positions).DecodeAll(0, 4)
                 .Select(e => e.Doc).SequenceEqual(sparse.Select(e => e.Doc)));
 
@@ -192,10 +192,10 @@ internal static class EraStorePostingsTests
         {
             PostingsWriter.DebugForceDocsPacked = null;
         }
-        Program.Check("doc 位打包: 单 doc 0 width=0",
+        Program.Check("doc bit packing: a single doc 0 uses width=0",
             postings[8] == 0x06 && postings[15] == 0,
             $"flags=0x{postings[8]:X2} width={postings[15]}");
-        Program.Check("doc 位打包: 单 doc 0 往返",
+        Program.Check("doc bit packing: a single doc 0 round trips",
             new PostingsReader(postings, positions).DecodeAll(0, 1)[0].Doc == 0);
 
         // 未知 flags 位 0x08：重算 CRC 后仍必须拒绝。
@@ -212,7 +212,7 @@ internal static class EraStorePostingsTests
         {
             threw = true;
         }
-        Program.Check("doc 位打包: 未知 flags 位被拒", threw);
+        Program.Check("doc bit packing: unknown flag bits are rejected", threw);
     }
 
     /// <summary>位置 Δ 编码往返 [0,2,5,9]；O8 自动选位打包，强制 varint 时逐字节不变。</summary>
@@ -222,16 +222,16 @@ internal static class EraStorePostingsTests
         var (postings, positions) = Write(entries);
         var decoded = new PostingsReader(postings, positions).DecodeAll(0, 1);
 
-        Program.Check("位置 Δ: 往返 [0,2,5,9]",
+        Program.Check("position delta: round trip [0,2,5,9]",
             decoded.Count == 1 && decoded[0].Positions is not null
             && decoded[0].Positions!.SequenceEqual(new[] { 0, 2, 5, 9 }),
             decoded.Count == 1 && decoded[0].Positions is not null
                 ? string.Join(',', decoded[0].Positions!)
                 : "miss");
-        Program.Check("位置 Δ: O8 自动选择位打包", (positions[6] & 0x02) != 0,
+        Program.Check("position delta: O8 chooses bit packing automatically", (positions[6] & 0x02) != 0,
             $"flags=0x{positions[6]:X2}");
         // doc_delta=7 / pos_count=4 / width=3 / Δ[0,2,3,4] LSB-first → D0 08。
-        Program.Check("位置 Δ: packed 块体逐字节（LSB-first）",
+        Program.Check("position delta: the packed body matches byte for byte (LSB first)",
             Convert.ToHexString(positions.AsSpan(12)) == "070403D008",
             Convert.ToHexString(positions.AsSpan(12)));
 
@@ -245,10 +245,10 @@ internal static class EraStorePostingsTests
         {
             PostingsWriter.DebugForcePositionsPacked = null;
         }
-        Program.Check("位置 Δ: varint 块体逐字节",
+        Program.Check("position delta: the varint body matches byte for byte",
             Convert.ToHexString(positions.AsSpan(12)) == "070400020304",
             Convert.ToHexString(positions.AsSpan(12)));
-        Program.Check("位置 Δ: varint flags 仅 bit0", positions[6] == 0x01,
+        Program.Check("position delta: varint flags only carry bit0", positions[6] == 0x01,
             $"flags=0x{positions[6]:X2}");
     }
 
@@ -267,7 +267,7 @@ internal static class EraStorePostingsTests
         {
             threw = true;
         }
-        Program.Check("倒排损坏: CRC 不符抛 InvalidDataException", threw);
+        Program.Check("postings corruption: a CRC mismatch throws InvalidDataException", threw);
     }
 
     /// <summary>§3.3.0.14：<c>晴天</c>（doc0 / doc1，tf=1，位置各 [0]）逐字节。</summary>
@@ -291,8 +291,8 @@ internal static class EraStorePostingsTests
             PostingsWriter.DebugForceFullBitmap = false;
         }
 
-        Program.Check("倒排黄金: 段长 36B", postings.Length == 36, postings.Length.ToString());
-        Program.Check("位置黄金: 段长 18B", positions.Length == 18, positions.Length.ToString());
+        Program.Check("postings golden: segment length 36B", postings.Length == 36, postings.Length.ToString());
+        Program.Check("position golden: segment length 18B", positions.Length == 18, positions.Length.ToString());
 
         var postingsCrc = System.Buffers.Binary.BinaryPrimitives.ReadUInt32LittleEndian(postings.AsSpan(9));
         var expectedPostings =
@@ -306,8 +306,8 @@ internal static class EraStorePostingsTests
             "0001" +                    // doc 序列：0, 1（delta 1）
             "00000000";                 // pos_off = 0（位置段首块）
         var actualPostings = Convert.ToHexString(postings);
-        Program.Check("倒排黄金: 逐字节", actualPostings == expectedPostings, actualPostings);
-        Program.Check("倒排黄金: CRC 覆盖块体",
+        Program.Check("postings golden: byte for byte", actualPostings == expectedPostings, actualPostings);
+        Program.Check("postings golden: the CRC covers the block body",
             postingsCrc == Crc32C.Compute(postings.AsSpan(14)), $"0x{postingsCrc:X8}");
 
         var positionsCrc = System.Buffers.Binary.BinaryPrimitives.ReadUInt32LittleEndian(positions.AsSpan(8));
@@ -320,8 +320,8 @@ internal static class EraStorePostingsTests
             "000100" +                  // doc0: delta 0 / pos_count 1 / pos 0
             "010100";                   // doc1: delta 1 / pos_count 1 / pos 0
         var actualPositions = Convert.ToHexString(positions);
-        Program.Check("位置黄金: 逐字节", actualPositions == expectedPositions, actualPositions);
-        Program.Check("位置黄金: CRC 覆盖块体",
+        Program.Check("position golden: byte for byte", actualPositions == expectedPositions, actualPositions);
+        Program.Check("position golden: the CRC covers the block body",
             positionsCrc == Crc32C.Compute(positions.AsSpan(12)), $"0x{positionsCrc:X8}");
     }
 }

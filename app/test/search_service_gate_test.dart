@@ -25,7 +25,7 @@ void main() {
     SearchService.debugLibraryDbPathOverride = null;
   });
 
-  test('快照缺失 / 总开关关：enabled=false，降级库缺失 → search 返回 null', () async {
+  test('snapshot missing / master switch off: enabled=false, degraded missing library -> search returns null', () async {
     final service = SearchService.instance;
     expect(service.enabled, isFalse);
     expect(await service.search('周杰伦'), isNull);
@@ -37,7 +37,7 @@ void main() {
     expect(await service.search('周杰伦'), isNull);
   });
 
-  test('空查询：即使总开关开启也返回 null（等于原列表）', () async {
+  test('empty query: returns null even with the master switch on (same as the original list)', () async {
     appPrefsSnapshot = AppPrefs(initialData: {enableLocalSearchIndexKey: true});
     final service = SearchService.instance;
     expect(service.enabled, isTrue);
@@ -46,7 +46,7 @@ void main() {
     expect(await service.search('   '), isNull);
   });
 
-  test('增量重建：总开关关 → no-op（不加载模块 / 不抛异常）', () async {
+  test('incremental rebuild: master switch off -> no-op (no module load / no throw)', () async {
     final service = SearchService.instance;
     expect(service.enabled, isFalse);
     await service.reindex();
@@ -59,7 +59,7 @@ void main() {
     expect(service.status, LocalSearchStatus.disabled);
   });
 
-  test('增量重建：测试接缝直通（不触碰 FFI / search.db）', () async {
+  test('incremental rebuild: the test seam goes straight through (no FFI / search.db access)', () async {
     var calls = 0;
     SearchService.instance.debugReindexOverride = () async {
       calls++;
@@ -68,7 +68,7 @@ void main() {
     expect(calls, 1);
   });
 
-  test('indexReady：未构建 / 关闭态一律 false（扫描后收敛的判定门）', () async {
+  test('indexReady: always false when unbuilt / disabled (the gate that settles after a scan)', () async {
     final service = SearchService.instance;
     expect(service.indexReady, isFalse);
 

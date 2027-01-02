@@ -76,7 +76,7 @@ class TitaniumShaderLoader {
     try {
       _program = await ui.FragmentProgram.fromAsset(kTitaniumShaderAsset);
     } catch (e) {
-      Log.w('titanium', 'GLSL 着色器不可用，回退主题渐变: $e');
+      Log.w('titanium', 'GLSL shader unavailable, falling back to theme gradient: $e');
       _program = null;
     }
     return _program;

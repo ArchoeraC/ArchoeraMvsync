@@ -11,20 +11,20 @@ import 'package:archoera_mvsync/stores/app_prefs.dart';
 import 'package:archoera_mvsync/widgets/player/player_cover_styles.dart';
 
 void main() {
-  test('未知封面样式回退 normal', () {
+  test('an unknown cover style falls back to normal', () {
     expect(playerCoverStyleFor('vinyl').id, 'vinyl');
     expect(playerCoverStyleFor('cassette').id, 'cassette');
     expect(playerCoverStyleFor('not-a-style').id, 'normal');
     expect(playerCoverStyleFor('').id, 'normal');
   });
 
-  test('normal 响应鼓点，vinyl/cassette 不响应（declare beatResponsive）', () {
+  test('normal reacts to the beat while vinyl / cassette do not (declare beatResponsive)', () {
     expect(playerCoverStyleFor('normal').beatResponsive, isTrue);
     expect(playerCoverStyleFor('vinyl').beatResponsive, isFalse);
     expect(playerCoverStyleFor('cassette').beatResponsive, isFalse);
   });
 
-  test('封面样式 id 与偏好白名单一致', () {
+  test('cover style ids match the preference whitelist', () {
     expect(
       playerCoverStyleList.map((s) => s.id).toSet(),
       equals(playerCoverStyles),

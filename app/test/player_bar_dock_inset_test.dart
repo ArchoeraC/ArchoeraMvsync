@@ -45,12 +45,12 @@ double _inset(WidgetTester tester) {
 
 void main() {
   group('PlayerBarDockInset', () {
-    testWidgets('没有播放条：完全不让位', (tester) async {
+    testWidgets('no player bar: no inset at all', (tester) async {
       await tester.pumpWidget(_host(visible: false));
       expect(_inset(tester), 0);
     });
 
-    testWidgets('播放条出现：让位跟着条一起长出来，不再瞬间占满', (tester) async {
+    testWidgets('player bar appears: the inset grows with the bar instead of filling instantly', (tester) async {
       await tester.pumpWidget(_host(visible: false));
       await tester.pumpWidget(_host(visible: true));
 
@@ -64,7 +64,7 @@ void main() {
       expect(_inset(tester), kDockedPlayerBarHeight);
     });
 
-    testWidgets('播放条收起：让位跟着收掉', (tester) async {
+    testWidgets('player bar collapses: the inset collapses with it', (tester) async {
       await tester.pumpWidget(_host(visible: true));
       await tester.pumpWidget(_host(visible: false));
       await tester.pump(const Duration(milliseconds: 150));
@@ -73,7 +73,7 @@ void main() {
       expect(_inset(tester), 0);
     });
 
-    testWidgets('播放页让出相位内让位收掉（条走了不留占位）', (tester) async {
+    testWidgets('the inset collapses during the player yield phase (the bar leaves no placeholder)', (tester) async {
       await tester.pumpWidget(
         _host(visible: true, routeAnimation: const AlwaysStoppedAnimation(0)),
       );
@@ -98,7 +98,7 @@ void main() {
       expect(_inset(tester), inExclusiveRange(0, kDockedPlayerBarHeight));
     });
 
-    testWidgets('性能模式（时长 0）：直切，不演过渡', (tester) async {
+    testWidgets('performance mode (zero duration): hard cut with no transition', (tester) async {
       await tester.pumpWidget(_host(visible: true, duration: Duration.zero));
       await tester.pump();
       expect(_inset(tester), kDockedPlayerBarHeight);

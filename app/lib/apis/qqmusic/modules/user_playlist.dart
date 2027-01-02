@@ -17,6 +17,7 @@ import '../core/params.dart';
 import '../core/request.dart';
 import '../core/song_map.dart';
 import '../core/types.dart';
+import '../../../l10n/l10n.dart' show currentL10n;
 
 String _str(Object? v) => v?.toString().trim() ?? '';
 
@@ -30,7 +31,7 @@ const _userCreatedUrl = 'https://c.y.qq.com/rsc/fcgi-bin/fcg_user_created_diss';
 Map<String, dynamic> _loggedOut() => {
   'code': 301,
   'loggedIn': false,
-  'message': '未登录 QM 账号',
+  'message': currentL10n().qqErrNotLoggedIn,
   'playlists': const [],
   'songs': const [],
   'total': 0,

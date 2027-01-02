@@ -25,6 +25,6 @@ EraStore 的物理索引格式、文件头的格式/来源标识、Manifest 版�
 
 ## 3. 相关文档
 
-- 物理布局与格式演进规则：`docs/local-search-indexer-rewrite-plan.md` §3.3.0.1
+- 物理布局与格式演进规则：`docs/archive/local-search-indexer-rewrite-plan.md` §3.3.0.1
 - 版本锚与门禁：`docs/search-spec-v1.md` §0
 - 项目授权总述：`docs/licensing.md`

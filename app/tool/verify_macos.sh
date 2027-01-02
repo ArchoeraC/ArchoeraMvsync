@@ -50,7 +50,7 @@ while [ $# -gt 0 ]; do
     --sdk) SDK="$2"; shift 2 ;;
     --sdk=*) SDK="${1#*=}"; shift ;;
     -h|--help) usage; exit 0 ;;
-    *) echo "未知参数: $1（-h 查看用法）" >&2; exit 2 ;;
+    *) echo "unknown argument: $1 (use -h for usage)" >&2; exit 2 ;;
   esac
 done
 
@@ -66,28 +66,28 @@ fi
 if [ -z "$SDK" ] || [ ! -d "$SDK" ]; then
   if [ "$DOWNLOAD" = "1" ]; then
     mkdir -p "$SDK_DIR_DEFAULT"
-    echo "→ 下载 macOS SDK: $SDK_MIRROR"
+    echo "→ download macOS SDK: $SDK_MIRROR"
     curl -fL --retry 3 -o "$SDK_DIR_DEFAULT/$SDK_NAME.tar.xz" "$SDK_MIRROR"
-    echo "→ 解压到 $SDK_DIR_DEFAULT"
+    echo "→ extract to $SDK_DIR_DEFAULT"
     tar -C "$SDK_DIR_DEFAULT" -xf "$SDK_DIR_DEFAULT/$SDK_NAME.tar.xz"
     rm -f "$SDK_DIR_DEFAULT/$SDK_NAME.tar.xz"
     SDK="$SDK_DIR_DEFAULT/$SDK_NAME"
   else
     cat >&2 <<EOF
-找不到 macOS SDK。请任选其一：
-  - 加 --download 自动下载（${SDK_MIRROR}）
-  - 手动下载解压到 $SDK_DIR_DEFAULT/
-  - 用 --sdk <path> 或 ARCHOERA_MACOS_SDK=<path> 指定
-（macOS SDK 为 Apple 许可，仅本地构建用途，勿入库。）
+macOS SDK not found, pick one:
+  - add --download to fetch it automatically (${SDK_MIRROR})
+  - download and extract it manually into $SDK_DIR_DEFAULT/
+  - pass --sdk <path> or ARCHOERA_MACOS_SDK=<path>
+(the macOS SDK is Apple licensed, local builds only, never commit it)
 EOF
     exit 1
   fi
 fi
 
 # ── 工具链检查 ─────────────────────────────────────────────────────
-command -v "$CC" >/dev/null 2>&1 || { echo "缺少编译器: $CC" >&2; exit 1; }
+command -v "$CC" >/dev/null 2>&1 || { echo "missing compiler: $CC" >&2; exit 1; }
 LD="${LD:-ld64.lld}"
-command -v "$LD" >/dev/null 2>&1 || { echo "缺少链接器: ${LD}（LLVM lld）" >&2; exit 1; }
+command -v "$LD" >/dev/null 2>&1 || { echo "missing linker: ${LD} (LLVM lld)" >&2; exit 1; }
 
 BUILD_DIR="${ARCHOERA_VERIFY_BUILD:-$(mktemp -d /tmp/archoera-macos-verify.XXXXXX)}"
 mkdir -p "$BUILD_DIR"
@@ -114,7 +114,7 @@ for ARCH in $ARCHS; do
         -c "$PLATFORM_DIR/src/$f.cpp" -o "$o"; then
       objs_args="$objs_args $(printf '%q' "$o")"
     else
-      echo "  编译失败: $f.cpp"; fail=1
+      echo "  compile failed: $f.cpp"; fail=1
     fi
   done
   # backend_macos（ObjC++，需 ARC）
@@ -125,7 +125,7 @@ for ARCH in $ARCHS; do
       -c "$PLATFORM_DIR/src/backend_macos.mm" -o "$o"; then
     objs_args="$objs_args $(printf '%q' "$o")"
   else
-    echo "  编译失败: backend_macos.mm"; fail=1
+    echo "  compile failed: backend_macos.mm"; fail=1
   fi
   # 链接 dylib（与 CMake 的 macOS 链接项一致）
   dylib="$BUILD_DIR/libarchoera_platform_${ARCH}.dylib"
@@ -136,7 +136,7 @@ for ARCH in $ARCHS; do
       $objs_args -o "$dylib"; then
     echo "  → OK  $(file -b "$dylib" | cut -d, -f1-2)"
   else
-    echo "  链接失败"; fail=1
+    echo "  link failed"; fail=1
   fi
   echo
 done
@@ -144,14 +144,14 @@ done
 # 导出符号抽查（新增 ABI 是否在）
 DYLIB_ONE="$(ls "$BUILD_DIR"/libarchoera_platform_*.dylib 2>/dev/null | head -1 || true)"
 if [ -n "$DYLIB_ONE" ] && command -v llvm-nm >/dev/null 2>&1; then
-  echo "===== 导出符号抽查（${DYLIB_ONE}）====="
+  echo "===== exported symbol spot check (${DYLIB_ONE}) ====="
   llvm-nm --defined-only "$DYLIB_ONE" | grep -E '_apl_(system_theme_set_events|system_accent_set_events|window_set_events|poll_event|abi_version)$' || true
   echo
 fi
 
 if [ "$fail" = "0" ]; then
-  echo "✅ macOS 端编译+链接通过（${ARCHS}）"
+  echo "✅ macOS compile + link ok (${ARCHS})"
 else
-  echo "❌ macOS 端验证失败" >&2
+  echo "❌ macOS verify failed" >&2
 fi
 exit $fail

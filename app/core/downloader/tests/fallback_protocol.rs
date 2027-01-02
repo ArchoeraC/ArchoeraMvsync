@@ -20,7 +20,7 @@ fn enqueue_without_pre_resolved_is_backward_compatible() {
         "album": "叶惠美",
         "extra": {"hashes": {"320k": "deadbeef"}, "sizes": {"320k": 123}}
     }"#;
-    let req: EnqueueRequest = serde_json::from_str(json).expect("反序列化失败");
+    let req: EnqueueRequest = serde_json::from_str(json).expect("deserialize failed");
     assert!(req.pre_resolved_url.is_none());
     assert!(req.pre_resolved_quality_key.is_none());
     assert!(req.pre_resolved_ext.is_none());
@@ -37,7 +37,7 @@ fn pre_resolved_url_parses_camel_case_headers() {
         "size": 45678901,
         "headers": [["Referer", "https://music.163.com/"], ["Cookie", "MUSIC_U=xx"]]
     }"#;
-    let pre: PreResolvedUrl = serde_json::from_str(json).expect("反序列化失败");
+    let pre: PreResolvedUrl = serde_json::from_str(json).expect("deserialize failed");
     assert_eq!(pre.url, "https://cdn.example/song.flac");
     assert_eq!(pre.quality_key.as_deref(), Some("flac"));
     assert_eq!(pre.file_ext.as_deref(), Some("flac"));
@@ -61,7 +61,7 @@ fn without_pre_resolved_strips_url_and_credentials() {
         "preResolvedSize": 999,
         "preResolvedHeaders": [["Cookie", "MUSIC_U=secret"]]
     }"#;
-    let req: EnqueueRequest = serde_json::from_str(json).expect("反序列化失败");
+    let req: EnqueueRequest = serde_json::from_str(json).expect("deserialize failed");
     assert!(req.pre_resolved_url.is_some());
 
     let clean = req.clone().without_pre_resolved();

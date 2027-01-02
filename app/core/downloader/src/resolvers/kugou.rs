@@ -164,23 +164,23 @@ async fn kg_register_device(client: &reqwest::Client, mid: &str) -> Result<Strin
         Ok(r) => r,
         Err(e) => {
             crate::failure_backoff().await;
-            return Err(anyhow!("register_dev HTTP 失败: {e}"));
+            return Err(anyhow!("register_dev HTTP failed: {e}"));
         }
     };
     let bytes = match resp.bytes().await {
         Ok(b) => b,
         Err(e) => {
             crate::failure_backoff().await;
-            return Err(anyhow!("register_dev 读响应失败: {e}"));
+            return Err(anyhow!("register_dev read response failed: {e}"));
         }
     };
 
     use base64::Engine;
     let b64 = base64::engine::general_purpose::STANDARD.encode(&bytes);
     let text = kg::kg_aes_decrypt_string(&b64, &secret_key)
-        .map_err(|e| anyhow!("register_dev 响应解密失败: {e}"))?;
+        .map_err(|e| anyhow!("register_dev response decrypt failed: {e}"))?;
     let body: serde_json::Value =
-        serde_json::from_str(&text).map_err(|e| anyhow!("register_dev 响应非 JSON: {e}"))?;
+        serde_json::from_str(&text).map_err(|e| anyhow!("register_dev response is not JSON: {e}"))?;
 
     let dfid = body
         .get("data")
@@ -192,7 +192,7 @@ async fn kg_register_device(client: &reqwest::Client, mid: &str) -> Result<Strin
             crate::reset_failures();
             Ok(d)
         }
-        _ => bail!("register_dev 未返回 dfid: {text}"),
+        _ => bail!("register_dev did not return dfid: {text}"),
     }
 }
 
@@ -248,11 +248,11 @@ async fn kg_song_url(
     let signature = kg::kg_signature(&params, "", kg::KG_LITE_SIGN_SALT);
     params.insert("signature".into(), signature);
     log::debug!(
-        "Kugou v5/url 请求: hash={hash_lc} quality={quality_param} dfid={dfid} 登录态={}",
+        "kugou v5/url request: hash={hash_lc} quality={quality_param} dfid={dfid} session={}",
         if token.is_empty() && userid.is_empty() {
-            "未注入"
+            "not injected"
         } else {
-            "已注入"
+            "injected"
         }
     );
 
@@ -272,7 +272,7 @@ async fn kg_song_url(
             return Err(KgUrlError {
                 needs_dfid_refresh: false,
                 is_paywall: false,
-                msg: format!("v5/url HTTP 失败: {e}"),
+                msg: format!("v5/url HTTP failed: {e}"),
             });
         }
     };
@@ -284,7 +284,7 @@ async fn kg_song_url(
             return Err(KgUrlError {
                 needs_dfid_refresh: false,
                 is_paywall: false,
-                msg: format!("v5/url 读响应失败: {e}"),
+                msg: format!("v5/url read response failed: {e}"),
             });
         }
     };
@@ -295,7 +295,7 @@ async fn kg_song_url(
             return Err(KgUrlError {
                 needs_dfid_refresh: false,
                 is_paywall: false,
-                msg: format!("v5/url 响应非 JSON (HTTP {status}): {e}"),
+                msg: format!("v5/url response is not JSON (HTTP {status}): {e}"),
             });
         }
     };
@@ -314,11 +314,11 @@ async fn kg_song_url(
                 return Err(KgUrlError {
                     needs_dfid_refresh: false,
                     is_paywall: false,
-                    msg: "v5/url status=1 但无 url".into(),
+                    msg: "v5/url status=1 but no url".into(),
                 });
             }
             log::debug!(
-                "Kugou v5/url status=1 命中: quality={quality_param} url={}...",
+                "kugou v5/url status=1 hit: quality={quality_param} url={}...",
                 first.chars().take(90).collect::<String>()
             );
             crate::reset_failures();
@@ -347,27 +347,27 @@ async fn kg_song_url(
                 .map(|v| v != 0)
                 .unwrap_or(false);
             log::debug!(
-                "Kugou v5/url status=2: quality={quality_param} 原因={}",
+                "kugou v5/url status=2: quality={quality_param} reason={}",
                 if is_paywall {
-                    "付费墙→降级"
+                    "paywall, downgrading"
                 } else {
-                    "需刷新 dfid"
+                    "dfid refresh required"
                 }
             );
             Err(KgUrlError {
                 needs_dfid_refresh: !is_paywall,
                 is_paywall,
                 msg: if is_paywall {
-                    "v5/url status=2 该档位需 VIP（付费墙），降级".into()
+                    "v5/url status=2 tier requires VIP (paywall), downgrading".into()
                 } else {
-                    "v5/url status=2 需要刷新 dfid".into()
+                    "v5/url status=2 dfid refresh required".into()
                 },
             })
         }
         3 => Err(KgUrlError {
             needs_dfid_refresh: false,
             is_paywall: false,
-            msg: format!("v5/url status=3 VIP 限制: {}", text),
+            msg: format!("v5/url status=3 VIP restriction: {}", text),
         }),
         other => Err(KgUrlError {
             needs_dfid_refresh: false,
@@ -401,7 +401,7 @@ impl SourceResolver for KugouResolver {
 
             for qk in request.quality.quality_chain() {
                 if cancel.load(Ordering::Relaxed) {
-                    bail!("已取消");
+                    bail!("canceled");
                 }
                 let Some(hash) = request.extra.hashes.get(*qk) else {
                     continue;
@@ -416,7 +416,7 @@ impl SourceResolver for KugouResolver {
                 let mut tried_refresh = false;
                 loop {
                     if cancel.load(Ordering::Relaxed) {
-                        bail!("已取消");
+                        bail!("canceled");
                     }
                     let dfid = match crate::kugou_dfid() {
                         Some(d) => d,
@@ -427,12 +427,12 @@ impl SourceResolver for KugouResolver {
                             }
                             Err(e) => {
                                 // register 失败（风控频率限制等）→ 放弃本档位，走降级链
-                                log::debug!("Kugou register_dev 失败: {e}");
+                                log::debug!("kugou register_dev failed: {e}");
                                 break;
                             }
                         },
                     };
-                    log::debug!("Kugou 尝试档位 {qk}: hash={hash}");
+                    log::debug!("kugou trying tier {qk}: hash={hash}");
                     match kg_song_url(&client, &mid, &dfid, hash, qp, &userid, &token).await {
                         Ok(resolved) => return Ok(resolved),
                         Err(e) if e.needs_dfid_refresh && !tried_refresh => {
@@ -443,16 +443,16 @@ impl SourceResolver for KugouResolver {
                         Err(e) => {
                             // 该档位失败 → 继续降级链
                             if e.is_paywall {
-                                log::debug!("Kugou {qk} 档需 VIP（付费墙），降级");
+                                log::debug!("kugou tier {qk} requires VIP (paywall), downgrading");
                             } else {
-                                log::debug!("Kugou {} 档失败: {}", qk, e.msg);
+                                log::debug!("kugou tier {} failed: {}", qk, e.msg);
                             }
                             break;
                         }
                     }
                 }
             }
-            bail!("Kugou 所有音质档位均无法获取 URL")
+            bail!("kugou no quality tier could get a URL")
         })
     }
 }

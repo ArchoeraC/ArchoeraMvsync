@@ -18,7 +18,7 @@ class _NoSideEffectPrefs extends AppPrefsNotifier {
 }
 
 void main() {
-  testWidgets('刮削页空闲态：开始刮削 + 开始整理双入口、配置区可用', (tester) async {
+  testWidgets('scrape page idle state: start scraping + start organizing entries, config area usable', (tester) async {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [appPrefsProvider.overrideWith(_NoSideEffectPrefs.new)],

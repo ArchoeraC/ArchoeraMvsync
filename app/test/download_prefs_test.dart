@@ -7,13 +7,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:archoera_mvsync/stores/app_prefs.dart';
 
 void main() {
-  group('downloadDynamicFingerprint 开关', () {
-    test('默认关闭（持久化指纹）', () {
+  group('downloadDynamicFingerprint toggle', () {
+    test('off by default (persistent fingerprint)', () {
       final prefs = AppPrefs();
       expect(prefs.downloadDynamicFingerprint, isFalse);
     });
 
-    test('copyWithDownloadDynamicFingerprint 读写', () {
+    test('copyWithDownloadDynamicFingerprint round-trip', () {
       final on = AppPrefs().copyWithDownloadDynamicFingerprint(true);
       expect(on.downloadDynamicFingerprint, isTrue);
       final off = on.copyWithDownloadDynamicFingerprint(false);
@@ -23,7 +23,7 @@ void main() {
       expect(on.downloadQuality, 'hq');
     });
 
-    test('与设备指纹共存（开关不触碰 downloaderIdentity）', () {
+    test('coexists with the device fingerprint (the toggle leaves downloaderIdentity alone)', () {
       final prefs = AppPrefs()
           .copyWithDownloaderIdentity('{"kgMid":"1"}')
           .copyWithDownloadDynamicFingerprint(true);

@@ -102,7 +102,7 @@ const showRomanizationKey = 'lyrics.showRomanization';
 /// 默认）；关 = 统一 48kHz 转码管线（与 Web/批量行为一致）。
 const bool defaultPassthrough = true;
 
-/// 解码引擎（'stable' = FFmpeg 稳定默认 / 'eraudio' = 自研实验性内核）。
+/// 解码引擎（'stable' = FFmpeg 默认 / 'eraudio' = 自研 Beta 内核）。
 /// 引擎在应用启动时加载，切换仅持久化偏好，需冷启动后由引擎会话读取生效。
 const String defaultEngine = 'stable';
 const Set<String> engineModes = {'stable', 'eraudio'};
@@ -285,9 +285,17 @@ const Set<String> playerBgFadeCurves = {
   'easeInOut',
 };
 
-/// 流体渲染器（'mesh' 网格渐变 / 'isolation' 隔离渐变）。
+/// 流体渲染器（'mesh' 网格渐变 / 'isolation' 隔离渐变 / 'twist' 涡旋 /
+/// 'aurora' 极光带 / 'metaball' 液态球 / 'marbling' 墨流）。
 const String defaultPlayerBgFluidRenderer = 'mesh';
-const Set<String> playerBgFluidRenderers = {'mesh', 'isolation'};
+const Set<String> playerBgFluidRenderers = {
+  'mesh',
+  'isolation',
+  'twist',
+  'aurora',
+  'metaball',
+  'marbling',
+};
 
 /// 播放页遮罩预设（'auto' / 'none' / 'subtle' / 'strong'）。
 const String defaultPlayerScrimPreset = 'auto';

@@ -25,7 +25,7 @@ internal static partial class EraStoreBitsetEquivalenceTests
         using var reader = new StoreReader(path);
         var full = EraQueryPlan.Execute(reader, "\"t\"", 0);
         var scanOrder = docs.Select(Track).ToList();
-        Program.Check("Bitset top-k: 未截断输出 = 旧扫描顺序（段→doc）",
+        Program.Check("Bitset top-k: the untruncated output follows the old scan order (segment then doc)",
             SameSequence(full.Select(c => c.TrackIdHex), scanOrder),
             string.Join(',', full.Select(c => c.TrackIdHex)));
 
@@ -34,21 +34,21 @@ internal static partial class EraStoreBitsetEquivalenceTests
         {
             var actual = EraQueryPlan.Execute(reader, "\"t\"", take);
             var expected = FullSortTake(full, take);
-            CheckSameSequence($"Bitset top-k 平局: k={take} 取最早的段/doc", actual, expected);
+            CheckSameSequence($"Bitset top-k ties: k={take} keeps the earliest segment and doc", actual, expected);
         }
 
         // hits == k 与 hits < k 两条路径都保持扫描顺序。
         foreach (var take in new[] { 6, 7, 100 })
         {
             var actual = EraQueryPlan.Execute(reader, "\"t\"", take);
-            CheckSameSequence($"Bitset top-k: hits≤k({take}) 保持扫描顺序", actual, full);
+            CheckSameSequence($"Bitset top-k: hits<=k({take}) keep the scan order", actual, full);
         }
 
         // 溢出 / 不截断路径：> MaxTopK、int.MaxValue、0、负数都不应崩溃或漏召回。
         foreach (var take in new[] { MaxTopK + 1, int.MaxValue, 0, -1 })
         {
             var actual = EraQueryPlan.Execute(reader, "\"t\"", take);
-            CheckSameSequence($"Bitset top-k: take={take} 走不截断路径", actual, full);
+            CheckSameSequence($"Bitset top-k: take={take} uses the untruncated path", actual, full);
         }
     }
 
@@ -68,20 +68,20 @@ internal static partial class EraStoreBitsetEquivalenceTests
 
         using var reader = new StoreReader(path);
         var full = EraQueryPlan.Execute(reader, "\"t\"", 0);
-        Program.Check("Bitset MaxTopK: 全量命中 16400", full.Count == MaxTopK + 16,
+        Program.Check("Bitset MaxTopK: the full scan hits 16400", full.Count == MaxTopK + 16,
             full.Count.ToString());
 
         var capped = EraQueryPlan.Execute(reader, "\"t\"", MaxTopK);
         var expected = FullSortTake(full, MaxTopK);
-        CheckSameSequence("Bitset MaxTopK: take=16384 走堆并取前 k", capped, expected);
-        Program.Check("Bitset MaxTopK: take=16384 恰好截断 16 条",
+        CheckSameSequence("Bitset MaxTopK: take=16384 uses the heap and keeps the top k", capped, expected);
+        Program.Check("Bitset MaxTopK: take=16384 truncates exactly 16 entries",
             capped.Count == MaxTopK && full.Count == MaxTopK + 16,
             $"{capped.Count}/{full.Count}");
 
         var guard = EraQueryPlan.Execute(reader, "\"t\"", MaxTopK + 1);
-        CheckSameSequence("Bitset MaxTopK: take=16385 超限退化为不截断", guard, full);
+        CheckSameSequence("Bitset MaxTopK: take=16385 exceeds the limit and degrades to no truncation", guard, full);
         var huge = EraQueryPlan.Execute(reader, "\"t\"", int.MaxValue);
-        CheckSameSequence("Bitset MaxTopK: huge offset 不溢出", huge, full);
+        CheckSameSequence("Bitset MaxTopK: a huge offset does not overflow", huge, full);
     }
 
     /* ------------------------------------------------------------------ */
@@ -104,7 +104,7 @@ internal static partial class EraStoreBitsetEquivalenceTests
         {
             beforeGen = before.Gen;
             var beforeHits = EraQueryPlan.Execute(before, "\"ghost\"", 0);
-            Program.Check("Bitset 墓碑: 更新前 ghost 含待删 / 待改曲目",
+            Program.Check("Bitset tombstones: before the update the ghost holds the tracks to delete and rewrite",
                 ContainsTrack(beforeHits, TrackHex(0))
                     && ContainsTrack(beforeHits, TrackHex(9)),
                 beforeHits.Count.ToString());
@@ -126,19 +126,19 @@ internal static partial class EraStoreBitsetEquivalenceTests
         using var reader = new StoreReader(path);
         using var fresh = new StoreReader(freshPath);
 
-        Program.Check("Bitset 墓碑: 世代递增", reader.Gen > beforeGen,
+        Program.Check("Bitset tombstones: the generation increments", reader.Gen > beforeGen,
             $"{beforeGen}->{reader.Gen}");
-        Program.Check("Bitset 墓碑: TotalDocs 只计活行（8）",
+        Program.Check("Bitset tombstones: TotalDocs only counts live rows (8)",
             reader.TotalDocs == 8 && fresh.TotalDocs == 8,
             $"{reader.TotalDocs}/{fresh.TotalDocs}");
 
         var ghost = EraQueryPlan.Execute(reader, "\"ghost\"", 0);
         var ghostSet = new HashSet<string>(ghost.Select(c => c.TrackIdHex), StringComparer.Ordinal);
-        Program.Check("Bitset 墓碑: ghost 只返回 3 个活文档",
+        Program.Check("Bitset tombstones: the ghost returns only 3 live documents",
             ghost.Count == 3
                 && ghostSet.SetEquals(new[] { TrackHex(2), TrackHex(3), TrackHex(4) }),
             string.Join(',', ghostSet));
-        Program.Check("Bitset 墓碑: 被删除 / 改写的旧 ghost 不召回",
+        Program.Check("Bitset tombstones: deleted or rewritten old ghost entries are not recalled",
             !ghostSet.Contains(TrackHex(0))
                 && !ghostSet.Contains(TrackHex(1))
                 && !ghostSet.Contains(TrackHex(9)),
@@ -146,20 +146,20 @@ internal static partial class EraStoreBitsetEquivalenceTests
 
         // 同一 reader 第二次查询走 df 缓存，结果必须与第一次逐条一致。
         var ghostAgain = EraQueryPlan.Execute(reader, "\"ghost\"", 0);
-        CheckSameSequence("Bitset 墓碑: df 缓存复用结果一致", ghostAgain, ghost);
+        CheckSameSequence("Bitset tombstones: reusing the cached df returns the same result", ghostAgain, ghost);
 
         var freshGhost = EraQueryPlan.Execute(fresh, "\"ghost\"", 0);
-        CheckSameScoreSet("Bitset 墓碑: df/tf/N/avgL 与只含活行的重建索引一致", ghost, freshGhost);
+        CheckSameScoreSet("Bitset tombstones: df, tf, N and avgL match an index rebuilt from live rows only", ghost, freshGhost);
 
         var phantom = EraQueryPlan.Execute(reader, "\"phantom\"", 0);
-        Program.Check("Bitset 墓碑: 改写后的新词命中且旧曲目 id 保留",
+        Program.Check("Bitset tombstones: the rewritten new term matches and the track id is kept",
             phantom.Count == 2
                 && ContainsTrack(phantom, TrackHex(1))
                 && ContainsTrack(phantom, TrackHex(6)),
             phantom.Count.ToString());
 
         var phrase = EraQueryPlan.Execute(reader, "\"ghost ghost\"", 0);
-        Program.Check("Bitset 墓碑: 短语只在新版本位置命中",
+        Program.Check("Bitset tombstones: phrases match only at the new version positions",
             ContainsTrack(phrase, TrackHex(2))
                 && ContainsTrack(phrase, TrackHex(4))
                 && !ContainsTrack(phrase, TrackHex(3)),
@@ -174,9 +174,9 @@ internal static partial class EraStoreBitsetEquivalenceTests
         foreach (var expr in deadExpressions)
         {
             var actual = EraQueryPlan.Execute(reader, expr, 0);
-            CheckSameSequence($"Bitset 墓碑 vs 参考: {expr}",
+            CheckSameSequence($"Bitset tombstones vs reference: {expr}",
                 actual, ReferenceExecute(reader, expr, 0));
-            CheckSameScoreSet($"Bitset 墓碑 vs 活行重建: {expr}",
+            CheckSameScoreSet($"Bitset tombstones vs a live-row rebuild: {expr}",
                 actual, EraQueryPlan.Execute(fresh, expr, 0));
         }
     }

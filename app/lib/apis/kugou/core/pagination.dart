@@ -8,8 +8,11 @@
 /// 任一页失败直接向上抛错（不做静默截断）。
 library;
 
+import '../../../l10n/l10n.dart' show currentL10n;
+
 /// 单页适配结果：[total] 为 null 表示接口未给总数
 typedef KgPage<T> = ({List<T> items, int? total});
+
 
 /// 拉取完整列表
 Future<({List<T> items, int total})> kgFetchAllPages<T>(
@@ -43,7 +46,7 @@ Future<({List<T> items, int total})> kgFetchAllPages<T>(
   }
 
   if (items.length < total) {
-    throw StateError('KG 列表数据不完整，请重试');
+    throw StateError(currentL10n().kgErrListIncomplete);
   }
   return (items: items.sublist(0, total), total: total);
 }

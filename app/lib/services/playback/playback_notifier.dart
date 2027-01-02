@@ -21,6 +21,7 @@ import 'fft_frame.dart';
 import '../../widgets/common/toast.dart';
 import '../../widgets/dialogs/memory_alert.dart';
 import 'engine_bindings.dart';
+import 'era_warm_keeper.dart';
 import 'play_source_resolver.dart';
 import 'playback_session.dart';
 import 'playback_state.dart';
@@ -374,7 +375,7 @@ abstract class _PlaybackNotifierBase extends Notifier<PlaybackState> {
       await engine.sendCommand('set_tempo_speed', {'speed': speed});
       await engine.sendCommand('set_tempo_pitch', {'semitones': pitch});
     } catch (e) {
-      _log('下发音频效果失败: $e');
+      _log('apply audio effects failed: $e');
     }
   }
 

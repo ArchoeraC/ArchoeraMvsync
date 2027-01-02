@@ -55,9 +55,14 @@ class _PlayerTopBar extends StatelessWidget {
           message: showLyrics
               ? l10n.playerBarHideLyrics
               : l10n.playerBarShowLyrics,
-          child: InkResponse(
-            radius: 24,
+          child: SStateLayer(
+            enabled: onToggleLyrics != null,
             onTap: onToggleLyrics,
+            borderRadius: BorderRadius.circular(20),
+            stateColor: showLyrics
+                ? colorScheme.primary
+                : colorScheme.onSurfaceVariant,
+            excludeFromSemantics: true,
             child: Padding(
               padding: const EdgeInsets.all(8),
               child: Icon(

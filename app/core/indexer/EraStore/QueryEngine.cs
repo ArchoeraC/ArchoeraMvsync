@@ -71,7 +71,7 @@ internal static partial class EraQueryPlan
         catch (FormatException ex)
         {
             // 表达式由 SearchQuery 生成，语法错误说明两侧实现失配；返回空而不是让整个查询失败。
-            Log.LogWarn("indexer", $"EraStore 表达式解析失败: {ex.Message}");
+            Log.LogWarn("indexer", $"EraStore expression parse failed: {ex.Message}");
             return new EraQueryHits
             {
                 Candidates = new List<EraCandidate>(),

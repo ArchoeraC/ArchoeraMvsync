@@ -24,7 +24,7 @@ import 'package:flutter_test/flutter_test.dart';
 Future<void> _flush() => Future<void>.delayed(Duration.zero);
 
 void main() {
-  test('后入队任务必须等前一个原生调用真正完成', () async {
+  test('a later queued task must wait for the previous native call to really finish', () async {
     final gate = NativeSessionGate();
     final events = <String>[];
     final firstMayFinish = Completer<void>();
@@ -53,7 +53,7 @@ void main() {
     expect(gate.isBusy, isFalse);
   });
 
-  test('前一个任务抛错不阻塞后续任务，错误仍抛给调用方', () async {
+  test('a throwing task does not block later tasks and the error still reaches the caller', () async {
     final gate = NativeSessionGate();
     final events = <String>[];
 
@@ -73,7 +73,7 @@ void main() {
     expect(gate.isBusy, isFalse);
   });
 
-  test('执行顺序 = 调用顺序（FIFO）', () async {
+  test('execution order = call order (FIFO)', () async {
     final gate = NativeSessionGate();
     final order = <int>[];
     final futures = <Future<void>>[];
@@ -92,7 +92,7 @@ void main() {
     expect(order, [0, 1, 2, 3]);
   });
 
-  test('设备枚举与 create/destroy 共用同一闸门（runGated）', () async {
+  test('device enumeration shares the same gate as create / destroy (runGated)', () async {
     final events = <String>[];
     final release = Completer<void>();
 

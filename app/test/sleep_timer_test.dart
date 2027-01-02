@@ -76,7 +76,7 @@ void main() {
     return (container: c, playback: fake);
   }
 
-  test('pause() 为显式暂停：已暂停时不翻转、播放中才暂停', () {
+  test('pause() is explicit: no toggle when already paused, pauses only during playback', () {
     final s = setup();
     final notifier = s.container.read(playbackProvider.notifier);
 
@@ -92,7 +92,7 @@ void main() {
     expect(s.container.read(playbackProvider).playing, isFalse);
   });
 
-  test('到时「播完当前曲再暂停」：按曲尾时间停住，不等下一曲起播', () async {
+  test('timer fires with pause-after-track: stops at the track end time instead of waiting for the next track', () async {
     final s = setup(finishTrack: true);
     s.playback.setTrackId('a');
     s.playback.setPlaying(true);
@@ -115,7 +115,7 @@ void main() {
     expect(s.playback.stopAtTrackEnd, isFalse);
   });
 
-  test('手动「播完当前曲」置位曲尾暂停，取消即复位', () {
+  test('manual pause-after-track arms a track-end pause and cancelling resets it', () {
     final s = setup();
     final timer = s.container.read(sleepTimerProvider.notifier);
 
@@ -128,7 +128,7 @@ void main() {
     expect(s.playback.stopAtTrackEnd, isFalse);
   });
 
-  test('关闭开关：到时立即暂停', () async {
+  test('switch off: pauses immediately when the timer fires', () async {
     final s = setup(finishTrack: false);
     s.playback.setTrackId('a');
     s.playback.setPlaying(true);
@@ -141,7 +141,7 @@ void main() {
     expect(s.container.read(playbackProvider).playing, isFalse);
   });
 
-  test('触发瞬间尚未出声（切歌/缓冲）：挂起待开始播放再暂停', () async {
+  test('triggered before audio starts (track change / buffering): pends until playback begins, then pauses', () async {
     final s = setup(finishTrack: false);
     s.playback.setTrackId('a');
     s.playback.setPlaying(false); // 过渡态：本曲已结束、下曲尚未起播

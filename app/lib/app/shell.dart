@@ -92,7 +92,7 @@ class AppShell extends ConsumerWidget {
     // 播放页完全展开时（`/player` 路由为 opaque:false，壳层仍被绘制），
     // 壳层背景与播放条被播放页整幅不透明背景完全盖住——用 Offstage 停绘
     // （保留状态，返回时无重建闪烁），避免每帧白白重放全屏背景贴图与
-    // 播放条（遮挡显式隐藏，见 docs/rendering-reference-research.md D6）。
+    // 播放条（遮挡显式隐藏，见 docs/archive/rendering-reference-research.md D6）。
     Widget occludedWhenPlayerOpen(Widget child) =>
         OffstageWhenComplete(animation: playerRouteAnim, child: child);
     // 后台节能（最小化/托盘/熄屏）只停帧/降频，不再卸载 UI 子树：

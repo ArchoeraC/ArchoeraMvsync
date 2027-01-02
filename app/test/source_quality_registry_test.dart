@@ -10,8 +10,8 @@ import 'package:archoera_mvsync/services/netease/track.dart';
 import 'package:archoera_mvsync/services/source/source_platform.dart';
 
 void main() {
-  group('音质选择注册表', () {
-    test('默认源（NT / 未知）为全档位', () {
+  group('quality option registry', () {
+    test('the default source (NT / unknown) has all tiers', () {
       expect(sourcePlatform('netease').supportedQualities, audioQualityLevels);
       expect(
         sourcePlatform('netease')
@@ -30,7 +30,7 @@ void main() {
       );
     });
 
-    test('KG：覆写裁剪（无品质 hash → 空档位）', () {
+    test('KG: override trimming (no quality hash -> empty tier)', () {
       const noHash = Track(
         id: '1',
         title: 'x',
@@ -45,7 +45,7 @@ void main() {
       );
     });
 
-    test('KG：档位按精确 hash 映射（128k=SQ，320k=HQ，不回退冒充 HQ）', () {
+    test('KG: tiers map by exact hash (128k=SQ, 320k=HQ, never fall back to fake HQ)', () {
       const t128 = Track(
         id: '1',
         title: 'x',

@@ -69,10 +69,6 @@ set(INSTALL_BUNDLE_LIB_DIR "${CMAKE_INSTALL_PREFIX}")
 install(TARGETS ${BINARY_NAME} RUNTIME DESTINATION "${CMAKE_INSTALL_PREFIX}"
   COMPONENT Runtime)
 
-# 控制台子系统伴生 CLI（archoerashell.exe，链接同一 Rust staticlib）。
-install(TARGETS archoerashell RUNTIME DESTINATION "${CMAKE_INSTALL_PREFIX}"
-  COMPONENT Runtime)
-
 install(FILES "${FLUTTER_ICU_DATA_FILE}" DESTINATION "${INSTALL_BUNDLE_DATA_DIR}"
   COMPONENT Runtime)
 
@@ -106,14 +102,14 @@ install(FILES "${AOT_LIBRARY}" DESTINATION "${INSTALL_BUNDLE_DATA_DIR}"
   COMPONENT Runtime)
 
 # === ArchoeraMvsync 原生产物打包（与 linux/CMakeLists.txt 对齐）===
-# 引擎模块位于 app/core/{audio-engine,scanner,indexer,scraper,subsonic}，产物由独立
+# 引擎模块位于 app/core/{audio-engine,scanner,indexer,scraper,songloft}，产物由独立
 # 构建链产出（CI workflow 在 flutter build 前显式构建）；install 统一装进 native/ 平铺
 # （对齐 ffi-libs-layout 计划；NativeLibPaths 祖先链优先查 native/）：
 #   Release/native/{archoera-audio-engine.exe,archoera_mediaengine.dll}
 #   Release/native/{scanner-ffi.dll,e_sqlite3.dll}
 #   Release/native/{indexer-ffi.dll}（e_sqlite3.dll 已由 scanner 提供，indexer 仅兜底）
 #   Release/native/archoera_scraper.dll
-#   Release/native/{libarchoera_subsonic.dll,archoera_transcoder.dll}
+#   Release/native/libarchoera_songloft.dll
 #   Release/native/archoera-vault.exe
 #   Release/native/archoera_downloader.dll
 # 源产物缺失时跳过（OPTIONAL），保证未构建原生模块时仍可跑 Flutter 构建。
@@ -121,7 +117,7 @@ set(ENGINE_SRC_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../core/audio-engine/build")
 set(SCANNER_SRC_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../core/scanner/build")
 set(INDEXER_SRC_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../core/indexer/build")
 set(SCRAPER_SRC_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../core/scraper/build")
-set(SUBSONIC_SRC_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../core/subsonic/build")
+set(SONGLOFT_SRC_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../core/songloft/build")
 
 install(PROGRAMS "${ENGINE_SRC_DIR}/archoera-audio-engine.exe"
   DESTINATION "${CMAKE_INSTALL_PREFIX}/native" COMPONENT Runtime OPTIONAL)
@@ -149,9 +145,7 @@ if(NOT EXISTS "${SCANNER_SRC_DIR}/e_sqlite3.dll")
 endif()
 install(FILES "${SCRAPER_SRC_DIR}/archoera_scraper.dll"
   DESTINATION "${CMAKE_INSTALL_PREFIX}/native" COMPONENT Runtime OPTIONAL)
-install(FILES "${SUBSONIC_SRC_DIR}/libarchoera_subsonic.dll"
-  DESTINATION "${CMAKE_INSTALL_PREFIX}/native" COMPONENT Runtime OPTIONAL)
-install(FILES "${SUBSONIC_SRC_DIR}/archoera_transcoder.dll"
+install(FILES "${SONGLOFT_SRC_DIR}/libarchoera_songloft.dll"
   DESTINATION "${CMAKE_INSTALL_PREFIX}/native" COMPONENT Runtime OPTIONAL)
 
 # vault（凭据保险库）：Rust 静态链接可执行（core/vault-rs，cargo build --release
@@ -292,13 +286,13 @@ foreach(_dep IN ITEMS ffmpeg taglib)
   endif()
 endforeach()
 
-# === mingw 运行时 DLL（subsonic Go c-shared 依赖）===
-# libarchoera_subsonic.dll 由 mingw（gcc，cgo 必需）编译，动态依赖
+# === mingw 运行时 DLL（songloft Go c-shared 依赖）===
+# libarchoera_songloft.dll 由 mingw（gcc，cgo 必需）编译，动态依赖
 # libgcc_s_seh-1.dll / libwinpthread-1.dll；scraper 内嵌的 mingw DLL
 #（vcpkg 三角为 MSVC 构建，不含这两者）。Windows 加载器按 exe 目录解析
-# 经绝对路径 open 的 subsonic DLL 的依赖，故须随包分发到 exe 根目录。
+# 经绝对路径 open 的 songloft DLL 的依赖，故须随包分发到 exe 根目录。
 # 搜索 choco mingw 安装目录（CI）与本机 MINGW 根（如有），找不到时静默跳过
-#（subsonic 模块缺失时不影响其余模块构建）。
+#（songloft 模块缺失时不影响其余模块构建）。
 set(MINGW_RUNTIME_SEARCH
   "$ENV{ChocolateyInstall}/lib/mingw/tools/install/mingw64/bin"
   "C:/ProgramData/chocolatey/lib/mingw/tools/install/mingw64/bin"

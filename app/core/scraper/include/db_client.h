@@ -91,7 +91,7 @@ private:
             t.isrc = j.value("isrc", "");
             return t;
         } catch (const json::exception& e) {
-            lastError_ = std::string("曲目解析失败: ") + e.what();
+            lastError_ = std::string("track parse failed: ") + e.what();
             return std::nullopt;
         }
     }
@@ -102,7 +102,7 @@ private:
         long code = 0;
         if (!http_.perform("GET", url, std::string(), 10000L, headers_, nullptr,
                            body, &code, err)) {
-            lastError_ = "GET 失败: " + err;
+            lastError_ = "GET failed: " + err;
             return false;
         }
         return true;

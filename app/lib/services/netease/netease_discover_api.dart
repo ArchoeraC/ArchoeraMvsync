@@ -51,7 +51,9 @@ mixin NeteaseDiscoverApi on NeteaseApiBase {
         cover: withPicSize(pic?.toString()),
         subtitle: (a['albumSize'] as num?)?.toInt() == null
             ? ''
-            : '${a['albumSize']} 张专辑',
+            : currentL10n().streamingArtistAlbums(
+                count: (a['albumSize'] as num).toInt(),
+              ),
       );
     }).toList();
   }

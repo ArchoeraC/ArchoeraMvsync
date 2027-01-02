@@ -107,11 +107,11 @@ class StreamingStore {
     } on VaultNeedRecoveryException catch (e) {
       _needsRecovery = true;
       _needsPassword = true;
-      stderr.writeln('[vault] 流媒体口令解锁需恢复：$e');
+      stderr.writeln('[vault] streaming password unlock needs recovery: $e');
       return false;
     } catch (e) {
       if (await _needsCredentialMode()) _needsPassword = true;
-      stderr.writeln('[vault] 流媒体口令解锁失败：$e');
+      stderr.writeln('[vault] streaming password unlock failed: $e');
       return false;
     } finally {
       if (_needsPassword) _sessionPassword = null; // 解锁失败：口令作废
@@ -130,10 +130,10 @@ class StreamingStore {
       _needsRecovery = false;
       return true;
     } on VaultNeedRecoveryException catch (e) {
-      stderr.writeln('[vault] 流媒体恢复码仍不可解锁：$e');
+      stderr.writeln('[vault] streaming still cannot unlock with recovery code: $e');
       return false;
     } catch (e) {
-      stderr.writeln('[vault] 流媒体恢复码解锁失败：$e');
+      stderr.writeln('[vault] streaming recovery code unlock failed: $e');
       return false;
     }
   }
@@ -176,7 +176,7 @@ class StreamingStore {
     // 凭据仍在本进程内存缓存中；解锁后以库内权威值为准（不做锁定期的回写）。
     if (_needsPassword) return;
     _queue = _queue.then((_) => op()).catchError((Object e) {
-      stderr.writeln('[vault] 流媒体凭据持久化失败：$e');
+      stderr.writeln('[vault] streaming credential persist failed: $e');
       return false;
     });
   }
@@ -184,7 +184,10 @@ class StreamingStore {
   static void _warnVaultDown() {
     if (_warnedVaultDown) return;
     _warnedVaultDown = true;
-    stderr.writeln('[vault] 凭据保险库不可用：流媒体服务器凭据无法加密存储');
+    stderr.writeln(
+      '[vault] vault unavailable: streaming server credentials cannot be '
+      'stored encrypted',
+    );
   }
 
   static String _uidFor(String serverId) => '$_uidPrefix$serverId';
@@ -215,7 +218,10 @@ class StreamingStore {
         // 库缺失时**不静默降级为单因子 crypto**（安全降级 + pref/容器不一致），
         // 交给 UI 初始化门显式选择。
         if (!VaultProcess.isPasswordlessScheme(defaultScheme)) {
-          stderr.writeln('[vault] 库缺失且方案 $defaultScheme 需要用户因子：等待显式初始化');
+          stderr.writeln(
+            '[vault] vault missing and scheme $defaultScheme needs a user factor: '
+            'waiting for explicit init',
+          );
           return;
         }
         if (defaultScheme == 'file') {
@@ -248,7 +254,7 @@ class StreamingStore {
     } on VaultNeedRecoveryException catch (e) {
       // m2a device.key 缺失：可恢复状态，UI 应弹恢复流而非静默降级
       _needsRecovery = true;
-      stderr.writeln('[vault] 流媒体凭据需恢复码解锁：$e');
+      stderr.writeln('[vault] streaming credentials need recovery code to unlock: $e');
     } catch (e) {
       // m1/m2a：口令错误/锁定（GCM 认证拒绝、退避拒绝）→ 保持
       // needsPassword 待重试（unlockWithPassword 据此返回 false，不误报成功）；
@@ -258,7 +264,7 @@ class StreamingStore {
       } else {
         _warnVaultDown();
       }
-      stderr.writeln('[vault] 流媒体凭据预取失败：$e');
+      stderr.writeln('[vault] streaming credential prefetch failed: $e');
     }
   }
 
@@ -357,9 +363,9 @@ class StreamingStore {
       if (sec != null) cache[id] = sec;
     } on VaultNeedRecoveryException catch (e) {
       _needsRecovery = true;
-      stderr.writeln('[vault] 流媒体凭据需恢复码解锁：$e');
+      stderr.writeln('[vault] streaming credentials need recovery code to unlock: $e');
     } catch (e) {
-      stderr.writeln('[vault] 流媒体凭据解密失败（$id）：$e');
+      stderr.writeln('[vault] streaming credential decrypt failed ($id): $e');
     }
   }
 
@@ -579,11 +585,11 @@ class StreamingStore {
     } on VaultNeedRecoveryException catch (e) {
       // m2a device.key 缺失：可恢复状态，标记待恢复（UI 弹恢复流）
       _needsRecovery = true;
-      stderr.writeln('[vault] 流媒体凭据需恢复码解锁：$e');
+      stderr.writeln('[vault] streaming credentials need recovery code to unlock: $e');
       return false;
     } catch (e) {
       _warnVaultDown();
-      stderr.writeln('[vault] 流媒体凭据落库失败：$e');
+      stderr.writeln('[vault] streaming credential write to vault failed: $e');
       return false;
     }
   }

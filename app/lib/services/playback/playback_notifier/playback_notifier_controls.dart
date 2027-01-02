@@ -93,7 +93,7 @@ mixin _PlaybackNotifierControls
       final targetMs = offset.inMilliseconds;
       if (targetMs < _sessionOffsetMs) {
         _log(
-          'seek 目标早于会话偏移，重启引擎重转码: '
+          'seek target earlier than session offset, restarting engine to retranscode: '
           '${targetMs}ms < ${_sessionOffsetMs}ms',
         );
         final wasPlaying = state.playing;
@@ -123,7 +123,7 @@ mixin _PlaybackNotifierControls
       _log('seek ok: ${targetMs}ms');
     } catch (e) {
       _pendingPauseAfterReady = false;
-      _log('seek 失败: $e');
+      _log('seek failed: $e');
       rethrow;
     }
   }
@@ -142,7 +142,9 @@ mixin _PlaybackNotifierControls
     await _stopEngine();
     // 显式停止（无后续会话）：释放本 isolate 对引擎库的会话引用，令 mediaengine
     // 在所有 isolate 引用归零后真正卸载（播放中/切歌不释放，避免 unmap 引擎线程）。
-    EngineBindings.release();
+    // M7：若池正处于空闲温存（warm_info armed），延迟到池被 reap/不再 armed 后
+    // 再释放，避免 dlclose 卸载仍在运行池线程的库代码；新播放开始会取消延迟。
+    EraWarmKeeper.instance.requestReleaseLibrary();
     state = state.copyWith(
       source: null,
       title: null,
@@ -156,7 +158,7 @@ mixin _PlaybackNotifierControls
       buffering: false,
       transitioning: false,
     );
-    _log('已停止');
+    _log('stopped');
   }
 
   /// 降频协商（engine-event-push-plan §4.1）：按节能档位向引擎请求位置事件
@@ -186,7 +188,7 @@ mixin _PlaybackNotifierControls
       var offsetMs = state.position.inMilliseconds;
       final durMs = state.duration.inMilliseconds;
       if (durMs > 0 && offsetMs >= durMs) offsetMs = 0;
-      _log('从保存位置续播: ${track.title} @${offsetMs}ms');
+      _log('resume from saved position: ${track.title} @${offsetMs}ms');
       // ignore: discarded_futures
       unawaited(_resumeFrom(track, offsetMs: offsetMs));
       return;

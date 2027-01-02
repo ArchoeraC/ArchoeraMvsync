@@ -13,7 +13,7 @@ import 'package:archoera_mvsync/apis/netease/core/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  test('weapi 输出结构', () {
+  test('weapi output structure', () {
     final enc = nmWeapi({
       's': 'test',
       'type': 1,
@@ -26,13 +26,13 @@ void main() {
     expect(enc.encSecKey, matches(RegExp(r'^[0-9a-f]{256}$'))); // 256 位 hex
   });
 
-  test('eapi 输出为 32+ 大写 hex', () {
+  test('eapi output is 32+ uppercase hex', () {
     final out = nmEapi('/api/cloudsearch/pc', {'s': 'test', 'header': {}});
     expect(out, matches(RegExp(r'^[0-9A-F]+$')));
     expect(out.length % 32, 0);
   });
 
-  test('RSA 裸加密输出定长 256 hex', () {
+  test('raw RSA encryption outputs a fixed-length 256 hex string', () {
     final hex = nmRsaEncrypt('secret-key-reversed');
     expect(hex, matches(RegExp(r'^[0-9a-f]{256}$')));
   });

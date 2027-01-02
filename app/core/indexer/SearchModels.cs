@@ -84,7 +84,7 @@ internal sealed class SearchRequest
         using var doc = JsonDocument.Parse(json);
         var root = doc.RootElement;
         if (root.ValueKind != JsonValueKind.Object)
-            throw new InvalidOperationException("request_json 必须是 JSON 对象");
+            throw new InvalidOperationException("request_json must be a JSON object");
 
         var query = root.TryGetProperty("query", out var q) && q.ValueKind == JsonValueKind.String
             ? q.GetString() ?? ""
@@ -153,7 +153,7 @@ internal static class SearchPassNames
     /// **丢词降级趟**：多词查询命中不足时，从末尾开始逐个丢弃 query 词后重新召回。
     ///
     /// 与 <see cref="Lexical"/> 同属「字面匹配」，只是少了约束——**方向最安全**的放宽
-    /// （指标见 <c>docs/local-search-indexer-references.md</c> §6.2）。
+    /// （指标见 <c>docs/archive/local-search-indexer-references.md</c> §6.2）。
     /// </summary>
     public const string DropTokens = "dropTokens";
 }

@@ -419,6 +419,23 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsCloseBehaviorQuit => 'Quit directly';
 
   @override
+  String get settingsShutdownNotice => 'Shutdown / logout notice';
+
+  @override
+  String get settingsShutdownNoticeDesc =>
+      'When the system shuts down or logs out, show a countdown before quitting (0 = quit right after saving, no notice)';
+
+  @override
+  String settingsShutdownNoticeValue({required Object seconds}) {
+    return '${seconds}s';
+  }
+
+  @override
+  String shutdownNoticeCountdown({required Object seconds}) {
+    return 'The session is ending; the app will quit in ${seconds}s';
+  }
+
+  @override
   String get commonCloseConfirmTitle => 'Quit app';
 
   @override
@@ -2189,7 +2206,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'The decode engine is loaded when the app starts; changes only apply after a cold restart.';
 
   @override
-  String get settingsEngineStableDesc =>
+  String get settingsEngineFfmpegDesc =>
       'FFmpeg decode kernel. Well-tested and the default.';
 
   @override
@@ -2197,11 +2214,11 @@ class AppLocalizationsEn extends AppLocalizations {
       'In-house decode kernel. Newer; performance and memory are still being benchmarked.';
 
   @override
-  String get settingsEngineExperimental => 'Experimental';
+  String get settingsEngineBeta => 'Beta';
 
   @override
   String get settingsEngineEraAudioNote =>
-      'Experimental kernel: performance and memory are still under benchmark, and some formats or devices may misbehave. If you run into issues, switch back to Stable.';
+      'Beta kernel: performance and memory are still under benchmark, and some formats or devices may misbehave. If you run into issues, switch back to FFmpeg.';
 
   @override
   String get settingsEngineRestartTitle => 'Restart required';
@@ -3135,7 +3152,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsSecurityNote =>
-      'Irreversibly deletes all local account credentials and sessions (streaming server passwords, NT/KG sessions, local Subsonic accounts) and revokes platform tokens. Library, history and downloads are not affected.';
+      'Irreversibly deletes all local account credentials and sessions (streaming server passwords, NT/KG sessions) and revokes platform tokens. Library, history and downloads are not affected.';
 
   @override
   String get settingsSecurityStreaming => 'Streaming server credentials';
@@ -3155,10 +3172,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsSecuritySessionDesc => 'NT / KG sign-in status';
 
   @override
-  String get settingsSecurityUserDb => 'Local user database';
+  String get settingsSecurityIntegrityHashOnly =>
+      'Native library integrity: digest-only (manifest is not signed)';
 
   @override
-  String get settingsSecurityUserDbDesc => 'Subsonic accounts and favorites';
+  String get settingsSecurityIntegrityMissing =>
+      'Native library integrity check is inactive: this install is missing its integrity manifest. Reinstalling is recommended.';
+
+  @override
+  String get settingsSecurityIntegrityTampered =>
+      'Native library integrity check failed: the manifest signature is invalid. Reinstalling is recommended.';
 
   @override
   String get settingsSecurityLoggedIn => 'Signed in';
@@ -3525,6 +3548,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get vaultCrashDismiss => 'OK';
 
   @override
+  String get vaultDegradedTitle => 'Credential vault unavailable';
+
+  @override
+  String get vaultDegradedDesc =>
+      'The credential vault component is missing, not executable, or blocked by security software. Your sign-in state is kept only for this session and will be lost after a restart. Please reinstall the app, or check whether native/archoera-vault was quarantined or lacks execute permission.';
+
+  @override
   String get vaultVersionTitle => 'Credential vault version anomaly';
 
   @override
@@ -3582,12 +3612,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get settingsAudioEngineDesc =>
       'Built-in C engine (miniaudio) · Native FFI';
-
-  @override
-  String get settingsSubsonicServer => 'Subsonic server';
-
-  @override
-  String get settingsSubsonicDesc => 'Go FFI · Self-hosted library';
 
   @override
   String get settingsAboutDesc =>
@@ -4190,9 +4214,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'Media library · User database paths';
 
   @override
-  String get settingsSearchAboutSubtitle => 'Audio engine · Subsonic server';
-
-  @override
   String get repeatModeList => 'Repeat list';
 
   @override
@@ -4363,7 +4384,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get streamingHintDetail =>
-      'Add a streaming server to browse and play its music (Subsonic family / Jellyfin / Emby, including the built-in local Subsonic server).';
+      'Add a streaming server to browse and play its music (Subsonic family / Jellyfin / Emby / Songloft).';
 
   @override
   String get streamingServerAdd => 'Add server';
@@ -4459,13 +4480,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String streamingServerPortNote({required Object port, required Object type}) {
     return 'Default port: $port ($type); leave empty for the protocol default.';
   }
-
-  @override
-  String get streamingServerLocalTitle => 'Built-in local server';
-
-  @override
-  String get streamingServerLocalDesc =>
-      'Use the built-in Subsonic server (local library)';
 
   @override
   String get streamingServerUsername => 'Username';
@@ -6146,383 +6160,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsMcpLanAddress => 'LAN address';
 
   @override
-  String get settingsMcpShell => 'Command-line shell';
-
-  @override
-  String get settingsMcpShellDesc =>
-      'When on, use `<exe> archoerashell …` from a terminal (no window); when off the subcommand exits with an error';
-
-  @override
-  String get settingsMcpShellUsage => 'Example command';
-
-  @override
-  String get settingsMcpShellCopy => 'Copy';
-
-  @override
-  String get settingsMcpShellCopied => 'Example command copied';
-
-  @override
-  String get mcpShellUsage =>
-      'archoerashell — ArchoeraMvsync command-line control (Unix-like)\n\nUsage:\n  archoera_mvsync archoerashell [global options] <command> [args...]\n\nHint:\n  <command> --help or help <command> for per-command usage.\n\nGlobal options:\n  -h, --help            Show this help\n  -V, --version         Show version\n  -j, --json            JSON output (for scripts)\n  -q, --quiet           Only print errors\n      --host <host>     Server host (default 127.0.0.1)\n  -p, --port <port>     Server port (default from app settings)\n  -k, --key  <key>      Access key (default from app settings)\n\nPlayback:\n  status / now-playing / play|pause|toggle|stop|next|prev\n  seek <ms> / volume <0..1> / repeat <off|list|one> / shuffle <on|off>\n  quality <lq|sq|hq|lossless|hi-res> / play-track <ref>\n\nQueue:\n  queue [list|play <index>|add <ref>...|rm <index>|move <from> <to>|clear]\n\nSearch / library:\n  search <source> <query> [-n n] [-p page]\n  search-all <query> [-n n]\n  library [query] [-n n] [--offset n] / library-random / library-stats\n\nFavourites / history / lyrics:\n  like|unlike|like-status <ref> / list-liked <source> [-n n]\n  history [-n n] / history-clear / lyrics\n\nDownloads:\n  download [list|add <ref>... [--quality <q>]|cancel <id>|remove <id>]\n\nOther:\n  theme <light|dark|system> / sleep <minutes>|--end / sleep-cancel\n  prefs [keys...] / tools / info / call <tool> [--json <json>]';
-
-  @override
-  String get mcpShellHint =>
-      'Run <command> --help or help <command> for per-command usage, e.g. archoerashell search --help.';
-
-  @override
-  String get mcpShellUsageError => 'Usage error';
-
-  @override
-  String get mcpShellErrorPrefix => 'Error';
-
-  @override
-  String get mcpShellDisabled =>
-      'archoerashell is disabled in Settings (MCP access → Command-line shell).';
-
-  @override
-  String get mcpShellElevatedRefused =>
-      'Refusing to run archoerashell as root/administrator: the CLI and MCP credentials never need elevation, and running elevated magnifies config/log ownership risks. Re-run as a normal user; for containers/CI that genuinely require elevation, set ARCHOERA_ALLOW_ELEVATED=1 explicitly.';
-
-  @override
-  String get mcpShellHelpStatus =>
-      'Usage: archoerashell status\n\nShow current playback status: playing/paused, track, position, volume, repeat/shuffle.';
-
-  @override
-  String get mcpShellHelpNowPlaying =>
-      'Usage: archoerashell now-playing\n\nShow only the current track and position.';
-
-  @override
-  String get mcpShellHelpPlay =>
-      'Usage: archoerashell play\n\nStart/resume playback.';
-
-  @override
-  String get mcpShellHelpPause =>
-      'Usage: archoerashell pause\n\nPause playback.';
-
-  @override
-  String get mcpShellHelpToggle =>
-      'Usage: archoerashell toggle\n\nToggle play/pause.';
-
-  @override
-  String get mcpShellHelpStop => 'Usage: archoerashell stop\n\nStop playback.';
-
-  @override
-  String get mcpShellHelpNext =>
-      'Usage: archoerashell next\n\nSkip to the next track.';
-
-  @override
-  String get mcpShellHelpPrev =>
-      'Usage: archoerashell prev\n\nSkip to the previous track (same as previous).';
-
-  @override
-  String get mcpShellHelpPrevious =>
-      'Usage: archoerashell previous\n\nSkip to the previous track (same as prev).';
-
-  @override
-  String get mcpShellHelpSeek =>
-      'Usage: archoerashell seek <ms>\n\nSeek to the given position.\nExample: archoerashell seek 30000';
-
-  @override
-  String get mcpShellHelpVolume =>
-      'Usage: archoerashell volume <0..1>\n\nSet volume.\nExample: archoerashell volume 0.6';
-
-  @override
-  String get mcpShellHelpRepeat =>
-      'Usage: archoerashell repeat <off|list|one>\n\nSet repeat mode.';
-
-  @override
-  String get mcpShellHelpShuffle =>
-      'Usage: archoerashell shuffle <on|off>\n\nToggle shuffle.';
-
-  @override
-  String get mcpShellHelpQuality =>
-      'Usage: archoerashell quality <lq|sq|hq|lossless|hi-res>\n\nSwitch quality level.';
-
-  @override
-  String get mcpShellHelpPlayTrack =>
-      'Usage: archoerashell play-track <ref>\n\nPlay the given track (ref is source:id).\nExample: archoerashell play-track netease:186016';
-
-  @override
-  String get mcpShellHelpSearch =>
-      'Usage: archoerashell search <source> <query> [-n limit] [-p page]\n\nSearch songs on a source.\n  source: netease | kugou | qqmusic\n  -n, --limit <n>   result count (1-50, default 20)\n  -p, --page <n>    page (1-based)\nExample: archoerashell search netease Jay -n 10';
-
-  @override
-  String get mcpShellHelpSearchAll =>
-      'Usage: archoerashell search-all <query> [-n per-source]\n\nSearch all enabled sources and group results by source.\n  -n, --limit <n>   results per source (1-30, default 10)';
-
-  @override
-  String get mcpShellHelpQueue =>
-      'Usage: archoerashell queue [subcommand]\n\n  queue                     Show the queue\n  queue play <index>        Play a queue item\n  queue add <ref>...        Enqueue (--position next|end, default next)\n  queue rm <index>          Remove a queue item\n  queue move <from> <to>    Reorder\n  queue clear               Clear the queue';
-
-  @override
-  String get mcpShellHelpLibrary =>
-      'Usage: archoerashell library [query] [-n limit] [--offset n]\n\nSearch the local library; omit query to list all.';
-
-  @override
-  String get mcpShellHelpLibraryRandom =>
-      'Usage: archoerashell library-random [-n limit]\n\nPick random local tracks (default 20).';
-
-  @override
-  String get mcpShellHelpLibraryStats =>
-      'Usage: archoerashell library-stats\n\nLocal library stats: track count / total size / total duration.';
-
-  @override
-  String get mcpShellHelpPrefs =>
-      'Usage: archoerashell prefs [keys...]\n\nRead app preferences (read-only; sensitive keys stripped); omit keys to return all.';
-
-  @override
-  String get mcpShellHelpTheme =>
-      'Usage: archoerashell theme <light|dark|system>\n\nSwitch theme mode.';
-
-  @override
-  String get mcpShellHelpLike =>
-      'Usage: archoerashell like <ref>\n\nFavourite (heart) the given track.';
-
-  @override
-  String get mcpShellHelpUnlike =>
-      'Usage: archoerashell unlike <ref>\n\nRemove the given track from favourites.';
-
-  @override
-  String get mcpShellHelpLikeStatus =>
-      'Usage: archoerashell like-status <ref>\n\nQuery whether the given track is favourited.';
-
-  @override
-  String get mcpShellHelpListLiked =>
-      'Usage: archoerashell list-liked <source> [-n limit]\n\nList liked tracks of the given source (empty when not signed in).';
-
-  @override
-  String get mcpShellHelpHistory =>
-      'Usage: archoerashell history [-n limit]\n\nPlay history (most recent first, default 50).';
-
-  @override
-  String get mcpShellHelpHistoryClear =>
-      'Usage: archoerashell history-clear\n\nClear the play history.';
-
-  @override
-  String get mcpShellHelpLyrics =>
-      'Usage: archoerashell lyrics\n\nLyric lines of the current track.';
-
-  @override
-  String get mcpShellHelpDownload =>
-      'Usage: archoerashell download [subcommand]\n\n  download [list] [-n limit]           List download tasks\n  download add <ref>... [--quality]     Enqueue a download\n  download cancel <taskId>              Cancel a task\n  download remove <taskId>              Remove the record (keeps the file)';
-
-  @override
-  String get mcpShellHelpSleep =>
-      'Usage: archoerashell sleep <minutes> | sleep --end\n\nSet a sleep timer: countdown minutes, or --end to pause after the current track.';
-
-  @override
-  String get mcpShellHelpSleepCancel =>
-      'Usage: archoerashell sleep-cancel\n\nCancel the sleep timer.';
-
-  @override
-  String get mcpShellHelpInfo =>
-      'Usage: archoerashell info\n\nService info: app version, port, endpoints, enabled capabilities.';
-
-  @override
-  String get mcpShellHelpTools =>
-      'Usage: archoerashell tools\n\nList enabled tools (name / capability / description).';
-
-  @override
-  String get mcpShellHelpCall =>
-      'Usage: archoerashell call <tool> [--json <json>]\n\nCall any enabled tool directly; arguments are a JSON object.';
-
-  @override
-  String mcpShellErrUnknownCommand({required String command}) {
-    return 'Unknown command: $command';
-  }
-
-  @override
-  String mcpShellErrUnknownOption({required String option}) {
-    return 'Unknown option: $option';
-  }
-
-  @override
-  String mcpShellErrNeedValue({required String option}) {
-    return 'Option $option requires a value';
-  }
-
-  @override
-  String mcpShellErrBadPort({required String value}) {
-    return 'Invalid port: $value';
-  }
-
-  @override
-  String mcpShellErrConnect({
-    required String host,
-    required int port,
-    required String reason,
-  }) {
-    return 'Cannot connect to $host:$port ($reason)';
-  }
-
-  @override
-  String get mcpShellErrConnectHint =>
-      'Make sure the app is running and MCP access is enabled in Settings.';
-
-  @override
-  String mcpShellErrHttp({required String message}) {
-    return 'HTTP error: $message';
-  }
-
-  @override
-  String mcpShellErrTimeout({required String host, required int port}) {
-    return 'Connection timed out: $host:$port';
-  }
-
-  @override
-  String get mcpShellLblPlaying => 'Playing';
-
-  @override
-  String get mcpShellLblPaused => 'Paused';
-
-  @override
-  String get mcpShellLblBuffering => 'Buffering';
-
-  @override
-  String get mcpShellLblVolume => 'vol';
-
-  @override
-  String get mcpShellLblQuality => 'quality';
-
-  @override
-  String get mcpShellLblRepeat => 'repeat';
-
-  @override
-  String get mcpShellLblShuffleOn => 'shuffle on';
-
-  @override
-  String get mcpShellLblShuffleOff => 'shuffle off';
-
-  @override
-  String get mcpShellLblNowPlaying => 'playing';
-
-  @override
-  String get mcpShellLblTotal => 'total';
-
-  @override
-  String get mcpShellLblEmpty => 'empty';
-
-  @override
-  String get mcpShellLblColTitle => 'Title';
-
-  @override
-  String get mcpShellLblColArtist => 'Artist';
-
-  @override
-  String get mcpShellLblColRef => 'Ref';
-
-  @override
-  String get mcpShellLblColWhen => 'When';
-
-  @override
-  String get mcpShellLblSearch => 'search';
-
-  @override
-  String get mcpShellLblQuery => 'query';
-
-  @override
-  String get mcpShellLblPage => 'page';
-
-  @override
-  String get mcpShellLblQueue => 'queue';
-
-  @override
-  String get mcpShellLblIndex => 'index';
-
-  @override
-  String get mcpShellLblLiked => 'liked';
-
-  @override
-  String get mcpShellLblNotLiked => 'not liked';
-
-  @override
-  String get mcpShellLblUnliked => 'unliked';
-
-  @override
-  String get mcpShellLblVersion => 'version';
-
-  @override
-  String get mcpShellLblPlatform => 'platform';
-
-  @override
-  String get mcpShellLblPort => 'port';
-
-  @override
-  String get mcpShellLblProtocol => 'protocol';
-
-  @override
-  String get mcpShellLblEndpoints => 'endpoints';
-
-  @override
-  String get mcpShellLblCaps => 'caps';
-
-  @override
-  String get mcpShellLblLoopback => 'loopback';
-
-  @override
-  String get mcpShellLblLan => 'LAN';
-
-  @override
-  String get mcpShellLblLibrary => 'Library';
-
-  @override
-  String get mcpShellLblTracks => 'tracks';
-
-  @override
-  String get mcpShellLblSize => 'size';
-
-  @override
-  String get mcpShellLblDuration => 'duration';
-
-  @override
-  String get mcpShellLblSleep => 'sleep';
-
-  @override
-  String get mcpShellLblEndOfTrack => 'end of track';
-
-  @override
-  String get mcpShellLblTask => 'task';
-
-  @override
-  String get mcpShellLblQueued => 'queued';
-
-  @override
-  String get mcpShellLblCount => 'count';
-
-  @override
-  String get mcpShellLblTheme => 'theme';
-
-  @override
-  String get mcpShellLblOk => 'ok';
-
-  @override
-  String get mcpShellLblToolName => 'name';
-
-  @override
-  String get mcpShellLblToolCap => 'capability';
-
-  @override
-  String get mcpShellLblToolTitle => 'title';
-
-  @override
-  String get mcpShellLblLoggedIn => 'logged in';
-
-  @override
-  String get mcpShellLblLoggedOut => 'logged out';
-
-  @override
-  String get mcpShellLblRef => 'ref';
-
-  @override
-  String get mcpShellLblError => 'error';
-
-  @override
-  String get mcpShellLblTagPlaying => '[playing]';
-
-  @override
-  String get mcpShellLblTagPaused => '[paused]';
-
-  @override
   String get playlistCreateTitle => 'Create playlist';
 
   @override
@@ -6740,6 +6377,59 @@ class AppLocalizationsEn extends AppLocalizations {
       'Device key missing: unlock with your recovery code';
 
   @override
+  String get vaultErrNotFound =>
+      'Credential module not found. Please reinstall the app.';
+
+  @override
+  String get vaultErrUnavailable =>
+      'Credential vault unavailable (startup check failed)';
+
+  @override
+  String get vaultErrStartTimeout =>
+      'Credential module timed out during startup';
+
+  @override
+  String get vaultErrStartFailed => 'Credential module failed to start';
+
+  @override
+  String get vaultErrCommTimeout => 'Credential module not responding';
+
+  @override
+  String get vaultErrCommFailed => 'Credential module communication failed';
+
+  @override
+  String get vaultErrHandshake => 'Credential vault handshake failed';
+
+  @override
+  String get vaultErrPasswordRequired => 'This mode requires a password';
+
+  @override
+  String get vaultErrRecoveryRequired =>
+      'This mode requires a password or recovery code';
+
+  @override
+  String get vaultErrAnchorInvalid =>
+      'Credential vault anchor file is invalid; refusing to serve';
+
+  @override
+  String get vaultErrAnchorMismatch =>
+      'Credential vault does not match the local anchor; it may have been replaced; refusing to serve';
+
+  @override
+  String get vaultErrProcessExited => 'Credential module exited abnormally';
+
+  @override
+  String get vaultErrSelfVerify =>
+      'New vault self-check failed; rolled back, old vault untouched';
+
+  @override
+  String get vaultErrInitResponse =>
+      'Credential vault returned an invalid init response';
+
+  @override
+  String get vaultErrGeneric => 'Credential vault operation failed';
+
+  @override
   String get settingsKdfTitle => 'Argon2id strength';
 
   @override
@@ -6937,6 +6627,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsPlayerBgFluidRendererIsolation => 'Isolation Gradient';
 
   @override
+  String get settingsPlayerBgFluidRendererTwist => 'Twist Swirl';
+
+  @override
+  String get settingsPlayerBgFluidRendererAurora => 'Aurora Bands';
+
+  @override
+  String get settingsPlayerBgFluidRendererMetaball => 'Metaball Liquid';
+
+  @override
+  String get settingsPlayerBgFluidRendererMarbling => 'Marbling Ink';
+
+  @override
   String get settingsPlayerBgHybridEffectTitanium => 'Titanium Sand';
 
   @override
@@ -7107,4 +6809,693 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsAppearancePresetDeleted => 'Preset deleted';
+
+  @override
+  String kwErrHttp({required int code}) {
+    return 'KW request failed (HTTP $code)';
+  }
+
+  @override
+  String kwNetErr({required String reason}) {
+    return 'Network unavailable ($reason)';
+  }
+
+  @override
+  String kwErrNotJson({required String preview}) {
+    return 'Response is not JSON: $preview';
+  }
+
+  @override
+  String kwErrBadShape({required String type}) {
+    return 'Unexpected response shape ($type)';
+  }
+
+  @override
+  String get kwErrLegacyNotJson => 'Failed to parse legacy response';
+
+  @override
+  String kwErrLegacyBadShape({required String type}) {
+    return 'Unexpected legacy response shape ($type)';
+  }
+
+  @override
+  String get kwErrCloudNotJson => 'Cloud sync response is not JSON';
+
+  @override
+  String kwErrCloudBadShape({required String type}) {
+    return 'Unexpected cloud sync response shape ($type)';
+  }
+
+  @override
+  String get kwErrLikedMissingRid => 'Missing valid rid for favorite write';
+
+  @override
+  String get kwErrLikedBadPid => 'Invalid \"Liked\" list pid; cannot write';
+
+  @override
+  String kwErrCommentApi({required int code}) {
+    return 'Comment API returned $code';
+  }
+
+  @override
+  String get kwErrQrTokenEmpty => 'QR token is empty';
+
+  @override
+  String kwErrSmsSendFailed({required String result}) {
+    return 'Failed to send verification code ($result)';
+  }
+
+  @override
+  String loginFailedWithMsg({required String msg}) {
+    return 'Login failed: $msg';
+  }
+
+  @override
+  String get kwErrLikedNotLoggedIn =>
+      'Not signed in to KW; cannot sync \"Liked\"';
+
+  @override
+  String get kwErrMissingRid => 'Missing KW track rid; cannot write';
+
+  @override
+  String get kwErrLoginExpired => 'Session expired; please sign in again';
+
+  @override
+  String kwErrFavPlaylistFetch({required String error}) {
+    return 'Failed to fetch saved playlists ($error)';
+  }
+
+  @override
+  String kwErrLikedSyncFailed({required int errcode, required String reason}) {
+    return '\"Liked\" sync failed (errcode=$errcode$reason)';
+  }
+
+  @override
+  String get kwErrNoLikedList => 'No \"Liked\" list in the cloud; cannot write';
+
+  @override
+  String kwErrLikedWriteFailed({
+    required String action,
+    required int errcode,
+    required String reason,
+  }) {
+    return '\"Liked\" $action failed (errcode=$errcode$reason)';
+  }
+
+  @override
+  String kwErrLikedFetchFailed({required int errcode, required String reason}) {
+    return 'Failed to fetch \"Liked\" (errcode=$errcode$reason)';
+  }
+
+  @override
+  String kwErrLikedPageFetchFailed({required int page, required int errcode}) {
+    return 'Failed to fetch \"Liked\" page $page (errcode=$errcode)';
+  }
+
+  @override
+  String kwArtistSubtitleWithAlbums({
+    required String songs,
+    required String albums,
+  }) {
+    return '$songs / $albums';
+  }
+
+  @override
+  String streamingErrUnsupportedType({required String type}) {
+    return 'Unsupported server type: $type';
+  }
+
+  @override
+  String streamingErrNoTokenAuth({required String type}) {
+    return '$type does not require accessToken auth';
+  }
+
+  @override
+  String get streamingErrNotJson => 'Response is not valid JSON';
+
+  @override
+  String get streamingErrMissingSubsonicWrap =>
+      'Response is missing the subsonic-response wrapper';
+
+  @override
+  String streamingErrTimeout({required int ms}) {
+    return 'Request timed out (${ms}ms)';
+  }
+
+  @override
+  String get streamingErrMissingJellyfinAuth =>
+      'Login response is missing AccessToken/UserId';
+
+  @override
+  String get streamingErrMissingToken => 'Missing accessToken / userId';
+
+  @override
+  String httpErrorWithStatus({required int code}) {
+    return 'HTTP $code';
+  }
+
+  @override
+  String get songloftErrSessionCreateFailed =>
+      'Failed to create Songloft session (check the server address)';
+
+  @override
+  String get songloftErrSessionClosed => 'Songloft session closed';
+
+  @override
+  String songloftErrEnqueueFailed({required int code}) {
+    return 'Failed to enqueue Songloft request ($code)';
+  }
+
+  @override
+  String get songloftErrTimeout => 'Songloft request timed out';
+
+  @override
+  String get songloftErrConnectFailed => 'Songloft connection failed';
+
+  @override
+  String get songloftErrSessionDisconnected => 'Songloft session disconnected';
+
+  @override
+  String songloftErrBadPlaylistId({required String id}) {
+    return 'Invalid Songloft playlist id: $id';
+  }
+
+  @override
+  String songloftErrBadSongId({required String id}) {
+    return 'Invalid Songloft song id: $id';
+  }
+
+  @override
+  String get songloftErrNoStreamUrl => 'Songloft did not return a stream URL';
+
+  @override
+  String get qqErrLoginRequired => 'Please sign in to your QM account';
+
+  @override
+  String get qqErrNotLoggedIn => 'Not signed in to QM account';
+
+  @override
+  String get qqErrLikedListBadResponse =>
+      'QM: unexpected favorites list response';
+
+  @override
+  String qqErrFavListWithMsg({required String msg}) {
+    return 'QM favorites: $msg';
+  }
+
+  @override
+  String qqErrFavReadFailed({required int code}) {
+    return 'QM favorites: read failed, code=$code';
+  }
+
+  @override
+  String get qqErrMissingSongMidFav => 'QM: missing songmid, cannot favorite';
+
+  @override
+  String get qqErrMissingSongIdFav =>
+      'QM: missing numeric song id (songId), cannot favorite';
+
+  @override
+  String get qqErrMissingSongIdUnfav =>
+      'QM: missing numeric song id (songId), cannot unfavorite';
+
+  @override
+  String get qqErrFavOpBadResponse =>
+      'QM: unexpected favorite operation response';
+
+  @override
+  String qqErrFavFailedWithMsg({required String msg}) {
+    return 'QM favorite failed: $msg';
+  }
+
+  @override
+  String get qqErrFavFailedUnconfirmed =>
+      'QM favorite failed (experimental API unconfirmed)';
+
+  @override
+  String get qqErrMissingSongMidPlay =>
+      'QM: missing songmid, cannot resolve stream URL';
+
+  @override
+  String get qqErrPlayResolveFailed => 'QM: failed to resolve stream URL';
+
+  @override
+  String qqErrWithMsg({required String msg}) {
+    return 'QM: $msg';
+  }
+
+  @override
+  String get qqErrNoPlayableUrl => 'QM: no playable stream URL obtained';
+
+  @override
+  String get qqErrNoPlayableUrlHint =>
+      'QM: no playable stream URL (login/VIP or copyright may be required)';
+
+  @override
+  String get qqErrQrFetchFailed => 'Failed to fetch QR code';
+
+  @override
+  String qqErrQrFetchFailedWith({required String msg}) {
+    return 'Failed to fetch QR code: $msg';
+  }
+
+  @override
+  String get qqErrQrBadContent => 'QR response missing key/content';
+
+  @override
+  String get qqErrQrCheckFailed => 'Failed to poll QR code status';
+
+  @override
+  String get qqErrQrFormat => 'Unexpected QR code content format';
+
+  @override
+  String qqErrRiskCooling({required int seconds}) {
+    return 'QM risk control triggered, cooling down (${seconds}s left), please try again later';
+  }
+
+  @override
+  String qqErrRiskFilter({required int filter}) {
+    return 'QM API triggered extra verification/risk filtering (meta.is_filter=$filter, results filtered to empty); auto-retry stopped';
+  }
+
+  @override
+  String qqErrRiskBlocked({required int outer, required int inner}) {
+    return 'QM API blocked: requests too frequent or risk control triggered (outer=$outer inner=$inner)';
+  }
+
+  @override
+  String qqErrApiCode({required int outer, required int inner}) {
+    return 'QM API error: outer=$outer inner=$inner';
+  }
+
+  @override
+  String qqErrRequestFailed({required String err}) {
+    return 'QM request failed: $err';
+  }
+
+  @override
+  String qqErrSearchRiskFilter({required int filter}) {
+    return 'QM search triggered extra verification/risk filtering (meta.is_filter=$filter); auto-retry stopped';
+  }
+
+  @override
+  String qqErrSearchBlocked({required int outer, required int inner}) {
+    return 'QM search blocked: requests too frequent or risk control triggered (outer=$outer inner=$inner)';
+  }
+
+  @override
+  String qqErrSearchFailed({required int outer, required int inner}) {
+    return 'QM search failed (outer=$outer inner=$inner)';
+  }
+
+  @override
+  String qqErrSearchNetwork({required String err}) {
+    return 'QM search network request failed: $err';
+  }
+
+  @override
+  String qqErrResponseNotJson({required int status}) {
+    return 'QM response is not valid JSON (HTTP $status)';
+  }
+
+  @override
+  String qqErrResponseBadShape({required int status}) {
+    return 'QM response has unexpected shape (HTTP $status)';
+  }
+
+  @override
+  String qqErrNetworkFailed({required String err}) {
+    return 'QM network request failed: $err';
+  }
+
+  @override
+  String qqErrHttp({required int status}) {
+    return 'QM HTTP $status';
+  }
+
+  @override
+  String get qqErrMissingSongIdParam =>
+      'Missing valid songId (QQ favorite write API uses songid, not songmid)';
+
+  @override
+  String get qqErrFavWriteUnconfirmed =>
+      'QM favorite write API unconfirmed (result.updateTime missing)';
+
+  @override
+  String get qqErrMatchNotFound => 'No matching song found';
+
+  @override
+  String qqErrPlaylistNotFound({required String err}) {
+    return 'Playlist not found or failed to load: $err';
+  }
+
+  @override
+  String get qqErrNoPlayUrlVip =>
+      'Cannot obtain stream URL; VIP or copyright may be required';
+
+  @override
+  String qqErrQrHttp({required int status}) {
+    return 'Failed to fetch QQ login QR code: HTTP $status';
+  }
+
+  @override
+  String get qqErrQrNoQrsig => 'Failed to obtain QQ login qrsig';
+
+  @override
+  String qqErrQrBadJump({required String jump}) {
+    return 'Invalid redirect URL: $jump';
+  }
+
+  @override
+  String get qqErrQrNoPSkey => 'Failed to obtain p_skey';
+
+  @override
+  String get qqErrQrNoAuthCode => 'Failed to obtain QQ authorization code';
+
+  @override
+  String get qqErrQrNoCredential =>
+      'QQ login response missing valid credentials';
+
+  @override
+  String get qqErrQrMissingKey => 'Missing QR code key';
+
+  @override
+  String get kgErrRiskVerify20028 =>
+      'Kugou requires security verification (20028); complete verification in the official Kugou client and try again.';
+
+  @override
+  String get kgErrRiskVerifyLater =>
+      'Kugou requires security verification; please try again later.';
+
+  @override
+  String get kgErrRiskVerifyInfoFailed =>
+      'Failed to obtain Kugou security verification info; try again later or complete verification in the official Kugou client.';
+
+  @override
+  String get kgErrRiskVerifyCancelled =>
+      'Security verification cancelled; operation not completed.';
+
+  @override
+  String get kgErrRiskVerifyCaptcha =>
+      'Kugou requires Tencent CAPTCHA (TCaptcha); open the official Kugou client, complete verification and try again.';
+
+  @override
+  String kgErrRiskVerifyType({required String type}) {
+    return 'Kugou requires security verification (type $type); complete it in the official Kugou client and try again.';
+  }
+
+  @override
+  String get kgErrRiskVerifyFailed =>
+      'Security verification failed; complete verification in the official Kugou client and try again.';
+
+  @override
+  String get kgErrRiskVerifyStillBlocked =>
+      'Security verification passed, but the operation is still blocked. Complete verification in the official Kugou client and try again.';
+
+  @override
+  String get kgErrDailyRecommendLogin =>
+      'Daily recommendations require a KG login';
+
+  @override
+  String get kgErrArtistIdEmpty => 'KG artist id is empty';
+
+  @override
+  String kgErrArtistNotFound({required String name}) {
+    return 'KG artist \"$name\" not found or inaccessible';
+  }
+
+  @override
+  String kgErrPlaylistNotFound({required String id}) {
+    return 'KG playlist $id not found or inaccessible';
+  }
+
+  @override
+  String get kgErrLoginRequired => 'KG login required';
+
+  @override
+  String get kgErrNoLikedPlaylist => '\"Liked\" playlist not found';
+
+  @override
+  String get kgErrMissingHashAdd => 'Missing song hash, cannot add';
+
+  @override
+  String get kgErrMissingHashRemove => 'Missing song hash, cannot remove';
+
+  @override
+  String get kgErrMissingFileIdRemove => 'Missing song fileid, cannot remove';
+
+  @override
+  String get kgErrMissingHashComment =>
+      'Missing song hash, cannot load comments';
+
+  @override
+  String get kgErrRegisterDevRetry => 'register_dev failed, retry delayed';
+
+  @override
+  String kgErrQrKeyMissing({required String body}) {
+    return 'login_qr_key did not return key: $body';
+  }
+
+  @override
+  String kgErrSmsSendFailed({required String err}) {
+    return 'Failed to send verification code: $err';
+  }
+
+  @override
+  String get kgErrLoginBadResponse => 'Unexpected login response';
+
+  @override
+  String get kgErrWrongPassword => 'Incorrect account or password';
+
+  @override
+  String get kgErrWrongSmsCode => 'Incorrect verification code';
+
+  @override
+  String kgErrRegisterBadResponse({required int bytes}) {
+    return 'Unexpected KG register_dev response ($bytes bytes)';
+  }
+
+  @override
+  String kgErrRegisterFailed({required String decoded}) {
+    return 'KG register_dev failed: $decoded';
+  }
+
+  @override
+  String get kgErrListIncomplete => 'Incomplete KG list data, please retry';
+
+  @override
+  String kgErrResponseBadShape({required String type}) {
+    return 'Unexpected KG response: $type';
+  }
+
+  @override
+  String kgErrNotJson({required String path, required String preview}) {
+    return 'KG $path response is not JSON: $preview';
+  }
+
+  @override
+  String get kgErrAlbumNotFound => 'KG album not found or inaccessible';
+
+  @override
+  String get kgErrCommentBadResponse => 'Unexpected KG comment response';
+
+  @override
+  String kgErrCommentApi({required int code, required String msg}) {
+    return 'KG comment error_code=$code: $msg';
+  }
+
+  @override
+  String get kgErrQrKeyEmpty => 'KG QR code key missing';
+
+  @override
+  String get kgErrPlaylistUnavailable =>
+      'KG playlist not found or inaccessible';
+
+  @override
+  String get kgErrLoginRequiredModule => 'KG login required';
+
+  @override
+  String kgErrHttp({required int status}) {
+    return 'KG HTTP $status';
+  }
+
+  @override
+  String kgErrPostHttp({required int status}) {
+    return 'KG POST HTTP $status';
+  }
+
+  @override
+  String kgErrCommentHttp({required int status}) {
+    return 'KG comment HTTP $status';
+  }
+
+  @override
+  String kgErrCommentBadBody({required String body}) {
+    return 'Unexpected KG comment response: $body';
+  }
+
+  @override
+  String kgErrRiskEvent({required String eventId}) {
+    return 'KG requires security verification (eventid=$eventId)';
+  }
+
+  @override
+  String kgErrGateStatus({
+    required String label,
+    required String codeText,
+    required String detail,
+  }) {
+    return '$label status=0$codeText: $detail';
+  }
+
+  @override
+  String kgErrGateCode({
+    required String label,
+    required int code,
+    required String detail,
+  }) {
+    return '$label error_code=$code: $detail';
+  }
+
+  @override
+  String ntErrSendCommentFailed({required int code}) {
+    return 'Failed to send comment, code=$code';
+  }
+
+  @override
+  String ntErrOpFailed({required String op, required int code}) {
+    return '$op failed, code=$code';
+  }
+
+  @override
+  String get ntErrParseFailed => 'Failed to parse NetEase response';
+
+  @override
+  String get ntErrWrongPassword => 'Incorrect account or password';
+
+  @override
+  String get playbackErrResolveSource => 'Failed to resolve playback source';
+
+  @override
+  String get playbackErrNoSource => 'No playable source available';
+
+  @override
+  String get playbackErrLoadFailed => 'Failed to load playback';
+
+  @override
+  String get playbackErrRepeatOneNoSource =>
+      'Repeat-one: no playable source available';
+
+  @override
+  String get playbackErrRepeatOneFailed => 'Repeat-one playback failed';
+
+  @override
+  String get playbackErrEngineStartTimeout =>
+      'Engine start timed out (30s); session stopped';
+
+  @override
+  String get downloadUnknownSong => 'Unknown song';
+
+  @override
+  String downloadErrEngineInitCode({required int code}) {
+    return 'Download engine init failed (code=$code)';
+  }
+
+  @override
+  String downloadErrEngineInit({required String err}) {
+    return 'Download engine init failed: $err';
+  }
+
+  @override
+  String get weatherErrDataEmpty => 'Weather data is empty';
+
+  @override
+  String weatherErrCityNotFound({required String name}) {
+    return 'City not found: $name';
+  }
+
+  @override
+  String get weatherErrIpLocateFailed => 'IP geolocation failed';
+
+  @override
+  String get weatherErrBadResponse => 'Invalid response format';
+
+  @override
+  String get weatherLocalNameSystem => 'System location';
+
+  @override
+  String get weatherUnknownPlace => 'Unknown';
+
+  @override
+  String get searchIndexBuildFailed => 'Index build failed';
+
+  @override
+  String get searchIndexRebuildFailed => 'Index rebuild failed';
+
+  @override
+  String get searchIndexIncrementalFailed => 'Incremental index update failed';
+
+  @override
+  String get searchIndexerModuleMissing => 'Indexer module not found';
+
+  @override
+  String get searchIndexUnavailable =>
+      'EraStore index unavailable (missing or metadata mismatch)';
+
+  @override
+  String get searchIndexerNotLoaded => 'Indexer module not loaded';
+
+  @override
+  String searchIndexRunExit({required int code}) {
+    return 'era_index_run exited with code $code';
+  }
+
+  @override
+  String searchQueryRunExit({required int code}) {
+    return 'era_search_run failed (exit $code)';
+  }
+
+  @override
+  String get scrapeErrRunFailed => 'archoera_scraper_run failed';
+
+  @override
+  String get fpsNoSamples => 'UI/R no samples';
+
+  @override
+  String get fpsTierSuffixFull => ' · Full';
+
+  @override
+  String get fpsTierSuffixBalanced => ' · Balanced';
+
+  @override
+  String get fpsTierSuffixPerformance => ' · Reduced';
+
+  @override
+  String fpsQueueMs({required String queue, required String tier}) {
+    return 'Queue $queue$tier ms (p50/p95)';
+  }
+
+  @override
+  String get commentAnonymousUser => 'Anonymous user';
+
+  @override
+  String get kwErrEmptyPreview => '(empty)';
+
+  @override
+  String libraryErrNoDb({required String path}) {
+    return 'Library database not created yet (missing $path): scan local music first';
+  }
+
+  @override
+  String libraryErrBadDb({required String path}) {
+    return 'Library database schema missing ($path): please rescan local music';
+  }
+
+  @override
+  String get libraryErrScanInProgress => 'A scan is already in progress';
+
+  @override
+  String libraryErrScanFailed({required int code}) {
+    return 'Scan failed (exit=$code)';
+  }
 }

@@ -14,7 +14,7 @@ import 'package:archoera_mvsync/services/kugou/kugou_parse.dart'
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  test('List 分组结构解析并按顺序去重', () {
+  test('parses the List group structure and dedupes in order', () {
     final hints = kgSuggestHints([
       {
         'LableName': '',
@@ -71,7 +71,7 @@ void main() {
     );
   });
 
-  test('空文本 / 缺 RecordDatas 的组被忽略', () {
+  test('empty text / groups without RecordDatas are ignored', () {
     final hints = kgSuggestHints([
       {'LableName': 'x', 'RecordDatas': null},
       {
@@ -86,7 +86,7 @@ void main() {
     expect(hints.map((h) => h.text).toList(), ['有效']);
   });
 
-  test('非 List（旧 Map / null）返回空', () {
+  test('non-List (legacy Map / null) returns empty', () {
     expect(kgSuggestHints(null), isEmpty);
     expect(kgSuggestHints({'music_tip': <dynamic>[]}), isEmpty);
   });

@@ -14,6 +14,7 @@ import 'dart:ffi';
 
 import 'package:ffi/ffi.dart';
 
+import '../../../l10n/l10n.dart' show currentL10n;
 import '../../../stores/data_dir.dart';
 import '../streaming_errors.dart';
 import '../streaming_store.dart';
@@ -115,7 +116,7 @@ class SongloftSession {
       calloc.free(ptr);
     }
     if (handle == 0) {
-      throw StreamingError('Songloft 会话创建失败（请检查服务器地址）');
+      throw StreamingError(currentL10n().songloftErrSessionCreateFailed);
     }
     final session = SongloftSession._(cfg.id, cfg, bindings, handle)
       .._accessToken = config['accessToken'] as String? ?? '';
@@ -130,7 +131,7 @@ class SongloftSession {
     }
     if (session._closed) {
       session.dispose();
-      throw StreamingError('Songloft 会话已关闭');
+      throw StreamingError(currentL10n().songloftErrSessionClosed);
     }
     _sessions[cfg.id] = session;
     return session;
@@ -167,7 +168,7 @@ class SongloftSession {
     Map<String, Object?> params = const {},
   ]) {
     if (_closed) {
-      return Future.error(StreamingError('Songloft 会话已关闭'));
+      return Future.error(StreamingError(currentL10n().songloftErrSessionClosed));
     }
     final id = '${++_seq}';
     final request = jsonEncode({'id': id, 'method': method, 'params': params});
@@ -175,7 +176,7 @@ class SongloftSession {
     try {
       final rc = _bindings.call(_handle, ptr);
       if (rc != 0) {
-        throw StreamingError('Songloft 请求入队失败（$rc）');
+        throw StreamingError(currentL10n().songloftErrEnqueueFailed(code: rc));
       }
     } finally {
       calloc.free(ptr);
@@ -187,7 +188,7 @@ class SongloftSession {
       const Duration(seconds: 40),
       onTimeout: () {
         _pending.remove(id);
-        throw StreamingTimeoutError('Songloft 请求超时');
+        throw StreamingTimeoutError(currentL10n().songloftErrTimeout);
       },
     );
   }
@@ -233,7 +234,7 @@ class SongloftSession {
         if (!_ready.isCompleted) _ready.complete(_version);
       case 'error':
         final err = StreamingError(
-          ev['message']?.toString() ?? 'Songloft 连接失败',
+          ev['message']?.toString() ?? currentL10n().songloftErrConnectFailed,
         );
         if (!_ready.isCompleted) _ready.completeError(err);
         _failPending(err);
@@ -279,7 +280,9 @@ class SongloftSession {
           return StreamingProtocolError(message);
       }
     }
-    return StreamingProtocolError(raw?.toString() ?? '未知错误');
+    return StreamingProtocolError(
+      raw?.toString() ?? currentL10n().commonUnknownError,
+    );
   }
 
   void _failPending(Object error) {
@@ -296,7 +299,7 @@ class SongloftSession {
     _poll?.cancel();
     _poll = null;
     _bindings.close(_handle);
-    final err = StreamingError('Songloft 会话已断开');
+    final err = StreamingError(currentL10n().songloftErrSessionDisconnected);
     _failPending(err);
     if (!_ready.isCompleted) _ready.completeError(err);
   }

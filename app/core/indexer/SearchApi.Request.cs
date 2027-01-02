@@ -21,7 +21,7 @@ internal sealed partial class SearchApiRequest
             return (null, null);
         }
         if (filterElement.ValueKind != JsonValueKind.Object)
-            return (null, SearchApiError.Invalid("filter 必须是对象或 null", "invalid_filter", "filter"));
+            return (null, SearchApiError.Invalid("filter must be an object or null", "invalid_filter", "filter"));
 
         if (!filterElement.TryGetProperty("trackIds", out var idsElement)
             || idsElement.ValueKind == JsonValueKind.Null)
@@ -30,13 +30,13 @@ internal sealed partial class SearchApiRequest
         }
         if (idsElement.ValueKind != JsonValueKind.Array)
             return (null, SearchApiError.Invalid(
-                "filter.trackIds 必须是字符串数组", "invalid_filter", "filter.trackIds"));
+                "filter.trackIds must be a string array", "invalid_filter", "filter.trackIds"));
 
         var length = idsElement.GetArrayLength();
         if (length > MaxFilterTrackIds)
         {
             return (null, SearchApiError.Invalid(
-                $"filter.trackIds 超过 {MaxFilterTrackIds} 项上限", "invalid_filter", "filter.trackIds"));
+                $"filter.trackIds exceeds the limit of {MaxFilterTrackIds} entries", "invalid_filter", "filter.trackIds"));
         }
 
         var ids = new List<string>(length);
@@ -44,12 +44,12 @@ internal sealed partial class SearchApiRequest
         {
             if (item.ValueKind != JsonValueKind.String)
                 return (null, SearchApiError.Invalid(
-                    "filter.trackIds 的元素必须是字符串", "invalid_filter", "filter.trackIds"));
+                    "filter.trackIds elements must be strings", "invalid_filter", "filter.trackIds"));
             var id = item.GetString() ?? "";
             if (!IsHex32(id))
             {
                 return (null, SearchApiError.Invalid(
-                    "filter.trackIds 的元素必须是 32 位十六进制", "invalid_filter", "filter.trackIds"));
+                    "filter.trackIds elements must be 32-char hex", "invalid_filter", "filter.trackIds"));
             }
             ids.Add(id);
         }
@@ -64,7 +64,7 @@ internal sealed partial class SearchApiRequest
         if (!root.TryGetProperty(name, out var element)) return true;
         if (element.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
         {
-            error = SearchApiError.Invalid($"{name} 必须是布尔值", "invalid_type", name);
+            error = SearchApiError.Invalid($"{name} must be a boolean", "invalid_type", name);
             return false;
         }
         value = element.GetBoolean();

@@ -35,6 +35,7 @@ import '../core/config.dart';
 import '../core/parse.dart';
 import '../core/request.dart';
 import '../core/session.dart';
+import '../../../l10n/l10n.dart' show currentL10n;
 
 /// 云列表类型（`CNewCloudSyncImpl` 的列表 `type` 字段）。
 const kwCloudListMyFavorite = 'MYFAVORITE';
@@ -199,13 +200,17 @@ Future<KwCloudResponse> kwCloudRequest(
           timeout: timeout,
         );
   final dynamic decoded;
+  final l10n = currentL10n();
   try {
     decoded = decodeKwLegacyJson(text);
   } on FormatException {
-    throw KwApiException('新云响应不是 JSON', path: 'cloud/$op');
+    throw KwApiException(l10n.kwErrCloudNotJson, path: 'cloud/$op');
   }
   if (decoded is! Map) {
-    throw KwApiException('新云响应结构异常（${decoded.runtimeType}）', path: 'cloud/$op');
+    throw KwApiException(
+      l10n.kwErrCloudBadShape(type: '${decoded.runtimeType}'),
+      path: 'cloud/$op',
+    );
   }
   final map = Map<String, dynamic>.from(decoded);
   // 成功判定：`errcode.asString()` 转小写后恰为 `"0"`（客户端 `0x1000da60`）。
@@ -296,11 +301,11 @@ String kwCloudFavoriteBody({
     if (value != null && value > 0) numbers.add(value);
   }
   if (numbers.isEmpty) {
-    throw KwApiException('红心写入缺少有效 rid', path: 'cloud/pl3_add');
+    throw KwApiException(currentL10n().kwErrLikedMissingRid, path: 'cloud/pl3_add');
   }
   final pidValue = int.tryParse(pid.trim()) ?? 0;
   if (pidValue <= 0) {
-    throw KwApiException('「我喜欢」列表 pid 无效，无法写入', path: 'cloud/pl3_add');
+    throw KwApiException(currentL10n().kwErrLikedBadPid, path: 'cloud/pl3_add');
   }
   final buffer = StringBuffer('{"data":[');
   buffer

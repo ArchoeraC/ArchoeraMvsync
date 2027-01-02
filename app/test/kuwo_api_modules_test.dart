@@ -64,14 +64,14 @@ List<int> _buildLyricBody(String lrcxText, {bool lyricx = true}) {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  group('条目归一', () {
-    test('KwSong → Track（多歌手拆分 / 秒转毫秒 / 档位）', () {
+  group('entry normalization', () {
+    test('KwSong -> Track (multi-artist split / seconds to millis / tiers)', () {
       final track = kuwoSongToTrack(_song());
       expect(track.source, 'kuwo');
       expect(track.id, '228908');
       expect(track.title, '晴天');
       expect(track.artistNames, '周杰伦 / 袁咏琳');
-      expect(track.artists.first.id, isNull, reason: '多歌手条目的 artistId 不可信');
+      expect(track.artists.first.id, isNull, reason: 'multi-artist entries have an untrusted artistId');
       expect(track.album?.name, '叶惠美');
       expect(track.album?.id, '1293');
       expect(track.duration, 269000);
@@ -80,18 +80,18 @@ void main() {
       expect(track.quality?.codec, 'flac');
     });
 
-    test('无 MINFO → quality 为 null（列表不瞎标音质）', () {
+    test('no MINFO -> quality is null (lists do not guess quality)', () {
       final track = kuwoSongToTrack(_song(mInfo: ''));
       expect(track.quality, isNull);
       expect(track.kuwo?.maxLevel, isNull);
     });
 
-    test('付费位透传到 fee', () {
+    test('the paid flag passes through to fee', () {
       expect(kuwoSongToTrack(_song(pay: true)).fee, 1);
       expect(kuwoSongToTrack(_song()).fee, 0);
     });
 
-    test('Track 序列化往返保留 kuwo 信息', () {
+    test('Track serialization round-trip keeps the kuwo info', () {
       final track = kuwoSongToTrack(_song());
       final restored = Track.fromJson(track.toJson());
       expect(restored.kuwo?.rid, '228908');
@@ -100,8 +100,8 @@ void main() {
     });
   });
 
-  group('音质档位判定', () {
-    test('hasLevel 按 MINFO 实际档位裁剪', () {
+  group('quality tier detection', () {
+    test('hasLevel trims to the actual MINFO tiers', () {
       final info = KuwoTrackInfo.fromSong(_song());
       expect(info.hasLevel('hi-res'), isTrue);
       expect(info.hasLevel('lossless'), isTrue);
@@ -111,7 +111,7 @@ void main() {
       expect(info.hasLevel('lq'), isTrue);
     });
 
-    test('只有 mp3 320 时没有无损档', () {
+    test('no lossless tier when only mp3 320 exists', () {
       final info = KuwoTrackInfo.fromSong(
         _song(mInfo: 'level:p,bitrate:320,format:mp3,size:8Mb'),
       );
@@ -121,8 +121,8 @@ void main() {
     });
   });
 
-  group('收藏歌单（getlikeinfo）', () {
-    test('条目解析：服务端拼写 muiscnum / result=ok / total<1 视为空', () {
+  group('favorite playlists (getlikeinfo)', () {
+    test('entry parsing: the server typo muiscnum / result=ok / total<1 counts as empty', () {
       final body = {
         'result': 'ok',
         'total': '2',
@@ -159,7 +159,7 @@ void main() {
       );
     });
 
-    test('result!=ok 时把 reason 交给调用方（USER_INVALID ≠ 空列表）', () {
+    test('result!=ok hands the reason to the caller (USER_INVALID is not an empty list)', () {
       const result = KwLikedPlaylists(
         items: [],
         total: 0,
@@ -173,8 +173,8 @@ void main() {
     });
   });
 
-  group('歌词载荷', () {
-    test('逐字格式解码成带字级标记的 LRC', () {
+  group('lyrics payload', () {
+    test('the word-by-word format decodes into LRC with word-level marks', () {
       const raw =
           '[kuwo:127]\r\n[ti:晴天]\r\n[00:01.00]<1,2><3,4><5,6>\r\n';
       final body = _buildLyricBody(raw);
@@ -186,7 +186,7 @@ void main() {
       expect(result.rich, contains('<'));
     });
 
-    test('行级格式（lrcx=0）直接返回 GBK/UTF-8 文本', () {
+    test('the line-level format (lrcx=0) returns GBK/UTF-8 text directly', () {
       const lrc = '[00:01.00]第一行\n[00:05.00]第二行';
       final body = _buildLyricBody(lrc, lyricx: false);
       final result = kwDecodeLyric(body, lyricx: false);
@@ -194,14 +194,14 @@ void main() {
       expect(result!.lrc, contains('第一行'));
     });
 
-    test('非 KW 载荷 / 截断数据 → null（不抛）', () {
+    test('non-KW payload / truncated data -> null (no throw)', () {
       expect(kwDecodeLyric(utf8.encode('<html>404</html>')), isNull);
       expect(kwDecodeLyric(const []), isNull);
       final body = _buildLyricBody('[00:01.00]abc');
       expect(kwDecodeLyric(body.sublist(0, body.length - 6)), isNull);
     });
 
-    test('查询参数是 yeelion 循环异或后的 base64', () {
+    test('the query param is base64 after the yeelion cyclic xor', () {
       final query = kwNewLyricQuery('228908');
       final decoded = base64Decode(query);
       const key = [0x79, 0x65, 0x65, 0x6C, 0x69, 0x6F, 0x6E];
@@ -213,21 +213,21 @@ void main() {
     });
   });
 
-  group('GBK 解码', () {
-    test('UTF-8 优先，GBK 回退（“晴天”= D9 E7 CC EC）', () {
+  group('GBK decoding', () {
+    test('UTF-8 first and GBK fallback (the "sunny day" sample = D9 E7 CC EC)', () {
       expect(decodeGb18030([0xE6, 0x99, 0xB4, 0xE5, 0xA4, 0xA9]), '晴天');
       expect(decodeGb18030([0xC7, 0xE7, 0xCC, 0xEC]), '晴天');
     });
   });
 
-  group('注册表', () {
+  group('registry', () {
     ProviderContainer scoped() => ProviderContainer.test(
       overrides: [
         appPrefsProvider.overrideWith(_NoSideEffectsPrefsNotifier.new),
       ],
     );
 
-    test('kw 已注册：参与聚合、可搜索、有歌词源', () {
+    test('kw registered: participates in aggregation, searchable, has a lyrics source', () {
       final c = scoped();
       final platform = sourcePlatform('kuwo');
       expect(platform.source, 'kuwo');
@@ -237,7 +237,7 @@ void main() {
       expect(platform.lyricSources(c).map((s) => s.id), contains('kuwo'));
     });
 
-    test('kw 登录态默认未登录且读取不抛（dynamic ref + Provider）', () {
+    test('the kw login state defaults to signed out and reads without throwing (dynamic ref + Provider)', () {
       final c = scoped();
       final platform = sourcePlatform('kuwo');
       expect(() => platform.loggedIn(c), returnsNormally);
@@ -246,7 +246,7 @@ void main() {
       expect(sourcePlatforms(c).map((p) => p.source), contains('kuwo'));
     });
 
-    test('无 MINFO 曲目按全档展示，有 MINFO 按实际档位裁剪', () {
+    test('tracks without MINFO show all tiers and with MINFO trim to the actual ones', () {
       final platform = sourcePlatform('kuwo');
       final bare = kuwoSongToTrack(_song(mInfo: ''));
       expect(platform.availableQualities(bare), audioQualityLevels);

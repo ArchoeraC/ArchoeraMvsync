@@ -159,10 +159,11 @@ extension _SettingsDialogSearch on _SettingsDialogState {
     return Material(
       color: scheme.error.withValues(alpha: 0.07),
       borderRadius: BorderRadius.circular(10),
-      child: InkWell(
+      child: SStateLayer(
         borderRadius: BorderRadius.circular(10),
         hoverColor: scheme.onSurface.withValues(alpha: 0.05),
         onTap: () => showEasterEggGate(context, ref: ref),
+        excludeFromSemantics: true,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
           child: Row(
@@ -202,10 +203,11 @@ extension _SettingsDialogSearch on _SettingsDialogState {
       child: Material(
         color: scheme.primary.withValues(alpha: 0.06),
         borderRadius: BorderRadius.circular(10),
-        child: InkWell(
+        child: SStateLayer(
           borderRadius: BorderRadius.circular(10),
           hoverColor: scheme.onSurface.withValues(alpha: 0.05),
           onTap: () => _jumpToSearchEntry(e),
+          excludeFromSemantics: true,
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
             child: Row(

@@ -23,7 +23,7 @@ mixin _SearchBuild on _SearchServiceCore {
       if (existing != null && existing.available) return existing;
       return _buildAndOpenLocked(
         full: _needsFullBuild(),
-        failMessage: '索引构建失败',
+        failMessage: currentL10n().searchIndexBuildFailed,
       );
     });
   }
@@ -31,7 +31,9 @@ mixin _SearchBuild on _SearchServiceCore {
   /// 强制全量重建索引（设置页「重建索引」）。经构建门串行；失败降级 error。
   Future<void> rebuild() async {
     if (_disposed || !enabled) return;
-    await _serialize(() => _rebuildInGate(full: true, failMessage: '索引重建失败'));
+    await _serialize(
+      () => _rebuildInGate(full: true, failMessage: currentL10n().searchIndexRebuildFailed),
+    );
   }
 
   /// 增量重建索引（`.lrc` 子开关切换后调用）：只处理脏文档，完成后重开只读连接。
@@ -48,7 +50,10 @@ mixin _SearchBuild on _SearchServiceCore {
     if (override != null) return override();
     if (!enabled) return;
     await _serialize(
-      () => _rebuildInGate(full: _needsFullBuild(), failMessage: '索引增量更新失败'),
+      () => _rebuildInGate(
+        full: _needsFullBuild(),
+        failMessage: currentL10n().searchIndexIncrementalFailed,
+      ),
     );
   }
 
@@ -79,7 +84,7 @@ mixin _SearchBuild on _SearchServiceCore {
     try {
       await ensureIndex();
     } catch (err) {
-      Log.w('search', '启动预构建索引失败（静默降级）: $err');
+      Log.w('search', 'startup prebuild index failed (degrading silently): $err');
     }
   }
 
@@ -115,7 +120,9 @@ mixin _SearchBuild on _SearchServiceCore {
     if (executor == null) {
       final lib = _ensureLib();
       if (lib == null) {
-        _status = LocalSearchStatus.error('未找到索引器模块');
+        _status = LocalSearchStatus.error(
+          currentL10n().searchIndexerModuleMissing,
+        );
         return null;
       }
     }
@@ -158,7 +165,9 @@ mixin _SearchBuild on _SearchServiceCore {
   SearchIndex? _openIndexLocked() {
     final lib = _lib;
     if (lib == null) {
-      _status = LocalSearchStatus.error('未找到索引器模块');
+      _status = LocalSearchStatus.error(
+        currentL10n().searchIndexerModuleMissing,
+      );
       return null;
     }
     _closeIndexLocked();
@@ -168,7 +177,7 @@ mixin _SearchBuild on _SearchServiceCore {
       libraryDbPath: _libraryDbPath(),
     );
     if (index == null) {
-      _status = LocalSearchStatus.error('EraStore 索引不可用（缺失或元数据不符）');
+      _status = LocalSearchStatus.error(currentL10n().searchIndexUnavailable);
       return null;
     }
     // T4.3 §5.5.3：数据包与索引 / 原生库必须同源（只比 id，不在 Dart 重算哈希）。
@@ -177,7 +186,7 @@ mixin _SearchBuild on _SearchServiceCore {
     if (dataPackProblem != null) {
       index.close();
       _status = LocalSearchStatus.error(dataPackProblem);
-      Log.w('search', '数据包校验失败，索引停用: $dataPackProblem');
+      Log.w('search', 'data pack check failed, index disabled: $dataPackProblem');
       return null;
     }
     _index = index;
@@ -204,13 +213,13 @@ mixin _SearchBuild on _SearchServiceCore {
       // 打开 / 校验即缓存健康快照，UI 只读缓存（不在设置页做 IO）。
       _healthSnapshot = health;
       if (health == null) {
-        Log.w('search', 'era_search_health 无可用载荷：跳过数据包校验');
+        Log.w('search', 'era_search_health returned no payload: skipping data pack check');
         return null;
       }
       return checkDataPackHealth(health);
     } catch (err) {
       _healthSnapshot = null;
-      Log.w('search', '数据包校验异常（已忽略）: $err');
+      Log.w('search', 'data pack check error (ignored): $err');
       return null;
     }
   }
@@ -226,7 +235,7 @@ mixin _SearchBuild on _SearchServiceCore {
     final lib = _lib;
     final soPath = _soPath;
     if (lib == null || soPath == null) {
-      _buildFailure = '索引器模块未加载';
+      _buildFailure = currentL10n().searchIndexerNotLoaded;
       return false;
     }
 
@@ -260,15 +269,18 @@ mixin _SearchBuild on _SearchServiceCore {
       );
       if (_disposed) return false;
       if (code != 0) {
-        _buildFailure = responseErrorMessage(text, 'era_index_run 退出码 $code');
-        Log.w('search', '索引构建失败（exit=$code）: $text');
+        _buildFailure = responseErrorMessage(
+          text,
+          currentL10n().searchIndexRunExit(code: code),
+        );
+        Log.w('search', 'index build failed (exit=$code): $text');
         return false;
       }
       lastResult = IndexerRunResult.fromJson(decodeIndexerJson(text));
       return true;
     } catch (err) {
       _buildFailure = '$err';
-      Log.w('search', '索引构建异常: $err');
+      Log.w('search', 'index build error: $err');
       return false;
     } finally {
       callable.close();

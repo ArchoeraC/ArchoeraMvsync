@@ -19,5 +19,5 @@ pub fn main(init: std.process.Init.Minimal) !void {
         if (n == 0) break;
         total += n;
     }
-    std.debug.print("解码 {d} 样本\n", .{total});
+    std.debug.print("decoded {d} samples\n", .{total});
 }

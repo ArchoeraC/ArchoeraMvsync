@@ -4,17 +4,6 @@
 #include <cstring>
 #include <string>
 
-// 原生 `archoerashell` 入口（Rust staticlib，见 app/core/shell）。
-// 在 GTK/Flutter 初始化之前拦截子命令：命令行调用完全不加载 Flutter 引擎。
-extern "C" int archoera_shell_main(int argc, char** argv);
-
-static bool has_shell_subcommand(int argc, char** argv) {
-  for (int i = 1; i < argc; i++) {
-    if (std::strcmp(argv[i], "archoerashell") == 0) return true;
-  }
-  return false;
-}
-
 // 「以 X11 启动」偏好文件：`<数据目录>/linux-backend`，内容 `x11` 表示下次
 // 启动走 XWayland。路径推导必须与 Dart 侧
 // `lib/services/platform/linux_backend.dart`（`resolveDataDir()`）一致：
@@ -73,29 +62,26 @@ static void apply_backend_flag(int* argc, char** argv) {
   argv[dst] = nullptr;
   *argc = dst;
 
-  const char* source = "命令行";
+  const char* source = "command line";
   if (backend == nullptr && x11_preference_enabled()) {
     const char* display = g_getenv("DISPLAY");
     if (display != nullptr && display[0] != '\0') {
       backend = "x11";
-      source = "设置项";
+      source = "setting";
     } else {
       std::fprintf(stderr,
-                   "[launch] 已选择「以 X11 启动」但 DISPLAY 未设置，"
-                   "本次回退自动后端\n");
+                   "[launch] X11 launch selected but DISPLAY is not set; "
+                   "falling back to the automatic backend for this launch\n");
     }
   }
   if (backend == nullptr) return;  // 未显式指定：交给环境变量 / GDK 默认
   g_setenv("GDK_BACKEND", backend, TRUE);
   // 启动后端落 stderr：桌面条目启动时 stdout/stderr 通常丢到 /dev/null，
   // 但终端/开发场景能直接看到，崩溃报告里的环境也能对上。
-  std::fprintf(stderr, "[launch] GDK_BACKEND=%s（%s指定）\n", backend, source);
+  std::fprintf(stderr, "[launch] GDK_BACKEND=%s (set by %s)\n", backend, source);
 }
 
 int main(int argc, char** argv) {
-  if (has_shell_subcommand(argc, argv)) {
-    return archoera_shell_main(argc, argv);
-  }
   apply_backend_flag(&argc, argv);
   g_autoptr(MyApplication) app = my_application_new();
   return g_application_run(G_APPLICATION(app), argc, argv);

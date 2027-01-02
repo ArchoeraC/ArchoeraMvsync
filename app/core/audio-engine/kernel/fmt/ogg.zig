@@ -432,14 +432,14 @@ fn buildPage(
     std.mem.writeInt(u32, buf.items[22..26], crc, .little);
 }
 
-test "ogg: CRC-32 非反射与已知向量" {
+test "ogg: CRC-32 non-reflected with known vectors" {
     // "123456789" 的 CRC-32/MPEG-2（poly 0x04C11DB7，init 0，无输出异或）= 0x0376E6E7
     var c: u32 = 0;
     for ("123456789") |b| c = crcUpdate(c, b);
     try testing.expectEqual(@as(u32, 0x89A1897F), c);
 }
 
-test "ogg: 页解析与 CRC 回填自洽" {
+test "ogg: page parse and CRC backfill are self-consistent" {
     var buf = std.ArrayList(u8).empty;
     defer buf.deinit(testing.allocator);
     try buildPage(&buf, testing.allocator, HEADER_TYPE_BOS, 0, 0x1234, 0, &[_]u8{ 10, 5, 255, 3 }, &@as([273]u8, @splat(0)));
@@ -458,7 +458,7 @@ fn repeatByte(comptime byte: u8, comptime n: usize) [n]u8 {
     return @splat(byte);
 }
 
-test "ogg: Demux 单页内 packet 重组（lacing 分段）" {
+test "ogg: demux reassembles packets within one page (lacing segments)" {
     var page_buf = std.ArrayList(u8).empty;
     defer page_buf.deinit(testing.allocator);
     // 三个 packet：5 字节 / 260 字节（255+5 跨段） / 3 字节
@@ -501,7 +501,7 @@ fn buildThreePages(allocator: std.mem.Allocator, serial: u32) ![]u8 {
     return one.toOwnedSlice(allocator);
 }
 
-test "ogg: scanTailPage 命中末页 granule/EOS 并恢复读位置" {
+test "ogg: scanTailPage finds the last page granule/EOS and restores the read position" {
     const serial: u32 = 0xDEADBEEF;
     const data = try buildThreePages(testing.allocator, serial);
     defer testing.allocator.free(data);
@@ -518,7 +518,7 @@ test "ogg: scanTailPage 命中末页 granule/EOS 并恢复读位置" {
     try testing.expect((try scanTailPage(&reader, 0)) != null);
 }
 
-test "ogg: scanTailPage 末页截断/损坏 → 退前一页（无 EOS）" {
+test "ogg: scanTailPage with a truncated or corrupted last page -> falls back (no EOS)" {
     const serial: u32 = 7;
     const data = try buildThreePages(testing.allocator, serial);
     defer testing.allocator.free(data);
@@ -537,7 +537,7 @@ test "ogg: scanTailPage 末页截断/损坏 → 退前一页（无 EOS）" {
     try testing.expect(!tail2.eos);
 }
 
-test "ogg: scanTailPage 过小输入 + callback random_access 语义" {
+test "ogg: scanTailPage on very small input + callback random_access semantics" {
     var small = io.Reader.openMem("OggS");
     try testing.expect((try scanTailPage(&small, 0)) == null);
 

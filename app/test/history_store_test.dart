@@ -31,7 +31,7 @@ void main() {
   Track track(String id, String title, {String source = 'local'}) =>
       Track(id: id, title: title, source: source);
 
-  test('记录与去重置顶', () async {
+  test('records and dedupes to the top', () async {
     final store = HistoryStore.shared;
     store.record(track('a', 'A'));
     // 同步直写极快，多次记录可能落在同一毫秒（played_at 相同由 rowid
@@ -49,7 +49,7 @@ void main() {
     expect(store.count(), 2);
   });
 
-  test('上限裁剪：超限只保留最新', () {
+  test('cap trimming: only the newest are kept past the cap', () {
     final store = HistoryStore.shared;
     for (var i = 1; i <= 5; i++) {
       store.record(track('t$i', 'T$i'), limit: 3);
@@ -59,7 +59,7 @@ void main() {
     expect(entries.map((e) => e.track.id).toList(), ['t5', 't4', 't3']);
   });
 
-  test('不限制：limit=null 不裁剪', () {
+  test('unbounded: limit=null does no trimming', () {
     final store = HistoryStore.shared;
     for (var i = 1; i <= 10; i++) {
       store.record(track('t$i', 'T$i'), limit: null);
@@ -67,7 +67,7 @@ void main() {
     expect(store.entries().length, 10);
   });
 
-  test('trim 按新上限立即裁剪', () {
+  test('trim applies the new cap immediately', () {
     final store = HistoryStore.shared;
     for (var i = 1; i <= 5; i++) {
       store.record(track('t$i', 'T$i'));
@@ -78,7 +78,7 @@ void main() {
     expect(entries.map((e) => e.track.id).toList(), ['t5', 't4']);
   });
 
-  test('remove 与 clear', () {
+  test('remove and clear', () {
     final store = HistoryStore.shared;
     store.record(track('a', 'A'));
     store.record(track('b', 'B'));

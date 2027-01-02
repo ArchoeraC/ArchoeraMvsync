@@ -104,13 +104,13 @@ int main(int argc, char **argv)
     char msg[192];
 
     d = decoder_open(path);
-    CHECK(d != NULL, "打开 start_time fixture");
+    CHECK(d != NULL, "start_time fixture opened");
     if (!d) return 2;
     sr = decoder_sample_rate(d);
     ch = decoder_channels(d);
     fprintf(stderr, "        codec=%s sr=%d ch=%d\n",
             decoder_codec_name(d), sr, ch);
-    CHECK(sr > 0 && ch > 0, "源参数有效");
+    CHECK(sr > 0 && ch > 0, "source parameters valid");
     if (sr <= 0 || ch <= 0) { decoder_close(d); return 2; }
 
     ref_cap = (long long)(sr * 2.0 + sr) * ch; /* fixture 媒体时长 1s，留余量 */
@@ -119,26 +119,26 @@ int main(int argc, char **argv)
     if (!ref || !got) { decoder_close(d); free(ref); free(got); return 2; }
     ref_len = drain_f32(d, ref, ref_cap, ch, 0);
     decoder_close(d);
-    CHECK(ref_len > 0, "整曲参考解码产出 PCM");
+    CHECK(ref_len > 0, "reference decode produced full-track PCM");
     /* 参考必须从媒体 0 起：约 1s，而不是容器 start_time + 1s。 */
     CHECK(ref_len / ch >= sr / 2 && ref_len / ch <= (long long)(sr * 1.5),
-          "参考从媒体 0 起（约 1s）");
+          "reference starts at media 0 (~1 s)");
 
     target_sample = (long long)target_ms * sr / 1000;
     if (target_sample + probe_frames >= ref_len / ch) {
-        CHECK(0, "目标样本落在参考范围内");
+        CHECK(0, "target sample within reference range");
         free(ref); free(got); return 1;
     }
 
     d = decoder_open(path);
-    CHECK(d != NULL, "seek 用例打开 fixture");
+    CHECK(d != NULL, "seek case opened fixture");
     if (!d) { free(ref); free(got); return 2; }
-    CHECK(decoder_seek_ms(d, target_ms) == 0, "decoder_seek_ms 返回 0");
+    CHECK(decoder_seek_ms(d, target_ms) == 0, "decoder_seek_ms returned 0");
     {
         long long n = drain_f32(d, got, (probe_frames + 16) * ch, ch,
                                 probe_frames);
         decoder_close(d);
-        CHECK(n >= probe_frames * ch, "seek 后取到足够探测样本");
+        CHECK(n >= probe_frames * ch, "enough probe samples after seek");
         if (n < probe_frames * ch) { free(ref); free(got); return 1; }
     }
 
@@ -164,7 +164,7 @@ int main(int argc, char **argv)
         }
     }
     snprintf(msg, sizeof(msg),
-             "seek %dms 后内容对齐媒体目标（lag=%lld 样本，maxdiff=%.2e）",
+             "seek %d ms aligns with media target (lag=%lld samples, maxdiff=%.2e)",
              target_ms, best_lag, best);
     CHECK(best <= 1e-4, msg);
 

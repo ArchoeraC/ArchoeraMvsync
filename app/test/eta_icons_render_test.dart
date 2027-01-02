@@ -54,10 +54,10 @@ void main() {
         blackPixels++;
       }
     }
-    expect(blackPixels, greaterThan(200), reason: '字形应真实渲染出黑色像素（字体接入成功）');
+    expect(blackPixels, greaterThan(200), reason: 'the glyph must render real black pixels (the font is wired up)');
   });
 
-  testWidgets('AppLogo 颜色跟随 Theme.colorScheme.primary', (tester) async {
+  testWidgets('the AppLogo color follows Theme.colorScheme.primary', (tester) async {
     Future<Icon> pumpLogo(Color primary) async {
       await tester.pumpWidget(
         MaterialApp(

@@ -39,7 +39,7 @@ fn b64_decode(s: &str) -> Result<Vec<u8>, base64::DecodeError> {
 
 /// AES-128-CBC + PKCS7 padding → base64
 fn aes_cbc_encrypt_base64(plain: &[u8], key: &[u8], iv: &[u8]) -> String {
-    let cipher = Aes128CbcEnc::new_from_slices(key, iv).expect("key/iv 长度必须为 16");
+    let cipher = Aes128CbcEnc::new_from_slices(key, iv).expect("key/iv length must be 16");
     b64_encode(&cipher.encrypt_padded_vec::<Pkcs7>(plain))
 }
 
@@ -49,11 +49,11 @@ fn aes_cbc_decrypt_string(
     key: &[u8],
     iv: &[u8],
 ) -> Result<String, anyhow::Error> {
-    let cipher = Aes128CbcDec::new_from_slices(key, iv).expect("key/iv 长度必须为 16");
+    let cipher = Aes128CbcDec::new_from_slices(key, iv).expect("key/iv length must be 16");
     let bytes = b64_decode(cipher_b64)?;
     let dec = cipher
         .decrypt_padded_vec::<Pkcs7>(&bytes)
-        .map_err(|e| anyhow::anyhow!("AES 解密失败: {e:?}"))?;
+        .map_err(|e| anyhow::anyhow!("AES decrypt failed: {e:?}"))?;
     Ok(String::from_utf8_lossy(&dec).into_owned())
 }
 

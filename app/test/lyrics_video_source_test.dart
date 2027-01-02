@@ -32,31 +32,31 @@ LyricCandidate<Map<String, String>> _candidate(
 
 void main() {
   group('bilibiliLyricTitle', () {
-    test('优先取《…》里的歌名', () {
+    test('prefers the song name inside book-title marks', () {
       expect(bilibiliLyricTitle('【原创曲】为女则刚！原创歌曲《女也》完整版来了'), '女也');
       expect(bilibiliLyricTitle('【4K修复】《晴天》官方MV'), '晴天');
       expect(bilibiliLyricTitle('《电影名》主题曲《歌名》'), '歌名');
     });
 
-    test('没有书名号时清理包装与修饰词', () {
+    test('strips packaging and modifiers when there are no book-title marks', () {
       expect(bilibiliLyricTitle('【MV】七里香（完整版）'), '七里香');
       expect(bilibiliLyricTitle('【高音质】夜曲 官方MV'), '夜曲');
       expect(bilibiliLyricTitle('[4K] 稻香 1080P'), '稻香');
       expect(bilibiliLyricTitle('  - 晴天 -  '), '晴天');
     });
 
-    test('非视频源保持原曲名', () {
+    test('non-video sources keep the original title', () {
       final track = Track(id: '1', title: '【测试】歌名', source: 'netease');
       expect(lyricSearchTitle(track), '【测试】歌名');
     });
   });
 
-  group('视频源歌词关键词', () {
-    test('只取清洗后的歌名，不拼 UP 主名', () {
+  group('video source lyrics keywords', () {
+    test('uses only the cleaned title without the uploader name', () {
       expect(buildLyricSearchKeyword(_bili('【原创】《女也》完整版')), '女也');
     });
 
-    test('普通源仍拼曲名 + 歌手', () {
+    test('regular sources still combine title + artist', () {
       const track = Track(
         id: '1',
         title: '晴天',
@@ -67,8 +67,8 @@ void main() {
     });
   });
 
-  group('视频源候选匹配', () {
-    test('UP 主不是演唱者时仍可按歌名命中', () {
+  group('video source candidate matching', () {
+    test('matches by title even when the uploader is not the singer', () {
       final best = pickBestCandidate([
         _candidate('女也', artist: '楼亭君', duration: 300000),
         _candidate('别的歌', artist: '楼亭君', duration: 300000),
@@ -76,14 +76,14 @@ void main() {
       expect(best?.name, '女也');
     });
 
-    test('同名但时长相差过大仍被丢弃', () {
+    test('a same-name candidate with a very different duration is still dropped', () {
       final best = pickBestCandidate([
         _candidate('女也', artist: '别人', duration: 90000),
       ], _bili('《女也》', duration: 300000));
       expect(best, isNull);
     });
 
-    test('歌手命中时优先选更匹配的候选', () {
+    test('prefers the better matching candidate when the artist matches', () {
       final best = pickBestCandidate([
         _candidate('女也', artist: '别人', duration: 300000),
         _candidate('女也', artist: '楼亭君', duration: 300000),

@@ -12,6 +12,7 @@ import '../core/config.dart';
 import '../core/request.dart';
 import '../core/types.dart';
 import '../core/vip.dart';
+import '../../../l10n/l10n.dart' show currentL10n;
 
 Future<Map<String, dynamic>?> _fetchProfile() async {
   try {
@@ -63,7 +64,7 @@ QmModule qmUserDetail = (_) async {
     return <String, dynamic>{
       'code': 301,
       'loggedIn': false,
-      'message': '未登录 QM 账号',
+      'message': currentL10n().qqErrNotLoggedIn,
     };
   }
 

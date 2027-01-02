@@ -21,6 +21,7 @@ import 'dart:io';
 import 'config.dart';
 import 'crypto.dart';
 import 'session.dart';
+import '../../../l10n/l10n.dart' show currentL10n;
 
 /// KG 接口/传输错误
 class KgApiException implements Exception {
@@ -41,7 +42,9 @@ Future<Map<String, dynamic>> kgRequest(
   final text = await kgHttpGet(url, headers: headers, timeout: timeout);
   final body = jsonDecode(kgCleanResponse(text));
   if (body is! Map<String, dynamic>) {
-    throw KgApiException('KG 响应异常: ${body.runtimeType}');
+    throw KgApiException(
+      currentL10n().kgErrResponseBadShape(type: '${body.runtimeType}'),
+    );
   }
   _checkKgCode(body);
   return body;
@@ -204,7 +207,9 @@ Future<dynamic> kgGatewayRequest(
   try {
     body = jsonDecode(kgCleanResponse(text));
   } on FormatException {
-    throw KgApiException('KG $path 响应不是 JSON: ${text.trim()}');
+    throw KgApiException(
+      currentL10n().kgErrNotJson(path: path, preview: text.trim()),
+    );
   }
   if (body is Map) _checkKgCode(body, path: path);
   return body;
@@ -218,5 +223,7 @@ void _checkKgCode(Map body, {String? path}) {
   if (numeric == 0 || numeric == 200) return;
   final label = path == null ? 'KG' : 'KG $path';
   final detail = body['error_msg'] ?? body['errmsg'] ?? body['msg'] ?? '$body';
-  throw KgApiException('$label error_code=$numeric: $detail');
+  throw KgApiException(
+    currentL10n().kgErrGateCode(label: label, code: numeric, detail: '$detail'),
+  );
 }

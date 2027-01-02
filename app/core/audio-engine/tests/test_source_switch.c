@@ -59,62 +59,62 @@ static void check_drop_math(void)
 {
     /* 无交叠 / 负交叠 / NaN → 0 */
     CHECK(archoera_mediaengine_stage_drop_samples(1000, 2, 48000, 10.0, 10.0, 1.0) == 0,
-          "old==next → 0");
+          "old==next -> 0");
     CHECK(archoera_mediaengine_stage_drop_samples(1000, 2, 48000, 5.0, 10.0, 1.0) == 0,
-          "old<next（clamp）→ 0");
+          "old<next (clamp) -> 0");
     CHECK(archoera_mediaengine_stage_drop_samples(1000, 2, 48000, NAN, 0.0, 1.0) == 0,
-          "NaN → 0");
+          "NaN -> 0");
 
     /* 正常交叠：drop 10ms @48k = 480 帧 × 2ch = 960 样本 */
     CHECK(archoera_mediaengine_stage_drop_samples(1000, 2, 48000, 10.0, 0.0, 1.0) == 960,
-          "10ms@48k/2ch → 960");
+          "10ms@48k/2ch -> 960");
     CHECK(archoera_mediaengine_stage_drop_samples(1000, 2, 48000, 20.0, 10.0, 1.0) == 960,
-          "相对交叠 10ms → 960");
+          "relative overlap 10 ms -> 960");
 
     /* 四舍五入：1.5ms@1000Hz → 2 帧 × 2ch = 4 */
     CHECK(archoera_mediaengine_stage_drop_samples(1000, 2, 1000, 1.5, 0.0, 1.0) == 4,
-          "1.5ms@1000Hz 四舍五入 → 4");
+          "1.5 ms @1000 Hz rounds -> 4");
     /* 0.4ms@1000Hz → 0 帧 → 0 */
     CHECK(archoera_mediaengine_stage_drop_samples(1000, 2, 1000, 0.4, 0.0, 1.0) == 0,
-          "0.4ms@1000Hz → 0");
+          "0.4ms@1000Hz -> 0");
 
     /* 超过暂存量 → 全丢 */
     CHECK(archoera_mediaengine_stage_drop_samples(1000, 2, 48000, 100.0, 0.0, 1.0) == 1000,
-          "交叠 > 暂存 → 全丢");
+          "overlap > staged -> drop all");
     /* 正好等于暂存量 */
     CHECK(archoera_mediaengine_stage_drop_samples(1000, 2, 1000, 500.0, 0.0, 1.0) == 1000,
-          "交叠 == 暂存 → 全丢（1000）");
+          "overlap == staged -> drop all (1000)");
     /* 半帧余量：staged=1001 只需丢 1000，剩 1 样本 */
     CHECK(archoera_mediaengine_stage_drop_samples(1001, 2, 1000, 500.0, 0.0, 1.0) == 1000,
-          "staged=1001 交叠 1000 → 丢 1000（留 1 样本）");
+          "staged=1001 overlap 1000 -> drop 1000 (1 sample left)");
     /* staged=999 交叠 1000 → 不足 → 全丢 */
     CHECK(archoera_mediaengine_stage_drop_samples(999, 2, 1000, 500.0, 0.0, 1.0) == 999,
-          "staged=999 不足 → 全丢");
+          "staged=999 too small -> drop all");
 
     /* 参数非法 */
     CHECK(archoera_mediaengine_stage_drop_samples(0, 2, 48000, 100.0, 0.0, 1.0) == 0,
-          "staged==0 → 0");
+          "staged==0 -> 0");
     CHECK(archoera_mediaengine_stage_drop_samples(1000, 0, 48000, 100.0, 0.0, 1.0) == 0,
-          "ch<=0 → 0");
+          "ch<=0 -> 0");
     CHECK(archoera_mediaengine_stage_drop_samples(1000, 2, 0, 100.0, 0.0, 1.0) == 0,
-          "rate<=0 → 0");
+          "rate<=0 -> 0");
     CHECK(archoera_mediaengine_stage_drop_samples(1000, -1, 48000, 100.0, 0.0, 1.0) == 0,
-          "ch<0 → 0");
+          "ch<0 -> 0");
 
     /* 变速：stage 存的是变速后输出 PCM，10ms 媒体在 2× 时只有 5ms 样本。 */
     CHECK(archoera_mediaengine_stage_drop_samples(1000, 2, 48000, 10.0, 0.0, 2.0) == 480,
-          "2× 变速：10ms 媒体 → 240 帧/480 样本");
+          "2x speed: 10 ms media -> 240 frames/480 samples");
     CHECK(archoera_mediaengine_stage_drop_samples(4000, 2, 48000, 10.0, 0.0, 0.5) == 1920,
-          "0.5× 变速：10ms 媒体 → 960 帧/1920 样本");
+          "0.5x speed: 10 ms media -> 960 frames/1920 samples");
     CHECK(archoera_mediaengine_stage_drop_samples(1000, 2, 48000, 10.0, 0.0, 0.0) == 960,
-          "非法 speed → 按 1× 兜底");
+          "invalid speed -> falls back to 1x");
 
     /* stage 首样本媒体时间 = PCM 回调块起点；旧实现多减一个块时长，
        每次切档都会多丢一块（声音前跳）。 */
     CHECK(era_mediaengine_stage_block_origin_ms(5944.0) == 5944.0,
-          "stage 首块起点 = 回调块起点（不再回退块时长）");
+          "stage first block origin = callback block origin (no extra block rollback)");
     CHECK(era_mediaengine_stage_block_origin_ms(0.0) == 0.0,
-          "stage 首块起点 0 保持 0");
+          "stage first block origin 0 stays 0");
 }
 
 /* ── A2. 覆盖性校验：新源必须真的覆盖旧解码游标，才允许无缝续接 ── */
@@ -125,44 +125,44 @@ static void check_stage_covers(void)
     const size_t staged = frames * 2u;
 
     CHECK(archoera_mediaengine_stage_covers(staged, 2, 48000, 12345.0, 0.0, 1.0) == 1,
-          "游标落在暂存区间内 → 可切换");
+          "cursor inside staged range -> switch allowed");
     CHECK(archoera_mediaengine_stage_covers(staged, 2, 48000,
                                             19995.0, 0.0, 1.0) == 1,
-          "游标贴近暂存末端（≤5ms）→ 可切换");
+          "cursor near staged end (<=5 ms) -> switch allowed");
     CHECK(archoera_mediaengine_stage_covers(staged, 2, 48000,
                                             20010.0, 0.0, 1.0) == 0,
-          "游标超出暂存末端 → 拒绝（否则回放/停滞）");
+          "cursor past staged end -> rejected (otherwise replay/stall)");
     CHECK(archoera_mediaengine_stage_covers(staged, 2, 48000,
                                             20003.0, 0.0, 1.0) == 0,
-          "游标仅超出暂存 3ms → 仍拒绝（旧 5ms 容差会丢 3ms 内容）");
+          "cursor only 3 ms past staged end -> still rejected (old 5 ms tolerance dropped 3 ms)");
     CHECK(archoera_mediaengine_stage_covers(staged, 2, 48000,
                                             5000.0, 10000.0, 1.0) == 0,
-          "新源起点晚于游标 → 拒绝（否则跳播）");
+          "new source origin later than cursor -> rejected (otherwise skip)");
     CHECK(archoera_mediaengine_stage_covers(staged, 2, 48000,
                                             9996.0, 10000.0, 1.0) == 0,
-          "新源起点晚 4ms → 拒绝（旧 5ms 容差会跳 4ms）");
+          "new source origin 4 ms later -> rejected (old 5 ms tolerance skipped 4 ms)");
     CHECK(archoera_mediaengine_stage_covers(staged, 2, 48000,
                                             9999.99, 10000.0, 1.0) == 1,
-          "起点误差 <半样本 → 取整吸收，可切换");
+          "origin error < half sample -> absorbed by rounding, switch allowed");
     CHECK(archoera_mediaengine_stage_covers(staged, 2, 48000,
                                             10002.0, 10000.0, 1.0) == 1,
-          "起点早于游标 2ms（可裁剪交叠）→ 可切换");
+          "origin 2 ms before cursor (overlap trimmable) -> switch allowed");
     CHECK(archoera_mediaengine_stage_covers(0, 2, 48000, 0.0, 0.0, 1.0) == 1,
-          "无预解码但游标≈起点（同批提交）→ 允许");
+          "no predecode but cursor ~= origin (same batch commit) -> allowed");
     CHECK(archoera_mediaengine_stage_covers(0, 2, 48000, 1000.0, 0.0, 1.0) == 0,
-          "无预解码且游标远离起点 → 拒绝");
+          "no predecode and cursor far from origin -> rejected");
     CHECK(archoera_mediaengine_stage_covers(staged, 0, 48000, 100.0, 0.0, 1.0) == 0,
-          "ch<=0 → 拒绝");
+          "ch<=0 -> rejected");
     CHECK(archoera_mediaengine_stage_covers(staged, 2, 0, 100.0, 0.0, 1.0) == 0,
-          "rate<=0 → 拒绝");
+          "rate<=0 -> rejected");
     CHECK(archoera_mediaengine_stage_covers(staged, 2, 48000, NAN, 0.0, 1.0) == 0,
-          "NaN 游标 → 拒绝");
+          "NaN cursor -> rejected");
 
     /* 变速：20s 输出样本在 2× 时覆盖 40s 媒体；0.5× 时只覆盖 10s。 */
     CHECK(archoera_mediaengine_stage_covers(staged, 2, 48000, 30000.0, 0.0, 2.0) == 1,
-          "2× 变速：20s 输出覆盖 40s 媒体");
+          "2x speed: 20 s output covers 40 s of media");
     CHECK(archoera_mediaengine_stage_covers(staged, 2, 48000, 15000.0, 0.0, 0.5) == 0,
-          "0.5× 变速：20s 输出仅覆盖 10s 媒体");
+          "0.5x speed: 20 s output covers only 10 s of media");
 }
 
 /* ── B. 引擎端到端（headless，无设备）────────────────────────── */
@@ -420,12 +420,12 @@ static void run_engine_switch(const char *wav, const char *sdir, int sr,
         if (build_ref(wav, 0, &kref, engine_mode) == 0 && kref.n > 0) {
             base_ref = &kref;
         } else {
-            CHECK(0, "D EraAudio 参考解码（内核）");
+            CHECK(0, "D EraAudio reference decode (kernel)");
         }
     }
 
     e = archoera_mediaengine_create(wav, &cfg, NULL, sdir, errbuf, sizeof(errbuf));
-    CHECK(e != NULL, "B 引擎会话可创建（player_file=NULL，headless）");
+    CHECK(e != NULL, "B engine session created (player_file=NULL, headless)");
     if (!e) return;
 
     /* 建会话后立即提交两条命令（与首块解码同批消费：切换位置≈曲首之后一点点，
@@ -439,7 +439,7 @@ static void run_engine_switch(const char *wav, const char *sdir, int sr,
     archoera_mediaengine_command(e, "{\"type\":\"commit_source\"}");
 
     done = wait_done(e, 30000);
-    CHECK(done == 1, "B 引擎在预算内正常结束（未挂起）");
+    CHECK(done == 1, "B engine finished within budget (not hung)");
 
     /* 事件：ready / source_ready / source_switched 齐全，无 error */
     while (archoera_mediaengine_poll_event(e, ev, sizeof(ev)) > 0) {
@@ -455,21 +455,21 @@ static void run_engine_switch(const char *wav, const char *sdir, int sr,
         if (strstr(ev, "\"type\":\"error\"") ||
             strstr(ev, "\"type\":\"source_error\"")) saw_error = 1;
     }
-    CHECK(saw_ready, "B 收到 ready 事件");
-    CHECK(saw_source_ready, "B 收到 source_ready 事件");
-    CHECK(saw_switched, "B 收到 source_switched 事件");
-    CHECK(!saw_error, "B 无 error/source_error 事件");
+    CHECK(saw_ready, "B received ready event");
+    CHECK(saw_source_ready, "B received source_ready event");
+    CHECK(saw_switched, "B received source_switched event");
+    CHECK(!saw_error, "B has no error/source_error event");
 
     snprintf(pcm_path, sizeof(pcm_path), "%s/stream.pcm", sdir);
     ref_total = bl_total_frames(base_ref);
-    CHECK(ref_total > 0, "B 参考整曲解码产出 PCM");
+    CHECK(ref_total > 0, "B reference full-track decode produced PCM");
     CHECK(parse_stream_pcm(pcm_path, &eng) == 0 && eng.n > 0,
-          "B stream.pcm 可解析且非空");
+          "B stream.pcm parses and is non-empty");
     eng_total = bl_total_frames(&eng);
 
     /* 切换发生在曲中（非退化：旧源未整曲解完就提交） */
     CHECK(switched_ms > 0.0 && switched_ms < (double)ref_total * 1000.0 / sr - 200.0,
-          "B 切换位置在曲中（非退化）");
+          "B switch position mid-track (not degenerate)");
 
     /* 无缺口、无整段重复：总帧数应落在 [ref, ref + <1ms 交叠上界]。
        next_start 截断到 ms 带来的交叠 ≤ rate/1000 帧，留少量余量。 */
@@ -478,8 +478,8 @@ static void run_engine_switch(const char *wav, const char *sdir, int sr,
         int64_t lo = ref_total - (int64_t)(sr / 1000) - 64;
         /* 允许 <1ms 的毫秒级 seek 落点误差（无 position_samples 的内核格式
            会用 position_ms 兜底裁剪），但缺一个解码块（≥1024 帧）仍会失败。 */
-        CHECK(eng_total >= lo, "B 总帧数 ≥ 整曲 − <1ms（无整块缺口）");
-        CHECK(eng_total <= hi, "B 总帧数 ≤ 整曲 + <1ms 交叠（无重复）");
+        CHECK(eng_total >= lo, "B total frames >= full track - <1 ms (no missing block)");
+        CHECK(eng_total <= hi, "B total frames <= full track + <1 ms overlap (no duplication)");
         fprintf(stderr, "        ref_total=%lld eng_total=%lld switched=%.0fms\n",
                 (long long)ref_total, (long long)eng_total, switched_ms);
     }
@@ -503,7 +503,7 @@ static void run_engine_switch(const char *wav, const char *sdir, int sr,
 
         memset(&ref2, 0, sizeof(ref2));
         if (build_ref(wav, start_ms, &ref2, engine_mode) != 0 || ref2.n <= 0) {
-            CHECK(0, "B 新源区参考解码");
+            CHECK(0, "B reference decode of new source region");
         } else {
             probes[0] = 100;
             probes[1] = start_ms - 250;
@@ -517,7 +517,7 @@ static void run_engine_switch(const char *wav, const char *sdir, int sr,
                 if (bl_window(&eng, sr, probes[i], frames, l, r) != 0 ||
                     bl_window(cmp[i], sr, probes[i], frames, l2, r2) != 0) {
                     ok = 0;
-                    fprintf(stderr, "        probe[%d]=%dms 窗口缺失\n",
+                    fprintf(stderr, "        probe[%d]=%d ms window missing\n",
                             i, probes[i]);
                     break;
                 }
@@ -530,7 +530,7 @@ static void run_engine_switch(const char *wav, const char *sdir, int sr,
                 if (md > 1e-3) { ok = 0; fprintf(stderr,
                     "        probe %dms diff=%.6f\n", probes[i], md); }
             }
-            CHECK(ok, "B 接缝前后窗口与对应参考一致（≤1e-3）");
+            CHECK(ok, "B windows around the seam match reference (<=1e-3)");
         }
         bl_free(&ref2);
         free(l); free(r); free(l2); free(r2);
@@ -556,7 +556,7 @@ static void run_rate_lock(const char *old_wav, const char *new_wav,
 
     cfg.skip_encoder = true;
     e = archoera_mediaengine_create(old_wav, &cfg, NULL, sdir, errbuf, sizeof(errbuf));
-    CHECK(e != NULL, "C 引擎会话可创建（跨采样率）");
+    CHECK(e != NULL, "C engine session created (cross sample rate)");
     if (!e) return;
     {
         char cmd[1024];
@@ -567,7 +567,7 @@ static void run_rate_lock(const char *old_wav, const char *new_wav,
     /* 同批 commit：与 B 用例同法（预取线程可能在旧源解完前就被抢占，commit
        回执同样携带暂存输出格式，保证本断言确定性）。 */
     archoera_mediaengine_command(e, "{\"type\":\"commit_source\"}");
-    CHECK(wait_done(e, 30000) == 1, "C 跨采样率会话在预算内结束（未挂起）");
+    CHECK(wait_done(e, 30000) == 1, "C cross-rate session finished within budget (not hung)");
     while (archoera_mediaengine_poll_event(e, ev, sizeof(ev)) > 0) {
         if (strstr(ev, "\"type\":\"ready\"")) saw_ready = 1;
         if (strstr(ev, "\"type\":\"source_ready\"")) {
@@ -580,11 +580,11 @@ static void run_rate_lock(const char *old_wav, const char *new_wav,
             }
         }
     }
-    CHECK(saw_ready, "C 收到 ready 事件");
-    CHECK(saw_source_ready, "C 收到 source_ready 事件");
+    CHECK(saw_ready, "C received ready event");
+    CHECK(saw_source_ready, "C received source_ready event");
     CHECK(rate == old_sr,
-          "C 暂存输出采样率锁定为活动管线采样率（跨采样率切档不变速）");
-    CHECK(ch == 2, "C 暂存输出声道锁定为活动管线声道");
+          "C staged output sample rate locked to active pipeline rate (no speed change across rates)");
+    CHECK(ch == 2, "C staged output channels locked to active pipeline channels");
     fprintf(stderr, "        old_sr=%d staged_rate=%d staged_ch=%d\n",
             old_sr, rate, ch);
     archoera_mediaengine_destroy(e);
@@ -603,17 +603,17 @@ static void run_source_sync_case(const char *open_src, const char *stage_src, co
 
     cfg.skip_encoder = true;
     e = archoera_mediaengine_create(open_src, &cfg, NULL, sdir, errbuf, sizeof(errbuf));
-    CHECK(e != NULL, "E 引擎会话可创建（headless）");
+    CHECK(e != NULL, "E engine session created (headless)");
     if (!e) return;
     snprintf(cmd, sizeof(cmd), "{\"type\":\"prepare_source\",\"url\":\"%s\"}", stage_src);
     archoera_mediaengine_command(e, cmd);
     archoera_mediaengine_command(e, "{\"type\":\"commit_source\"}");
-    CHECK(wait_done(e, 30000) == 1, "E 引擎在预算内正常结束");
+    CHECK(wait_done(e, 30000) == 1, "E engine finished within budget");
 
     /* 引擎线程已退出：无并发，读活动源安全。 */
     active = archoera_mediaengine_source(e);
     CHECK(active != NULL && strcmp(active, stage_src) == 0,
-          "E commit 后活动源 == 暂存（新档位）URL");
+          "E after commit active source == staged (new tier) URL");
     archoera_mediaengine_destroy(e);
 }
 
@@ -647,12 +647,12 @@ int main(void)
 
     /* 12s 确定性源：足够长，保证旧源在首块之后仍远未 EOF（切换非退化）。 */
     sr = write_sine_wav(wav_path, 12.0, 44100);
-    CHECK(sr == 44100, "生成确定性 44.1k 立体声测试源");
+    CHECK(sr == 44100, "generated deterministic 44.1 kHz stereo test source");
     if (sr != 44100) return 2;
 
     /* 参考：同一配置整曲连续解码（窗口真值 + 总帧数） */
-    CHECK(build_ref(wav_path, 0, &ref, 0) == 0, "参考 pipeline_create");
-    CHECK(ref.n > 0, "参考整曲解码产出 PCM 块");
+    CHECK(build_ref(wav_path, 0, &ref, 0) == 0, "reference pipeline_create succeeded");
+    CHECK(ref.n > 0, "reference full-track decode produced PCM blocks");
 
     run_engine_switch(wav_path, sdir, sr, &ref, 0);
 
@@ -688,7 +688,7 @@ int main(void)
             }
         }
     } else {
-        perror("rate-lock 夹具");
+        perror("rate-lock fixture");
         g_fail = 1;
     }
 

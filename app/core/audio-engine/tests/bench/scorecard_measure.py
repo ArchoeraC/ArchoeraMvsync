@@ -40,35 +40,54 @@ def rss_sampler(pid, stop, out_peak, interval_s=0.002):
 
 
 PIN = ""
+# 公平口径开关（scorecard.py --ffmpeg-f32 / --ffmpeg-threads 写入）：
+#   FFMPEG_F32=True 时 ffmpeg 速度行解码输出 pcm_f32le/f32le（与 era/stable 的 f32 输出对齐，
+#   避免 s16 量化路径差异）；FFMPEG_THREADS 非空时作为 -threads N 置于 -i 前限制解码线程数。
+FFMPEG_F32 = False
+FFMPEG_THREADS = ""
 
 
 def run_measured(argv, timeout_s=180.0, err_path=None):
-    """执行一次解码并测量 wall/user/sys/peakRSS。返回 dict。"""
+    """执行一次解码并测量 wall/user/sys/peakRSS。返回 dict。
+
+    注：不用 Popen.wait(timeout=...)：带超时等待内部是退避轮询（最长 50ms 间隔），
+    会让短程解码的 wall 被量化/叠加最多 ~50ms 的固定延迟；这里用阻塞 waitpid
+    + 定时器看门狗，wall 只含进程真实存活时间。
+    """
     if err_path is None:
         err_path = argv[-1] + ".stderr"
     if PIN and shutil.which("taskset"):
         argv = ["taskset", "-c", PIN] + list(argv)
     ru0 = resource.getrusage(resource.RUSAGE_CHILDREN)
+    errf = open(err_path, "w")
     t0 = time.monotonic()
-    proc = subprocess.Popen(argv, stdout=subprocess.DEVNULL,
-                            stderr=open(err_path, "w"))
+    proc = subprocess.Popen(argv, stdout=subprocess.DEVNULL, stderr=errf)
     stop = threading.Event()
+    timed_out = threading.Event()
     peak = []
     th = threading.Thread(target=rss_sampler, args=(proc.pid, stop, peak), daemon=True)
     th.start()
-    try:
-        proc.wait(timeout=timeout_s)
-    except subprocess.TimeoutExpired:
-        proc.kill()
-        proc.wait(timeout=10)
-        stop.set()
-        th.join(timeout=2)
-        return {"rc": -9, "timeout": True, "wall_s": timeout_s,
-                "peak_rss_kb": (peak or [0])[0], "user_s": 0.0, "sys_s": 0.0}
+
+    def _watchdog():
+        timed_out.set()
+        try:
+            proc.kill()
+        except OSError:
+            pass
+
+    timer = threading.Timer(timeout_s, _watchdog)
+    timer.daemon = True
+    timer.start()
+    proc.wait()
     wall = time.monotonic() - t0
-    ru1 = resource.getrusage(resource.RUSAGE_CHILDREN)
+    timer.cancel()
     stop.set()
     th.join(timeout=2)
+    errf.close()
+    if timed_out.is_set():
+        return {"rc": -9, "timeout": True, "wall_s": timeout_s,
+                "peak_rss_kb": (peak or [0])[0], "user_s": 0.0, "sys_s": 0.0}
+    ru1 = resource.getrusage(resource.RUSAGE_CHILDREN)
     return {"rc": proc.returncode, "wall_s": round(wall, 4),
             "user_s": round(ru1.ru_utime - ru0.ru_utime, 4),
             "sys_s": round(ru1.ru_stime - ru0.ru_stime, 4),
@@ -111,24 +130,31 @@ def measure_reps(argv, reps, timeout_s=180.0, err_path=None):
 # ---------------------------------------------------------------- engine cmds
 
 def build_cmd(eng, inp, out, engine_bin):
-    """返回 (argv, kind, out_path)。kind: f32wav|s16raw|s16wav"""
+    """返回 (argv, kind, out_path)。kind: f32wav|f32raw|s16raw|s16wav"""
     base = os.path.basename(out)
     stem = out
     if eng == "era" or eng == "stable":
         mode = 1 if eng == "era" else 0
         return ([engine_bin, inp, "--engine-mode", str(mode),
                  "--player-file", stem, "--no-limiter"], "f32wav", stem)
+    fft = ["-threads", FFMPEG_THREADS] if FFMPEG_THREADS else []
     if eng == "ffmpeg":
-        return (["ffmpeg", "-y", "-loglevel", "error", "-i", inp, "-map", "a:0",
-                 "-vn", "-c:a", "pcm_s16le", "-f", "s16le", stem], "s16raw", stem)
+        if FFMPEG_F32:
+            return (["ffmpeg", "-y", "-loglevel", "error"] + fft +
+                    ["-i", inp, "-map", "a:0", "-vn", "-c:a", "pcm_f32le",
+                     "-f", "f32le", stem], "f32raw", stem)
+        return (["ffmpeg", "-y", "-loglevel", "error"] + fft +
+                ["-i", inp, "-map", "a:0", "-vn", "-c:a", "pcm_s16le",
+                 "-f", "s16le", stem], "s16raw", stem)
     if eng.startswith("ffmpeg-lib"):
         dec = eng.split("-", 1)[1]
-        return (["ffmpeg", "-y", "-loglevel", "error", "-c:a", dec, "-i", inp,
-                 "-map", "a:0", "-vn", "-c:a", "pcm_s16le", "-f", "s16le", stem],
-                "s16raw", stem)
+        return (["ffmpeg", "-y", "-loglevel", "error"] + fft +
+                ["-c:a", dec, "-i", inp, "-map", "a:0", "-vn",
+                 "-c:a", "pcm_s16le", "-f", "s16le", stem], "s16raw", stem)
     if eng == "ffmpeg-f32":  # 仅供 lossless 逐位比对的辅助路由（不进评分表）
-        return (["ffmpeg", "-y", "-loglevel", "error", "-i", inp, "-map", "a:0",
-                 "-vn", "-c:a", "pcm_f32le", "-f", "f32le", stem], "f32raw", stem)
+        return (["ffmpeg", "-y", "-loglevel", "error"] + fft +
+                ["-i", inp, "-map", "a:0", "-vn", "-c:a", "pcm_f32le",
+                 "-f", "f32le", stem], "f32raw", stem)
     if eng == "flac-d":
         return (["flac", "-d", "--silent", "-f", "--force-raw-format",
                  "--endian=little", "--sign=signed", "-o", stem, inp], "s16raw", stem)

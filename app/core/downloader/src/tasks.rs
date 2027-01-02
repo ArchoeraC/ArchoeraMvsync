@@ -117,7 +117,7 @@ async fn run_task(
         .filter(|u| !u.is_empty())
     {
         log::debug!(
-            "回退路径：使用播放管线预解析 URL 下载 quality_key={:?} ext={:?} url={}...",
+            "fallback: use pre-resolved URL from playback pipeline quality_key={:?} ext={:?} url={}...",
             request.pre_resolved_quality_key,
             request.pre_resolved_ext,
             url.chars().take(90).collect::<String>()
@@ -142,14 +142,14 @@ async fn run_task(
             Some(resolver) => resolver.resolve_play_url(&request, &cancel).await,
             // QM / Streaming / 未知音源：Rust 无自研解析 → 直接失败，
             // 交由 Dart 播放管线回退（§12.1）。
-            None => Err(anyhow::anyhow!("执行部分操作时发生错误")),
+            None => Err(anyhow::anyhow!("error occurred while performing part of the operation")),
         };
         match resolved_result {
             Ok(r) => r,
             Err(e) => {
                 set_phase(task_id, TaskPhase::Failed);
                 if cancel.load(Ordering::Relaxed) {
-                    push_error(task_id, "已取消", false, "resolving");
+                    push_error(task_id, "canceled", false, "resolving");
                 } else {
                     push_error(task_id, &e.to_string(), true, "resolving");
                 }
@@ -160,7 +160,7 @@ async fn run_task(
     };
     if cancel.load(Ordering::Relaxed) {
         set_phase(task_id, TaskPhase::Failed);
-        push_error(task_id, "已取消", false, "resolving");
+        push_error(task_id, "canceled", false, "resolving");
         persist_history();
         return;
     }
@@ -193,7 +193,7 @@ async fn run_task(
         (new_dest, new_tmp)
     };
     log::debug!(
-        "解析完成: quality_key={} file_ext={} → dest={}",
+        "resolve done: quality_key={} file_ext={} -> dest={}",
         resolved.quality_key,
         resolved.file_ext,
         dest.display()
@@ -205,7 +205,7 @@ async fn run_task(
             match decrypt_container_file(&dest, ext_hint.as_deref()) {
                 Ok(Some(new_path)) => dest = new_path,
                 Ok(None) => {}
-                Err(e) => log::warn!("处理失败: {} err={e}", dest.display()),
+                Err(e) => log::warn!("process failed: {} err={e}", dest.display()),
             }
             // v2.1：下载完成后自主寻找元数据（内嵌标签 + 平台 API）并写完整标签
             // （标签/封面/歌词），best-effort 不阻断下载。enrich 在 rename 落盘后
@@ -225,7 +225,7 @@ async fn run_task(
                 },
             ) {
                 log::warn!(
-                    "写标签失败（不阻断下载）: {} title={} artist={} album={} 有歌词={} 有封面={} err={e}",
+                    "write tags failed (download continues): {} title={} artist={} album={} has_lyrics={} has_artwork={} err={e}",
                     dest.display(),
                     enriched.title,
                     enriched.artist,
@@ -234,7 +234,7 @@ async fn run_task(
                     enriched.cover.is_some(),
                 );
             } else {
-                log::debug!("写标签完成: {}", dest.display());
+                log::debug!("tags written: {}", dest.display());
             }
             set_phase(task_id, TaskPhase::Done);
             let _ = {
@@ -261,7 +261,7 @@ async fn run_task(
             // 失败相位必须先落（retry 依赖 phase == Failed/Canceled/Paused 判断）
             set_phase(task_id, TaskPhase::Failed);
             if e.cancel {
-                push_error(task_id, "已取消", false, "downloading");
+                push_error(task_id, "canceled", false, "downloading");
             } else {
                 push_error(task_id, &e.msg, true, "downloading");
             }
@@ -387,7 +387,7 @@ async fn download_to_file(
         Ok(r) => r,
         Err(e) => {
             return Err(DownloadError {
-                msg: format!("下载请求失败: {e}"),
+                msg: format!("download request failed: {e}"),
                 cancel: false,
                 paused: false,
             })
@@ -396,7 +396,7 @@ async fn download_to_file(
     let status = resp.status();
     if !status.is_success() {
         return Err(DownloadError {
-            msg: format!("下载 HTTP {status}"),
+            msg: format!("download HTTP {status}"),
             cancel: false,
             paused: false,
         });
@@ -421,7 +421,7 @@ async fn download_to_file(
             Ok(f) => f,
             Err(e) => {
                 return Err(DownloadError {
-                    msg: format!("打开临时文件失败: {e}"),
+                    msg: format!("open temp file failed: {e}"),
                     cancel: false,
                     paused: false,
                 })
@@ -433,7 +433,7 @@ async fn download_to_file(
             Ok(f) => f,
             Err(e) => {
                 return Err(DownloadError {
-                    msg: format!("创建临时文件失败: {e}"),
+                    msg: format!("create temp file failed: {e}"),
                     cancel: false,
                     paused: false,
                 })
@@ -455,7 +455,7 @@ async fn download_to_file(
             drop(file);
             // 保留 .tmp，返回 paused 退出（run_task 置 Paused 相位，不推 error）
             return Err(DownloadError {
-                msg: "已暂停".to_string(),
+                msg: "paused".to_string(),
                 cancel: false,
                 paused: true,
             });
@@ -464,7 +464,7 @@ async fn download_to_file(
             drop(file);
             let _ = tokio::fs::remove_file(tmp).await;
             return Err(DownloadError {
-                msg: "已取消".to_string(),
+                msg: "canceled".to_string(),
                 cancel: true,
                 paused: false,
             });
@@ -473,7 +473,7 @@ async fn download_to_file(
             Err(_) => {
                 drop(file);
                 return Err(DownloadError {
-                    msg: "读取超时".to_string(),
+                    msg: "read timeout".to_string(),
                     cancel: false,
                     paused: false,
                 });
@@ -482,7 +482,7 @@ async fn download_to_file(
             Ok(Some(Err(e))) => {
                 drop(file);
                 return Err(DownloadError {
-                    msg: format!("流读取错误: {e}"),
+                    msg: format!("stream read error: {e}"),
                     cancel: false,
                     paused: false,
                 });
@@ -492,7 +492,7 @@ async fn download_to_file(
         if let Err(e) = file.write_all(&chunk).await {
             drop(file);
             return Err(DownloadError {
-                msg: format!("写文件失败: {e}"),
+                msg: format!("write file failed: {e}"),
                 cancel: false,
                 paused: false,
             });
@@ -546,7 +546,7 @@ async fn download_to_file(
         drop(file);
         let _ = tokio::fs::remove_file(tmp).await;
         return Err(DownloadError {
-            msg: format!("fsync 失败: {e}"),
+            msg: format!("fsync failed: {e}"),
             cancel: false,
             paused: false,
         });
@@ -556,7 +556,7 @@ async fn download_to_file(
     if let Err(e) = finalize_file(tmp, dest).await {
         let _ = tokio::fs::remove_file(tmp).await;
         return Err(DownloadError {
-            msg: format!("落盘失败（rename/copy 兜底）: {e}"),
+            msg: format!("persist failed (rename/copy fallback): {e}"),
             cancel: false,
             paused: false,
         });
@@ -603,7 +603,7 @@ async fn open_tmp_file_fresh(tmp: &PathBuf) -> std::io::Result<tokio::fs::File> 
 /// 返回 `Err` 时携带「下载不完整: 实收/期望 字节」文案，供上层删除 .tmp 并报错。
 fn check_completed(received: u64, expected: Option<u64>) -> std::result::Result<(), String> {
     match expected {
-        Some(exp) if received != exp => Err(format!("下载不完整: {received}/{exp} 字节")),
+        Some(exp) if received != exp => Err(format!("incomplete download: {received}/{exp} bytes")),
         _ => Ok(()),
     }
 }
@@ -627,7 +627,7 @@ async fn finalize_file(tmp: &PathBuf, dest: &PathBuf) -> std::io::Result<()> {
         if ft.is_dir() || ft.is_symlink() {
             return Err(std::io::Error::new(
                 std::io::ErrorKind::AlreadyExists,
-                "目标路径为目录或符号链接，拒绝写入",
+                "dest path is a directory or symlink, refusing to write",
             ));
         }
     }
@@ -669,7 +669,7 @@ fn decrypt_container_file(
         new_path
     };
     log::info!(
-        "处理完成: {} → {} ({} → {} bytes)",
+        "process done: {} -> {} ({} -> {} bytes)",
         path.display(),
         final_path.display(),
         data.len(),
@@ -820,7 +820,7 @@ mod download_integrity_tests {
         assert!(check_completed(100, Some(100)).is_ok());
         // 声明长度但截断 → 报「下载不完整」
         let err = check_completed(60, Some(100)).unwrap_err();
-        assert!(err.contains("下载不完整"), "{err}");
+        assert!(err.contains("incomplete download"), "{err}");
         assert!(err.contains("60/100"), "{err}");
         // 多收（理论上不该发生）同样视为不一致
         assert!(check_completed(101, Some(100)).is_err());

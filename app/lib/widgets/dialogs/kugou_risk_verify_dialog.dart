@@ -101,7 +101,7 @@ class _KugouSmsVerifyDialogState extends State<_KugouSmsVerifyDialog> {
         setState(() => _error = l10n.kugouRiskVerifyFailed);
       }
     } catch (e) {
-      Log.e('kugou', 'SSA 短信验证提交失败: $e');
+      Log.e('kugou', 'SSA SMS verification submit failed: $e');
       if (mounted) setState(() => _error = l10n.kugouRiskVerifyFailed);
     } finally {
       if (mounted) setState(() => _busy = false);

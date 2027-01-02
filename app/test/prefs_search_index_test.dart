@@ -8,24 +8,24 @@ import 'package:archoera_mvsync/stores/app_prefs.dart';
 
 /// 本地曲库搜索索引偏好（总开关 / `.lrc` 子开关）默认值与写入。
 void main() {
-  group('本地搜索索引开关（默认关，设计文档 §2.4）', () {
-    test('默认：总开关关、.lrc 子开关关', () {
+  group('local search index switches (off by default, design doc §2.4)', () {
+    test('default: master switch off and the .lrc sub-switch off', () {
       final prefs = AppPrefs();
       expect(prefs.enableLocalSearchIndex, isFalse);
       expect(prefs.indexLrc, isFalse);
       expect(prefs.romajiLyrics, isFalse);
-      expect(prefs.initialsLyrics, isFalse, reason: '歌词首字母默认关（T3.4 V4）');
+      expect(prefs.initialsLyrics, isFalse, reason: 'lyrics initials are off by default (T3.4 V4)');
     });
 
-    test('copyWithSearchIndex 读写总开关', () {
+    test('copyWithSearchIndex round-trips the master switch', () {
       final on = AppPrefs().copyWithSearchIndex(enabled: true);
       expect(on.enableLocalSearchIndex, isTrue);
-      expect(on.indexLrc, isFalse, reason: '未传 indexLrc 时不受影响');
+      expect(on.indexLrc, isFalse, reason: 'unaffected when indexLrc is omitted');
       final off = on.copyWithSearchIndex(enabled: false);
       expect(off.enableLocalSearchIndex, isFalse);
     });
 
-    test('copyWithSearchIndex 读写 .lrc 子开关', () {
+    test('copyWithSearchIndex round-trips the .lrc sub-switch', () {
       final prefs = AppPrefs().copyWithSearchIndex(
         enabled: true,
         indexLrc: true,
@@ -34,32 +34,32 @@ void main() {
       expect(prefs.indexLrc, isTrue);
     });
 
-    test('copyWithSearchIndex 读写歌词罗马音子开关', () {
+    test('copyWithSearchIndex round-trips the lyrics romaji sub-switch', () {
       final prefs = AppPrefs().copyWithSearchIndex(
         enabled: true,
         romajiLyrics: true,
       );
       expect(prefs.romajiLyrics, isTrue);
-      expect(prefs.indexLrc, isFalse, reason: '未传 indexLrc 时不受影响');
+      expect(prefs.indexLrc, isFalse, reason: 'unaffected when indexLrc is omitted');
       final same = prefs.copyWithSearchIndex();
-      expect(same.romajiLyrics, isTrue, reason: '未传字段保持不变');
+      expect(same.romajiLyrics, isTrue, reason: 'omitted fields stay unchanged');
     });
 
-    test('copyWithSearchIndex 读写歌词首字母子开关', () {
+    test('copyWithSearchIndex round-trips the lyrics initials sub-switch', () {
       final prefs = AppPrefs().copyWithSearchIndex(
         enabled: true,
         initialsLyrics: true,
       );
       expect(prefs.initialsLyrics, isTrue);
-      expect(prefs.romajiLyrics, isFalse, reason: '未传 romajiLyrics 时不受影响');
+      expect(prefs.romajiLyrics, isFalse, reason: 'unaffected when romajiLyrics is omitted');
       final same = prefs.copyWithSearchIndex();
-      expect(same.initialsLyrics, isTrue, reason: '未传字段保持不变');
+      expect(same.initialsLyrics, isTrue, reason: 'omitted fields stay unchanged');
       final off = prefs.copyWithSearchIndex(initialsLyrics: false);
       expect(off.initialsLyrics, isFalse);
-      expect(off.enableLocalSearchIndex, isTrue, reason: '其余字段保持不变');
+      expect(off.enableLocalSearchIndex, isTrue, reason: 'the remaining fields stay unchanged');
     });
 
-    test('copyWithSearchIndex 往返：未传字段保持不变', () {
+    test('copyWithSearchIndex round-trip: omitted fields stay unchanged', () {
       final on = AppPrefs().copyWithSearchIndex(enabled: true, indexLrc: true);
       final same = on.copyWithSearchIndex();
       expect(same.enableLocalSearchIndex, isTrue);
@@ -71,7 +71,7 @@ void main() {
       expect(off.indexLrc, isTrue);
     });
 
-    test('键值语义（search.index.*）', () {
+    test('key semantics (search.index.*)', () {
       expect(enableLocalSearchIndexKey, 'search.index.enabled');
       expect(indexLrcKey, 'search.index.lrc');
       expect(romajiLyricsKey, 'search.index.romaji_lyrics');
@@ -83,7 +83,7 @@ void main() {
       expect(prefs.indexLrc, isTrue);
     });
 
-    test('非法值回退默认关', () {
+    test('illegal values fall back to off', () {
       final prefs = AppPrefs(
         initialData: {enableLocalSearchIndexKey: 'yes', indexLrcKey: 1},
       );
@@ -91,7 +91,7 @@ void main() {
       expect(prefs.indexLrc, isFalse);
     });
 
-    test('与搜索历史共存（互不影响）', () {
+    test('coexists with search history (no interference)', () {
       final prefs = AppPrefs()
           .copyWithSearchHistory(const ['周杰伦'])
           .copyWithSearchIndex(enabled: true);

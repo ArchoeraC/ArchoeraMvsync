@@ -16,7 +16,7 @@
 # =====================================================================
 set -euo pipefail
 
-bundle="${1:?用法: bundle-licenses.sh <bundle>}"
+bundle="${1:?usage: bundle-licenses.sh <bundle>}"
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 prefix="${FFMPEG_PREFIX:-$HOME/.local/ffmpeg-minimal}"
 dest="$bundle/licenses"
@@ -59,18 +59,18 @@ if [[ -z "$tag_src" ]]; then
   # 兜底：同一 LGPL-2.1 文本（FFmpeg 的 COPYING.LGPLv2.1 即为标准 LGPL-2.1）
   if [[ -f "$dest/COPYING.LGPLv2.1" ]]; then
     {
-      echo "TagLib（https://github.com/taglib/taglib）以 LGPL-2.1-or-later / MPL-1.1 双许可发布。"
-      echo "本文件为 LGPL-2.1 标准文本。"
+      echo "TagLib (https://github.com/taglib/taglib) is released under LGPL-2.1-or-later / MPL-1.1."
+      echo "This file is the standard LGPL-2.1 text."
       echo "------------------------------------------------------------------------"
       cat "$dest/COPYING.LGPLv2.1"
     } > "$dest/TagLib-LICENSE.txt"
   else
-    echo "[bundle-licenses] 警告: 未找到 TagLib 许可文本，且无 LGPL-2.1 兜底" >&2
+    echo "[bundle-licenses] warn: TagLib license text not found, and no LGPL-2.1 fallback" >&2
   fi
 fi
 
 # 4) 各原生模块第三方登记：随包分发，便于用户/下游核对逐项依赖与许可
-#    （scanner / indexer / audio-engine / scraper / downloader / subsonic / shell / vault-rs …）
+#    （scanner / indexer / audio-engine / scraper / downloader / songloft / vault-rs …）
 shopt -s nullglob
 for f in "$root"/app/core/*/THIRD-PARTY-LICENSES.md \
          "$root"/app/core/*/*/THIRD-PARTY-LICENSES.md ; do

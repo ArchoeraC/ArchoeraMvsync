@@ -37,8 +37,8 @@ const Rect _posterRect = Rect.fromLTWH(0, 0, 819.6, 768);
 const Rect _squareRect = Rect.fromLTWH(529.5, 172.5, 307, 307);
 
 void main() {
-  group('封面：等比缩放 + 裁切', () {
-    test('整幅封面 → 方形封面：裁切矩形映射回动画矩形', () {
+  group('artwork: proportional scale with clipping', () {
+    test('full artwork -> square artwork: the clip rect maps back into the animation rect', () {
       const t = PlayerSharedElementTransform(
         natural: _posterRect,
         animated: _squareRect,
@@ -68,7 +68,7 @@ void main() {
       );
     });
 
-    test('方形封面 → 整幅封面：裁切不超出自然矩形', () {
+    test('square artwork -> full artwork: the clip stays inside the natural rect', () {
       const t = PlayerSharedElementTransform(
         natural: _squareRect,
         animated: _posterRect,
@@ -87,7 +87,7 @@ void main() {
       expect(t.coverClipRect.top, greaterThanOrEqualTo(-0.01));
     });
 
-    test('无过渡：矩阵为单位阵、裁切为自然矩形', () {
+    test('no transition: the matrix is identity and the clip is the natural rect', () {
       const t = PlayerSharedElementTransform(
         natural: _squareRect,
         animated: _squareRect,
@@ -101,8 +101,8 @@ void main() {
     });
   });
 
-  group('信息 / 歌词：矩形非等比缩放', () {
-    test('矩阵把自然矩形映射到动画矩形', () {
+  group('info / lyrics: non-proportional rect scaling', () {
+    test('the matrix maps the natural rect onto the animation rect', () {
       const natural = Rect.fromLTWH(683, 58, 187.3, 51);
       const animated = Rect.fromLTWH(590.4, 499.5, 185.2, 54);
       const t = PlayerSharedElementTransform(
@@ -125,7 +125,7 @@ void main() {
       }
     });
 
-    test('零尺寸自然矩形不产生 NaN', () {
+    test('a zero-size natural rect produces no NaN', () {
       const t = PlayerSharedElementTransform(
         natural: Rect.fromLTWH(0, 0, 0, 0),
         animated: Rect.fromLTWH(10, 20, 30, 40),

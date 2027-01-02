@@ -53,7 +53,7 @@ for dirpath, _, files in os.walk(LIB):
                 new = IMPORT + '\n\n' + new
         open(p, 'w', encoding='utf-8').write(new)
 
-print(f'{"[dry-run] " if dry else ""}替换引用 {total_repl} 处 / 触碰文件 {len(touched)} 个')
+print(f'{"[dry-run] " if dry else ""}replaced {total_repl} references in {len(touched)} files')
 if dry:
     for p in touched:
         print('  ', os.path.relpath(p, ROOT))

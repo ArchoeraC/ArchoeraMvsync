@@ -601,12 +601,12 @@ fn bigEndianU32(b: []const u8) u64 {
 // 测试
 // ---------------------------------------------------------------------------
 
-test "syncsafe 解析" {
+test "syncsafe parse" {
     try std.testing.expectEqual(@as(u64, 0x10), syncsafe(&[_]u8{ 0x00, 0x00, 0x00, 0x10 }));
     try std.testing.expectEqual(@as(u64, 0xFFFFFF), syncsafe(&[_]u8{ 0x07, 0x7F, 0x7F, 0x7F }));
 }
 
-test "ID3v2.3 解析标题" {
+test "ID3v2.3 title parse" {
     // 构造最小 ID3v2.3：标签头(10) + TIT2 帧头(4 ID + 4 size + 2 flags = 10) + 1 编码 + "Title"(5) = 26
     var tag: [26]u8 = undefined;
     tag[0..3].* = "ID3".*;

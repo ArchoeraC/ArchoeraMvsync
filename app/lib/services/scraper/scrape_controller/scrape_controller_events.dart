@@ -62,7 +62,7 @@ mixin _ScrapeControllerEvents on Notifier<ScrapeState>, _ScrapeControllerCore {
       case 'error':
         state = state.copyWith(
           scraping: false,
-          error: evt['message']?.toString() ?? '未知错误',
+          error: evt['message']?.toString() ?? currentL10n().commonUnknownError,
         );
         break;
     }

@@ -255,66 +255,62 @@ class CoverCard extends StatelessWidget {
                   ? l10n.commonTrackCount(count: item.trackCount)
                   : '')
             : item.subtitle);
-    final Widget card = MouseRegion(
-      cursor: onTap == null
-          ? SystemMouseCursors.basic
-          : SystemMouseCursors.click,
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          borderRadius: BorderRadius.circular(radius),
-          hoverColor: theme.colorScheme.onSurface.withValues(alpha: 0.04),
-          onTap: onTap,
-          child: Column(
-            crossAxisAlignment: artist
-                ? CrossAxisAlignment.center
-                : CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: artist
-                    ? ClipOval(
-                        child: _coverBody(
-                          item,
-                          placeholder,
-                          theme,
-                          onTap,
-                          showSource: showSource,
-                        ),
-                      )
-                    : ClipRRect(
-                        borderRadius: BorderRadius.circular(radius),
-                        child: _coverBody(
-                          item,
-                          placeholder,
-                          theme,
-                          onTap,
-                          showSource: showSource,
-                        ),
-                      ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                item.title,
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  fontWeight: FontWeight.w500,
-                ),
-                textAlign: artist ? TextAlign.center : null,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-              const SizedBox(height: 2),
-              Text(
-                subtitle,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-                textAlign: artist ? TextAlign.center : null,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ],
+    final radiusBorder = BorderRadius.circular(radius);
+    final Widget card = SStateLayer(
+      enabled: onTap != null,
+      onTap: onTap,
+      borderRadius: radiusBorder,
+      hoverColor: theme.colorScheme.onSurface.withValues(alpha: 0.04),
+      pressedColor: theme.colorScheme.onSurface.withValues(alpha: 0.08),
+      excludeFromSemantics: true,
+      child: Column(
+        crossAxisAlignment: artist
+            ? CrossAxisAlignment.center
+            : CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: artist
+                ? ClipOval(
+                    child: _coverBody(
+                      item,
+                      placeholder,
+                      theme,
+                      onTap,
+                      showSource: showSource,
+                    ),
+                  )
+                : ClipRRect(
+                    borderRadius: radiusBorder,
+                    child: _coverBody(
+                      item,
+                      placeholder,
+                      theme,
+                      onTap,
+                      showSource: showSource,
+                    ),
+                  ),
           ),
-        ),
+          const SizedBox(height: 8),
+          Text(
+            item.title,
+            style: theme.textTheme.bodyMedium?.copyWith(
+              fontWeight: FontWeight.w500,
+            ),
+            textAlign: artist ? TextAlign.center : null,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+          const SizedBox(height: 2),
+          Text(
+            subtitle,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+            textAlign: artist ? TextAlign.center : null,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ],
       ),
     );
     return MouseDodge(child: card);
@@ -454,9 +450,14 @@ class _HoverOverlayState extends State<_HoverOverlay> {
     );
     final button = widget.onPlay == null
         ? circle
-        : GestureDetector(
-            behavior: HitTestBehavior.opaque,
+        : SStateLayer(
             onTap: widget.onPlay,
+            borderRadius: BorderRadius.circular(34),
+            stateColor: Colors.white,
+            hoverColor: Colors.white.withValues(alpha: 0.12),
+            pressedColor: Colors.white.withValues(alpha: 0.22),
+            focusColor: Colors.white.withValues(alpha: 0.14),
+            excludeFromSemantics: true,
             child: circle,
           );
     return Align(alignment: Alignment.bottomRight, child: button);

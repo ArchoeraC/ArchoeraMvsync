@@ -67,6 +67,19 @@ pub const Task = struct {
     }
 };
 
+/// 已接收但未运行的任务：按 Cause 映射内部终态（§4.2），不调用任务体。
+/// `cancelled/timed_out/abandoned/shutting_down` 走现有 Aborted/IO 失败通道，
+/// 不伪装正常 EOF；`no_executor` 走资源失败（IO 失败通道，无专用公开码）。
+pub fn finishWithoutRun(task: *Task, cause: runtime.Cause) void {
+    if (task.outcome != .pending) return;
+    task.err = switch (cause) {
+        // 主动中止走现有 Aborted 语义；超时/无执行者/隔离放弃走 IO 失败通道，不伪装 EOF。
+        .cancelled, .shutting_down => error.Aborted,
+        .timed_out, .abandoned, .no_executor => error.IoError,
+    };
+    task.outcome = .failed;
+}
+
 /// 公开执行体：跑任务体并做默认收尾（体可复用同一 Task：先清残留再跑）。
 /// 供桥（bridge）与常驻内核 Host（khost）共用；**不发完工事件**（各自负责）。
 pub fn runBody(task: *Task) void {
@@ -89,6 +102,17 @@ pub fn runAndSignal(task: *Task) void {
     signal(task);
 }
 
+/// 未运行即终结 + 发完工事件（唯一通知权：调用方确保只对接受但未领取的任务调用）。
+pub fn finishWithoutRunAndSignal(task: *Task, cause: runtime.Cause) void {
+    finishWithoutRun(task, cause);
+    signal(task);
+}
+
+fn bridgeFail(ctx: *anyopaque, cause: runtime.Cause) void {
+    const task: *Task = @ptrCast(@alignCast(ctx));
+    finishWithoutRunAndSignal(task, cause);
+}
+
 /// 只发完工事件（供 Host 等在清理后显式触发：清槽先行 → wait 返回即确定）
 pub fn signal(task: *Task) void {
     std.Io.Event.set(&task.event, std.Io.Threaded.global_single_threaded.io());
@@ -101,7 +125,13 @@ pub fn spawnInto(rt: *runtime.Runtime, task: *Task) bool {
 
 /// 把 Task 包装为 runtime.Job（供 runtime.submitPinned 定向派发复用；不改变投递语义）。
 pub fn jobFor(task: *Task) runtime.Job {
-    return .{ .run = bridge, .ctx = task };
+    return .{ .run = bridge, .ctx = task, .fail = bridgeFail };
+}
+
+/// 自定义「已接收未运行」失败回调的包装：回调 ctx 仍为 Task 指针，可经
+/// `@fieldParentPtr` 回写所属会话/宿主状态后再 finish/signal。
+pub fn jobForWithFail(task: *Task, fail: *const fn (ctx: *anyopaque, cause: runtime.Cause) void) runtime.Job {
+    return .{ .run = bridge, .ctx = task, .fail = fail };
 }
 
 /// 阻塞等完工（wait_event 推模式的进程内等待形态）。
@@ -139,7 +169,7 @@ fn bridge(ctx: *anyopaque) void {
 
 const testing = std.testing;
 
-test "task: 体函数完工（默认 done）→ wait 读到 done" {
+test "task: the body completes (done by default) -> wait reads done" {
     var rt = try runtime.Runtime.init(std.heap.c_allocator, .{ .min_workers = 2 });
     defer {
         rt.shutdown();
@@ -156,7 +186,7 @@ test "task: 体函数完工（默认 done）→ wait 读到 done" {
     try testing.expectEqual(Outcome.done, task.outcome);
 }
 
-test "task: 带超时等待被保证（已 set → true；永未 set → false）" {
+test "task: timed waiting is guaranteed (already set -> true; never set -> false)" {
     const io = std.Io.Threaded.global_single_threaded.io();
     // 已 set → 立即 true（确定性；不依赖线程调度/自旋计时）
     var ev = std.Io.Event.unset;
@@ -168,7 +198,7 @@ test "task: 带超时等待被保证（已 set → true；永未 set → false�
     try testing.expect(!waitEventTimeout(&never, io, 20 * std.time.ns_per_ms));
 }
 
-test "task: waitTimeout 完工任务返回 true" {
+test "task: waitTimeout returns true for a completed task" {
     var rt = try runtime.Runtime.init(std.heap.c_allocator, .{ .min_workers = 1 });
     defer {
         rt.shutdown();
@@ -185,7 +215,7 @@ test "task: waitTimeout 完工任务返回 true" {
     try testing.expectEqual(Outcome.done, task.outcome);
 }
 
-test "task: 体函数报 error / fatal → wait 读到对应 outcome" {
+test "task: the body reports error or fatal -> wait reads the matching outcome" {
     var rt = try runtime.Runtime.init(std.heap.c_allocator, .{ .min_workers = 2 });
     defer {
         rt.shutdown();
@@ -212,8 +242,7 @@ test "task: 体函数报 error / fatal → wait 读到对应 outcome" {
     try testing.expectEqual(Outcome.fatal, t_fatal.outcome);
 }
 
-
-test "AS5 task: cancel 置位；体在开工前观察到 → fail(Aborted)" {
+test "AS5 task: cancel sets the flag and the body observes it before starting -> fail(Aborted)" {
     var rt = try runtime.Runtime.init(std.heap.c_allocator, .{ .min_workers = 1 });
     defer {
         rt.shutdown();

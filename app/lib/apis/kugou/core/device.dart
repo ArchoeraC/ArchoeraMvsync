@@ -16,6 +16,7 @@ import 'crypto.dart';
 import 'device_profile.dart';
 import 'request.dart';
 import 'session.dart';
+import '../../../l10n/l10n.dart' show currentL10n;
 
 const _kgRegisterUrl = 'https://userservice.kugou.com/risk/v2/r_register_dev';
 
@@ -86,13 +87,15 @@ Future<String> _registerDevice() async {
     if (value is! Map) throw const FormatException('not a map');
     decoded = value;
   } catch (_) {
-    throw KgApiException('KG register_dev 响应异常（${bytes.length} bytes）');
+    throw KgApiException(
+      currentL10n().kgErrRegisterBadResponse(bytes: bytes.length),
+    );
   }
   final data = decoded['data'];
   final dfid = data is Map ? (data['dfid'] ?? '').toString() : '';
   final status = (decoded['status'] as num?)?.toInt();
   if (status != 1 || dfid.isEmpty) {
-    throw KgApiException('KG register_dev 失败: $decoded');
+    throw KgApiException(currentL10n().kgErrRegisterFailed(decoded: '$decoded'));
   }
 
   kgSaveDevice({'guid': guid, 'mid': mid, 'dfid': dfid});

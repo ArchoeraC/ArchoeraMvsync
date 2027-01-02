@@ -154,7 +154,7 @@ class PowerSaverService {
     if (_windowSub != null) return;
     final ok = await _window.setEvents(true);
     if (!ok) {
-      Log.w('power', '桥接窗口状态不可用（仅保留熄屏与休眠抑制）');
+      Log.w('power', 'bridge window state unavailable (keeping only screen-off and sleep inhibit)');
       return;
     }
     void applyState(SystemWindowState s) {
@@ -182,14 +182,14 @@ class PowerSaverService {
     if (_screenSub != null) return;
     final ok = await _power.setScreenEvents(true);
     if (!ok) {
-      Log.w('power', '熄屏状态订阅不可用（忽略熄屏场景）');
+      Log.w('power', 'screen-off state subscription unavailable (ignoring screen-off case)');
     }
     _screenSub = _power.screenState.listen((active) {
       _screenOff = active;
       _apply();
     });
     _failSub = _power.failures.listen((f) {
-      Log.e('power', '平台能力失败: $f');
+      Log.e('power', 'platform capability failed: $f');
     });
   }
 
@@ -237,7 +237,7 @@ class PowerSaverService {
     final ok = await _power.setSleepInhibit(want);
     if (!ok) {
       _sleepActive = !want;
-      Log.e('power', '禁用系统休眠切换失败');
+      Log.e('power', 'toggling sleep inhibit failed');
       if (want) {
         toast(
           _ref.read(l10nProvider).toastSleepInhibitFailed,

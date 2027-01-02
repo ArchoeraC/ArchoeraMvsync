@@ -97,10 +97,13 @@ fn decodeContent(
     if (type_bits == 0) {
         // constant：单个样本填充整帧
         const v = try br.readBitsSigned(bps);
-        for (out[0..blocksize]) |*s| s.* = v;
+        @memset(out[0..blocksize], v);
     } else if (type_bits == 1) {
-        // verbatim：逐样本原始值
-        for (out[0..blocksize]) |*s| s.* = try br.readBitsSigned(bps);
+        // verbatim：逐样本原始值；常见位深 comptime 特化，去掉每样本位宽分支/变量移位
+        switch (bps) {
+            inline 8, 16, 24 => |bf| try readVerbatim(bf, br, out[0..blocksize], bps),
+            else => try readVerbatim(null, br, out[0..blocksize], bps),
+        }
     } else if (type_bits >= 8 and type_bits <= 12) {
         try decodeFixed(br, out, blocksize, type_bits - 8, bps);
     } else if (type_bits >= 32) {
@@ -110,24 +113,84 @@ fn decodeContent(
     }
 }
 
+/// verbatim 逐样本读取并符号扩展（= readBitsSigned 语义；bps 恒 ≥ 1）。
+/// `bps_fixed` 非空时位宽在 comptime 固定：掩码/移位成常量（`n == 0`、`n > 32`
+/// 判定也随之消除），其余位深走运行时变量路径。
+inline fn readVerbatim(comptime bps_fixed: ?u6, br: *BitReader, out: []i32, bps: u6) Error!void {
+    const n: u6 = if (bps_fixed) |bf| bf else bps;
+    const shift: u5 = @intCast(32 - n); // n ∈ 1..32 → shift ∈ 0..31
+    for (out) |*s| {
+        const v = try br.readBits(n);
+        s.* = @as(i32, @bitCast(v << shift)) >> shift;
+    }
+}
+
 /// fixed 预测：warm-up + 残差 + binomial 递推（DECODER_SUBFRAME_FIXED_WIDE 语义）
 fn decodeFixed(br: *BitReader, out: []i32, blocksize: usize, order: usize, bps: u6) Error!void {
     // warm-up samples
     for (out[0..order]) |*s| s.* = try br.readBitsSigned(bps);
     try residual.decodeResiduals(br, out, order, blocksize);
 
-    var i: usize = order;
-    while (i < blocksize) : (i += 1) {
-        var sum: i64 = @as(i64, out[i]);
-        switch (order) {
-            0 => {},
-            1 => sum +|= @as(i64, out[i - 1]),
-            2 => sum +|= 2 * @as(i64, out[i - 1]) - @as(i64, out[i - 2]),
-            3 => sum +|= 3 * @as(i64, out[i - 1]) - 3 * @as(i64, out[i - 2]) + @as(i64, out[i - 3]),
-            4 => sum +|= 4 * @as(i64, out[i - 1]) - 6 * @as(i64, out[i - 2]) + 4 * @as(i64, out[i - 3]) - @as(i64, out[i - 4]),
-            else => return error.Corrupt,
-        }
-        out[i] = @truncate(sum);
+    // 阶数分派外提到循环外：每样本不再做 switch，递推体 comptime 特化。
+    switch (order) {
+        inline 0...4 => |o| fixedReconstruct(o, out, blocksize),
+        else => if (blocksize > order) return error.Corrupt,
+    }
+}
+
+/// fixed 递推内层（comptime 阶数）：最近 4 个历史样本驻留局部变量、指针递增写入。
+/// 逐位等价：阶数 ≤ 4 时 i64 递推和上界 ≤ (1+2+1+3+3+1+4+6+4+1)·2³¹ ≪ 2⁶³，
+/// 永不触发 i64 饱和；而 i64 和按 2³² 截断与 i32 环绕运算同构（环同态，加法/常数乘
+/// 均与取模相容），故直接用 i32 环绕算，结果与「i64 求和后 @truncate」完全一致。
+inline fn fixedReconstruct(comptime order: usize, out: []i32, blocksize: usize) void {
+    const dst = out[order..blocksize];
+    switch (order) {
+        0 => {},
+        1 => {
+            var r1 = out[0];
+            for (dst) |*slot| {
+                const v = slot.* +% r1;
+                slot.* = v;
+                r1 = v;
+            }
+        },
+        2 => {
+            var r2 = out[0];
+            var r1 = out[1];
+            for (dst) |*slot| {
+                const v = slot.* +% (r1 *% 2) -% r2;
+                slot.* = v;
+                r2 = r1;
+                r1 = v;
+            }
+        },
+        3 => {
+            var r3 = out[0];
+            var r2 = out[1];
+            var r1 = out[2];
+            for (dst) |*slot| {
+                const v = slot.* +% (r1 *% 3) -% (r2 *% 3) +% r3;
+                slot.* = v;
+                r3 = r2;
+                r2 = r1;
+                r1 = v;
+            }
+        },
+        4 => {
+            var r4 = out[0];
+            var r3 = out[1];
+            var r2 = out[2];
+            var r1 = out[3];
+            for (dst) |*slot| {
+                const v = slot.* +% (r1 *% 4) -% (r2 *% 6) +% (r3 *% 4) -% r4;
+                slot.* = v;
+                r4 = r3;
+                r3 = r2;
+                r2 = r1;
+                r1 = v;
+            }
+        },
+        else => unreachable,
     }
 }
 
@@ -156,20 +219,53 @@ fn decodeLpc(
     try residual.decodeResiduals(br, out, order, blocksize);
 
     // i64 累加重建（与 lpc32 一致；对有效流与 lpc16 结果等价）。
-    // A 档微优化：滑动窗口切片 zip 遍历（免每轮下标算术）、i32 环绕直接 +%=。
-    var i: usize = order;
-    while (i < blocksize) : (i += 1) {
-        const hist = out[i - order ..][0..order];
-        var sum: i64 = 0;
-        for (coeffs[0..order], hist) |c, smp| sum += @as(i64, c) * @as(i64, smp);
-        out[i] +%= @intCast(sum >> qlevel);
-    }
+    lpcReconstruct(out, &coeffs, order, qlevel, blocksize);
 
     // 验收基准：走 lpc32（而非 lpc16）且流位深 ≤ 16 时重调制，
     // 复刻编码器 int32 环绕（lpc_analyze_remodulate）。
     const use_lpc32 = !(bps <= 16 and bps + coeff_prec + floorLog2(order) <= 32);
     if (use_lpc32 and stream_bps <= 16) {
         lpcAnalyzeRemodulate(out, &coeffs, order, qlevel, blocksize, bps);
+    }
+}
+
+/// LPC 重建（i32 样本路径）：常见阶数（1..12）comptime 特化，其余走通用循环。
+/// 语义与通用循环逐位一致：i64 精确求和 → 算术右移 qlevel → i32 环绕加残差。
+/// 求和上界：|c| ≤ 2¹⁴（coeff_prec ≤ 15）、|s| ≤ 2³¹、taps ≤ 32 → |sum| ≤ 2⁵⁰，
+/// 不会 i64 溢出，故 `*%` / `+%` 与检查算术等价（ReleaseSafe 下也省去溢出检查）。
+fn lpcReconstruct(out: []i32, coeffs: *const [32]i32, order: usize, qlevel: u6, blocksize: usize) void {
+    switch (order) {
+        inline 1...12 => |o| lpcReconstructFixed(o, out, coeffs[0..o].*, qlevel, blocksize),
+        else => {
+            var i: usize = order;
+            while (i < blocksize) : (i += 1) {
+                const hist = out[i - order ..][0..order];
+                var sum: i64 = 0;
+                for (coeffs[0..order], hist) |c, smp| sum +%= @as(i64, c) *% @as(i64, smp);
+                out[i] +%= @intCast(sum >> qlevel);
+            }
+        },
+    }
+}
+
+/// LPC 重建内层（comptime 阶数）：系数按值拷入本地数组（不逃逸 → 可常驻寄存器），
+/// `inline for` 展开全部 taps —— 消除内层循环控制/边界判断，同时保留
+/// 编译器对 i32×i32→i64 的 SLP/自动向量化识别（故系数保持 i32 不预扩宽）。
+inline fn lpcReconstructFixed(
+    comptime order: usize,
+    out: []i32,
+    coeffs: [order]i32,
+    qlevel: u6,
+    blocksize: usize,
+) void {
+    var i: usize = order;
+    while (i < blocksize) : (i += 1) {
+        const hist = out[i - order ..][0..order];
+        var sum: i64 = 0;
+        inline for (0..order) |j| {
+            sum +%= @as(i64, coeffs[j]) *% @as(i64, hist[j]);
+        }
+        out[i] +%= @intCast(sum >> qlevel);
     }
 }
 
@@ -354,7 +450,7 @@ fn writeHeader(w: *TestBits, type_bits: u6, wasted: u8) !void {
     }
 }
 
-test "subframe: constant 单值填充" {
+test "subframe: constant single-value fill" {
     var w = TestBits.init();
     defer w.deinit();
     try writeHeader(&w, 0, 0);
@@ -367,7 +463,7 @@ test "subframe: constant 单值填充" {
     try testing.expectEqualSlices(i32, &.{ 0x1234, 0x1234, 0x1234, 0x1234 }, out);
 }
 
-test "subframe: verbatim 逐样本" {
+test "subframe: verbatim per sample" {
     var w = TestBits.init();
     defer w.deinit();
     try writeHeader(&w, 1, 0);
@@ -381,7 +477,7 @@ test "subframe: verbatim 逐样本" {
     try testing.expectEqualSlices(i32, &.{ 1, -32768, 32767, -1 }, out);
 }
 
-test "subframe: fixed order 1 递推" {
+test "subframe: fixed order 1 recurrence" {
     // warm-up=100，残差 [1,2,3,-4] → 样本 [100,101,103,106,102]
     var w = TestBits.init();
     defer w.deinit();
@@ -399,7 +495,7 @@ test "subframe: fixed order 1 递推" {
     try testing.expectEqualSlices(i32, &.{ 100, 101, 103, 106, 102 }, out);
 }
 
-test "subframe: fixed order 4（bps+order 超 32 → 宽式）" {
+test "subframe: fixed order 4 (bps+order over 32 -> wide path)" {
     // bps=30, order=4 → 30+4=34 > 32 → fixed_wide；样本递推 out[i]=out[i-1]
     var w = TestBits.init();
     defer w.deinit();
@@ -419,7 +515,7 @@ test "subframe: fixed order 4（bps+order 超 32 → 宽式）" {
     try testing.expectEqualSlices(i32, &.{ 1000, 2000, 3000, 4000, 5000, 6000, 7000, 8000, 9000, 10000 }, out);
 }
 
-test "subframe: lpc order 1 重建" {
+test "subframe: lpc order 1 reconstruction" {
     // coeff=2, qlevel=1 → 预测 = (2*prev)>>1 = prev；残差 [1,2,3]
     var w = TestBits.init();
     defer w.deinit();
@@ -442,7 +538,7 @@ test "subframe: lpc order 1 重建" {
     try testing.expectEqualSlices(i32, &.{ 50, 51, 53, 56 }, out);
 }
 
-test "subframe: wasted bits 左移" {
+test "subframe: wasted bits shift left" {
     // bps=8, wasted=2 → 内容 6 位；值 0b001010=10 → 40
     var w = TestBits.init();
     defer w.deinit();
@@ -456,7 +552,7 @@ test "subframe: wasted bits 左移" {
     try testing.expectEqualSlices(i32, &.{ 40, 80, 20, 60 }, out);
 }
 
-test "subframe: 33 位 constant（wide 路径）" {
+test "subframe: 33-bit constant (wide path)" {
     // 33 位值 0x1_0000_0000 → -4294967296
     var w = TestBits.init();
     defer w.deinit();
@@ -472,7 +568,7 @@ test "subframe: 33 位 constant（wide 路径）" {
     try testing.expectEqualSlices(i64, &.{ -4294967296, -4294967296, -4294967296 }, out);
 }
 
-test "subframe: 33 位 fixed order 1（wide 路径）" {
+test "subframe: 33-bit fixed order 1 (wide path)" {
     // warm-up 33 位 = 4294967295（0x7FFFFFFF + 1 位组合），残差 [1,2]
     var w = TestBits.init();
     defer w.deinit();
@@ -492,7 +588,7 @@ test "subframe: 33 位 fixed order 1（wide 路径）" {
     try testing.expectEqualSlices(i64, &.{ 4294967295, 4294967296, 4294967298 }, out);
 }
 
-test "subframe: 非法输入 → Corrupt" {
+test "subframe: invalid input -> Corrupt" {
     // padding=1
     var w1 = TestBits.init();
     defer w1.deinit();
@@ -537,4 +633,104 @@ test "subframe: 非法输入 → Corrupt" {
     const b5 = try w5.toOwnedSlice();
     defer testing.allocator.free(b5);
     try testing.expectError(error.Corrupt, decodeSubframeBytes(b5, 4, 8, 8));
+}
+
+/// 参考实现：优化前的 fixed 递推（i64 饱和 + @truncate，逐字保留旧语义供差分比对）
+fn fixedReference(out: []i32, order: usize, blocksize: usize) void {
+    var i: usize = order;
+    while (i < blocksize) : (i += 1) {
+        var sum: i64 = @as(i64, out[i]);
+        switch (order) {
+            0 => {},
+            1 => sum +|= @as(i64, out[i - 1]),
+            2 => sum +|= 2 * @as(i64, out[i - 1]) - @as(i64, out[i - 2]),
+            3 => sum +|= 3 * @as(i64, out[i - 1]) - 3 * @as(i64, out[i - 2]) + @as(i64, out[i - 3]),
+            4 => sum +|= 4 * @as(i64, out[i - 1]) - 6 * @as(i64, out[i - 2]) + 4 * @as(i64, out[i - 3]) - @as(i64, out[i - 4]),
+            else => unreachable,
+        }
+        out[i] = @truncate(sum);
+    }
+}
+
+/// 参考实现：优化前的 LPC 重建（运行时阶数内层循环，i64 精确累加）
+fn lpcReference(out: []i32, coeffs: *const [32]i32, order: usize, qlevel: u6, blocksize: usize) void {
+    var i: usize = order;
+    while (i < blocksize) : (i += 1) {
+        const hist = out[i - order ..][0..order];
+        var sum: i64 = 0;
+        for (coeffs[0..order], hist) |c, smp| sum += @as(i64, c) * @as(i64, smp);
+        out[i] +%= @intCast(sum >> qlevel);
+    }
+}
+
+test "subframe: fixed reconstruction of every order matches the i64 reference bit for bit (including extremes)" {
+    var prng = std.Random.DefaultPrng.init(0xF1AC_0001);
+    const rnd = prng.random();
+    const n = 48;
+    for (0..5) |order| {
+        for (0..6) |round| {
+            const out = try testing.allocator.alloc(i32, n);
+            defer testing.allocator.free(out);
+            const ref = try testing.allocator.alloc(i32, n);
+            defer testing.allocator.free(ref);
+            for (out) |*s| {
+                s.* = if (round < 2) switch (rnd.uintLessThan(u8, 4)) {
+                    0 => std.math.maxInt(i32),
+                    1 => std.math.minInt(i32),
+                    2 => 0,
+                    else => rnd.int(i32),
+                } else rnd.int(i32) >> @intCast(rnd.uintLessThan(u5, 31));
+            }
+            @memcpy(ref, out);
+            switch (order) {
+                inline 0...4 => |o| fixedReconstruct(o, out, out.len),
+                else => unreachable,
+            }
+            fixedReference(ref, order, ref.len);
+            try testing.expectEqualSlices(i32, ref, out);
+        }
+    }
+}
+
+test "subframe: lpc reconstruction of every order matches the generic reference bit for bit" {
+    var prng = std.Random.DefaultPrng.init(0xF1AC_0002);
+    const rnd = prng.random();
+    const n = 40;
+    const orders = [_]usize{ 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 16 };
+    for (orders) |order| {
+        for ([_]u6{ 9, 12, 15 }) |qlevel| {
+            var coeffs: [32]i32 = undefined;
+            // 系数 |c| ≤ 8（qlevel=15 时也保证 sum>>qlevel 落在 i32 内）
+            for (&coeffs) |*c| c.* = @intCast(rnd.intRangeAtMost(i32, -8, 8));
+            const out = try testing.allocator.alloc(i32, n);
+            defer testing.allocator.free(out);
+            const ref = try testing.allocator.alloc(i32, n);
+            defer testing.allocator.free(ref);
+            for (out) |*s| s.* = rnd.int(i32);
+            @memcpy(ref, out);
+            lpcReconstruct(out, &coeffs, order, qlevel, n);
+            lpcReference(ref, &coeffs, order, qlevel, n);
+            try testing.expectEqualSlices(i32, ref, out);
+        }
+    }
+}
+
+test "subframe: lpc reconstruction at the i32 boundary (large coefficients)" {
+    // order=1，coeff=16383（coeff_prec=15 的极值），样本 131072 → 和 2147352576（恰在 i32 内）
+    var coeffs: [32]i32 = undefined;
+    @memset(&coeffs, 0);
+    coeffs[0] = 16383;
+    const out = try testing.allocator.alloc(i32, 2);
+    defer testing.allocator.free(out);
+    out[0] = 131072;
+    out[1] = 0;
+    lpcReconstruct(out, &coeffs, 1, 0, 2);
+    try testing.expectEqual(@as(i32, 2147352576), out[1]);
+
+    // 负系数同理（算术右移对负和向 -∞ 取整的语义）
+    coeffs[0] = -16383;
+    out[0] = 131072;
+    out[1] = 0;
+    lpcReconstruct(out, &coeffs, 1, 0, 2);
+    try testing.expectEqual(@as(i32, -2147352576), out[1]);
 }

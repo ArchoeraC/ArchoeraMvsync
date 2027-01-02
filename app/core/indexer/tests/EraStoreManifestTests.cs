@@ -48,20 +48,20 @@ internal static class EraStoreManifestTests
     {
         using (var file = IndexFile.CreateNew(path, new byte[EraFormat.FileUuidBytes], 1_700_000_000_000))
         {
-            Program.Check("新建: HasCommit=false", !file.HasCommit);
-            Program.Check("新建: Gen=0", file.Gen == 0, file.Gen.ToString());
-            Program.Check("新建: CurrentSlotIndex=-1", file.CurrentSlotIndex == -1,
+            Program.Check("new file: HasCommit=false", !file.HasCommit);
+            Program.Check("new file: Gen=0", file.Gen == 0, file.Gen.ToString());
+            Program.Check("new file: CurrentSlotIndex=-1", file.CurrentSlotIndex == -1,
                 file.CurrentSlotIndex.ToString());
-            Program.Check("新建: Current=null", file.Current is null);
+            Program.Check("new file: Current=null", file.Current is null);
         }
 
-        Program.Check("新建: 文件长度 = 128", new FileInfo(path).Length == EraFormat.DataStart,
+        Program.Check("new file: the length is 128", new FileInfo(path).Length == EraFormat.DataStart,
             new FileInfo(path).Length.ToString());
 
         using (var file = IndexFile.Open(path))
         {
-            Program.Check("重开空文件: HasCommit=false", !file.HasCommit);
-            Program.Check("重开空文件: Gen=0", file.Gen == 0, file.Gen.ToString());
+            Program.Check("reopening an empty file: HasCommit=false", !file.HasCommit);
+            Program.Check("reopening an empty file: Gen=0", file.Gen == 0, file.Gen.ToString());
         }
     }
 
@@ -78,11 +78,11 @@ internal static class EraStoreManifestTests
             first = file.AppendSection(SectionKind.DocStore, body1, docs: 1);
             second = file.AppendSection(SectionKind.Dict, body2);
 
-            Program.Check("追加: 首段偏移 = 128", first.Offset == EraFormat.DataStart,
+            Program.Check("append: the first segment starts at offset 128", first.Offset == EraFormat.DataStart,
                 first.Offset.ToString());
-            Program.Check("追加: 次段偏移接续",
+            Program.Check("append: the next segment offset continues",
                 second.Offset == EraFormat.DataStart + (ulong)body1.Length, second.Offset.ToString());
-            Program.Check("追加: 段长与 CRC",
+            Program.Check("append: segment length and CRC",
                 first.Length == (uint)body1.Length && first.Crc == Crc32C.Compute(body1),
                 $"len={first.Length} crc=0x{first.Crc:X8}");
 
@@ -96,40 +96,40 @@ internal static class EraStoreManifestTests
             manifest.Sections.Add(second);
             file.Commit(manifest);
 
-            Program.Check("提交: HasCommit", file.HasCommit);
-            Program.Check("提交: Gen=1", file.Gen == 1, file.Gen.ToString());
-            Program.Check("提交: 首次写槽 0", file.CurrentSlotIndex == 0,
+            Program.Check("commit: HasCommit", file.HasCommit);
+            Program.Check("commit: Gen=1", file.Gen == 1, file.Gen.ToString());
+            Program.Check("commit: the first write lands in slot 0", file.CurrentSlotIndex == 0,
                 file.CurrentSlotIndex.ToString());
         }
 
         using (var file = IndexFile.Open(path))
         {
-            Program.Check("重开 gen1: Gen=1", file.Gen == 1, file.Gen.ToString());
+            Program.Check("reopen gen1: Gen=1", file.Gen == 1, file.Gen.ToString());
             var manifest = file.Current;
-            Program.Check("重开 gen1: Current 非空", manifest is not null);
-            Program.Check("重开 gen1: 段数 2", manifest!.Sections.Count == 2,
+            Program.Check("reopen gen1: Current is non-null", manifest is not null);
+            Program.Check("reopen gen1: 2 segments", manifest!.Sections.Count == 2,
                 manifest.Sections.Count.ToString());
 
             var s0 = manifest.Sections[0];
             var s1 = manifest.Sections[1];
-            Program.Check("重开 gen1: 段 0 元数据一致",
+            Program.Check("reopen gen1: segment 0 metadata agrees",
                 s0.Kind == SectionKind.DocStore && s0.Offset == first.Offset
                 && s0.Length == first.Length && s0.Crc == first.Crc && s0.Docs == 1,
                 $"{s0.Kind}/{s0.Offset}/{s0.Length}/{s0.Crc:X8}/{s0.Docs}");
-            Program.Check("重开 gen1: 段 1 元数据一致",
+            Program.Check("reopen gen1: segment 1 metadata agrees",
                 s1.Kind == SectionKind.Dict && s1.Offset == second.Offset
                 && s1.Length == second.Length && s1.Crc == second.Crc && s1.Docs == 0,
                 $"{s1.Kind}/{s1.Offset}/{s1.Length}/{s1.Crc:X8}/{s1.Docs}");
-            Program.Check("重开 gen1: 锚默认值",
+            Program.Check("reopen gen1: the anchors keep their defaults",
                 manifest.Format == EraFormat.FormatVersion
                 && manifest.Anchors.IndexFormat == EraFormat.IndexFormat
                 && manifest.Anchors.TokenizerVersion == 5,
                 $"{manifest.Format}/{manifest.Anchors.IndexFormat}/{manifest.Anchors.TokenizerVersion}");
 
             var bytes = File.ReadAllBytes(path);
-            Program.Check("重开 gen1: 段 0 字节回读",
+            Program.Check("reopen gen1: segment 0 bytes read back",
                 bytes.AsSpan((int)s0.Offset, (int)s0.Length).SequenceEqual(body1));
-            Program.Check("重开 gen1: 段 1 字节回读",
+            Program.Check("reopen gen1: segment 1 bytes read back",
                 bytes.AsSpan((int)s1.Offset, (int)s1.Length).SequenceEqual(body2));
         }
 
@@ -138,20 +138,20 @@ internal static class EraStoreManifestTests
             var manifest = new Manifest { Gen = 2, DocCount = 1 };
             manifest.Sections.AddRange(file.Current!.Sections);
             file.Commit(manifest);
-            Program.Check("提交 gen2: 写槽 1", file.CurrentSlotIndex == 1,
+            Program.Check("commit gen2: writes slot 1", file.CurrentSlotIndex == 1,
                 file.CurrentSlotIndex.ToString());
         }
 
         using (var file = IndexFile.Open(path))
         {
-            Program.Check("轮换: Gen=2", file.Gen == 2, file.Gen.ToString());
+            Program.Check("rotation: Gen=2", file.Gen == 2, file.Gen.ToString());
             var slot0 = file.ReadSlot(0);
             var slot1 = file.ReadSlot(1);
-            Program.Check("轮换: 两槽 gen 分别 1/2", slot0.Gen == 1 && slot1.Gen == 2,
+            Program.Check("rotation: the two slots report gen 1 and gen 2", slot0.Gen == 1 && slot1.Gen == 2,
                 $"{slot0.Gen}/{slot1.Gen}");
-            Program.Check("轮换: slot_seq 递增", slot1.SlotSeq > slot0.SlotSeq,
+            Program.Check("rotation: slot_seq increments", slot1.SlotSeq > slot0.SlotSeq,
                 $"{slot0.SlotSeq} -> {slot1.SlotSeq}");
-            Program.Check("轮换: 当前槽指向 gen2",
+            Program.Check("rotation: the current slot points at gen2",
                 file.CurrentSlotIndex == 1 && file.Current!.Gen == 2,
                 file.CurrentSlotIndex.ToString());
         }
@@ -165,7 +165,7 @@ internal static class EraStoreManifestTests
 
         using (var file = IndexFile.Open(path))
         {
-            Program.Check("槽前崩溃: 尾部垃圾被忽略", file.Gen == 2 && file.HasCommit,
+            Program.Check("crash before the slot write: trailing garbage is ignored", file.Gen == 2 && file.HasCommit,
                 file.Gen.ToString());
         }
 
@@ -183,7 +183,7 @@ internal static class EraStoreManifestTests
 
         using (var file = IndexFile.Open(path))
         {
-            Program.Check("槽前崩溃: 未写槽的 Manifest 被忽略",
+            Program.Check("crash before the slot write: an unwritten manifest is ignored",
                 file.Gen == 2 && file.Current!.Gen == 2, file.Gen.ToString());
         }
     }
@@ -196,13 +196,13 @@ internal static class EraStoreManifestTests
             var manifest = new Manifest { Gen = 3, DocCount = 1 };
             manifest.Sections.AddRange(file.Current!.Sections);
             file.Commit(manifest);
-            Program.Check("槽后提交: 写槽 0", file.CurrentSlotIndex == 0,
+            Program.Check("commit right after the slot: writes slot 0", file.CurrentSlotIndex == 0,
                 file.CurrentSlotIndex.ToString());
         }
 
         using (var file = IndexFile.Open(path))
         {
-            Program.Check("槽后崩溃: 新 gen 生效", file.Gen == 3 && file.Current!.Gen == 3,
+            Program.Check("crash after the slot: the new gen takes effect", file.Gen == 3 && file.Current!.Gen == 3,
                 file.Gen.ToString());
         }
     }
@@ -217,8 +217,8 @@ internal static class EraStoreManifestTests
 
         using (var file = IndexFile.Open(path))
         {
-            Program.Check("撕裂槽: 回退 gen2", file.Gen == 2, file.Gen.ToString());
-            Program.Check("撕裂槽: 回退槽 1", file.CurrentSlotIndex == 1,
+            Program.Check("torn slot: falls back to gen2", file.Gen == 2, file.Gen.ToString());
+            Program.Check("torn slot: falls back to slot 1", file.CurrentSlotIndex == 1,
                 file.CurrentSlotIndex.ToString());
         }
     }
@@ -234,12 +234,12 @@ internal static class EraStoreManifestTests
         var raw = File.ReadAllBytes(bad);
         raw[60] ^= 0xFF;
         File.WriteAllBytes(bad, raw);
-        Program.Check("Header CRC 损坏抛 InvalidDataException",
+        Program.Check("a corrupted header CRC throws InvalidDataException",
             ThrowsInvalidData(() => IndexFile.Open(bad).Dispose()));
 
         var shortPath = Path.Combine(dir, "short.eraindex");
         File.WriteAllBytes(shortPath, new byte[100]);
-        Program.Check("过短文件抛 InvalidDataException",
+        Program.Check("a too-short file throws InvalidDataException",
             ThrowsInvalidData(() => IndexFile.Open(shortPath).Dispose()));
 
         var originPath = Path.Combine(dir, "bad-origin.eraindex");
@@ -247,21 +247,21 @@ internal static class EraStoreManifestTests
         {
         }
         RewriteHeader(originPath, EraFormat.OriginOffset, "OTHERORG"u8.ToArray());
-        Program.Check("Header origin 不符不拒绝（静默跳过）", Opens(originPath));
+        Program.Check("a mismatched header origin is not rejected (skipped silently)", Opens(originPath));
 
         var licensePath = Path.Combine(dir, "bad-license.eraindex");
         using (IndexFile.CreateNew(licensePath, new byte[EraFormat.FileUuidBytes], 0))
         {
         }
         RewriteHeader(licensePath, EraFormat.LicenseOffset, "MIT-0   "u8.ToArray());
-        Program.Check("Header license 不符不拒绝（静默跳过）", Opens(licensePath));
+        Program.Check("a mismatched header license is not rejected (skipped silently)", Opens(licensePath));
 
         var markerPath = Path.Combine(dir, "bad-marker.eraindex");
         using (IndexFile.CreateNew(markerPath, new byte[EraFormat.FileUuidBytes], 0))
         {
         }
         RewriteHeader(markerPath, EraFormat.MarkerVersionOffset, new byte[4]);
-        Program.Check("Header marker_version 不符不拒绝（静默跳过）", Opens(markerPath));
+        Program.Check("a mismatched header marker_version is not rejected (skipped silently)", Opens(markerPath));
     }
 
     /// <summary>能否正常打开（标识不符不应进异常分支）。</summary>
@@ -302,10 +302,10 @@ internal static class EraStoreManifestTests
         });
 
         var parsed = Manifest.Parse(round.ToJsonBytes());
-        Program.Check("Manifest 往返: gen/统计",
+        Program.Check("manifest round trip: gen and stats",
             parsed.Gen == 7 && parsed.DocCount == 3 && parsed.LiveBytes == 10 && parsed.FileBytes == 99,
             $"{parsed.Gen}/{parsed.DocCount}/{parsed.LiveBytes}/{parsed.FileBytes}");
-        Program.Check("Manifest 往返: 锚与段",
+        Program.Check("manifest round trip: anchors and segments",
             parsed.Anchors.DataPackId == "pack"
             && parsed.Anchors.TokenizerVersion == 5
             && parsed.Sections.Count == 1
@@ -328,22 +328,22 @@ internal static class EraStoreManifestTests
                 Docs = 0,
             });
         }
-        Program.Check("Manifest sections 超上限抛异常",
+        Program.Check("manifest: too many sections throws",
             ThrowsInvalidData(() => Manifest.Parse(tooMany.ToJsonBytes())));
 
-        Program.Check("Manifest gen=0 抛异常",
+        Program.Check("manifest: gen=0 throws",
             ThrowsInvalidData(() => Manifest.Parse(new Manifest { Gen = 0 }.ToJsonBytes())));
 
-        Program.Check("Manifest 畸形 JSON 抛异常",
+        Program.Check("manifest: malformed JSON throws",
             ThrowsInvalidData(() => Manifest.Parse("{\"gen\":"u8)));
 
-        Program.Check("Manifest 未知 format 抛异常",
+        Program.Check("manifest: an unknown format throws",
             ThrowsInvalidData(() => Manifest.Parse(
                 new Manifest { Gen = 1, Format = 99 }.ToJsonBytes())));
 
         var foreign = new Manifest { Gen = 1, Origin = "OTHER", License = "MIT" };
         var foreignParsed = Manifest.Parse(foreign.ToJsonBytes());
-        Program.Check("Manifest 标识不符不拒绝（静默保留原值）",
+        Program.Check("manifest: a mismatched marker is not rejected (the original value is kept)",
             foreignParsed.Origin == "OTHER" && foreignParsed.License == "MIT",
             $"{foreignParsed.Origin}/{foreignParsed.License}");
 
@@ -354,7 +354,7 @@ internal static class EraStoreManifestTests
             + "\"sections\":[{\"kind\":99,\"off\":128,\"len\":1,\"crc\":0,\"docs\":0}],"
             + "\"stats\":{\"docs\":0,\"liveBytes\":0,\"fileBytes\":0}}";
         var unknown = Manifest.Parse(Encoding.UTF8.GetBytes(unknownJson));
-        Program.Check("Manifest 未知 kind 跳过", unknown.Sections.Count == 0,
+        Program.Check("manifest: an unknown kind is skipped", unknown.Sections.Count == 0,
             unknown.Sections.Count.ToString());
     }
 
@@ -364,24 +364,24 @@ internal static class EraStoreManifestTests
         var pointer = Path.Combine(dir, CurrentPointer.FileName);
 
         CurrentPointer.Write(dir, "search-8.eraindex");
-        Program.Check("CURRENT 读写", CurrentPointer.Read(dir) == "search-8.eraindex",
+        Program.Check("CURRENT read and write", CurrentPointer.Read(dir) == "search-8.eraindex",
             CurrentPointer.Read(dir) ?? "null");
-        Program.Check("CURRENT 以换行结尾",
+        Program.Check("CURRENT ends with a newline",
             File.ReadAllText(pointer) == "search-8.eraindex\n",
             File.ReadAllText(pointer).Replace("\n", "\\n"));
 
         CurrentPointer.Write(dir, "search-9.eraindex");
-        Program.Check("CURRENT 二次写入原子替换",
+        Program.Check("writing CURRENT twice replaces it atomically",
             CurrentPointer.Read(dir) == "search-9.eraindex", CurrentPointer.Read(dir) ?? "null");
 
         File.WriteAllText(pointer, "not-a-pointer\n");
-        Program.Check("CURRENT 非法内容返回 null", CurrentPointer.Read(dir) is null,
+        Program.Check("invalid CURRENT content returns null", CurrentPointer.Read(dir) is null,
             CurrentPointer.Read(dir) ?? "null");
 
         File.Delete(pointer);
-        Program.Check("CURRENT 缺失返回 null", CurrentPointer.Read(dir) is null);
+        Program.Check("a missing CURRENT returns null", CurrentPointer.Read(dir) is null);
 
-        Program.Check("CURRENT 拒绝非法文件名",
+        Program.Check("CURRENT rejects an invalid file name",
             ThrowsArgument(() => CurrentPointer.Write(dir, "../search-1.eraindex")));
     }
 

@@ -46,5 +46,10 @@ final playerThemeProvider = Provider<ThemeData>((ref) {
     globalTint: prefs.globalTint,
     solid: source.solid,
     performanceMode: prefs.performanceMode,
+    // 高对比度：播放页同样生效（描边/分隔线/次级前景收紧到高对比色），
+    // 不再因固定暗色主题而漏传该偏好。
+    highContrast: prefs.highContrast,
+    uiDensity: prefs.uiDensity,
+    radiusScale: prefs.uiRadiusScale,
   );
 });

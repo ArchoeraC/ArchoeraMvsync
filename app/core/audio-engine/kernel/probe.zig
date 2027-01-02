@@ -443,7 +443,7 @@ fn fmtBytes(comptime data: []const u8) Format {
     return identify(data);
 }
 
-test "identify: WAV 家族（WAV/RIFX/RF64/W64/AIFF）" {
+test "identify: WAV family (WAV/RIFX/RF64/W64/AIFF)" {
     try testing.expectEqual(Format.wav, fmtBytes("RIFF\x24\x00\x00\x00WAVEfmt "));
     try testing.expectEqual(Format.wav, fmtBytes("RIFX\x24\x00\x00\x00WAVEfmt "));
     try testing.expectEqual(Format.wav, fmtBytes("RF64\x24\x00\x00\x00WAVEfmt "));
@@ -459,7 +459,7 @@ test "identify: WAV 家族（WAV/RIFX/RF64/W64/AIFF）" {
     try testing.expectEqual(Format.wav, fmtBytes("FORM\x24\x00\x00\x00AIFFCOMM"));
 }
 
-test "identify: CAF / AU（未压缩 PCM 家族）→ wav" {
+test "identify: CAF and AU (uncompressed PCM family) -> wav" {
     // Apple CAF：caff + version(1) + flags + desc
     try testing.expectEqual(Format.wav, fmtBytes("caff\x00\x01\x00\x00desc\x00\x00\x00\x00\x00\x00\x00\x20"));
     // Sun AU：.snd + 24B 头
@@ -470,7 +470,7 @@ test "identify: CAF / AU（未压缩 PCM 家族）→ wav" {
     try testing.expectEqual(Format.unknown, fmtBytes("cafe"));
 }
 
-test "probe: CAF / AU 开启 → wav" {
+test "probe: CAF and AU enabled -> wav" {
     var r = io.Reader.openMem("caff\x00\x01\x00\x00desc");
     try testing.expectEqual(Format.wav, try probe(&r));
     var r2 = io.Reader.openMem(".snd\x00\x00\x00\x20\x00\x00\x00\x00\x00\x00\x00\x03");
@@ -481,7 +481,7 @@ test "identify: FLAC" {
     try testing.expectEqual(Format.flac, fmtBytes("fLaC\x00\x00\x00\x22\x10\x00\x10\x00\x00\x00\x00\x00\x00\x00\x00\x00"));
 }
 
-test "identify: 带 ID3 前导的 FLAC（标签在窗口内）" {
+test "identify: FLAC with a leading ID3 tag inside the window" {
     var head: [24]u8 = undefined;
     @memcpy(head[0..3], "ID3");
     head[3] = 0x04; // ID3v2.4
@@ -496,7 +496,7 @@ test "identify: 带 ID3 前导的 FLAC（标签在窗口内）" {
     try testing.expectEqual(Format.flac, identify(&head));
 }
 
-test "probe: ID3v2 标签超出窗口 → seek 判定 FLAC（位置不消耗）" {
+test "probe: an ID3v2 tag beyond the window -> seek to confirm FLAC (no position consumed)" {
     const junk: [64]u8 = @splat(0x41);
     var file = std.ArrayList(u8).empty;
     defer file.deinit(testing.allocator);
@@ -524,7 +524,7 @@ test "identify: Ogg（Opus / Vorbis）" {
     try testing.expectEqual(Format.ogg_vorbis, identify(&ogg));
 }
 
-test "identify: MPEG-PS（DVD-Audio AOB pack 起始码 000001BA）" {
+test "identify: MPEG-PS (DVD-Audio AOB pack start code 000001BA)" {
     try testing.expectEqual(Format.mpegps, fmtBytes("\x00\x00\x01\xba\x44\x00\x04\x00"));
     try testing.expectEqual(Format.unknown, fmtBytes("\x00\x00\x01\xbb"));
     // 提示映射往返（AS4 数值 26）
@@ -532,7 +532,7 @@ test "identify: MPEG-PS（DVD-Audio AOB pack 起始码 000001BA）" {
     try testing.expectEqual(@as(u32, 26), @intFromEnum(formatHint(.mpegps)));
 }
 
-test "identify: MP3（裸 sync / ID3 前导）" {
+test "identify: MP3 (bare sync or ID3 lead-in)" {
     // MP3 帧头：0xFF 0xFB（Layer III，MPEG1）
     try testing.expectEqual(Format.mp3, fmtBytes("\xFF\xFB\x90\x64\x00\x00\x00\x00"));
     // ID3v2 前导（tag size = 0）+ MPEG sync
@@ -552,14 +552,14 @@ test "identify: MP3（裸 sync / ID3 前导）" {
     try testing.expectEqual(Format.mp3, identify(&head));
 }
 
-test "identify: ADTS（AAC 裸流）与 MP3 消歧" {
+test "identify: ADTS (raw AAC) disambiguated from MP3" {
     // ADTS 帧头（7 字节）：0xFF 0xF1（layer=00, MPEG-4）
     try testing.expectEqual(Format.aac, fmtBytes("\xFF\xF1\x50\x80\x01\x1F\xFC\x00\x00\x00"));
     // 0xFF 0xF9（MPEG-2 ADTS）
     try testing.expectEqual(Format.aac, fmtBytes("\xFF\xF9\x50\x80\x01\x1F\xFC"));
 }
 
-test "identify: LOAS/LATM（0x56E000 前缀 + audioMuxLengthBytes）" {
+test "identify: LOAS/LATM (0x56E000 prefix + audioMuxLengthBytes)" {
     // 3 字节 LOAS 头：0x2B7<<13 | 0x0140 → 56 E1 40（整帧 323 字节，超窗口 → 单头判定）
     try testing.expectEqual(Format.latm, fmtBytes("\x56\xE1\x40\x20\x00\x12"));
     // 长度过小（<4）拒绝
@@ -572,7 +572,7 @@ test "identify: LOAS/LATM（0x56E000 前缀 + audioMuxLengthBytes）" {
     try testing.expectEqual(Format.unknown, fmtBytes("\x56\xE0\x05\x00\x00\x00\x00\x00\x47\x41\x52\x42"));
 }
 
-test "probe: latm 开关已开 → 识别（解码已接入 fmt/latm）" {
+test "probe: latm enabled -> detected (decoding is wired into fmt/latm)" {
     var r = io.Reader.openMem("\x56\xE1\x40\x20\x00\x12\x08\x1f");
     try testing.expectEqual(Format.latm, probe(&r));
 }
@@ -590,7 +590,7 @@ test "identify: m4a/ape/wv/dsd/dff/dsf/amr" {
     try testing.expectEqual(Format.wma, fmtBytes("\x30\x26\xb2\x75\x8e\x66\xcf\x11\xa6\xd9\x00\xaa\x00\x62\xce\x6c")); // ASF（.wma）
 }
 
-test "identify: Musepack SV8（MPCK）与 SV7（MP+ 07/17）" {
+test "identify: Musepack SV8 (MPCK) and SV7 (MP+ 07/17)" {
     try testing.expectEqual(Format.mpc, fmtBytes("MPCKSH\x0e\xf7\x65\xa0\xdb\x08"));
     try testing.expectEqual(Format.mpc, fmtBytes("MP+\x07\xc8\x01\x00\x00"));
     try testing.expectEqual(Format.mpc, fmtBytes("MP+\x17\x00\x00\x00\x00"));
@@ -600,14 +600,14 @@ test "identify: Musepack SV8（MPCK）与 SV7（MP+ 07/17）" {
     try testing.expectEqual(Format.unknown, fmtBytes("MPCX"));
 }
 
-test "probe: mpc 开启 → 识别（SV8 解码已接入；SV7 由 open 回退 验收基准）" {
+test "probe: mpc enabled -> detected (SV8 decoding is wired in; SV7 falls back to baseline in open)" {
     var r = io.Reader.openMem("MPCKSH\x0e\xf7\x65\xa0\xdb\x08\x9f\xff\x75\x00");
     try testing.expectEqual(Format.mpc, probe(&r));
     var r7 = io.Reader.openMem("MP+\x07\xc8\x01\x00\x00");
     try testing.expectEqual(Format.mpc, probe(&r7));
 }
 
-test "identify: TTA（TTA1 头）" {
+test "identify: TTA (TTA1 header)" {
     try testing.expectEqual(Format.tta, fmtBytes("TTA1\x01\x00\x02\x00\x10\x00\x44\xac\x00\x00"));
     try testing.expectEqual(Format.tta, fmtBytes("TTA1\x01\x00\x01\x00\x10\x00\x44\xac\x00\x00\xf5\xff\x07\x00"));
     // 不足 / 变体不误报
@@ -615,13 +615,13 @@ test "identify: TTA（TTA1 头）" {
     try testing.expectEqual(Format.unknown, fmtBytes("TTA2"));
 }
 
-test "probe: tta 开启 → 识别（fmt/tta 已接入）" {
+test "probe: tta enabled -> detected (fmt/tta is wired in)" {
     var r = io.Reader.openMem("TTA1\x01\x00\x02\x00\x10\x00\x44\xac\x00\x00\xf5\xff\x07\x00\x94\x3d\xef\x0f");
     try testing.expectEqual(Format.tta, probe(&r));
     try testing.expectEqual(@as(u64, 0), r.pos);
 }
 
-test "identify: DTS core sync 四种形态" { // BE16（验收基准 dca 编码器输出）：7F FE 80 01
+test "identify: DTS core sync four shapes" { // BE16（验收基准 dca 编码器输出）：7F FE 80 01
     try testing.expectEqual(Format.dts, fmtBytes("\x7F\xFE\x80\x01\xFC\x3C\x00\x00"));
     // LE16（每 16-bit 字内字节交换）：FE 7F 01 80
     try testing.expectEqual(Format.dts, fmtBytes("\xFE\x7F\x01\x80\x3C\xFC\x00\x00"));
@@ -632,7 +632,7 @@ test "identify: DTS core sync 四种形态" { // BE16（验收基准 dca 编码�
     try testing.expectEqual(Format.unknown, fmtBytes("\x7F\xFE\x80\x02"));
 }
 
-test "probe: DTS 开关已开 → 识别（解码已接入）" {
+test "probe: DTS enabled -> detected (decoding is wired in)" {
     // formats.dts = true（core 解码已完成接入）：probe 识别 .dts
     var r = io.Reader.openMem("\x7F\xFE\x80\x01\xFC\x3C\x00\x00");
     try testing.expectEqual(Format.dts, probe(&r));
@@ -641,7 +641,7 @@ test "probe: DTS 开关已开 → 识别（解码已接入）" {
     try testing.expectEqual(Format.dts, probe(&hd));
 }
 
-test "identify: MLP / TrueHD 主同步（BB=MLP / BA=TrueHD，偏移 0/4）" {
+test "identify: MLP / TrueHD major sync (BB=MLP / BA=TrueHD at offset 0/4)" {
     // 主同步 = 3 字节 sync + stream type；两种流共用解码器，仅类型不同。
     try testing.expectEqual(Format.mlp, fmtBytes("\xf8\x72\x6f\xbb\x00\x00\x00\x00"));
     try testing.expectEqual(Format.truehd, fmtBytes("\xf8\x72\x6f\xba\x00\x00\x00\x00"));
@@ -656,7 +656,7 @@ test "identify: MLP / TrueHD 主同步（BB=MLP / BA=TrueHD，偏移 0/4）" {
     try testing.expectEqual(Format.unknown, fmtBytes("ABCD\xf8\x72\x6fA\x00\x00\x00\x00"));
 }
 
-test "probe: MLP / TrueHD 开关已开 → 识别 BB/BA（读位置不消耗）" {
+test "probe: MLP / TrueHD enabled -> detects BB and BA (no read position consumed)" {
     var bb = io.Reader.openMem("\xf8\x72\x6f\xbb\x00\x00\x00\x00");
     try testing.expectEqual(Format.mlp, probe(&bb));
     try testing.expectEqual(@as(u64, 0), bb.pos);
@@ -685,7 +685,7 @@ test "identify: Matroska（.mka）EBML + DocType" {
     try testing.expectEqual(Format.unknown, fmtBytes("\x1A\x45\xDF\xA3\xA3\x42\x82\x83abc"));
 }
 
-test "probe: mka 开启 → 识别（fmt/mka 已接入）" {
+test "probe: mka enabled -> detected (fmt/mka is wired in)" {
     var head: [64]u8 = @splat(0);
     @memcpy(head[0..4], "\x1A\x45\xDF\xA3");
     const doc = "matroska";
@@ -697,7 +697,7 @@ test "probe: mka 开启 → 识别（fmt/mka 已接入）" {
     try testing.expectEqual(@as(u64, 0), r.pos);
 }
 
-test "probe: abort 透传 Aborted（mka 输入）" {
+test "probe: abort passes Aborted through (mka input)" {
     var head: [64]u8 = @splat(0);
     @memcpy(head[0..4], "\x1A\x45\xDF\xA3");
     const doc = "matroska";
@@ -709,13 +709,13 @@ test "probe: abort 透传 Aborted（mka 输入）" {
     try testing.expectError(error.Aborted, probe(&r));
 }
 
-test "identify: 未知 / 不足" {
+test "identify: unknown or too short" {
     try testing.expectEqual(Format.unknown, fmtBytes(""));
     try testing.expectEqual(Format.unknown, fmtBytes("abc"));
     try testing.expectEqual(Format.unknown, fmtBytes("RIFF\x24\x00\x00\x00XXXX"));
 }
 
-test "probe: 开关语义（wav/m4a/aac/dsd 开）" {
+test "probe: switch semantics (wav/m4a/aac/dsd on)" {
     // wav：T0 默认开 → 返回 wav
     var r = io.Reader.openMem("RIFF\x24\x00\x00\x00WAVEfmt ");
     try testing.expectEqual(Format.wav, try probe(&r));
@@ -737,13 +737,13 @@ test "probe: 开关语义（wav/m4a/aac/dsd 开）" {
     try testing.expectError(error.UnsupportedFormat, probe(&r4));
 }
 
-test "probe: abort 透传 Aborted" {
+test "probe: abort passes Aborted through" {
     var r = io.Reader.openMem("RIFF\x24\x00\x00\x00WAVEfmt ");
     r.abort();
     try testing.expectError(error.Aborted, probe(&r));
 }
 
-test "AS4 format hint: 稳定数值 ↔ Format 双向映射（unknown/越界 → null）" {
+test "AS4 format hint: stable values map both ways to Format (unknown or out of range -> null)" {
     // 每个已登记标签都有稳定数值，且往返一致
     for (std.enums.values(Format)) |f| {
         if (f == .unknown) continue;

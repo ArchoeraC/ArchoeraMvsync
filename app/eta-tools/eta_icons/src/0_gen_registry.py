@@ -69,7 +69,7 @@ for dirpath, _, files in os.walk(LIB):
         for mm in re.findall(r'(?<![A-Za-z])Icons\.([a-zA-Z0-9_]+)', txt):
             usage[mm] += 1
 if not usage:
-    print('[0_gen_registry] 代码中未发现裸 Icons.*，退化为 mapping.csv 全量。')
+    print('[0_gen_registry] no bare Icons.* found in code, falling back to the full mapping.csv')
     for r in rows:
         usage[r['material_icon']] = int(r['uses']) if r.get('uses') else 1
 
@@ -77,7 +77,7 @@ if not usage:
 need = {}                                  # (kind,glyph,style) -> 代表 material(仅命名用)
 for mat in sorted(usage):
     if mat not in mat_glyph:
-        print('!! mapping.csv 缺失 material:', mat, file=sys.stderr)
+        print('!! missing material in mapping.csv:', mat, file=sys.stderr)
         continue
     info = mat_glyph[mat]
     style = style_of(mat)
@@ -164,6 +164,6 @@ with open(os.path.join(HERE, 'eta_icons.csv'), 'w', encoding='utf-8', newline=''
         u = units[c]
         w.writerow([mat, usage[mat], c, u['glyph'], u['style'], u['src']])
 
-print(f'material 名: {len(material_map)}  引用总次数: {registry["usage_total"]}')
-print(f'字形数: {len(units)}  (regular {sum(1 for u in units.values() if u["style"]=="regular")} / '
+print(f'material names: {len(material_map)}  total references: {registry["usage_total"]}')
+print(f'glyph count: {len(units)}  (regular {sum(1 for u in units.values() if u["style"]=="regular")} / '
       f'filled {sum(1 for u in units.values() if u["style"]=="filled")})')

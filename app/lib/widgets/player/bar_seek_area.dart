@@ -27,6 +27,7 @@ import '../../services/playback/playback_notifier.dart';
 import '../../stores/app_prefs.dart';
 import '../../stores/lyrics_provider.dart';
 import '../../utils/format.dart';
+import '../common/press_feedback.dart';
 import 'progress_hover_tip.dart';
 
 class BarSeekArea extends ConsumerStatefulWidget {
@@ -60,6 +61,7 @@ class _BarSeekAreaState extends ConsumerState<BarSeekArea> {
 
   bool _hovered = false;
   bool _dragging = false;
+  bool _pressing = false;
 
   /// 指针/拖动点相对播放条左缘的 x（用于气泡定位）。
   ///
@@ -173,34 +175,58 @@ class _BarSeekAreaState extends ConsumerState<BarSeekArea> {
           _syncTip();
         },
         onHover: (e) => _hoverDx.value = e.localPosition.dx,
-        child: GestureDetector(
-          behavior: HitTestBehavior.translucent,
-          onTapUp: widget.enabled ? (d) => _tapAt(d.localPosition.dx) : null,
-          onHorizontalDragStart: widget.enabled
-              ? (d) {
-                  _hoverDx.value = d.localPosition.dx;
-                  setState(() => _dragging = true);
-                  _syncTip();
-                  _dragTo(d.localPosition.dx);
-                }
-              : null,
-          onHorizontalDragUpdate: widget.enabled
-              ? (d) {
-                  _hoverDx.value = d.localPosition.dx;
-                  _dragTo(d.localPosition.dx);
-                }
-              : null,
-          onHorizontalDragEnd: widget.enabled
-              ? (d) => _endDrag(_msAt(d.localPosition.dx))
-              : null,
-          onHorizontalDragCancel: widget.enabled
-              ? () => _endDrag(_lastMs)
-              : null,
-          child: LayoutBuilder(
-            builder: (context, constraints) {
-              _width = constraints.maxWidth;
-              return widget.child;
-            },
+        child: SStateOverlay(
+          pressed: _pressing || _dragging,
+          hovered: _hovered,
+          stateColor: Theme.of(context).colorScheme.primary,
+          pressedColor: Theme.of(context).colorScheme.primary.withValues(
+            alpha: 0.06,
+          ),
+          hoverColor: Colors.transparent,
+          child: GestureDetector(
+            behavior: HitTestBehavior.translucent,
+            onTapDown: widget.enabled
+                ? (_) {
+                    if (!_pressing) setState(() => _pressing = true);
+                  }
+                : null,
+            onTapUp: widget.enabled
+                ? (d) {
+                    if (_pressing) setState(() => _pressing = false);
+                    _tapAt(d.localPosition.dx);
+                  }
+                : null,
+            onTapCancel: widget.enabled
+                ? () {
+                    if (_pressing) setState(() => _pressing = false);
+                  }
+                : null,
+            onHorizontalDragStart: widget.enabled
+                ? (d) {
+                    _hoverDx.value = d.localPosition.dx;
+                    setState(() => _dragging = true);
+                    _syncTip();
+                    _dragTo(d.localPosition.dx);
+                  }
+                : null,
+            onHorizontalDragUpdate: widget.enabled
+                ? (d) {
+                    _hoverDx.value = d.localPosition.dx;
+                    _dragTo(d.localPosition.dx);
+                  }
+                : null,
+            onHorizontalDragEnd: widget.enabled
+                ? (d) => _endDrag(_msAt(d.localPosition.dx))
+                : null,
+            onHorizontalDragCancel: widget.enabled
+                ? () => _endDrag(_lastMs)
+                : null,
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                _width = constraints.maxWidth;
+                return widget.child;
+              },
+            ),
           ),
         ),
       ),

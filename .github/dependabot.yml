@@ -31,20 +31,7 @@ updates:
       - dependencies
       - ci
 
-  # ── Rust（archoerashell / transcoder / tempo-rs / vault-rs）──
-  - package-ecosystem: cargo
-  - package-ecosystem: cargo
-    directory: /app/core/shell
-    schedule:
-      interval: weekly
-    open-pull-requests-limit: 0 # 停用版本更新（见文件头）
-    labels: [dependencies, rust]
-  - package-ecosystem: cargo
-    directory: /app/core/subsonic/transcoder
-    schedule:
-      interval: weekly
-    open-pull-requests-limit: 0 # 停用版本更新（见文件头）
-    labels: [dependencies, rust]
+  # ── Rust（tempo-rs / vault-rs）──
   - package-ecosystem: cargo
     directory: /app/core/audio-engine/tempo-rs
     schedule:
@@ -59,9 +46,9 @@ updates:
     open-pull-requests-limit: 0 # 停用版本更新（见文件头）
     labels: [dependencies, rust]
 
-  # ── Go（Subsonic 协议层）──
+  # ── Go（Songloft 客户端）──
   - package-ecosystem: gomod
-    directory: /app/core/subsonic
+    directory: /app/core/songloft
     schedule:
       interval: weekly
     open-pull-requests-limit: 0 # 停用版本更新（见文件头）

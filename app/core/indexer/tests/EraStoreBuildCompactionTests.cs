@@ -21,12 +21,12 @@ internal static class EraStoreBuildCompactionTests
     /// <summary>查询清单：单词 / AND / 前缀 / 列作用域 / 单 doc 唯一词 / 空命中。</summary>
     private static readonly (string Name, string Expr)[] Expressions =
     {
-        ("单词", "\"alpha\""),
+        ("word", "\"alpha\""),
         ("AND", "\"alpha\" AND \"beta\""),
-        ("前缀", "\"gam\"*"),
-        ("列作用域", "{artist_tok} : \"singer\""),
-        ("唯一词", "\"uniq17\""),
-        ("空命中", "\"未登录词\""),
+        ("prefix", "\"gam\"*"),
+        ("column scope", "{artist_tok} : \"singer\""),
+        ("unique term", "\"uniq17\""),
+        ("empty hit", "\"未登录词\""),
     };
 
     public static void Run()
@@ -52,7 +52,7 @@ internal static class EraStoreBuildCompactionTests
             IndexBuilder.Build(path, Corpus(), Options(DocsPerSegment));
             var beforeManifest = ReadManifest(path, out var beforeGen);
             var beforeSegments = Segments(beforeManifest);
-            Program.Check("构建压缩: 夹具为 90 个小段",
+            Program.Check("build compaction: the fixture has 90 small segments",
                 beforeSegments == DocCount / DocsPerSegment, beforeSegments.ToString());
 
             var beforeQueries = CaptureQueries(dir);
@@ -67,47 +67,47 @@ internal static class EraStoreBuildCompactionTests
                 InitialDocsPerSecond = 1_000_000,
             });
 
-            Program.Check("构建压缩: 执行过合并", result.Compacted, result.Rounds.ToString());
-            Program.Check("构建压缩: SegmentsBefore=90",
+            Program.Check("build compaction: a merge ran", result.Compacted, result.Rounds.ToString());
+            Program.Check("build compaction: SegmentsBefore=90",
                 result.SegmentsBefore == beforeSegments, result.SegmentsBefore.ToString());
-            Program.Check("构建压缩: 段数降至触发线以下",
+            Program.Check("build compaction: the segment count drops below the trigger",
                 result.SegmentsAfter < Merger.MergeTriggerSegments
                     && result.SegmentsAfter < result.SegmentsBefore,
                 $"{result.SegmentsBefore} -> {result.SegmentsAfter}");
-            Program.Check("构建压缩: 一轮吃下全部小段",
+            Program.Check("build compaction: one round absorbs every small segment",
                 result.Rounds == 1 && result.MergedSegments == beforeSegments,
                 $"{result.Rounds}/{result.MergedSegments}");
 
-            CheckQueriesIdentical("构建压缩", beforeQueries, CaptureQueries(dir));
+            CheckQueriesIdentical("build compaction", beforeQueries, CaptureQueries(dir));
 
             var afterManifest = ReadManifest(dir, out var afterGen);
-            Program.Check("构建压缩: 段数与结果一致",
+            Program.Check("build compaction: the segment count matches the result",
                 Segments(afterManifest) == result.SegmentsAfter,
                 Segments(afterManifest).ToString());
-            Program.Check("构建压缩: Gen 递增", afterGen > beforeGen, $"{beforeGen}->{afterGen}");
+            Program.Check("build compaction: the gen increments", afterGen > beforeGen, $"{beforeGen}->{afterGen}");
             CheckMetadataPreserved(beforeManifest, afterManifest);
-            Program.Check("构建压缩: DocCount 不变",
+            Program.Check("build compaction: DocCount is unchanged",
                 afterManifest.DocCount == DocCount, afterManifest.DocCount.ToString());
 
-            Program.Check("构建压缩: 产出新世代并切换 CURRENT",
+            Program.Check("build compaction: a new generation is produced and CURRENT switches",
                 result.RewroteGeneration && result.GenerationName == CurrentName(dir)
                     && result.GenerationName != Path.GetFileName(path),
                 $"{Path.GetFileName(path)}->{result.GenerationName}/{CurrentName(dir)}");
-            Program.Check("构建压缩: 目录只剩 CURRENT 指向的一个文件",
+            Program.Check("build compaction: the directory keeps only the file CURRENT points at",
                 GenerationFiles(dir).Length == 1, string.Join(',', GenerationFiles(dir)));
 
             var stats = IndexStats.Collect(dir);
             var manifestBytes = afterManifest.ToJsonBytes().Length;
-            Program.Check("构建压缩: fileBytes = 活数据 + Manifest",
+            Program.Check("build compaction: fileBytes = live data + manifest",
                 stats.FileBytes == stats.LiveBytes + EraFormat.DataStart + manifestBytes,
                 $"file={stats.FileBytes} live={stats.LiveBytes} manifest={manifestBytes}");
-            Program.Check("构建压缩: overhead 只剩 Manifest",
+            Program.Check("build compaction: overhead is only the manifest",
                 stats.OverheadBytes == manifestBytes, stats.OverheadBytes.ToString());
-            Program.Check("构建压缩: 返回的文件字节与 stats 一致",
+            Program.Check("build compaction: the returned file bytes match stats",
                 result.FileBytes == stats.FileBytes, $"{result.FileBytes}/{stats.FileBytes}");
 
             var report = IndexVerifier.Verify(dir);
-            Program.Check("构建压缩: verify 通过", report.Ok,
+            Program.Check("build compaction: verify passes", report.Ok,
                 string.Join(" | ", report.Errors));
         }
         finally
@@ -131,7 +131,7 @@ internal static class EraStoreBuildCompactionTests
             var before = ReadManifest(path, out _);
             var beforeSegments = Segments(before);
             var beforeQueries = CaptureQueries(dir);
-            Program.Check("构建压缩(均匀段): 夹具 30 段 / 每段 70 doc",
+            Program.Check("build compaction (uniform segments): the fixture has 30 segments of 70 docs",
                 beforeSegments == 30, beforeSegments.ToString());
 
             var result = BuildCompactor.Compact(path, new BuildCompactionOptions
@@ -141,14 +141,14 @@ internal static class EraStoreBuildCompactionTests
                 InitialDocsPerSecond = 1_000_000,
             });
 
-            Program.Check("构建压缩(均匀段): 段数下降",
+            Program.Check("build compaction (uniform segments): the segment count drops",
                 result.Compacted && result.SegmentsAfter < Merger.MergeTriggerSegments
                     && result.SegmentsAfter < result.SegmentsBefore,
                 $"{result.SegmentsBefore} -> {result.SegmentsAfter}");
-            CheckQueriesIdentical("构建压缩(均匀段)", beforeQueries, CaptureQueries(dir));
+            CheckQueriesIdentical("build compaction (uniform segments)", beforeQueries, CaptureQueries(dir));
 
             var report = IndexVerifier.Verify(dir);
-            Program.Check("构建压缩(均匀段): verify 通过", report.Ok,
+            Program.Check("build compaction (uniform segments): verify passes", report.Ok,
                 string.Join(" | ", report.Errors));
         }
         finally
@@ -166,7 +166,7 @@ internal static class EraStoreBuildCompactionTests
             var path = Path.Combine(dir, "search-1.eraindex");
             IndexBuilder.Build(path, Corpus().Take(6).ToList(), Options(docsPerSegment: 3));
             var before = ReadManifest(path, out var beforeGen);
-            Program.Check("构建压缩: 小索引夹具 2 段", Segments(before) == 2, Segments(before).ToString());
+            Program.Check("build compaction: the small-index fixture has 2 segments", Segments(before) == 2, Segments(before).ToString());
 
             var result = BuildCompactor.Compact(path, new BuildCompactionOptions
             {
@@ -175,12 +175,12 @@ internal static class EraStoreBuildCompactionTests
             });
 
             var after = ReadManifest(path, out var afterGen);
-            Program.Check("构建压缩: 小索引跳过",
+            Program.Check("build compaction: a small index is skipped",
                 !result.Compacted && result.Rounds == 0 && result.SegmentsAfter == 2,
                 $"{result.Compacted}/{result.Rounds}/{result.SegmentsAfter}");
-            Program.Check("构建压缩: 小索引 Gen 不变", afterGen == beforeGen,
+            Program.Check("build compaction: a small index keeps its gen", afterGen == beforeGen,
                 $"{beforeGen}->{afterGen}");
-            Program.Check("构建压缩: 小索引段数不变", Segments(after) == 2, Segments(after).ToString());
+            Program.Check("build compaction: a small index keeps its segment count", Segments(after) == 2, Segments(after).ToString());
         }
         finally
         {
@@ -209,17 +209,17 @@ internal static class EraStoreBuildCompactionTests
                 InitialDocsPerSecond = 1_000_000,
             });
 
-            Program.Check("构建压缩: 轮数上限=2", result.Rounds == 2, result.Rounds.ToString());
-            Program.Check("构建压缩: 每轮只归并 20 doc",
+            Program.Check("build compaction: round limit is 2", result.Rounds == 2, result.Rounds.ToString());
+            Program.Check("build compaction: each round merges only 20 docs",
                 result.MergedSegments == 20, result.MergedSegments.ToString());
-            Program.Check("构建压缩: 预算内未压到目标段数也停止",
+            Program.Check("build compaction: it stops below the target once the budget runs out",
                 result.SegmentsAfter > Merger.MergeTriggerSegments
                     && result.SegmentsAfter < result.SegmentsBefore,
                 $"{result.SegmentsBefore} -> {result.SegmentsAfter}");
-            CheckQueriesIdentical("构建压缩(有界)", beforeQueries, CaptureQueries(dir));
+            CheckQueriesIdentical("build compaction (bounded)", beforeQueries, CaptureQueries(dir));
 
             var report = IndexVerifier.Verify(dir);
-            Program.Check("构建压缩(有界): verify 通过", report.Ok,
+            Program.Check("build compaction (bounded): verify passes", report.Ok,
                 string.Join(" | ", report.Errors));
         }
         finally
@@ -253,7 +253,7 @@ internal static class EraStoreBuildCompactionTests
                     Progress = p =>
                     {
                         // 「commit」阶段已写完全部追加数据，但尚未覆盖提交槽。
-                        if (p.Phase == "merge-commit") throw new OperationCanceledException("模拟中断");
+                        if (p.Phase == "merge-commit") throw new OperationCanceledException("simulated abort");
                     },
                 });
             }
@@ -262,13 +262,13 @@ internal static class EraStoreBuildCompactionTests
                 threw = true;
             }
 
-            Program.Check("构建压缩: 中断向上抛", threw, threw.ToString());
+            Program.Check("build compaction: the abort propagates", threw, threw.ToString());
             var after = ReadManifest(dir, out var afterGen);
-            Program.Check("构建压缩: 中断后 Gen 不变", afterGen == beforeGen,
+            Program.Check("build compaction: the gen is unchanged after an abort", afterGen == beforeGen,
                 $"{beforeGen}->{afterGen}");
-            Program.Check("构建压缩: 中断后段数不变",
+            Program.Check("build compaction: the segment count is unchanged after an abort",
                 Segments(after) == beforeSegments, Segments(after).ToString());
-            CheckQueriesIdentical("构建压缩(中断)", beforeQueries, CaptureQueries(dir));
+            CheckQueriesIdentical("build compaction (aborted)", beforeQueries, CaptureQueries(dir));
         }
         finally
         {
@@ -307,7 +307,7 @@ internal static class EraStoreBuildCompactionTests
                     {
                         phases.Add(p.Phase);
                         // Commit 已 fsync、CURRENT 尚未替换：模拟进程在此刻崩溃。
-                        if (p.Phase == "merge-switch") throw new OperationCanceledException("模拟中断");
+                        if (p.Phase == "merge-switch") throw new OperationCanceledException("simulated abort");
                     },
                 });
             }
@@ -316,28 +316,28 @@ internal static class EraStoreBuildCompactionTests
                 threw = true;
             }
 
-            Program.Check("构建压缩(切换前中断): 向上抛", threw, threw.ToString());
-            Program.Check("构建压缩(切换前中断): 已写完新文件才中断",
+            Program.Check("build compaction (aborted before switch): the abort propagates", threw, threw.ToString());
+            Program.Check("build compaction (aborted before switch): it aborts only after the new file is written",
                 phases.Contains("merge-commit") && phases.Contains("merge-switch"),
                 string.Join(',', phases));
-            Program.Check("构建压缩(切换前中断): CURRENT 未切换",
+            Program.Check("build compaction (aborted before switch): CURRENT is not switched",
                 CurrentName(dir) == beforeName, $"{beforeName}->{CurrentName(dir)}");
-            Program.Check("构建压缩(切换前中断): 旧文件字节不变",
+            Program.Check("build compaction (aborted before switch): the old file bytes are unchanged",
                 new FileInfo(IndexPaths.Resolve(dir)).Length == beforeBytes,
                 $"{beforeBytes}->{new FileInfo(IndexPaths.Resolve(dir)).Length}");
 
             var after = ReadManifest(dir, out var afterGen);
-            Program.Check("构建压缩(切换前中断): Gen 不变", afterGen == beforeGen,
+            Program.Check("build compaction (aborted before switch): the gen is unchanged", afterGen == beforeGen,
                 $"{beforeGen}->{afterGen}");
-            Program.Check("构建压缩(切换前中断): 段数不变",
+            Program.Check("build compaction (aborted before switch): the segment count is unchanged",
                 Segments(after) == beforeSegments, Segments(after).ToString());
-            Program.Check("构建压缩(切换前中断): 未留下新世代",
+            Program.Check("build compaction (aborted before switch): no new generation is left behind",
                 GenerationFiles(dir).SequenceEqual(beforeFiles, StringComparer.Ordinal),
                 string.Join(',', GenerationFiles(dir)));
 
-            CheckQueriesIdentical("构建压缩(切换前中断)", beforeQueries, CaptureQueries(dir));
+            CheckQueriesIdentical("build compaction (aborted before switch)", beforeQueries, CaptureQueries(dir));
             var report = IndexVerifier.Verify(dir);
-            Program.Check("构建压缩(切换前中断): verify 通过", report.Ok,
+            Program.Check("build compaction (aborted before switch): verify passes", report.Ok,
                 string.Join(" | ", report.Errors));
         }
         finally
@@ -351,14 +351,14 @@ internal static class EraStoreBuildCompactionTests
     /// <summary>Manifest 查询元数据必须原样保留（Merger 只搬物理数据）。</summary>
     private static void CheckMetadataPreserved(Manifest before, Manifest after)
     {
-        Program.Check("构建压缩: metaVersion 保留",
+        Program.Check("build compaction: metaVersion is preserved",
             after.MetaVersion == before.MetaVersion, $"{before.MetaVersion}/{after.MetaVersion}");
-        Program.Check("构建压缩: optionsBits 保留",
+        Program.Check("build compaction: optionsBits is preserved",
             after.OptionsBits == before.OptionsBits, $"{before.OptionsBits}/{after.OptionsBits}");
-        Program.Check("构建压缩: capabilities 保留",
+        Program.Check("build compaction: capabilities are preserved",
             after.Capabilities.SequenceEqual(before.Capabilities, StringComparer.Ordinal),
             string.Join(',', after.Capabilities));
-        Program.Check("构建压缩: anchors 保留",
+        Program.Check("build compaction: anchors are preserved",
             after.Anchors.IndexFormat == before.Anchors.IndexFormat
             && after.Anchors.NormalizerVersion == before.Anchors.NormalizerVersion
             && after.Anchors.TokenizerVersion == before.Anchors.TokenizerVersion
@@ -366,7 +366,7 @@ internal static class EraStoreBuildCompactionTests
             && after.Anchors.SchemeVersion == before.Anchors.SchemeVersion
             && after.Anchors.DataPackId == before.Anchors.DataPackId,
             $"analyzer={after.Anchors.AnalyzerVersion} dataPack={after.Anchors.DataPackId}");
-        Program.Check("构建压缩: LiveBytes 只统计保留段",
+        Program.Check("build compaction: LiveBytes only counts kept segments",
             after.LiveBytes > 0 && after.LiveBytes <= before.LiveBytes,
             $"{before.LiveBytes} -> {after.LiveBytes}");
     }
@@ -404,7 +404,7 @@ internal static class EraStoreBuildCompactionTests
                     if (!actual.TryGetValue(track, out var got))
                     {
                         ok = false;
-                        detail = $"缺少 {track}";
+                        detail = $"missing {track}";
                         break;
                     }
                     if (!Close(score, got))
@@ -415,7 +415,7 @@ internal static class EraStoreBuildCompactionTests
                     }
                 }
             }
-            Program.Check($"{label}: 查询一致 {name}", ok, detail);
+            Program.Check($"{label}: queries identical {name}", ok, detail);
         }
     }
 
@@ -429,7 +429,7 @@ internal static class EraStoreBuildCompactionTests
     {
         using var file = IndexFile.Open(IndexPaths.Resolve(path));
         gen = file.Gen;
-        return file.Current ?? throw new InvalidDataException("夹具没有有效提交");
+        return file.Current ?? throw new InvalidDataException("the fixture has no valid commit");
     }
 
     private static string CurrentName(string dir) => CurrentPointer.Read(dir) ?? "(null)";

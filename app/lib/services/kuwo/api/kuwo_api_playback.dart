@@ -117,12 +117,17 @@ mixin _KuwoPlaybackMixin on _KuwoApiBase {
   /// `pl3_add` / `pl3_delete` 的 `pid` 只能来自这里——它与旧接口
   /// `getlikeinfo` 的 `abslist[].id`（公开歌单）不是一回事。
   Future<KwCloudList?> myFavoriteList() async {
-    if (!kwLoggedIn) throw KwApiException('未登录 KW，无法同步「我喜欢」');
+    final l10n = currentL10n();
+    if (!kwLoggedIn) throw KwApiException(l10n.kwErrLikedNotLoggedIn);
     final lists = await kwCloudUserLists();
     if (!lists.response.ok) {
       throw KwApiException(
-        '「我喜欢」同步失败（errcode=${lists.response.errcode}'
-        '${lists.response.reason.isEmpty ? '' : ' ${lists.response.reason}'}）',
+        l10n.kwErrLikedSyncFailed(
+          errcode: lists.response.errcode,
+          reason: lists.response.reason.isEmpty
+              ? ''
+              : ' ${lists.response.reason}',
+        ),
         path: 'cloud/pl3_getuserlists',
       );
     }
@@ -140,9 +145,10 @@ mixin _KuwoPlaybackMixin on _KuwoApiBase {
   ///
   /// [rid] 接受 `123` / `MUSIC_123` / `MP3_123`（前缀会被剥掉）。
   Future<void> setFavorite(String rid, {required bool like}) async {
+    final l10n = currentL10n();
     final favorite = await myFavoriteList();
     if (favorite == null) {
-      throw KwApiException('云端没有「我喜欢」列表，无法写入', path: 'cloud/pl3_add');
+      throw KwApiException(l10n.kwErrNoLikedList, path: 'cloud/pl3_add');
     }
     final response = await kwCloudSetFavorite(
       like: like,
@@ -151,8 +157,11 @@ mixin _KuwoPlaybackMixin on _KuwoApiBase {
     );
     if (!response.ok) {
       throw KwApiException(
-        '「我喜欢」${like ? '收藏' : '取消'}失败（errcode=${response.errcode}'
-        '${response.reason.isEmpty ? '' : ' ${response.reason}'}）',
+        l10n.kwErrLikedWriteFailed(
+          action: like ? l10n.commonLike : l10n.commonUnlike,
+          errcode: response.errcode,
+          reason: response.reason.isEmpty ? '' : ' ${response.reason}',
+        ),
         path: like ? 'cloud/pl3_add' : 'cloud/pl3_delete',
       );
     }
@@ -168,7 +177,8 @@ mixin _KuwoPlaybackMixin on _KuwoApiBase {
   /// 失败语义：未登录直接抛 [KwApiException]；新云未开通（`errcode != 0`）同样
   /// 抛错，**不静默返回空列表**——否则会被当成「我没有收藏过任何歌」。
   Future<List<Track>> likedTracks() async {
-    if (!kwLoggedIn) throw KwApiException('未登录 KW，无法同步「我喜欢」');
+    final l10n = currentL10n();
+    if (!kwLoggedIn) throw KwApiException(l10n.kwErrLikedNotLoggedIn);
     final favorite = await myFavoriteList();
     if (favorite == null) {
       // 新账号 / 未使用过「我喜欢」：服务端不返回该列表，视为空但不是错误。
@@ -185,8 +195,12 @@ mixin _KuwoPlaybackMixin on _KuwoApiBase {
     final first = await kwCloudListSongs(favorite);
     if (!first.response.ok) {
       throw KwApiException(
-        '「我喜欢」拉取失败（errcode=${first.response.errcode}'
-        '${first.response.reason.isEmpty ? '' : ' ${first.response.reason}'}）',
+        l10n.kwErrLikedFetchFailed(
+          errcode: first.response.errcode,
+          reason: first.response.reason.isEmpty
+              ? ''
+              : ' ${first.response.reason}',
+        ),
         path: 'cloud/pl3_getlist',
       );
     }
@@ -197,7 +211,10 @@ mixin _KuwoPlaybackMixin on _KuwoApiBase {
       final page = await kwCloudListSongs(favorite, pn: pn);
       if (!page.response.ok) {
         throw KwApiException(
-          '「我喜欢」第 $pn 页拉取失败（errcode=${page.response.errcode}）',
+          l10n.kwErrLikedPageFetchFailed(
+            page: pn,
+            errcode: page.response.errcode,
+          ),
           path: 'cloud/pl3_getlist',
         );
       }

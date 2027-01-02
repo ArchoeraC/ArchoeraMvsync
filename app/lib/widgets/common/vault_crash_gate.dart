@@ -71,7 +71,7 @@ class _VaultCrashGateState extends State<VaultCrashGate> {
     try {
       await VaultProcess.destroy(resolveDataDir());
     } catch (e) {
-      Log.e('vault', '销毁失败：$e');
+      Log.e('vault', 'destroy failed: $e');
     }
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(

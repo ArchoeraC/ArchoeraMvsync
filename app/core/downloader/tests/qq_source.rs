@@ -18,7 +18,7 @@ fn qqmusic_source_deserializes() {
         "artist": "周杰伦",
         "album": "叶惠美"
     }"#;
-    let req: EnqueueRequest = serde_json::from_str(qq).expect("qqmusic 反序列化失败");
+    let req: EnqueueRequest = serde_json::from_str(qq).expect("qqmusic deserialize failed");
     assert_eq!(req.source, SourcePlatform::Qqmusic);
     assert_eq!(req.source.as_str(), "qqmusic");
     assert!(req.pre_resolved_url.is_none());

@@ -21,6 +21,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 
 import '../../apis/runtime.dart';
+import '../../l10n/l10n.dart' show currentL10n;
 import '../liked/liked_cache.dart';
 import '../netease/netease_api.dart'
     show
@@ -145,7 +146,9 @@ abstract class _KugouApiBase extends ChangeNotifier {
     final failedAt = _dfidFailedAt;
     if (failedAt != null &&
         DateTime.now().difference(failedAt) < _dfidRetryAfter) {
-      return Future.error(KgApiException('register_dev 失败，暂缓重试'));
+      return Future.error(
+        KgApiException(currentL10n().kgErrRegisterDevRetry),
+      );
     }
     final future =
         kgRegisterDevice(

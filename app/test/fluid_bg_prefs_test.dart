@@ -10,8 +10,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:archoera_mvsync/stores/app_prefs.dart';
 
 void main() {
-  group('流体背景偏好', () {
-    test('默认值对齐上游（流速 4 / 比例 0.5 / 帧率 30 / 不冻结 / 不脉动）', () {
+  group('fluid background prefs', () {
+    test('defaults match upstream (speed 4 / scale 0.5 / 30 fps / no freeze / no pulse)', () {
       final prefs = AppPrefs();
       expect(prefs.playerBgType, 'gradient');
       expect(prefs.playerBgFlowSpeed, 4);
@@ -21,12 +21,12 @@ void main() {
       expect(prefs.playerBgBeat, isFalse);
     });
 
-    test('fluid 类型被接受', () {
+    test('the fluid type is accepted', () {
       final prefs = AppPrefs().copyWithPlayerBackground(type: 'fluid');
       expect(prefs.playerBgType, 'fluid');
     });
 
-    test('copyWithPlayerBackground 读写流体参数', () {
+    test('copyWithPlayerBackground round-trips the fluid params', () {
       final prefs = AppPrefs().copyWithPlayerBackground(
         type: 'fluid',
         flowSpeed: 7.5,
@@ -47,7 +47,7 @@ void main() {
       expect(next.playerBgBeat, isTrue);
     });
 
-    test('流体参数越界收敛（流速 0.1~10 / 比例 0.5~2 / 帧率 24~120）', () {
+    test('fluid params clamp out of range (speed 0.1-10 / scale 0.5-2 / 24-120 fps)', () {
       final high = AppPrefs().copyWithPlayerBackground(
         flowSpeed: 99,
         renderScale: 9,

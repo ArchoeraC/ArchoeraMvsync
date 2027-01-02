@@ -1,29 +1,40 @@
 # 归档文档（docs/archive）
 
-本目录存放**已完成、已废弃或被取代**的设计稿与历史快照，仅作溯源与历史对照，**不再是现行规范**。
-现行文档在 `docs/` 根目录；冲突时以现行文档为准。
+**已完结、已废弃或被取代**的设计稿与历史快照，仅作溯源，**不是现行规范**。现行文档在 `docs/` 根目录，冲突以现行文档为准。归档文件多已压缩为「结论 + 关键数字」摘要，完整原文见 git 历史；文件内相互引用可能指向旧路径，不再维护。
 
-> 说明：归档文件内的相互引用可能指向旧的 `docs/...` 路径（未随归档改写），属历史原文，不做维护。
-
-| 归档文件 | 原状态 | 归档理由 | 现行替代 |
-|---|---|---|---|
-| `audio-kernel-no-ffmpeg.md` | 设计稿 v1 · C11 方案 | 语言改为 Zig，方案废弃 | `../audio-kernel-zig.md` |
-| `engine-builder-plan.md` | 规划稿 · 冻结 | 运行时 tcc 自编译与 build.zig 冲突，降级冻结 | `../audio-kernel-zig.md` |
-| `engine-master-worker-scheduling.md` | 设计稿 | 线程模型由 pool 设计取代，仅剩语义参考 | `../engine-master-pool-design.md` |
-| `archoera-robustness-score.md` | 评分报告 · 2026-08-12 | 基于 v0.8.7 的过期基线 | — |
-| `robustness-improvement-plan.md` | 规划稿 · 2026-08-12 | 基于上表的过期计划 | — |
-| `format-gap-analysis.md` | 分析稿 · 2026-09-03 | 与现行三维矩阵重叠 | `../format-support-matrix.md` |
-| `aac-ps-porting-spec.md` | 移植规格 | AAC-PS 已完成，过程稿 | `../audio-kernel-zig.md` §9.5 |
-| `aac-ps-porting-spec-2.md` | 移植规格（续） | 同上 | 同上 |
-| `sbr-porting-spec.md` | 移植规格 | AAC-SBR 已完成，过程稿 | 同上 |
-| `benchmark-2026-09-10.md` | 基准快照 | 解码 scorecard 已被 09-21 取代 | `../benchmark-2026-09-21.md` |
-| `benchmark-industry-2026-09-05.md` | 行业基准快照 | 更早历史快照 | `../benchmark-2026-09-21.md` |
-| `test-suite-2026-09-10.md` | 测试套件快照 | 历史快照 | `../benchmark-2026-09-21.md` |
-| `CROSS_PLATFORM_CAPABILITY_IMPROVEMENT.md` | 建议稿 · 已被取代 | 文件自述 SUPERSEDED，勿据此实施 | `../platform-native-bridge.md` |
-| `device-bound-vault-plan.md` | 规划稿 · 已废弃 | 设备绑定方案已移除，仅存历史 | `../vault-security-notes.md` |
-| `ffi-libs-layout-plan.md` | 规划稿 · 已实施 | 三步全部完成，产物已稳定 | `../architecture.md` |
-| `credential-vault-plan.md` | 规划稿 · 已实施 | vault-1~4 + 口令模式全部完成 | `../vault-enhanced-scheme.md` |
-| `engine-master-pool-design.md` | 设计稿 · 已被取代 | 常驻池已落地，实现与设计稿不再一致 | `../audio-kernel-zig.md` |
-| `engine-event-push-plan.md` | 规划稿 · 已实施 | 事件推送与降频协商已落地 | `../platform-native-bridge.md` |
-| `third-party-source-migration-report.md` | 调研稿 · 已完成 | 结论已采纳，相关音源已上线 | `../download-module.md` |
-| `agpl-v4-upgrade-policy.md` | 许可策略 · 已取消 | 不再考虑升级到 AGPL-v4 及以后版本 | `../licensing.md` §2 |
+| 归档文件 | 原状态 → 归档理由（现行替代） |
+|---|---|
+| `audio-kernel-no-ffmpeg.md` | C11 内核设计稿，语言改用 Zig 后废弃 → `../audio-kernel-zig.md` |
+| `engine-builder-plan.md` | 运行时 tcc 自编译规划，与 build.zig 冲突，冻结 → `../audio-kernel-zig.md` |
+| `engine-master-worker-scheduling.md` | 线程模型设计稿，已被常驻池取代 → `../eraaudio-runtime-v2.md` |
+| `engine-master-pool-design.md` | 常驻池设计稿，实现已偏离设计 → `../audio-kernel-zig.md` |
+| `engine-event-push-plan.md` | 事件推送规划，已落地 → `../platform-native-bridge.md` |
+| `engine-integration-bench.md` | 引擎集成与基准速记（2026-09）→ `../eraaudio-startup-and-scheduling.md` |
+| `archoera-robustness-score.md` | 健壮性评分（2026-08 过期基线） |
+| `robustness-improvement-plan.md` | 同上配套计划，过期 |
+| `format-gap-analysis.md` | 格式缺口分析，与三维矩阵重叠 → `../format-support-matrix.md` |
+| `aac-ps-porting-spec.md`、`aac-ps-porting-spec-2.md`、`sbr-porting-spec.md` | AAC-PS / SBR 移植规格，已完成 → `../audio-kernel-zig.md` §9.5 |
+| `audio-decoder-audit-2026-12-14.md` | 解码性能审计，首轮已实施 |
+| `decode-optimization.md` | 解码提速工作稿，已落地 → `../audio-kernel-zig.md` §8 |
+| `flac-optimization.md` | FLAC 专项优化，已执行 |
+| `benchmark-2026-09-10.md`、`benchmark-industry-2026-09-05.md`、`benchmark-2026-09-21.md`、`test-suite-2026-09-10.md`、`test-suite-2027-01-01.md` | 基准 / 测试快照，已被后续轮次取代 → `../audio-kernel-zig.md` §8 |
+| `CROSS_PLATFORM_CAPABILITY_IMPROVEMENT.md` | 平台能力建议稿，被 bridge 设计取代 → `../platform-native-bridge.md` |
+| `platform-capability-facade.md` | 平台能力外观设计稿，已并入 bridge → `../platform-native-bridge.md` |
+| `ffi-libs-layout-plan.md` | FFI 库布局规划，已实施 → `../architecture.md` |
+| `device-bound-vault-plan.md` | 设备绑定方案，已废弃 → `../vault-security-notes.md` |
+| `credential-vault-plan.md` | 凭据保险库规划，已实施 → `../vault-enhanced-scheme.md` |
+| `security-review-2026-10-11.md` | 安全评审台账，各批已完成 → `../supply-chain.md`、`../vault-security-notes.md` |
+| `third-party-source-migration-report.md` | 第三方音源迁移调研，结论已采纳 |
+| `agpl-v4-upgrade-policy.md` | 许可策略，已取消 → `../licensing.md` §2 |
+| `bilibili-source-port-plan.md` | Bilibili 音源对齐计划，P0/P1 已落地 → `../kuwo-source.md` 同构说明 |
+| `cover-storage-plan.md` | 封面存储方案，已落地 → `../runtime-resource-optimization.md` §4.6 |
+| `cross-lingual-search-upgrade-plan.md` | 跨语言搜索灰度计划，T1 已落地 → `../search-spec-v1.md` |
+| `local-search-index-plan.md` | v7 / FTS5 时代设计稿 → `../search-spec-v1.md` |
+| `local-search-indexer-rewrite-plan.md` | 索引器重写方案，S0–S4 已落地 → `../search-spec-v1.md` |
+| `local-search-indexer-t314-gate.md` | T3.10–T3.15 门禁实测记录 → `../search-spec-v1.md` |
+| `local-search-indexer-references.md` | 外部实现参照调研 → `../search-spec-v1.md` |
+| `local-search-recall-precision-audit.md` | 召回精度审计 → `../search-spec-v1.md` |
+| `local-search-indexer-rounds.md` | 索引器逐轮实施记录 → `../search-spec-v1.md` |
+| `rendering-reference-research.md` | 外部合成器渲染调研，未实施 → `../player-render-optimization.md` |
+| `MEMORY_AND_TRIMMING_DEEP_DIVE.md` | 内存治理规划稿，被取代 → `../runtime-resource-optimization.md` |
+| `platform-native-bridge-history.md` | 桥接 Zig 后端迁移史 → `../platform-native-bridge.md` |

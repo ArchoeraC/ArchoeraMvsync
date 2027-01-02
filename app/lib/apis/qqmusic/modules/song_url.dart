@@ -18,6 +18,7 @@ import '../core/device.dart';
 import '../core/pacing.dart';
 import '../core/request.dart';
 import '../core/types.dart';
+import '../../../l10n/l10n.dart' show currentL10n;
 
 class _QualityCandidate {
   const _QualityCandidate(this.prefix, this.ext, this.level);
@@ -130,7 +131,9 @@ QmModule qmSongUrl = (params) async {
   if (cooling > Duration.zero) {
     return <String, dynamic>{
       'code': 403,
-      'message': 'QM已触发风控，冷却中（剩余 ${cooling.inSeconds + 1}s），请稍后再试',
+      'message': currentL10n().qqErrRiskCooling(
+        seconds: cooling.inSeconds + 1,
+      ),
       'data': <Map<String, dynamic>>[
         <String, dynamic>{'id': mid, 'url': ''},
       ],
@@ -287,7 +290,7 @@ QmModule qmSongUrl = (params) async {
 
   return <String, dynamic>{
     'code': 403,
-    'message': '无法获取播放链接，可能需要 VIP 或无版权',
+    'message': currentL10n().qqErrNoPlayUrlVip,
     'data': <Map<String, dynamic>>[
       <String, dynamic>{'id': mid, 'url': ''},
     ],

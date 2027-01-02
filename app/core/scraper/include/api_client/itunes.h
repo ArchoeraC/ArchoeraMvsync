@@ -81,7 +81,7 @@ public:
             result.scrapedSources.push_back("itunes");
             return true;
         } catch (const json::exception& e) {
-            lastError_ = std::string("iTunes JSON 解析失败: ") + e.what();
+            lastError_ = std::string("iTunes JSON parse failed: ") + e.what();
         }
         return false;
     }

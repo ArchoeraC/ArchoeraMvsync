@@ -21,16 +21,16 @@ MANIFEST_NAME="ARCHOERA-NATIVE-MANIFEST.txt"
 SIG_NAME="ARCHOERA-NATIVE-MANIFEST.sig1"
 
 if [ "$#" -lt 1 ]; then
-  echo "用法: $0 <dir>" >&2
+  echo "usage: $0 <dir>" >&2
   exit 2
 fi
 
 DIR="$1"
-[ -d "$DIR" ] || { echo "目录不存在: $DIR" >&2; exit 1; }
+[ -d "$DIR" ] || { echo "directory not found: $DIR" >&2; exit 1; }
 
 MANIFEST="$DIR/$MANIFEST_NAME"
 OUT="$DIR/$SIG_NAME"
-[ -f "$MANIFEST" ] || { echo "缺少清单: $MANIFEST" >&2; exit 1; }
+[ -f "$MANIFEST" ] || { echo "manifest not found: $MANIFEST" >&2; exit 1; }
 
 KEYDIR="${ARCHOERA_WM_KEYDIR:-$HOME/.config/archoera}"
 K1="${ARCHOERA_WM_KEY1_FILE:-$KEYDIR/watermark_ec_priv.pem}"
@@ -45,11 +45,11 @@ if [ -n "${ARCHOERA_WM_KEY1_PEM:-}" ]; then
 fi
 
 [ -f "$K1" ] || {
-  echo "缺少私钥（设置 ARCHOERA_WM_KEY1_PEM，或放置 ${K1}）" >&2
+  echo "missing private key (set ARCHOERA_WM_KEY1_PEM or place ${K1})" >&2
   exit 1
 }
 
-command -v openssl >/dev/null 2>&1 || { echo "缺少 openssl，无法签名" >&2; exit 1; }
+command -v openssl >/dev/null 2>&1 || { echo "missing openssl, cannot sign" >&2; exit 1; }
 
 openssl dgst -sha256 -sign "$K1" -out "$OUT" "$MANIFEST"
-echo "[sign_native_manifest] 已签名 $OUT"
+echo "[sign_native_manifest] signed $OUT"

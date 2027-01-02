@@ -19,6 +19,7 @@ import '../core/config.dart';
 import '../core/credential.dart';
 import '../core/request.dart';
 import '../core/types.dart';
+import '../../../l10n/l10n.dart' show currentL10n;
 
 class _HttpResult {
   _HttpResult({
@@ -155,11 +156,13 @@ Future<Map<String, dynamic>> _qrKey(String type) async {
     headers: {'Referer': 'https://xui.ptlogin2.qq.com/'},
   );
   if (res.status != 200) {
-    throw HttpException('获取 QQ 登录二维码失败: HTTP ${res.status}');
+    throw HttpException(
+      currentL10n().qqErrQrHttp(status: res.status),
+    );
   }
   final qrsig = _cookieJar['qrsig'];
   if (qrsig == null || qrsig.isEmpty) {
-    throw HttpException('未能获取到 QQ 登录 qrsig');
+    throw HttpException(currentL10n().qqErrQrNoQrsig);
   }
   return <String, dynamic>{
     'code': 200,
@@ -213,7 +216,7 @@ Future<Map<String, dynamic>> _qrCheck(String key, String type) async {
   if (statusCode == '0') {
     final jumpUrl = args.length > 2 ? args[2] : '';
     if (jumpUrl.isEmpty || !jumpUrl.startsWith('http')) {
-      throw HttpException('无效的跳转链接: $jumpUrl');
+      throw HttpException(currentL10n().qqErrQrBadJump(jump: jumpUrl));
     }
 
     // check_sig 校验跳转并建立会话 Cookie（携带 ptqrlogin 返回的 cookies；
@@ -229,7 +232,7 @@ Future<Map<String, dynamic>> _qrCheck(String key, String type) async {
         _cookieJar['skey'] ??
         _cookieJar['pskey'];
     if (pSkey == null || pSkey.isEmpty) {
-      throw HttpException('获取 p_skey 失败');
+      throw HttpException(currentL10n().qqErrQrNoPSkey);
     }
 
     // authorize 换取授权 code。redirect_uri 为 QM OAuth（client_id
@@ -259,7 +262,7 @@ Future<Map<String, dynamic>> _qrCheck(String key, String type) async {
     final location = authRes.location ?? '';
     final codeMatch = RegExp(r'(?:code=)(.+?)(?:&|$)').firstMatch(location);
     if (codeMatch == null) {
-      throw HttpException('获取 QQ 授权 code 失败');
+      throw HttpException(currentL10n().qqErrQrNoAuthCode);
     }
     final code = codeMatch.group(1)!;
 
@@ -292,7 +295,7 @@ Future<Map<String, dynamic>> _finalizeLogin(
   final uinStr = qmCredentialMusicId(loginData, fallbackUin);
   final musickey = loginData['musickey'];
   if (uinStr.isEmpty || musickey == null || '$musickey'.isEmpty) {
-    throw HttpException('QQ登录响应缺少有效凭据');
+    throw HttpException(currentL10n().qqErrQrNoCredential);
   }
   final saved = qmCredentialToSession(loginData, fallbackMusicId: fallbackUin);
   qmMergeQQMusicCookies(saved);
@@ -318,6 +321,6 @@ QmModule qmLoginQrKey = (params) async {
 QmModule qmLoginQrCheck = (params) async {
   final key = '${params['key'] ?? ''}';
   final type = '${params['type'] ?? 'qq'}'.toLowerCase();
-  if (key.isEmpty) throw StateError('缺少二维码 key');
+  if (key.isEmpty) throw StateError(currentL10n().qqErrQrMissingKey);
   return _qrCheck(key, type);
 };
